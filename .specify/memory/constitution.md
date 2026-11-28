@@ -24,6 +24,9 @@ Audit before the rule: every dialog surveyed on the same branch moved onto commo
                 dialogs). The toasts and the context menu, drawn outside the window shell, go inert beneath an app
                 modal through their own providers.
 Enforcement: packages/ui/tests/component/modal.test.ts, panel-modal.test.ts and app-modal-outer-layers.test.ts.
+             The same review's next message added shortcut keys: while an app modal is open, or from inside a panel
+             modal, no window, pane or panel shortcut runs (common/modal-store.ts's key guard); panel-modal.test.ts
+             holds it.
 Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
            ✅ .specify/extensions.yml — no constitution hooks.
 Artifacts: ✅ the dialogs' FRs (033, 047, 073, 074, 018, 031, 043) carry dated amendments on the same branch.
@@ -361,8 +364,8 @@ rules below is in the `throng-renderer-ui` skill (`references/constitution-ux.md
   MUST NOT be shown.
 - **One modal frame, scoped to what it blocks.** Every dialog that blocks input MUST be drawn by
   the shared modal, as a panel modal that disables its own panel only or an app modal that disables
-  the window; nothing beneath either takes a click, hover or Tab, and Esc, its ✕ or its scrim
-  dismisses it.
+  the window; nothing beneath either takes a click, hover, Tab or shortcut key, and Esc, its ✕ or
+  its scrim dismisses it.
 
 Rationale: an action the user cannot find, or must relearn per surface, is an action they do not
 have.

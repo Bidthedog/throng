@@ -89,6 +89,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- No shortcut key runs while Quick Open or another window-wide dialog is open, or from inside a panel's dialog: Find in Files and the rest wait until the dialog is closed or answered.
 - An editor's gutter keeps one width as you move between files: a plain text file keeps the space Markdown's outline arrows use, and the line numbers keep room for four digits.
 - A Markdown table column dragged narrower than a word in it wraps the word inside the cell instead of drawing it over the next column; text that fits keeps one line.
 - On Windows, dragging a folder you have just expanded in the File Explorer no longer fails with "could not be pasted" (EBUSY): a move or rename waits out a hold of up to a second.

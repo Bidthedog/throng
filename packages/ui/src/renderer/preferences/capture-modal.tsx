@@ -21,6 +21,7 @@ import {
 } from '@throng/core';
 import { candidateEvent, chordCandidates, effectiveShift, type ChordEventLike } from '../config/chord-key.js';
 import { Modal } from '../common/modal.js';
+import { claimModalKeys } from '../common/modal-store.js';
 
 /**
  * Key-binding capture modal (feature 007, FR-031/032/032a/033/033a/034; 046 FR-124, FR-126). While
@@ -251,9 +252,13 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
       if (press.down.size === 0 && !anyModifierHeld(e)) finish();
     };
 
+    // v1 review (2026-11-28) — this box reads shortcut keys, so it claims them past the guard that keeps them from the
+    // window's commands while a modal is open.
+    const releaseKeys = claimModalKeys();
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     return () => {
+      releaseKeys();
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
     };
