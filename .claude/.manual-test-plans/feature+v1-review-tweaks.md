@@ -4,37 +4,37 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 
 | ID | Title | Status | Signed off at | Date | Reason |
 |---|---|---|---|---|---|
-| MT-01 | Menu order and the panel title menu's groups | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-02 | Dragging a Markdown table column | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-03 | .gitignore outside a git repository | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-04 | Delete Row and Delete Column in the CSV grid | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-05 | Inserting into a blank CSV | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-06 | Tab across the CSV grid | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-07 | Counted inserts in the CSV grid | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-08 | The grid's number prompt is a modal over its panel | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-09 | Tab stays inside a panel | signed off | 371da7757e3e | 2026-11-28 | |
-| MT-10 | The CSV grid's menus | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-11 | Read-only spreadsheet menus and colour | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-12 | Copy as and Undo across the app's menus | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-13 | Open Preview and Open in Editor | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-14 | Select All in a preview over an existing selection | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-15 | Every menu row shows its key | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-16 | Setting descriptions and their Help | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-17 | Flag icon on the Flag rows | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-18 | Body menus hold the content, title menus the panel | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-19 | Ctrl+Shift+N makes a folder in the File Explorer | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-20 | Markdown outlining from the keyboard and the "…" | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-21 | Unflag a marked panel; Wrap cell contents | signed off | 371da7757e3e | 2026-11-28 | |
-| MT-22 | Rename above New File in the File Explorer | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-23 | Copy as is the only copy row on preview and grid menus | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-24 | A preview's Outlining rows show no keys | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-25 | Ctrl+Alt+G flags and unflags the focused panel | signed off | 371da7757e3e | 2026-11-28 | |
-| MT-26 | No Replace All on the editor menu | signed off | 30ec8b6ed504 | 2026-11-28 | |
-| MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | signed off | 371da7757e3e | 2026-11-28 | |
-| MT-28 | A narrowed table column wraps what it cannot fit | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-29 | The editor gutter keeps one width across files | signed off | 30ec8b6ed504 | 2026-11-28 | |
-| MT-30 | No shortcut keys while a dialog holds the keyboard | signed off | 371da7757e3e | 2026-11-28 | |
-| MT-31 | The CSV cell dialog fits its panel | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-01 | Menu order and the panel title menu's groups | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-02 | Dragging a Markdown table column | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-03 | .gitignore outside a git repository | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-04 | Delete Row and Delete Column in the CSV grid | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-05 | Inserting into a blank CSV | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-06 | Tab across the CSV grid | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-07 | Counted inserts in the CSV grid | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-08 | The grid's number prompt is a modal over its panel | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-09 | Tab stays inside a panel | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-10 | The CSV grid's menus | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-11 | Read-only spreadsheet menus and colour | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-12 | Copy as and Undo across the app's menus | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-13 | Open Preview and Open in Editor | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-14 | Select All in a preview over an existing selection | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-15 | Every menu row shows its key | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-16 | Setting descriptions and their Help | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-17 | Flag icon on the Flag rows | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-18 | Body menus hold the content, title menus the panel | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-19 | Ctrl+Shift+N makes a folder in the File Explorer | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-20 | Markdown outlining from the keyboard and the "…" | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-21 | Unflag a marked panel; Wrap cell contents | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-22 | Rename above New File in the File Explorer | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-23 | Copy as is the only copy row on preview and grid menus | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-24 | A preview's Outlining rows show no keys | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-25 | Ctrl+Alt+G flags and unflags the focused panel | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-26 | No Replace All on the editor menu | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-28 | A narrowed table column wraps what it cannot fit | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-29 | The editor gutter keeps one width across files | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-30 | No shortcut keys while a dialog holds the keyboard | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-31 | The CSV cell dialog fits its panel | signed off | c9156eb4d092 | 2026-11-28 | |
 
 ## MT-01: Menu order and the panel title menu's groups
 
