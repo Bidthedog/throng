@@ -97,6 +97,7 @@ import {
   markdownFoldCommand,
   liveSections,
   markdownFoldExtension,
+  outlineGutterSpacer,
   markdownSections,
   sectionAtLine,
   syncFoldRanges,
@@ -578,7 +579,8 @@ export function useEditor(params: UseEditorParams): void {
     const view = viewRef.current;
     if (!view) return;
     if (!isMarkdown) {
-      view.dispatch({ effects: foldCompartment.reconfigure([]) });
+      // v1 review (2026-11-28) — the outline column stays, empty, so the gutter keeps its size between files.
+      view.dispatch({ effects: foldCompartment.reconfigure(outlineGutterSpacer(metaRef.current.settings.showGutter)) });
       return;
     }
     // Force the syntax tree fully parsed BEFORE installing the gutter: `ensureSyntaxTree` cannot do

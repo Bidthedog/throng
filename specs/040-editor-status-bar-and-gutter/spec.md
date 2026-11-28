@@ -753,6 +753,11 @@ a local `FR-010` sitting beside it would be read as the same requirement by anyo
   under **Editor** with a hand-written label and description.
 - **FR-041**: With `editor.showGutter = false`, **no line-number gutter** may be drawn in an editor
   panel, and the document text MUST begin at the panel's left padding.
+- **FR-041a** *(maintainer's v1 review, 2026-11-28)*: With the gutter on, it MUST be the **same width in every
+  editor**, whatever the file's language: the outline column a Markdown editor draws its fold markers in is reserved,
+  empty, in an editor whose language has no outline, and is one fixed width; the line-number column holds room for
+  four digits at least. So the text does not shift sideways as a panel moves between files (a file past 9,999 lines
+  widens the line numbers as it must). Later gutter details draw in these columns.
 - **FR-042**: **Both** editors MUST read the one setting — the editor panel and the **standalone editor**
   used by the preferences and theme editors — so the two surfaces can never disagree.
 - **FR-043**: Toggling `editor.showGutter` MUST take effect on **already-open editors** without
