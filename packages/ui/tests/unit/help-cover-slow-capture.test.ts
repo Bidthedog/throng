@@ -143,6 +143,21 @@ describe('the Help window hides its guide while a link prompt is up (FR-070)', (
     expect(plainCovers()).toHaveLength(0);
   });
 
+  /*
+   * A capture of a view a loaded display has not painted settles at once with an EMPTY image. That counted as a still,
+   * and a still that is empty is never sent, so the guide was hidden with nothing over its place:
+   * `help-window.e2e.ts:165` found no cover in the release's full lane on Linux, both attempts (run 46202826872), and
+   * main logged nothing, because only a missing still is logged.
+   */
+  it('with a capture that settles empty: the guide is hidden and covered plainly', async () => {
+    state.capture = () => Promise.resolve({ toPNG: () => Buffer.alloc(0), isEmpty: () => true });
+    const { asked, follow } = openHelp();
+    follow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toEqual([{ guideHiddenWhenAsked: true }]);
+    expect(plainCovers(), 'an empty still left the guide hidden with no cover at all').toHaveLength(1);
+  });
+
   it('with a capture that fails: the guide is hidden and covered plainly', async () => {
     state.capture = () => Promise.reject(new Error('capture failed'));
     const { asked, follow } = openHelp();
