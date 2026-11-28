@@ -44,7 +44,8 @@ grid.
 
 1. Right-click a cell, a row number or a column letter, and open **Insert**.
 2. Choose above, below, left or right, or the rows or columns you copied. **Rows Above…** and the other counted
-   inserts ask how many to add, in a box over the grid that you answer or close with Esc before you go on.
+   inserts ask how many to add, in a box that dims this panel until you answer it. Close it with **Esc**, its
+   **✕** or a click on the dimmed panel.
 
 To add a row at the end, type into the empty row below the last one. It joins the file only once you type or paste
 into it, and a new empty row appears under it.

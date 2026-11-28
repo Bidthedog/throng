@@ -49,6 +49,12 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Changed
 
+- Every dialog now looks and behaves the same. Go to Line, Go to Heading, Go to Page, Go to Row, the CSV grid's
+  counted inserts and Column Width…, and the cell dialog open over their own panel: they dim it and hold it, close
+  and Focus Mode included, until you answer or close them, while your other panels carry on working. Go to Heading
+  opens at the top of its panel. Quick Open, the tab picker and every confirmation dim the whole window instead. Any
+  dialog closes with **Esc**, its **✕** or a click on the dimmed area around it. ([guide](https://throng-ide.com/guide/editing/#jump-to-a-line), [#732](https://github.com/Bidthedog/throng/issues/732))
+- A panel's find bar draws above its zoom percentage and view controls rather than under them. ([guide](https://throng-ide.com/guide/finding/#find-and-replace-in-a-file), [#732](https://github.com/Bidthedog/throng/issues/732))
 - An editor's right-click menu no longer offers **Replace All**, which from there had nothing to replace; the find bar's Replace All and its key stay. ([guide](https://throng-ide.com/guide/finding/#find-and-replace-in-a-file))
 - On preview and grid menus, **Copy as** replaces the separate **Copy** row. The format the copy format setting picks shows **Ctrl+C**. ([guide](https://throng-ide.com/guide/previews/#copy-from-a-preview))
 - The File Explorer menu puts **Rename** above **New File**. ([guide](https://throng-ide.com/guide/files/#create-rename-and-delete-files-and-folders))

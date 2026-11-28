@@ -735,7 +735,7 @@ Files & Folders and Quick Open; toggle each provider off and on; change each siz
   of 120", digit-grouped). Its field MUST accept only a whole number from 1 to the page count — any other
   keystroke is refused — and Enter MUST scroll that page to the top and close the modal; Escape or a click
   outside closes it; focus returns to the pages either way. One command keeps one chord (Principle IV):
-  the command a Markdown preview opens Go to Heading with goes to a page where the provider is paged. *(Amended 2026-11-28, v1 review, #732: the **Go to Page…** row is the body menu's only; the panel (title) menu no longer offers it, nor Go to Heading… or Go to Row….)*
+  the command a Markdown preview opens Go to Heading with goes to a page where the provider is paged. *(Amended 2026-11-28, v1 review, #732: the **Go to Page…** row is the body menu's only; the panel (title) menu no longer offers it, nor Go to Heading… or Go to Row….)* *(Amended 2026-11-28, maintainer's v1 review, #732: Go to Page is the shared panel modal (073 FR-043b): centred over the PDF's panel, which it dims and disables. "A click outside" is a press on that scrim; its ✕ closes it too.)*
 - **FR-062c**: *(2026-11-19, second round.)* A PDF Preview MUST offer three **page layouts**, as themeable icon
   controls beside the view controls (pressed while current) and as checked rows of the body menu's View & state
   section (Principle VI): **Single Page** (one under another, the default), **Two Pages** (two to a row, like an

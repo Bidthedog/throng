@@ -54,7 +54,8 @@ stays in view in both.
 A preview keeps a Back and Forward history like a browser, and offers a Go to list for its content:
 headings in Markdown, pages in a PDF, rows in a CSV.
 
-1. Press **Ctrl+G** for Go to Heading (Go to Page in a PDF, Go to Row in a CSV).
+1. Press **Ctrl+G** for Go to Heading (Go to Page in a PDF, Go to Row in a CSV). The box dims this preview
+   until you choose, or close it with **Esc**, its **✕** or a click on the dimmed preview.
 2. Press **Alt+Left** and **Alt+Right** to step back and forward.
 3. Drag with the middle mouse button to scroll. Zoom as you would any panel.
 

@@ -508,7 +508,7 @@ all columns stay legible without a horizontal scrollbar, then drag a column bord
 - **FR-042**: A Markdown preview MUST offer a **Go to Heading** outline: a **pop-down** over the top of the
   preview, listing the document's headings, `h1`–`h6`, as a tree nested by level in document order, each
   labelled with its rendered text. It overlays the document and never moves or resizes it. *(Clarified
-  2026-09-28: a pop-down, not a strip.)*
+  2026-09-28: a pop-down, not a strip.)* *(Amended 2026-11-28, maintainer's v1 review, #732: the pop-down is the shared **panel modal**, opened at the **top centre** of its preview panel because it drops a list: it dims that panel and disables the rest of it until a heading is chosen or it is dismissed.)*
 - **FR-042a**: **Opening.** A bindable **Go to Heading** command MUST open it, shipping bound to **Ctrl+G**
   scoped to preview panels, and passing **046 FR-021**'s check within that scope; the preview's body and
   header menus MUST offer **Go to Heading…** (Principle VI). It opens with the **search box focused** and
@@ -518,7 +518,7 @@ all columns stay legible without a horizontal scrollbar, then drag a column bord
 - **FR-042c**: **Jumping.** Clicking an entry, or pressing Enter on it, MUST scroll the preview to that
   heading exactly where a `#slug` link lands, expanding any collapsed section around it (FR-040), and MUST
   record a history entry exactly as 044 FR-115 does for a same-document heading link. The pop-down then
-  closes. Esc, or a click outside it, closes it without jumping.
+  closes. Esc, or a click outside it, closes it without jumping. *(Amended 2026-11-28, maintainer's v1 review, #732: "a click outside it" is a press on its panel's scrim, or its ✕; a press in another panel leaves it open.)*
 - **FR-042d**: **Smooth scroll.** A jump MUST scroll smoothly over the duration set by a **Heading jump
   scroll duration** setting under Editor → Previews, in milliseconds, shipping at **200 ms**; **0** jumps
   instantly. With scroll synchronisation on, the editor follows the jump (044 FR-121f).

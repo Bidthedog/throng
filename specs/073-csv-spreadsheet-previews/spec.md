@@ -566,7 +566,7 @@ Markdown and Mermaid pattern, each setting working as labelled.
   the column header's menu (**Column Width…**). *(Amended 2026-11-27, maintainer's v1 review: Column Width… and
   the counted inserts ask in a modal over the grid's own panel. A scrim covers the grid and takes every press, the
   prompt sits in its middle with its number selected, Tab stays inside it, and Esc closes it. Other panels stay
-  usable.)*
+  usable.)* *(Amended 2026-11-28, maintainer's v1 review, #732: the prompt is the shared **panel modal**: its scrim dims the whole panel, header and status bar included, and a press on the scrim, its ✕, Esc or Cancel closes it. Supersedes "takes every press" above, where a press on the scrim kept the prompt open.)*
 - **FR-006a** *(Q13, 2026-11-19)*: A column header's right-click menu MUST offer **Reset Size**, returning
   the column to the default width and removing its stored width (FR-040). A row header's menu MUST offer
   **Reset Size**, collapsing an expanded row (FR-012) to one line. Both grids.
@@ -771,7 +771,7 @@ Markdown and Mermaid pattern, each setting working as labelled.
   for a value that parses as JSON, each line break together with the whitespace after it becomes one space;
   for any other text, each line break becomes one space and the rest is kept. The flattened value is
   written as one grid edit (one undo step), and nothing is written when the dialog's text is unchanged from
-  what it opened with. Esc and Cancel close it without writing. *(Refines FR-036 for long cells.)*
+  what it opened with. Esc and Cancel close it without writing. *(Refines FR-036 for long cells.)* *(Amended 2026-11-28, maintainer's v1 review, #732: the cell dialog is the shared **panel modal**, drawn over its grid's panel, which it dims and disables. Esc, its ✕ or a press on its scrim cancels it, as Cancel does.)*
 - **FR-036d** *(Q28, 2026-11-19)*: **Edit in Dialog…** MUST be shown disabled while more than one cell is
   selected.
 - **FR-036c** *(Q25, 2026-11-19)*: A cell whose value holds a line break MUST open in the cell dialog on
@@ -882,7 +882,7 @@ Markdown and Mermaid pattern, each setting working as labelled.
   from 1 to the count — any other keystroke refused — go there on Enter and close, close on Escape or a
   click outside, and return focus to what it was opened over. *(Supersedes 033 FR-022 and FR-023 for typed
   input: an out-of-range or non-numeric value can no longer be typed. A remembered Go to Line number
-  (033 FR-057 – FR-061) is still seeded and selected, clamped into the document's range.)*
+  (033 FR-057 – FR-061) is still seeded and selected, clamped into the document's range.)* *(Amended 2026-11-28, maintainer's v1 review, #732: the shared Go to dialog is a **panel modal**: centred in the panel it was opened over, dimming and disabling that panel alone, while other panels stay usable. "A click outside" is a press on that panel's scrim; its ✕ closes it as well. Every other panel-specific modal shares its frame (`common/modal.tsx`).)*
 
 #### Writing CSV
 
