@@ -29,6 +29,8 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+## 1.0.0-beta3 — 2026-11-28
+
 ### Added
 
 - A marked panel's menu offers **Unflag**, which clears its mark at once. ([guide](https://throng-ide.com/guide/attention/#flag-a-panel-as-a-reminder))
@@ -46,6 +48,20 @@ What changed in each release of throng, written for someone deciding whether to 
 - The CSV Preview Editor deletes whole rows or columns you select, from the row and column header menus, which also
   offer **Clear Cells**. **Insert Rows Above…** and the other counted inserts ask how many to add, and a new, empty
   CSV takes inserted rows and columns before it holds any data. **Tab** and **Shift+Tab** wrap from row to row. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#insert-rows-and-columns))
+- A user guide on [throng-ide.com](https://throng-ide.com/guide/), built from each release and searchable, teaching
+  throng task by task from a new [Quick start](https://throng-ide.com/guide/quick-start/#add-your-first-project).
+  **F1**, or **Help** in the cog menu, opens it in throng's own Help window, from the guide shipped with your copy, so it works offline; a terminal keeps F1 for its program.
+  ([guide](https://throng-ide.com/guide/#get-help-from-inside-throng), [#477](https://github.com/Bidthedog/throng/issues/477), [#693](https://github.com/Bidthedog/throng/issues/693))
+- Every setting, key binding and theme setting in Preferences has a one-line description and a **?** beside its
+  name that opens its own section of the reference, now split into a page per section. Panel types, the terminal
+  form, the Projects pane and Find in Files carry a **?** to the guide task that teaches them.
+  ([guide](https://throng-ide.com/guide/preferences/#find-a-setting), [#477](https://github.com/Bidthedog/throng/issues/477))
+- Every bundled everyday theme meets WCAG AA contrast, and the Themes picker marks each theme that does. The
+  notification count is readable on every theme. ([guide](https://throng-ide.com/guide/themes-and-icons/#check-a-theme-is-readable), [#61](https://github.com/Bidthedog/throng/issues/61), [#716](https://github.com/Bidthedog/throng/issues/716))
+- A project row's menu offers **Open in OS Explorer** and **Copy Path**. ([guide](https://throng-ide.com/guide/projects/#open-a-projects-folder-or-copy-its-path), [#681](https://github.com/Bidthedog/throng/issues/681))
+- Every clickable link's menu offers **Find in File Explorer**. ([guide](https://throng-ide.com/guide/editing/#follow-links-in-your-files), [#714](https://github.com/Bidthedog/throng/issues/714))
+- The Projects and Sub-workspaces headers carry count pills, and a collapsed Projects pane shows its attention
+  total. ([guide](https://throng-ide.com/guide/projects/#read-a-projects-row-at-a-glance), [#715](https://github.com/Bidthedog/throng/issues/715))
 
 ### Changed
 
@@ -86,9 +102,15 @@ What changed in each release of throng, written for someone deciding whether to 
   grid's Wrap and Lock rows. ([guide](https://throng-ide.com/guide/layout/#read-a-panels-header), [#732](https://github.com/Bidthedog/throng/issues/732))
 - A spreadsheet preview draws its values in a muted colour and its menus offer only what a read-only workbook can
   do: copy, select and go to a row. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#read-a-spreadsheet))
+- Preferences search needs every word you type and lists the best matches first. ([guide](https://throng-ide.com/guide/preferences/#find-a-setting), [#270](https://github.com/Bidthedog/throng/issues/270))
+- The Themes editor nests its blocks under the same headings throughout. ([guide](https://throng-ide.com/guide/themes-and-icons/#make-your-own-theme), [#319](https://github.com/Bidthedog/throng/issues/319))
+- Copy Path lists your OS's path forms first, with a line between the groups. ([guide](https://throng-ide.com/guide/projects/#open-a-projects-folder-or-copy-its-path), [#713](https://github.com/Bidthedog/throng/issues/713))
+- Preferences fold headings no longer show a Fold/Unfold popup on hover. ([guide](https://throng-ide.com/guide/preferences/#change-a-setting), [#717](https://github.com/Bidthedog/throng/issues/717))
+- A shell throng has no flavour for starts as a login shell, as PowerShell now does on macOS. ([guide](https://throng-ide.com/guide/terminals/#choose-your-shell))
 
 ### Fixed
 
+- A link followed in the Help window asks over a covered guide even on a busy machine, where the cover could vanish as the question appeared.
 - The CSV cell dialog fits the panel it opens over: in a narrow panel its right side and Save button are no longer cut off.
 - No shortcut key runs while Quick Open or another window-wide dialog is open, or from inside a panel's dialog: Find in Files and the rest wait until the dialog is closed or answered.
 - An editor's gutter keeps one width as you move between files: a plain text file keeps the space Markdown's outline arrows use, and the line numbers keep room for four digits.
@@ -105,36 +127,6 @@ What changed in each release of throng, written for someone deciding whether to 
 - The Synchronise Scrolling highlight no longer shifts a table row's layout, marks the right row from the editor
   side, and marks the next line when a scroll stops on a blank line. ([#733](https://github.com/Bidthedog/throng/issues/733))
 - Dragging a Markdown table's column border keeps it under the pointer instead of jumping on the first move.
-
-## 1.0.0-beta3 — 2026-11-27
-
-### Added
-
-- A user guide on [throng-ide.com](https://throng-ide.com/guide/), built from each release and searchable, teaching
-  throng task by task from a new [Quick start](https://throng-ide.com/guide/quick-start/#add-your-first-project).
-  **F1**, or **Help** in the cog menu, opens it in throng's own Help window, from the guide shipped with your copy, so it works offline; a terminal keeps F1 for its program.
-  ([guide](https://throng-ide.com/guide/#get-help-from-inside-throng), [#477](https://github.com/Bidthedog/throng/issues/477), [#693](https://github.com/Bidthedog/throng/issues/693))
-- Every setting, key binding and theme setting in Preferences has a one-line description and a **?** beside its
-  name that opens its own section of the reference, now split into a page per section. Panel types, the terminal
-  form, the Projects pane and Find in Files carry a **?** to the guide task that teaches them.
-  ([guide](https://throng-ide.com/guide/preferences/#find-a-setting), [#477](https://github.com/Bidthedog/throng/issues/477))
-- Every bundled everyday theme meets WCAG AA contrast, and the Themes picker marks each theme that does. The
-  notification count is readable on every theme. ([guide](https://throng-ide.com/guide/themes-and-icons/#check-a-theme-is-readable), [#61](https://github.com/Bidthedog/throng/issues/61), [#716](https://github.com/Bidthedog/throng/issues/716))
-- A project row's menu offers **Open in OS Explorer** and **Copy Path**. ([guide](https://throng-ide.com/guide/projects/#open-a-projects-folder-or-copy-its-path), [#681](https://github.com/Bidthedog/throng/issues/681))
-- Every clickable link's menu offers **Find in File Explorer**. ([guide](https://throng-ide.com/guide/editing/#follow-links-in-your-files), [#714](https://github.com/Bidthedog/throng/issues/714))
-- The Projects and Sub-workspaces headers carry count pills, and a collapsed Projects pane shows its attention
-  total. ([guide](https://throng-ide.com/guide/projects/#read-a-projects-row-at-a-glance), [#715](https://github.com/Bidthedog/throng/issues/715))
-
-### Changed
-
-- Preferences search needs every word you type and lists the best matches first. ([guide](https://throng-ide.com/guide/preferences/#find-a-setting), [#270](https://github.com/Bidthedog/throng/issues/270))
-- The Themes editor nests its blocks under the same headings throughout. ([guide](https://throng-ide.com/guide/themes-and-icons/#make-your-own-theme), [#319](https://github.com/Bidthedog/throng/issues/319))
-- Copy Path lists your OS's path forms first, with a line between the groups. ([guide](https://throng-ide.com/guide/projects/#open-a-projects-folder-or-copy-its-path), [#713](https://github.com/Bidthedog/throng/issues/713))
-- Preferences fold headings no longer show a Fold/Unfold popup on hover. ([guide](https://throng-ide.com/guide/preferences/#change-a-setting), [#717](https://github.com/Bidthedog/throng/issues/717))
-- A shell throng has no flavour for starts as a login shell, as PowerShell now does on macOS. ([guide](https://throng-ide.com/guide/terminals/#choose-your-shell))
-
-### Fixed
-
 - A save that fails part-way leaves the file as it was, and keys typed during a save stay unsaved rather than lost. ([#706](https://github.com/Bidthedog/throng/issues/706))
 - The Themes JSON editor keeps an unsaved edit when the active theme changes elsewhere. ([#707](https://github.com/Bidthedog/throng/issues/707))
 - Undoing a delete on Windows restores the latest Recycle Bin copy. ([#708](https://github.com/Bidthedog/throng/issues/708))
