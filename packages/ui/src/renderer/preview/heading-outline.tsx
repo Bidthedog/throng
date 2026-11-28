@@ -24,10 +24,17 @@
  * `collapsedNodes` narrows what THIS LIST shows; it has no connection at all to the document's own
  * Markdown fold state (`preview-panel.tsx`'s `foldState`) — collapsing a node here to tidy the outline
  * does not fold the document, and folding a section in the document does not collapse it here.
+ *
+ * ══ A PANEL MODAL, AT THE TOP CENTRE (#732) ══
+ *
+ * The frame is the shared panel modal (`common/modal.tsx`): it fades and disables its own preview panel, and Esc,
+ * the ✕ or a press on the scrim closes it without jumping (FR-042c). It opens at the top centre rather than in the
+ * middle, because it drops a list of options and the list grows downward.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { DocumentSymbol } from '@throng/core';
 import { Icon } from '../common/icon.js';
+import { Modal } from '../common/modal.js';
 import { flattenHeadings, visibleRows, type OutlineRow } from './heading-outline-model.js';
 import './heading-outline.css';
 
@@ -212,29 +219,18 @@ export function HeadingOutline({ panelId, open, headings, currentSlug, onJump, o
     [focusSearch],
   );
 
-  // FR-042c — a pointer-down anywhere outside the pop-down closes it without jumping. Capture phase,
-  // so a target that stops propagation (a panel's own drag handle) still closes it.
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const doc = rootRef.current?.ownerDocument ?? document;
-    const onPointerDown = (e: PointerEvent): void => {
-      if (rootRef.current && e.target instanceof Node && rootRef.current.contains(e.target)) return;
-      onClose();
-    };
-    doc.addEventListener('pointerdown', onPointerDown, true);
-    return () => doc.removeEventListener('pointerdown', onPointerDown, true);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   return (
-    <div
-      ref={rootRef}
+    <Modal
+      scope="panel"
+      panelId={panelId}
+      placement="top"
+      title="Go to Heading"
+      ariaLabel="Go to heading"
+      onDismiss={onClose}
+      testId={`heading-outline-${panelId}`}
       className="heading-outline"
-      data-testid={`heading-outline-${panelId}`}
-      role="dialog"
-      aria-label="Go to heading"
       onKeyDown={onRootKeyDown}
     >
       <div className="heading-outline__search">
@@ -284,7 +280,7 @@ export function HeadingOutline({ panelId, open, headings, currentSlug, onJump, o
           ))}
         </div>
       )}
-    </div>
+    </Modal>
   );
 }
 

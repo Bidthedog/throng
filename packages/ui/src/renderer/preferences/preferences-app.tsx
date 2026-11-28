@@ -304,7 +304,7 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
   return (
     <ThemeProvider theme={theme}>
       <OnEntryProvider value={onEntry}>
-      <div className="prefs-root" data-testid="preferences-window">
+      <div className="prefs-root" data-testid="preferences-window" data-modal-inert-root="">
         <HoverSuppression />
         <TitleBar identity={windowTitle('Preferences')} showCog={false} showMinimise={false} />
         <div className="prefs-body">

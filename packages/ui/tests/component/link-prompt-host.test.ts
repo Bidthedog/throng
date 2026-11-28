@@ -43,7 +43,9 @@ async function asked(id = 7): Promise<void> {
 describe('the external-link prompt, inline (080 FR-063, FR-070)', () => {
   it('shows the whole address in the common dialog, with Cancel focused', async () => {
     await asked();
-    expect(screen.getByTestId('link-prompt')).toHaveClass('modal');
+    // The shared modal's box (#732), holding the decision dialog's content.
+    expect(screen.getByTestId('link-prompt')).toHaveClass('throng-modal');
+    expect(screen.getByTestId('link-prompt').querySelector('.modal')).not.toBeNull();
     await waitFor(() => expect(screen.getByTestId('link-prompt-cancel')).toHaveFocus());
   });
 

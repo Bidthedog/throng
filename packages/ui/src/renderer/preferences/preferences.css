@@ -718,20 +718,11 @@
 
 /* Capture modal (US3). */
 
-
+/* The content of the key-capture and name dialogs; the box and scrim are the shared modal's (common/modal, #732). */
 .capture-modal {
-  min-width: 320px;
-  max-width: 90vw;
-  padding: 18px;
-  background: var(--throng-colour-surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-}
-
-.capture-modal__title {
-  margin: 0 0 6px;
-  font-size: 15px;
+  box-sizing: border-box;
+  min-width: min(320px, 100%);
+  padding: 10px 18px 18px;
 }
 
 .capture-modal__hint {
@@ -1602,16 +1593,6 @@
  * failure nor ask for consent — they take INPUT. A chord to bind; a name for a theme. Folding them
  * into a confirmation would have been unification for its own sake, and the sweep is about the
  * surfaces that say the same thing in different ways. */
-.capture-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(0 0 0 / 45%);
-}
-
 .capture-modal__btn--primary {
   background: var(--throng-colour-confirmButtonBg);
   border-color: var(--throng-colour-confirmButtonBorder);

@@ -2001,7 +2001,7 @@ textarea,
   color: var(--text-dim);
 }
 
-/* --- Confirmation modal (FR-042/043/044) ----------------------------- */
+/* --- The app-closing overlay's full-window frame (005 / FR-015); every dialog is the shared modal (#732) --- */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -2010,23 +2010,6 @@ textarea,
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.5);
-}
-
-/*
- * A transient overlay (Quick Open, Go To Line, the tab picker, the language picker) draws NO scrim
- * of its own — one shared scrim is painted from `<body>` instead, for as long as the overlay
- * registry holds a claim.
- *
- * The reason is a hand-off, not tidiness. Those overlays replace one another, and the ones that live
- * in different component trees can have their unmount and mount committed in separate frames — one
- * frame with no scrim, the whole window flashing to full brightness and back. The registry's slot is
- * continuous across a hand-off, so a scrim keyed on it simply has no gap to expose.
- *
- * Every other `.modal-overlay` keeps its own background: confirm, project settings and the app-close
- * prompt never hand off to anything.
- */
-.modal-overlay--transient {
-  background: transparent;
 }
 
 /*
@@ -2043,17 +2026,15 @@ textarea,
   position: fixed;
   inset: 0;
   z-index: 1999;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--throng-modal-scrim-app);
   pointer-events: none;
 }
 
+/* The content of a decision dialog. The box, its scrim and its header are the shared modal's (common/modal, #732). */
 .modal {
+  box-sizing: border-box;
   width: min(420px, 90vw);
-  padding: 18px 20px;
-  background: var(--throng-colour-surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+  padding: 10px 20px 18px;
 }
 
 /* Full-screen blocking "closing…" overlay (005 / FR-015). Sits above everything
@@ -2946,7 +2927,7 @@ textarea,
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 7;
+  z-index: 35;
   border: 1px solid var(--panel-border-colour, var(--throng-colour-activePanelBorder));
   /* The panel's 6px corner, less its 1px border: the padding box's own curve. */
   border-radius: 5px;
@@ -3025,6 +3006,12 @@ textarea,
    in the accent and fades. An overlay above the body, animating opacity only (Constitution XII — no
    layout, compositor-only), and never in the pointer's way. The panel-flash module removes it after
    FLASH_DURATION_MS, which this duration matches. */
+/* #732 — where a panel's modals are drawn (common/modal). No box of its own: the modal's scrim is laid against the
+   panel box, over the header, body and status bar together. */
+.panel-box__modal-host {
+  display: contents;
+}
+
 .panel-box__flash {
   position: absolute;
   inset: 0;
@@ -3886,19 +3873,13 @@ button.icon-button.help-link .icon {
 
 /* 021 follow-up — modals (confirmations, prompts, the project settings dialog) inherit the BASE
    application font. The separate `dialog` typography role was retired: a dialog is not a place that
-   should answer to its own font, so it reads as the rest of the application does. */
-.modal {
-  font-family: var(--throng-font-family);
-  font-size: var(--throng-font-size);
-  font-weight: var(--throng-font-weight-normal);
-}
+   should answer to its own font, so it reads as the rest of the application does. The shared modal's box
+   sets it (common/modal, #732). */
 
 /*
  * --- The general list-and-choose picker (031 US3 / FR-026–FR-028g) ------
  *
- * Rides on `.modal-overlay` rather than declaring its own scrim: it is the same thing — a
- * full-viewport, centred, modal surface — and the floating-surface guard has already answered the
- * "does it flip and clamp?" question for that class (there is no edge to flip away from).
+ * The content of the shared modal (common/modal, #732), which draws the scrim, the box and its header.
  */
 .picker {
   display: flex;
@@ -3906,12 +3887,6 @@ button.icon-button.help-link .icon {
   width: min(520px, 90vw);
   max-height: min(60vh, 420px);
   overflow: hidden;
-  background: var(--throng-colour-surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
-  font-family: var(--throng-font-family);
-  font-size: var(--throng-font-size);
 }
 
 .picker__input {

@@ -27,15 +27,16 @@ import { ALL_DEFAULT_THEMES, THRONG_THEME, contrastRatio, type Theme } from '@th
  */
 const FLOOR = 1.5;
 
-const CSS = readFileSync(
-  fileURLToPath(new URL('../../src/renderer/preview/heading-outline.css', import.meta.url)),
-  'utf8',
-).replace(/\/\*[\s\S]*?\*\//g, ' ');
+const read = (path: string): string =>
+  readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
+const CSS = read('../../src/renderer/preview/heading-outline.css');
+// #732 — the pop-down is drawn in the shared modal's box, which paints the background its list scrolls over.
+const MODAL_CSS = read('../../src/renderer/common/modal.css');
 
 /** The `--throng-colour-<token>` a rule's `background` names, or undefined when the rule is absent. */
-function backgroundTokenOf(selector: string): string | undefined {
+function backgroundTokenOf(selector: string, css = CSS): string | undefined {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const rule = new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`).exec(CSS);
+  const rule = new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`).exec(css);
   if (!rule) return undefined;
   return /background\s*:\s*var\(--throng-colour-([A-Za-z0-9]+)/.exec(rule[1]!)?.[1];
 }
@@ -43,7 +44,7 @@ function backgroundTokenOf(selector: string): string | undefined {
 const themes: Record<string, Theme> = { throng: THRONG_THEME, ...ALL_DEFAULT_THEMES };
 
 describe('the Go to Heading pop-down background vs its scrollbar thumb (FR-079, R20)', () => {
-  const surfaceToken = backgroundTokenOf('.heading-outline');
+  const surfaceToken = backgroundTokenOf('.heading-outline') ?? backgroundTokenOf('.throng-modal', MODAL_CSS);
   const thumbToken = backgroundTokenOf('.heading-outline__list::-webkit-scrollbar-thumb');
 
   it('names both colours from theme tokens (guard: the checks below are not vacuous)', () => {

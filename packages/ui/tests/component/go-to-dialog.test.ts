@@ -28,10 +28,21 @@ describe('the Go to dialog', () => {
     expect(screen.getByTestId('goto-status').textContent).toBe('Line 1 of 120');
   });
 
-  it('is the app\'s shared dialog surface, over a transient scrim', () => {
-    mount();
-    expect(screen.getByRole('dialog')).toHaveClass('picker');
-    expect(screen.getByTestId('goto-overlay')).toHaveClass('modal-overlay', 'modal-overlay--transient');
+  it('is the shared panel modal (#732), titled, with the picker\'s field inside', () => {
+    mount({ panelId: 'p1' });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveClass('throng-modal');
+    expect(dialog).toHaveAttribute('data-modal-scope', 'panel');
+    expect(dialog.querySelector('.throng-modal__body.picker')).not.toBeNull();
+    expect(dialog.querySelector('.throng-modal__title')?.textContent).toBe('Go to Row');
+    expect(screen.getByTestId('goto-overlay')).toHaveClass('throng-modal-overlay', 'throng-modal-overlay--panel', 'throng-modal-overlay--centre');
+  });
+
+  it('closes from its ✕', () => {
+    const m = mount();
+    fireEvent.click(screen.getByTestId('goto-close'));
+    expect(m.onDismiss).toHaveBeenCalledOnce();
+    expect(m.onGo).not.toHaveBeenCalled();
   });
 
   it('takes the keyboard in its field, empty when it has no seed', () => {

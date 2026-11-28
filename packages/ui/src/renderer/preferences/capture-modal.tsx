@@ -20,6 +20,7 @@ import {
   type CaptureEvent,
 } from '@throng/core';
 import { candidateEvent, chordCandidates, effectiveShift, type ChordEventLike } from '../config/chord-key.js';
+import { Modal } from '../common/modal.js';
 
 /**
  * Key-binding capture modal (feature 007, FR-031/032/032a/033/033a/034; 046 FR-124, FR-126). While
@@ -259,65 +260,64 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
   }, [action, label, bindings, onApply, onClose]);
 
   return (
-    <div className="capture-overlay" data-testid="capture-modal" role="dialog" aria-modal="true">
-      <div className="capture-modal">
-        <h3 className="capture-modal__title">Bind “{label}”</h3>
-        <p className="capture-modal__hint">
-          Press the key combination. For a two-key chord, keep the modifiers held and press both keys.
-        </p>
-        <div className="capture-modal__chord-row">
-          <div className="capture-modal__chord" data-testid="capture-live">
-            {live ? chordLabel(live) : '—'}
-          </div>
+    // The shared app modal (#732). Its keys are all this box's (the capture listener above takes them first); the close button
+    // or a press on the scrim closes it without binding, as bare Escape does.
+    <Modal scope="app" title={`Bind “${label}”`} onDismiss={onClose} testId="capture-modal" className="capture-modal">
+      <p className="capture-modal__hint">
+        Press the key combination. For a two-key chord, keep the modifiers held and press both keys.
+      </p>
+      <div className="capture-modal__chord-row">
+        <div className="capture-modal__chord" data-testid="capture-live">
+          {live ? chordLabel(live) : '—'}
         </div>
-        {pending ? (
-          <p className="capture-modal__pending" data-testid="capture-pending">
-            {chordLabel(pending)} — release every key to record it.
+      </div>
+      {pending ? (
+        <p className="capture-modal__pending" data-testid="capture-pending">
+          {chordLabel(pending)} — release every key to record it.
+        </p>
+      ) : null}
+      {error ? (
+        <p className="capture-modal__error" data-testid="capture-error">
+          {error}
+        </p>
+      ) : null}
+      {conflict ? (
+        <div className="capture-modal__conflict" data-testid="capture-conflict">
+          <p>
+            <code>{chordLabel(conflict.token)}</code> is already bound to <strong>{conflict.action}</strong>.
+            {conflict.firstStroke ? ' Choose a different first key.' : ''}
+            {conflict.prefixOfOther
+              ? ` It is the first stroke of ${conflict.action}'s key binding — choose a different key.`
+              : ''}
           </p>
-        ) : null}
-        {error ? (
-          <p className="capture-modal__error" data-testid="capture-error">
-            {error}
-          </p>
-        ) : null}
-        {conflict ? (
-          <div className="capture-modal__conflict" data-testid="capture-conflict">
-            <p>
-              <code>{chordLabel(conflict.token)}</code> is already bound to <strong>{conflict.action}</strong>.
-              {conflict.firstStroke ? ' Choose a different first key.' : ''}
-              {conflict.prefixOfOther
-                ? ` It is the first stroke of ${conflict.action}'s key binding — choose a different key.`
-                : ''}
-            </p>
-            <div className="capture-modal__buttons">
-              {conflict.firstStroke || conflict.prefixOfOther ? null : (
-                <button
-                  type="button"
-                  data-testid="capture-reassign"
-                  className="capture-modal__btn capture-modal__btn--primary"
-                  onClick={() => onApply(applyReassign(bindings, conflict.action, action, conflict.token))}
-                >
-                  Reassign
-                </button>
-              )}
+          <div className="capture-modal__buttons">
+            {conflict.firstStroke || conflict.prefixOfOther ? null : (
               <button
                 type="button"
-                data-testid="capture-cancel"
-                className="capture-modal__btn"
-                onClick={onClose}
+                data-testid="capture-reassign"
+                className="capture-modal__btn capture-modal__btn--primary"
+                onClick={() => onApply(applyReassign(bindings, conflict.action, action, conflict.token))}
               >
-                Cancel
+                Reassign
               </button>
-            </div>
-          </div>
-        ) : (
-          <div className="capture-modal__buttons">
-            <button type="button" className="capture-modal__btn" data-testid="capture-close" onClick={onClose}>
+            )}
+            <button
+              type="button"
+              data-testid="capture-cancel"
+              className="capture-modal__btn"
+              onClick={onClose}
+            >
               Cancel
             </button>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <div className="capture-modal__buttons">
+          <button type="button" className="capture-modal__btn" data-testid="capture-close" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </Modal>
   );
 }

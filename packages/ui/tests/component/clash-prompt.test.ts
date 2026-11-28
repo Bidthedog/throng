@@ -140,7 +140,8 @@ describe('what the question says (050 T052, FR-018)', () => {
     render(host());
     ask();
 
-    const labels = within(screen.getByTestId('clash-dialog'))
+    // The decision buttons; the shared modal's ✕ (#732) sits in the header, apart from them.
+    const labels = within(screen.getByTestId('clash-dialog').querySelector<HTMLElement>('.modal__buttons')!)
       .getAllByRole('button')
       .map((b) => b.textContent);
     expect(labels).toEqual(['Cancel', 'Skip', 'Keep both', 'Replace']);

@@ -90,7 +90,8 @@ describe('Replace All with folded matches', () => {
     await waitFor(() => expect(dialog()).toBeTruthy());
     expect(screen.getByText('Replace in folded sections')).toBeTruthy();
     expect(dialog()).toHaveTextContent('3 of 4 matches are inside folded sections.');
-    const labels = Array.from(dialog().querySelectorAll('button')).map((b) => b.textContent);
+    // The decision buttons; the shared modal's ✕ (#732) sits in the header, apart from them.
+    const labels = Array.from(dialog().querySelectorAll('.modal__buttons button')).map((b) => b.textContent);
     expect(labels).toEqual(['Cancel', 'Replace and keep folded', 'Replace and unfold']);
     expect(document.activeElement?.textContent).toBe('Replace and unfold');
     expect(docText()).toBe(DOC); // nothing happened yet

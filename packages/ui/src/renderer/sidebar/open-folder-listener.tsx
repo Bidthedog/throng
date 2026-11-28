@@ -33,8 +33,8 @@ const parentLeaf = (p: string): string | undefined => {
   return parts.length > 1 ? parts[parts.length - 2] : undefined;
 };
 
-/** Whether a modal dialog is up: every modal in the renderer says `aria-modal`. */
-const modalOpen = (): boolean => document.querySelector('[aria-modal="true"]') !== null;
+/** Whether a modal dialog is up over the window: every modal says `aria-modal`; a panel's own (#732) blocks only its panel. */
+const modalOpen = (): boolean => document.querySelector('[aria-modal="true"]:not([data-modal-scope="panel"])') !== null;
 
 export function OpenFolderListener(): ReactElement | null {
   const { projects, loading, createProject, switchProject, loadProject } = useProjects();

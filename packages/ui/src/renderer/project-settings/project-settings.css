@@ -53,18 +53,6 @@
   border-radius: 6px;
 }
 
-/* 060 FR-044 — the title and its dismiss ✕ on one row. */
-.project-settings__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.project-settings__header .modal__title {
-  margin: 0;
-}
-
 /* A section heading and its shortcut to the global list in Preferences: the shortcut in the button column. */
 .project-settings__section-head {
   display: grid;

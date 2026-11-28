@@ -329,36 +329,19 @@
 }
 
 /*
- * FR-006, T8, T10 — Column Width… and the counted inserts: a modal over the grid body. The scrim covers the body and
- * takes every press; the form sits in its middle.
+ * FR-006, T8, T10 — Column Width… and the counted inserts: the content of a panel modal (common/modal, #732), which
+ * draws the scrim and the box.
  */
-.preview-grid-prompt {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  background: rgba(0, 0, 0, 0.35);
-}
-
 .preview-grid-width {
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--throng-colour-border);
-  border-radius: 6px;
-  background: var(--throng-colour-surface);
-  color: var(--throng-colour-text);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  padding: 10px 16px 14px;
 }
 
 .preview-grid-width input {
   width: 6em;
-  margin-left: 6px;
 }
 
 .preview-grid-width__buttons {

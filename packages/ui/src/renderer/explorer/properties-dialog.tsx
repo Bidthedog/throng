@@ -6,7 +6,8 @@
  * with the items' own figures, and a folder's contents (size, files, folders) arrive afterwards as
  * `FolderTally` pushes while the walk runs, labelled as still being calculated until it is done
  * (FR-048). Closing it, however it closes, stops the walk (FR-049): from the X at its top right, from a
- * click on the scrim, or with Escape. There is no Close button (FR-119).
+ * press on the scrim, or with Escape. There is no Close button (FR-119). The frame is the shared app modal
+ * (`common/modal.tsx`, #732).
  *
  * Every value carries a copy button that places that value on the clipboard (FR-120); a raw count is
  * copied without the digit grouping it is displayed with.
@@ -20,10 +21,10 @@
  * and the two actions (reveal in the OS file manager through the existing seam, and the OS's own
  * properties window where the platform has one, absent where it has none, FR-122).
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { formatGrouped, logCaught, type FolderTally, type ItemKind, type ItemProperties } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
-import { useFocusTrap } from '../common/focus-trap.js';
+import { Modal } from '../common/modal.js';
 
 type Opened = Awaited<ReturnType<NonNullable<NonNullable<Window['throng']>['properties']>['open']>>;
 
@@ -101,10 +102,7 @@ export function PropertiesDialog({
   relPaths: readonly string[];
   onClose: () => void;
 }): ReactElement {
-  const titleId = useId();
-  const trap = useFocusTrap<HTMLDivElement>(true);
-  const dismissRef = useRef<HTMLDivElement>(null);
-  const downOnScrim = useRef(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [tally, setTally] = useState<FolderTally | null>(null);
   // Paths main found deleted or renamed while the walk ran (T112); a tally carrying them is the last one.
@@ -155,7 +153,8 @@ export function PropertiesDialog({
   }, []);
 
   useEffect(() => {
-    dismissRef.current?.querySelector('button')?.focus();
+    // The ✕ takes the keyboard on open (FR-119), not the read-only path field the shared modal would pick.
+    boxRef.current?.querySelector<HTMLElement>('[data-testid="properties-dismiss"]')?.focus();
   }, []);
 
   const close = useCallback(() => {
@@ -212,184 +211,157 @@ export function PropertiesDialog({
   const access = item?.access;
 
   return (
-    <div
-      className="modal-overlay"
-      data-testid="properties-overlay"
-      onMouseDown={(e) => {
-        downOnScrim.current = e.target === e.currentTarget;
-        if (downOnScrim.current) e.preventDefault();
-      }}
-      // A press that began inside the dialog (selecting the path) and ended on the scrim is not a click on it.
-      onClick={(e) => {
-        if (e.target === e.currentTarget && downOnScrim.current) close();
+    <Modal
+      scope="app"
+      title={title}
+      onDismiss={close}
+      testId="properties-dialog"
+      overlayTestId="properties-overlay"
+      closeTestId="properties-dismiss"
+      className="modal modal--wide properties-dialog"
+      boxRef={(el) => {
+        boxRef.current = el;
       }}
     >
-      <div
-        className="modal modal--wide properties-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="properties-dialog"
-        ref={trap.ref}
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            close();
-            return;
-          }
-          trap.onKeyDown(e);
-        }}
-      >
-        <div className="properties-dialog__head">
-          <h3 className="modal__title" id={titleId}>
-            {title}
-          </h3>
-          <div ref={dismissRef}>
-            <IconButton token="dismiss" title="Close" testId="properties-dismiss" onClick={close} />
-          </div>
-        </div>
+      {items === null ? (
+        <p className="properties-dialog__busy" data-testid="properties-busy" aria-busy="true" role="status">
+          Loading…
+        </p>
+      ) : null}
 
-        {items === null ? (
-          <p className="properties-dialog__busy" data-testid="properties-busy" aria-busy="true" role="status">
-            Loading…
-          </p>
+      <dl className="properties-grid">
+        {single ? (
+          <Row label="Name" id="name" testId="properties-name" copy={item?.name ?? leaf(relPaths[0]!)}>
+            {item?.name ?? leaf(relPaths[0]!)}
+          </Row>
+        ) : (
+          <Row label="Items" id="items" testId="properties-names" copy={relPaths.map(leaf).join(', ')}>
+            {relPaths.map(leaf).join(', ')}
+          </Row>
+        )}
+
+        {item !== null ? (
+          <>
+            <dt>Path</dt>
+            <dd className="properties-grid__value properties-grid__path">
+              <input
+                className="properties-grid__path-input"
+                data-testid="properties-path"
+                aria-label="Full path"
+                readOnly
+                value={item.path}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <IconButton
+                token="copy"
+                title="Copy path"
+                testId="properties-copy-path"
+                onClick={() => void window.throng?.clipboard?.write({ text: item.path, mode: 'verbatim' })}
+              />
+            </dd>
+            <Row label="Type" id="type" testId="properties-type" copy={TYPE_WORDS[item.type]}>
+              {TYPE_WORDS[item.type]}
+            </Row>
+            {item.linkTarget !== undefined ? (
+              <Row label="Points to" id="link-target" testId="properties-link-target" copy={item.linkTarget}>
+                {item.linkTarget}
+              </Row>
+            ) : null}
+          </>
         ) : null}
 
-        <dl className="properties-grid">
-          {single ? (
-            <Row label="Name" id="name" testId="properties-name" copy={item?.name ?? leaf(relPaths[0]!)}>
-              {item?.name ?? leaf(relPaths[0]!)}
-            </Row>
-          ) : (
-            <Row label="Items" id="items" testId="properties-names" copy={relPaths.map(leaf).join(', ')}>
-              {relPaths.map(leaf).join(', ')}
-            </Row>
-          )}
+        {items !== null && (item === null || item.type !== 'folder') ? sizeRow : null}
 
-          {item !== null ? (
-            <>
-              <dt>Path</dt>
-              <dd className="properties-grid__value properties-grid__path">
-                <input
-                  className="properties-grid__path-input"
-                  data-testid="properties-path"
-                  aria-label="Full path"
-                  readOnly
-                  value={item.path}
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <IconButton
-                  token="copy"
-                  title="Copy path"
-                  testId="properties-copy-path"
-                  onClick={() => void window.throng?.clipboard?.write({ text: item.path, mode: 'verbatim' })}
-                />
-              </dd>
-              <Row label="Type" id="type" testId="properties-type" copy={TYPE_WORDS[item.type]}>
-                {TYPE_WORDS[item.type]}
-              </Row>
-              {item.linkTarget !== undefined ? (
-                <Row label="Points to" id="link-target" testId="properties-link-target" copy={item.linkTarget}>
-                  {item.linkTarget}
-                </Row>
-              ) : null}
-            </>
-          ) : null}
-
-          {items !== null && (item === null || item.type !== 'folder') ? sizeRow : null}
-
-          {showContents ? (
-            <Row
-              label="Contents"
-              id="contents"
-              testId="properties-contents"
-              busy={calculating}
-              copy={walked && tally === null ? null : contentsText(false)}
-            >
-              {walked && tally === null ? 'Calculating…' : contentsText(true)}
-              {calculating && tally !== null ? <span className="properties-grid__calculating"> Calculating…</span> : null}
-              {tally !== null && tally.skipped > 0 ? (
-                <span className="properties-grid__skipped" data-testid="properties-skipped">
-                  {' '}
-                  {count(tally.skipped, 'folder', 'folders')} could not be read
-                </span>
-              ) : null}
-            </Row>
-          ) : null}
-
-          {item !== null && item.type === 'folder' && showContents ? sizeRow : null}
-
-          {item !== null ? (
-            <>
-              <Row label="Attributes" id="attributes" testId="properties-attributes" copy={attributeWords(item)}>
-                {attributeWords(item)}
-              </Row>
-              {/* FR-121 — a single item's owner, group and permissions, where the OS reports them. Read-only. */}
-              {access?.owner !== undefined ? (
-                <Row label="Owner" id="owner" testId="properties-owner" copy={access.owner}>
-                  {access.owner}
-                </Row>
-              ) : null}
-              {access?.group !== undefined ? (
-                <Row label="Group" id="group" testId="properties-group" copy={access.group}>
-                  {access.group}
-                </Row>
-              ) : null}
-              {access?.modeSymbolic !== undefined ? (
-                <Row label="Permissions" id="permissions" testId="properties-permissions" copy={access.modeSymbolic}>
-                  {access.modeSymbolic}
-                </Row>
-              ) : null}
-              {access?.modeOctal !== undefined ? (
-                <Row label="Octal" id="octal" testId="properties-octal" copy={access.modeOctal}>
-                  {access.modeOctal}
-                </Row>
-              ) : null}
-              <Row label="Created" id="created" testId="properties-created" copy={when(item.created)}>
-                {when(item.created)}
-              </Row>
-              <Row label="Modified" id="modified" testId="properties-modified" copy={when(item.modified)}>
-                {when(item.modified)}
-              </Row>
-              <Row label="Accessed" id="accessed" testId="properties-accessed" copy={when(item.accessed)}>
-                {when(item.accessed)}
-              </Row>
-            </>
-          ) : null}
-        </dl>
-
-        {gone.length > 0 ? (
-          <p className="properties-dialog__gone" data-testid="properties-gone" role="status">
-            {single
-              ? 'This item no longer exists.'
-              : `${count(gone.length, 'item', 'items')} no longer ${gone.length === 1 ? 'exists' : 'exist'}.`}
-          </p>
+        {showContents ? (
+          <Row
+            label="Contents"
+            id="contents"
+            testId="properties-contents"
+            busy={calculating}
+            copy={walked && tally === null ? null : contentsText(false)}
+          >
+            {walked && tally === null ? 'Calculating…' : contentsText(true)}
+            {calculating && tally !== null ? <span className="properties-grid__calculating"> Calculating…</span> : null}
+            {tally !== null && tally.skipped > 0 ? (
+              <span className="properties-grid__skipped" data-testid="properties-skipped">
+                {' '}
+                {count(tally.skipped, 'folder', 'folders')} could not be read
+              </span>
+            ) : null}
+          </Row>
         ) : null}
 
-        <div className="properties-dialog__actions">
+        {item !== null && item.type === 'folder' && showContents ? sizeRow : null}
+
+        {item !== null ? (
+          <>
+            <Row label="Attributes" id="attributes" testId="properties-attributes" copy={attributeWords(item)}>
+              {attributeWords(item)}
+            </Row>
+            {/* FR-121 — a single item's owner, group and permissions, where the OS reports them. Read-only. */}
+            {access?.owner !== undefined ? (
+              <Row label="Owner" id="owner" testId="properties-owner" copy={access.owner}>
+                {access.owner}
+              </Row>
+            ) : null}
+            {access?.group !== undefined ? (
+              <Row label="Group" id="group" testId="properties-group" copy={access.group}>
+                {access.group}
+              </Row>
+            ) : null}
+            {access?.modeSymbolic !== undefined ? (
+              <Row label="Permissions" id="permissions" testId="properties-permissions" copy={access.modeSymbolic}>
+                {access.modeSymbolic}
+              </Row>
+            ) : null}
+            {access?.modeOctal !== undefined ? (
+              <Row label="Octal" id="octal" testId="properties-octal" copy={access.modeOctal}>
+                {access.modeOctal}
+              </Row>
+            ) : null}
+            <Row label="Created" id="created" testId="properties-created" copy={when(item.created)}>
+              {when(item.created)}
+            </Row>
+            <Row label="Modified" id="modified" testId="properties-modified" copy={when(item.modified)}>
+              {when(item.modified)}
+            </Row>
+            <Row label="Accessed" id="accessed" testId="properties-accessed" copy={when(item.accessed)}>
+              {when(item.accessed)}
+            </Row>
+          </>
+        ) : null}
+      </dl>
+
+      {gone.length > 0 ? (
+        <p className="properties-dialog__gone" data-testid="properties-gone" role="status">
+          {single
+            ? 'This item no longer exists.'
+            : `${count(gone.length, 'item', 'items')} no longer ${gone.length === 1 ? 'exists' : 'exist'}.`}
+        </p>
+      ) : null}
+
+      <div className="properties-dialog__actions">
+        <IconButton
+          token="folderOpen"
+          title={single ? 'Show in file manager' : 'Select one item to show it in the file manager'}
+          testId="properties-reveal"
+          disabled={!single}
+          onClick={() => {
+            if (single) void window.throng?.files?.reveal(relPaths[0]!);
+          }}
+        />
+        {showOs ? (
           <IconButton
-            token="folderOpen"
-            title={single ? 'Show in file manager' : 'Select one item to show it in the file manager'}
-            testId="properties-reveal"
-            disabled={!single}
+            token="settings"
+            title={osTitle}
+            testId="properties-os"
+            disabled={!osUsable}
             onClick={() => {
-              if (single) void window.throng?.files?.reveal(relPaths[0]!);
+              if (osUsable && item !== null) void window.throng?.properties?.showOsProperties(item.path);
             }}
           />
-          {showOs ? (
-            <IconButton
-              token="settings"
-              title={osTitle}
-              testId="properties-os"
-              disabled={!osUsable}
-              onClick={() => {
-                if (osUsable && item !== null) void window.throng?.properties?.showOsProperties(item.path);
-              }}
-            />
-          ) : null}
-        </div>
+        ) : null}
       </div>
-    </div>
+    </Modal>
   );
 }

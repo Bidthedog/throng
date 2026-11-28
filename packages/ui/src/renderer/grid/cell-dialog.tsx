@@ -6,17 +6,19 @@
  * text being edited: what it opened with and what saving writes (`flattenCellText`) are decided by the caller.
  *
  * Keyboard: Esc cancels and Ctrl/Cmd+Enter saves, both caught before CodeMirror sees them (its own keymap binds
- * Mod-Enter to insert a blank line); Tab stays inside the dialog (`useFocusTrap`). A click outside does nothing,
- * so a stray click cannot lose the text. Its buttons keep text labels: they are the decision being made.
+ * Mod-Enter to insert a blank line); Tab stays inside the dialog. It is a PANEL modal (`common/modal.tsx`, #732):
+ * drawn over the grid's panel, which it fades and disables, and closed like every modal by Esc, the ✕ or a press on
+ * the scrim (maintainer's v1 review, 2026-11-28, superseding "a click outside does nothing"). Its buttons keep text
+ * labels: they are the decision being made.
  */
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
-import { createPortal } from 'react-dom';
-import { dialogHost } from '../common/dialog-host.js';
-import { useFocusTrap } from '../common/focus-trap.js';
+import { Modal } from '../common/modal.js';
 import { StandaloneEditor } from '../editor/standalone-editor.js';
 import './cell-dialog.css';
 
 export interface CellDialogProps {
+  /** The panel the dialog is over: it fades and disables that panel alone. */
+  panelId?: string;
   /** Names the cell, e.g. `B3`. */
   cellLabel: string;
   /** What the dialog opens with (a JSON value already pretty-printed). */
@@ -30,22 +32,11 @@ export interface CellDialogProps {
   returnFocus?(): void;
 }
 
-export function CellDialog({ cellLabel, initial, json, onSave, onCancel, returnFocus }: CellDialogProps): ReactElement {
+export function CellDialog({ panelId, cellLabel, initial, json, onSave, onCancel, returnFocus }: CellDialogProps): ReactElement {
   const [text, setText] = useState(initial);
   const textRef = useRef(text);
   textRef.current = text;
-  const trap = useFocusTrap<HTMLDivElement>(true);
   const rootRef = useRef<HTMLDivElement | null>(null);
-
-  /*
-   * Focus goes back as an UNMOUNT cleanup, declared after the trap. React runs unmount cleanups in declaration order,
-   * so the trap's focusin guard is gone first; focusing the grid while it was still installed pulled focus straight
-   * back into the closing dialog, which then left it on the page body — the grid looked focused and no shortcut
-   * reached it (reported 2026-11-19; the same order `goto-line.tsx` and `go-to-dialog.tsx` keep).
-   */
-  const returnTo = useRef(returnFocus);
-  returnTo.current = returnFocus;
-  useEffect(() => () => returnTo.current?.(), []);
 
   // Focus goes to the editor, caret in the text, so typing starts at once.
   useEffect(() => {
@@ -54,6 +45,7 @@ export function CellDialog({ cellLabel, initial, json, onSave, onCancel, returnF
   }, []);
 
   const onKeyDownCapture = (e: ReactKeyboardEvent<HTMLDivElement>): void => {
+    // Esc is claimed here, in the capture phase, before CodeMirror's own keymap can use it.
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -65,45 +57,37 @@ export function CellDialog({ cellLabel, initial, json, onSave, onCancel, returnF
     }
   };
 
-  // Drawn at the document's top level, as the Go to dialog is: inside the panel's stacking context, the panels after it
-  // and File Explorer paint over it (MT-104 walk-through, 2026-11-21: Save hidden under File Explorer).
-  return createPortal(
-    <div className="modal-overlay" data-testid="cell-dialog-overlay">
-      <div
-        className="modal cell-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cell-dialog-title"
-        data-testid="cell-dialog"
-        ref={(el) => {
-          trap.ref.current = el;
-          rootRef.current = el;
-        }}
-        tabIndex={-1}
-        onKeyDownCapture={onKeyDownCapture}
-        onKeyDown={trap.onKeyDown}
-      >
-        <h3 className="modal__title" id="cell-dialog-title">
-          Edit cell {cellLabel}
-        </h3>
-        <div className="cell-dialog__editor">
-          {/* FR-036f — inside `.editor-panel`, so `editor.css` themes it exactly as an editor panel: background, text,
-              gutter, caret, active line and both selection colours, from the theme's editor tokens. */}
-          <div className="editor-panel">
-            <StandaloneEditor value={text} onChange={setText} languageId={json ? 'json' : 'plaintext'} testId="cell-dialog-editor" />
-          </div>
-        </div>
-        <p className="cell-dialog__hint">Line breaks are saved as single spaces. Ctrl+Enter saves, Esc cancels.</p>
-        <div className="modal__buttons">
-          <button type="button" onClick={onCancel} data-testid="cell-dialog-cancel">
-            Cancel
-          </button>
-          <button type="button" className="modal__confirm" onClick={() => onSave(text)} data-testid="cell-dialog-save">
-            Save
-          </button>
+  return (
+    <Modal
+      scope="panel"
+      {...(panelId !== undefined ? { panelId } : {})}
+      title={`Edit cell ${cellLabel}`}
+      onDismiss={onCancel}
+      {...(returnFocus ? { returnFocus } : {})}
+      testId="cell-dialog"
+      overlayTestId="cell-dialog-overlay"
+      className="modal cell-dialog"
+      onKeyDownCapture={onKeyDownCapture}
+      boxRef={(el) => {
+        rootRef.current = el;
+      }}
+    >
+      <div className="cell-dialog__editor">
+        {/* FR-036f — inside `.editor-panel`, so `editor.css` themes it exactly as an editor panel: background, text,
+            gutter, caret, active line and both selection colours, from the theme's editor tokens. */}
+        <div className="editor-panel">
+          <StandaloneEditor value={text} onChange={setText} languageId={json ? 'json' : 'plaintext'} testId="cell-dialog-editor" />
         </div>
       </div>
-    </div>,
-    dialogHost(),
+      <p className="cell-dialog__hint">Line breaks are saved as single spaces. Ctrl+Enter saves, Esc cancels.</p>
+      <div className="modal__buttons">
+        <button type="button" onClick={onCancel} data-testid="cell-dialog-cancel">
+          Cancel
+        </button>
+        <button type="button" className="modal__confirm" onClick={() => onSave(text)} data-testid="cell-dialog-save">
+          Save
+        </button>
+      </div>
+    </Modal>
   );
 }

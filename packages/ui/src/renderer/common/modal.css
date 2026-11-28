@@ -1,0 +1,101 @@
+/*
+ * THE modal frame (maintainer's v1 review, 2026-11-28, #732): one scrim, one box, one header, for a panel modal and
+ * an app modal alike. Colours are the theme's: the scrim is the window background faded over what it covers, the box
+ * is the dialog surface. A panel modal sits in its panel's stacking context above everything else the panel draws,
+ * find bar included; an app modal sits above the window.
+ */
+:root {
+  --throng-modal-scrim-panel: color-mix(in srgb, var(--throng-colour-appBg) 45%, transparent);
+  --throng-modal-scrim-app: color-mix(in srgb, var(--throng-colour-appBg) 60%, transparent);
+}
+
+.throng-modal-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 8px;
+  background: var(--throng-modal-scrim-panel);
+}
+
+.throng-modal-overlay--app {
+  position: fixed;
+  z-index: 2000;
+  padding: 16px;
+  background: var(--throng-modal-scrim-app);
+}
+
+/* A panel modal whose panel has no box to draw into (a body mounted alone): over the window instead. */
+.throng-modal-overlay--unhosted {
+  position: fixed;
+  z-index: 2000;
+}
+
+/* An app modal whose scrim the window's shared transient scrim paints, so a hand-off never blinks it. */
+.throng-modal-overlay--transient {
+  background: transparent;
+}
+
+/* A modal that drops a list of options opens at the top centre, so its list grows downward. */
+.throng-modal-overlay--top {
+  align-items: flex-start;
+  padding-top: 32px;
+}
+
+.throng-modal {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--throng-colour-surface);
+  border: 1px solid var(--throng-colour-border);
+  border-radius: 8px;
+  box-shadow: var(--throng-popup-shadow);
+  color: var(--throng-colour-text);
+  font-family: var(--throng-font-family);
+  font-size: var(--throng-font-size);
+  font-weight: var(--throng-font-weight-normal);
+}
+
+.throng-modal:focus {
+  outline: none;
+}
+
+.throng-modal__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 0 16px;
+}
+
+.throng-modal__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1em;
+  font-weight: var(--throng-font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.throng-modal__close {
+  flex: 0 0 auto;
+}
+
+.throng-modal__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  max-width: 100%;
+  overflow: auto;
+}

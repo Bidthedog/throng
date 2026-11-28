@@ -42,6 +42,7 @@ export function useGridGoTo(
   const dialog =
     current === null ? null : (
       <GoToDialog
+        panelId={panelId}
         unit="Row"
         current={current}
         count={rowCount}

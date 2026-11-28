@@ -496,7 +496,7 @@ export function App(): ReactElement {
         <DetachProvider>
         <SidePanesBridge onSync={setPaneSync} />
         <FocusModeBridge onChange={setFocusActive} />
-        <div className="throng-root">
+        <div className="throng-root" data-modal-inert-root="">
           <AppTitleBar />
           {!appReady ? <AppLoading /> : null}
           <div

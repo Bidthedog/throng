@@ -12,21 +12,11 @@
  */
 
 .heading-outline {
-  position: absolute;
-  top: 48px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
   display: flex;
   flex-direction: column;
-  width: min(420px, calc(100% - 32px));
+  width: min(420px, 100%);
   height: 320px;
-  /* `surfaceActive`, not `surface` (the pane token): this is a floating pop-down, the same role a
-     context menu has, never a pane or dialog card body (surface-token-roles.test.ts, 018 FR-001). */
-  background: var(--throng-colour-surfaceActive);
-  border: 1px solid var(--throng-colour-border, #2a3344);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  max-height: 100%;
   overflow: hidden;
 }
 

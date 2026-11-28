@@ -434,7 +434,8 @@ describe('leaving the dialog', () => {
     await openProject(user, 'open-p1', onClose);
 
     const close = screen.getByTestId('project-settings-close');
-    expect(close.closest('.project-settings__header')).not.toBeNull();
+    // The shared modal's title row (#732).
+    expect(close.closest('.throng-modal__header')).not.toBeNull();
     expect(close.querySelectorAll('.icon')).toHaveLength(1);
     expect(close).toHaveAttribute('title', expect.stringMatching(/close/i));
     expect(screen.queryByRole('button', { name: /^Close$/ })).toBeNull();

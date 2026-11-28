@@ -74,6 +74,7 @@ import { useSidePaneActions, type SidePaneActions } from '../workspace/side-pane
 import { endSplitMode, getSplitModePanel, startSplitMode, subscribeSplitMode } from '../workspace/split-mode.js';
 import { logExpected, startPageUrl } from '@throng/core';
 import { effectiveHelpBase, openHelp } from '../help/help-opener.js';
+import { panelModalOpen } from '../common/modal-store.js';
 
 /**
  * 031 FR-032a — the command that opens the tab picker (`Ctrl+Alt+T` by default, rebindable).
@@ -185,6 +186,27 @@ export const SUB_WORKSPACE_CAPABILITIES: WindowCapabilities = {
  * first strokes of these commands' bindings (whatever the user rebinds them to), and runs the command
  * on the second.
  */
+/**
+ * #732 (maintainer's v1 review, 2026-11-28) — the commands that act on ONE panel. While that panel has a modal open
+ * (Go to Line, Go to Row…) each does nothing to it: the chord is consumed and no notice is raised, as a click on its
+ * inert header does nothing. Another panel's commands are unaffected.
+ */
+const PANEL_MODAL_BLOCKED: ReadonlySet<ActionId> = new Set<ActionId>([
+  'panel.destroy',
+  'panel.toggleMaximise',
+  'panel.toggleFlag',
+  'panel.splitDown',
+  'panel.splitUp',
+  'panel.splitRight',
+  'panel.splitLeft',
+  'panel.zoomIn',
+  'panel.zoomOut',
+  'panel.zoomReset',
+  'terminal.toggleRememberCommand',
+  'terminal.toggleRememberDirectory',
+  'terminal.toggleNotifications',
+]);
+
 const SPLIT_DIRECTION: Readonly<Partial<Record<ActionId, SplitDirection>>> = {
   'panel.splitDown': 'down',
   'panel.splitUp': 'up',
@@ -616,6 +638,10 @@ export function WindowDispatcher({
     // FR-022 — focus leaving the window ends it.
     const onBlur = (): void => engine.blur();
 
+    /** Whether the panel a panel command would act on, judged from `from`, has a modal open (#732). */
+    const modalBlocks = (from: Element | null): boolean =>
+      panelModalOpen(destroyTarget(from, activePanelId()) ?? activePanelId());
+
     const onKeyDown = (e: KeyboardEvent): void => {
       // (055 FR-050's exclusive gate lived here while the Resource Monitor was a modal over this window.
       // It is its own window now, so nothing here is suppressed while it is open — FR-086.)
@@ -642,6 +668,12 @@ export function WindowDispatcher({
        */
       const action = resolveKeydown(e, (ev) => resolveScoped(keybindings, ev, scopeInput()), windowProducedEvent(e));
       if (!action || !WINDOW_HANDLED_ACTIONS.has(action)) return;
+      // #732 — a panel with a modal open takes none of its own commands.
+      if (PANEL_MODAL_BLOCKED.has(action) && modalBlocks(e.target as Element | null)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       // 048 FR-131 — with focus where no panel is the target (a side pane, a dialog), Destroy Panel is not
       // this window's to take: the key goes on to whatever holds focus, unconsumed.
       if (action === 'panel.destroy' && destroyTarget(e.target as Element | null, activePanelId()) === null) return;
@@ -667,6 +699,8 @@ export function WindowDispatcher({
      * (FR-092), which the caller reports exactly as it reports a capability the window lacks.
      */
     const runAction = (action: ActionId): 'unavailable' | void => {
+      // #732 — a chord completion has no event of its own: the panel is judged from where focus is.
+      if (PANEL_MODAL_BLOCKED.has(action) && modalBlocks(document.activeElement)) return;
       switch (action) {
         case 'zoom.in':
           window.throng?.zoomBy?.(1);

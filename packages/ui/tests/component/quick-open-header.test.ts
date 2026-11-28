@@ -365,13 +365,14 @@ describe('invoked from inside an editor (AS-11, AS-11a, T1–T3, T6, P7, P8, E3)
     const { user } = await mount();
 
     const seen: string[] = [];
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       await user.tab();
       seen.push(focused());
       expect(insideModal(), `Tab #${i + 1} escaped the modal — focus on ${focused()}`).toBe(true);
     }
 
-    expect(seen).toEqual(['quickopen-hidden', 'quickopen-target', 'quickopen-input']);
+    // The shared modal's ✕ (#732) leads the box, so the wrap from the input lands on it first.
+    expect(seen).toEqual(['quickopen-close', 'quickopen-hidden', 'quickopen-target', 'quickopen-input']);
   });
 });
 

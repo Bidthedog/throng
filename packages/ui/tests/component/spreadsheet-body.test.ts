@@ -314,13 +314,13 @@ describe('SpreadsheetBody', () => {
       await waitFor(() => expect(cell(0, 0)).toBe('h1'));
       fireEvent.contextMenu(colHead(1), { clientX: 5, clientY: 5 });
       fireEvent.click(screen.getByTestId('menu-item-Column Width…'));
-      const form = screen.getByTestId('spreadsheet-width-s1');
-      expect(form.getAttribute('role')).toBe('dialog');
-      expect(screen.getByTestId('spreadsheet-width-s1-scrim').contains(form)).toBe(true);
-      const input = form.querySelector('input')!;
+      const dialog = screen.getByTestId('spreadsheet-width-s1');
+      expect(dialog.getAttribute('role')).toBe('dialog');
+      expect(screen.getByTestId('spreadsheet-width-s1-scrim').contains(dialog)).toBe(true);
+      const input = dialog.querySelector('input')!;
       expect(document.activeElement).toBe(input);
       fireEvent.change(input, { target: { value: '250' } });
-      fireEvent.submit(form);
+      fireEvent.submit(screen.getByTestId('spreadsheet-width-s1-form'));
       expect(screen.queryByTestId('spreadsheet-width-s1')).toBeNull();
       expect(Number.parseFloat(colHead(1).style.width)).toBe(250);
     });
