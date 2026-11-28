@@ -49,6 +49,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Changed
 
+- An editor's right-click menu no longer offers **Replace All**, which from there had nothing to replace; the find bar's Replace All and its key stay. ([guide](https://throng-ide.com/guide/finding/#find-and-replace-in-a-file))
 - On preview and grid menus, **Copy as** replaces the separate **Copy** row. The format the copy format setting picks shows **Ctrl+C**. ([guide](https://throng-ide.com/guide/previews/#copy-from-a-preview))
 - The File Explorer menu puts **Rename** above **New File**. ([guide](https://throng-ide.com/guide/files/#create-rename-and-delete-files-and-folders))
 - A preview's **Outlining** rows no longer show keys, because the outlining keys work in the editor only. ([guide](https://throng-ide.com/guide/editing/#fold-markdown-sections))

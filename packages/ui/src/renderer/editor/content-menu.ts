@@ -119,8 +119,7 @@ export function editorFormatItems(args: EditorFormatMenuArgs, group?: string): M
 export interface EditorSearchMenuArgs {
   find: () => void;
   replace: () => void;
-  replaceAll: () => void;
-  chords?: { find?: string; replace?: string; replaceAll?: string };
+  chords?: { find?: string; replace?: string };
 }
 
 export interface ContentMenuArgs {
@@ -145,8 +144,8 @@ export interface ContentMenuArgs {
    */
   gotoLine: { open: () => void; chord?: string };
   /**
-   * v1 review (#732), superseding 043 FR-015's placement — Find, Replace and Replace All act on the text, so the body
-   * menu offers them. Absent draws none (a builder test that does not care).
+   * v1 review (#732), superseding 043 FR-015's placement — Find and Replace act on the text, so the body menu offers
+   * them. Absent draws none (a builder test that does not care).
    */
   search?: EditorSearchMenuArgs;
   /*
@@ -430,9 +429,10 @@ export function editorContentMenu(args: ContentMenuArgs): MenuAction[] {
       onClick: () => win()?.editor?.redo({ panelId, viewId }),
     },
     /*
-     * v1 review (#732), superseding 043 FR-015's placement — Find, Replace and Replace All, in Content because all
-     * three act on the text: Find moves the caret through it and Replace rewrites it. A group of their own below
-     * Undo / Redo. Each shows the chord it is bound to now.
+     * v1 review (#732), superseding 043 FR-015's placement — Find and Replace, in Content because both act on the
+     * text: Find moves the caret through it and Replace rewrites it. A group of their own below Undo / Redo. Each
+     * shows the chord it is bound to now. No Replace All (v1 review, 2026-11-28): from a menu it had no term to
+     * replace, so it only opened the bar Replace opens; the find bar's own Replace All and its key stay.
      */
     ...(args.search !== undefined
       ? [
@@ -451,14 +451,6 @@ export function editorContentMenu(args: ContentMenuArgs): MenuAction[] {
             group: 'search',
             shortcut: args.search.chords?.replace,
             onClick: () => args.search?.replace(),
-          },
-          {
-            label: 'Replace All',
-            icon: 'replaceAll' as const,
-            section: 'content' as const,
-            group: 'search',
-            shortcut: args.search.chords?.replaceAll,
-            onClick: () => args.search?.replaceAll(),
           },
         ]
       : []),

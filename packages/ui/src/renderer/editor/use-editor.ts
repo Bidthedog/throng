@@ -67,9 +67,7 @@ import { unregisterPanelSearch } from '../search/search-controller.js';
 import {
   attachPanelSearch,
   destroyPanelSearch,
-  getFindSession,
   openFind,
-  replaceAll as replaceAllMatches,
   updateCount,
 } from '../search/search-store.js';
 import {
@@ -2233,21 +2231,15 @@ export function useEditor(params: UseEditorParams): void {
                     chord: firstBinding(keybindingsRef.current, 'navigate.gotoLine'),
                   },
                   /*
-                   * v1 review (#732) — Find, Replace and Replace All, the same store actions the chords run
-                   * (`search.find`, `search.replace`, `search.replaceAll`). Replace All with no bar open opens
-                   * the bar with its replace row, as the chord does: there is no term to replace yet.
+                   * v1 review (#732) — Find and Replace, the same store actions the chords run (`search.find`,
+                   * `search.replace`).
                    */
                   search: {
                     find: () => openFind(panelId, 'editor'),
                     replace: () => openFind(panelId, 'editor', { replace: true }),
-                    replaceAll: () => {
-                      if (getFindSession(panelId)) void replaceAllMatches(panelId);
-                      else openFind(panelId, 'editor', { replace: true });
-                    },
                     chords: {
                       find: firstBinding(keybindingsRef.current, 'search.find'),
                       replace: firstBinding(keybindingsRef.current, 'search.replace'),
-                      replaceAll: firstBinding(keybindingsRef.current, 'search.replaceAll'),
                     },
                   },
                   /*
