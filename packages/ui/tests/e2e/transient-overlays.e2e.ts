@@ -193,8 +193,15 @@ const PAIRS: Array<[Overlay, Overlay]> = [
   ['tabpicker', 'quickopen'],
 ];
 
+/*
+ * v1 review (2026-11-28, #732) supersedes the hand-off these pairs used to assert, where B's chord pressed inside A
+ * closed A and opened B: "When quick open is open / focussed (or any other global modal), global keys … should not
+ * work … Disable any global keyboard shortcut keys until the modal is dealt with." A dialog holding the keyboard
+ * keeps it, so B's chord does nothing and A stays as it was. The one-slot rule (FR-071) still decides what happens
+ * when an overlay opens by a route a dialog does not hold — the language picker case below.
+ */
 for (const [a, b] of PAIRS) {
-  test(`opening ${NAME[b]} while ${NAME[a]} is open leaves exactly one overlay (SC-017, FR-071)`, { tag: ['@extended', '@window', '@reserve:focus'] }, async () => {
+  test(`while ${NAME[a]} is open, ${NAME[b]}'s chord does nothing and ${NAME[a]} keeps the caret (FR-071, v1 review)`, { tag: ['@extended', '@window', '@reserve:focus'] }, async () => {
     const win = shared.win;
     await prepare();
 
@@ -202,22 +209,13 @@ for (const [a, b] of PAIRS) {
     await expect.poll(() => overlaysOnScreen(win)).toEqual([a]);
 
     await win.keyboard.press(CHORD[b]);
-    await expect(win.getByTestId(b), `${NAME[b]} did not open on ${CHORD[b]}`).toBeVisible();
 
-    /*
-     * THE assertion. The whole set, not "B is visible" — B was visible in the broken build too,
-     * drawn on top of A with A's focus trap still holding the caret underneath it.
-     */
+    // The whole set, read at one instant: A alone, with B neither drawn over it nor in its place.
     await expect
-      .poll(() => overlaysOnScreen(win), {
-        message: `${NAME[b]} opened OVER ${NAME[a]} instead of replacing it — both are on screen`,
-      })
-      .toEqual([b]);
-    // One scrim, not two stacked on each other — the doubly-darkened window the user saw.
+      .poll(() => overlaysOnScreen(win), { message: `${NAME[b]}'s chord acted while ${NAME[a]} held the keyboard` })
+      .toEqual([a]);
     await expect(win.locator('.throng-modal-overlay')).toHaveCount(1);
-    // And one focus trap: the survivor holds the caret, so the first keystroke goes where it looks.
-    await expect(win.getByTestId(`${b}-input`), `${NAME[b]} is on screen without the caret`)
-      .toBeFocused();
+    await expect(win.getByTestId(`${a}-input`), `${NAME[a]} lost the caret to ${NAME[b]}'s chord`).toBeFocused();
   });
 }
 
@@ -290,25 +288,23 @@ for (const [a, b] of PAIRS) {
  * does not run out. It starts on the language picker because that is the one overlay opened by
  * pointer rather than chord, so the chain also crosses that boundary.
  */
-test('four overlays in a chain — the last one still holds the caret (FR-071, FR-072)', { tag: ['@extended', '@window', '@reserve:focus'] }, async () => {
+test('Quick Open takes the slot from the language picker, then holds the keyboard against the other chords (FR-071, FR-072, v1 review)', { tag: ['@extended', '@window', '@reserve:focus'] }, async () => {
   const win = shared.win;
   await prepare();
 
+  // The language picker is a popup, not a dialog, so it holds no chord: Quick Open's opens, and takes its slot.
   await win.getByTestId(`editor-language-${panelId}`).click();
   await expect(win.getByTestId(`language-picker-${panelId}`)).toBeVisible();
   await expect(win.getByTestId(`language-filter-${panelId}`)).toBeFocused();
 
   await openOverlay('quickopen');
-  await openOverlay('tabpicker');
-
-  await win.keyboard.press(GOTO_LINE_CHORD);
-  await expect(win.getByTestId('gotoline')).toBeVisible();
-  await expect(
-    win.getByTestId('gotoline-input'),
-    'Go To Line is the fourth overlay and opened without the caret',
-  ).toBeFocused();
-
-  await expect.poll(() => overlaysOnScreen(win)).toEqual(['gotoline']);
   await expect(win.getByTestId(`language-picker-${panelId}`)).toHaveCount(0);
+
+  // Quick Open is a dialog: while it is open, neither the tab picker's chord nor Go To Line's acts (v1 review).
+  await win.keyboard.press(TAB_PICKER_CHORD);
+  await win.keyboard.press(GOTO_LINE_CHORD);
+
+  await expect.poll(() => overlaysOnScreen(win)).toEqual(['quickopen']);
   await expect(win.locator('.throng-modal-overlay')).toHaveCount(1);
+  await expect(win.getByTestId('quickopen-input'), 'Quick Open lost the caret to a chord it holds').toBeFocused();
 });
