@@ -4,15 +4,15 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 
 | ID | Title | Status | Signed off at | Date | Reason |
 |---|---|---|---|---|---|
-| MT-01 | Couldn't-open notices | untested | | | |
-| MT-02 | Markdown tables after a background change | untested | | | |
-| MT-03 | Sync-scroll highlight on tables and blank lines | untested | | | |
-| MT-04 | Title-bar Open and Find buttons | untested | | | |
-| MT-05 | Link menu Open In | untested | | | |
-| MT-06 | Follow the active preview | untested | | | |
-| MT-07 | Faded ignored entries | untested | | | |
-| MT-08 | CSV entry row | untested | | | |
-| MT-09 | Focus Mode strip on terminals | untested | | | |
+| MT-01 | Couldn't-open notices | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-02 | Markdown tables after a background change | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-03 | Sync-scroll highlight on tables and blank lines | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-04 | Title-bar Open and Find buttons | needs retest | 4d7290ea7f78 | 2026-11-28 | cfd0f651 touched packages/ui/src/renderer/workspace/panel-placeholder.tsx |
+| MT-05 | Link menu Open In | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-06 | Follow the active preview | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-07 | Faded ignored entries | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-08 | CSV entry row | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-09 | Focus Mode strip on terminals | signed off | 4d7290ea7f78 | 2026-11-28 | |
 
 ## MT-01: Couldn't-open notices
 
