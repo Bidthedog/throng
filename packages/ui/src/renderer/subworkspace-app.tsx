@@ -204,7 +204,7 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
           <WindowDispatcher capabilities={SUB_WORKSPACE_CAPABILITIES} />
           {/* Editor keybindings + save/discard/notice dialogs — so a sub-workspace-
               owned editor can be saved and destroyed here too (FR-077). */}
-          <div className="throng-root">
+          <div className="throng-root" data-modal-inert-root="">
             {/* Sub-workspace custom title bar (007, FR-007): identity + window
                 controls, NO cog (the preferences entry point is main-window only). */}
             <TitleBar

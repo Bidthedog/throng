@@ -967,6 +967,7 @@ export function PdfBody({
         // 074 FR-062b — the shared Go to dialog (073 FR-043b) counting pages: "Page 3 of 120", a field that takes only a page
         // that exists. Enter goes, Escape or the scrim dismisses; focus returns to the pages either way.
         <GoToDialog
+          panelId={panelId}
           unit="Page"
           current={current}
           count={loaded.doc.pageCount}

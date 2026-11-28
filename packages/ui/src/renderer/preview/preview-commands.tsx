@@ -57,6 +57,7 @@ import {
   type PreviewPlacementWorkspace,
 } from './open-preview.js';
 import { resolveKeydown } from '../config/chord-key.js';
+import { panelModalOpen } from '../common/modal-store.js';
 
 /**
  * Whether `panel` shows the Synchronise Scrolling toggle (FR-122a), decided as its surfaces decide it: an
@@ -174,6 +175,8 @@ export function PreviewCommands(): null {
       const tab = layout.tabs.find((t) => t.id === layout.activeTabId);
       const panelId = tab ? effectiveActivePanelId(tab) : undefined;
       const panel = tab && panelId ? (collectPanels(tab.root) as Panel[]).find((p) => p.id === panelId) : undefined;
+      // #732 — a panel with a modal open (Go to Heading, Go to Row…) takes none of its commands; the modal has the keys.
+      if (panelModalOpen(panelId)) return;
       // 054 FR-074 — the preview's inline diagram is maximised over it: Synchronise Scrolling and Go to
       // Heading act on a document nobody can see, so their chords are consumed and do nothing.
       if (

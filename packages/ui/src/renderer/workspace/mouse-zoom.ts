@@ -57,6 +57,8 @@ function actionForGesture(kb: Keybindings, gesture: Gesture): ActionId | null {
  */
 function panelIdUnder(target: EventTarget | null): string | null {
   if (!(target instanceof Element)) return null;
+  // #732 — a modal over the panel takes the gesture: nothing under it zooms.
+  if (target.closest('[data-modal-scope]')) return null;
   return target.closest('[data-panel-host]')?.getAttribute('data-panel-host') ?? null;
 }
 

@@ -14,6 +14,7 @@
  */
 import { useCallback, useEffect, useRef, type FocusEvent, type RefCallback } from 'react';
 import { logExpected } from '@throng/core';
+import { focusPanelModal } from '../common/modal-store.js';
 
 const registry = new Map<string, () => void>();
 
@@ -198,6 +199,8 @@ export function usePanelFocusTarget(panelId: string): {
  * can then fall back to focusing its container).
  */
 export function focusPanel(panelId: string): boolean {
+  // #732 — a panel with a modal open is inert but for the modal: coming back to it returns to the modal.
+  if (focusPanelModal(panelId)) return true;
   const focus = registry.get(panelId);
   if (!focus) return false;
   try {

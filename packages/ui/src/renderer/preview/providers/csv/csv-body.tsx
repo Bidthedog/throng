@@ -730,6 +730,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
       {goTo.dialog}
       {cellDialog !== null ? (
         <CellDialog
+          panelId={panelId}
           returnFocus={focusGrid}
           cellLabel={`${columnLabel(cellDialog.col)}${cellDialog.row + 1}`}
           initial={cellDialog.initial}
@@ -740,6 +741,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
       ) : null}
       {widthPrompt !== null ? (
         <GridNumberPrompt
+          panelId={panelId}
           testId={`csv-width-${panelId}`}
           label="Column width (pixels)"
           min={GRID_MIN_COLUMN_WIDTH}
@@ -753,6 +755,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
       ) : null}
       {insertPrompt !== null ? (
         <GridNumberPrompt
+          panelId={panelId}
           testId={`csv-insert-${panelId}`}
           type="text"
           label={`${insertNoun} to insert`}

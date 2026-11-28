@@ -39,7 +39,7 @@ import {
   type ReactNode,
 } from 'react';
 import { compileQuery, rankStable, type CompiledQuery } from '@throng/core';
-import { useFocusTrap } from './focus-trap.js';
+import { Modal } from './modal.js';
 
 export interface PickerEntry {
   id: string;
@@ -171,44 +171,6 @@ export function Picker({
   // again — re-selecting on a later focus would swallow the user's caret position.
   const selected = useRef(false);
 
-  // Declared FIRST on purpose. React runs unmount cleanups in the order their effects were declared,
-  // and the trap installs a `focusin` guard that hauls focus back inside. Restoring focus (below)
-  // while that guard was still live would be undone the instant it happened.
-  const trap = useFocusTrap<HTMLDivElement>(true);
-
-  /*
-   * T8 / FR-032e — dismissing returns focus to where it was.
-   *
-   * The picker is a detour: the user was in a terminal or an editor, pressed the chord, and either
-   * chose something or changed their mind. Leaving focus on a dismissed overlay's corpse strands
-   * them, and "press Escape then click back into what you were doing" is not a dismissal.
-   */
-  const returnFocusTo = useRef<HTMLElement | null>(null);
-  const captured = useRef(false);
-  /*
-   * Captured during RENDER, which is the only phase early enough.
-   *
-   * The query input carries `autoFocus`, and React applies that in the COMMIT phase — before layout
-   * effects and long before passive ones. So an effect asking "where was focus?" is answered with
-   * the picker's own input, and on unmount that element is already gone: `document.contains` is
-   * false, the restore is skipped, and focus is left on `body`. The user pressed Escape and landed
-   * nowhere. Rendering happens before the commit, so at this point `document.activeElement` is still
-   * whatever the user was actually on — read once, and never again, so a re-render mid-typing cannot
-   * overwrite it with the input.
-   */
-  if (!captured.current) {
-    captured.current = true;
-    returnFocusTo.current = document.activeElement as HTMLElement | null;
-  }
-  useEffect(() => {
-    return () => {
-      const previous = returnFocusTo.current;
-      // `document.body` is not a place to send anyone back to, and it is what `activeElement` reads
-      // when nothing is focused — restoring it would fight the trap for no gain.
-      if (previous && previous !== document.body && document.contains(previous)) previous.focus();
-    };
-  }, []);
-
   /*
    * The query, compiled ONCE per keystroke rather than once per entry (C2).
    *
@@ -270,14 +232,8 @@ export function Picker({
     onChoose(entry, query);
   };
 
+  // E2 — Escape, from ANYWHERE inside, dismisses; the shared modal claims it, and Tab (#732).
   const onKeyDown = (event: ReactKeyboardEvent): void => {
-    // E2 — Escape is claimed from ANYWHERE inside the modal and always dismisses, header included.
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onDismiss();
-      return;
-    }
     /*
      * E1 — the list's three keys are claimed ONLY when the event came from the query input.
      *
@@ -307,112 +263,93 @@ export function Picker({
           break;
       }
     }
-    // Everything else is typing, or a key belonging to the focused control. The trap still gets Tab.
-    trap.onKeyDown(event);
+    // Everything else is typing, or a key belonging to the focused control.
   };
 
   return (
-    <div
-      // `--transient`: no scrim of its own. The shared one is painted from <body> by the overlay
-      // registry, because a picker replacing another picker must not blink the scrim between them.
-      className="modal-overlay modal-overlay--transient"
-      data-testid={`${testId}-overlay`}
-      // `mousedown`, not `click`: a click that STARTED inside the card and finished on the scrim (a
-      // drag-select across the query field) is not a dismissal, and `click` cannot tell them apart.
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onDismiss();
-      }}
-    >
-      <div
-        className="picker"
-        data-testid={testId}
-        role="dialog"
-        aria-modal="true"
+    // An APP modal (#732), and `transient`: the scrim is the window's shared one, painted by the overlay registry,
+    // because a picker replacing another picker must not blink the scrim between them. Its focus trap, focus return
+    // (T8 / FR-032e: back to where the user was) and dismissal on Escape, the ✕ or the scrim are the shared modal's.
+    <Modal scope="app" transient title={title} ariaLabel={title} onDismiss={onDismiss} testId={testId} className="picker" onKeyDown={onKeyDown}>
+      {/* P7 — above the input, so it is also BEFORE it in the tab order and Shift+Tab reaches it
+          (E5). Inside the card, so it is inside the focus trap and Tab cannot leave through it. */}
+      {header}
+      <input
+        className="picker__input"
+        data-testid={`${testId}-input`}
+        type="text"
+        ref={inputRef}
+        autoFocus
+        value={query}
+        placeholder={placeholder}
         aria-label={title}
-        tabIndex={-1}
-        ref={trap.ref}
-        onKeyDown={onKeyDown}
-      >
-        {/* P7 — above the input, so it is also BEFORE it in the tab order and Shift+Tab reaches it
-            (E5). Inside the card, so it is inside the focus trap and Tab cannot leave through it. */}
-        {header}
-        <input
-          className="picker__input"
-          data-testid={`${testId}-input`}
-          type="text"
-          ref={inputRef}
-          autoFocus
-          value={query}
-          placeholder={placeholder}
-          aria-label={title}
-          // P5 — a SEEDED query arrives fully selected, so the first keystroke replaces it rather
-          // than appending to it. `onFocus` rather than an effect: `autoFocus` has already fired by
-          // the time an effect could run, and re-selecting on every render would fight the caret.
-          onFocus={(event) => {
-            if (initialQuery !== '' && !selected.current) {
-              selected.current = true;
-              event.target.select();
-            }
-          }}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        {/*
-          FR-069d — the caveat that stands OVER the rows, outside the scroller.
-          `.picker__empty`'s padding and dim colour are the same visual role — a sentence in the
-          card rather than a choosable row — so it is reused rather than duplicated under a second
-          name. `aria-live` because the state it reports arrives after the modal has opened, and a
-          screen-reader user must not have to re-read the card to discover the list is provisional.
-        */}
-        {hasNotice ? (
-          <div className="picker__empty" data-testid={`${testId}-notice`} aria-live="polite">
-            {notice}
+        // P5 — a SEEDED query arrives fully selected, so the first keystroke replaces it rather
+        // than appending to it. `onFocus` rather than an effect: `autoFocus` has already fired by
+        // the time an effect could run, and re-selecting on every render would fight the caret.
+        onFocus={(event) => {
+          if (initialQuery !== '' && !selected.current) {
+            selected.current = true;
+            event.target.select();
+          }
+        }}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {/*
+        FR-069d — the caveat that stands OVER the rows, outside the scroller.
+        `.picker__empty`'s padding and dim colour are the same visual role — a sentence in the
+        card rather than a choosable row — so it is reused rather than duplicated under a second
+        name. `aria-live` because the state it reports arrives after the modal has opened, and a
+        screen-reader user must not have to re-read the card to discover the list is provisional.
+      */}
+      {hasNotice ? (
+        <div className="picker__empty" data-testid={`${testId}-notice`} aria-live="polite">
+          {notice}
+        </div>
+      ) : null}
+      <div className="picker__list" data-testid={`${testId}-list`} role="listbox" ref={listRef}>
+        {/* `notice` outranks `emptyMessage`: "no matches" describes a FINISHED set, and the whole
+            reason a notice is up is that this one is not finished. */}
+        {visible.length === 0 && !hasNotice ? (
+          <div className="picker__empty" data-testid={`${testId}-empty`}>
+            {emptyMessage}
+          </div>
+        ) : (
+          visible.map((entry, i) => (
+            <div
+              key={entry.id}
+              className={`picker__row${i === index ? ' picker__row--highlighted' : ''}${
+                entry.isCurrent ? ' picker__row--current' : ''
+              }`}
+              data-testid={`${testId}-row-${entry.id}`}
+              data-highlighted={i === index ? 'true' : 'false'}
+              data-current={entry.isCurrent ? 'true' : 'false'}
+              role="option"
+              aria-selected={i === index}
+              title={entry.meta ? `${entry.label} — ${entry.meta}` : entry.label}
+              // `mousedown` again: the query input is focused, and a plain click would blur it
+              // first. Choosing on the press is also what makes a click feel immediate.
+              onMouseDown={(event) => {
+                event.preventDefault();
+                choose(entry);
+              }}
+              onMouseEnter={() => setHighlighted(i)}
+            >
+              <span className="picker__label">
+                <Marked text={entry.label} query={compiled} />
+              </span>
+              {entry.adornment ?? null}
+              {entry.meta ? <span className="picker__meta">{entry.meta}</span> : null}
+            </div>
+          ))
+        )}
+        {/* P3, P4 — the cap limits RENDERING only, so this count is the truth about how many
+            matched. It sits in the list, after the rows, where the list visibly stops. */}
+        {truncatedMessage && visible.length < matched.length ? (
+          <div className="picker__truncated" data-testid={`${testId}-truncated`}>
+            {truncatedMessage(visible.length, matched.length)}
           </div>
         ) : null}
-        <div className="picker__list" data-testid={`${testId}-list`} role="listbox" ref={listRef}>
-          {/* `notice` outranks `emptyMessage`: "no matches" describes a FINISHED set, and the whole
-              reason a notice is up is that this one is not finished. */}
-          {visible.length === 0 && !hasNotice ? (
-            <div className="picker__empty" data-testid={`${testId}-empty`}>
-              {emptyMessage}
-            </div>
-          ) : (
-            visible.map((entry, i) => (
-              <div
-                key={entry.id}
-                className={`picker__row${i === index ? ' picker__row--highlighted' : ''}${
-                  entry.isCurrent ? ' picker__row--current' : ''
-                }`}
-                data-testid={`${testId}-row-${entry.id}`}
-                data-highlighted={i === index ? 'true' : 'false'}
-                data-current={entry.isCurrent ? 'true' : 'false'}
-                role="option"
-                aria-selected={i === index}
-                title={entry.meta ? `${entry.label} — ${entry.meta}` : entry.label}
-                // `mousedown` again: the query input is focused, and a plain click would blur it
-                // first. Choosing on the press is also what makes a click feel immediate.
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  choose(entry);
-                }}
-                onMouseEnter={() => setHighlighted(i)}
-              >
-                <span className="picker__label">
-                  <Marked text={entry.label} query={compiled} />
-                </span>
-                {entry.adornment ?? null}
-                {entry.meta ? <span className="picker__meta">{entry.meta}</span> : null}
-              </div>
-            ))
-          )}
-          {/* P3, P4 — the cap limits RENDERING only, so this count is the truth about how many
-              matched. It sits in the list, after the rows, where the list visibly stops. */}
-          {truncatedMessage && visible.length < matched.length ? (
-            <div className="picker__truncated" data-testid={`${testId}-truncated`}>
-              {truncatedMessage(visible.length, matched.length)}
-            </div>
-          ) : null}
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

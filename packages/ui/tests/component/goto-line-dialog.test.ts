@@ -17,7 +17,9 @@ import { GotoLine } from '../../src/renderer/navigate/goto-line.js';
 import { registerEditorView, unregisterEditorView } from '../../src/renderer/editor/editor-views.js';
 import { resetRememberedInput, rememberGotoLineNumber } from '../../src/renderer/navigate/navigation-store.js';
 let rememberSetting = true;
-vi.mock('../../src/renderer/config/config-store.js', () => ({
+// Partial: the dialog's ✕ (the shared modal, #732) draws a themed icon, which reads the real theme hooks.
+vi.mock('../../src/renderer/config/config-store.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/renderer/config/config-store.js')>()),
   useAppSettings: () => ({ editor: { navigation: { rememberGotoLineNumber: rememberSetting } } }),
 }));
 

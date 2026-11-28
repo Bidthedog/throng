@@ -16,6 +16,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { validateThemeName, type ThemeNameValidation } from '@throng/core';
+import { Modal } from '../common/modal.js';
 
 export interface NameDialogProps {
   title: string;
@@ -119,53 +120,51 @@ export function NameDialog({
   };
 
   return (
-    <div className="capture-overlay" data-testid={testId} role="dialog" aria-modal="true">
-      <div className="capture-modal">
-        <h3 className="capture-modal__title">{title}</h3>
-        <input
-          ref={inputRef}
-          className="ctl__input"
-          data-testid={`${idPrefix}-input`}
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setRefusal(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              submit();
-            } else if (e.key === 'Escape') {
-              e.preventDefault();
-              onCancel();
-            }
-          }}
-        />
-        {error ? (
-          <p className="capture-modal__error" data-testid={`${idPrefix}-error`}>
-            {error}
-          </p>
-        ) : null}
-        <div className="capture-modal__buttons">
-          <button
-            type="button"
-            className="capture-modal__btn capture-modal__btn--primary"
-            data-testid={`${idPrefix}-confirm`}
-            disabled={!validation.ok || busy || refusal !== null}
-            onClick={submit}
-          >
-            {confirmLabel}
-          </button>
-          <button
-            type="button"
-            className="capture-modal__btn"
-            data-testid={`${idPrefix}-cancel`}
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-        </div>
+    // The shared app modal (#732): Escape, the close button or a press on the scrim cancels.
+    <Modal scope="app" title={title} onDismiss={onCancel} testId={testId} className="capture-modal">
+      <input
+        ref={inputRef}
+        className="ctl__input"
+        data-testid={`${idPrefix}-input`}
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setRefusal(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            onCancel();
+          }
+        }}
+      />
+      {error ? (
+        <p className="capture-modal__error" data-testid={`${idPrefix}-error`}>
+          {error}
+        </p>
+      ) : null}
+      <div className="capture-modal__buttons">
+        <button
+          type="button"
+          className="capture-modal__btn capture-modal__btn--primary"
+          data-testid={`${idPrefix}-confirm`}
+          disabled={!validation.ok || busy || refusal !== null}
+          onClick={submit}
+        >
+          {confirmLabel}
+        </button>
+        <button
+          type="button"
+          className="capture-modal__btn"
+          data-testid={`${idPrefix}-cancel`}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

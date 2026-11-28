@@ -56,8 +56,11 @@ export function NavigationChrome(): ReactElement | null {
    *
    * Nothing here imports `../workspace/`, and nothing there imports this module. That is FR-071a,
    * and `tests/unit/overlay-feature-isolation.test.ts` is what keeps it true.
+   *
+   * #732 — Go To Line is a PANEL modal: it fades its own panel, not the window, so it holds the slot without the
+   * window's scrim. Quick Open is an app modal and keeps it.
    */
-  useTransientOverlay(modal !== null, closeNavigationModal);
+  useTransientOverlay(modal !== null, closeNavigationModal, { scrim: modal?.kind !== 'gotoLine' });
 
   const tab = layout?.tabs.find((t) => t.id === layout.activeTabId);
   const activePanelId = tab ? (effectiveActivePanelId(tab) ?? null) : null;

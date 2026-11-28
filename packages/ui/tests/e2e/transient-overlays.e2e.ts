@@ -214,7 +214,7 @@ for (const [a, b] of PAIRS) {
       })
       .toEqual([b]);
     // One scrim, not two stacked on each other — the doubly-darkened window the user saw.
-    await expect(win.locator('.modal-overlay')).toHaveCount(1);
+    await expect(win.locator('.throng-modal-overlay')).toHaveCount(1);
     // And one focus trap: the survivor holds the caret, so the first keystroke goes where it looks.
     await expect(win.getByTestId(`${b}-input`), `${NAME[b]} is on screen without the caret`)
       .toBeFocused();
@@ -310,5 +310,5 @@ test('four overlays in a chain — the last one still holds the caret (FR-071, F
 
   await expect.poll(() => overlaysOnScreen(win)).toEqual(['gotoline']);
   await expect(win.getByTestId(`language-picker-${panelId}`)).toHaveCount(0);
-  await expect(win.locator('.modal-overlay')).toHaveCount(1);
+  await expect(win.locator('.throng-modal-overlay')).toHaveCount(1);
 });

@@ -32,6 +32,7 @@ import { HistoryMirrorSync } from '../navigation/history-mirror-sync.js';
 import { resolveKeydown } from '../config/chord-key.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { getPreviewState } from '../preview/preview-store.js';
+import { panelModalOpen } from '../common/modal-store.js';
 
 /**
  * Editor window chrome (006): the editor keybindings (Ctrl+S / Ctrl+Shift+S,
@@ -104,6 +105,14 @@ export function EditorKeybindings({ isSubWorkspace }: { isSubWorkspace: boolean 
       // Panel-scoped: only when a workspace Panel — not the Files pane — is active.
       if (getActivePane() !== 'workspace') return;
       const { ws: w, activeProject: proj, settings: st, isSubWorkspace: sub, registry: providers } = ref.current;
+      // #732 — a panel with a modal open (Go to Line…) takes none of its own commands: Save and Print included.
+      if (action !== 'editor.saveAll') {
+        const modalTab = w.layout?.tabs.find((t) => t.id === w.layout?.activeTabId);
+        if (panelModalOpen(modalTab ? effectiveActivePanelId(modalTab) : null)) {
+          e.preventDefault();
+          return;
+        }
+      }
       if (action === 'editor.print') {
         // `editor.print` is scoped to {editor}, so the active panel is an editor; Print Preview opens for it.
         e.preventDefault();

@@ -344,14 +344,6 @@ button.tree-twisty:focus-visible {
   min-width: 0;
 }
 
-/* The title and the X at the dialog's top right (FR-119). */
-.properties-dialog__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .properties-grid__path-input {
   flex: 1 1 auto;
   min-width: 0;

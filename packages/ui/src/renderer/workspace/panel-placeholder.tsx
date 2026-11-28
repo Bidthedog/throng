@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { dragFromNonInteractive } from './drag-handle.js';
 import { chordTitled } from '../navigation/back-forward-buttons.js';
@@ -107,6 +107,7 @@ import { revealInFileExplorer } from '../explorer/reveal-in-tree.js';
 import { BackForwardButtons } from '../navigation/back-forward-buttons.js';
 import { usePanelHistory } from '../navigation/history-store.js';
 import { navigatePanelHistory } from '../navigation/navigate-history.js';
+import { registerPanelModalHost, usePanelModalOpen } from '../common/modal-store.js';
 import { purgePanelHistory } from '../navigation/purge-history.js';
 import { keepTabInPanel } from '../common/panel-tab-stop.js';
 
@@ -647,6 +648,11 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       });
   };
 
+  // #732 — a modal open over this panel (Go to Line, Go to Row…) disables the panel's own header, body and zoom badge:
+  // no click, hover, Tab or context menu reaches them until it closes. Other panels are untouched.
+  const modalOpen = usePanelModalOpen(panel.id);
+  const modalHostRef = useCallback((el: HTMLDivElement | null) => registerPanelModalHost(panel.id, el), [panel.id]);
+
   return (
     <div
       className={`panel-box${isDragging ? ' panel-box--dragging' : ''}${showsActive ? ' panel-box--active' : ''}${isActiveDimmed ? ' panel-box--active-dimmed' : ''}${isMaximisedPanel ? ' panel-box--maximised' : ''}${hiddenByMaximise ? ' panel-box--maximise-hidden' : ''}`}
@@ -705,14 +711,14 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
        * only when the PRESS was on this panel too (fix round 1, item 5): a press over one panel released over
        * another is a gesture that went nowhere, as a click is. `mouseup` rather than `auxclick`, which needs
        * no press record, because whether Chromium sends `auxclick` for the X-buttons is not something a test
-       * here can establish. Any other panel kind leaves the buttons alone.
+       * here can establish. Any other panel kind leaves the buttons alone, and so does a panel with a modal open (#732).
        */
-      onMouseDown={hasHistory ? (e) => {
+      onMouseDown={hasHistory && !modalOpen ? (e) => {
         if (e.button !== 3 && e.button !== 4) return;
         e.preventDefault();
         xButtonPress.current = e.button;
       } : undefined}
-      onMouseUp={hasHistory ? (e) => {
+      onMouseUp={hasHistory && !modalOpen ? (e) => {
         if (e.button !== 3 && e.button !== 4) return;
         e.preventDefault();
         const pressedHere = xButtonPress.current === e.button;
@@ -731,6 +737,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
     >
       <div
         ref={setNodeRef}
+        inert={modalOpen || undefined}
         className="panel-box__header"
         data-testid={`panel-handle-${panel.id}`}
         /*
@@ -1206,13 +1213,14 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         </span>
       </div>
       {showsZoomIndicator ? (
-        <div className="panel-box__zoom-anchor">
+        <div className="panel-box__zoom-anchor" inert={modalOpen || undefined}>
           <ZoomIndicator percent={zoomFactor(zoomLevel) * 100} cue={zoomCue} testId={`panel-zoom-indicator-${panel.id}`} />
         </div>
       ) : null}
       <div
         className="panel-box__body"
         data-testid={`panel-body-${panel.id}`}
+        inert={modalOpen || undefined}
         /*
          * v1 review (#732): an untyped placeholder, or a dormant terminal, has no body menu. Its only row was Split, which
          * is the title menu's (048 FR-015, amended), so a right-click here opens nothing.
@@ -1240,6 +1248,12 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         // 048 FR-026 — split mode's pulse: decorative, opacity-only, never in the pointer's way.
         <div className="panel-box__split-mode" data-testid={`panel-split-mode-${panel.id}`} aria-hidden="true" />
       ) : null}
+      {/* #732 — where this panel's modals are drawn: inside the box, over its header, body and status bar alone. */}
+      <div
+        className="panel-box__modal-host"
+        data-testid={`panel-modal-host-${panel.id}`}
+        ref={modalHostRef}
+      />
       {flashKey !== null ? (
         // Keyed per request, so a second flash while one plays restarts the animation.
         <div key={flashKey} className="panel-box__flash" data-testid={`panel-flash-${panel.id}`} aria-hidden="true" />

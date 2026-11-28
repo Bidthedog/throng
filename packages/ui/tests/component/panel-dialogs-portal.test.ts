@@ -1,11 +1,13 @@
 /**
- * The Go to dialog (073 FR-043b) and the cell dialog (073 FR-036a) are modal over the whole window, not over the
- * panel that opened them. A panel is its own stacking context (`.panel-box { isolation: isolate }`), so a dialog
- * drawn inside one is painted over by every panel after it in the layout: the MT-102 and MT-104 walk-through
- * (2026-11-21) saw a grid's Go to Row dialog cut in half by the PDF and Markdown panels beside it, and the cell
- * dialog's Save button hidden under File Explorer. Each is drawn at the document's top level instead.
+ * A panel modal with no panel box to draw into is drawn at the document's top level, over the window.
  *
- * Layer: component — where the dialog lands in the DOM; the stacking itself needs a real layout (the walk-through).
+ * Since #732 (maintainer's v1 review, 2026-11-28) the Go to dialog and the cell dialog are PANEL modals: a mounted
+ * panel box hands them its modal host and they are drawn inside it, over that panel alone (`panel-modal.test.ts`).
+ * A body mounted outside any panel box (a stray container, as here) has no host; the dialog must still be drawn,
+ * and not inside the container's stacking context, where the MT-102 / MT-104 walk-through (2026-11-21) saw the
+ * panels after it paint over the dialog.
+ *
+ * Layer: component — where the dialog lands in the DOM; the stacking itself needs a real layout.
  */
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
@@ -32,7 +34,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('a panel\'s modal dialogs are drawn outside the panel', () => {
+describe('a panel modal with no panel box is drawn at the top level (#732)', () => {
   it('the Go to dialog', () => {
     const box = panelBox();
     render(
@@ -48,6 +50,7 @@ describe('a panel\'s modal dialogs are drawn outside the panel', () => {
       { container: box },
     );
     const overlay = screen.getByTestId('goto-overlay');
+    expect(overlay).toHaveClass('throng-modal-overlay--unhosted');
     expect(box.contains(overlay), 'drawn inside the panel').toBe(false);
     expect(overlay.closest('.panel-box')).toBeNull();
     expect(overlay.isConnected).toBe(true);

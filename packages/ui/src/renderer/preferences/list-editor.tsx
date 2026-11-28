@@ -13,10 +13,10 @@
  * Save stores the draft once, and Cancel or Escape drops it. What is wrong with an entry is said where every
  * Preferences box says it, the Preferences toast (FR-024), because the modal is rendered inside the window's tree.
  */
-import { useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type ReactElement } from 'react';
 import { formatGrouped, languageName, type FieldDescriptor } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
-import { useFocusTrap } from '../common/focus-trap.js';
+import { Modal } from '../common/modal.js';
 import './list-editor.css';
 
 /** How many entries the row names before it says "…". */
@@ -116,21 +116,16 @@ export function ListEditorModal({ descriptor, value, editor, onSave, onCancel }:
   const [draft, setDraft] = useState<unknown>(value);
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const trap = useFocusTrap<HTMLDivElement>(true);
-  const titleId = `list-editor-title-${descriptor.key}`;
+  const box = useRef<HTMLDivElement | null>(null);
 
-  // Focus starts on the first control: the trap takes the keyboard on open (`focus-trap.ts`).
+  // Focus starts on the first control: the shared modal takes the keyboard on open (`common/modal.tsx`, #732).
   // A row that lets go on Enter (021) blurs to nothing; the dialog keeps the caret, so Esc and Ctrl+Enter still reach it.
   const onBlurCapture = (e: ReactFocusEvent<HTMLDivElement>): void => {
     if (e.relatedTarget !== null) return;
-    const root = trap.ref.current;
+    const root = box.current;
     queueMicrotask(() => {
       if (root?.isConnected && (document.activeElement === null || document.activeElement === document.body)) root.focus();
     });
-  };
-
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>): void => {
-    trap.onKeyDown(e);
   };
 
   /*
@@ -158,38 +153,34 @@ export function ListEditorModal({ descriptor, value, editor, onSave, onCancel }:
   }, []);
 
   return (
-    <div className="modal-overlay" data-testid={`list-editor-overlay-${descriptor.key}`}>
-      <div
-        className="modal list-editor"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid={`list-editor-${descriptor.key}`}
-        ref={trap.ref}
-        tabIndex={-1}
-        onKeyDown={onKeyDown}
-        onBlurCapture={onBlurCapture}
-      >
-        <h3 className="modal__title" id={titleId}>
-          {descriptor.label}
-        </h3>
-        <p className="list-editor__description">{descriptor.description}</p>
-        <div className="list-editor__body">{editor(draft, setDraft)}</div>
-        <p className="list-editor__hint">Ctrl+Enter saves, Esc cancels.</p>
-        <div className="modal__buttons">
-          <button type="button" onClick={onCancel} data-testid={`list-editor-cancel-${descriptor.key}`}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="modal__confirm"
-            onClick={() => onSave(draftRef.current)}
-            data-testid={`list-editor-save-${descriptor.key}`}
-          >
-            Save
-          </button>
-        </div>
+    <Modal
+      scope="app"
+      title={descriptor.label}
+      onDismiss={onCancel}
+      testId={`list-editor-${descriptor.key}`}
+      overlayTestId={`list-editor-overlay-${descriptor.key}`}
+      className="modal list-editor"
+      onBlurCapture={onBlurCapture}
+      boxRef={(el) => {
+        box.current = el;
+      }}
+    >
+      <p className="list-editor__description">{descriptor.description}</p>
+      <div className="list-editor__body">{editor(draft, setDraft)}</div>
+      <p className="list-editor__hint">Ctrl+Enter saves, Esc cancels.</p>
+      <div className="modal__buttons">
+        <button type="button" onClick={onCancel} data-testid={`list-editor-cancel-${descriptor.key}`}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="modal__confirm"
+          onClick={() => onSave(draftRef.current)}
+          data-testid={`list-editor-save-${descriptor.key}`}
+        >
+          Save
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

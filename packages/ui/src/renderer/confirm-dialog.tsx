@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { useFocusTrap } from './common/focus-trap.js';
+import { Modal } from './common/modal.js';
 
 /**
  * THE confirmation model (018 / US6, FR-048/048a).
@@ -107,10 +107,6 @@ interface PendingConfirm extends ConfirmOptions {
 
 export function ConfirmProvider({ children }: { children: ReactNode }): ReactElement {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
-  // The keyboard stays in the dialog while one is open (see useFocusTrap): a confirmation is
-  // BLOCKING, and a dialog you can Tab out of into the live application is not.
-  const trap = useFocusTrap<HTMLDivElement>(pending !== null);
-
   const choose = useCallback(
     (options: ConfirmOptions) =>
       new Promise<string | null>((resolve) => {
@@ -159,79 +155,58 @@ export function ConfirmProvider({ children }: { children: ReactNode }): ReactEle
     <ConfirmContext.Provider value={value}>
       {children}
       {pending ? (
-        <div
-          className="modal-overlay"
-          data-testid={pending.testIds?.overlay ?? 'confirm-overlay'}
-          /*
-           * The scrim DISMISSES NOTHING. Clicking beside a dialog is the commonest accidental
-           * gesture there is — a misjudged click at the edge of a button, a click to bring the
-           * window forward — and this dialog is where a user is consenting to a consequence.
-           * Answering a destructive question by missing it is not an answer. The decision buttons
-           * (and Escape, which is deliberate and is what a screen-reader user is told to press)
-           * are the only ways out.
-           *
-           * Pressing on the scrim ITSELF (never on the dialog within it) suppresses its default, so
-           * the click cannot even blur the button the user was on — the dialog keeps the keyboard.
-           */
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) e.preventDefault();
-          }}
+        /*
+         * An APP modal (#732): the window is faded and inert beneath it, and the keyboard stays in it — a confirmation
+         * is BLOCKING, and a dialog you can Tab out of into the live application is not. Escape, the ✕ and a press on
+         * the scrim all DISMISS, which resolves to the safe answer that loses no work (maintainer's v1 review,
+         * 2026-11-28, superseding the scrim that dismissed nothing). The decision buttons are the other ways out.
+         */
+        <Modal
+          scope="app"
+          {...(pending.title ? { title: pending.title } : {})}
+          onDismiss={() => settle(DISMISSED)}
+          testId={pending.testIds?.dialog ?? 'confirm-dialog'}
+          overlayTestId={pending.testIds?.overlay ?? 'confirm-overlay'}
+          className="modal"
         >
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            data-testid={pending.testIds?.dialog ?? 'confirm-dialog'}
-            ref={trap.ref}
-            tabIndex={-1}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                settle(DISMISSED);
-                return;
-              }
-              trap.onKeyDown(e);
-            }}
-          >
-            {pending.title ? <h3 className="modal__title">{pending.title}</h3> : null}
-            <p className="modal__message" data-testid={pending.testIds?.message ?? 'confirm-message'}>
-              {pending.message}
+          <p className="modal__message" data-testid={pending.testIds?.message ?? 'confirm-message'}>
+            {pending.message}
+          </p>
+          {pending.warningMessage ? (
+            <p className="modal__warning" data-testid="confirm-warning" role="alert">
+              {pending.warningMessage}
             </p>
-            {pending.warningMessage ? (
-              <p className="modal__warning" data-testid="confirm-warning" role="alert">
-                {pending.warningMessage}
-              </p>
-            ) : null}
-            {pending.details}
-            <div className="modal__buttons">
-              {choices.map((c, i) => (
-                <button
-                  key={c.value}
-                  type="button"
-                  className={
-                    // The LAST choice is the primary one, and it is the only one that may be styled
-                    // destructive. Text labels throughout — the label is the consequence.
-                    i === choices.length - 1
-                      ? c.danger
-                        ? 'modal__confirm modal__confirm--danger'
-                        : 'modal__confirm'
-                      : c.danger
-                        ? 'modal__confirm--danger'
-                        : undefined
-                  }
-                  data-testid={c.testId}
-                  autoFocus={
-                    pending.initialFocusValue !== undefined
-                      ? c.value === pending.initialFocusValue
-                      : i === choices.length - 1
-                  }
-                  onClick={() => settle(c.value)}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+          ) : null}
+          {pending.details}
+          <div className="modal__buttons">
+            {choices.map((c, i) => (
+              <button
+                key={c.value}
+                type="button"
+                className={
+                  // The LAST choice is the primary one, and it is the only one that may be styled
+                  // destructive. Text labels throughout — the label is the consequence.
+                  i === choices.length - 1
+                    ? c.danger
+                      ? 'modal__confirm modal__confirm--danger'
+                      : 'modal__confirm'
+                    : c.danger
+                      ? 'modal__confirm--danger'
+                      : undefined
+                }
+                data-testid={c.testId}
+                autoFocus={
+                  pending.initialFocusValue !== undefined
+                    ? c.value === pending.initialFocusValue
+                    : i === choices.length - 1
+                }
+                onClick={() => settle(c.value)}
+              >
+                {c.label}
+              </button>
+            ))}
           </div>
-        </div>
+        </Modal>
       ) : null}
     </ConfirmContext.Provider>
   );

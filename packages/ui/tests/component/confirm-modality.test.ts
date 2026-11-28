@@ -185,15 +185,15 @@ describe('the keyboard stays in the dialog (018 US6 follow-up)', () => {
     /*
      * More presses than the dialog has controls, exactly as the migrated test reasoned — but the
      * SEQUENCE is asserted, not merely containment. `confirm-accept` autofocuses, so the first Tab
-     * is at the end of the set and wraps to `confirm-cancel`; the second is an ordinary move
-     * forward. A trap that pinned focus to one button satisfies "still inside" six times over and
-     * fails here on the first entry.
+     * is at the end of the set and wraps to the header's ✕ (the shared modal's, #732); the next two
+     * are ordinary moves forward. A trap that pinned focus to one button satisfies "still inside" six
+     * times over and fails here on the first entry.
      */
     expect(seen).toEqual([
+      'confirm-dialog-close',
       'confirm-cancel',
       'confirm-accept',
-      'confirm-cancel',
-      'confirm-accept',
+      'confirm-dialog-close',
       'confirm-cancel',
       'confirm-accept',
     ]);
@@ -211,10 +211,10 @@ describe('the keyboard stays in the dialog (018 US6 follow-up)', () => {
       );
     }
 
-    // Backwards from `confirm-accept` is an ordinary move; backwards from `confirm-cancel` is the
+    // Backwards from `confirm-accept` is an ordinary move; backwards from the header's ✕ is the
     // start of the set and wraps to the end. The two directions have separate branches in
     // `focus-trap.ts`, which is why both are driven.
-    expect(seen).toEqual(['confirm-cancel', 'confirm-accept', 'confirm-cancel', 'confirm-accept']);
+    expect(seen).toEqual(['confirm-cancel', 'confirm-dialog-close', 'confirm-accept', 'confirm-cancel']);
   });
 
   it('a background control that grabs focus mid-decision is put straight back', async () => {
@@ -240,19 +240,26 @@ describe('the keyboard stays in the dialog (018 US6 follow-up)', () => {
 });
 
 describe('only the dialog’s own controls end it (FR-048a)', () => {
-  it('clicking the scrim beside the dialog answers nothing and takes no focus', async () => {
+  it('a press on the scrim dismisses it, with the safe answer (#732)', async () => {
     /*
-     * "A click beside the dialog answered the question by dismissing it" is the defect the migrated
-     * file was filed for. Both halves are asserted, because the scrim's handler does two things: it
-     * declines to close, AND it suppresses the default on its own mousedown so the click cannot even
-     * blur the button the user was resting on.
+     * The maintainer's v1 review (2026-11-28) made every modal dismissable from its scrim. For a
+     * confirmation that is the DISMISSAL, the answer that loses no work, exactly as Escape is: a
+     * press beside the dialog can never accept it.
      */
     const user = await open();
 
     await user.click(screen.getByTestId('confirm-overlay'));
 
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('answer')).toHaveTextContent('refused'));
+  });
+
+  it('a press inside the dialog, off its buttons, answers nothing', async () => {
+    const user = await open();
+
+    await user.click(screen.getByTestId('confirm-message'));
+
     expect(screen.getByTestId('confirm-dialog')).toBeVisible();
-    expect(insideDialog(), `the scrim took the keyboard — focus on ${focused()}`).toBe(true);
     expect(screen.getByTestId('answer')).toHaveTextContent('unanswered');
   });
 

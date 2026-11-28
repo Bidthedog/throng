@@ -151,7 +151,7 @@ test('the capture ("Bind") dialog does not allow text selection', { tag: ['@exte
       expect(
         await prefs
           .getByTestId('capture-modal')
-          .locator('.capture-modal__title')
+          .locator('.throng-modal__title')
           .evaluate((el) => getComputedStyle(el).userSelect),
       ).toBe('none');
     },

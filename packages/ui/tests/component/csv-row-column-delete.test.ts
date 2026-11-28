@@ -401,21 +401,23 @@ describe('Insert Rows / Columns with a count (T8)', () => {
     expect(doc.gridEdit).not.toHaveBeenCalled();
   });
 
-  it('a press or right-click on the scrim keeps it open, leaves the grid alone, and keeps the keyboard in the field (T10)', () => {
-    mountDocument('a,b\n1,2\n');
+  it('a right-click on the scrim opens no menu; a press on it closes the prompt and leaves the grid alone (T10, #732)', () => {
+    const doc = mountDocument('a,b\n1,2\n');
     insertMenuOn(rowHead(1));
     fireEvent.click(item('Insert Rows Below…')!);
     const active = document.querySelector('.data-grid__cell--active');
     expect(active).not.toBeNull();
     const scrim = screen.getByTestId('csv-insert-p1-scrim');
-    expect(scrim).toHaveClass('preview-grid-prompt');
+    expect(scrim).toHaveClass('throng-modal-overlay--panel');
     expect(scrim.contains(prompt())).toBe(true);
-    expect(fireEvent.mouseDown(scrim, { button: 0 }), 'the press reached its default').toBe(false);
-    fireEvent.mouseUp(window);
     expect(fireEvent.contextMenu(scrim, { clientX: 5, clientY: 5 })).toBe(false);
     expect(screen.queryByTestId('context-menu')).toBeNull();
     expect(prompt()).not.toBeNull();
     expect(document.activeElement).toBe(countField());
+    expect(fireEvent.mouseDown(scrim, { button: 0 }), 'the press reached its default').toBe(false);
+    fireEvent.mouseUp(window);
+    expect(prompt()).toBeNull();
+    expect(doc.gridEdit).not.toHaveBeenCalled();
     expect(document.querySelector('.data-grid__cell--active')).toBe(active);
   });
 

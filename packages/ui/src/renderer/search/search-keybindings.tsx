@@ -40,6 +40,7 @@ import {
   type FindPanelKind,
 } from './search-store.js';
 import { resolveKeydown } from '../config/chord-key.js';
+import { panelModalOpen } from '../common/modal-store.js';
 
 /** Only these actions are ours; every other chord falls through untouched. */
 const HANDLED = new Set<ActionId>([
@@ -91,6 +92,8 @@ export function SearchKeybindings(): null {
       if (!action || !HANDLED.has(action)) return;
       // Panel commands only apply while the workspace (not the file tree) is active.
       if (getActivePane() !== 'workspace') return;
+      // #732 — nor to a panel with a modal open (Go to Line…): everything in it but the modal is disabled.
+      if (panelModalOpen(activePanelId)) return;
       /*
        * 028 (issue 163) — Ctrl+F5 redraws the FOCUSED terminal, and only that one (FR-049a).
        *

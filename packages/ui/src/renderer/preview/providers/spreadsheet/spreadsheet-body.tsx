@@ -342,6 +342,7 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
       </div>
       {widthPrompt !== null ? (
         <GridNumberPrompt
+          panelId={panelId}
           testId={`spreadsheet-width-${panelId}`}
           label="Column width (pixels)"
           min={GRID_MIN_COLUMN_WIDTH}

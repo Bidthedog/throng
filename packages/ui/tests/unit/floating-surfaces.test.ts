@@ -44,15 +44,22 @@ const REGISTERED: Readonly<Record<string, string>> = {
   // 073 — both sit INSIDE the grid's own scroller or body, positioned against it, never over the page.
   '.data-grid__editor':
     'grid/data-grid.tsx — laid over its cell inside the grid canvas; it scrolls with the cell and cannot leave the panel',
-  '.preview-grid-prompt':
-    'grid/grid-number-prompt.tsx (T10) — the grid\'s number prompt, a scrim inset over its own grid body with the form centred in it; clamped to the panel by construction, anchored to nothing, so nothing to flip away from',
   '.context-menu':
     'workspace/context-menu.tsx — measures and flips X/Y against the viewport; submenus flip too',
   '.ctl__font-list':
     'preferences/pickers.tsx — flips above its field when it would open off the bottom; max-height + scroll clamps it',
   // Not anchored to anything, so there is no edge to flip away from: these are centred or corner-pinned
   // overlays that cover the window by design, and clamping is the browser's job.
-  '.modal-overlay': 'a full-viewport scrim — centred, nothing to flip away from',
+  '.modal-overlay': 'the app-closing overlay\'s full-viewport frame — centred, nothing to flip away from',
+  // #732 — THE modal (common/modal.tsx). Anchored to nothing: its scrim is inset over its panel (panel scope) or the
+  // window (app scope), and its box is centred, or top-centred, inside that scrim with a max-width and max-height of
+  // 100%, so it is clamped by construction and has no edge to flip away from.
+  '.throng-modal-overlay':
+    'common/modal.tsx (#732) — a panel modal\'s scrim, inset:0 over its own panel box; the box is centred in it and clamped to it by max-width/max-height 100%; nothing to flip away from',
+  '.throng-modal-overlay--app':
+    'common/modal.tsx (#732) — an app modal\'s scrim, fixed inset:0 over the window; the box is centred in it and clamped to it; nothing to flip away from',
+  '.throng-modal-overlay--unhosted':
+    'common/modal.tsx (#732) — a panel modal whose panel has no box to draw into, laid fixed over the window instead; centred and clamped as the app scope is',
   '.print-preview__toast':
     'print-preview/print-toast.tsx (maintainer, 2026-11-22) — a field\'s validation message, bottom-centre of the Print Preview window; a max-width of the viewport clamps it, and it is anchored to nothing, so nothing to flip away from',
   '.modal-blocker':
@@ -73,7 +80,6 @@ const REGISTERED: Readonly<Record<string, string>> = {
   // `.terminal-link-tip` was here until 045's round five deleted it. A link's hover is now a `title` on
   // the panel, drawn by the app's one title tooltip (`.title-tooltip`, below). The wording that tip
   // carried moved to `.link-hint`.
-  '.capture-overlay': 'a full-viewport scrim over the key-capture dialog — nothing to flip away from',
   '.cm-ws-hover-name':
     'editor/view-whitespace.ts (059 FR-067) — the whitespace marker name: opens above the pointer and FLIPS below it when there is no room above; CLAMPS its left edge between the window edges',
   '.status-popover':
@@ -88,8 +94,6 @@ const REGISTERED: Readonly<Record<string, string>> = {
   '.title-bar': 'chrome — pinned to the top of the window',
   '.throng-status-bar': 'chrome — pinned to the bottom of the window',
   '.find-bar': 'chrome — pinned inside its panel, clamped by the panel',
-  '.heading-outline':
-    'preview/heading-outline.css (047 US4, research R7) — the Go to Heading pop-down. Centred over its own preview panel at a FIXED height/width, never measuring the viewport or flipping sides — there is no edge to run off. `.heading-outline__list` scrolls on its own, clamped to the pop-down\'s own fixed height; the preview body\'s scrollTop is untouched.',
   '.pane-collapse': 'chrome — a rail button pinned to its pane',
   '.resize-handle': 'chrome — a drag edge pinned to its pane',
   '.resize-handle--leading': 'chrome — the same drag edge, leading side',

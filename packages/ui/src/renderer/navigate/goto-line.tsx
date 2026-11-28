@@ -77,6 +77,7 @@ export function GotoLine({
 
   return (
     <GoToDialog
+      panelId={panelId}
       unit="Line"
       label="Go To Line"
       current={caretLine}

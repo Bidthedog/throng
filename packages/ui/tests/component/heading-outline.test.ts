@@ -187,9 +187,9 @@ describe('keyboard navigation (FR-043a)', () => {
 });
 
 describe('closing (FR-042c)', () => {
-  it('a pointer-down outside the pop-down closes it without jumping', () => {
+  it('a press on its scrim closes it without jumping (#732)', () => {
     const { onJump, onClose } = mount();
-    fireEvent.pointerDown(screen.getByTestId('reopen'));
+    fireEvent.mouseDown(screen.getByTestId(`heading-outline-${PANEL}-overlay`));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onJump).not.toHaveBeenCalled();
     expect(screen.queryByTestId(`heading-outline-${PANEL}`)).toBeNull();
