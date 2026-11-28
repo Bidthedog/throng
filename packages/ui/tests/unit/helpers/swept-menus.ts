@@ -134,8 +134,7 @@ export const editor = (collapsed: boolean): MenuAction[] =>
     search: {
       find: noop,
       replace: noop,
-      replaceAll: noop,
-      chords: { find: bound('search.find'), replace: bound('search.replace'), replaceAll: bound('search.replaceAll') },
+      chords: { find: bound('search.find'), replace: bound('search.replace') },
     },
     markdownFold: fold(collapsed),
   });

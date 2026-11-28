@@ -388,7 +388,7 @@ describe('the body menu holds no panel or file rows (v1 review, #732)', () => {
   });
 });
 
-describe('Find, Replace and Replace All, in Content after Undo / Redo (v1 review, #732, over 043 FR-015)', () => {
+describe('Find and Replace, in Content after Undo / Redo (v1 review, #732, over 043 FR-015)', () => {
   const menuWith = (search?: Parameters<typeof editorContentMenu>[0]['search']): MenuAction[] =>
     editorContentMenu({
       view: make().view,
@@ -400,30 +400,29 @@ describe('Find, Replace and Replace All, in Content after Undo / Redo (v1 review
       ...(search ? { search } : {}),
     });
 
-  it('draws the three in their own Content group, straight after Redo, each with its icon and bound chord', () => {
+  it('draws the two in their own Content group, straight after Redo, each with its icon and bound chord, and no Replace All', () => {
     const items = menuWith({
       find: () => {},
       replace: () => {},
-      replaceAll: () => {},
-      chords: { find: 'Ctrl+F', replace: 'Ctrl+H', replaceAll: 'Ctrl+Alt+Enter' },
+      chords: { find: 'Ctrl+F', replace: 'Ctrl+H' },
     });
     const labels = items.map((m) => m.label);
     const at = labels.indexOf('Find');
     expect(at).toBe(labels.indexOf('Redo') + 1);
-    expect(items.slice(at, at + 3)).toMatchObject([
+    expect(items.slice(at, at + 2)).toMatchObject([
       { label: 'Find', icon: 'search', section: 'content', group: 'search', shortcut: 'Ctrl+F' },
       { label: 'Replace', icon: 'replace', section: 'content', group: 'search', shortcut: 'Ctrl+H' },
-      { label: 'Replace All', icon: 'replaceAll', section: 'content', group: 'search', shortcut: 'Ctrl+Alt+Enter' },
     ]);
+    // v1 review (2026-11-28): from a menu it had no term to replace, so the editor's menu offers none.
+    expect(labels).not.toContain('Replace All');
   });
 
   it('runs each row’s own command once', () => {
     const find = vi.fn();
     const replace = vi.fn();
-    const replaceAll = vi.fn();
-    const items = menuWith({ find, replace, replaceAll });
-    for (const label of ['Find', 'Replace', 'Replace All']) items.find((m) => m.label === label)?.onClick?.();
-    expect([find, replace, replaceAll].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+    const items = menuWith({ find, replace });
+    for (const label of ['Find', 'Replace']) items.find((m) => m.label === label)?.onClick?.();
+    expect([find, replace].map((f) => f.mock.calls.length)).toEqual([1, 1]);
   });
 
   it('draws none where the caller offers no search', () => {

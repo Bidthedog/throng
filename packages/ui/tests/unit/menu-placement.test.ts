@@ -51,7 +51,6 @@ const BODY_ROWS = new Set([
   'Find',
   'Find…',
   'Replace',
-  'Replace All',
   'Go To Line…',
   'Go to Heading…',
   'Go to Row…',

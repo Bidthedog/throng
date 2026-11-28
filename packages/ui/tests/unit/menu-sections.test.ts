@@ -249,7 +249,7 @@ const editorMenu = (): MenuAction[] =>
     lineEnding: () => 'lf',
     wordWrap: { on: true, toggle: noop, chord: 'Alt+Z' },
     gotoLine: { open: noop, chord: 'Ctrl+G' },
-    search: { find: noop, replace: noop, replaceAll: noop },
+    search: { find: noop, replace: noop },
   });
 
 const panel = (over: Partial<Panel>): Panel => ({
@@ -1578,7 +1578,6 @@ describe('045 — the file-link run is one contextual section (FR-031, Principle
       '—',
       'Find',
       'Replace',
-      'Replace All',
       '—',
       'Go To Line…',
       '—',
@@ -1699,7 +1698,6 @@ describe('Go To Line is on the editor content menu, in Navigate, showing its cur
       '—',
       'Find',
       'Replace',
-      'Replace All',
       '—',
       'Go To Line…',
       '—',
@@ -2331,7 +2329,6 @@ describe('Undo and Redo sit in their own group, immediately below the clipboard 
       'history:Redo',
       'search:Find',
       'search:Replace',
-      'search:Replace All',
     ]);
   });
 

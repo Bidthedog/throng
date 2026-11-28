@@ -83,7 +83,7 @@ const editorMenu = (): MenuAction[] =>
     lineEnding: () => 'lf',
     wordWrap: { on: true, toggle: noop, chord: 'Alt+Z' },
     gotoLine: { open: noop, chord: 'Ctrl+G' },
-    search: { find: noop, replace: noop, replaceAll: noop },
+    search: { find: noop, replace: noop },
   });
 
 /** The terminal menu with NO selection — the state the spec asserted in, where Copy is disabled. */
@@ -196,7 +196,7 @@ describe('the rows #126 shipped blank now carry a glyph (#127)', () => {
 
   it('every editing row of the editor content menu', () => {
     const items = editorMenu();
-    for (const label of ['Cut', 'Copy', 'Paste', 'Select All', 'Undo', 'Redo', 'Find', 'Replace', 'Replace All']) {
+    for (const label of ['Cut', 'Copy', 'Paste', 'Select All', 'Undo', 'Redo', 'Find', 'Replace']) {
       const item = row(items, label);
       expect(item.icon, `${label} has no icon token`).toBeDefined();
       expect(glyphFor(item.icon!)?.trim(), `${label}: icon="${item.icon}"`).toBeTruthy();
