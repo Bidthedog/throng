@@ -368,6 +368,48 @@ describe('a drag keeps the border under the pointer (T2, FR-063)', () => {
   });
 });
 
+/**
+ * v1 review (2026-11-28) — "if I drag a markdown table column over some text that cannot wrap, the text covers text in
+ * the next column". A hyphenated token is held whole (`white-space: nowrap`, FR-073) by its width against the panel
+ * only, so a column dragged narrower than the token left it unbreakable, drawn over its neighbour. A held token is let
+ * go once its cell is narrower than it, and held again once the cell has room: it keeps one line wherever one fits.
+ * The browser is played as above: each cell draws at its column's width, and the cells have no padding.
+ */
+describe('a dragged column never leaves a held token wider than its cell (v1 review, FR-073)', () => {
+  function drawColumns(t: HTMLTableElement): void {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
+      const cols = [...t.querySelectorAll<HTMLElement>(':scope > colgroup > col')].map((c) => parseFloat(c.style.width) || 0);
+      if ((this.tagName === 'TD' || this.tagName === 'TH') && t.contains(this)) {
+        const index = (this as HTMLTableCellElement).cellIndex;
+        return new DOMRect(cols.slice(0, index).reduce((a, b) => a + b, 0), 0, cols[index] ?? 0, 20);
+      }
+      return new DOMRect(0, 0, 0, 0);
+    });
+  }
+
+  it('lets the token go while its column is too narrow for it, and holds it again when the column widens', () => {
+    // "VERYLONG-IDENTIFIER" at 10px a character is 190px; 40% of the 600px panel is 240px, so it starts held.
+    const t = table([['VERYLONG-IDENTIFIER', 'next column'], ['x', 'y']]);
+    const host = mount(t, 600);
+    applyTableLayout(host, withTokens(stubMeasure([{ min: 190, max: 190 }, { min: 20, max: 110 }])));
+    drawColumns(t);
+    const token = (): HTMLElement => t.querySelector<HTMLElement>('.preview-table-token')!;
+    expect(token().style.whiteSpace, 'held whole while it fits').toBe('nowrap');
+
+    const handle = t.rows[0]!.cells[0]!.querySelector<HTMLElement>(`.${RESIZE_HANDLE_CLASS}`)!;
+    const start = t.rows[0]!.cells[0]!.getBoundingClientRect().width;
+    handle.dispatchEvent(new PointerEvent('pointerdown', { clientX: start, bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: start - (start - 100), bubbles: true }));
+    expect(parseFloat(t.querySelector<HTMLElement>('col')!.style.width), 'the column was dragged to 100px').toBeCloseTo(100, 0);
+    expect(token().style.whiteSpace, 'a 190px token in a 100px column may wrap').not.toBe('nowrap');
+
+    // Back past the token's 190px, clear of the cell's own padding (jsdom's built-in 1px either side).
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: start + 20, bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: start + 20, bubbles: true }));
+    expect(token().style.whiteSpace, 'with room again it keeps one line').toBe('nowrap');
+  });
+});
+
 describe('relayoutTables — a resize re-shares, it never re-measures (Principle XII, MT-07)', () => {
   const widthsOf = (t: HTMLTableElement): number[] =>
     [...t.querySelectorAll<HTMLElement>(':scope > colgroup > col')].map((c) => parseFloat(c.style.width));

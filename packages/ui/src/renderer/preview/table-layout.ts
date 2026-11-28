@@ -92,6 +92,35 @@ function holdToken(span: HTMLElement, hold: boolean): void {
   span.style.whiteSpace = hold ? 'nowrap' : '';
 }
 
+/**
+ * v1 review (2026-11-28) — hold each token whole only while its cell has room for it. A token is held by its width
+ * against the panel (FR-073), but a column a reader drags can be narrower than a token that fits the panel, and a held
+ * token there could not wrap at all: it was drawn over the next column. So once columns are hand-set, a token wider
+ * than its cell's content box is let go to wrap, and held again when the cell is wide enough for one line.
+ *
+ * All reads, then all writes, so a pass costs one layout however many tokens the table holds (Principle XII).
+ */
+function fitTokensToCells(entry: LaidOutTable): void {
+  const limit = entry.available * TOKEN_LIMIT;
+  const room = new Map<Element, number>();
+  for (const { span } of entry.tokens) {
+    const cell = span.closest<HTMLElement>('th, td');
+    if (cell && !room.has(cell)) room.set(cell, cellContentWidth(cell));
+  }
+  for (const { span, width } of entry.tokens) {
+    const cell = span.closest('th, td');
+    const fits = cell === null || width <= (room.get(cell) ?? Number.POSITIVE_INFINITY);
+    holdToken(span, width < limit && fits);
+  }
+}
+
+/** A cell's drawn width less its horizontal padding: the room its text has on one line. */
+function cellContentWidth(cell: HTMLElement): number {
+  const style = cell.ownerDocument.defaultView?.getComputedStyle(cell);
+  const padding = (parseFloat(style?.paddingLeft ?? '') || 0) + (parseFloat(style?.paddingRight ?? '') || 0);
+  return Math.max(0, cell.getBoundingClientRect().width - padding);
+}
+
 /** The character just beyond `node` in reading order, climbing out of inline elements; `''` at the cell's edge. */
 function adjacentChar(node: Node, direction: 'prev' | 'next', stop: Node): string {
   let current: Node | null = node;
@@ -216,6 +245,8 @@ function attachDrag(
       const dx = Math.min(highest, Math.max(lowest, moveEvent.clientX - startX));
       set(columnIndex, left + dx);
       set(columnIndex + 1, right - dx);
+      const entry = laidOut.get(table);
+      if (entry) fitTokensToCells(entry);
     };
     const onUp = (): void => {
       win?.removeEventListener('pointermove', onMove);
@@ -322,6 +353,8 @@ function applyWidths(table: HTMLTableElement, entry: LaidOutTable, options: Tabl
     const next = `${widths[i] ?? 0}px`;
     if (col.style.width !== next) col.style.width = next;
   });
+  // Only a reader's hand-set column can be narrower than a token the panel would hold: the shared widths never are.
+  if (handSet !== undefined && handSet.size > 0) fitTokensToCells(entry);
 
   const wrapper = table.parentElement?.classList.contains(SCROLL_WRAPPER_CLASS) ? table.parentElement : null;
   if (result.overflow) {

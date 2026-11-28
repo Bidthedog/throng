@@ -89,6 +89,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- A Markdown table column dragged narrower than a word in it wraps the word inside the cell instead of drawing it over the next column; text that fits keeps one line.
 - On Windows, dragging a folder you have just expanded in the File Explorer no longer fails with "could not be pasted" (EBUSY): a move or rename waits out a hold of up to a second.
 - Clicking the **…** on a folded Markdown section unfolds it the way its gutter arrow does: the arrow updates and the
   linked preview unfolds it too. ([#732](https://github.com/Bidthedog/throng/issues/732))
