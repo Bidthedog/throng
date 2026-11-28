@@ -34,6 +34,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-28 | A narrowed table column wraps what it cannot fit | untested | | | |
 | MT-29 | The editor gutter keeps one width across files | untested | | | |
 | MT-30 | No shortcut keys while a dialog holds the keyboard | untested | | | |
+| MT-31 | The CSV cell dialog fits its panel | untested | | | |
 
 ## MT-01: Menu order and the panel title menu's groups
 
@@ -422,3 +423,15 @@ Paths: `packages/ui/src/renderer/common/modal-store.ts`, `packages/ui/src/render
 
 ### Negative cases
 - A dialog's own keys (Enter to accept, the arrows in Go to Heading's list) still work.
+
+## MT-31: The CSV cell dialog fits its panel
+
+Paths: `packages/ui/src/renderer/grid/cell-dialog.css`, `packages/ui/src/renderer/grid/cell-dialog.tsx`
+
+### Steps
+1. Open a CSV preview in a panel about half the window's width and open a cell in the dialog. The whole dialog shows inside the panel, Cancel and Save included.
+2. Narrow the panel with the dialog open. The dialog narrows with it; its hint text wraps and the buttons stay inside the right edge.
+3. Widen the panel past 720px. The dialog stops growing at its usual width, centred.
+
+### Negative cases
+- Long text in the cell scrolls inside the dialog's editor rather than widening the dialog.
