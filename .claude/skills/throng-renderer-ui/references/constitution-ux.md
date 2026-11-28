@@ -196,9 +196,11 @@ the editor and another in a preview teaches the user two things where there is o
   (the toasts, the context menu), which go inert through `useAppModalOpen`.
 - Nothing beneath a modal takes a click, a hover or Tab.
 - **No shortcut key runs** while an app modal is open, or from inside a panel modal: a keystroke with
-  Ctrl, Alt or Meta, or a function key, stops at the key guard in `common/modal-store.ts`, which
-  runs ahead of every window listener. Typing, Enter, Esc, the arrows and text editing (Ctrl+A, C,
-  V, X, Z, Y, the word moves) go on to the modal. A modal whose job is to read shortcut keys (the
+  Ctrl, Alt or Meta, or a function key, is the modal's (`shortcutHeldByModal` in
+  `common/modal-store.ts`): the modal's own handlers get it (Ctrl+Enter to save, Ctrl+G in Go to
+  Heading), a window command listener in the capture phase asks and stands aside, and a
+  bubble-phase guard registered ahead of the rest consumes it after the modal. Typing, Enter, Esc,
+  the arrows and text editing (Ctrl+A, C, V, X, Z, Y, the word moves) are never held. A modal whose job is to read shortcut keys (the
   Key Bindings capture box) takes them past the guard with `claimModalKeys`. From another panel
   while a panel modal is open, shortcuts work as ever.
 - Both close on **Esc**, on their **✕**, and on a press on their **scrim**; a dismissal never

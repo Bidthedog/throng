@@ -74,7 +74,7 @@ import { useSidePaneActions, type SidePaneActions } from '../workspace/side-pane
 import { endSplitMode, getSplitModePanel, startSplitMode, subscribeSplitMode } from '../workspace/split-mode.js';
 import { logExpected, startPageUrl } from '@throng/core';
 import { effectiveHelpBase, openHelp } from '../help/help-opener.js';
-import { panelModalOpen } from '../common/modal-store.js';
+import { panelModalOpen, shortcutHeldByModal } from '../common/modal-store.js';
 
 /**
  * 031 FR-032a — the command that opens the tab picker (`Ctrl+Alt+T` by default, rebindable).
@@ -643,6 +643,8 @@ export function WindowDispatcher({
       panelModalOpen(destroyTarget(from, activePanelId()) ?? activePanelId());
 
     const onKeyDown = (e: KeyboardEvent): void => {
+      // v1 review (2026-11-28) — a shortcut a modal holds runs no window command; the modal's own handlers have it.
+      if (shortcutHeldByModal(e)) return;
       // (055 FR-050's exclusive gate lived here while the Resource Monitor was a modal over this window.
       // It is its own window now, so nothing here is suppressed while it is open — FR-086.)
       // The window chord engine first: while split mode is pending it takes every key (FR-022, FR-023),
@@ -1072,7 +1074,7 @@ export function WindowDispatcher({
    */
   useEffect(() => {
     const onFollowLink = (e: KeyboardEvent): void => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || shortcutHeldByModal(e)) return;
       const layout = wsRef.current.layout;
       const scope: ScopeInput = { tabs: layout?.tabs, activeTabId: layout?.activeTabId ?? null };
       const action = resolveKeydown(
