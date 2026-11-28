@@ -738,6 +738,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       <div
         ref={setNodeRef}
         inert={modalOpen || undefined}
+        data-panel-modal-inert={panel.id}
         className="panel-box__header"
         data-testid={`panel-handle-${panel.id}`}
         /*
@@ -1213,7 +1214,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         </span>
       </div>
       {showsZoomIndicator ? (
-        <div className="panel-box__zoom-anchor" inert={modalOpen || undefined}>
+        <div className="panel-box__zoom-anchor" inert={modalOpen || undefined} data-panel-modal-inert={panel.id}>
           <ZoomIndicator percent={zoomFactor(zoomLevel) * 100} cue={zoomCue} testId={`panel-zoom-indicator-${panel.id}`} />
         </div>
       ) : null}
@@ -1221,6 +1222,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         className="panel-box__body"
         data-testid={`panel-body-${panel.id}`}
         inert={modalOpen || undefined}
+        data-panel-modal-inert={panel.id}
         /*
          * v1 review (#732): an untyped placeholder, or a dormant terminal, has no body menu. Its only row was Split, which
          * is the title menu's (048 FR-015, amended), so a right-click here opens nothing.

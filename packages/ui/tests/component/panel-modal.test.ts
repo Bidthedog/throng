@@ -257,6 +257,32 @@ describe('a panel modal disables its own panel alone (#732)', () => {
     expect(flag.mock.calls[0]![0]).toMatchObject({ panelId: 'a' });
   });
 
+  it('hands focus back to its panel only once the panel is live again', async () => {
+    // Pipeline run 46178381355, goto-line.e2e.ts:334 — after Go to Line accepted a line, the editor never took focus:
+    // the return ran while the panel's body was still `inert`, and a browser refuses focus to anything inert. jsdom
+    // does not enforce `inert`, so the body's state is read at the moment the return runs.
+    await mountPanels();
+    let bodyInertAtReturn: boolean | null = null;
+    const view = render(
+      createElement(GoToDialog, {
+        panelId: 'a',
+        unit: 'Row',
+        current: 1,
+        count: 40,
+        testIdPrefix: 'goto-a',
+        onGo: vi.fn(),
+        onDismiss: vi.fn(),
+        returnFocus: () => {
+          bodyInertAtReturn = screen.getByTestId('panel-body-a').closest('[inert]') !== null;
+        },
+      }),
+    );
+    expect(screen.getByTestId('goto-a-input')).toHaveFocus();
+    act(() => view.unmount());
+    expect(bodyInertAtReturn, 'the return ran').not.toBeNull();
+    expect(bodyInertAtReturn, 'the panel body was still inert when focus was handed back').toBe(false);
+  });
+
   it('a press on its scrim closes it, and so does its ✕', async () => {
     await mountPanels();
     const first = openGoTo();
