@@ -90,25 +90,32 @@ function askingWindow(deps: LinkPromptDeps): BrowserWindow | undefined {
  */
 export const LINK_PROMPT_COVER_MS = 1_000;
 
-/** The cover's undo, or a no-op once the bound passes; a cover landing after that is undone as it lands. */
+/**
+ * The cover's undo, once the cover lands or the bound passes, whichever is first. A cover that lands after the bound
+ * still covers the guide for the rest of the prompt, and the undo takes it away whenever it lands: undoing it on
+ * arrival left a loaded machine's prompt asking over a cover that came and went (`help-window.e2e.ts`, runs
+ * 46184773008 and 46199512097).
+ */
 function boundedCover(cover: Promise<() => void>): Promise<() => void> {
+  let undo: (() => void) | null = null;
+  let finished = false;
+  const release = (): void => {
+    finished = true;
+    undo?.();
+    undo = null;
+  };
   return new Promise((resolve) => {
-    let late = false;
-    const timer = setTimeout(() => {
-      late = true;
-      resolve(() => undefined);
-    }, LINK_PROMPT_COVER_MS);
+    const timer = setTimeout(() => resolve(release), LINK_PROMPT_COVER_MS);
     cover.then(
-      (undo) => {
-        if (late) undo();
-        else {
-          clearTimeout(timer);
-          resolve(undo);
-        }
+      (landed) => {
+        if (finished) landed();
+        else undo = landed;
+        clearTimeout(timer);
+        resolve(release);
       },
       () => {
         clearTimeout(timer);
-        resolve(() => undefined);
+        resolve(release);
       },
     );
   });
