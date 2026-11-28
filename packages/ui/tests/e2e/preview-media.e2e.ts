@@ -149,16 +149,27 @@ async function restoreAppZoom(app: ElectronApplication, win: Page): Promise<void
  */
 async function closePreviews(win: Page): Promise<void> {
   const titles = win.locator('[data-testid^="panel-title-"]').filter({ hasText: / Preview$/ });
-  for (const testId of await titles.evaluateAll((els) => els.map((el) => el.getAttribute('data-testid') ?? ''))) {
+  /*
+   * One at a time, reading what is open after each close. Closing one preview re-lays the others out (a header can
+   * gain or lose its ✕, 067 FR-069b) and can close another with it, so a list read up front names panels and controls
+   * that are gone by the time it reaches them: a macOS run waited 30 s on the ✕ of a panel already closed.
+   */
+  for (let round = 0; round < 20 && (await titles.count()) > 0; round++) {
+    const testId = (await titles.first().getAttribute('data-testid')) ?? '';
     const id = testId.replace('panel-title-', '');
     const close = win.getByTestId(`panel-close-${id}`);
     if ((await close.count()) > 0) {
-      await close.dispatchEvent('click');
-      continue;
+      await close.dispatchEvent('click', undefined, { timeout: 2_000 }).catch(() => undefined);
+    } else {
+      // 067 FR-069b — a header too narrow for its ✕ draws none; the header menu's row is the same action.
+      await win.getByTestId(`panel-handle-${id}`).dispatchEvent('contextmenu', undefined, { timeout: 2_000 }).catch(() => undefined);
+      await win
+        .locator('[data-testid="menu-item-Destroy Panel"], [data-testid="menu-item-Close Panel"], [data-testid="menu-item-Remove Panel"]')
+        .first()
+        .click({ timeout: 2_000 })
+        .catch(() => undefined);
     }
-    // 067 FR-069b — a header too narrow for its ✕ draws none; the header menu's row is the same action.
-    await win.getByTestId(`panel-handle-${id}`).dispatchEvent('contextmenu');
-    await win.locator('[data-testid="menu-item-Destroy Panel"], [data-testid="menu-item-Close Panel"], [data-testid="menu-item-Remove Panel"]').first().click();
+    await expect(win.getByTestId(testId)).toHaveCount(0, { timeout: 5_000 }).catch(() => undefined);
   }
   await expect(titles).toHaveCount(0, { timeout: 10_000 });
 }
