@@ -12,6 +12,36 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 8.2.0 → 8.3.0
+Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28: "If there is a 'Copy As' menu option on any menu,
+                then it should replace the 'Copy' option instead of being in addition to it." Principle VI's
+                variant rule gains one obligation: a menu that offers a copy in named formats offers it as one
+                Copy as ▸ submenu, its only copy row, and the format the preference picks shows the copy key.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn. The rule already made the plain item conditional ("Where
+                  that menu also carries the plain item"), so a menu without one complied with 8.2.0 too; every
+                  variant is still named, and the preference still picks what the key does.
+                - MINOR, which decides it: a new obligation within an existing rule. The preview and grid menus,
+                  which drew Copy beside Copy as ▸, complied with 8.2.0 and fail 8.3.0.
+                - Not PATCH: it adds an obligation, not a clarification.
+Modified principles: VI (A preference picks the default; the menu offers every variant: amended).
+Modified sections: none outside VI. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › A preference picks the default;
+                the menu offers every variant (one bullet added).
+Audit before the rule: three menus drew both rows (the preview body menu and the CSV and spreadsheet grid
+                menus); all three are changed on the same branch. Copy as ▸ is built in one place,
+                common/copy-as-menu.ts, so no other menu draws it.
+Enforcement: packages/ui/tests/unit/menu-shortcuts.test.ts sweeps every menu, so the preferred leaf's key is
+                checked there; the menus' own tests assert the plain Copy is absent.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ 044 and 073 copy FRs carry a dated amendment on the same branch.
+Deferred: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 8.1.0 → 8.2.0
 Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28 asked that rows about a panel or its file
                 leave the menu a right-click in the panel's body opens, and that rows about the content

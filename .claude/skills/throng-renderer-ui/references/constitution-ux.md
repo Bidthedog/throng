@@ -180,6 +180,31 @@ a third over a status figure tells the user these are three kinds of thing when 
   one whose root does not wear the shared class, or a window that stops mounting the tooltip. A
   new popup is added to its list in the change that adds it.
 
+## One modal frame, scoped to what it blocks
+
+**One modal frame, scoped to what it blocks** (8.4.0). A dialog that looks and behaves one way in
+the editor and another in a preview teaches the user two things where there is one.
+
+- Every dialog that blocks input MUST be drawn by the shared modal, `common/modal.tsx` (its
+  state in `common/modal-store.ts`), with its own content inside the shared frame.
+- A **panel modal** belongs to one panel. It dims that panel alone, and its header, body, status
+  bar and the panel's own commands (close, Focus Mode, flag, split, zoom, the chords that act on the
+  active panel) do nothing until it closes. Every other panel, tab and pane stays usable, and a
+  panel coming back to focus hands the keyboard to its modal.
+- An **app modal** belongs to the window. It dims the window, and everything beneath it is
+  `inert`: every shell marked `data-modal-inert-root`, and the layers drawn outside the shell
+  (the toasts, the context menu), which go inert through `useAppModalOpen`.
+- Nothing beneath a modal takes a click, a hover or Tab.
+- Both close on **Esc**, on their **✕**, and on a press on their **scrim**; a dismissal never
+  accepts. An action in the modal (confirm, choose a row) closes it too.
+- A modal that drops a list of options (Go to Heading) opens at the **top centre** of its scope;
+  any other is **centred**.
+- Not dialogs, so not bound by this rule: the app-closing progress overlay (a blocking status with
+  nothing to dismiss) and anchored pop-ups such as the editor status strip's language and encoding
+  pickers.
+- Tests: `packages/ui/tests/component/modal.test.ts`, `panel-modal.test.ts` and
+  `app-modal-outer-layers.test.ts`. A new dialog uses the modal in the change that adds it.
+
 ## A menu row shows its key
 
 **A menu row shows its key.** A key the user can press instead of opening the menu is only
