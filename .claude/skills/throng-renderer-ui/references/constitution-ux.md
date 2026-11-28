@@ -195,6 +195,12 @@ the editor and another in a preview teaches the user two things where there is o
   `inert`: every shell marked `data-modal-inert-root`, and the layers drawn outside the shell
   (the toasts, the context menu), which go inert through `useAppModalOpen`.
 - Nothing beneath a modal takes a click, a hover or Tab.
+- **No shortcut key runs** while an app modal is open, or from inside a panel modal: a keystroke with
+  Ctrl, Alt or Meta, or a function key, stops at the key guard in `common/modal-store.ts`, which
+  runs ahead of every window listener. Typing, Enter, Esc, the arrows and text editing (Ctrl+A, C,
+  V, X, Z, Y, the word moves) go on to the modal. A modal whose job is to read shortcut keys (the
+  Key Bindings capture box) takes them past the guard with `claimModalKeys`. From another panel
+  while a panel modal is open, shortcuts work as ever.
 - Both close on **Esc**, on their **✕**, and on a press on their **scrim**; a dismissal never
   accepts. An action in the modal (confirm, choose a row) closes it too.
 - A modal that drops a list of options (Go to Heading) opens at the **top centre** of its scope;

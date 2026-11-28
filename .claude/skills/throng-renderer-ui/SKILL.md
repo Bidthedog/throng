@@ -51,7 +51,8 @@ Principle XI — layout, sub-workspaces, focus, Panel state). The bullets below 
   reference, and add it to `menu-placement.test.ts`.
 - **One modal frame, scoped to what it blocks** (constitution **8.4.0**). Every blocking dialog is
   `common/modal.tsx`: a panel modal dims and disables only its panel (its commands included), an app
-  modal the whole window; nothing beneath takes click, hover or Tab; Esc, ✕ or the scrim dismisses.
+  modal the whole window; nothing beneath takes click, hover, Tab or a shortcut key; Esc, ✕ or the
+  scrim dismisses.
   The reference has the placement and the exceptions.
 - **One gesture follows a link** (constitution **5.5.0**). A link rendered inside content — terminal
   output, document text, a preview, a dialog or notice body — follows on **Ctrl+click**, and on

@@ -33,6 +33,7 @@ import { TabGroup } from '../../src/renderer/workspace/tab-group.js';
 import { ConfigProvider, useConfigLoaded } from '../../src/renderer/config/config-store.js';
 import { __resetAttentionStore } from '../../src/renderer/attention/attention-store.js';
 import { GoToDialog } from '../../src/renderer/navigate/go-to-dialog.js';
+import { Modal } from '../../src/renderer/common/modal.js';
 import { focusPanel } from '../../src/renderer/workspace/panel-focus.js';
 import { panelModalOpen } from '../../src/renderer/common/modal-store.js';
 
@@ -82,6 +83,8 @@ function WhenSettingsAreLive({ children }: { children: ReactNode }): ReactNode {
 const FLAG_PRESS = { key: 'G', code: 'KeyG', ctrlKey: true, altKey: true, bubbles: true, cancelable: true };
 
 const flag = vi.fn();
+/** `view.resourceMonitor` runs this: a window-wide command whose effect is a call this test can see. */
+const openMonitor = vi.fn();
 const cleanups: Array<() => void> = [];
 
 async function mountPanels(): Promise<void> {
@@ -90,6 +93,7 @@ async function mountPanels(): Promise<void> {
     history: { purge: vi.fn(), attach: vi.fn(), setViewState: vi.fn(), onChanged: () => () => {} },
     config: { get: () => Promise.resolve({ settings: {} }), onChange: () => () => {} },
     attention: { flag, unflag: vi.fn() },
+    resources: { open: openMonitor },
   });
   const layout = layoutOf(dormantTerminal('a'), dormantTerminal('b'));
   const bridge = fakeDaemon(layout);
@@ -183,6 +187,7 @@ function focusableBody(id: string): HTMLElement {
 afterEach(() => {
   while (cleanups.length > 0) cleanups.pop()!();
   flag.mockReset();
+  openMonitor.mockReset();
   __resetAttentionStore();
 });
 
@@ -261,5 +266,54 @@ describe('a panel modal disables its own panel alone (#732)', () => {
     const second = openGoTo();
     fireEvent.click(screen.getByTestId('goto-a-close'));
     expect(second.onDismiss).toHaveBeenCalledOnce();
+  });
+});
+
+/**
+ * v1 review (2026-11-28) — "when Quick Open is open (or any other global modal), global keys such as Find in Files
+ * should not work. I also see this when a modal dialog is open. Disable any global keyboard shortcut keys until the
+ * modal is dealt with." The Resource Monitor's chord stands for every window-wide command: the real dispatcher runs
+ * it, and `window.throng.resources.open` shows whether it did.
+ */
+describe('no global shortcut runs while a modal holds the keyboard (v1 review)', () => {
+  /** `view.resourceMonitor`'s shipped chord, Ctrl+Shift+Alt+Y. */
+  const MONITOR = { key: 'Y', code: 'KeyY', ctrlKey: true, shiftKey: true, altKey: true, bubbles: true, cancelable: true };
+
+  function press(target: HTMLElement, init: KeyboardEventInit = MONITOR): boolean {
+    target.focus();
+    let notPrevented = true;
+    act(() => {
+      notPrevented = fireEvent.keyDown(target, init);
+    });
+    return notPrevented;
+  }
+
+  it('runs the chord from a panel when no modal is open (the control)', async () => {
+    await mountPanels();
+    press(focusableBody('b'));
+    expect(openMonitor).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no global chord while an app modal is open, and still lets the modal\'s own typing through', async () => {
+    await mountPanels();
+    const view = render(
+      createElement(Modal, { scope: 'app', title: 'Quick Open', onDismiss: vi.fn(), testId: 'qo' }, createElement('input', { 'data-testid': 'qo-field' })),
+    );
+    cleanups.push(() => view.unmount());
+    const field = screen.getByTestId('qo-field');
+    press(field);
+    expect(openMonitor, 'the window command did not run').not.toHaveBeenCalled();
+    expect(press(field, { key: 'a', code: 'KeyA', bubbles: true, cancelable: true }), 'typing reaches the field').toBe(true);
+    expect(press(field, { key: 'v', code: 'KeyV', ctrlKey: true, bubbles: true, cancelable: true }), 'paste reaches the field').toBe(true);
+  });
+
+  it('takes no global chord from inside a panel modal, and runs it from another panel meanwhile', async () => {
+    await mountPanels();
+    openGoTo();
+    const field = screen.getByTestId('goto-a-overlay').querySelector<HTMLInputElement>('input')!;
+    press(field);
+    expect(openMonitor, 'not from inside the modal').not.toHaveBeenCalled();
+    press(focusableBody('b'));
+    expect(openMonitor, 'another panel keeps the window\'s commands').toHaveBeenCalledTimes(1);
   });
 });
