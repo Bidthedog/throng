@@ -29,10 +29,10 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-23 | Copy as is the only copy row on preview and grid menus | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-24 | A preview's Outlining rows show no keys | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-25 | Ctrl+Alt+G flags and unflags the focused panel | signed off | 371da7757e3e | 2026-11-28 | |
-| MT-26 | No Replace All on the editor menu | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-26 | No Replace All on the editor menu | signed off | 30ec8b6ed504 | 2026-11-28 | |
 | MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | signed off | 371da7757e3e | 2026-11-28 | |
 | MT-28 | A narrowed table column wraps what it cannot fit | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-29 | The editor gutter keeps one width across files | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-29 | The editor gutter keeps one width across files | signed off | 30ec8b6ed504 | 2026-11-28 | |
 | MT-30 | No shortcut keys while a dialog holds the keyboard | signed off | 371da7757e3e | 2026-11-28 | |
 | MT-31 | The CSV cell dialog fits its panel | signed off | 4d7290ea7f78 | 2026-11-28 | |
 
