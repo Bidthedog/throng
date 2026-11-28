@@ -354,14 +354,19 @@ test('a fitted SVG holds still at an app zoom whose rounding overflows it, and r
       // The box can read still twice before the zoom's relayout even begins (setZoomFactor returns first). And at 1.33 the
       // 1280px window is 962 CSS px, under the Explorer's auto-collapse width (~1,060), so the Explorer folds to its rail
       // and the workspace widens: CI sampled that one refit as two scales about 2x apart (0.03125 then 0.066875, never
-      // back). So wait for the picture's scale and its viewport's width to hold together for 600 ms. A picture that
-      // refits without end never holds, and fails here instead.
+      // back). So wait for the picture's scale and its viewport's width AND height to hold together for 600 ms: the fit
+      // takes the smaller of the two ratios, and the nightly on macOS (#740, run 46091386892) sampled one late refit, 0.0625
+      // then 0.07125, while the width held and the height was still settling. A picture that refits without end never
+      // holds, and fails here instead.
       await expect
         .poll(
           () =>
             frame.evaluate(async (f) => {
               const vp = f.querySelector('.preview-diagram-frame__viewport') as HTMLElement;
-              const read = (): string => `${f.getAttribute('data-scale')} ${vp.getBoundingClientRect().width}`;
+              const read = (): string => {
+                const r = vp.getBoundingClientRect();
+                return `${f.getAttribute('data-scale')} ${r.width}x${r.height}`;
+              };
               const first = read();
               await new Promise((r) => setTimeout(r, 600));
               return !first.startsWith('null') && read() === first;
