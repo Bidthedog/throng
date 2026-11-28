@@ -127,6 +127,10 @@ Go To Line moves the cursor to a line number, such as the one in an error messag
 
 1. Press **Ctrl+G**. The Go to dialog says where you are, such as "Line 3 of 120".
 2. Type the line number and press **Enter**.
+3. To close it without moving, press **Esc**, click its **✕**, or click the dimmed editor around it.
+
+The dialog sits over this editor alone. It dims the editor and holds it until you answer or close it, and your
+other panels carry on working.
 
 ## Follow links in your files
 

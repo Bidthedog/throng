@@ -30,6 +30,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-24 | A preview's Outlining rows show no keys | untested | | | |
 | MT-25 | Ctrl+Alt+G flags and unflags the focused panel | untested | | | |
 | MT-26 | No Replace All on the editor menu | untested | | | |
+| MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | untested | | | |
 
 ## MT-01: Menu order and the panel title menu's groups
 
@@ -359,3 +360,24 @@ Paths: `packages/ui/src/renderer/editor/content-menu.ts`, `packages/ui/src/rende
 1. Right-click in an editor. The search group holds **Find** and **Replace**, with no **Replace All**.
 2. Choose **Replace**, type a term and its replacement in the bar, and click the bar's **Replace All**: every match is replaced.
 3. Undo, then press the Replace All key (see **Cog › Key Bindings**) with the bar still open: every match is replaced again.
+
+## MT-27: One modal style: panel dialogs hold their panel, app dialogs the window
+
+Paths: `packages/ui/src/renderer/common/modal.tsx`, `packages/ui/src/renderer/common/modal-store.ts`, `packages/ui/src/renderer/common/modal.css`, `packages/ui/src/renderer/workspace/panel-placeholder.tsx`, `packages/ui/src/renderer/keybindings/window-dispatcher.tsx`, `packages/ui/src/renderer/navigate/go-to-dialog.tsx`, `packages/ui/src/renderer/grid/grid-number-prompt.tsx`, `packages/ui/src/renderer/grid/cell-dialog.tsx`, `packages/ui/src/renderer/preview/heading-outline.tsx`, `packages/ui/src/renderer/common/picker.tsx`, `packages/ui/src/renderer/confirm-dialog.tsx`, `packages/ui/src/renderer/search/find-bar.css`
+
+### Steps
+1. Split a tab into two panels: an editor on the left, a CSV preview on the right. In the editor press **Ctrl+G**. The Go to dialog opens in the middle of the editor's panel, not the window; the editor's header, text and status bar are dimmed; the CSV panel is not.
+2. With the dialog open, hover and click the editor panel's header buttons (✕, Focus Mode, the title): nothing highlights and nothing happens. Press **Tab** several times: focus cycles between the dialog's field and its ✕ only.
+3. Press **Ctrl+Shift+Alt+F4** (Destroy Panel), the Focus Mode key (see **Cog › Key Bindings**) and **Ctrl+Alt+G** (flag): the editor panel is not closed, maximised or flagged.
+4. Click a cell in the CSV panel and type: the CSV works as normal, and the Go to dialog stays open over the editor. Press the focus-left key (see **Cog › Key Bindings**) to move back to the editor: the caret lands in the Go to dialog's field.
+5. Close the dialog three ways, reopening it each time: **Esc**, its **✕**, and a click on the dimmed editor around it. Each closes it with the caret back in the editor where it was.
+6. In the CSV panel open **Go to Row** (**Ctrl+G**), then **Insert › Columns Left…**, then **Column Width…** from a column letter, then **Edit in Dialog…** on a cell. Each opens in the middle of the CSV panel with the same box, header and ✕ as step 1, dims that panel alone, and closes on Esc, ✕ or a click on the dim.
+7. Open a Markdown preview and press **Ctrl+G**. Go to Heading opens at the top centre of the preview panel, with the same box and ✕; its list grows downward. Open a PDF preview and press **Ctrl+G**: Go to Page opens in the middle of the PDF panel.
+8. Press **Ctrl+Shift+T** (Quick Open). The whole window dims, with the same box and ✕ in the middle. Try to click a tab, a project and a panel header behind it: none responds, and none highlights on hover. Close it by clicking the dimmed window.
+9. Close an editor with unsaved changes so the save prompt appears. The whole window dims with the same box style. Click the dimmed window: the prompt closes and the editor stays open, unsaved.
+10. In an editor press **Ctrl+F** and zoom the panel in (**Ctrl+=**) so the zoom percentage shows: the find bar draws above the zoom percentage. In a PDF preview open the find bar: it draws above the page controls.
+
+### Negative cases
+- With a Go to dialog open in one panel, a dialog never dims or blocks a second panel, and opening one in the second panel leaves the first panel's state alone apart from that dialog.
+- A click inside a dialog box (on its title or padding) never closes it.
+- No dialog leaves its panel or the window dimmed after it closes.

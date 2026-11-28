@@ -18,7 +18,8 @@ so `src/app` finds `src/renderer/app.tsx`, and it ranks the closest matches firs
 
 1. Press **Ctrl+Shift+T** to open **Quick Open**.
 2. Type any part of the file's name or path.
-3. Choose whether it opens in this editor or a new one, then press **Enter**.
+3. Choose whether it opens in this editor or a new one, then press **Enter**. **Esc**, the **✕** or a click on the
+   dimmed window closes it.
 
 Tick the option to include excluded files when the one you want sits in, say, `dist`.
 

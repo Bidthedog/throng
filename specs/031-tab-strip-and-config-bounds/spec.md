@@ -601,7 +601,7 @@ context menu's Destroy Tab.
 - **FR-028a**: That picker MUST be built as a **general list-and-choose control**, seeded with the
   set of targets it is given — tabs here — so that #219 (Quick Open) can seed the same control with
   project files rather than building a second picker with its own keyboard semantics. Nothing in
-  this feature waits on #219.
+  this feature waits on #219. *(Amended 2026-11-28, maintainer's v1 review, #732: the picker is drawn in the shared **app modal** (Quick Open uses the same control): it dims the window, everything beneath it is inert, and Esc, its ✕ or a press on its scrim dismisses it.)*
 - **FR-028b**: Each entry in the tab picker MUST identify its tab well enough to choose between
   similarly-named tabs — at minimum the tab's name and its panel count — and MUST indicate which
   tab is currently active.

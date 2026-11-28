@@ -665,7 +665,7 @@ persist independently, sync one into a sub-workspace and confirm the parent/chil
   Find in Files panel — MUST be a themeable icon carrying a hover title that names its action, with
   its glyph and colours resolved from theme tokens and none hardcoded.
   *(Constitution: Themeable icon controls, NON-NEGOTIABLE.)*
-- **FR-012**: The find bar MUST keep its existing anchoring within its panel.
+- **FR-012**: The find bar MUST keep its existing anchoring within its panel. *(Amended 2026-11-28, maintainer's v1 review, #732: within its panel the find bar draws above every other element the panel shows (the zoom percentage, the view controls, the status strip's picker); only the panel's active ring and a panel modal draw above it.)*
 - **FR-013**: Terminal find MUST remain read-only — no replace row and no disclosure control.
 - **FR-014**: Every **quantity** this feature displays MUST render with the active locale's digit
   grouping, at every magnitude, and the grouping MUST NEVER reach a stored value, a persisted query or

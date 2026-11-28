@@ -511,7 +511,7 @@ the declared sections, in the declared order, with dividers between them.
 ### Go To Line (US2)
 
 - **FR-019**: The app MUST provide a **Go To Line** command that opens a modal asking for a line
-  number, with focus in its input.
+  number, with focus in its input. *(Amended 2026-11-28, maintainer's v1 review, #732: Go To Line is a **panel modal**: it opens centred over its editor's own panel, dims that panel and disables its header, body and panel commands (close, Focus Mode, flag, split, zoom, find, save) until it is answered or dismissed. Other panels stay usable, and it stays open while the user works in them. Esc, its ✕ or a press on its scrim dismisses it.)*
 - **FR-020**: The command MUST be bound by default to `Ctrl+G`, MUST appear in the Key Bindings
   editor, and MUST be rebindable there. `Ctrl+G` is not in the reserved terminal tier and no shipped
   binding holds it.
@@ -736,7 +736,7 @@ are new.
   this of the two new modals only, and the plan recorded "the tab picker keeps its own state" as a
   deliberate decision. Hand-testing `Ctrl+Alt+T` then `Ctrl+Shift+T` showed both on screen at once,
   which is what that decision actually bought. FR-066 is not superseded — it remains true of the two
-  new modals; FR-071 widens the rule to every overlay.)*
+  new modals; FR-071 widens the rule to every overlay.)* *(Amended 2026-11-28, maintainer's v1 review, #732: Go To Line still holds the one overlay slot, so opening Quick Open or the tab picker closes it, but it dims only its own panel and draws no window scrim.)*
 - **FR-071a**: The mechanism MUST be one both features share rather than each teaching the other about
   itself. A feature that has to import another feature's store to know whether to close is the
   coupling this requirement exists to avoid, and the next overlay added would have to repeat it.
@@ -803,7 +803,7 @@ are new.
   gate MUST pass.
 - **FR-065**: Both new modals MUST match the app's existing modal presentation and focus behaviour:
   focus lands in the input on open, Escape cancels, Enter confirms, and focus returns to the invoking
-  surface either way.
+  surface either way. *(Amended 2026-11-28, maintainer's v1 review, #732: the presentation is the one shared modal frame (`common/modal.tsx`). Quick Open is an **app modal**: it dims the whole window, and everything beneath it is inert. Go To Line is a panel modal (FR-019). Each also closes on its ✕ or a press on its scrim.)*
 
   > **NARROWED 2026-08-15 by FR-072** — the final clause, *"either way"*, no longer holds and the
   > rest of the requirement is untouched. Focus returns to the invoking surface on **dismissal**
