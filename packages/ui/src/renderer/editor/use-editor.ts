@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { Annotation, Compartment, EditorSelection, EditorState, Prec, type Transaction } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, Prec, type StateEffect, type Transaction } from '@codemirror/state';
 import {
   EditorView,
   crosshairCursor,
@@ -437,6 +437,25 @@ function commandsFor(deps: {
  */
 const docScrollByPath = new Map<string, number>();
 
+/**
+ * Reconfigure a gutter compartment and keep the reader's place: the document position at the top-left of the viewport
+ * is read first and re-asserted after, at visual-row granularity. A gutter column that comes or goes changes the text
+ * column's width, which re-wraps long lines and moves the same pixel `scrollTop` to another place in the file (040
+ * FR-044). The line-number gutter and the outline column (FR-041a) both go through here, because `editor.showGutter`
+ * flips both: either one left bare shifts the reader by however far its own width re-wraps (3.7 rows on macOS,
+ * `editor-gutter-visibility.e2e.ts`, pipeline run 46180841664). Why `posAtCoords` and `yMargin: 0`: the gutter effect.
+ */
+/** Whether each view's empty outline column was last installed shown, so a flip of `editor.showGutter` is told apart. */
+const outlineShownOn = new WeakMap<EditorView, boolean>();
+
+function reconfigureKeepingPlace(view: EditorView, effect: StateEffect<unknown>): void {
+  const scrollerTop = view.scrollDOM.getBoundingClientRect().top;
+  const contentLeft = view.contentDOM.getBoundingClientRect().left;
+  const anchor = view.posAtCoords({ x: contentLeft + 1, y: scrollerTop + 1 }, false);
+  view.dispatch({ effects: effect });
+  view.dispatch({ effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 0 }) });
+}
+
 export function useEditor(params: UseEditorParams): void {
   const { panel, tabId, projectRoot, rootless, ownerProjectId, container } = params;
   const onReadyRef = useRef(params.onReady);
@@ -580,7 +599,14 @@ export function useEditor(params: UseEditorParams): void {
     if (!view) return;
     if (!isMarkdown) {
       // v1 review (2026-11-28) — the outline column stays, empty, so the gutter keeps its size between files.
-      view.dispatch({ effects: foldCompartment.reconfigure(outlineGutterSpacer(metaRef.current.settings.showGutter)) });
+      // The place is kept only when the column comes or goes with `editor.showGutter`: on a file switch it stays the
+      // same width (that is FR-041a's point), and a view just built has no place to keep.
+      const show = metaRef.current.settings.showGutter;
+      const effect = foldCompartment.reconfigure(outlineGutterSpacer(show));
+      const was = outlineShownOn.get(view);
+      outlineShownOn.set(view, show);
+      if (was !== undefined && was !== show) reconfigureKeepingPlace(view, effect);
+      else view.dispatch({ effects: effect });
       return;
     }
     // Force the syntax tree fully parsed BEFORE installing the gutter: `ensureSyntaxTree` cannot do
@@ -1147,23 +1173,19 @@ export function useEditor(params: UseEditorParams): void {
      * reads the scroller's bounding rect rather than its `scrollTop`. The 1px insets keep the point
      * off the exact boundary, where it would resolve to the row above.
      */
-    const scrollerTop = view.scrollDOM.getBoundingClientRect().top;
-    const contentLeft = view.contentDOM.getBoundingClientRect().left;
-    const anchor = view.posAtCoords({ x: contentLeft + 1, y: scrollerTop + 1 }, false);
-    view.dispatch({
-      effects: gutterCompartment.reconfigure(settings.showGutter ? lineNumbers() : []),
-    });
     /*
-     * A SECOND transaction, after the reconfigure, so the scroll is re-asserted against the widths
-     * the new configuration produces rather than the ones it replaced.
+     * `reconfigureKeepingPlace` re-asserts the scroll in a SECOND transaction, after the reconfigure, so it is
+     * measured against the widths the new configuration produces rather than the ones it replaced.
      *
      * `yMargin: 0` where the #144 sites take the default, and the difference was measured too: the
      * default margin is 5px, which leaves the last few pixels of the PREVIOUS line peeking in above
      * the anchor — so the same E2E then read the top visible line as `line 015` where it had been
      * `line 016`. Restoring a scroll position should restore it, not nudge it; five pixels is
      * immaterial when #144 re-asserts a scroll across a remount, and is the whole assertion here.
+     *
+     * The outline column (FR-041a) flips with the same setting and goes through the same helper, in `installFold`.
      */
-    view.dispatch({ effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 0 }) });
+    reconfigureKeepingPlace(view, gutterCompartment.reconfigure(settings.showGutter ? lineNumbers() : []));
     // No `eslint-disable` here, unlike the indent effect below: `settings.showGutter` really is the
     // whole dependency, because the value goes straight into the reconfigure rather than through a
     // helper that closes over anything else.
