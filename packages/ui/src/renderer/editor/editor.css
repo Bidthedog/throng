@@ -593,6 +593,20 @@ li + .encoding-picker__heading {
   cursor: pointer;
 }
 
+/* v1 review (2026-11-28) — the outline column is one fixed width in every editor, Markdown or not, so the gutter keeps
+   its size as a panel moves between files. `min-width` holds it against CodeMirror sizing a gutter to its widest marker. */
+.cm-gutter.cm-throng-outline-gutter {
+  width: 1.25em;
+  min-width: 1.25em;
+}
+
+/* The line numbers too: CodeMirror sizes the column to the file's line count, so a 9-line file and a 900-line one drew
+   different gutters. Room for four digits (plus the cells' own 3px + 5px padding) holds every file up to 9,999
+   lines at one width; a longer one widens it as it must. */
+.cm-gutter.cm-lineNumbers {
+  min-width: calc(4ch + 8px);
+}
+
 .cm-throng-fold-marker {
   display: inline-flex;
   align-items: center;

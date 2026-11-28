@@ -201,6 +201,18 @@ class HeadingFoldMarker extends GutterMarker {
 }
 
 /**
+ * v1 review (2026-11-28) — the gutter column outlining draws in, the same in every editor. A file whose language has no
+ * outline (plain text) still reserves it, empty, and `editor.css` fixes its width, so the gutter keeps one size as a
+ * panel moves between files: its text never shifts sideways. A later gutter detail draws in this column too.
+ */
+export const OUTLINE_GUTTER_CLASS = 'cm-throng-outline-gutter';
+
+/** The outline column with nothing in it, for an editor whose language has no outline. Gone with the gutter itself. */
+export function outlineGutterSpacer(showGutter: boolean): Extension {
+  return showGutter ? gutter({ class: OUTLINE_GUTTER_CLASS }) : [];
+}
+
+/**
  * A CodeMirror `gutter()`, marking heading lines only (R4) — never `foldGutter()`, whose markers
  * would also land on code blocks, block quotes and tables. Clicking a marker toggles that heading's
  * OWN section, matching `markdown.toggleSection`.
@@ -215,7 +227,7 @@ function markdownHeadingGutter(deps: MarkdownFoldDeps): Extension {
   let lastMarkedState: FoldState | null = null;
 
   return gutter({
-    class: 'cm-throng-fold-gutter',
+    class: `cm-throng-fold-gutter ${OUTLINE_GUTTER_CLASS}`,
     lineMarker: (view, line) => {
       const section = sectionAt(view, line.from);
       if (!section) return null;
