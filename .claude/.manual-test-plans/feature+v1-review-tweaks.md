@@ -12,7 +12,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-06 | Tab across the CSV grid | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-07 | Counted inserts in the CSV grid | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-08 | The grid's number prompt is a modal over its panel | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-09 | Tab stays inside a panel | needs retest | 4d7290ea7f78 | 2026-11-28 | cfd0f651 touched packages/ui/src/renderer/workspace/panel-placeholder.tsx |
+| MT-09 | Tab stays inside a panel | signed off | 371da7757e3e | 2026-11-28 | |
 | MT-10 | The CSV grid's menus | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-11 | Read-only spreadsheet menus and colour | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-12 | Copy as and Undo across the app's menus | signed off | 4d7290ea7f78 | 2026-11-28 | |
@@ -24,16 +24,16 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-18 | Body menus hold the content, title menus the panel | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-19 | Ctrl+Shift+N makes a folder in the File Explorer | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-20 | Markdown outlining from the keyboard and the "…" | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-21 | Unflag a marked panel; Wrap cell contents | needs retest | 4d7290ea7f78 | 2026-11-28 | cfd0f651 touched packages/ui/src/renderer/workspace/panel-placeholder.tsx |
+| MT-21 | Unflag a marked panel; Wrap cell contents | signed off | 371da7757e3e | 2026-11-28 | |
 | MT-22 | Rename above New File in the File Explorer | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-23 | Copy as is the only copy row on preview and grid menus | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-24 | A preview's Outlining rows show no keys | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-25 | Ctrl+Alt+G flags and unflags the focused panel | needs retest | 4d7290ea7f78 | 2026-11-28 | cfd0f651 touched packages/ui/src/renderer/workspace/panel-placeholder.tsx |
+| MT-25 | Ctrl+Alt+G flags and unflags the focused panel | signed off | 371da7757e3e | 2026-11-28 | |
 | MT-26 | No Replace All on the editor menu | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | needs retest | 4d7290ea7f78 | 2026-11-28 | cfd0f651 touched packages/ui/src/renderer/common/modal-store.ts |
+| MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | signed off | 371da7757e3e | 2026-11-28 | |
 | MT-28 | A narrowed table column wraps what it cannot fit | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-29 | The editor gutter keeps one width across files | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-30 | No shortcut keys while a dialog holds the keyboard | needs retest | 4d7290ea7f78 | 2026-11-28 | cfd0f651 touched packages/ui/src/renderer/common/modal-store.ts |
+| MT-30 | No shortcut keys while a dialog holds the keyboard | signed off | 371da7757e3e | 2026-11-28 | |
 | MT-31 | The CSV cell dialog fits its panel | signed off | 4d7290ea7f78 | 2026-11-28 | |
 
 ## MT-01: Menu order and the panel title menu's groups
