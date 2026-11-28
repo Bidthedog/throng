@@ -152,12 +152,12 @@ export function useAppModalOpen(): boolean {
 // ── Shortcut keys while a modal holds the keyboard ──────────────────────────
 
 /**
- * Keys a modal's own fields and lists need with a modifier held: text editing and moving through text. Everything
- * else with Ctrl, Alt or Meta, and every function key, is a shortcut.
+ * Keys that are not shortcuts though a modifier is held: text editing and moving through text, which a modal's own
+ * fields need. Everything else with Ctrl, Alt or Meta, and every function key, is a shortcut.
  */
 const TEXT_KEYS = new Set(['a', 'c', 'v', 'x', 'z', 'y', 'backspace', 'delete', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end']);
 
-/** Whether `e` is a shortcut keystroke rather than typing, editing or moving through a modal's own content. */
+/** Whether `e` is a shortcut keystroke rather than typing, editing or moving through text. */
 export function isShortcutKey(e: KeyboardEvent): boolean {
   const key = e.key.toLowerCase();
   if (/^f([1-9]|1[0-9]|2[0-4])$/.test(key)) return true;
@@ -167,29 +167,39 @@ export function isShortcutKey(e: KeyboardEvent): boolean {
   return !(TEXT_KEYS.has(key) && !e.altKey);
 }
 
+let keysClaimed = 0;
+
 /**
  * v1 review (2026-11-28) — "when Quick Open is open, global keys (such as Find in Files) should not work … disable
- * any global keyboard shortcut keys until the modal is dealt with". While an app modal is open, or when the key comes
- * from inside a panel modal, a shortcut keystroke stops here: the modal's own keys (typing, Enter, Esc, the arrows,
- * text editing) go on to it, and no window, panel or pane command runs.
+ * any global keyboard shortcut keys until the modal is dealt with". A shortcut keystroke is the modal's while an app
+ * modal is open, or when it comes from inside a panel modal: the modal's own handlers still get it (Ctrl+Enter to
+ * save, Ctrl+G in Go to Heading), and no window, pane or panel command may act on it. Other panels keep their
+ * shortcuts while a panel modal is open.
  *
- * Registered when this module first loads, which is before any component mounts its own window listener, so it runs
- * ahead of every one of them in the capture phase; `stopImmediatePropagation` keeps the later ones from seeing it.
+ * The window's capture-phase command listeners (the window dispatcher) ask this and stand aside; every bubble-phase
+ * one is stopped by {@link stopHeldShortcut}, registered when this module loads and so ahead of them all.
  */
-export function onShortcutWhileModal(e: KeyboardEvent): void {
-  if (keysClaimed > 0 || !isShortcutKey(e)) return;
+export function shortcutHeldByModal(e: KeyboardEvent): boolean {
+  if (keysClaimed > 0 || !isShortcutKey(e)) return false;
+  if (appModalOpen()) return true;
   const target = e.target instanceof Element ? e.target : null;
-  const inPanelModal = target !== null && target.closest('.throng-modal') !== null;
-  if (!appModalOpen() && !inPanelModal) return;
+  return target !== null && target.closest('.throng-modal') !== null;
+}
+
+/** The bubble-phase half: once the modal has had the key, nothing else at the window sees it, and it is consumed. */
+export function stopHeldShortcut(e: KeyboardEvent): void {
+  if (!shortcutHeldByModal(e)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
 }
 
-let keysClaimed = 0;
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('keydown', stopHeldShortcut);
+}
 
 /**
- * For a modal whose job is to read shortcut keys (the Key Bindings capture box): while claimed, the guard above lets
- * every key through to it. Returns the release.
+ * For a modal whose job is to read shortcut keys (the Key Bindings capture box): while claimed, no key is held from the
+ * window, which leaves the capture box's own window listener in charge of them. Returns the release.
  */
 export function claimModalKeys(): () => void {
   keysClaimed += 1;
@@ -200,8 +210,6 @@ export function claimModalKeys(): () => void {
     keysClaimed = Math.max(0, keysClaimed - 1);
   };
 }
-
-if (typeof window !== 'undefined') window.addEventListener('keydown', onShortcutWhileModal, true);
 
 /** Test-only: forget every host and modal, and lift any inert this store set. */
 export function __resetModalStoreForTests(): void {
