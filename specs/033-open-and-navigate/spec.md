@@ -736,7 +736,7 @@ are new.
   this of the two new modals only, and the plan recorded "the tab picker keeps its own state" as a
   deliberate decision. Hand-testing `Ctrl+Alt+T` then `Ctrl+Shift+T` showed both on screen at once,
   which is what that decision actually bought. FR-066 is not superseded — it remains true of the two
-  new modals; FR-071 widens the rule to every overlay.)* *(Amended 2026-11-28, maintainer's v1 review, #732: Go To Line still holds the one overlay slot, so opening Quick Open or the tab picker closes it, but it dims only its own panel and draws no window scrim.)*
+  new modals; FR-071 widens the rule to every overlay.)* *(Amended 2026-11-28, maintainer's v1 review, #732: Go To Line still holds the one overlay slot, so opening Quick Open or the tab picker closes it, but it dims only its own panel and draws no window scrim.)* *(Amended again 2026-11-28, maintainer's v1 review, #732: "When quick open is open / focssed (or any other global modal), global keys … should not work … Disable any global keyboard shortcut keys until the modal is dealt with." A dialog that holds the keyboard — Quick Open, the tab picker, or Go To Line while focus is in it — keeps it: another overlay's chord pressed there does nothing, so this rule no longer hands one dialog to the next by chord. It still holds for an overlay opened by a route no dialog holds: Quick Open's chord from a popup such as the language picker, or from another panel while Go To Line is open over its own, closes the incumbent.)*
 - **FR-071a**: The mechanism MUST be one both features share rather than each teaching the other about
   itself. A feature that has to import another feature's store to know whether to close is the
   coupling this requirement exists to avoid, and the next overlay added would have to repeat it.
@@ -947,7 +947,9 @@ are new.
 
 - **SC-017**: Opening any transient overlay while another is open leaves **exactly one** on
   screen, asserted for every ordered pair of Quick Open, Go To Line and the tab picker — six
-  orderings, not one.
+  orderings, not one. *(Amended 2026-11-28, v1 review, #732: with FR-071 amended, a chord pressed inside an open
+  dialog opens nothing, so "exactly one" is the incumbent: the pair cases assert it keeps the screen and the caret,
+  and the slot's hand-off is asserted from the language picker, which holds no chord.)*
 - **SC-018**: A file hidden by **either** mechanism — an `explorer.excludeGlobs` match or "Hide in
   this project" — is absent from Quick Open with the toggle at its shipped default, and present with
   the toggle flipped. Asserted for both mechanisms independently, because the delivered code honoured
