@@ -4,15 +4,15 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 
 | ID | Title | Status | Signed off at | Date | Reason |
 |---|---|---|---|---|---|
-| MT-01 | Couldn't-open notices | signed off | 30ec8b6ed504 | 2026-11-28 | |
-| MT-02 | Markdown tables after a background change | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-03 | Sync-scroll highlight on tables and blank lines | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-04 | Title-bar Open and Find buttons | signed off | 371da7757e3e | 2026-11-28 | |
-| MT-05 | Link menu Open In | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-06 | Follow the active preview | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-07 | Faded ignored entries | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-08 | CSV entry row | signed off | 4d7290ea7f78 | 2026-11-28 | |
-| MT-09 | Focus Mode strip on terminals | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-01 | Couldn't-open notices | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-02 | Markdown tables after a background change | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-03 | Sync-scroll highlight on tables and blank lines | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-04 | Title-bar Open and Find buttons | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-05 | Link menu Open In | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-06 | Follow the active preview | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-07 | Faded ignored entries | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-08 | CSV entry row | signed off | c9156eb4d092 | 2026-11-28 | |
+| MT-09 | Focus Mode strip on terminals | signed off | c9156eb4d092 | 2026-11-28 | |
 
 ## MT-01: Couldn't-open notices
 
