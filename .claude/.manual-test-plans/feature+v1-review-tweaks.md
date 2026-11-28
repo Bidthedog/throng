@@ -31,6 +31,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-25 | Ctrl+Alt+G flags and unflags the focused panel | untested | | | |
 | MT-26 | No Replace All on the editor menu | untested | | | |
 | MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | untested | | | |
+| MT-28 | A narrowed table column wraps what it cannot fit | untested | | | |
 
 ## MT-01: Menu order and the panel title menu's groups
 
@@ -381,3 +382,15 @@ Paths: `packages/ui/src/renderer/common/modal.tsx`, `packages/ui/src/renderer/co
 - With a Go to dialog open in one panel, a dialog never dims or blocks a second panel, and opening one in the second panel leaves the first panel's state alone apart from that dialog.
 - A click inside a dialog box (on its title or padding) never closes it.
 - No dialog leaves its panel or the window dimmed after it closes.
+
+## MT-28: A narrowed table column wraps what it cannot fit
+
+Paths: `packages/ui/src/renderer/preview/table-layout.ts`
+
+### Steps
+1. Preview a Markdown table whose first column holds a long hyphenated word (`VERY-LONG-IDENTIFIER-NAME`) and a long word with no hyphen (`aaaaaaaaaaaaaaaaaaaaaaaa`).
+2. Drag the border between the first two columns to the left until the column is narrower than both words. Each wraps inside its cell, at the hyphens first; nothing is drawn over the next column.
+3. Drag the border back to the right. Once the column is wide enough, each word returns to one line.
+
+### Negative cases
+- Text that fits its column never wraps, and the border still stops at the drag's minimum width.
