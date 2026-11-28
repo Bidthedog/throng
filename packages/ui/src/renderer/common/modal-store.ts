@@ -59,6 +59,18 @@ export function usePanelModalHost(panelId: string | undefined): HTMLElement | nu
   return useSyncExternalStore(subscribe, () => (panelId === undefined ? null : panelModalHost(panelId)));
 }
 
+/**
+ * Lift the `inert` a panel's box puts on its header, body and zoom badge while it has a modal, now rather than at its
+ * next render. A modal's release comes before its focus return, and the return lands in that body (Go to Line hands
+ * the caret back to its editor): left to React, the body is still inert when the return runs, and a browser refuses
+ * focus to anything inert (pipeline run 46178381355). The box's render then clears the same attribute.
+ */
+function liftPanelInert(panelId: string): void {
+  const box = hosts.get(panelId)?.closest('[data-panel-host]');
+  if (!box) return;
+  for (const el of box.querySelectorAll(`[data-panel-modal-inert="${CSS.escape(panelId)}"]`)) el.removeAttribute('inert');
+}
+
 /** Record a modal open over panel `panelId`; returns its release (idempotent). */
 export function openPanelModal(panelId: string, card: () => HTMLElement | null): () => void {
   const list = panelModals.get(panelId) ?? [];
@@ -69,8 +81,10 @@ export function openPanelModal(panelId: string, card: () => HTMLElement | null):
     if (released) return;
     released = true;
     const rest = (panelModals.get(panelId) ?? []).filter((get) => get !== card);
-    if (rest.length === 0) panelModals.delete(panelId);
-    else panelModals.set(panelId, rest);
+    if (rest.length === 0) {
+      panelModals.delete(panelId);
+      liftPanelInert(panelId);
+    } else panelModals.set(panelId, rest);
     emit();
   };
 }
