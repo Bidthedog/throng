@@ -4,7 +4,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 
 | ID | Title | Status | Signed off at | Date | Reason |
 |---|---|---|---|---|---|
-| MT-01 | Couldn't-open notices | signed off | 4d7290ea7f78 | 2026-11-28 | |
+| MT-01 | Couldn't-open notices | signed off | 30ec8b6ed504 | 2026-11-28 | |
 | MT-02 | Markdown tables after a background change | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-03 | Sync-scroll highlight on tables and blank lines | signed off | 4d7290ea7f78 | 2026-11-28 | |
 | MT-04 | Title-bar Open and Find buttons | signed off | 371da7757e3e | 2026-11-28 | |
