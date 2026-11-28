@@ -33,6 +33,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | untested | | | |
 | MT-28 | A narrowed table column wraps what it cannot fit | untested | | | |
 | MT-29 | The editor gutter keeps one width across files | untested | | | |
+| MT-30 | No shortcut keys while a dialog holds the keyboard | untested | | | |
 
 ## MT-01: Menu order and the panel title menu's groups
 
@@ -407,3 +408,17 @@ Paths: `packages/ui/src/renderer/editor/editor.css`, `packages/ui/src/renderer/e
 
 ### Negative cases
 - With **Show gutter** off (Cog › Settings › Editor), no gutter is drawn for either file.
+
+## MT-30: No shortcut keys while a dialog holds the keyboard
+
+Paths: `packages/ui/src/renderer/common/modal-store.ts`, `packages/ui/src/renderer/preferences/capture-modal.tsx`
+
+### Steps
+1. Open Quick Open. Press the Find in Files key, the Quick Open key, F1 and the File Explorer toggle key in turn. Nothing happens; Quick Open stays open with its query.
+2. Type in Quick Open's field, paste with Ctrl+V and select with Ctrl+A: all work. Esc closes it.
+3. Open Go to Line in an editor and press the Find in Files key in its field. Nothing happens.
+4. With Go to Line still open, click into another panel and press the Find in Files key. Find in Files opens.
+5. Open **Cog › Key Bindings**, choose a command's add-key button and press Ctrl+Shift+Alt+K. The box records the chord.
+
+### Negative cases
+- A dialog's own keys (Enter to accept, the arrows in Go to Heading's list) still work.
