@@ -252,12 +252,14 @@ export async function coverHelpGuide(win: BrowserWindow): Promise<() => void> {
   const sendStill = (image: Electron.NativeImage | null): void => {
     if (covered && image && !image.isEmpty() && helpView === view && !win.isDestroyed()) win.webContents.send('throng:help:cover', new Uint8Array(image.toPNG()));
   };
-  if (still) sendStill(still);
+  // An empty still is no still: a view a loaded display has not painted captures empty, and an empty image is never
+  // sent, which left the guide hidden with nothing over its place (release pipeline run 46202826872).
+  if (still && !still.isEmpty()) sendStill(still);
   else {
     logExpected(
       'help-window: capture the guide',
       'the dialog covers the guide plainly until a still arrives',
-      new Error(still === null ? 'the capture failed' : `no still within ${HELP_COVER_CAPTURE_MS} ms`),
+      new Error(still === null ? 'the capture failed' : still ? 'the still was empty' : `no still within ${HELP_COVER_CAPTURE_MS} ms`),
     );
     // An empty image is the page's "cover it plainly".
     win.webContents.send('throng:help:cover', new Uint8Array(0));
