@@ -29,6 +29,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-23 | Copy as is the only copy row on preview and grid menus | untested | | | |
 | MT-24 | A preview's Outlining rows show no keys | untested | | | |
 | MT-25 | Ctrl+Alt+G flags and unflags the focused panel | untested | | | |
+| MT-26 | No Replace All on the editor menu | untested | | | |
 
 ## MT-01: Menu order and the panel title menu's groups
 
@@ -349,3 +350,12 @@ Paths: `packages/core/src/config/keybindings.ts`, `packages/ui/src/renderer/work
 ### Negative cases
 - In a blank panel (no type chosen), Ctrl+Alt+G flags nothing.
 - With the File Explorer or Projects focused, Ctrl+Alt+G flags nothing.
+
+## MT-26: No Replace All on the editor menu
+
+Paths: `packages/ui/src/renderer/editor/content-menu.ts`, `packages/ui/src/renderer/editor/use-editor.ts`
+
+### Steps
+1. Right-click in an editor. The search group holds **Find** and **Replace**, with no **Replace All**.
+2. Choose **Replace**, type a term and its replacement in the bar, and click the bar's **Replace All**: every match is replaced.
+3. Undo, then press the Replace All key (see **Cog › Key Bindings**) with the bar still open: every match is replaced again.
