@@ -1,30 +1,32 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 8.2.0 → 8.3.0
-Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28: "If there is a 'Copy As' menu option on any menu,
-                then it should replace the 'Copy' option instead of being in addition to it." Principle VI's
-                variant rule gains one obligation: a menu that offers a copy in named formats offers it as one
-                Copy as ▸ submenu, its only copy row, and the format the preference picks shows the copy key.
+Version change: 8.3.0 → 8.4.0
+Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28 asked that every panel dialog (Go to Line, Go to
+                Heading, Go to Row, the counted inserts, Go to Page) and every app dialog (Quick Find and the rest)
+                share one frame and one behaviour: a panel dialog dims and disables its own panel only, an app
+                dialog the whole window, nothing beneath either takes a click, hover or Tab, and Esc, the close
+                button or a click on the scrim dismisses. Principle VI gains the rule.
                 Argued against the project's own test:
-                - Not MAJOR: no guarantee is withdrawn. The rule already made the plain item conditional ("Where
-                  that menu also carries the plain item"), so a menu without one complied with 8.2.0 too; every
-                  variant is still named, and the preference still picks what the key does.
-                - MINOR, which decides it: a new obligation within an existing rule. The preview and grid menus,
-                  which drew Copy beside Copy as ▸, complied with 8.2.0 and fail 8.3.0.
-                - Not PATCH: it adds an obligation, not a clarification.
-Modified principles: VI (A preference picks the default; the menu offers every variant: amended).
+                - Not MAJOR: no guarantee is withdrawn or reversed; dialogs already had to be reachable and
+                  dismissable, and the rule narrows how.
+                - MINOR, which decides it: a new obligation within an existing principle. Dialogs drawn in their own
+                  frames, or that left their panel or the window usable beneath them, complied with 8.3.0 and fail
+                  8.4.0.
+                - Not PATCH: it adds an obligation.
+Modified principles: VI (One modal frame, scoped to what it blocks: added).
 Modified sections: none outside VI. Added sections: none. Removed sections: none.
-Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › A preference picks the default;
-                the menu offers every variant (one bullet added).
-Audit before the rule: three menus drew both rows (the preview body menu and the CSV and spreadsheet grid
-                menus); all three are changed on the same branch. Copy as ▸ is built in one place,
-                common/copy-as-menu.ts, so no other menu draws it.
-Enforcement: packages/ui/tests/unit/menu-shortcuts.test.ts sweeps every menu, so the preferred leaf's key is
-                checked there; the menus' own tests assert the plain Copy is absent.
+Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › One modal frame, scoped to what it
+                blocks (new section).
+Audit before the rule: every dialog surveyed on the same branch moved onto common/modal.tsx. Two surfaces stay off it
+                and the reference names them: the app-closing progress overlay (a blocking status with nothing to
+                dismiss) and the editor status strip's language and encoding pickers (anchored pop-ups, not
+                dialogs). The toasts and the context menu, drawn outside the window shell, go inert beneath an app
+                modal through their own providers.
+Enforcement: packages/ui/tests/component/modal.test.ts, panel-modal.test.ts and app-modal-outer-layers.test.ts.
 Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
            ✅ .specify/extensions.yml — no constitution hooks.
-Artifacts: ✅ 044 and 073 copy FRs carry a dated amendment on the same branch.
+Artifacts: ✅ the dialogs' FRs (033, 047, 073, 074, 018, 031, 043) carry dated amendments on the same branch.
 Deferred: none.
 -->
 
@@ -357,6 +359,10 @@ rules below is in the `throng-renderer-ui` skill (`references/constitution-ux.md
   name; known gaps are tracked in the reference.
 - **One popup style.** Every popup MUST be drawn in the one popup style, and the OS's own tooltip
   MUST NOT be shown.
+- **One modal frame, scoped to what it blocks.** Every dialog that blocks input MUST be drawn by
+  the shared modal, as a panel modal that disables its own panel only or an app modal that disables
+  the window; nothing beneath either takes a click, hover or Tab, and Esc, its ✕ or its scrim
+  dismisses it.
 
 Rationale: an action the user cannot find, or must relearn per surface, is an action they do not
 have.
@@ -648,4 +654,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 8.3.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-28
+**Version**: 8.4.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-28

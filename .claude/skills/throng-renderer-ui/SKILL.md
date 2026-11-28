@@ -28,7 +28,7 @@ stores: `renderer/state/` (`workspace-store.tsx`, `projects-store.tsx`, `subwork
 
 The binding text is in two references: [references/constitution-ux.md](references/constitution-ux.md)
 (binding: constitution Principle VI and the action-controls gate — reachability, menu sections, which
-menu a row goes on (body or title) and how to sort a menu by it, menu keys,
+menu a row goes on (body or title) and how to sort a menu by it, menu keys, modal dialogs and their scope,
 disabled vs absent, links, variants, OS and setting naming, popups, icon controls, dialog defaults,
 toast controls, setting toggles, and their known gaps) and
 [references/constitution-workspace.md](references/constitution-workspace.md) (binding: constitution
@@ -49,6 +49,10 @@ Principle XI — layout, sub-workspaces, focus, Panel state). The bullets below 
   acts on the content under the pointer and how the body shows it; its title menu holds the panel, its
   file and its link to other panels. Sort a new or changed row by the lists and the test in the
   reference, and add it to `menu-placement.test.ts`.
+- **One modal frame, scoped to what it blocks** (constitution **8.4.0**). Every blocking dialog is
+  `common/modal.tsx`: a panel modal dims and disables only its panel (its commands included), an app
+  modal the whole window; nothing beneath takes click, hover or Tab; Esc, ✕ or the scrim dismisses.
+  The reference has the placement and the exceptions.
 - **One gesture follows a link** (constitution **5.5.0**). A link rendered inside content — terminal
   output, document text, a preview, a dialog or notice body — follows on **Ctrl+click**, and on
   **Ctrl+Enter** where it holds a keyboard position; a plain click never navigates. Hover names the
