@@ -2,11 +2,13 @@
  * Every colour resolves to a theme token — nothing here is hardcoded, so a theme
  * change repaints the bar and the highlights live. */
 
+/* #732 (maintainer's v1 review, 2026-11-28) — above everything else its panel draws: the zoom badge, the view
+   controls, the status strip's picker. Only the active ring (35) and a panel modal (40) sit higher. */
 .find-bar {
   position: absolute;
   top: 0;
   right: 0;
-  z-index: 5;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   gap: 2px;

@@ -125,7 +125,8 @@ describe('the bar keeps its existing anchoring within its panel (FR-012)', () =>
     // jsdom may normalise a bare `0` either way; both spellings are the same declaration.
     expect(['0', '0px']).toContain(declared(bar, 'top'));
     expect(['0', '0px']).toContain(declared(bar, 'right'));
-    expect(declared(bar, 'z-index')).toBe('5');
+    // #732 — above everything else its panel draws (the zoom badge, the view controls), below a panel modal.
+    expect(declared(bar, 'z-index')).toBe('30');
   });
 
   it('keeps the corner treatment that makes it read as hanging from the panel edge', () => {
