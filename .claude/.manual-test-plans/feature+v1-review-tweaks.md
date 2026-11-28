@@ -32,6 +32,7 @@ Spec: `specs/081-v1-fixes-and-tweaks/spec.md`
 | MT-26 | No Replace All on the editor menu | untested | | | |
 | MT-27 | One modal style: panel dialogs hold their panel, app dialogs the window | untested | | | |
 | MT-28 | A narrowed table column wraps what it cannot fit | untested | | | |
+| MT-29 | The editor gutter keeps one width across files | untested | | | |
 
 ## MT-01: Menu order and the panel title menu's groups
 
@@ -394,3 +395,15 @@ Paths: `packages/ui/src/renderer/preview/table-layout.ts`
 
 ### Negative cases
 - Text that fits its column never wraps, and the border still stops at the drag's minimum width.
+
+## MT-29: The editor gutter keeps one width across files
+
+Paths: `packages/ui/src/renderer/editor/editor.css`, `packages/ui/src/renderer/editor/markdown-fold.ts`, `packages/ui/src/renderer/editor/use-editor.ts`
+
+### Steps
+1. Open a Markdown file with headings in an editor, and note where the text starts.
+2. Open a plain text file into the same editor from the File Explorer. The text starts in exactly the same place; the gutter is the same width, with an empty column where the outline arrows were.
+3. Open a 9-line file, then a file of a few hundred lines. The gutter stays the same width.
+
+### Negative cases
+- With **Show gutter** off (Cog › Settings › Editor), no gutter is drawn for either file.
