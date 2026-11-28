@@ -619,6 +619,9 @@ all columns stay legible without a horizontal scrollbar, then drag a column bord
   **40%** of the panel on its own (a long URL, path or hash) MAY break, as a last resort, rather than
   give the table a horizontal scrollbar. A column's minimum is its widest word, up to that limit.
   *(MT-07; the 40% threshold is the user's chosen option.)*
+  *(Amended 2026-11-28, maintainer's v1 review: a second exception. A column a reader drags narrower than a word
+  in it MUST wrap that word inside its cell, at a hyphen first, rather than draw it over the next column; text that
+  fits on one line keeps one line, and the column-width rules (FR-060 – FR-068, the 8ch drag floor) are unchanged.)*
 - **FR-074**: **Every find match is outlined** — in editors and previews alike. **Supersedes 013 FR-019
   and 043 FR-067 in part**: the fills stay as derived; an ordinary match additionally carries a thin
   outline from theme tokens at **≥ 3:1** against the surface it sits on, and the current match keeps its
