@@ -140,6 +140,15 @@ export function appModalOpen(): boolean {
   return appModals > 0;
 }
 
+/**
+ * Whether an app modal is open, for a surface drawn outside every window shell (the toasts, the context menu): it
+ * marks itself `inert` with this, so it is as unreachable beneath an app modal as the shell is, a menu or toast that
+ * appears while the modal is up included.
+ */
+export function useAppModalOpen(): boolean {
+  return useSyncExternalStore(subscribe, appModalOpen);
+}
+
 /** Test-only: forget every host and modal, and lift any inert this store set. */
 export function __resetModalStoreForTests(): void {
   hosts.clear();

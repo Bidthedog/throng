@@ -43,6 +43,7 @@ import {
 } from '@throng/core';
 import { useAppSettings } from '../config/config-store.js';
 import './notification.css';
+import { useAppModalOpen } from './modal-store.js';
 import { copyToClipboard } from './clipboard-copy.js';
 import { effectiveToastDurationMs, toastPointerHoldEnabled } from './toast-duration.js';
 import { IconButton } from './icon-button.js';
@@ -599,6 +600,7 @@ function restoreFocusFromNotice(): void {
 }
 
 export function NotificationProvider({ children }: { children: ReactNode }): ReactElement {
+  const appModalUp = useAppModalOpen();
   const [notices, setNotices] = useState<Notice[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   /**
@@ -1429,6 +1431,8 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
         data-testid="notices"
         role="status"
         aria-live="polite"
+        // Drawn outside the window shell, so an app modal makes it inert itself (v1 review, 2026-11-28).
+        inert={appModalUp}
         style={{ '--throng-notice-width': `min(${settings.toastWidthPx}px, 50vw)` } as CSSProperties}
       >
         {notices.map((n) => (

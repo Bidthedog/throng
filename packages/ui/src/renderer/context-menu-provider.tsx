@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { ContextMenu, type MenuAction } from './workspace/context-menu.js';
 import { useAppSettings } from './config/config-store.js';
+import { useAppModalOpen } from './common/modal-store.js';
 
 /** Options for a menu that is folding a bespoke implementation into this one (018 / FR-013). */
 export interface OpenMenuOptions {
@@ -86,6 +87,7 @@ const Ctx = createContext<ContextMenuController | null>(null);
  * rather than rendering their own ContextMenu.
  */
 export function ContextMenuProvider({ children }: { children: ReactNode }): ReactElement {
+  const appModalUp = useAppModalOpen();
   const settings = useAppSettings();
   const [menu, setMenu] = useState<MenuState | null>(null);
   // 045 FR-170b/c — each opening gets its own id, so a later `updateMenu` can tell "still this
@@ -115,6 +117,8 @@ export function ContextMenuProvider({ children }: { children: ReactNode }): Reac
     <Ctx.Provider value={value}>
       {children}
       {menu ? (
+        // Drawn outside the window shell, so an app modal makes it inert itself (v1 review, 2026-11-28).
+        <div className="context-menu-layer" inert={appModalUp}>
         <ContextMenu
           x={menu.x}
           y={menu.y}
@@ -124,6 +128,7 @@ export function ContextMenuProvider({ children }: { children: ReactNode }): Reac
           onClose={closeMenu}
           submenuDelayMs={settings.behaviour.submenuHoverMs}
         />
+        </div>
       ) : null}
     </Ctx.Provider>
   );
