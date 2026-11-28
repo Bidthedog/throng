@@ -442,6 +442,9 @@ is a shipped requirement (004 FR-004) being broken.
 - **FR-015**: When a cross-volume item is copied but its source cannot then be removed, the copy MUST be kept, the
   source MUST be left in place, the item MUST be reported in the FR-013 notice naming the source and its holder,
   and no undo entry MUST be recorded for that item.
+  *(Amended 2026-11-28, v1 review: "cannot be removed" means a hold that outlasts a bounded retry. A move or rename
+  refused with EBUSY, EPERM or EACCES MUST be retried for up to a second before it fails, as the config store's writes
+  are (#75): on Windows a folder the File Explorer has just listed refuses a rename for a few milliseconds.)*
 - **FR-016**: A cut-paste across projects MUST re-point open editors, previews, navigation history and per-file
   language overrides exactly as an in-app move within a project does (019 FR-001 – FR-009, 044 FR-013c), including
   for panels in other windows.
