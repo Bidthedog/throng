@@ -17,11 +17,10 @@ import {
   readdir,
   readFile,
   realpath as fsRealpath,
-  rename,
   rm,
   stat,
 } from 'node:fs/promises';
-import { writeFileAtomic } from './atomic-file-replace.js';
+import { renameWithRetry, writeFileAtomic } from './atomic-file-replace.js';
 import { logCaught, logExpected, type DirEntry, type IFileSystem } from '@throng/core';
 
 /** Move a path to the OS Recycle Bin / Trash (Electron `shell.trashItem`). */
@@ -84,15 +83,20 @@ export class NodeFileSystem implements IFileSystem {
     return fsRealpath(path);
   }
 
+  /*
+   * Rename and move retry a transient hold (EBUSY, EPERM, EACCES) for up to a second, as the config store's writes do
+   * (#75). On Windows a folder just read for the File Explorer, or one a scanner is looking at, refuses a rename for a
+   * few milliseconds; without the retry the move of a folder expanded a moment ago failed as "could not be pasted".
+   */
   async rename(path: string, newName: string): Promise<string> {
     const dest = join(dirname(path), newName);
-    await rename(path, dest);
+    await renameWithRetry(path, dest);
     return dest;
   }
 
   async move(src: string, destDir: string): Promise<string> {
     const dest = join(destDir, basename(src));
-    await rename(src, dest);
+    await renameWithRetry(src, dest);
     return dest;
   }
 

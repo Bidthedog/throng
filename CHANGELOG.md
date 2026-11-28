@@ -83,6 +83,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- On Windows, dragging a folder you have just expanded in the File Explorer no longer fails with "could not be pasted" (EBUSY): a move or rename waits out a hold of up to a second.
 - Clicking the **…** on a folded Markdown section unfolds it the way its gutter arrow does: the arrow updates and the
   linked preview unfolds it too. ([#732](https://github.com/Bidthedog/throng/issues/732))
 - **Select All** in a preview, from the menu or **Ctrl+A**, selects the whole document on the first try when
