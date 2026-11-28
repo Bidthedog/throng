@@ -1,14 +1,17 @@
-/* The cell dialog (073 FR-036a). Theme tokens only; the frame is the shared `.modal` / `.modal-overlay` chrome. */
+/* The cell dialog (073 FR-036a). Theme tokens only; the frame is the shared `.throng-modal` chrome, and this is its
+   body. A panel modal, so it sizes against its panel's box, never the window: 720px asks the frame for its width, the
+   frame's `max-width: 100%` holds it inside the panel, and this `max-width: 100%` holds the body inside the frame. */
 
 .cell-dialog {
   display: flex;
   flex-direction: column;
-  width: min(720px, 92vw);
-  max-width: 92vw;
+  width: 720px;
+  max-width: 100%;
 }
 
 .cell-dialog__editor {
   flex: 1 1 auto;
+  min-width: 0;
   height: min(50vh, 420px);
   min-height: 8em;
   border: 1px solid var(--throng-colour-border);

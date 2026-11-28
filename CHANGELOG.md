@@ -89,6 +89,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- The CSV cell dialog fits the panel it opens over: in a narrow panel its right side and Save button are no longer cut off.
 - No shortcut key runs while Quick Open or another window-wide dialog is open, or from inside a panel's dialog: Find in Files and the rest wait until the dialog is closed or answered.
 - An editor's gutter keeps one width as you move between files: a plain text file keeps the space Markdown's outline arrows use, and the line numbers keep room for four digits.
 - A Markdown table column dragged narrower than a word in it wraps the word inside the cell instead of drawing it over the next column; text that fits keeps one line.

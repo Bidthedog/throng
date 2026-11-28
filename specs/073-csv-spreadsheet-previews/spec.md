@@ -794,6 +794,11 @@ Markdown and Mermaid pattern, each setting working as labelled.
   background, text, caret, gutter, active line, and its selection both while it has focus and while it does not.
   It MUST NOT draw any colour of its own. Reported from hand-testing: the text was hard to read against its
   background and unreadable when selected (CodeMirror's default pale selection over a dark editor).
+- **FR-036g** *(maintainer's v1 review, 2026-11-28: "The CSV cell dialog - in smaller windows - cuts off the right
+  side of the dialog - it does not resize with the parent panel")*: The cell dialog MUST size against the panel it
+  opens over, never the window: up to 720px wide, and never wider than that panel, with its editor, hint and buttons
+  inside it. It was sized from the window's width, so in a panel narrower than the window its right side, the Save
+  button with it, was clipped at the panel's edge.
 - **FR-037**: Selection MUST cover text within a cell (while its editor is open), single cells, cell
   ranges and whole rows (by the row gutter). **Copy**, **Cut** and **Paste** MUST be offered on the
   grid's right-click menu and work by their chords.
