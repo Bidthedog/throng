@@ -468,7 +468,8 @@ describe('the create form, once a folder has been picked (FR-026/027)', () => {
     await waitFor(() => expect(screen.getByTestId('project-name-input')).toHaveValue('AutoName'));
     expect(pickFolder).toHaveBeenCalledTimes(1);
 
-    const colour = screen.getByTestId('project-colour-input') as HTMLInputElement;
+    // The shared colour field (2026-11-29) shows its colour as `data-colour`.
+    const colour = { value: screen.getByTestId('project-colour-input').getAttribute('data-colour') ?? '' };
     expect(colour.value).toMatch(/^#[0-9a-f]{6}$/i);
     expect(colour.value.toLowerCase()).not.toBe(PALETTE_A.toLowerCase());
     expect(colour.value.toLowerCase()).not.toBe(PALETTE_B.toLowerCase());

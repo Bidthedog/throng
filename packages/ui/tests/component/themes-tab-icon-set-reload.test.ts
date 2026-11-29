@@ -102,6 +102,7 @@ describe('selecting an icon set while the theme write is pending', () => {
     await user.selectOptions(screen.getByTestId('icon-set-select'), 'mine');
     await act(() => new Promise((r) => setTimeout(r, 30))); // the reload's broadcast has been adopted by now
 
+    await user.click(screen.getByTestId('control-colours.iconColour'));
     const hex = screen.getByTestId('control-colours.iconColour-hex') as HTMLInputElement;
     await user.clear(hex);
     await user.type(hex, '#112233');

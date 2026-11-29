@@ -128,16 +128,9 @@ test('recolouring a sub-workspace updates its open window accent live', { tag: [
       );
     await expect.poll(accent).not.toBe(''); // initial colour applied
 
-    // Recolour from the main window's swatch. The native colour dialog can't be
-    // driven, so set the input's value the way the picker would (native setter +
-    // input/change events, which React's onChange listens to).
-    await win.getByTestId(`subworkspace-colour-${subId}`).evaluate((el) => {
-      const input = el as HTMLInputElement;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-      setter.call(input, '#12ab34');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    // Recolour from the main window's swatch: open its picker and type the colour into its hex box.
+    await win.getByTestId(`subworkspace-colour-${subId}`).click();
+    await win.getByTestId(`subworkspace-colour-${subId}-hex`).fill('#12ab34');
 
     // The open sub-workspace window's accent follows live.
     await expect.poll(accent).toBe('#12ab34');

@@ -476,6 +476,8 @@ icon sets folder in a plain text editor and follow it to override one icon.
   always on screen, an action that does not apply greyed out with its reason as its title, and Reset
   declined on a theme of the user's own. Clear on Icon set selects the default set; Clear on Icon colour
   empties it. *(Replaces FR-049's lone Clear beside the icon colour.)*
+  *Amended 2026-11-29 (#748, maintainer): Icon colour clears inside its colour picker, as every colour does, so
+  its row carries Revert and Reset and declines Clear. Icon set keeps all three.*
 - **FR-064**: The unknown file's icon — a file whose kind matches no category — MUST be coloured by its
   own optional theme token, **Other File Icons** (`colours.fileIconOther`), which every bundled theme sets
   to a neutral grey derived as FR-061's categories are and held to the same 4.5:1. Folders keep the Icon

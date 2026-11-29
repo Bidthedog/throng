@@ -67,6 +67,8 @@ function ColourPicker({
       // Only a token that DECLARES itself clearable may be emptied — the registry is the authority on
       // which absences mean something, and the picker is not.
       clearable={descriptor.clearable === true}
+      alpha={descriptor.alpha === true}
+      label={descriptor.label}
     />
   );
 }

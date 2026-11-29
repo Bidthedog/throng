@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hsvToRgb, isValidHex, parseHex, rgbToHsv, toHex } from '../../src/index.js';
+import { hsvToRgb, isValidHex, parseHex, parseHexAlpha, rgbToCmyk, rgbToHsv, toHex, toHexAlpha } from '../../src/index.js';
 
 /**
  * 018 / FR-026 — an invalid colour is REJECTED.
@@ -55,5 +55,30 @@ describe('the colour spaces the picker works in', () => {
     const grey = rgbToHsv({ r: 128, g: 128, b: 128 });
     expect(grey.s).toBe(0);
     expect(Number.isNaN(grey.h)).toBe(false);
+  });
+});
+
+// The shared colour picker's alpha, hex and CMYK readouts.
+describe('colours with an alpha', () => {
+  it('reads #rrggbbaa, and treats a colour with no alpha digits as opaque', () => {
+    expect(parseHexAlpha('#ff880080')).toEqual({ r: 255, g: 136, b: 0, a: 128 / 255 });
+    expect(parseHexAlpha('#ff8800')).toEqual({ r: 255, g: 136, b: 0, a: 1 });
+    expect(parseHexAlpha('f80')).toEqual({ r: 255, g: 136, b: 0, a: 1 });
+    expect(parseHexAlpha('#ff88008')).toBeNull();
+    expect(parseHex('#ff880080'), 'a colour with no alpha refuses the alpha form').toBeNull();
+  });
+
+  it('writes an opaque colour in six digits, and a translucent one in eight', () => {
+    expect(toHexAlpha({ r: 255, g: 136, b: 0, a: 1 })).toBe('#ff8800');
+    expect(toHexAlpha({ r: 255, g: 136, b: 0, a: 0.5 })).toBe('#ff880080');
+    expect(toHexAlpha({ r: 255, g: 136, b: 0, a: 0 })).toBe('#ff880000');
+    expect(toHexAlpha(parseHexAlpha('#12345678')!)).toBe('#12345678');
+  });
+
+  it('converts to CMYK in whole percent', () => {
+    expect(rgbToCmyk({ r: 0, g: 0, b: 0 })).toEqual({ c: 0, m: 0, y: 0, k: 100 });
+    expect(rgbToCmyk({ r: 255, g: 255, b: 255 })).toEqual({ c: 0, m: 0, y: 0, k: 0 });
+    expect(rgbToCmyk({ r: 255, g: 0, b: 0 })).toEqual({ c: 0, m: 100, y: 100, k: 0 });
+    expect(rgbToCmyk({ r: 0, g: 128, b: 255 })).toEqual({ c: 100, m: 50, y: 0, k: 0 });
   });
 });

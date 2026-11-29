@@ -237,6 +237,7 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('preferences', 'open-preferences', 'Open Preferences', { commands: ['app.settings'] }),
   task('preferences', 'find-a-setting', 'Find a setting'),
   task('preferences', 'change-a-setting', 'Change a setting'),
+  task('preferences', 'pick-a-colour', 'Pick a colour'),
   task('preferences', 'undo-a-change-or-go-back-to-the-default', 'Undo a change, or go back to the default'),
   task('preferences', 'edit-lists-and-tables', 'Edit lists and tables'),
   task('preferences', 'edit-the-settings-as-json', 'Edit the settings as JSON'),

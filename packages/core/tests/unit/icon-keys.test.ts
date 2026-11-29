@@ -49,6 +49,9 @@ const EXPECTED_KEYS = [
   'unflag',
   // #748 — the picture preview's backdrop button.
   'pictureBackdrop',
+  // The shared colour picker's unset field and Pick from Screen.
+  'colourPicker',
+  'eyedropper',
 ];
 
 describe('icon keys (069 FR-010 to FR-012)', () => {
@@ -61,10 +64,11 @@ describe('icon keys (069 FR-010 to FR-012)', () => {
   // 078 FR-013 added `wcagConformant`, the Themes picker's mark for a theme that meets WCAG AA.
   // 081 FR-040 added `openInDefaultProgram` and `findInFileExplorer`, a panel's own-file buttons.
   // #732 added `flag`, the Flag rows' icon, and `unflag`, the crossed-out flag on Unflag.
-  // #748 added `pictureBackdrop`, the picture preview's backdrop button.
-  it('is the 199 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag) and one from #748 (the picture backdrop)', () => {
+  // #748 added `pictureBackdrop`, the picture preview's backdrop button, then `colourPicker` and `eyedropper` for the
+  // shared colour picker.
+  it('is the 201 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag) and three from #748 (the picture backdrop, the unset colour field and Pick from Screen)', () => {
     expect([...ICON_KEYS]).toEqual(EXPECTED_KEYS);
-    expect(ICON_KEYS).toHaveLength(199);
+    expect(ICON_KEYS).toHaveLength(201);
     expect(ICON_KEYS).not.toContain('notifications');
   });
 

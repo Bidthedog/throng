@@ -436,7 +436,7 @@ export function IconSection({
             clearable={(theme.colours.iconColour ?? '') !== ''}
             onReset={shippedTheme ? () => onSetIconColour(shippedTheme.colours.iconColour ?? '') : undefined}
             onRevert={() => onSetIconColour(entryTheme.colours.iconColour ?? '')}
-            onClear={() => onSetIconColour('')}
+            // Clear lives in the colour's own picker (maintainer, 2026-11-29), as on every colour row.
           />
         </div>
       ) : null}

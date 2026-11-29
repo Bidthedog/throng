@@ -157,6 +157,8 @@ function PictureBackdropForm({
     const onPointerDown = (e: MouseEvent): void => {
       const target = e.target as Node | null;
       if (target && (ref.current?.contains(target) || anchor?.contains(target))) return;
+      // A colour field's picker is portaled to the body, outside this form, and still belongs to it.
+      if (target instanceof Element && target.closest('.colour-picker')) return;
       onClose();
     };
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -176,22 +178,18 @@ function PictureBackdropForm({
   }, [anchor, onClose, ref]);
 
   /*
-   * Reset and Clear, as each row offers them in Preferences › Themes (`RowActions`, issue #76):
-   * - Reset returns the setting to the value its theme ships with. A custom theme ships nothing, so its rows decline
-   *   Reset, exactly as the Themes tab's do.
-   * - Clear empties a colour, which hands it back to what it inherits (the mixed hatch, the canvas showing through).
-   *   The opacity has no empty value, so it declines Clear; Reset takes it back to its theme's value.
+   * Reset on each row, as in Preferences › Themes (`RowActions`, issue #76): back to the value its theme ships with.
+   * A custom theme ships nothing, so its rows decline Reset, as the Themes tab's do. A colour clears inside its own
+   * picker (maintainer, 2026-11-29), so no row here offers Clear.
    */
   const shipped: Theme | undefined = SHIPPED.themes[themeName];
-  const actions = (key: string, label: string, clearable: boolean): ReactElement => (
+  const actions = (key: string, label: string): ReactElement => (
     <RowActions
       kind="theme"
       itemKey={key}
       label={label}
       overridden={isThemeTokenOverridden(theme, shipped, key)}
-      clearable={clearable && String(getAtPath(theme, key) ?? '') !== ''}
       {...(shipped ? { onReset: () => commit(key, getAtPath(shipped, key)) } : {})}
-      {...(clearable ? { onClear: () => commit(key, '') } : {})}
     />
   );
 
@@ -220,9 +218,10 @@ function PictureBackdropForm({
           value={theme.colours?.pictureHatch ?? ''}
           onCommit={(hex) => commit(HATCH_KEY, hex)}
           testId={`${testId}-hatch`}
+          label="Hatch colour"
           clearable
         />
-        {actions(HATCH_KEY, 'Hatch Colour', true)}
+        {actions(HATCH_KEY, 'Hatch Colour')}
       </div>
       <div className="picture-backdrop__row" role="group" aria-label="Picture Background" title={background?.description}>
         <span className="picture-backdrop__label">Picture Background</span>
@@ -230,9 +229,10 @@ function PictureBackdropForm({
           value={theme.colours?.pictureBackground ?? ''}
           onCommit={(hex) => commit(BACKGROUND_KEY, hex)}
           testId={`${testId}-background`}
+          label="Picture background"
           clearable
         />
-        {actions(BACKGROUND_KEY, 'Picture Background', true)}
+        {actions(BACKGROUND_KEY, 'Picture Background')}
       </div>
       <div className="picture-backdrop__row" role="group" aria-label="Hatch Opacity" title={opacity?.description}>
         <span className="picture-backdrop__label">Hatch Opacity</span>
@@ -253,7 +253,7 @@ function PictureBackdropForm({
             {percent(opacityValue)}
           </span>
         </span>
-        {actions(OPACITY_KEY, 'Hatch Opacity', false)}
+        {actions(OPACITY_KEY, 'Hatch Opacity')}
       </div>
     </div>,
     document.body,

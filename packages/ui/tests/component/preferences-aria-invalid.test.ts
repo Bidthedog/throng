@@ -96,6 +96,7 @@ describe('the colour field', () => {
   it('is aria-invalid for an unparseable colour committed on blur', async () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(ColourField, { value: '#112233', onCommit: vi.fn(), testId: 'colour' }));
+    await user.click(screen.getByTestId('colour'));
     const hex = screen.getByTestId('colour-hex');
     expect(invalidOf(hex)).toBe(false);
     await user.clear(hex);

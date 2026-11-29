@@ -544,15 +544,6 @@ textarea,
   font-size: 13px;
 }
 
-.project-form__colour {
-  width: 36px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--throng-colour-inputSurface);
-}
-
 .project-form__buttons {
   display: flex;
   gap: 6px;
@@ -3330,14 +3321,11 @@ button.icon-button.help-link .icon {
   flex: 0 0 auto;
   cursor: pointer;
 }
-.subworkspace-item__swatch input[type='color'] {
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border: 1px solid var(--border);
+/* The shared colour field, small enough for the row. */
+.subworkspace-item__swatch .ctl__colour-swatch {
+  width: 16px;
+  height: 16px;
   border-radius: 3px;
-  background: transparent;
-  cursor: pointer;
 }
 
 /* Name + loaded dot share a row (mirrors the project item). */

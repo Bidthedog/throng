@@ -608,6 +608,12 @@
     },
     "pictureBackdrop": {
       "throng": "A square crossed by three diagonal lines: the hatch and background behind a picture"
+    },
+    "colourPicker": {
+      "lucide": "paint-bucket"
+    },
+    "eyedropper": {
+      "lucide": "pipette"
     }
   }
 }

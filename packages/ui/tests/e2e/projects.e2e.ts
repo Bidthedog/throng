@@ -148,17 +148,9 @@ async function createProject(win: Page, name: string, root: string, colour?: str
   await win.getByTestId('project-name-input').fill(name);
   await win.getByTestId('project-root-input').fill(root);
   if (colour) {
-    // Drive the React-controlled colour input via the native value setter so
-    // React's value tracker registers the change and fires onChange.
-    await win.getByTestId('project-colour-input').evaluate((el, value) => {
-      const input = el as HTMLInputElement;
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        'value',
-      )?.set;
-      setter?.call(input, value);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    }, colour);
+    // The shared colour field: open its picker and type the colour into its hex box.
+    await win.getByTestId('project-colour-input').click();
+    await win.getByTestId('project-colour-input-hex').fill(colour);
   }
   await win.getByTestId('project-save').click();
   await expect(win.locator('.project-item', { hasText: name })).toBeVisible();

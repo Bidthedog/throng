@@ -214,6 +214,9 @@ export const ICON_KEYS = [
   'unflag',
   // #748 — the picture preview's backdrop settings: the hatch colour, the picture background and the hatch opacity.
   'pictureBackdrop',
+  // The shared colour picker (2026-11-29): an unset colour field, and Pick from Screen.
+  'colourPicker',
+  'eyedropper',
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -613,6 +616,8 @@ export const ICON_KEY_DESCRIPTIONS: Readonly<Record<IconKey, string>> = {
   unflag: 'The icon on Unflag in a marked panel’s title menu, which clears its mark: the flag, crossed out.',
   pictureBackdrop:
     'The icon on the Picture Background button in an Image or SVG preview’s view controls, which opens the hatch colour, picture background and hatch opacity.',
+  colourPicker: 'The icon on a colour field with no colour set, which opens the colour picker; a set colour shows itself instead.',
+  eyedropper: 'The icon on Pick from Screen in the colour picker, which takes the colour of any point on the screen.',
 };
 
 /** Is `value` one of the icon keys? */

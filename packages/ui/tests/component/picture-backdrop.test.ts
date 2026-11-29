@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiagramFrame } from '../../src/renderer/preview/diagram/diagram-frame.js';
+import { colourOf, enterColour } from './helpers/colour-field.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -114,25 +115,28 @@ describe('the picture backdrop button (#748)', () => {
     expect(JSON.parse((write.mock.calls[1] as [unknown, string])[1]).sizes.pictureHatchOpacity).toBe(0.4);
   });
 
-  it('resets a setting to its theme’s own value, and clears a colour but never the opacity', async () => {
+  it('resets a setting to its theme’s own value from its row, and clears a colour inside its picker', async () => {
     mount();
     fireEvent.click(screen.getByTestId(SETTINGS_BUTTON));
     const form = screen.getByTestId(FORM);
     const reset = (key: string): HTMLButtonElement => within(form).getByTestId(`theme-reset-${key}`) as HTMLButtonElement;
     const clear = (key: string): HTMLButtonElement | null => within(form).queryByTestId(`theme-clear-${key}`) as HTMLButtonElement | null;
-    // At the theme's value, Reset does not apply yet; an opacity has no empty value, so it offers no Clear at all.
+    // At the theme's value, Reset does not apply yet. No row offers Clear: a colour clears in its own picker.
     expect(reset('sizes.pictureHatchOpacity').disabled).toBe(true);
-    expect(clear('sizes.pictureHatchOpacity')).toBeNull();
+    for (const key of ['sizes.pictureHatchOpacity', 'colours.pictureHatch', 'colours.pictureBackground']) expect(clear(key)).toBeNull();
     fireEvent.change(screen.getByTestId(`${FORM}-opacity`), { target: { value: '0.25' } });
     expect(reset('sizes.pictureHatchOpacity').disabled).toBe(false);
     fireEvent.click(reset('sizes.pictureHatchOpacity'));
     expect((screen.getByTestId(`${FORM}-opacity`) as HTMLInputElement).value).toBe('1');
 
-    fireEvent.change(screen.getByTestId(`${FORM}-background-hex`), { target: { value: '#204060' } });
-    expect(clear('colours.pictureBackground')!.disabled).toBe(false);
-    fireEvent.click(clear('colours.pictureBackground')!);
-    expect(clear('colours.pictureBackground')!.disabled).toBe(true);
+    enterColour(`${FORM}-background`, '#204060');
+    expect(colourOf(`${FORM}-background`)).toBe('#204060');
+    const inPicker = screen.getByTestId(`${FORM}-background-clear`) as HTMLButtonElement;
+    expect(inPicker.disabled).toBe(false);
+    fireEvent.click(inPicker);
+    expect(colourOf(`${FORM}-background`)).toBe('');
     expect(document.documentElement.style.getPropertyValue('--throng-colour-pictureBackground')).toBe('');
+    expect(screen.queryByTestId(FORM), 'a click in the picker keeps the form open').not.toBeNull();
     await act(async () => {});
   });
 
@@ -140,7 +144,7 @@ describe('the picture backdrop button (#748)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     mount();
     fireEvent.click(screen.getByTestId(SETTINGS_BUTTON));
-    fireEvent.change(screen.getByTestId(`${FORM}-background-hex`), { target: { value: '#204060' } });
+    enterColour(`${FORM}-background`, '#204060');
     await act(async () => {
       vi.advanceTimersByTime(200);
     });

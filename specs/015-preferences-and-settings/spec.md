@@ -228,6 +228,8 @@ A user wants to start over — return settings, key bindings and themes to exact
   - **Reset** — restore the item's **shipped default** (FR-001 / FR-003). Shown only while the item is **overridden** (FR-004a).
   - **Revert** — restore the item to the value it held **when the preferences window was opened**. This is the per-item form of feature 007's session undo (FR-012) and MUST NOT be conflated with a reset: an item that was *already* overridden on entry, edited, and then reverted returns to **that override** — not to the shipped default. Shown only while the item differs from its on-entry value.
   - **Clear** — **empty** the item's value, where empty is a legitimate value (FR-016a). For a **key binding** this means *remove every binding for this action*: unbound is a valid state for **every** action, so bindings are always clearable, whether or not they ship with chords.
+    *Amended 2026-11-29 (#748, maintainer): a **colour** clears inside its own colour picker, the one shared control
+    every colour in the app uses, so a colour row declines Clear and keeps Reset and Revert.*
 
   Each action MUST be its own affordance with its own hover title naming its scope, and MUST follow FR-009's icon rules (a theme token, rendered through feature 014's shared icon-button).
 - **FR-016a**: **Clearability MUST be declared, not inferred.** Whether a value may be emptied is a property of the **field**, not of the value it currently holds — a required setting must never become emptiable into an invalid state merely because it happens to be a string today. Field descriptors MUST therefore carry an explicit **clearable** declaration, and the clear affordance MUST appear only where it is declared (plus key bindings, clearable by definition per FR-016).

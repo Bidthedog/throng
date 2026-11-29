@@ -146,10 +146,10 @@ test('UNSET, icons inherit their host’s colour — so no bundled theme changes
     async (app, win) => {
       const prefs = await openThemes(app, win);
 
-      // The control exists, beside the icon-set selector, and it is EMPTY.
-      const field = prefs.getByTestId('control-colours.iconColour-hex');
+      // The control exists, beside the icon-set selector, and it is EMPTY: the field shows the colour picker icon.
+      const field = prefs.getByTestId('control-colours.iconColour');
       await expect(field).toBeVisible();
-      await expect(field).toHaveValue('');
+      await expect(field).toHaveAttribute('data-colour', '');
 
       // Nothing is emitted, so `.icon { color: var(--throng-colour-iconColour, inherit) }` falls
       // through to `inherit`. That is the whole of FR-029: the token's ABSENCE is its meaning, and
@@ -177,6 +177,8 @@ test('SET, every icon in every window adopts it (FR-030)', { tag: ['@extended', 
 
       const before = await iconColourInApp(win);
 
+      // The hex box is in the picker the field opens (2026-11-29).
+      await prefs.getByTestId('control-colours.iconColour').click();
       const field = prefs.getByTestId('control-colours.iconColour-hex');
       await field.fill('#ff00aa');
       await field.press('Enter');

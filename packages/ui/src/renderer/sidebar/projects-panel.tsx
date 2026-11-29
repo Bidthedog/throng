@@ -58,6 +58,7 @@ import { useContextMenu } from '../context-menu-provider.js';
 import { projectMenu } from './project-menu.js';
 import { categoryMenu } from './category-menu.js';
 import { useUnloadProject } from './use-unload-project.js';
+import { ColourField } from '../common/colour-picker.js';
 import { ProjectRowPopover, useProjectRowPopover } from './project-row-popover.js';
 import {
   registerProjectsPanelCommands,
@@ -1150,16 +1151,16 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             autoFocus
           />
-          <label className="project-form__colour-row">
-            <input
-              type="color"
-              className="project-form__colour"
-              data-testid="project-colour-input"
+          {/* The shared colour control (2026-11-29): the OS colour dialog is gone from here too. */}
+          <div className="project-form__colour-row">
+            <ColourField
               value={draft.colour}
-              onChange={(e) => setDraft({ ...draft, colour: e.target.value })}
+              testId="project-colour-input"
+              label="Project accent colour"
+              onCommit={(colour) => setDraft((d) => (d ? { ...d, colour } : d))}
             />
             <span className="project-form__colour-label">Project accent colour</span>
-          </label>
+          </div>
           <div className="project-form__buttons">
             <button type="submit" data-testid="project-save">
               {draft.mode === 'create' ? 'Create' : 'Save'}

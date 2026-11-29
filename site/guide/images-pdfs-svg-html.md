@@ -54,7 +54,7 @@ A dark logo can vanish against a dark hatch, and a busy hatch can drown a faint 
 hatch and what lies behind the picture from the preview itself, and see each change as you make it.
 
 1. In the preview's view controls, choose **Picture Background**, beside Zoom Out.
-2. Pick a **Hatch Colour** and a **Picture Background**. Clear either to have it inherit from the editor colours.
+2. Pick a **Hatch Colour** and a **Picture Background** ([Pick a colour](preferences.md#pick-a-colour)). Clear either, in its picker, to have it inherit from the editor colours.
 3. Drag **Hatch Opacity** to fade the hatch, or to 0 to hide it. The previews follow as you drag.
 4. Reset a setting to the value your theme ships with from the reset button at the end of its row.
 5. Click anywhere else, or press **Esc**, to close it.

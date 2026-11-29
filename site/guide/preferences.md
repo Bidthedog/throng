@@ -46,6 +46,21 @@ leave the box.
 
 A number outside its range turns the box red, and a notice gives the range.
 
+## Pick a colour
+
+**Any colour field: a theme colour, a project's accent, a sub-workspace's swatch**
+
+Every colour in throng is chosen with the same picker. The field shows the colour, or a paint bucket while no
+colour is set; click it to open the picker.
+
+1. Drag in the square to pick the shade, and along the strip below it to pick the hue.
+2. Type a colour into the hex box instead, if you know it. The picker shows its RGB and CMYK values.
+3. Choose **Pick a colour from the screen** to take the colour of any point on screen.
+4. Where a colour may be left unset, choose **Clear the colour** to remove it.
+5. Press **Esc**, or click away, to close the picker. Every change applies as you make it.
+
+A colour that may be see-through has an opacity strip under the hue strip, and its RGBA value shows the opacity.
+
 ## Undo a change, or go back to the default
 
 **Preferences › a setting's Revert, Reset or Clear**

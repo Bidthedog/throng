@@ -7,7 +7,7 @@
  * an unopened one deleting behind only the existing confirmation). The empty-state text no longer
  * says detaching is the way to make one.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ import { SubWorkspacesProvider } from '../../src/renderer/state/subworkspaces-st
 import { NotificationProvider } from '../../src/renderer/common/notification.js';
 import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
 import { SubworkspacesPanel } from '../../src/renderer/sidebar/subworkspaces-panel.js';
+import { enterColour } from './helpers/colour-field.js';
 
 const NEW: SubWorkspaceMetaDto = { id: 'swNew', name: 'Sub-workspace 1', colour: '#58a6ff', tabCount: 1, panelCount: 1 };
 
@@ -177,10 +178,11 @@ describe('the new row is an ordinary one (FR-085)', () => {
     const server = makeServer();
     const { user } = await mount(server);
     await user.click(screen.getByTestId('subworkspace-new'));
-    const colour = await screen.findByTestId('subworkspace-colour-swNew');
+    await screen.findByTestId('subworkspace-colour-swNew');
     await user.keyboard('{Escape}');
 
-    fireEvent.change(colour, { target: { value: '#ff0000' } });
+    // The shared colour field: open its picker and type the colour into its hex box.
+    enterColour('subworkspace-colour-swNew', '#ff0000');
     await waitFor(() =>
       expect(server.invoke).toHaveBeenCalledWith('subworkspace.recolour', { id: 'swNew', colour: '#ff0000' }),
     );

@@ -103,3 +103,43 @@ export function hsvToRgb({ h, s, v }: Hsv): Rgb {
               : [c, 0, x];
   return { r: (r1 + m) * 255, g: (g1 + m) * 255, b: (b1 + m) * 255 };
 }
+
+/** A colour with its alpha, 0 (clear) to 1 (opaque). */
+export interface Rgba extends Rgb {
+  a: number;
+}
+
+const HEX8 = /^#?([0-9a-fA-F]{8})$/;
+
+/**
+ * Parse a colour that may carry an alpha: the 3-, 6- and 8-digit hex forms (`#rrggbbaa`), with or without the `#`.
+ * A colour with no alpha digits is opaque. `null` for anything else, as {@link parseHex}.
+ */
+export function parseHexAlpha(input: string): Rgba | null {
+  const eight = HEX8.exec(input.trim());
+  if (eight) {
+    const n = parseInt(eight[1]!, 16);
+    return { r: (n >>> 24) & 255, g: (n >>> 16) & 255, b: (n >>> 8) & 255, a: (n & 255) / 255 };
+  }
+  const rgb = parseHex(input);
+  return rgb ? { ...rgb, a: 1 } : null;
+}
+
+/**
+ * The on-disk form of a colour with an alpha: `#rrggbb` when it is opaque, so an opaque value reads exactly as one
+ * written before alpha existed, and `#rrggbbaa` otherwise.
+ */
+export function toHexAlpha({ r, g, b, a }: Rgba): string {
+  const hex = toHex({ r, g, b });
+  const alpha = Math.max(0, Math.min(255, Math.round(a * 255)));
+  return alpha === 255 ? hex : `${hex}${alpha.toString(16).padStart(2, '0')}`;
+}
+
+/** A colour's CMYK, each 0–100 (percent), from its RGB — the naive conversion, with no colour profile. */
+export function rgbToCmyk({ r, g, b }: Rgb): { c: number; m: number; y: number; k: number } {
+  const [rn, gn, bn] = [r / 255, g / 255, b / 255];
+  const k = 1 - Math.max(rn, gn, bn);
+  if (k >= 1) return { c: 0, m: 0, y: 0, k: 100 };
+  const part = (n: number): number => Math.round(((1 - n - k) / (1 - k)) * 100);
+  return { c: part(rn), m: part(gn), y: part(bn), k: Math.round(k * 100) };
+}

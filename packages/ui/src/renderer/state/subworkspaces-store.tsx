@@ -169,9 +169,9 @@ export function SubWorkspacesProvider({
         window.throng?.subWorkspace?.notifyChanged(id);
       },
       recolour: async (id, colour) => {
-        // Optimistic local update — NO list refresh. The native <input type="color">
-        // fires `recolour` repeatedly while the user is still picking; a refresh
-        // would remount the list and slam the OS colour dialog shut (the swatch
+        // Optimistic local update — NO list refresh. The colour picker fires
+        // `recolour` repeatedly while the user is still picking; a refresh would
+        // remount the list and close the picker under the pointer (the swatch
         // "closes the moment you mouse-down"). Persisting without re-rendering keeps
         // the picker open and the swatch live.
         setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour } : s)));

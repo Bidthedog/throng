@@ -29,8 +29,12 @@ const ICONS = 'settings-group-Icons';
 const ICON_TOTAL = ICON_KEYS.length + 2;
 const ALL = [...GROUPS.map(idOf), ICONS];
 
-/** A colour token, and the group it is drawn in. */
-const COLOUR = TOKENS.find((d) => d.key.startsWith('colours.') && d.clearable !== true)!;
+/**
+ * A theme field whose own box can hold an invalid entry, and the group it is drawn in: a size's number box. A colour's
+ * hex box lives in its picker, which closes when the heading is clicked, and an invalid entry there is abandoned
+ * (the last valid colour stands), so a colour never reaches a fold invalid.
+ */
+const COLOUR = TOKENS.find((d) => d.key === 'sizes.iconPx')!;
 
 function mount() {
   return render(
@@ -211,10 +215,10 @@ describe('a search shows matches in folded groups (FR-008, FR-009)', () => {
 });
 
 describe('an invalid entry is flagged on a folded heading (FR-007)', () => {
-  it('shows the warning marker for a colour made invalid then folded', async () => {
+  it('shows the warning marker for an entry made invalid then folded', async () => {
     const user = userEvent.setup({ delay: null });
     mount();
-    const hex = screen.getByTestId(`control-${COLOUR.key}-hex`);
+    const hex = screen.getByTestId(`control-${COLOUR.key}`);
     await user.clear(hex);
     await user.type(hex, 'not a colour');
     await user.tab();
@@ -225,7 +229,7 @@ describe('an invalid entry is flagged on a folded heading (FR-007)', () => {
     expect(await screen.findByTestId(`${idOf(COLOUR.group)}-invalid`)).toBeInTheDocument();
     // Unfolding shows the entry exactly as it was left.
     await user.click(toggle(idOf(COLOUR.group)));
-    expect(screen.getByTestId(`control-${COLOUR.key}-hex`)).toHaveValue('not a colour');
+    expect(screen.getByTestId(`control-${COLOUR.key}`)).toHaveValue('not a colour');
   });
 });
 
