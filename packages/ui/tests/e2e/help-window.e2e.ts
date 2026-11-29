@@ -158,11 +158,30 @@ test('an external link asks first; Cancel opens nothing and Open opens it (FR-06
       return page;
     };
 
+    // #746: this check failed about once a full run under load and never alone (50 isolated rounds). Record every cover
+    // message the Help page hears, so a failure reports whether main sent the cover and whether the guide was hidden.
+    await expect.poll(() => helpPage() !== undefined, { timeout: 15_000 }).toBe(true);
+    await helpPage()!.evaluate(() => {
+      const w = window as unknown as { __covers: string[]; throng?: { help?: { onCover?: (cb: (p: Uint8Array | null) => void) => void } } };
+      w.__covers = [];
+      w.throng?.help?.onCover?.((p) => w.__covers.push(p === null ? 'null' : `png:${p.length}@${Math.round(performance.now())}`));
+    });
     await expect.poll(clickGitHub, { timeout: 15_000 }).toBe(true);
     const first = await prompt();
     await expect(first.getByTestId('link-prompt-url')).toHaveText(/^https:\/\/github\.com\//);
     // The guide's view is swapped for a still of itself, so the dialog covers the whole window; no window opened.
-    await expect(first.getByTestId('help-cover')).toBeVisible();
+    try {
+      await expect(first.getByTestId('help-cover')).toBeVisible();
+    } catch (error) {
+      const covers = await first.evaluate(() => (window as unknown as { __covers: string[] }).__covers);
+      const guideVisible = await own.app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && x.webContents.getURL().includes('help=1'));
+        const view = w?.contentView.children[0] as unknown as { getVisible?: () => boolean } | undefined;
+        return { windows: BrowserWindow.getAllWindows().length, guideVisible: view?.getVisible?.() };
+      });
+      console.log('[cover-probe]', JSON.stringify({ covers, guideVisible, now: await first.evaluate(() => Math.round(performance.now())) }));
+      throw error;
+    }
     expect(own.app.windows().some((p) => p.url().includes('linkPrompt'))).toBe(false);
     // It blocks its own window only: the main window carries no prompt and takes input.
     await expect(own.win.getByTestId('link-prompt')).toHaveCount(0);
