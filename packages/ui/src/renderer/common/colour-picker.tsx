@@ -179,8 +179,10 @@ export function ColourPicker({
       if (ref.current?.contains(e.target) || anchor?.contains(e.target)) return;
       onClose();
     };
+    // Escape arms at once: behind the timer, an Escape pressed before it ran did nothing (seen on a loaded runner).
+    // Only click-away waits, so the click that opened the picker cannot close it.
+    window.addEventListener('keydown', onKey);
     const handle = setTimeout(() => {
-      window.addEventListener('keydown', onKey);
       window.addEventListener('pointerdown', onDown);
     }, 0);
     return () => {

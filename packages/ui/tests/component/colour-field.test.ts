@@ -144,6 +144,21 @@ describe('the keyboard reaches it (FR-024)', () => {
     expect(screen.getByTestId(`${ID}-picker`)).toBeVisible();
   });
 
+  // Escape closes the picker from the moment it opens. Its listeners used to arm behind a setTimeout(0), and an Escape
+  // pressed before that timer ran did nothing: projects.e2e.ts hit it on a loaded macOS runner.
+  it('closes on an Escape pressed the moment it opens', () => {
+    vi.useFakeTimers();
+    try {
+      mount();
+      fireEvent.click(screen.getByTestId(ID));
+      expect(screen.getByTestId(`${ID}-picker`)).toBeVisible();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByTestId(`${ID}-picker`)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // A browser will not focus a `visibility: hidden` element, and the picker is hidden until it has been placed: focus
   // taken before then is silently lost (colour-picker.e2e.ts caught it; jsdom focuses hidden elements regardless).
   it('takes focus only once it is placed and visible', () => {
