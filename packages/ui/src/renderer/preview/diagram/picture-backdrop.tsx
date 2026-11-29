@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
-import { descriptorForThemeToken, formatGrouped, setAtPath, type Theme } from '@throng/core';
+import {
+  buildShippedDefaults,
+  descriptorForThemeToken,
+  formatGrouped,
+  getAtPath,
+  isThemeTokenOverridden,
+  setAtPath,
+  toCssVariables,
+  type Theme,
+} from '@throng/core';
 
 import { useActiveTheme, useAppSettings } from '../../config/config-store.js';
-import { scheduleWrite } from '../../config/write-config.js';
+import { cancelWrite, scheduleWrite, writeConfig } from '../../config/write-config.js';
 import { ColourField } from '../../common/colour-picker.js';
 import { IconButton } from '../../common/icon-button.js';
 import { useAnchoredPosition } from '../../common/use-anchored-position.js';
 import { useTransientOverlay } from '../../common/transient-overlay.js';
+import { RowActions } from '../../preferences/row-actions.js';
 import './picture-backdrop.css';
 
 /**
@@ -20,18 +30,38 @@ import './picture-backdrop.css';
  * - Picture Background — `colours.pictureBackground`, behind the picture's own area and under the hatch;
  * - Hatch Opacity — `sizes.pictureHatchOpacity`.
  *
- * Writes take the Themes tab's path: the whole theme document, debounced through the write module, keyed to the theme
- * named when the edit was made (018 FR-023), compounding off a ref so a colour drag's many changes never build on a
- * stale render.
+ * Writes take the Themes tab's path: the whole theme document through the write module, keyed to the theme named
+ * when the edit was made (018 FR-023), compounding off a ref so a drag's many changes never build on a stale render.
+ * They are throttled rather than debounced, and this window repaints ahead of them (`commit`).
  */
 export const HATCH_KEY = 'colours.pictureHatch';
 export const BACKGROUND_KEY = 'colours.pictureBackground';
 export const OPACITY_KEY = 'sizes.pictureHatchOpacity';
 
-/** The write debounce, as the Themes tab's. */
+/** The write throttle: at most one theme write per this many ms while a value is being dragged. */
 const WRITE_MS = 150;
 
 const LABEL = 'Picture Background';
+
+/** The shipped themes, for Reset: a built-in theme's own value for each setting. */
+const SHIPPED = buildShippedDefaults();
+
+/** The root CSS variables the three fields drive: what `paintNow` sets ahead of the theme round trip. */
+const LIVE_VARS = ['--throng-colour-pictureHatch', '--throng-colour-pictureBackground', '--throng-picture-hatch-opacity'];
+
+/**
+ * Paint `theme`'s three backdrop variables onto this window's root now, as the theme provider will once the write has
+ * come back (`theme-provider.tsx`). An optional colour the theme leaves unset is removed, so its fallback applies.
+ */
+function paintNow(theme: Theme): void {
+  const vars = toCssVariables(theme);
+  const root = document.documentElement;
+  for (const name of LIVE_VARS) {
+    const value = vars[name];
+    if (value === undefined) root.style.removeProperty(name);
+    else root.style.setProperty(name, value);
+  }
+}
 
 export function PictureBackdropButton({ testId }: { testId: string }): ReactElement {
   const [open, setOpen] = useState(false);
@@ -63,23 +93,63 @@ function PictureBackdropForm({
   onClose: () => void;
   testId: string;
 }): ReactElement | null {
-  const theme = useActiveTheme();
+  const saved = useActiveTheme();
   const themeName = useAppSettings().appearance.theme;
   const { ref, pos } = useAnchoredPosition<HTMLDivElement>(anchor, 'picture-backdrop');
-
-  const themeRef = useRef<Theme>(theme);
-  useEffect(() => {
-    themeRef.current = theme;
-  }, [theme]);
   const nameRef = useRef(themeName);
   nameRef.current = themeName;
 
-  const commit = useCallback((key: string, value: unknown): void => {
-    const next = setAtPath(themeRef.current, key, value) as Theme;
-    themeRef.current = next;
-    const name = nameRef.current;
-    scheduleWrite({ kind: 'theme', name }, () => JSON.stringify(next), WRITE_MS);
-  }, []);
+  /*
+   * A drag must answer at once (maintainer, 2026-11-29: the slider lagged). Three things made it wait, and each is
+   * taken out of the drag's path:
+   *
+   * - every field was bound to the SAVED theme, so the slider's thumb moved only when a write had gone through the
+   *   file and come back through the config watcher. The form shows its OWN latest edit (`edited`) until the saved
+   *   theme carries the same three values, and builds every next edit on it;
+   * - the pictures repainted on the same round trip. This window's previews take the new value at once, straight onto
+   *   the root's CSS variables (`paintNow`), and a write from earlier in the drag coming back cannot paint over it;
+   * - a trailing debounce saved nothing until the drag paused. Writes are THROTTLED instead: one at once, then at most
+   *   one per WRITE_MS while the drag goes on, and a last one for where it stops. Other windows follow each.
+   */
+  const [edited, setEdited] = useState<Theme | null>(null);
+  const editedRef = useRef<Theme | null>(null);
+  editedRef.current = edited;
+  useEffect(() => {
+    const mine = editedRef.current;
+    if (mine === null) return;
+    const ours = toCssVariables(mine);
+    const theirs = toCssVariables(saved);
+    if (LIVE_VARS.every((name) => ours[name] === theirs[name])) {
+      setEdited(null);
+      return;
+    }
+    // The theme provider paints the saved theme in its own effect, which runs after this one (a parent's effects
+    // follow its children's): put the latest edit back once the effects have flushed.
+    queueMicrotask(() => {
+      if (editedRef.current !== null) paintNow(editedRef.current);
+    });
+  }, [saved]);
+  const theme = edited ?? saved;
+
+  const lastWrite = useRef(Number.NEGATIVE_INFINITY);
+  const commit = useCallback(
+    (key: string, value: unknown): void => {
+      const next = setAtPath(editedRef.current ?? saved, key, value) as Theme;
+      editedRef.current = next;
+      setEdited(next);
+      paintNow(next);
+      const id = { kind: 'theme', name: nameRef.current } as const;
+      const now = performance.now();
+      if (now - lastWrite.current >= WRITE_MS) {
+        lastWrite.current = now;
+        cancelWrite(id);
+        void writeConfig(id, JSON.stringify(next));
+      } else {
+        scheduleWrite(id, () => JSON.stringify(next), WRITE_MS - (now - lastWrite.current));
+      }
+    },
+    [saved],
+  );
 
   // A click anywhere off the form and its button closes it; Escape closes it too. The button is part of the anchor,
   // so its own click toggles rather than closing on mousedown and reopening on click.
@@ -104,6 +174,26 @@ function PictureBackdropForm({
       document.removeEventListener('keydown', onKeyDown, true);
     };
   }, [anchor, onClose, ref]);
+
+  /*
+   * Reset and Clear, as each row offers them in Preferences › Themes (`RowActions`, issue #76):
+   * - Reset returns the setting to the value its theme ships with. A custom theme ships nothing, so its rows decline
+   *   Reset, exactly as the Themes tab's do.
+   * - Clear empties a colour, which hands it back to what it inherits (the mixed hatch, the canvas showing through).
+   *   The opacity has no empty value, so it declines Clear; Reset takes it back to its theme's value.
+   */
+  const shipped: Theme | undefined = SHIPPED.themes[themeName];
+  const actions = (key: string, label: string, clearable: boolean): ReactElement => (
+    <RowActions
+      kind="theme"
+      itemKey={key}
+      label={label}
+      overridden={isThemeTokenOverridden(theme, shipped, key)}
+      clearable={clearable && String(getAtPath(theme, key) ?? '') !== ''}
+      {...(shipped ? { onReset: () => commit(key, getAtPath(shipped, key)) } : {})}
+      {...(clearable ? { onClear: () => commit(key, '') } : {})}
+    />
+  );
 
   const hatch = descriptorForThemeToken(HATCH_KEY);
   const background = descriptorForThemeToken(BACKGROUND_KEY);
@@ -132,6 +222,7 @@ function PictureBackdropForm({
           testId={`${testId}-hatch`}
           clearable
         />
+        {actions(HATCH_KEY, 'Hatch Colour', true)}
       </div>
       <div className="picture-backdrop__row" role="group" aria-label="Picture Background" title={background?.description}>
         <span className="picture-backdrop__label">Picture Background</span>
@@ -141,6 +232,7 @@ function PictureBackdropForm({
           testId={`${testId}-background`}
           clearable
         />
+        {actions(BACKGROUND_KEY, 'Picture Background', true)}
       </div>
       <div className="picture-backdrop__row" role="group" aria-label="Hatch Opacity" title={opacity?.description}>
         <span className="picture-backdrop__label">Hatch Opacity</span>
@@ -161,6 +253,7 @@ function PictureBackdropForm({
             {percent(opacityValue)}
           </span>
         </span>
+        {actions(OPACITY_KEY, 'Hatch Opacity', false)}
       </div>
     </div>,
     document.body,

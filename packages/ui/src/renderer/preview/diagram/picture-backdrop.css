@@ -24,7 +24,7 @@
 
 .picture-backdrop__row {
   display: grid;
-  grid-template-columns: 9.5em auto;
+  grid-template-columns: 9.5em auto auto;
   align-items: center;
   gap: 10px;
 }
@@ -45,6 +45,37 @@
 
 .picture-backdrop__form .ctl__input--invalid {
   border-color: var(--throng-colour-danger);
+}
+
+/*
+ * Reset and Clear on each row (preferences/row-actions.tsx). Preferences styles them in preferences.css, which this
+ * window does not load; here they keep its shape: small glyph buttons, dimmed while they do not apply.
+ */
+.picture-backdrop__form .settings-row__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.picture-backdrop__form .settings-row__action {
+  width: 20px;
+  padding: 0 2px;
+  background: none;
+  border: none;
+  color: var(--throng-colour-text);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.picture-backdrop__form .settings-row__action:hover:not(:disabled) {
+  color: var(--throng-colour-accent);
+}
+
+.picture-backdrop__form .settings-row__action--idle {
+  opacity: 0.35;
+  cursor: default;
+  color: var(--throng-colour-textMuted);
 }
 
 .picture-backdrop__opacity {

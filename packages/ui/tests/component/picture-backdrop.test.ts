@@ -81,22 +81,59 @@ describe('the picture backdrop button (#748)', () => {
     expect(screen.getByTestId(`${FORM}-opacity-value`).textContent).toBe('100%');
   });
 
-  it('writes a changed opacity to the active theme, debounced into one write', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // Maintainer, 2026-11-29: the slider lagged. It now answers each move at once and saves while it moves.
+  it('moves the thumb and repaints this window at once, before any write has come back', async () => {
+    mount();
+    fireEvent.click(screen.getByTestId(SETTINGS_BUTTON));
+    const slider = screen.getByTestId(`${FORM}-opacity`) as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: '0.35' } });
+    expect(slider.value).toBe('0.35');
+    expect(screen.getByTestId(`${FORM}-opacity-value`).textContent).toBe('35%');
+    expect(document.documentElement.style.getPropertyValue('--throng-picture-hatch-opacity')).toBe('0.35');
+    await act(async () => {});
+  });
+
+  it('saves a drag while it moves: one write at once, then one for where it stops', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     mount();
     fireEvent.click(screen.getByTestId(SETTINGS_BUTTON));
     const slider = screen.getByTestId(`${FORM}-opacity`);
     fireEvent.change(slider, { target: { value: '0.6' } });
+    fireEvent.change(slider, { target: { value: '0.5' } });
     fireEvent.change(slider, { target: { value: '0.4' } });
-    expect(write).not.toHaveBeenCalled();
+    await act(async () => {});
+    expect(write).toHaveBeenCalledTimes(1);
+    const [id, first] = write.mock.calls[0] as [{ kind: string; name: string }, string];
+    expect(id.kind).toBe('theme');
+    expect(id.name.length).toBeGreaterThan(0);
+    expect(JSON.parse(first).sizes.pictureHatchOpacity).toBe(0.6);
     await act(async () => {
       vi.advanceTimersByTime(200);
     });
-    expect(write).toHaveBeenCalledTimes(1);
-    const [id, json] = write.mock.calls[0] as [{ kind: string; name: string }, string];
-    expect(id.kind).toBe('theme');
-    expect(id.name.length).toBeGreaterThan(0);
-    expect(JSON.parse(json).sizes.pictureHatchOpacity).toBe(0.4);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(JSON.parse((write.mock.calls[1] as [unknown, string])[1]).sizes.pictureHatchOpacity).toBe(0.4);
+  });
+
+  it('resets a setting to its theme’s own value, and clears a colour but never the opacity', async () => {
+    mount();
+    fireEvent.click(screen.getByTestId(SETTINGS_BUTTON));
+    const form = screen.getByTestId(FORM);
+    const reset = (key: string): HTMLButtonElement => within(form).getByTestId(`theme-reset-${key}`) as HTMLButtonElement;
+    const clear = (key: string): HTMLButtonElement | null => within(form).queryByTestId(`theme-clear-${key}`) as HTMLButtonElement | null;
+    // At the theme's value, Reset does not apply yet; an opacity has no empty value, so it offers no Clear at all.
+    expect(reset('sizes.pictureHatchOpacity').disabled).toBe(true);
+    expect(clear('sizes.pictureHatchOpacity')).toBeNull();
+    fireEvent.change(screen.getByTestId(`${FORM}-opacity`), { target: { value: '0.25' } });
+    expect(reset('sizes.pictureHatchOpacity').disabled).toBe(false);
+    fireEvent.click(reset('sizes.pictureHatchOpacity'));
+    expect((screen.getByTestId(`${FORM}-opacity`) as HTMLInputElement).value).toBe('1');
+
+    fireEvent.change(screen.getByTestId(`${FORM}-background-hex`), { target: { value: '#204060' } });
+    expect(clear('colours.pictureBackground')!.disabled).toBe(false);
+    fireEvent.click(clear('colours.pictureBackground')!);
+    expect(clear('colours.pictureBackground')!.disabled).toBe(true);
+    expect(document.documentElement.style.getPropertyValue('--throng-colour-pictureBackground')).toBe('');
+    await act(async () => {});
   });
 
   it('writes a picture background typed into its field', async () => {
