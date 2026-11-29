@@ -110,6 +110,6 @@ describe('a marked table part keeps its layout (081 FR-030)', () => {
     const { parts } = markedTable();
     const row = parts.find((p) => p.tagName === 'TR')!;
     const wash = RULES.find((r) => r.body.has('background-color') && r.selectors.some((s) => row.matches(s)));
-    expect(wash?.body.get('background-color')).toMatch(/--throng-colour-accent/);
+    expect(wash?.body.get('background-color')).toMatch(/--throng-colour-syncMark/);
   });
 });

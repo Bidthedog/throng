@@ -216,7 +216,7 @@
 }
 
 .preview-markdown .preview-sync-mark--on {
-  background-color: color-mix(in srgb, var(--throng-colour-accent) 22%, transparent);
+  background-color: var(--throng-colour-syncMark);
   transition-duration: 120ms;
 }
 
@@ -275,9 +275,8 @@
    Round five (maintainer): "the underline … more subtle. Maybe slightly transparent until hovered
    over". This file may name only `editorFg`, `editorBg`, `syntax*`, `border` and `accent`
    (`preview-css-tokens.test.ts`'s SC-005 gate: every colour here sits on a pairing `theme-quality.ts`
-   already measures against `editorBg`) and may use no colour function at all, so `linkUnderline` and
-   `color-mix()` — the terminal's and the editor's own route to a translucent resting underline
-   (`terminal.css`, `link-decorations.ts`) — are both off limits here. `border` reads as a muted rule
+   already measures against `editorBg`) and may use no colour function at all, so `linkUnderline` — the terminal's and the editor's translucent resting underline
+   (`terminal.css`, `link-decorations.ts`) — is off limits here. `border` reads as a muted rule
    against `editorBg` on every shipped theme already, which is the "subtle" look this asks for without
    either; hover swaps in the link's own full-strength `syntaxFunction`, already used for its text. */
 .preview-markdown [data-throng-link] {
@@ -331,7 +330,7 @@
   margin: 0 0 0.9em;
   padding: 0.45em 0.9em;
   border-left: 3px solid var(--throng-colour-calloutNeutral);
-  background: color-mix(in srgb, var(--throng-colour-calloutNeutral) 12%, var(--throng-colour-editorBg));
+  background: linear-gradient(var(--throng-colour-calloutNeutralTint), var(--throng-colour-calloutNeutralTint)), var(--throng-colour-editorBg);
 }
 
 .preview-markdown [data-callout] > [data-callout-title] {
@@ -370,7 +369,7 @@
 
 .preview-markdown [data-callout-role='info'] {
   border-left-color: var(--throng-colour-calloutInfo);
-  background: color-mix(in srgb, var(--throng-colour-calloutInfo) 12%, var(--throng-colour-editorBg));
+  background: linear-gradient(var(--throng-colour-calloutInfoTint), var(--throng-colour-calloutInfoTint)), var(--throng-colour-editorBg);
 }
 .preview-markdown [data-callout-role='info'] > [data-callout-title] {
   color: var(--throng-colour-calloutInfo);
@@ -378,7 +377,7 @@
 
 .preview-markdown [data-callout-role='accent'] {
   border-left-color: var(--throng-colour-calloutAccent);
-  background: color-mix(in srgb, var(--throng-colour-calloutAccent) 12%, var(--throng-colour-editorBg));
+  background: linear-gradient(var(--throng-colour-calloutAccentTint), var(--throng-colour-calloutAccentTint)), var(--throng-colour-editorBg);
 }
 .preview-markdown [data-callout-role='accent'] > [data-callout-title] {
   color: var(--throng-colour-calloutAccent);
@@ -386,7 +385,7 @@
 
 .preview-markdown [data-callout-role='success'] {
   border-left-color: var(--throng-colour-calloutSuccess);
-  background: color-mix(in srgb, var(--throng-colour-calloutSuccess) 12%, var(--throng-colour-editorBg));
+  background: linear-gradient(var(--throng-colour-calloutSuccessTint), var(--throng-colour-calloutSuccessTint)), var(--throng-colour-editorBg);
 }
 .preview-markdown [data-callout-role='success'] > [data-callout-title] {
   color: var(--throng-colour-calloutSuccess);
@@ -394,7 +393,7 @@
 
 .preview-markdown [data-callout-role='question'] {
   border-left-color: var(--throng-colour-calloutQuestion);
-  background: color-mix(in srgb, var(--throng-colour-calloutQuestion) 12%, var(--throng-colour-editorBg));
+  background: linear-gradient(var(--throng-colour-calloutQuestionTint), var(--throng-colour-calloutQuestionTint)), var(--throng-colour-editorBg);
 }
 .preview-markdown [data-callout-role='question'] > [data-callout-title] {
   color: var(--throng-colour-calloutQuestion);
@@ -402,7 +401,7 @@
 
 .preview-markdown [data-callout-role='warning'] {
   border-left-color: var(--throng-colour-calloutWarning);
-  background: color-mix(in srgb, var(--throng-colour-calloutWarning) 12%, var(--throng-colour-editorBg));
+  background: linear-gradient(var(--throng-colour-calloutWarningTint), var(--throng-colour-calloutWarningTint)), var(--throng-colour-editorBg);
 }
 .preview-markdown [data-callout-role='warning'] > [data-callout-title] {
   color: var(--throng-colour-calloutWarning);
@@ -410,7 +409,7 @@
 
 .preview-markdown [data-callout-role='danger'] {
   border-left-color: var(--throng-colour-calloutDanger);
-  background: color-mix(in srgb, var(--throng-colour-calloutDanger) 12%, var(--throng-colour-editorBg));
+  background: linear-gradient(var(--throng-colour-calloutDangerTint), var(--throng-colour-calloutDangerTint)), var(--throng-colour-editorBg);
 }
 .preview-markdown [data-callout-role='danger'] > [data-callout-title] {
   color: var(--throng-colour-calloutDanger);

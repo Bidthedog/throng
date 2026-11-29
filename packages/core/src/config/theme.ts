@@ -6,6 +6,7 @@
 import { readableTextOn } from './colour-math.js';
 import { deriveFileIconColours } from './file-icon-colours.js';
 import { deriveCalloutColours } from './callout-colours.js';
+import { deriveTintColours } from './tint-colours.js';
 
 export interface ThemeFonts {
   family: string;
@@ -193,9 +194,14 @@ export interface Theme {
 /** The backgrounds a file icon is drawn on in the throng theme: the tree's pane, a hovered row, a selected row, the app. */
 const THRONG_FILE_ICON_BACKGROUNDS = ['#161b25', '#1b2230', '#222c3d', '#10131a'];
 
+/** A colour set with its tints (#750) derived from its own colours. */
+function withTints(colours: Record<string, string>): Record<string, string> {
+  return { ...colours, ...deriveTintColours((token) => colours[token]) };
+}
+
 export const THRONG_THEME: Theme = {
   name: 'throng',
-  colours: {
+  colours: withTints({
     appBg: '#10131a',
     sidebarBg: '#161b25',
     /* The pane and panel BODY. Until 018 this token also painted the menus, the inputs, the row
@@ -400,7 +406,7 @@ export const THRONG_THEME: Theme = {
     ...deriveFileIconColours(THRONG_FILE_ICON_BACKGROUNDS),
     /* 075 FR-022 — the seven callout roles, derived to clear body-text contrast on their own tint. */
     ...deriveCalloutColours('#0c0f16', '#d6deea'),
-  },
+  }),
   fonts: {
     family: "'Segoe UI', system-ui, sans-serif",
     baseSizePx: 13,

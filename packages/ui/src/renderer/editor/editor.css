@@ -50,7 +50,7 @@
 
 .editor-panel .cm-activeLineGutter,
 .editor-panel .cm-activeLine {
-  background: color-mix(in srgb, var(--throng-colour-editorFg, #d6deea) 6%, transparent);
+  background: var(--throng-colour-editorActiveLineTint);
 }
 
 .editor-panel .cm-cursor,
@@ -165,7 +165,7 @@
 .editor-status-strip--focus-mode .editor-status-strip__preview[aria-pressed='true'],
 .editor-status-strip--focus-mode .setting-toggle:hover,
 .editor-status-strip--focus-mode .setting-toggle[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--throng-colour-accentText) 22%, transparent);
+  background: var(--throng-colour-editorFocusToggleOn);
 }
 
 /* 081 FR-091 — an off toggle's struck line, in the strip's text colour and cut out of the highlight it sits on
@@ -640,6 +640,6 @@ li + .encoding-picker__heading {
 }
 
 .cm-line.throng-sync-mark--on {
-  background-color: color-mix(in srgb, var(--throng-colour-accent) 22%, transparent);
+  background-color: var(--throng-colour-syncMark);
   transition-duration: 120ms;
 }

@@ -320,6 +320,12 @@ const ALLOWED: readonly Allowed[] = [
     ['Markdown preview'],
     'the Themes-editor area spec 075 FR-021 names (extending 021 FR-003; its Callouts block is a subgroup since 079 FR-014): a heading for the callout colour tokens, it selects no provider',
   ),
+  ...allow(
+    `${CORE_SRC}/config/tint-colours.ts`,
+    'literal',
+    ['Markdown preview'],
+    'the same Themes-editor area, where the callout tints (#750) sit beside their callout colours; it selects no provider',
+  ),
   {
     file: `${CORE_SRC}/icons/default-icon-set.generated.ts`,
     kind: 'literal',

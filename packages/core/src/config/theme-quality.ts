@@ -13,6 +13,8 @@
  *   themes only; out-of-scope shortfalls are reported, not thrown.
  */
 import { THRONG_THEME, ignoredEntryOpacityOf, type Theme } from './theme.js';
+import { parseHexAlpha, toHex } from './colour.js';
+import { isTintToken } from './tint-colours.js';
 import { channelToLinear, contrastRatio, hexToRgb, readableTextOn, relativeLuminance, type Rgb } from './colour-math.js';
 import { FILE_ICON_CATEGORY_TOKENS, FILE_ICON_MIN_CONTRAST } from './file-icon-colours.js';
 
@@ -151,6 +153,8 @@ export function themePairDistance(a: Theme, b: Theme): number {
   let sum = 0;
   let n = 0;
   for (const token of Object.keys(a.colours)) {
+    // #750 — a tint is a translucent copy of a colour this already measures; counting it would weigh that colour twice.
+    if (isTintToken(token)) continue;
     const bv = b.colours[token];
     if (bv === undefined) continue;
     sum += ciede2000(rgbToLab(hexToRgb(a.colours[token])), rgbToLab(hexToRgb(bv)));
@@ -260,8 +264,11 @@ export function closestPair(themes: readonly Theme[]): ClosestPair {
  * Re-measured by 078 FR-005, which set VSCode's text on its accent fill to white (it was the background colour):
  * 5.570747641805847 → 5.656250952178967. The closest pair is Windows Terminal and VSCode, and it moves apart; the
  * threshold is untouched at 4.3.
+ *
+ * Re-measured by #750, which made `linkUnderline` a translucent tint and so left it out of the mean (a tint repeats a
+ * colour the mean already counts): 5.656250952178967 → 5.628548438111352. Same pair, threshold untouched.
  */
-export const CLOSEST_LEGITIMATE_PAIR_DELTA = 5.656250952178967;
+export const CLOSEST_LEGITIMATE_PAIR_DELTA = 5.628548438111352;
 
 /**
  * Hard distinctness gate: no two bundled themes may be closer than this mean ΔE00. A
@@ -486,8 +493,8 @@ export interface ContrastPairing {
    * `sizes.ignoredEntryOpacity` before it is measured.
    */
   fade?: 'ignoredEntry';
-  /** A wash drawn over `bg` first: `token` at `percent`, as the stylesheet's `color-mix` paints it. */
-  wash?: { token: string; percent: number };
+  /** A wash drawn over `bg` first: a translucent tint token (#750), composited at its own alpha. */
+  wash?: string;
 }
 
 /** `fg` drawn at `alpha` (0–1) over the opaque `bg`, composited per sRGB channel as the browser does. */
@@ -515,7 +522,7 @@ const FADED_TREE_TEXT: readonly ContrastPairing[] = [
     bg: 'sidebarBg',
     min: WCAG_AA_LARGE_UI,
     fade: 'ignoredEntry',
-    wash: { token: 'accent', percent: 10 },
+    wash: 'explorerActiveFile',
     label: 'faded ignored text on the active file',
   },
   {
@@ -523,9 +530,15 @@ const FADED_TREE_TEXT: readonly ContrastPairing[] = [
     bg: 'sidebarBg',
     min: WCAG_AA_LARGE_UI,
     fade: 'ignoredEntry',
-    wash: { token: 'accent', percent: 22 },
+    wash: 'explorerDropTarget',
     label: 'faded ignored text on a drop target',
   },
+  // #750 — a Notifications panel row is its tint layered over the panel's raised surface.
+  { fg: 'text', bg: 'surfaceActive', min: WCAG_AA_BODY, wash: 'notificationErrorTint', label: 'text on a error row in the Notifications panel' },
+  { fg: 'text', bg: 'surfaceActive', min: WCAG_AA_BODY, wash: 'notificationWarningTint', label: 'text on a warning row in the Notifications panel' },
+  { fg: 'text', bg: 'surfaceActive', min: WCAG_AA_BODY, wash: 'notificationAttentionTint', label: 'text on an attention row in the Notifications panel' },
+  { fg: 'text', bg: 'surfaceActive', min: WCAG_AA_BODY, wash: 'notificationInfoTint', label: 'text on an info row in the Notifications panel' },
+  { fg: 'text', bg: 'surfaceActive', min: WCAG_AA_BODY, wash: 'notificationSuccessTint', label: 'text on a success row in the Notifications panel' },
 ];
 
 /** Every `syntax*` token a theme paints code with, sorted for a stable pairing order. */
@@ -708,8 +721,8 @@ function drawnColours(theme: Theme, p: ContrastPairing): [string | undefined, st
   let bg: string | undefined = theme.colours[p.bg];
   let fg: string | undefined = theme.colours[p.fg];
   if (bg && p.wash) {
-    const wash = theme.colours[p.wash.token];
-    bg = wash ? blendOver(wash, bg, p.wash.percent / 100) : undefined;
+    const wash = parseHexAlpha(theme.colours[p.wash] ?? '');
+    bg = wash ? blendOver(toHex(wash), bg, wash.a) : undefined;
   }
   if (fg && bg && p.fade === 'ignoredEntry') fg = blendOver(fg, bg, ignoredEntryOpacityOf(theme.sizes));
   return [fg, bg];

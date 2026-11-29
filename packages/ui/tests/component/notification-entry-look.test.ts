@@ -14,8 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ENTRY_BASE_SURFACE_TOKEN,
   ENTRY_SEVERITIES,
-  ENTRY_TINT_PERCENT,
-  ENTRY_TYPE_COLOUR_TOKEN,
+  ENTRY_TINT_TOKEN,
   ENTRY_TYPE_ICON_TOKEN,
   ENTRY_TYPE_LABEL,
   type NotificationEntry,
@@ -155,10 +154,10 @@ describe('the type icon, top left, before the title (FR-074)', () => {
 });
 
 describe('the background is a pastel tint of the type (FR-071)', () => {
-  it.each(ENTRY_SEVERITIES)('%s: a small share of the type colour mixed into the surface', (severity) => {
+  it.each(ENTRY_SEVERITIES)('%s: the type\'s own tint layered over the surface', (severity) => {
     const body = rule(`.notification-entry--${severity}`);
-    const token = ENTRY_TYPE_COLOUR_TOKEN[severity];
-    expect(body).toContain(`color-mix(in srgb, var(--throng-colour-${token}) ${ENTRY_TINT_PERCENT}%, var(--throng-colour-${ENTRY_BASE_SURFACE_TOKEN}))`);
+    const tint = `var(--throng-colour-${ENTRY_TINT_TOKEN[severity]})`;
+    expect(body).toContain(`linear-gradient(${tint}, ${tint}), var(--throng-colour-${ENTRY_BASE_SURFACE_TOKEN})`);
   });
 
   it('retires the coloured type strip: no per-type left edge, no error text colour override', () => {

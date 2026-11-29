@@ -663,15 +663,11 @@ textarea,
 
 /* FR-051a (#489) — a minimised category reads as collapsed at a glance: a dashed lower edge in the
    theme's border colour and an italic, muted name. The bold uppercase of FR-072 stays. 057 FR-130
-   makes the header itself visibly paler: its surface mixed toward the sidebar it sits on, from the
-   two tokens already there (research R22), so it holds in every bundled theme, light or dark. */
+   makes the header itself visibly paler: the Minimised Category Header tint (#750) layered over the sidebar it
+   sits on, shipped at the header colour's 45% so it holds in every bundled theme, light or dark. */
 .category-header--minimised {
   border-bottom: 1px dashed var(--throng-colour-border);
-  background: color-mix(
-    in srgb,
-    var(--throng-colour-categoryHeaderBackground) 45%,
-    var(--throng-colour-sidebarBg)
-  );
+  background: linear-gradient(var(--throng-colour-categoryHeaderMinimised), var(--throng-colour-categoryHeaderMinimised)), var(--throng-colour-sidebarBg);
 }
 
 .category-header--minimised .category-header__name {
@@ -1191,7 +1187,7 @@ textarea,
 .tab-strip__add--over {
   color: var(--throng-colour-accent, #6aa3ff);
   border-color: var(--throng-colour-accent, #6aa3ff);
-  background: color-mix(in srgb, var(--throng-colour-accent, #6aa3ff) 22%, transparent);
+  background: var(--throng-colour-tabDropTarget);
   outline: 2px solid var(--throng-colour-accent, #6aa3ff);
   outline-offset: -2px;
 }
@@ -1781,7 +1777,7 @@ textarea,
 }
 
 .edge-zone--over {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--throng-colour-dropZoneHover);
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -1821,7 +1817,7 @@ textarea,
 }
 
 .outer-edge-zone--over {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--throng-colour-dropZoneHover);
 }
 
 /* FR-065 — where the panel will land: a third of the axis along the whole edge, dashed so it is never
@@ -1830,7 +1826,7 @@ textarea,
   position: absolute;
   pointer-events: none;
   border: 2px dashed var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: var(--throng-colour-dropZonePreview);
   box-sizing: border-box;
 }
 .outer-edge-preview--left { top: 0; bottom: 0; left: 0; width: 33.333%; }
@@ -2191,7 +2187,7 @@ textarea,
   padding: 4px 4px;
   max-height: 220px;
   overflow: auto;
-  background: color-mix(in srgb, var(--border) 22%, transparent);
+  background: var(--throng-colour-panelNoticeFilesTint);
   border: 1px solid var(--border);
   border-radius: 6px;
 }
@@ -2204,7 +2200,7 @@ textarea,
 }
 
 .editor-notice__file + .editor-notice__file {
-  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-top: 1px solid var(--throng-colour-panelNoticeFileRule);
 }
 
 .editor-notice__file::before {
@@ -2244,7 +2240,7 @@ textarea,
   padding: 8px 10px;
   border-left: 3px solid var(--danger, #e5534b);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--danger, #e5534b) 14%, transparent);
+  background: var(--throng-colour-modalWarningTint);
   color: var(--text, inherit);
   font-size: 12.5px;
   line-height: 1.45;
@@ -2282,7 +2278,7 @@ textarea,
 
 .clash-side--newer {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--throng-colour-clashNewerTint);
 }
 
 .clash-side__label {
@@ -2937,11 +2933,10 @@ textarea,
   background: var(--throng-colour-surfaceActive);
 }
 
-/* FR-118 — a marked panel's header is filled with its mark's colour, mixed into the header surface so the
- * title stays readable, and after the active fill so a marked active panel still shows it. Mixed from the
- * mark tokens, so every theme gets it without a token of its own. */
+/* FR-118 — a marked panel's header is filled with the Attention Panel Header tint (#750), layered over the header
+ * surface so the title stays readable, and after the active fill so a marked active panel still shows it. */
 .panel-box[data-attention] .panel-box__header {
-  background: color-mix(in srgb, var(--throng-colour-attentionMark) 30%, var(--bg-raised));
+  background: linear-gradient(var(--throng-colour-panelAttentionHeader), var(--throng-colour-panelAttentionHeader)), var(--bg-raised);
 }
 
 /* #486 — the zoom a step left, top-right of what zoomed (zoom-indicator.tsx). Fades in fast, out slowly; above

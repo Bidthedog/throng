@@ -11,6 +11,7 @@
  */
 import { CALLOUT_ROLES, type CalloutRole } from '../preview/callouts.js';
 import { contrastRatio, hexToRgb, relativeLuminance } from './colour-math.js';
+import { parseHexAlpha } from './colour.js';
 
 /** The theme colour token each role paints with. */
 export const CALLOUT_ROLE_TOKENS: Readonly<Record<CalloutRole, string>> = Object.freeze({
@@ -50,6 +51,15 @@ export function calloutTint(role: string, editorBg: string): string {
   const b = hexToRgb(role);
   const mix = (x: number, y: number): number => x + (y - x) * CALLOUT_TINT;
   return `#${to2(mix(a.r, b.r))}${to2(mix(a.g, b.g))}${to2(mix(a.b, b.b))}`;
+}
+
+/** A translucent `#rrggbbaa` colour composited over the opaque `bg`, as the browser layers it. */
+function layered(colour: string, bg: string): string {
+  const c = parseHexAlpha(colour);
+  const b = hexToRgb(bg);
+  if (!c) return bg;
+  const mix = (x: number, y: number): number => y + (x - y) * c.a;
+  return `#${to2(mix(c.r, b.r))}${to2(mix(c.g, b.g))}${to2(mix(c.b, b.b))}`;
 }
 
 function hslToHex(h: number, s: number, l: number): string {
@@ -99,7 +109,9 @@ export function measureCalloutContrast(theme: { readonly colours: Readonly<Recor
     if (colour === undefined) {
       return ['title', 'body text', 'icon'].map((part) => ({ role, label: `${role} callout ${part} (no colour)`, ratio: 0, min: 1, pass: false }));
     }
-    const tint = calloutTint(colour, editorBg);
+    // #750 — the background is the theme's own callout tint over the preview, where it carries one.
+    const own = theme.colours[`${CALLOUT_ROLE_TOKENS[role]}Tint`];
+    const tint = own === undefined ? calloutTint(colour, editorBg) : layered(own, editorBg);
     const result = (label: string, fg: string, min: number): CalloutContrastResult => {
       const ratio = contrastRatio(fg, tint);
       return { role, label: `${role} callout ${label}`, ratio, min, pass: ratio >= min };

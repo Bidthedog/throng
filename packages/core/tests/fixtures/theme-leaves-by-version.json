@@ -141,6 +141,51 @@
         "sizes.pictureHatchOpacity"
       ],
       "removed": []
+    },
+    {
+      "version": 44,
+      "added": [
+        "colours.calloutAccentTint",
+        "colours.calloutDangerTint",
+        "colours.calloutInfoTint",
+        "colours.calloutNeutralTint",
+        "colours.calloutQuestionTint",
+        "colours.calloutSuccessTint",
+        "colours.calloutWarningTint",
+        "colours.categoryHeaderMinimised",
+        "colours.clashNewerTint",
+        "colours.dropZoneHover",
+        "colours.dropZonePreview",
+        "colours.editorActiveLineTint",
+        "colours.editorFocusToggleOn",
+        "colours.explorerActiveFile",
+        "colours.explorerDropTarget",
+        "colours.gridSelection",
+        "colours.jsonErrorFlashBorder",
+        "colours.jsonErrorFlashTint",
+        "colours.jsonErrorHeldTint",
+        "colours.jsonErrorTint",
+        "colours.jsonExternalTint",
+        "colours.jsonWarningTint",
+        "colours.modalScrimApp",
+        "colours.modalScrimPanel",
+        "colours.modalWarningTint",
+        "colours.noticeAffectedRule",
+        "colours.noticePulseRing",
+        "colours.notificationAttentionTint",
+        "colours.notificationErrorTint",
+        "colours.notificationInfoTint",
+        "colours.notificationSuccessTint",
+        "colours.notificationWarningTint",
+        "colours.panelAttentionHeader",
+        "colours.panelNoticeFileRule",
+        "colours.panelNoticeFilesTint",
+        "colours.pdfTextSelection",
+        "colours.statusBarAdminTint",
+        "colours.syncMark",
+        "colours.tabDropTarget"
+      ],
+      "removed": []
     }
   ]
 }

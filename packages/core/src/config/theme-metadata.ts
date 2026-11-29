@@ -23,6 +23,7 @@ import {
 } from './theme.js';
 import { tokensOf, type ControlKind, type FieldDescriptor, type MetadataRegistry } from './metadata.js';
 import { THEME_TOKEN_COPY } from './theme-copy.js';
+import { TINT_RULES, isTintToken } from './tint-colours.js';
 
 const TEXT_CASES: readonly TextCase[] = ['original', 'title', 'lower', 'upper'];
 
@@ -313,6 +314,9 @@ function placementForToken(key: string): ThemePlacement | undefined {
   if (key === 'sizes.pictureHatchOpacity') return { group: 'Main panel / workspace' };
   if (key.startsWith('colours.')) {
     const name = lastSegment(key);
+    // #750 — each tint sits where it is drawn, as its rule says.
+    const tint = TINT_RULES[name];
+    if (tint) return { ...tint.placement };
     // The three-type button model (021, FR-027): each token sits in its type's subsection of General →
     // Buttons, so the Themes editor renders Confirm / Cancel / Destroy as distinct blocks (079 FR-014).
     // 069 FR-054 — the icon button's resting background sits with the other button tokens.
@@ -371,7 +375,9 @@ export function descriptorForThemeToken(key: string): FieldDescriptor {
   };
 
   if (key.startsWith('colours.')) {
-    return { key, label: copy.label, description: copy.description, group, ...headings, control: 'colour' };
+    // #750 — a tint is translucent, so its picker offers an opacity strip.
+    const alpha = isTintToken(lastSegment(key)) ? { alpha: true } : {};
+    return { key, label: copy.label, description: copy.description, group, ...headings, control: 'colour', ...alpha };
   }
 
   // Fonts + typography roles share the same field inference.

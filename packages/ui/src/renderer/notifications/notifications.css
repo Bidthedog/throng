@@ -51,7 +51,7 @@
   padding: 6px 8px;
   border: 2px solid var(--border);
   border-radius: 4px;
-  background: var(--throng-colour-surfaceActive); /* the raised card surface the type's tint is mixed into (FR-071) */
+  background: var(--throng-colour-surfaceActive); /* the raised card surface the type's tint is layered over (FR-071) */
   color: var(--throng-colour-text);
   min-width: 0;
 }
@@ -61,23 +61,23 @@
   outline-offset: 1px;
 }
 
-/* 068 FR-071 — the entry's background is a pastel, understated tint of its type's colour (16% of it mixed into the
-   theme surface; `entry-look.ts` holds the share and the token per type, and a unit test holds the text to 4.5:1 on
-   each in every shipped theme). It replaces the coloured strip the entry used to carry on its left edge. */
+/* 068 FR-071 — the entry's background is a pastel, understated tint of its type's colour: its translucent tint setting
+   (#750) layered over the theme surface. `entry-look.ts` holds the token per type, and a unit test holds the text to
+   4.5:1 on each in every shipped theme. It replaces the coloured strip the entry used to carry on its left edge. */
 .notification-entry--error {
-  background: color-mix(in srgb, var(--throng-colour-danger) 16%, var(--throng-colour-surfaceActive));
+  background: linear-gradient(var(--throng-colour-notificationErrorTint), var(--throng-colour-notificationErrorTint)), var(--throng-colour-surfaceActive);
 }
 .notification-entry--warning {
-  background: color-mix(in srgb, var(--throng-colour-warning) 16%, var(--throng-colour-surfaceActive));
+  background: linear-gradient(var(--throng-colour-notificationWarningTint), var(--throng-colour-notificationWarningTint)), var(--throng-colour-surfaceActive);
 }
 .notification-entry--attention {
-  background: color-mix(in srgb, var(--throng-colour-attentionMark) 16%, var(--throng-colour-surfaceActive));
+  background: linear-gradient(var(--throng-colour-notificationAttentionTint), var(--throng-colour-notificationAttentionTint)), var(--throng-colour-surfaceActive);
 }
 .notification-entry--info {
-  background: color-mix(in srgb, var(--throng-colour-accent) 16%, var(--throng-colour-surfaceActive));
+  background: linear-gradient(var(--throng-colour-notificationInfoTint), var(--throng-colour-notificationInfoTint)), var(--throng-colour-surfaceActive);
 }
 .notification-entry--success {
-  background: color-mix(in srgb, var(--throng-colour-success) 16%, var(--throng-colour-surfaceActive));
+  background: linear-gradient(var(--throng-colour-notificationSuccessTint), var(--throng-colour-notificationSuccessTint)), var(--throng-colour-surfaceActive);
 }
 
 /* 068 FR-072, FR-089 — the border is the colour of the project the entry relates to, at full strength (set live by the

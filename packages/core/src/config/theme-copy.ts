@@ -153,7 +153,7 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
   'colours.linkUnderline': {
     label: 'Link Underline',
     description:
-      'The dashed underline marking a link in an editor or terminal. Unset, it follows the accent colour.',
+      'The dashed underline marking a link in an editor or terminal before you point at it.',
   },
   'colours.linkUnderlineHover': {
     label: 'Link Hover Underline',
@@ -292,6 +292,163 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
     label: 'Title Bar Background',
     description:
       'The bar across the top of every window. Empty sets it a shade apart from the window background.',
+  },
+  // #750 — the tints the stylesheets used to mix, each a translucent theme colour of its own (TINT_RULES).
+  'colours.notificationErrorTint': {
+    label: 'Notification Error Background',
+    description: 'The background of an error in the Notifications panel.',
+  },
+  'colours.notificationWarningTint': {
+    label: 'Notification Warning Background',
+    description: 'The background of a warning in the Notifications panel.',
+  },
+  'colours.notificationAttentionTint': {
+    label: 'Notification Attention Background',
+    description: 'The background of a panel asking for attention in the Notifications panel.',
+  },
+  'colours.notificationInfoTint': {
+    label: 'Notification Information Background',
+    description: 'The background of an information entry in the Notifications panel.',
+  },
+  'colours.notificationSuccessTint': {
+    label: 'Notification Success Background',
+    description: 'The background of a success entry in the Notifications panel.',
+  },
+  'colours.noticePulseRing': {
+    label: 'Notice Pulse Highlight',
+    description: 'The ring that pulses round a notice when the same problem is reported again.',
+  },
+  'colours.noticeAffectedRule': {
+    label: 'Notice Affected Panels Border',
+    description: 'The dotted line beside the list of panels a notice affects.',
+  },
+  'colours.modalScrimPanel': {
+    label: 'Panel Dialog Backdrop Surface',
+    description: 'The shade over a panel while a dialog that belongs to it is open.',
+  },
+  'colours.modalScrimApp': {
+    label: 'Window Dialog Backdrop Surface',
+    description: 'The shade over the whole window while a dialog is open.',
+  },
+  'colours.modalWarningTint': {
+    label: 'Dialog Warning Background',
+    description: 'The background of a warning inside a dialog.',
+  },
+  'colours.clashNewerTint': {
+    label: 'Newer Version Background',
+    description: 'The side of a save clash that holds the newer version of the file.',
+  },
+  'colours.statusBarAdminTint': {
+    label: 'Administrator Status Background',
+    description: 'The status bar badge that says throng is running as administrator.',
+  },
+  'colours.panelAttentionHeader': {
+    label: 'Attention Panel Header Background',
+    description: 'The header of a panel that is asking for your attention.',
+  },
+  'colours.panelNoticeFilesTint': {
+    label: 'Panel Notice File List Background',
+    description: 'The background of the list of files in a panel notice.',
+  },
+  'colours.panelNoticeFileRule': {
+    label: 'Panel Notice File Border',
+    description: 'The line between files in a panel notice.',
+  },
+  'colours.tabDropTarget': {
+    label: 'Tab Drop Target Highlight',
+    description: 'The new-tab button while you drag a tab or panel over it.',
+  },
+  'colours.dropZoneHover': {
+    label: 'Drop Zone Hover Highlight',
+    description: 'A docking zone while you drag a tab or panel over it.',
+  },
+  'colours.dropZonePreview': {
+    label: 'Drop Zone Preview Highlight',
+    description: 'The outline of where a dragged tab or panel will land.',
+  },
+  'colours.gridSelection': {
+    label: 'CSV Preview Selection',
+    description: 'Selected cells in a CSV preview.',
+  },
+  'colours.pdfTextSelection': {
+    label: 'PDF Text Selection',
+    description: 'Selected text in a PDF preview.',
+  },
+  'colours.editorActiveLineTint': {
+    label: 'Editor Current Line Highlight',
+    description: 'The band behind the line the cursor is on in an editor.',
+  },
+  'colours.editorFocusToggleOn': {
+    label: 'Focus Mode Active Toggle Background',
+    description: 'A switched-on toggle on an editor\'s status bar in Focus Mode.',
+  },
+  'colours.syncMark': {
+    label: 'Scroll Sync Marker',
+    description: 'The line an editor and its preview are lined up on while they scroll together.',
+  },
+  'colours.calloutNeutralTint': {
+    label: 'Neutral Callout Background',
+    description: 'The background of note and quote callouts in a document preview.',
+  },
+  'colours.calloutInfoTint': {
+    label: 'Information Callout Background',
+    description: 'The background of abstract, info and todo callouts in a document preview.',
+  },
+  'colours.calloutAccentTint': {
+    label: 'Highlight Callout Background',
+    description: 'The background of tip and example callouts in a document preview.',
+  },
+  'colours.calloutSuccessTint': {
+    label: 'Success Callout Background',
+    description: 'The background of success callouts in a document preview.',
+  },
+  'colours.calloutQuestionTint': {
+    label: 'Question Callout Background',
+    description: 'The background of question callouts in a document preview.',
+  },
+  'colours.calloutWarningTint': {
+    label: 'Warning Callout Background',
+    description: 'The background of warning callouts in a document preview.',
+  },
+  'colours.calloutDangerTint': {
+    label: 'Danger Callout Background',
+    description: 'The background of failure, danger and bug callouts in a document preview.',
+  },
+  'colours.explorerActiveFile': {
+    label: 'Active File Row Highlight',
+    description: 'The File Explorer row of the file you are editing.',
+  },
+  'colours.explorerDropTarget': {
+    label: 'Explorer Drop Target Highlight',
+    description: 'A File Explorer folder while you drag files over it.',
+  },
+  'colours.categoryHeaderMinimised': {
+    label: 'Minimised Category Header Background',
+    description: 'The header of a collapsed category in the Projects pane.',
+  },
+  'colours.jsonErrorTint': {
+    label: 'JSON Error Background',
+    description: 'The message under an invalid document on the JSON tab.',
+  },
+  'colours.jsonErrorFlashTint': {
+    label: 'JSON Error Flash Background',
+    description: 'The JSON tab error message at the peak of its flash.',
+  },
+  'colours.jsonErrorHeldTint': {
+    label: 'JSON Error Reduced Motion Background',
+    description: 'The JSON tab error message when you have asked for less motion.',
+  },
+  'colours.jsonErrorFlashBorder': {
+    label: 'JSON Error Flash Border',
+    description: 'The JSON tab error message border at the peak of its flash.',
+  },
+  'colours.jsonWarningTint': {
+    label: 'JSON Warning Background',
+    description: 'A warning on the JSON tab.',
+  },
+  'colours.jsonExternalTint': {
+    label: 'JSON Outside Change Background',
+    description: 'The note on the JSON tab that a file changed outside throng.',
   },
   'colours.iconButtonSurface': {
     label: 'Icon Button Background',

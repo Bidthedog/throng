@@ -181,7 +181,7 @@
 
 /* The selection shows over the canvas's own text, in the theme's selection colour, translucent. */
 .preview-pdf__text ::selection {
-  background: color-mix(in srgb, var(--throng-colour-editorSelection) 55%, transparent);
+  background: var(--throng-colour-pdfTextSelection);
   color: transparent;
 }
 

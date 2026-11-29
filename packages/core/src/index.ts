@@ -1740,6 +1740,19 @@ export {
   deriveCalloutColours,
   measureCalloutContrast,
 } from './config/callout-colours.js';
+
+// #750 — every tint the app draws, as a translucent theme colour derived from its source.
+export {
+  LINK_UNDERLINE_ALPHA_VERSION,
+  TINT_RULES,
+  TINT_TOKENS,
+  deriveTintColours,
+  isTintToken,
+  planLinkUnderlineAlphaUpgrade,
+  tintFrom,
+  type TintPlacement,
+  type TintRule,
+} from './config/tint-colours.js';
 export type { CalloutContrastResult } from './config/callout-colours.js';
 // 080 FR-004a, FR-009 — the user guide's map and help URLs.
 export * from './help/index.js';

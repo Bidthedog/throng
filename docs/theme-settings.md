@@ -101,7 +101,9 @@ The default highlight for focused controls, links and selected items. Note: whil
 
 `colours.linkUnderline`
 
-The dashed underline marking a link in an editor or terminal. Unset, it follows the accent colour.
+The dashed underline marking a link in an editor or terminal before you point at it.
+
+A translucent colour: each theme ships its link colour at 45% opacity. Drag the opacity strip in its picker to make the underline stronger or fainter. Unset, it follows the accent colour. Pointing at the link draws the Link Hover Underline instead.
 
 ### Link Hover Underline
 
@@ -517,6 +519,126 @@ The outline around a destructive button while the pointer hovers over it.
 
 The label colour of a destructive button while the pointer hovers over it.
 
+### Notification Error Background
+
+**Cog › Themes › General**
+
+`colours.notificationErrorTint`
+
+The background of an error in the Notifications panel.
+
+A translucent colour: it ships as the Danger Accent at 16% opacity, layered over the Active Surface. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
+
+### Notification Warning Background
+
+**Cog › Themes › General**
+
+`colours.notificationWarningTint`
+
+The background of a warning in the Notifications panel.
+
+A translucent colour: it ships as the Warning Accent at 16% opacity, layered over the Active Surface. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Warning Accent does not change it.
+
+### Notification Attention Background
+
+**Cog › Themes › General**
+
+`colours.notificationAttentionTint`
+
+The background of a panel asking for attention in the Notifications panel.
+
+A translucent colour: it ships as the Attention Marker at 16% opacity, layered over the Active Surface. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Attention Marker does not change it.
+
+### Notification Information Background
+
+**Cog › Themes › General**
+
+`colours.notificationInfoTint`
+
+The background of an information entry in the Notifications panel.
+
+A translucent colour: it ships as the Primary Accent at 16% opacity, layered over the Active Surface. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### Notification Success Background
+
+**Cog › Themes › General**
+
+`colours.notificationSuccessTint`
+
+The background of a success entry in the Notifications panel.
+
+A translucent colour: it ships as the Success Accent at 16% opacity, layered over the Active Surface. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Success Accent does not change it.
+
+### Notice Pulse Highlight
+
+**Cog › Themes › General**
+
+`colours.noticePulseRing`
+
+The ring that pulses round a notice when the same problem is reported again.
+
+A translucent colour: it ships as the Primary Accent at 45% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### Notice Affected Panels Border
+
+**Cog › Themes › General**
+
+`colours.noticeAffectedRule`
+
+The dotted line beside the list of panels a notice affects.
+
+A translucent colour: it ships as the Muted Text at 35% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Muted Text does not change it.
+
+### Panel Dialog Backdrop Surface
+
+**Cog › Themes › General**
+
+`colours.modalScrimPanel`
+
+The shade over a panel while a dialog that belongs to it is open.
+
+A translucent colour: it ships as the Application Background at 45% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Application Background does not change it.
+
+### Window Dialog Backdrop Surface
+
+**Cog › Themes › General**
+
+`colours.modalScrimApp`
+
+The shade over the whole window while a dialog is open.
+
+A translucent colour: it ships as the Application Background at 60% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Application Background does not change it.
+
+### Dialog Warning Background
+
+**Cog › Themes › General**
+
+`colours.modalWarningTint`
+
+The background of a warning inside a dialog.
+
+A translucent colour: it ships as the Danger Accent at 14% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
+
+### Newer Version Background
+
+**Cog › Themes › General**
+
+`colours.clashNewerTint`
+
+The side of a save clash that holds the newer version of the file.
+
+A translucent colour: it ships as the Primary Accent at 14% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### Administrator Status Background
+
+**Cog › Themes › General**
+
+`colours.statusBarAdminTint`
+
+The status bar badge that says throng is running as administrator.
+
+A translucent colour: it ships as the Danger Accent at 14% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
+
 ## Editor
 
 ### Editor Background
@@ -709,6 +831,36 @@ The marks that hold code together: brackets, braces, commas and semicolons.
 
 Text the language cannot make sense of, marked so a typo is visible at a glance.
 
+### Editor Current Line Highlight
+
+**Cog › Themes › Editor**
+
+`colours.editorActiveLineTint`
+
+The band behind the line the cursor is on in an editor.
+
+A translucent colour: it ships as the Editor Text at 6% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Editor Text does not change it.
+
+### Focus Mode Active Toggle Background
+
+**Cog › Themes › Editor**
+
+`colours.editorFocusToggleOn`
+
+A switched-on toggle on an editor's status bar in Focus Mode.
+
+A translucent colour: it ships as the Highlighted Option Text at 22% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Highlighted Option Text does not change it.
+
+### Scroll Sync Marker
+
+**Cog › Themes › Editor**
+
+`colours.syncMark`
+
+The line an editor and its preview are lined up on while they scroll together.
+
+A translucent colour: it ships as the Primary Accent at 22% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
 ## Markdown preview
 
 ### Neutral Callout Accent
@@ -772,6 +924,76 @@ The border, icon and title of warning callouts in a document preview (also writt
 `colours.calloutDanger`
 
 The border, icon, title and tint of failure, danger and bug callouts in a document preview.
+
+### Neutral Callout Background
+
+**Cog › Themes › Markdown preview**
+
+`colours.calloutNeutralTint`
+
+The background of note and quote callouts in a document preview.
+
+A translucent colour: it ships as the Neutral Callout Accent at 12% opacity, layered over the Editor Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Neutral Callout Accent does not change it.
+
+### Information Callout Background
+
+**Cog › Themes › Markdown preview**
+
+`colours.calloutInfoTint`
+
+The background of abstract, info and todo callouts in a document preview.
+
+A translucent colour: it ships as the Information Callout Accent at 12% opacity, layered over the Editor Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Information Callout Accent does not change it.
+
+### Highlight Callout Background
+
+**Cog › Themes › Markdown preview**
+
+`colours.calloutAccentTint`
+
+The background of tip and example callouts in a document preview.
+
+A translucent colour: it ships as the Highlight Callout Accent at 12% opacity, layered over the Editor Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Highlight Callout Accent does not change it.
+
+### Success Callout Background
+
+**Cog › Themes › Markdown preview**
+
+`colours.calloutSuccessTint`
+
+The background of success callouts in a document preview.
+
+A translucent colour: it ships as the Success Callout Accent at 12% opacity, layered over the Editor Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Success Callout Accent does not change it.
+
+### Question Callout Background
+
+**Cog › Themes › Markdown preview**
+
+`colours.calloutQuestionTint`
+
+The background of question callouts in a document preview.
+
+A translucent colour: it ships as the Question Callout Accent at 12% opacity, layered over the Editor Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Question Callout Accent does not change it.
+
+### Warning Callout Background
+
+**Cog › Themes › Markdown preview**
+
+`colours.calloutWarningTint`
+
+The background of warning callouts in a document preview.
+
+A translucent colour: it ships as the Warning Callout Accent at 12% opacity, layered over the Editor Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Warning Callout Accent does not change it.
+
+### Danger Callout Background
+
+**Cog › Themes › Markdown preview**
+
+`colours.calloutDangerTint`
+
+The background of failure, danger and bug callouts in a document preview.
+
+A translucent colour: it ships as the Danger Callout Accent at 12% opacity, layered over the Editor Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Callout Accent does not change it.
 
 ## Main panel / workspace
 
@@ -1099,6 +1321,86 @@ How strongly a preview draws the hatch behind a picture’s transparent parts; 0
 
 From 0 to 1, in steps of 0.05. At 1 the hatching draws in its full colour. Lower values fade it into the Picture Background. You can also change it from the preview: choose **Picture Background** in its view controls.
 
+### Attention Panel Header Background
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.panelAttentionHeader`
+
+The header of a panel that is asking for your attention.
+
+A translucent colour: it ships as the Attention Marker at 30% opacity, layered over the Side Panel Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Attention Marker does not change it.
+
+### Panel Notice File List Background
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.panelNoticeFilesTint`
+
+The background of the list of files in a panel notice.
+
+A translucent colour: it ships as the Interface Border at 22% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Interface Border does not change it.
+
+### Panel Notice File Border
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.panelNoticeFileRule`
+
+The line between files in a panel notice.
+
+A translucent colour: it ships as the Interface Border at 55% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Interface Border does not change it.
+
+### Tab Drop Target Highlight
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.tabDropTarget`
+
+The new-tab button while you drag a tab or panel over it.
+
+A translucent colour: it ships as the Primary Accent at 22% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### Drop Zone Hover Highlight
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.dropZoneHover`
+
+A docking zone while you drag a tab or panel over it.
+
+A translucent colour: it ships as the Primary Accent at 35% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### Drop Zone Preview Highlight
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.dropZonePreview`
+
+The outline of where a dragged tab or panel will land.
+
+A translucent colour: it ships as the Primary Accent at 12% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### CSV Preview Selection
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.gridSelection`
+
+Selected cells in a CSV preview.
+
+A translucent colour: it ships as the Primary Accent at 22% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### PDF Text Selection
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.pdfTextSelection`
+
+Selected text in a PDF preview.
+
+A translucent colour: it ships as the Editor Selection at 55% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Editor Selection does not change it.
+
 ## Terminal
 
 ### Terminal Background
@@ -1245,6 +1547,88 @@ How strongly the File Explorer draws what git ignores; 1 draws it like any other
 
 Lower values fade an ignored file or folder further.
 
+### Active File Row Highlight
+
+**Cog › Themes › File Explorer**
+
+`colours.explorerActiveFile`
+
+The File Explorer row of the file you are editing.
+
+A translucent colour: it ships as the Primary Accent at 10% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+### Explorer Drop Target Highlight
+
+**Cog › Themes › File Explorer**
+
+`colours.explorerDropTarget`
+
+A File Explorer folder while you drag files over it.
+
+A translucent colour: it ships as the Primary Accent at 22% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
+## Preferences
+
+### JSON Error Background
+
+**Cog › Themes › Preferences**
+
+`colours.jsonErrorTint`
+
+The message under an invalid document on the JSON tab.
+
+A translucent colour: it ships as the Danger Accent at 12% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
+
+### JSON Error Flash Background
+
+**Cog › Themes › Preferences**
+
+`colours.jsonErrorFlashTint`
+
+The JSON tab error message at the peak of its flash.
+
+A translucent colour: it ships as the Danger Accent at 34% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
+
+### JSON Error Reduced Motion Background
+
+**Cog › Themes › Preferences**
+
+`colours.jsonErrorHeldTint`
+
+The JSON tab error message when you have asked for less motion.
+
+A translucent colour: it ships as the Danger Accent at 28% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
+
+### JSON Error Flash Border
+
+**Cog › Themes › Preferences**
+
+`colours.jsonErrorFlashBorder`
+
+The JSON tab error message border at the peak of its flash.
+
+An opaque colour: it ships as the Danger Accent mixed 20% toward white.
+
+### JSON Warning Background
+
+**Cog › Themes › Preferences**
+
+`colours.jsonWarningTint`
+
+A warning on the JSON tab.
+
+A translucent colour: it ships as the Warning Accent at 12% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Warning Accent does not change it.
+
+### JSON Outside Change Background
+
+**Cog › Themes › Preferences**
+
+`colours.jsonExternalTint`
+
+The note on the JSON tab that a file changed outside throng.
+
+A translucent colour: it ships as the Primary Accent at 14% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
+
 ## Projects / sidebar
 
 ### Side Panel Background
@@ -1388,6 +1772,16 @@ Rule a line beneath a project’s folder path.
 `typography.projectPath.strikethrough`
 
 Rule a line straight through a project’s folder path.
+
+### Minimised Category Header Background
+
+**Cog › Themes › Projects / sidebar**
+
+`colours.categoryHeaderMinimised`
+
+The header of a collapsed category in the Projects pane.
+
+A translucent colour: it ships as the Category Header Background at 45% opacity, layered over the Side Panel Background. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Category Header Background does not change it.
 
 ## Search
 

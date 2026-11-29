@@ -70,8 +70,8 @@ const SYNC_WASH_SELECTORS = new Set(['.preview-markdown .preview-sync-mark', '.p
 const isSyncWash = (d: Decl): boolean => SYNC_WASH_SELECTORS.has(d.selector);
 const SYNC_WASH_DECLS = ALL_DECLS.filter(isSyncWash);
 const DECLS = ALL_DECLS.filter((d) => !isCallout(d) && !isSyncWash(d));
-/** The one colour function a callout may use: its role token, 12%, over the editor background. */
-const CALLOUT_TINT = /^color-mix\(in srgb, var\(--throng-colour-(callout[A-Z][a-z]+)\) 12%, var\(--throng-colour-editorBg\)\)$/;
+/** A callout's background (#750): its role's tint, layered over the editor background. */
+const CALLOUT_TINT = /^linear-gradient\(var\(--throng-colour-(callout[A-Z][a-z]+Tint)\), var\(--throng-colour-\1\)\), var\(--throng-colour-editorBg\)$/;
 
 const NAMED_COLOURS =
   'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent currentcolor canvas canvastext linktext visitedtext activetext buttonface buttontext buttonborder field fieldtext highlight highlighttext mark marktext graytext accentcolor accentcolortext'.split(
@@ -122,7 +122,7 @@ describe('callout rules (075 FR-020)', () => {
 
   it('tints each role\'s background with that role\'s own token, and nothing else', () => {
     for (const d of CALLOUT_DECLS.filter((x) => x.property === 'background' || x.property === 'background-color')) {
-      expect(CALLOUT_TINT.exec(d.value)?.[1], d.selector).toBe(tokenOf(roleOf(d.selector)));
+      expect(CALLOUT_TINT.exec(d.value)?.[1], d.selector).toBe(`${tokenOf(roleOf(d.selector))}Tint`);
     }
   });
 
@@ -133,7 +133,8 @@ describe('callout rules (075 FR-020)', () => {
           expect(d.property, d.selector).toMatch(/^outline(-color)?$/);
           expect(d.selector).toMatch(/focus/);
         } else if (token !== 'editorBg' && token !== 'editorFg') {
-          expect(token, `${d.selector} ${d.property}`).toBe(tokenOf(roleOf(d.selector)));
+          // The role's colour, or (as the background) the role's tint.
+          expect([tokenOf(roleOf(d.selector)), `${tokenOf(roleOf(d.selector))}Tint`], `${d.selector} ${d.property}`).toContain(token);
         }
       }
     }

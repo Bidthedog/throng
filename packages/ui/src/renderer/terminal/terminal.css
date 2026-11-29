@@ -188,15 +188,14 @@
    Linkifier, under it, is what hovers and activates the link.
 
    Round five (maintainer): "the underline … more subtle. Maybe slightly transparent until hovered
-   over" — the RESTING underline is `linkUnderline` at reduced opacity via `color-mix()` (no new theme
-   token: the same treatment `notification.css`/`editor.css`/`explorer.css` already use for a
-   translucent border), and hover restores full, solid opacity in `linkUnderlineHover`. The hovered
+   over" — the RESTING underline is `linkUnderline`, a translucent colour since #750 (each theme
+   ships its link colour at 45%), and hover restores full, solid opacity in `linkUnderlineHover`. The hovered
    link's own native `title` (link-marks.ts, "THE HOVER TITLE") replaced the bespoke `.terminal-link-tip`
    tooltip this rule used to sit beside; that tooltip and its CSS are gone. */
 .terminal-panel .terminal-link-mark {
   pointer-events: none;
   box-sizing: border-box;
-  border-bottom: 1px dashed color-mix(in srgb, var(--throng-colour-linkUnderline) 45%, transparent);
+  border-bottom: 1px dashed var(--throng-colour-linkUnderline);
 }
 .terminal-panel .terminal-link-mark.terminal-link-mark--hover {
   border-bottom-style: solid;

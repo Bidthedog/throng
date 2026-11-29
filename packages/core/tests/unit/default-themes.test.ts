@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_THEMES, ALL_DEFAULT_THEMES } from '../../src/config/default-themes/index.js';
 import { THRONG_THEME } from '../../src/config/theme.js';
+import { TINT_TOKENS, isTintToken } from '../../src/config/tint-colours.js';
 import PRE_REFACTOR from './fixtures/pre-refactor-theme-colours.json';
 
 const REMOVED_TOKENS = ['menuSurface', 'dialogSurface', 'buttonBg', 'buttonText', 'buttonHoverBg', 'buttonHoverText'];
@@ -39,7 +40,8 @@ const BUTTON_TOKENS = ['confirm', 'cancel', 'destroy'].flatMap((t) =>
 // 86 since 069 FR-061: the seven file icon category colours.
 // 87 since 069 FR-064: `fileIconOther`, the unknown file's neutral grey.
 // 94 since 075 FR-022: the seven callout colour roles.
-const EXPECTED_COLOUR_TOKEN_COUNT = 94;
+// 133 since #750: thirty-nine new tints the stylesheets used to mix (TINT_RULES; the fortieth is `linkUnderline`).
+const EXPECTED_COLOUR_TOKEN_COUNT = 133;
 /** Tokens removed AFTER the fixture was captured — stripped from the fixture before non-drift compare. */
 const REMOVED_SINCE_FIXTURE = ['activePaneHighlight'];
 /**
@@ -51,6 +53,8 @@ const REMOVED_SINCE_FIXTURE = ['activePaneHighlight'];
  * of the palette.
  */
 const ADDED_SINCE_FIXTURE = [
+  // #750 — the tints, derived per theme (tint-colours.test.ts guards their values).
+  ...TINT_TOKENS,
   // 069 FR-061 — the file icon categories, derived per theme (file-icon-colours.test.ts guards their values).
   'fileIconCode',
   'fileIconMarkup',
@@ -256,7 +260,10 @@ describe('editor gutter tokens (009, US3/FR-010/012)', () => {
 
 describe('Bash is multi-hue and distinct from Matrix (009, US1/FR-001)', () => {
   it('Bash spans green, teal, cyan, yellow and magenta', () => {
-    const hues = Object.values(ALL_DEFAULT_THEMES.Bash.colours)
+    // The tints (#750) are translucent copies of colours this already reads.
+    const hues = Object.entries(ALL_DEFAULT_THEMES.Bash.colours)
+      .filter(([token]) => !isTintToken(token))
+      .map(([, colour]) => colour)
       .map(hueOf)
       .filter((h) => !Number.isNaN(h));
     const inRange = (lo: number, hi: number): boolean => hues.some((h) => h >= lo && h < hi);

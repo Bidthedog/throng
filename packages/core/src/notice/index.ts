@@ -40,7 +40,7 @@ export {
   type NotificationSettings,
 } from './display-mode.js';
 export * from './notification-entries.js';
-export { ENTRY_BASE_SURFACE_TOKEN, ENTRY_TINT_PERCENT, ENTRY_TYPE_COLOUR_TOKEN, ENTRY_TYPE_ICON_TOKEN, ENTRY_TYPE_LABEL } from './entry-look.js';
+export { ENTRY_BASE_SURFACE_TOKEN, ENTRY_TINT_TOKEN, ENTRY_TYPE_ICON_TOKEN, ENTRY_TYPE_LABEL } from './entry-look.js';
 export {
   PLACE_SEPARATOR,
   formatPlace,

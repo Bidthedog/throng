@@ -1108,7 +1108,7 @@
   margin-top: 8px;
   padding: 6px 10px;
   color: var(--danger, #e14b4b);
-  background: color-mix(in srgb, var(--danger, #e14b4b) 12%, transparent);
+  background: var(--throng-colour-jsonErrorTint);
   border-radius: 5px;
   font-size: 12px;
 }
@@ -1184,12 +1184,12 @@
 @keyframes json-invalid-flash {
   0%,
   100% {
-    background: color-mix(in srgb, var(--danger, #e14b4b) 12%, transparent);
+    background: var(--throng-colour-jsonErrorTint);
     border-color: var(--danger, #e14b4b);
   }
   50% {
-    background: color-mix(in srgb, var(--danger, #e14b4b) 34%, transparent);
-    border-color: color-mix(in srgb, var(--danger, #e14b4b) 100%, white 25%);
+    background: var(--throng-colour-jsonErrorFlashTint);
+    border-color: var(--throng-colour-jsonErrorFlashBorder);
   }
 }
 
@@ -1197,7 +1197,7 @@
 @media (prefers-reduced-motion: reduce) {
   .json-tab__error--flash {
     animation: none;
-    background: color-mix(in srgb, var(--danger, #e14b4b) 28%, transparent);
+    background: var(--throng-colour-jsonErrorHeldTint);
   }
 }
 
@@ -1217,7 +1217,7 @@
   margin-top: 8px;
   padding: 6px 10px;
   color: var(--text);
-  background: color-mix(in srgb, var(--throng-colour-warning) 12%, transparent);
+  background: var(--throng-colour-jsonWarningTint);
   border: 1px solid var(--throng-colour-warning);
   border-radius: 5px;
   font-size: 12px;
@@ -1242,7 +1242,7 @@
   margin-top: 8px;
   padding: 6px 10px;
   color: var(--text);
-  background: color-mix(in srgb, var(--throng-colour-accent, #6aa3ff) 14%, transparent);
+  background: var(--throng-colour-jsonExternalTint);
   border: 1px solid var(--throng-colour-accent, #6aa3ff);
   border-radius: 5px;
   font-size: 12px;
