@@ -151,6 +151,9 @@ async function createProject(win: Page, name: string, root: string, colour?: str
     // The shared colour field: open its picker and type the colour into its hex box.
     await win.getByTestId('project-colour-input').click();
     await win.getByTestId('project-colour-input-hex').fill(colour);
+    // Close the picker, as a user does, before reaching for Save beneath it.
+    await win.keyboard.press('Escape');
+    await expect(win.getByTestId('project-colour-input-picker')).toHaveCount(0);
   }
   await win.getByTestId('project-save').click();
   await expect(win.locator('.project-item', { hasText: name })).toBeVisible();

@@ -190,10 +190,13 @@ export function ColourPicker({
     };
   }, [onClose, anchor]);
 
-  // Open with focus in the saturation area, so the keyboard user can start immediately.
+  // Open with focus in the saturation area, so the keyboard user can start immediately. Once PLACED: the picker is
+  // `visibility: hidden` until it has measured where it goes, and a browser will not focus a hidden element (jsdom
+  // will, which is why only a real window caught this).
+  const placed = offset !== null;
   useLayoutEffect(() => {
-    svRef.current?.focus();
-  }, []);
+    if (placed) svRef.current?.focus();
+  }, [placed]);
 
   /** Arrow keys drive the saturation/value area — this is what makes it keyboard-operable. */
   const onSvKey = (e: React.KeyboardEvent): void => {

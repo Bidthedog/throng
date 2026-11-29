@@ -143,6 +143,24 @@ describe('the keyboard reaches it (FR-024)', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByTestId(`${ID}-picker`)).toBeVisible();
   });
+
+  // A browser will not focus a `visibility: hidden` element, and the picker is hidden until it has been placed: focus
+  // taken before then is silently lost (colour-picker.e2e.ts caught it; jsdom focuses hidden elements regardless).
+  it('takes focus only once it is placed and visible', () => {
+    const seen: string[] = [];
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('data-testid') === `${ID}-sv`) {
+        seen.push(this.closest<HTMLElement>('.colour-picker')?.style.visibility ?? '');
+      }
+    });
+    try {
+      mount();
+      fireEvent.click(screen.getByTestId(ID));
+      expect(seen).toEqual(['visible']);
+    } finally {
+      focus.mockRestore();
+    }
+  });
 });
 
 // The shared control (maintainer, 2026-11-29): one button, with everything else in the picker.
