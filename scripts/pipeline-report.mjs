@@ -12,7 +12,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isMain } from './is-main.mjs';
 
 export const ISSUE_TITLE = 'Nightly pipeline failed on master';
@@ -85,9 +86,18 @@ export function decide({ full, ref, jobs, tests, openIssue }) {
   return openIssue === undefined ? 'none' : 'close';
 }
 
-export function renderReport({ runUrl, sha, date, jobs, tests }) {
+/**
+ * #748 — every bug names the throng version it was found in, at the top, as the bug form asks: here the version the
+ * checked-out `package.json` carries at the run's commit.
+ */
+export function renderReport({ runUrl, sha, date, jobs, tests, version }) {
   const failed = failedJobs(jobs);
-  const lines = [`**Nightly pipeline failed** — ${runUrl} on \`${sha.slice(0, 8)}\` (${date})`, ''];
+  const lines = [
+    `**throng version:** ${version ?? 'TBD'} (master at \`${sha.slice(0, 8)}\`)`,
+    '',
+    `**Nightly pipeline failed** — ${runUrl} on \`${sha.slice(0, 8)}\` (${date})`,
+    '',
+  ];
   lines.push(`### Failed jobs (${failed.length})`);
   for (const j of failed) lines.push(`- [${j.name}](${j.html_url}) — ${j.conclusion}`);
   lines.push('', `### Failed or flaky tests (${tests.length})`);
@@ -151,6 +161,16 @@ export function ghApi(repo) {
   };
 }
 
+/** The version in the repository's root `package.json`, or `undefined` when it cannot be read. */
+export function readVersion(root = join(dirname(fileURLToPath(import.meta.url)), '..')) {
+  try {
+    const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+    return typeof version === 'string' && version.length > 0 ? version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function readResults(dir) {
   if (!existsSync(dir)) return [];
   const walk = (d) =>
@@ -191,7 +211,7 @@ async function main() {
     process.exit(64);
   }
   const server = process.env.GITHUB_SERVER_URL ?? 'https://github.com';
-  const args = { ...a, runUrl: `${server}/${repo}/actions/runs/${a.runId}` };
+  const args = { ...a, runUrl: `${server}/${repo}/actions/runs/${a.runId}`, version: readVersion() };
   const results = a.resultsDir ? readResults(a.resultsDir) : [];
   try {
     const action = await runReport({ api: ghApi(repo), args, results });

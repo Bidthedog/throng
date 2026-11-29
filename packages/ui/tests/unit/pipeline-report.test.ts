@@ -11,6 +11,7 @@ import {
   collectTests,
   decide,
   readResults,
+  readVersion,
   renderReport,
   runReport,
 } from '../../../../scripts/pipeline-report.mjs';
@@ -134,18 +135,28 @@ describe('decide', () => {
   });
 });
 
+describe('readVersion', () => {
+  it('reads the root package.json version, and gives undefined where there is none', () => {
+    expect(readVersion()).toMatch(/^\d+\.\d+\.\d+/);
+    expect(readVersion('/nonexistent/748-root')).toBeUndefined();
+  });
+});
+
 describe('renderReport', () => {
   it('lists every failed job, with or without test results, and every failed or flaky test', () => {
     const body = renderReport({
       runUrl: RUN,
       sha: '0123456789abcdef',
       date: '2026-11-18',
+      version: '1.0.0-beta3',
       jobs: [job('build-macos', 'failure', 1), job('e2e (linux 1/2)', 'failure', 2), job('unit (linux)', 'success', 3)],
       tests: [
         { file: 'boot.e2e.ts', title: 'red', platform: 'linux', layer: 'e2e', kind: 'failed' },
         { file: 'boot.e2e.ts', title: 'wobbly', platform: 'linux', layer: 'e2e', kind: 'flaky' },
       ],
     });
+    // #748 — the version the bug was found in comes first, as the bug form puts it.
+    expect(body.split('\n')[0]).toBe('**throng version:** 1.0.0-beta3 (master at `01234567`)');
     expect(body).toContain(`**Nightly pipeline failed** — ${RUN} on \`01234567\` (2026-11-18)`);
     expect(body).toContain('### Failed jobs (2)');
     expect(body).toContain(`- [build-macos](${RUN}/job/1) — failure`);
@@ -180,21 +191,21 @@ describe('runReport', () => {
       },
     };
   }
-  const args = { runId: '42', runUrl: RUN, sha: 'abcdef0123', ref: 'refs/heads/master', full: true, date: '2026-11-18' };
+  const args = { runId: '42', runUrl: RUN, sha: 'abcdef0123', ref: 'refs/heads/master', full: true, date: '2026-11-18', version: '1.0.0-beta3' };
 
   it('opens the single issue with labels when none is open', async () => {
     const { api, calls } = fakeApi(undefined);
     await runReport({ api, args, results: [] });
     expect(calls).toEqual([
       `find ${ISSUE_TITLE}`,
-      `create ${ISSUE_TITLE} [bug,area:infra] **Nightly pipeline failed** — ${RUN} on \`abcdef01\` (2026-11-18)`,
+      `create ${ISSUE_TITLE} [bug,area:infra] **throng version:** 1.0.0-beta3 (master at \`abcdef01\`)`,
     ]);
   });
 
   it('comments on the open issue instead of opening a second', async () => {
     const { api, calls } = fakeApi(7);
     await runReport({ api, args, results: [] });
-    expect(calls[1]).toMatch(/^comment #7 \*\*Nightly pipeline failed\*\*/);
+    expect(calls[1]).toMatch(/^comment #7 \*\*throng version:\*\* 1\.0\.0-beta3/);
     expect(calls).toHaveLength(2);
   });
 
