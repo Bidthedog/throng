@@ -9,6 +9,7 @@ import {
   reloadWindow,
   daemonRpc,
   cleanupTemp,
+  stopTracingBeforeExit,
   type OpenApp,
 } from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
@@ -187,7 +188,10 @@ test('closing the main window closes all sub-workspace windows', { tag: ['@exten
     const child = await openSubWorkspaceWindow(app, win, 'sw1');
     await child.waitForLoadState('domcontentloaded');
 
-    // Close the main window → the sub-workspace window closes with it.
+    // Close the main window → the sub-workspace window closes with it. On Linux and Windows that quits the app,
+    // so tracing stops first: a trace left running fails the test with an ENOENT on its own trace file once the
+    // process exits (1.0.0-beta3's release run 46209956435, Linux).
+    await stopTracingBeforeExit(app);
     const childClosed = child.waitForEvent('close');
     await win.close();
     await childClosed;
