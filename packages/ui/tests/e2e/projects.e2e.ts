@@ -152,7 +152,24 @@ async function createProject(win: Page, name: string, root: string, colour?: str
     await win.getByTestId('project-colour-input').click();
     await win.getByTestId('project-colour-input-hex').fill(colour);
     // Close the picker, as a user does, before reaching for Save beneath it.
+    // PROBE (temporary): where the Escape goes on macOS.
+    await win.evaluate(() => {
+      const log: string[] = [];
+      (window as unknown as { __escLog: string[] }).__escLog = log;
+      const at = (phase: string) => (e: Event): void => {
+        const k = e as KeyboardEvent;
+        if (k.key !== 'Escape') return;
+        const t = k.target as HTMLElement | null;
+        log.push(`${phase} target=${t?.tagName}/${t?.getAttribute('data-testid') ?? ''} active=${(document.activeElement as HTMLElement | null)?.getAttribute('data-testid') ?? document.activeElement?.tagName} prevented=${k.defaultPrevented} bubbles=${k.bubbles}`);
+      };
+      window.addEventListener('keydown', at('win-capture'), true);
+      document.addEventListener('keydown', at('doc-bubble'));
+      window.addEventListener('keydown', at('win-bubble'));
+      log.push(`armed active=${(document.activeElement as HTMLElement | null)?.getAttribute('data-testid') ?? document.activeElement?.tagName} hasFocus=${document.hasFocus()}`);
+    });
     await win.keyboard.press('Escape');
+    await win.waitForTimeout(500);
+    console.log('[esc-probe]', JSON.stringify(await win.evaluate(() => (window as unknown as { __escLog: string[] }).__escLog)));
     await expect(win.getByTestId('project-colour-input-picker')).toHaveCount(0);
   }
   await win.getByTestId('project-save').click();
