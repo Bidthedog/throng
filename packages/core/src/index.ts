@@ -1213,8 +1213,8 @@ export type { ISubWorkspaceStore, SubWorkspaceMeta } from './ports/subworkspace-
 
 // 018 / US4 — the themed colour picker's pure core. There was NO colour validation before this:
 // the control committed raw text on every keystroke, so `zzz` went into the theme file on disk.
-export type { Hsv } from './config/colour.js';
-export { parseHex, isValidHex, toHex, rgbToHsv, hsvToRgb } from './config/colour.js';
+export type { Hsv, Rgba } from './config/colour.js';
+export { parseHex, parseHexAlpha, isValidHex, toHex, toHexAlpha, rgbToHsv, hsvToRgb, rgbToCmyk } from './config/colour.js';
 
 // 018 / US7 — digit grouping. Strictly a VIEW concern: the parser is the exact inverse of the
 // formatter for the active locale, so a grouping character can never reach a settings file.

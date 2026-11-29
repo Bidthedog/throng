@@ -821,7 +821,8 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
                     : undefined
                 }
                 onRevert={() => commitToken(d.key, getAtPath(entryTheme, d.key))}
-                onClear={() => commitToken(d.key, emptyValueFor(d))}
+                // A colour clears inside its own picker (maintainer, 2026-11-29), so its row declines Clear.
+                {...(d.control === 'colour' ? {} : { onClear: () => commitToken(d.key, emptyValueFor(d)) })}
               />
             </div>
     );

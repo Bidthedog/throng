@@ -605,6 +605,15 @@
     },
     "unflag": {
       "throng": "The flag icon crossed out with one stroke: Unflag clears a panel’s mark"
+    },
+    "pictureBackdrop": {
+      "throng": "A square crossed by three diagonal lines: the hatch and background behind a picture"
+    },
+    "colourPicker": {
+      "lucide": "paint-bucket"
+    },
+    "eyedropper": {
+      "lucide": "pipette"
     }
   }
 }

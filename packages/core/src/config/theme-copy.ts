@@ -247,6 +247,11 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
     description:
       'The hatching behind transparent parts of a picture in a preview. Empty mixes the editor colours.',
   },
+  'colours.pictureBackground': {
+    label: 'Picture Background',
+    description:
+      'The colour behind a picture in a preview, under the hatch. Empty lets the canvas show through.',
+  },
   // 075 FR-021 — the seven callout colour roles. Each names the callout types it colours (registry, FR-019).
   'colours.calloutNeutral': {
     label: 'Neutral Callout Accent',
@@ -606,6 +611,11 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
     label: 'Ignored Entry Opacity',
     description:
       'How strongly the File Explorer draws what git ignores; 1 draws it like any other entry.',
+  },
+  'sizes.pictureHatchOpacity': {
+    label: 'Picture Transparency Marker Opacity',
+    description:
+      'How strongly a preview draws the hatch behind a picture’s transparent parts; 0 hides it.',
   },
   'colours.errorSurface': {
     label: 'Error Notice Surface',

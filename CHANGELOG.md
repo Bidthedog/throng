@@ -29,6 +29,17 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+### Added
+
+- An Image or SVG preview's **Picture Background** button, after Zoom Out, sets the hatch colour, the colour behind the
+  picture and the hatch opacity while you watch. All three are theme settings, so every picture preview follows them. ([guide](https://throng-ide.com/guide/images-pdfs-svg-html/#change-the-background-behind-a-picture), [#748](https://github.com/Bidthedog/throng/issues/748))
+
+### Changed
+
+- Every colour in throng is now chosen with one picker: theme colours, a project's accent colour and a sub-workspace's
+  swatch. It shows the colour's hex, RGB and CMYK values, picks a colour from the screen, and clears a colour that may be
+  left unset. A project or sub-workspace colour no longer opens your system's colour dialog. ([guide](https://throng-ide.com/guide/preferences/#pick-a-colour), [#748](https://github.com/Bidthedog/throng/issues/748))
+
 ## 1.0.0-beta3 — 2026-11-28
 
 ### Added

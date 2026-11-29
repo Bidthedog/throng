@@ -225,6 +225,11 @@ export interface FieldDescriptor {
    */
   clearable?: boolean;
   /**
+   * A colour that may be TRANSLUCENT (2026-11-29): its picker offers an opacity strip and writes `#rrggbbaa`. Only
+   * for a colour the app draws over something else, where the alpha is the setting's own.
+   */
+  alpha?: boolean;
+  /**
    * This control is LIVE only while another setting holds a particular value (043, FR-082b).
    *
    * ══ WHY IT IS DECLARED HERE, HAVING DELIBERATELY NOT BEEN FOR TWO FEATURES ══

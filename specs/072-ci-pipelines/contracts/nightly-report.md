@@ -25,7 +25,12 @@ select) is not a failure. The `report` job ignores itself.
 
 ## Report format
 
+Amended by #748 (2026-11-29): every bug states the throng version it was found in, first, as the bug form does. The
+version is the root `package.json`'s at the run's commit; `TBD` when it cannot be read.
+
 ```markdown
+**throng version:** <version> (master at `<sha8>`)
+
 **Nightly pipeline failed** — <run link> on `<sha8>` (<date>)
 
 ### Failed jobs (N)

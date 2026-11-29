@@ -171,12 +171,12 @@ async function makeRedProject(win: Page): Promise<void> {
   await win.getByTestId('project-new').click();
   await win.getByTestId('project-name-input').fill('RedProj');
   await win.getByTestId('project-root-input').fill('C:/code/red');
-  await win.getByTestId('project-colour-input').evaluate((el) => {
-    const input = el as HTMLInputElement;
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-    setter?.call(input, '#ff0000');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  // The shared colour field: open its picker and type the colour into its hex box.
+  await win.getByTestId('project-colour-input').click();
+  await win.getByTestId('project-colour-input-hex').fill('#ff0000');
+  // Close the picker, as a user does, before reaching for Save beneath it.
+  await win.keyboard.press('Escape');
+  await expect(win.getByTestId('project-colour-input-picker')).toHaveCount(0);
   await win.getByTestId('project-save').click();
   await expect(win.locator('.project-item', { hasText: 'RedProj' })).toBeVisible();
   // Creating a project opens it; settle on it being ACTIVE so `--accent` is the red one.

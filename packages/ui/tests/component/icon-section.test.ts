@@ -148,10 +148,12 @@ describe('the default set is a read-only grid (FR-012, FR-027, FR-028, FR-032)',
     }
   });
 
-  it('gives the icon set and icon colour rows Revert, Reset and Clear, greyed out while none applies (FR-049, FR-063)', async () => {
+  // FR-063, amended 2026-11-29: the icon colour clears inside its colour picker, so its row has no Clear.
+  it('gives the icon set Revert, Reset and Clear and the icon colour Revert and Reset, greyed out while none applies (FR-049, FR-063)', async () => {
     await mountSection(THRONG_THEME, [], {}, { entryTheme: THRONG_THEME, shippedTheme: THRONG_THEME });
-    for (const key of ['iconPack', 'colours.iconColour']) {
-      for (const action of ['revert', 'reset', 'clear']) {
+    expect(screen.queryByTestId('theme-clear-colours.iconColour')).toBeNull();
+    for (const [key, actions] of [['iconPack', ['revert', 'reset', 'clear']], ['colours.iconColour', ['revert', 'reset']]] as const) {
+      for (const action of actions) {
         const control = screen.getByTestId(`theme-${action}-${key}`);
         expect(control, `${action} ${key}`).toBeDisabled();
         expect(control.getAttribute('title'), `${action} ${key} says why`).not.toBe('');
@@ -170,7 +172,9 @@ describe('the default set is a read-only grid (FR-012, FR-027, FR-028, FR-032)',
     await user.click(screen.getByTestId('theme-reset-colours.iconColour'));
     expect(onSetIconColour).toHaveBeenLastCalledWith('');
     onSetIconColour.mockClear();
-    await user.click(screen.getByTestId('theme-clear-colours.iconColour'));
+    // Clear is inside the colour's own picker.
+    await user.click(screen.getByTestId('control-colours.iconColour'));
+    await user.click(screen.getByTestId('control-colours.iconColour-clear'));
     expect(onSetIconColour).toHaveBeenLastCalledWith('');
   });
 

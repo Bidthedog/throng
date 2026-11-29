@@ -134,6 +134,13 @@
         "sizes.ignoredEntryOpacity"
       ],
       "removed": []
+    },
+    {
+      "version": 43,
+      "added": [
+        "sizes.pictureHatchOpacity"
+      ],
+      "removed": []
     }
   ]
 }

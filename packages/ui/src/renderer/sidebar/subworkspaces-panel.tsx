@@ -18,6 +18,7 @@ import { IconButton } from '../common/icon-button.js';
 import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
+import { ColourField } from '../common/colour-picker.js';
 
 const dragId = (id: string): string => `subws|${id}`;
 const parseDragId = (id: string): string | null => (id.startsWith('subws|') ? id.slice(6) : null);
@@ -287,21 +288,22 @@ export function SubworkspacesPanel({
                   data-loaded={loaded ? 'true' : 'false'}
                 >
                   <SubWorkspaceGrip id={sw.id} />
-                  {/* stopPropagation so opening the OS colour dialog never reaches the
-                      row (which would otherwise steal the mouse-down). */}
-                  <label
+                  {/* The shared colour control (2026-11-29). stopPropagation so a click or a press in the field or its
+                      picker never reaches the row, which would otherwise take the mouse-down (open, drag). */}
+                  <span
                     className="subworkspace-item__swatch"
-                    title="Recolour"
                     onClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
                   >
-                    <input
-                      type="color"
-                      data-testid={`subworkspace-colour-${sw.id}`}
+                    <ColourField
                       value={sw.colour}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => void recolour(sw.id, e.target.value)}
+                      testId={`subworkspace-colour-${sw.id}`}
+                      label="Sub-workspace colour"
+                      onCommit={(colour) => void recolour(sw.id, colour)}
                     />
-                  </label>
+                  </span>
                   {renamingId === sw.id ? (
                     <input
                       className="subworkspace-item__rename"

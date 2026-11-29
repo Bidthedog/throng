@@ -61,6 +61,7 @@ import { rasteriseSvg, rasterSourceOf, registerRasterSource } from './rasterise.
 import { createPortal } from 'react-dom';
 import { IconButton } from '../../common/icon-button.js';
 import { ZoomIndicator } from '../../workspace/zoom-indicator.js';
+import { PictureBackdropButton } from './picture-backdrop.js';
 import {
   maximiseSection,
   maximisedPanelOf,
@@ -593,6 +594,8 @@ export function DiagramFrame({
         <IconButton token="zoomIn" title={titles.zoomIn} onClick={() => zoomBy(ZOOM_STEP)} />
         <IconButton token="diagramZoomReset" title={titles.actual} onClick={onZoomActual} />
         <IconButton token="zoomOut" title={titles.zoomOut} onClick={() => zoomBy(1 / ZOOM_STEP)} />
+        {/* #748 — a picture's hatch colour, background and hatch opacity, after Zoom Out. */}
+        {isPicture ? <PictureBackdropButton testId={`diagram-backdrop-settings-${panelId}-${sectionId}`} /> : null}
         {maximisable ? (
           <IconButton
             token={fullPane ? 'panelRestore' : 'diagramFullPane'}
@@ -635,6 +638,18 @@ export function DiagramFrame({
               : undefined
           }
         >
+          {/* #748 — the picture's own background, under the hatch, over the picture's area only. */}
+          {isPicture ? (
+            <div
+              className="preview-diagram-frame__backdrop"
+              data-testid={`diagram-backdrop-${panelId}-${sectionId}`}
+              style={{
+                width: `${natural.width * scale}px`,
+                height: `${natural.height * scale}px`,
+                transform: `translate(${Math.round(centreX)}px, ${Math.round(centreY)}px)`,
+              }}
+            />
+          ) : null}
           {/* FR-027b — the hatch behind a picture's transparent areas, at screen scale: it is not in the scaled layer. */}
           {isPicture && hatch ? (
             <div

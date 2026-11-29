@@ -46,6 +46,25 @@ change to the source as you type it.
 
 ![An SVG preview of a logo](images/images-pdfs-svg-html/preview-an-image.png)
 
+## Change the background behind a picture
+
+**Image or SVG preview › Picture Background**
+
+A dark logo can vanish against a dark hatch, and a busy hatch can drown a faint one. You can change the
+hatch and what lies behind the picture from the preview itself, and see each change as you make it.
+
+1. In the preview's view controls, choose **Picture Background**, beside Zoom Out.
+2. Pick a **Hatch Colour** and a **Picture Background** ([Pick a colour](preferences.md#pick-a-colour)). Clear either, in its picker, to have it inherit from the editor colours.
+3. Drag **Hatch Opacity** to fade the hatch, or to 0 to hide it. The previews follow as you drag.
+4. Reset a setting to the value your theme ships with from the reset button at the end of its row.
+5. Click anywhere else, or press **Esc**, to close it.
+
+These are settings of your theme, so every Image and SVG preview follows them, and the panel around the
+picture keeps its own colour. They are also under **Cog › Themes › Main panel / workspace**:
+[Picture Transparency Marker](../../docs/theme-settings.md#colours.pictureHatch),
+[Picture Background](../../docs/theme-settings.md#colours.pictureBackground) and
+[Picture Transparency Marker Opacity](../../docs/theme-settings.md#sizes.pictureHatchOpacity).
+
 ## Preview an HTML page
 
 **File Explorer › click an `.html` file**

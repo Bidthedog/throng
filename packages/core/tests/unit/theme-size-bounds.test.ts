@@ -161,3 +161,28 @@ describe('the ignored-entry opacity (081 FR-071)', () => {
     expect(at(4)).toBe('1');
   });
 });
+
+describe('the picture hatch opacity and background (#748)', () => {
+  it('is a Main panel / workspace slider from 0 to 1 in steps of 0.05, defaulting to 1', () => {
+    const d = descriptorForThemeToken('sizes.pictureHatchOpacity');
+    expect(d).toMatchObject({ control: 'slider', group: 'Main panel / workspace', min: 0, max: 1, step: 0.05 });
+    expect(THRONG_THEME.sizes.pictureHatchOpacity).toBe(1);
+  });
+
+  it('reaches the stylesheet as --throng-picture-hatch-opacity, held to the same bounds', () => {
+    const at = (pictureHatchOpacity: number): string | undefined =>
+      toCssVariables({ ...THRONG_THEME, sizes: { ...THRONG_THEME.sizes, pictureHatchOpacity } })['--throng-picture-hatch-opacity'];
+    expect(toCssVariables(THRONG_THEME)['--throng-picture-hatch-opacity']).toBe('1');
+    expect(at(0.35)).toBe('0.35');
+    expect(at(-1)).toBe('0');
+    expect(at(4)).toBe('1');
+  });
+
+  it('offers the picture background as a clearable colour beside the canvas and hatch, unset by default', () => {
+    const d = descriptorForThemeToken('colours.pictureBackground');
+    expect(d).toMatchObject({ control: 'colour', group: 'Main panel / workspace', label: 'Picture Background' });
+    expect(toCssVariables(THRONG_THEME)).not.toHaveProperty('--throng-colour-pictureBackground');
+    const set = toCssVariables({ ...THRONG_THEME, colours: { ...THRONG_THEME.colours, pictureBackground: '#123456' } });
+    expect(set['--throng-colour-pictureBackground']).toBe('#123456');
+  });
+});

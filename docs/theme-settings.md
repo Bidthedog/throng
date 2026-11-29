@@ -1077,7 +1077,27 @@ The background an Image or SVG preview draws its picture on, filling the panel a
 
 The hatching behind transparent parts of a picture in a preview. Empty mixes the editor colours.
 
-The colour of the diagonal hatching drawn behind the transparent parts of a picture in a preview. Leave it empty and it is mixed from the editor background and text colour. Turn the hatching off per preview type with its Hatch transparent areas setting.
+The colour of the diagonal hatching drawn behind the transparent parts of a picture in a preview. Leave it empty and it is mixed from the editor background and text colour. Turn the hatching off per preview type with its Hatch transparent areas setting. You can also change it from the preview: choose **Picture Background** in its view controls.
+
+### Picture Background
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.pictureBackground`
+
+The colour behind a picture in a preview, under the hatch. Empty lets the canvas show through.
+
+The colour drawn behind the picture's own area in an Image or SVG preview, under the hatching. The panel around the picture keeps the Picture Preview Background. Leave it empty and the transparent parts of the picture show the Picture Preview Background, as they did before this setting existed. You can also change it from the preview: choose **Picture Background** in its view controls.
+
+### Picture Transparency Marker Opacity
+
+**Cog › Themes › Main panel / workspace**
+
+`sizes.pictureHatchOpacity`
+
+How strongly a preview draws the hatch behind a picture’s transparent parts; 0 hides it.
+
+From 0 to 1, in steps of 0.05. At 1 the hatching draws in its full colour. Lower values fade it into the Picture Background. You can also change it from the preview: choose **Picture Background** in its view controls.
 
 ## Terminal
 

@@ -1,0 +1,241 @@
+/*
+ * The colour field and its themed picker (common/colour-picker.tsx), in every window that draws one: Preferences, the
+ * picture preview's backdrop settings, the project form and the Sub-workspaces panel. Moved here from preferences.css,
+ * which only Preferences loads.
+ */
+
+/* The squares under a translucent colour, so its alpha shows: two theme colours, no artwork. */
+:root {
+  --colour-picker-checker: repeating-conic-gradient(
+      var(--throng-colour-border) 0 25%,
+      var(--throng-colour-surface) 0 50%
+    )
+    0 0 / 8px 8px;
+}
+
+/* 018 / US4 — the themed colour picker.
+ *
+ * The control this replaces opened the OPERATING SYSTEM'S colour dialog: a light-grey panel in
+ * system fonts, in the middle of a fully-themed dark application, which no stylesheet or flag could
+ * reach. The only remedy was to stop using the native control.
+ *
+ * Every surface here comes from a theme token — including the picker's own card, which uses the
+ * dialog card `surface` (021 / FR-023 folded the old `dialogSurface` back onto it) because that is
+ * exactly what it is. */
+.ctl--colour {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ctl__colour-swatch {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* No colour set: the colour picker icon, on the field surface. */
+.ctl__colour-swatch--unset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--throng-colour-inputSurface);
+  color: var(--throng-colour-text);
+}
+
+.ctl__colour-swatch:focus-visible {
+  outline: 2px solid var(--throng-colour-accent);
+  outline-offset: 1px;
+}
+
+/* Portaled to the body and placed against its field (fixed, from clampToViewport), above any drop-down it opens from. */
+.colour-picker {
+  position: fixed;
+  z-index: 2200;
+  width: 182px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--throng-colour-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+/* The saturation/value area: a pure-hue base, washed white to the left and black to the bottom.
+   That is the whole of an HSV square, and it needs no image. */
+.colour-picker__sv {
+  position: relative;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* `:focus`, not `:focus-visible`. The picker TAKES focus on open (so a keyboard user can begin at
+   once), and :focus-visible deliberately suppresses the ring for a mouse-initiated focus — which
+   would leave a mouse user pressing an arrow key with no indication of what the keys are driving.
+   A control that steals focus owes the user a mark saying so. */
+.colour-picker__sv:focus,
+.colour-picker__sv:focus-visible {
+  outline: 2px solid var(--throng-colour-accent);
+  outline-offset: 2px;
+}
+
+.colour-picker__sv-white,
+.colour-picker__sv-black {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+}
+
+.colour-picker__sv-white {
+  background: linear-gradient(to right, #fff, rgb(255 255 255 / 0%));
+}
+
+.colour-picker__sv-black {
+  background: linear-gradient(to top, #000, rgb(0 0 0 / 0%));
+}
+
+.colour-picker__thumb {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--throng-colour-text);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+
+.colour-picker__hue {
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  appearance: none;
+  border-radius: 6px;
+  background: linear-gradient(
+    to right,
+    #f00 0%,
+    #ff0 17%,
+    #0f0 33%,
+    #0ff 50%,
+    #00f 67%,
+    #f0f 83%,
+    #f00 100%
+  );
+  cursor: pointer;
+}
+
+.colour-picker__hue:focus,
+.colour-picker__hue:focus-visible {
+  outline: 2px solid var(--throng-colour-accent);
+  outline-offset: 2px;
+}
+
+.colour-picker__hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--throng-colour-text);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The opacity strip: the colour from clear to solid, over the squares. */
+.colour-picker__alpha {
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  appearance: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.colour-picker__alpha:focus,
+.colour-picker__alpha:focus-visible {
+  outline: 2px solid var(--throng-colour-accent);
+  outline-offset: 2px;
+}
+
+.colour-picker__alpha::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--throng-colour-text);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The colour as chosen, beside the hex box that names it. */
+.colour-picker__value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.colour-picker__preview {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.colour-picker__hex {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  background: var(--throng-colour-inputSurface);
+  color: var(--throng-colour-text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--throng-font-editor-family, 'Consolas', monospace);
+  font-size: 12px;
+}
+
+/* FR-026 — the outline is the whole message, so nothing beneath the box moves; it survives focus. */
+.colour-picker__hex--invalid,
+.colour-picker__hex--invalid:focus,
+.colour-picker__hex--invalid:focus-visible {
+  border-color: var(--throng-colour-danger);
+  outline: 1px solid var(--throng-colour-danger);
+  outline-offset: 0;
+}
+
+/* RGB (RGBA) and CMYK, read only. */
+.colour-picker__readout {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--throng-colour-textMuted);
+}
+
+.colour-picker__readout dt {
+  font-weight: 600;
+}
+
+.colour-picker__readout dd {
+  margin: 0;
+  font-family: var(--throng-font-editor-family, 'Consolas', monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--throng-colour-text);
+}
+
+/* Pick from Screen, and Clear where the colour may be unset. */
+.colour-picker__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}

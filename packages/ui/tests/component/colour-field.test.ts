@@ -25,7 +25,7 @@
  *   - the visible focus INDICATOR, which is an inherited style and so belongs where the cascade is
  *     real (034 FR-049).
  */
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,7 +38,7 @@ const ID = 'control-colours.accent';
  * Rendering it bare would leave the field unable to show a committed value, which is the same trap
  * `preferences-number-control.test.ts` records for `SettingControl`.
  */
-function mount(initial = '#3b82f6', clearable = false) {
+function mount(initial = '#3b82f6', clearable = false, alpha = false) {
   const onCommit = vi.fn();
   function Host() {
     const [value, setValue] = useState(initial);
@@ -46,6 +46,7 @@ function mount(initial = '#3b82f6', clearable = false) {
       value,
       testId: ID,
       clearable,
+      alpha,
       onCommit: (hex: string) => {
         onCommit(hex);
         setValue(hex);
@@ -56,7 +57,11 @@ function mount(initial = '#3b82f6', clearable = false) {
   return { onCommit, user: userEvent.setup({ delay: null }) };
 }
 
-const hex = (): HTMLInputElement => screen.getByTestId(`${ID}-hex`) as HTMLInputElement;
+/** The hex box, inside the picker: opened first when it is not open yet. */
+const hex = (): HTMLInputElement => {
+  if (screen.queryByTestId(`${ID}-picker`) === null) fireEvent.click(screen.getByTestId(ID));
+  return screen.getByTestId(`${ID}-hex`) as HTMLInputElement;
+};
 
 describe('the swatch is drawn, never delegated to the OS (FR-020)', () => {
   it('renders no native colour input — closed OR open', async () => {
@@ -120,13 +125,16 @@ describe('an invalid colour is refused (FR-026)', () => {
 });
 
 describe('the keyboard reaches it (FR-024)', () => {
-  it('puts the hex field in the tab order, so the value is editable without a pointer', async () => {
+  it('puts the field in the tab order, and the hex box in the picker it opens', async () => {
     const { user } = mount();
     await user.tab();
-    // The swatch button comes first, the field after it — both reachable, neither trapped.
-    expect(document.activeElement).not.toBe(document.body);
-    await user.tab();
-    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(screen.getByTestId(ID));
+    await user.keyboard('{Enter}');
+    // The picker opens with focus in its saturation area; the hex box is in its tab order.
+    expect(document.activeElement).toBe(screen.getByTestId(`${ID}-sv`));
+    const box = screen.getByTestId(`${ID}-hex`);
+    for (let i = 0; i < 4 && document.activeElement !== box; i++) await user.tab();
+    expect(document.activeElement).toBe(box);
   });
 
   it('opens the picker from the keyboard, not only by pointer', async () => {
@@ -134,5 +142,125 @@ describe('the keyboard reaches it (FR-024)', () => {
     screen.getByTestId(ID).focus();
     await user.keyboard('{Enter}');
     expect(screen.getByTestId(`${ID}-picker`)).toBeVisible();
+  });
+
+  // Escape closes the picker from the moment it opens. Its listeners used to arm behind a setTimeout(0), and an Escape
+  // pressed before that timer ran did nothing: projects.e2e.ts hit it on a loaded macOS runner.
+  it('closes on an Escape pressed the moment it opens', () => {
+    vi.useFakeTimers();
+    try {
+      mount();
+      fireEvent.click(screen.getByTestId(ID));
+      expect(screen.getByTestId(`${ID}-picker`)).toBeVisible();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByTestId(`${ID}-picker`)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A browser will not focus a `visibility: hidden` element, and the picker is hidden until it has been placed: focus
+  // taken before then is silently lost (colour-picker.e2e.ts caught it; jsdom focuses hidden elements regardless).
+  it('takes focus only once it is placed and visible', () => {
+    const seen: string[] = [];
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('data-testid') === `${ID}-sv`) {
+        seen.push(this.closest<HTMLElement>('.colour-picker')?.style.visibility ?? '');
+      }
+    });
+    try {
+      mount();
+      fireEvent.click(screen.getByTestId(ID));
+      expect(seen).toEqual(['visible']);
+    } finally {
+      focus.mockRestore();
+    }
+  });
+});
+
+// The shared control (maintainer, 2026-11-29): one button, with everything else in the picker.
+describe('one field, everything else in its picker', () => {
+  it('shows a colour picker icon while no colour is set, and the colour once one is', () => {
+    mount('', true);
+    const field = screen.getByTestId(ID);
+    expect(field.querySelector('.icon')).not.toBeNull();
+    expect(field.getAttribute('data-colour')).toBe('');
+    cleanup();
+    mount('#ff8800');
+    const set = screen.getByTestId(ID);
+    expect(set.querySelector('.icon')).toBeNull();
+    expect(set.getAttribute('data-colour')).toBe('#ff8800');
+    expect(set.getAttribute('title')).toContain('#ff8800');
+  });
+
+  it('puts the hex box below the colour, and no hex box beside the field', () => {
+    mount('#ff8800');
+    expect(screen.queryByTestId(`${ID}-hex`)).toBeNull();
+    fireEvent.click(screen.getByTestId(ID));
+    const picker = screen.getByTestId(`${ID}-picker`);
+    const order = [...picker.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid'));
+    expect(order.indexOf(`${ID}-hex`)).toBeGreaterThan(order.indexOf(`${ID}-hue`));
+  });
+
+  it('reads the colour out as RGB and CMYK', () => {
+    mount('#ff8000');
+    fireEvent.click(screen.getByTestId(ID));
+    expect(screen.getByTestId(`${ID}-rgb`).textContent).toBe('255, 128, 0');
+    expect(screen.getByTestId(`${ID}-cmyk`).textContent).toBe('0%, 50%, 100%, 0%');
+  });
+
+  it('offers Clear inside the picker only for a colour that may be unset', async () => {
+    const { user, onCommit } = mount('#ff8800', true);
+    await user.click(screen.getByTestId(ID));
+    await user.click(screen.getByTestId(`${ID}-clear`));
+    expect(onCommit).toHaveBeenLastCalledWith('');
+    await waitFor(() => expect(screen.getByTestId(`${ID}-clear`)).toBeDisabled());
+    expect(screen.getByTestId(ID).querySelector('.icon')).not.toBeNull();
+    cleanup();
+    mount('#ff8800', false);
+    fireEvent.click(screen.getByTestId(ID));
+    expect(screen.queryByTestId(`${ID}-clear`)).toBeNull();
+  });
+
+  it('offers an opacity strip only where the colour may be translucent, and writes #rrggbbaa', () => {
+    mount('#ff8800');
+    fireEvent.click(screen.getByTestId(ID));
+    expect(screen.queryByTestId(`${ID}-alpha`)).toBeNull();
+    cleanup();
+    const { onCommit } = mount('#ff880080', false, true);
+    fireEvent.click(screen.getByTestId(ID));
+    const strip = screen.getByTestId(`${ID}-alpha`) as HTMLInputElement;
+    expect(strip.value).toBe('50');
+    expect(screen.getByTestId(`${ID}-rgb`).textContent).toBe('255, 136, 0, 50%');
+    fireEvent.change(strip, { target: { value: '25' } });
+    expect(onCommit).toHaveBeenLastCalledWith('#ff880040');
+    fireEvent.change(strip, { target: { value: '100' } });
+    expect(onCommit, 'an opaque colour is written in six digits').toHaveBeenLastCalledWith('#ff8800');
+  });
+
+  it('picks a colour from the screen where the platform has an eyedropper, and says why where it has none', async () => {
+    mount('#ff8800');
+    fireEvent.click(screen.getByTestId(ID));
+    const none = screen.getByTestId(`${ID}-eyedropper`);
+    expect(none).toBeDisabled();
+    expect(none.getAttribute('title')).toMatch(/not available/);
+    cleanup();
+
+    vi.stubGlobal(
+      'EyeDropper',
+      class {
+        open(): Promise<{ sRGBHex: string }> {
+          return Promise.resolve({ sRGBHex: '#123456' });
+        }
+      },
+    );
+    try {
+      const { user, onCommit } = mount('#ff8800');
+      await user.click(screen.getByTestId(ID));
+      await user.click(screen.getByTestId(`${ID}-eyedropper`));
+      await waitFor(() => expect(onCommit).toHaveBeenLastCalledWith('#123456'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

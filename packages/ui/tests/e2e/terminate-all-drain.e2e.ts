@@ -644,6 +644,7 @@ test('#86 C19: a THEME COLOUR edit inside its 150ms debounce survives closing th
 
         // THE DECISION: a colour edit, then the user ends the app at once — inside the 150ms debounce.
         const closed = app.waitForEvent('close', { timeout: 20_000 });
+        await prefs.getByTestId('control-colours.accent').click();
         await prefs.getByTestId('control-colours.accent-hex').fill('#123456');
         // The debounce is armed by the edit, so the race starts HERE.
         const armedAt = Date.now();

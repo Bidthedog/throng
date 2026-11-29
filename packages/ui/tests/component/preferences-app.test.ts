@@ -10,6 +10,7 @@ import {
   THRONG_THEME,
 } from '@throng/core';
 import { PreferencesApp } from '../../src/renderer/preferences/preferences-app.js';
+import { colourOf, openColourHex } from './helpers/colour-field.js';
 
 /**
  * The JSON editor, as a textarea — the seam `preferences-json-tab.test.ts` established.
@@ -616,8 +617,11 @@ describe('the row action gutter (FR-016, SC-017, #76)', () => {
     const { user } = mount('themes');
     await ready('themes-tab');
 
+    // A colour row carries Revert and Reset; its Clear lives in the colour's own picker (2026-11-29).
     const themeActions = await screen.findByTestId('theme-actions-colours.editorBg');
-    expect(themeActions.querySelectorAll('button')).toHaveLength(3);
+    expect(themeActions.querySelectorAll('button')).toHaveLength(2);
+    const fontActions = await screen.findByTestId('theme-actions-fonts.family');
+    expect(fontActions.querySelectorAll('button')).toHaveLength(3);
 
     // …the same window, switched to Settings: the same three-slot gutter.
     await user.click(screen.getByTestId('prefs-tab-settings'));
@@ -714,15 +718,17 @@ describe('the row action gutter (FR-016, SC-017, #76)', () => {
  */
 describe('a theme token’s Reset and Revert read two different baselines (#76)', () => {
   const KEY = 'colours.accent';
-  const control = () => screen.getByTestId(`control-${KEY}-hex`) as HTMLInputElement;
+  /** The token's colour, as its field shows it. */
+  const control = () => ({ value: colourOf(`control-${KEY}`) });
   const reset = () => screen.getByTestId(`theme-reset-${KEY}`);
   const revert = () => screen.getByTestId(`theme-revert-${KEY}`);
 
   /** Type a hex value into the token's text control the way the E2E's `fill` does. */
   async function setToken(user: ReturnType<typeof userEvent.setup>, hex: string): Promise<void> {
-    await user.clear(control());
-    await user.type(control(), hex);
-    fireEvent.blur(control());
+    const box = openColourHex(`control-${KEY}`);
+    await user.clear(box);
+    await user.type(box, hex);
+    fireEvent.blur(box);
   }
 
   it('walks the whole state machine: quiet on open, both lit on edit, RESET to shipped, REVERT to on-entry', async () => {
@@ -799,17 +805,17 @@ describe('a theme token’s Reset and Revert read two different baselines (#76)'
  * exactly that, which is why the count is the assertion and not a detail of it.
  */
 describe('the icon colour is edited in one place (FR-027)', () => {
-  it('renders exactly ONE hex control for the token, and puts it in the Icons row', async () => {
+  it('renders exactly ONE colour control for the token, and puts it in the Icons row', async () => {
     mount('themes');
     await ready('themes-tab');
 
-    expect(screen.queryAllByTestId('control-colours.iconColour-hex')).toHaveLength(1);
+    expect(screen.queryAllByTestId('control-colours.iconColour')).toHaveLength(1);
 
     // Placement is the reason it is hand-placed at all — where the user is standing when the icons
     // look wrong. A single control in the generic Colours list would satisfy the count above and
     // still make the user hunt for it.
     const row = await screen.findByTestId('icon-colour-row');
-    expect(row.querySelectorAll('[data-testid="control-colours.iconColour-hex"]')).toHaveLength(1);
+    expect(row.querySelectorAll('[data-testid="control-colours.iconColour"]')).toHaveLength(1);
   });
 });
 
@@ -947,7 +953,7 @@ describe('each preferences tab keeps its own scroll offset (migrated from prefer
 describe('a token edit writes the THEME document (migrated from preferences-themes.e2e.ts:161)', () => {
   /** Type a colour into the icon-colour control and commit it, as the migrated test did. */
   async function editIconColour(user: ReturnType<typeof userEvent.setup>, hex: string): Promise<void> {
-    const control = screen.getByTestId('control-colours.iconColour-hex') as HTMLInputElement;
+    const control = openColourHex('control-colours.iconColour');
     await user.clear(control);
     await user.type(control, hex);
     await user.tab();

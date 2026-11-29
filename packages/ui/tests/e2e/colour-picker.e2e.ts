@@ -222,6 +222,8 @@ test('the colour applies LIVE and persists — and rapid edits compound into one
     async (app, win) => {
       const prefs = await openThemes(app, win);
 
+      // The hex box is in the picker the field opens (2026-11-29).
+      await prefs.getByTestId('control-colours.accent').click();
       const hex = prefs.getByTestId('control-colours.accent-hex');
 
       // Several edits inside the 150 ms debounce window. They must COMPOUND into the last value,

@@ -298,4 +298,7 @@ openInDefaultProgram.svg - The icon on the Open in OS Default Program button in 
 findInFileExplorer.svg - The icon on the Find in File Explorer button in an editor’s or preview’s title bar, and on the Find in File Explorer menu rows, which select the file in the File Explorer tree and open its folders to show it.
 flag.svg - The icon on Flag in a panel’s title menu, which marks the panel for attention, and on Go to Next Marked Panel.
 unflag.svg - The icon on Unflag in a marked panel’s title menu, which clears its mark: the flag, crossed out.
+pictureBackdrop.svg - The icon on the Picture Background button in an Image or SVG preview’s view controls, which opens the hatch colour, picture background and hatch opacity.
+colourPicker.svg - The icon on a colour field with no colour set, which opens the colour picker; a set colour shows itself instead.
+eyedropper.svg - The icon on Pick from Screen in the colour picker, which takes the colour of any point on the screen.
 ---- icon keys: end ----
