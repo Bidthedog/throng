@@ -17,7 +17,6 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildGuide } from './guide-build.mjs';
 import { stampVersion } from './guide-template.mjs';
 import { REPO_SLUG, compareSemver, selectBundles } from './package-repo.mjs';
 
@@ -90,6 +89,9 @@ export async function assembleSite({
   if (version !== undefined) writeFileSync(join(out, 'index.html'), stampVersion(home, version));
   if (guide !== undefined) {
     if (version === undefined) throw new Error('the guide needs the version it describes');
+    // Loaded here, not at the top: pages.yml runs `latest-tag` before it installs anything, and the guide build
+    // needs markdown-it (site-latest-tag-deps.test.ts).
+    const { buildGuide } = await import('./guide-build.mjs');
     await buildGuide({ ...guide, siteIndexHtml: home, out, version });
   }
 
