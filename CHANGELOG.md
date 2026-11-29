@@ -29,6 +29,11 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+### Added
+
+- An Image or SVG preview's **Picture Background** button, after Zoom Out, sets the hatch colour, the colour behind the
+  picture and the hatch opacity while you watch. All three are theme settings, so every picture preview follows them. ([guide](https://throng-ide.com/guide/images-pdfs-svg-html/#change-the-background-behind-a-picture), [#748](https://github.com/Bidthedog/throng/issues/748))
+
 ## 1.0.0-beta3 — 2026-11-28
 
 ### Added

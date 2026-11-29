@@ -212,6 +212,8 @@ export const ICON_KEYS = [
   'flag',
   // The v1 review's Unflag: the flag, crossed out.
   'unflag',
+  // #748 — the picture preview's backdrop settings: the hatch colour, the picture background and the hatch opacity.
+  'pictureBackdrop',
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -609,6 +611,8 @@ export const ICON_KEY_DESCRIPTIONS: Readonly<Record<IconKey, string>> = {
     'The icon on the Find in File Explorer button in an editor’s or preview’s title bar, and on the Find in File Explorer menu rows, which select the file in the File Explorer tree and open its folders to show it.',
   flag: 'The icon on Flag in a panel’s title menu, which marks the panel for attention, and on Go to Next Marked Panel.',
   unflag: 'The icon on Unflag in a marked panel’s title menu, which clears its mark: the flag, crossed out.',
+  pictureBackdrop:
+    'The icon on the Picture Background button in an Image or SVG preview’s view controls, which opens the hatch colour, picture background and hatch opacity.',
 };
 
 /** Is `value` one of the icon keys? */

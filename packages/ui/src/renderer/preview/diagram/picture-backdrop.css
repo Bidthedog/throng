@@ -1,0 +1,65 @@
+/*
+ * #748 — the picture preview's backdrop settings (picture-backdrop.tsx): a small form dropped down from the view
+ * controls, on the menu and dropdown card (`surfaceActive`, 021 FR-023). Portaled to the body and placed by
+ * useAnchoredPosition, which flips and clamps it on both axes.
+ */
+.picture-backdrop {
+  display: inline-flex;
+}
+
+.picture-backdrop__form {
+  position: fixed;
+  z-index: 2100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--throng-colour-surfaceActive);
+  color: var(--throng-colour-text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  font-size: 12px;
+}
+
+.picture-backdrop__row {
+  display: grid;
+  grid-template-columns: 9.5em auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.picture-backdrop__label {
+  white-space: nowrap;
+}
+
+/* The hex box: Preferences styles its fields in preferences.css, which this window does not load. */
+.picture-backdrop__form .ctl__input {
+  background: var(--throng-colour-inputSurface);
+  color: var(--throng-colour-text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+.picture-backdrop__form .ctl__input--invalid {
+  border-color: var(--throng-colour-danger);
+}
+
+.picture-backdrop__opacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.picture-backdrop__slider {
+  width: 120px;
+  accent-color: var(--throng-colour-accent);
+}
+
+.picture-backdrop__value {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

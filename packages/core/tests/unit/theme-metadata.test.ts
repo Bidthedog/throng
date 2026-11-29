@@ -20,7 +20,7 @@ const ROW_ORDER_BEFORE_079: unknown = JSON.parse(
 );
 
 /** Tokens added after 079: the order guard measures the rows that existed then, so these are left out of it. */
-const ADDED_AFTER_079: readonly string[] = ['sizes.ignoredEntryOpacity'];
+const ADDED_AFTER_079: readonly string[] = ['sizes.ignoredEntryOpacity', 'sizes.pictureHatchOpacity', 'colours.pictureBackground'];
 
 /** A descriptor's heading path, for readable assertions. */
 const path = (d: FieldDescriptor): string => [d.group, d.subgroup, d.subsection].filter(Boolean).join(' / ');

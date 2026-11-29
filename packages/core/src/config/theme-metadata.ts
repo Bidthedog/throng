@@ -13,6 +13,8 @@ import {
   IGNORED_ENTRY_OPACITY_MAX,
   IGNORED_ENTRY_OPACITY_MIN,
   OPTIONAL_THEME_COLOUR_TOKENS,
+  PICTURE_HATCH_OPACITY_MAX,
+  PICTURE_HATCH_OPACITY_MIN,
   THRONG_THEME,
   TYPOGRAPHY_ROLES,
   fieldsForRole,
@@ -259,6 +261,8 @@ const COLOUR_AREA: Record<string, string> = {
   // 074 FR-027a, FR-027b — a picture preview's canvas and transparency hatch: drawn inside a panel.
   pictureCanvas: 'Main panel / workspace',
   pictureHatch: 'Main panel / workspace',
+  // #748 — the colour behind the picture itself, under the hatch.
+  pictureBackground: 'Main panel / workspace',
 };
 
 /**
@@ -305,6 +309,8 @@ function placementForToken(key: string): ThemePlacement | undefined {
     const group = 'File Explorer';
     return { group };
   }
+  // #748 — the hatch's strength sits with the picture preview's two colours.
+  if (key === 'sizes.pictureHatchOpacity') return { group: 'Main panel / workspace' };
   if (key.startsWith('colours.')) {
     const name = lastSegment(key);
     // The three-type button model (021, FR-027): each token sits in its type's subsection of General →
@@ -374,7 +380,8 @@ export function descriptorForThemeToken(key: string): FieldDescriptor {
   let control: ControlKind;
   let allowedValues: readonly (string | number)[] | undefined;
   const isRole = key.startsWith('typography.');
-  if (field === 'iconPx' || field === 'scrollbarPx' || field === 'ignoredEntryOpacity') control = 'slider';
+  if (field === 'iconPx' || field === 'scrollbarPx' || field === 'ignoredEntryOpacity' || field === 'pictureHatchOpacity')
+    control = 'slider';
   else if (field === 'family') control = 'font-family';
   // 018 / FR-034 — a font SIZE is the first thing FR-034 names as a slider, and it declared bounds
   // (6-96, step 1) while still rendering as a bare text box: the bounds were there, the control was
@@ -424,6 +431,10 @@ export function descriptorForThemeToken(key: string): FieldDescriptor {
     // 081 FR-071 — the bounds `ignoredEntryOpacityOf` holds the CSS variable to, so the slider and the clamp agree.
     ...(control === 'slider' && field === 'ignoredEntryOpacity'
       ? { min: IGNORED_ENTRY_OPACITY_MIN, max: IGNORED_ENTRY_OPACITY_MAX, step: 0.05 }
+      : {}),
+    // #748 — likewise `pictureHatchOpacityOf`'s bounds.
+    ...(control === 'slider' && field === 'pictureHatchOpacity'
+      ? { min: PICTURE_HATCH_OPACITY_MIN, max: PICTURE_HATCH_OPACITY_MAX, step: 0.05 }
       : {}),
     ...(control === 'slider' && (field === 'normal' || field === 'bold' || field === 'weight')
       ? { min: 100, max: 900, step: 100 }

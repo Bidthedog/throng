@@ -10,6 +10,7 @@ import { hsvToRgb, parseHex, rgbToHsv, toHex, type Hsv } from '@throng/core';
 
 import { Icon } from './icon.js';
 import { clampToViewport } from './clamp-to-viewport.js';
+import './colour-picker.css';
 
 /**
  * 018 / US4 — the themed colour picker (FR-020 … FR-026).

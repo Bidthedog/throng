@@ -231,6 +231,7 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('images-pdfs-svg-html', 'view-an-image', 'View an image', { previewTypes: ['image'] }),
   task('images-pdfs-svg-html', 'read-a-pdf', 'Read a PDF', { previewTypes: ['pdf'] }),
   task('images-pdfs-svg-html', 'view-an-svg', 'View an SVG', { previewTypes: ['svg'] }),
+  task('images-pdfs-svg-html', 'change-the-background-behind-a-picture', 'Change the background behind a picture'),
   task('images-pdfs-svg-html', 'preview-an-html-page', 'Preview an HTML page', { previewTypes: ['html'] }),
   task('images-pdfs-svg-html', 'allow-remote-content-in-an-html-preview', 'Allow remote content in an HTML preview'),
   task('preferences', 'open-preferences', 'Open Preferences', { commands: ['app.settings'] }),

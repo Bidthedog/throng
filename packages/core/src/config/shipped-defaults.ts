@@ -413,7 +413,11 @@ import { setAtPath } from './metadata.js';
 // Bumped by the v1 review (41 → 42, #732): a KEYBINDINGS payload. Four outlining commands that shipped unbound now ship
 // a chord (Expand This Section, Expand All, and the two All Inside commands). Every earlier version wrote their empty
 // arrays into keybindings.json, so they move only through the guarded rewrite: {@link V41_KEYBINDINGS}.
-export const SHIPPED_DEFAULTS_VERSION = 42;
+//
+// Bumped by #748 (42 → 43): a THEMES payload, additive. One size token, `sizes.pictureHatchOpacity`, the strength of
+// an Image or SVG preview's transparency hatch, shipped at 1 so the hatch draws as before. The other new theme
+// setting, `colours.pictureBackground`, is optional and ships unset, so it adds no leaf.
+export const SHIPPED_DEFAULTS_VERSION = 43;
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's

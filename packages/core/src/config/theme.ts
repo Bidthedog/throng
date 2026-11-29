@@ -63,6 +63,23 @@ export interface ThemeSizes {
    * background is not faded, so selection, hover and the active-file mark keep their strength.
    */
   ignoredEntryOpacity?: number;
+  /**
+   * #748 — the opacity of the hatch an Image or SVG preview draws behind a picture's transparent areas, 0 to 1. At 0
+   * the hatch is gone and the Picture Background shows on its own.
+   */
+  pictureHatchOpacity?: number;
+}
+
+/** #748 — the shipped hatch opacity (the hatch as 074 drew it), and the bounds the editor and the CSS variable hold. */
+export const PICTURE_HATCH_OPACITY_DEFAULT = 1;
+export const PICTURE_HATCH_OPACITY_MIN = 0;
+export const PICTURE_HATCH_OPACITY_MAX = 1;
+
+/** A theme's picture hatch opacity, held to its bounds; a missing or non-numeric value takes the default. */
+export function pictureHatchOpacityOf(sizes: ThemeSizes | undefined): number {
+  const value = sizes?.pictureHatchOpacity;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return PICTURE_HATCH_OPACITY_DEFAULT;
+  return Math.min(PICTURE_HATCH_OPACITY_MAX, Math.max(PICTURE_HATCH_OPACITY_MIN, value));
 }
 
 /** 081 FR-071 — the shipped ignored-entry opacity, and the bounds the editor and the CSS variable both hold it to. */
@@ -413,6 +430,7 @@ export const THRONG_THEME: Theme = {
     iconPx: 16,
     scrollbarPx: 12,
     ignoredEntryOpacity: IGNORED_ENTRY_OPACITY_DEFAULT,
+    pictureHatchOpacity: PICTURE_HATCH_OPACITY_DEFAULT,
   },
 };
 
@@ -507,6 +525,9 @@ export const OPTIONAL_THEME_COLOUR_TOKENS: readonly string[] = Object.freeze([
   // theme gets a canvas apart from its editor and a hatch that reads against the canvas without a value of its own.
   'pictureCanvas',
   'pictureHatch',
+  // #748 — the colour behind the picture's own area, under the hatch. Unset, the picture area is clear and the
+  // canvas shows through it, as before the token existed. The panel around the picture keeps `pictureCanvas`.
+  'pictureBackground',
 ]);
 
 export const TOKEN_PARENT: Readonly<Record<string, string>> = Object.freeze({
@@ -598,6 +619,7 @@ export function toCssVariables(theme: Theme): Record<string, string> {
   //   fileIcon*            unset ⇒ the Icon Colour ⇒ that category's file icons look like every other icon
   //   pictureCanvas        unset ⇒ the editor background a twentieth of the way toward the text ⇒ a canvas apart from it
   //   pictureHatch         unset ⇒ the editor background a fifth of the way toward the text ⇒ a hatch that reads on it
+  //   pictureBackground    unset ⇒ `transparent`   ⇒ the canvas shows through the picture's area
   //
   // Emptiness counts as unset, not as a colour: clearing the field in the Themes editor is exactly
   // how a user says "go back to inheriting", and the resolver already agrees (see resolveSplitColour).
@@ -632,6 +654,7 @@ export function toCssVariables(theme: Theme): Record<string, string> {
   vars['--throng-size-icon'] = `${sizes.iconPx ?? 16}px`;
   vars['--throng-size-scrollbar'] = `${sizes.scrollbarPx ?? 12}px`;
   vars['--throng-explorer-ignored-opacity'] = String(ignoredEntryOpacityOf(sizes));
+  vars['--throng-picture-hatch-opacity'] = String(pictureHatchOpacityOf(sizes));
 
   const fonts = { ...THRONG_THEME.fonts, ...theme.fonts };
   const baseWeight = fonts.weights?.normal ?? THRONG_THEME.fonts.weights.normal;

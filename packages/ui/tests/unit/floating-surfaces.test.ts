@@ -44,6 +44,8 @@ const REGISTERED: Readonly<Record<string, string>> = {
   // 073 — both sit INSIDE the grid's own scroller or body, positioned against it, never over the page.
   '.data-grid__editor':
     'grid/data-grid.tsx — laid over its cell inside the grid canvas; it scrolls with the cell and cannot leave the panel',
+  '.picture-backdrop__form':
+    'preview/diagram/picture-backdrop.tsx (#748) — anchored under its view-control button; useAnchoredPosition flips + clamps it on BOTH axes via clampToViewport',
   '.context-menu':
     'workspace/context-menu.tsx — measures and flips X/Y against the viewport; submenus flip too',
   '.ctl__font-list':

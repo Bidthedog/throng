@@ -62,6 +62,17 @@ describe('diagram.css', () => {
     expect(css).not.toMatch(/svg\[data-throng-picture\]\s*\{/);
   });
 
+  // #748 — the hatch at the theme's opacity, over the theme's picture background, which covers the picture alone.
+  it('draws the hatch at the theme opacity, over a picture background that leaves the canvas alone', () => {
+    expect(rule('.preview-diagram-frame__hatch')).toMatch(/opacity:\s*var\(--throng-picture-hatch-opacity, 1\)/);
+    const backdrop = rule('.preview-diagram-frame__backdrop');
+    expect(backdrop).toMatch(/background:\s*var\(--throng-colour-pictureBackground, transparent\)/);
+    expect(backdrop).toMatch(/pointer-events:\s*none/);
+    expect(rule('.preview-diagram-frame--dimmed .preview-diagram-frame__hatch')).toMatch(
+      /opacity:\s*calc\(0\.45 \* var\(--throng-picture-hatch-opacity, 1\)\)/,
+    );
+  });
+
   // MT-04 retest (2026-10-13) — a .mmd preview's diagram is selected with its panel; only the panel is bordered.
   // …and the rule must WIN: at equal specificity the general ring, declared later, drew it anyway (MT-04 retest,
   // 2026-10-13: an inner border round a clicked .mmd diagram).

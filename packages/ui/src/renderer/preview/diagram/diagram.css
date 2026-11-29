@@ -355,10 +355,29 @@
     transparent 0 100%
   );
   background-size: 160px 160px;
+  /* #748 — the theme's Picture Transparency Marker Opacity (`sizes.pictureHatchOpacity`, 0 to 1). */
+  opacity: var(--throng-picture-hatch-opacity, 1);
+  pointer-events: none;
+}
+
+/*
+ * #748 — the theme's Picture Background (`pictureBackground`), behind the picture's own area and under the hatch. Unset,
+ * it is clear and the canvas shows through, as before the token existed. The canvas around the picture keeps
+ * `pictureCanvas`, so the panel's own background never changes with it.
+ */
+.preview-diagram-frame__backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--throng-colour-pictureBackground, transparent);
   pointer-events: none;
 }
 
 .preview-diagram-frame--dimmed .preview-diagram-frame__hatch {
+  opacity: calc(0.45 * var(--throng-picture-hatch-opacity, 1));
+}
+
+.preview-diagram-frame--dimmed .preview-diagram-frame__backdrop {
   opacity: 0.45;
 }
 
