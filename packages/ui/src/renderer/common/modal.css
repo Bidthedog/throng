@@ -5,8 +5,8 @@
  * find bar included; an app modal sits above the window.
  */
 :root {
-  --throng-modal-scrim-panel: color-mix(in srgb, var(--throng-colour-appBg) 45%, transparent);
-  --throng-modal-scrim-app: color-mix(in srgb, var(--throng-colour-appBg) 60%, transparent);
+  --throng-modal-scrim-panel: var(--throng-colour-modalScrimPanel);
+  --throng-modal-scrim-app: var(--throng-colour-modalScrimApp);
 }
 
 .throng-modal-overlay {

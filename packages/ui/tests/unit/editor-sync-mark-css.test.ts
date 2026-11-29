@@ -11,26 +11,26 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ALL_DEFAULT_THEMES, contrastRatio, hexToRgb } from '@throng/core';
+import { ALL_DEFAULT_THEMES, contrastRatio, hexToRgb, parseHexAlpha } from '@throng/core';
 import { describe, expect, it } from 'vitest';
 
 const css = (rel: string): string => readFileSync(fileURLToPath(new URL(`../../src/renderer/${rel}`, import.meta.url)), 'utf8');
 
-/** The token a rule mixes into its background, and the percentage. */
-function washOf(sheet: string, selector: string): { token: string; percent: number } {
+/** The translucent tint token a rule draws as its background (#750). */
+function washOf(sheet: string, selector: string): { token: string } {
   const at = sheet.indexOf(`${selector} {`);
   expect(at, `${selector} has a rule`).toBeGreaterThanOrEqual(0);
   const body = sheet.slice(at, sheet.indexOf('}', at));
-  const m = /color-mix\(in srgb, var\(--throng-colour-([A-Za-z0-9]+)\) (\d+)%, transparent\)/.exec(body);
-  expect(m, `${selector} mixes a theme token into its background`).not.toBeNull();
-  return { token: m![1]!, percent: Number(m![2]) };
+  const m = /background(?:-color)?: var\(--throng-colour-([A-Za-z0-9]+)\)/.exec(body);
+  expect(m, `${selector} draws a theme tint as its background`).not.toBeNull();
+  return { token: m![1]! };
 }
 
-/** `token` at `percent` over `bg`, as a hex colour. */
-function blend(token: string, percent: number, bg: string): string {
-  const a = hexToRgb(token);
+/** The translucent `tint` layered over `bg`, as a hex colour. */
+function blend(tint: string, bg: string): string {
+  const a = parseHexAlpha(tint)!;
   const b = hexToRgb(bg);
-  const mix = (x: number, y: number): string => Math.round(x * (percent / 100) + y * (1 - percent / 100)).toString(16).padStart(2, '0');
+  const mix = (x: number, y: number): string => Math.round(x * a.a + y * (1 - a.a)).toString(16).padStart(2, '0');
   return `#${mix(a.r, b.r)}${mix(a.g, b.g)}${mix(a.b, b.b)}`;
 }
 
@@ -43,8 +43,8 @@ describe('the editor sync-mark highlight is visible on every shipped theme', () 
   for (const [name, theme] of Object.entries(ALL_DEFAULT_THEMES)) {
     it(`${name}: the washed line differs from the editor background`, () => {
       const bg = theme.colours.editorBg!;
-      const wash = blend(theme.colours[rule.token]!, rule.percent, bg);
-      expect(contrastRatio(wash, bg), `${rule.token} at ${rule.percent}% over editorBg (${bg}) gives ${wash}`).toBeGreaterThanOrEqual(VISIBLE);
+      const wash = blend(theme.colours[rule.token]!, bg);
+      expect(contrastRatio(wash, bg), `${rule.token} over editorBg (${bg}) gives ${wash}`).toBeGreaterThanOrEqual(VISIBLE);
     });
   }
 
@@ -52,7 +52,7 @@ describe('the editor sync-mark highlight is visible on every shipped theme', () 
     const grid = washOf(css('grid/grid.css'), '.data-grid__row--sync-mark::after');
     for (const [name, theme] of Object.entries(ALL_DEFAULT_THEMES)) {
       const bg = theme.colours.editorBg!;
-      const wash = blend(theme.colours[grid.token]!, grid.percent, bg);
+      const wash = blend(theme.colours[grid.token]!, bg);
       expect(contrastRatio(wash, bg), `${name}: ${grid.token} gives ${wash}`).toBeGreaterThanOrEqual(VISIBLE);
     }
   });

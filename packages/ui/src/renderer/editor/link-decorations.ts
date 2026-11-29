@@ -222,15 +222,14 @@ function markFor(at: EditorLinkAt, projectRoot: string | null): Decoration {
  *
  * Round five (maintainer): "the underline … more subtle. Maybe slightly transparent until hovered
  * over" — the terminal's own correction (`terminal.css`), in CodeMirror's terms: the RESTING underline
- * is `linkUnderline` at reduced opacity via `color-mix()` (the same treatment already used elsewhere in
- * this codebase for a translucent border/background — no new theme token needed), full and solid in
+ * is `linkUnderline`, a translucent colour since #750 (each theme ships its link colour at 45%), full and solid in
  * `linkUnderlineHover` on hover.
  */
 const linkTheme = EditorView.theme({
   '.cm-throng-link': {
     textDecorationLine: 'underline',
     textDecorationStyle: 'dashed',
-    textDecorationColor: 'color-mix(in srgb, var(--throng-colour-linkUnderline) 45%, transparent)',
+    textDecorationColor: 'var(--throng-colour-linkUnderline)',
     textDecorationThickness: '1px',
     textUnderlineOffset: '2px',
     cursor: 'pointer',

@@ -932,7 +932,9 @@ lands on a marked panel and clears it.
   it sent one; else "<command> has finished" for a finished command; else **Wants your attention**.
 - **FR-118** *(2026-10-21, round 9)*: While a panel is marked, its header MUST be filled with its mark's
   colour (Attention or Failed), mixed into the header surface so its title stays readable, and over the
-  active panel's header fill. It goes when the mark clears.
+  active panel's header fill. It goes when the mark clears. *(Amended 2026-11-29 by #750: the fill is the
+  translucent theme colour `panelAttentionHeader`, shipped as the mark colour at 30% and layered over the header
+  surface, so it draws as before and a user can change its strength.)*
 - **FR-119** *(2026-10-21, round 9; narrows FR-097, FR-098, FR-100 and FR-104)*: A mark's popover MUST list
   each marked panel as its kind's icon and "Tab - Title" (the title alone when the tab is not known), with
   its notification line (FR-117) on the line beneath, indented. Entries MUST be separated by a rule — within
@@ -988,7 +990,9 @@ lands on a marked panel and clears it.
   MUST remain.
 - **FR-130** *(2026-10-24, round 12)*: A minimised category's header MUST be visibly paler than an expanded
   one's, in every bundled theme, light and dark. *[derived: mixed from the existing header surface, as FR-118
-  mixes the mark colours, so every theme has it without a token of its own]*
+  mixes the mark colours, so every theme has it without a token of its own]* *(Amended 2026-11-29 by #750: the
+  paler surface is the translucent theme colour `categoryHeaderMinimised`, shipped as the header surface at 45% and
+  layered over the sidebar.)*
 - **FR-131** *(2026-10-24, round 12; extends FR-014, FR-093 and FR-114)*: The mark on a project row, a tab chip
   and a minimised category header MUST show, inside its flag, the number of marked panels beneath it, and keep
   blinking (FR-093) and the Failed style when any is Failed (FR-014). The glyph MUST be large enough, or changed,

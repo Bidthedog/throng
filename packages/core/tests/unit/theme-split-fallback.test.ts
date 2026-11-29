@@ -80,8 +80,10 @@ describe('the split-fallback chain (FR-008)', () => {
     // explicitly not allowed to do.
     for (const [name, theme] of Object.entries(DEFAULT_THEMES)) {
       for (const [token, parent] of Object.entries(TOKEN_PARENT)) {
-        expect(theme.colours[token], `${name}.${token} must equal its parent ${parent}`).toBe(
-          theme.colours[parent],
+        // #750: `linkUnderline` is a translucent tint of its parent, so the two share their colour, not their alpha.
+        const opaque = (v: string | undefined): string | undefined => v?.slice(0, 7).toLowerCase();
+        expect(opaque(theme.colours[token]), `${name}.${token} must equal its parent ${parent}`).toBe(
+          opaque(theme.colours[parent]),
         );
       }
     }

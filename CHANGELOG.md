@@ -39,6 +39,10 @@ What changed in each release of throng, written for someone deciding whether to 
 - Every colour in throng is now chosen with one picker: theme colours, a project's accent colour and a sub-workspace's
   swatch. It shows the colour's hex, RGB and CMYK values, picks a colour from the screen, and clears a colour that may be
   left unset. A project or sub-workspace colour no longer opens your system's colour dialog. ([guide](https://throng-ide.com/guide/preferences/#pick-a-colour), [#748](https://github.com/Bidthedog/throng/issues/748))
+- Every tint, highlight and dialog shade throng draws is now a theme setting of its own, so the colour you set is the
+  colour you see: Notifications panel rows, callout backgrounds, selections, drop targets, the current line, the
+  link underline and more. Each is a translucent colour whose opacity you set in its picker, and each theme ships
+  them looking as they did. ([guide](https://throng-ide.com/guide/preferences/#pick-a-colour), [#750](https://github.com/Bidthedog/throng/issues/750))
 
 ## 1.0.0-beta3 — 2026-11-28
 

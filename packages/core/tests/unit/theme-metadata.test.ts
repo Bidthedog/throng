@@ -12,6 +12,7 @@ import { filterFields } from '../../src/config/settings-search.js';
 import { THRONG_THEME, TYPOGRAPHY_ROLES, fieldsForRole } from '../../src/config/theme.js';
 import { ALL_DEFAULT_THEMES } from '../../src/config/default-themes/index.js';
 import { buildThemeMetadata } from '../../src/config/theme-metadata.js';
+import { TINT_TOKENS } from '../../src/config/tint-colours.js';
 import { readFileSync } from 'node:fs';
 
 /** Every bundled theme's registry key order as it stood before 079 (generated once from the unchanged code). */
@@ -20,7 +21,13 @@ const ROW_ORDER_BEFORE_079: unknown = JSON.parse(
 );
 
 /** Tokens added after 079: the order guard measures the rows that existed then, so these are left out of it. */
-const ADDED_AFTER_079: readonly string[] = ['sizes.ignoredEntryOpacity', 'sizes.pictureHatchOpacity', 'colours.pictureBackground'];
+const ADDED_AFTER_079: readonly string[] = [
+  'sizes.ignoredEntryOpacity',
+  'sizes.pictureHatchOpacity',
+  'colours.pictureBackground',
+  // #750 — the tints (`linkUnderline` was there before 079 and keeps its row).
+  ...TINT_TOKENS.filter((t) => t !== 'linkUnderline').map((t) => `colours.${t}`),
+];
 
 /** A descriptor's heading path, for readable assertions. */
 const path = (d: FieldDescriptor): string => [d.group, d.subgroup, d.subsection].filter(Boolean).join(' / ');

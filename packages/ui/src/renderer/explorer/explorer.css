@@ -166,7 +166,7 @@
  * selection sitting on a marked row rather than as two rival highlights (the ambiguity the
  * active-pane rule was introduced to remove). */
 .tree-row--active-file {
-  background: color-mix(in srgb, var(--throng-colour-accent) 10%, transparent);
+  background: var(--throng-colour-explorerActiveFile);
   box-shadow: inset 2px 0 0 var(--throng-colour-accent);
 }
 
@@ -202,7 +202,7 @@
 
 /* The folder that would receive the current drag-drop is highlighted (FR-091). */
 .tree-row--drop-target {
-  background: color-mix(in srgb, var(--throng-colour-accent) 22%, transparent);
+  background: var(--throng-colour-explorerDropTarget);
   outline: 1px solid var(--throng-colour-accent);
   outline-offset: -1px;
   border-radius: 3px;

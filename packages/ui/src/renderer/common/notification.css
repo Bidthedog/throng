@@ -45,7 +45,7 @@
  * The MARKUP is the contract (`data-focusable`, FR-025a); this is only what it looks like.
  */
 .notice__affected[data-focusable='true'] {
-  border-left: 2px dotted color-mix(in srgb, var(--text-dim) 35%, transparent);
+  border-left: 2px dotted var(--throng-colour-noticeAffectedRule);
   padding-left: 6px;
 }
 
@@ -62,7 +62,7 @@
     transform: scale(1);
   }
   35% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #4c8dff) 45%, transparent);
+    box-shadow: 0 0 0 4px var(--throng-colour-noticePulseRing);
     transform: scale(1.012);
   }
   100% {
@@ -82,7 +82,7 @@
       box-shadow: 0 0 0 0 transparent;
     }
     35% {
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #4c8dff) 45%, transparent);
+      box-shadow: 0 0 0 4px var(--throng-colour-noticePulseRing);
     }
   }
 }

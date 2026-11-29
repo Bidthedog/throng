@@ -12,6 +12,7 @@ import {
   V6_SEARCH_IN_FILES_SETTINGS,
   V6_SEARCH_MATCH_COLOURS,
   buildShippedDefaults,
+  isTintToken,
   reservedThemeNames,
   toCssVariables,
   type ShippedDefaults,
@@ -650,9 +651,9 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
     // and 055 to 29 (its twelve resource monitor icon tokens), and 069 to 34 (icons leave every theme),
     // then to 35 (`fileIconOther` reaches every theme file, FR-070), 075 to 36 (the callout colours), and 077 to 37 (the
     // settings unit renames), and #105 to 38 (the readable editor selections), and 078 to 39 (the text on the accent and danger fills),
-    // then 40, and 081 to 41 (`sizes.ignoredEntryOpacity`), and the v1 review to 42 (four outlining chords, #732), and #748 to 43 (`sizes.pictureHatchOpacity`).
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(43);
-    expect(await service.readAppliedVersion()).toBe(43);
+    // then 40, and 081 to 41 (`sizes.ignoredEntryOpacity`), and the v1 review to 42 (four outlining chords, #732), and #748 to 43 (`sizes.pictureHatchOpacity`), and #750 to 44 (the tints).
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(44);
+    expect(await service.readAppliedVersion()).toBe(44);
   });
 
   it('a second upgrade writes nothing', async () => {
@@ -711,5 +712,49 @@ describe('a theme setting follows its theme across a switch (069 FR-070)', () =>
     expect(SHIPPED.themes.Snake.colours.fileIconOther).not.toBe(SHIPPED.themes['English Garden'].colours.fileIconOther);
     expect(painted('Snake')).toBe(SHIPPED.themes.Snake.colours.fileIconOther);
     expect(painted('English Garden')).toBe(SHIPPED.themes['English Garden'].colours.fileIconOther);
+  });
+});
+
+/*
+ * #750 — the tints. Layer: integration — the upgrade reads and writes real theme files under the documents lock; the
+ * derivation and the plan are unit-tested in tint-colours.test.ts.
+ */
+describe('upgrade to 44 (#750): every theme draws its tints as before', () => {
+  /** A version-43 install: a built-in and a custom theme on disk, neither with a tint, the underline still opaque. */
+  async function v43Install(): Promise<{ root: string; store: FileConfigStore }> {
+    const root = freshRoot();
+    const store = new FileConfigStore(root);
+    await new ShippedDefaultsService(store, SHIPPED).seed();
+    const strip = (theme: Theme, underline: string): Theme => {
+      const colours = Object.fromEntries(Object.entries(theme.colours).filter(([k]) => !isTintToken(k)));
+      return { ...theme, colours: { ...colours, linkUnderline: underline } };
+    };
+    await store.write({ kind: 'theme', name: 'Light' }, strip(SHIPPED.themes.Light!, '#2563eb'));
+    await store.write(
+      { kind: 'theme', name: 'Mine' },
+      strip({ ...SHIPPED.themes.throng!, name: 'Mine', colours: { ...SHIPPED.themes.throng!.colours, danger: '#00ff00' } }, '#123456'),
+    );
+    writeFileSync(join(root, 'defaults-state.json'), `${JSON.stringify({ version: 43 }, null, 2)}\n`, 'utf8');
+    return { root, store };
+  }
+  const colours = (root: string, name: string): Record<string, string> =>
+    (readJson(join(root, 'themes', `${name}.json`)) as Theme).colours;
+
+  it('fills a built-in from its record and a custom theme from its own colours, and gives an opaque underline its alpha', async () => {
+    const { root, store } = await v43Install();
+    expect(await new ShippedDefaultsService(store, SHIPPED).upgrade()).toMatchObject({ ok: true });
+    expect(colours(root, 'Light').notificationErrorTint).toBe(SHIPPED.themes.Light!.colours.notificationErrorTint);
+    expect(colours(root, 'Light').linkUnderline).toBe('#2563eb73');
+    // The custom theme's error row is drawn from ITS danger, not throng's.
+    expect(colours(root, 'Mine').notificationErrorTint).toBe('#00ff0029');
+    expect(colours(root, 'Mine').linkUnderline).toBe('#12345673');
+  });
+
+  it('a second upgrade writes nothing', async () => {
+    const { root, store } = await v43Install();
+    await new ShippedDefaultsService(store, SHIPPED).upgrade();
+    const first = readFileSync(join(root, 'themes', 'Mine.json'), 'utf8');
+    await new ShippedDefaultsService(store, SHIPPED).upgrade();
+    expect(readFileSync(join(root, 'themes', 'Mine.json'), 'utf8')).toBe(first);
   });
 });

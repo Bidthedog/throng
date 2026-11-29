@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ALL_DEFAULT_THEMES, resolveColour } from '@throng/core';
+import { ALL_DEFAULT_THEMES, TINT_RULES, resolveColour } from '@throng/core';
 
 const css = readFileSync(resolve(__dirname, '../../src/renderer/theme.css'), 'utf8');
 
@@ -120,13 +120,15 @@ describe('a marked panel’s header (FR-118)', () => {
   const rule = (): string => blockOf(css, '.panel-box[data-attention] .panel-box__header');
 
   // FR-135: a failed panel's header is tinted exactly as any marked panel's.
-  it('fills a marked panel’s header, of either kind, with the attention colour mixed into the surface', () => {
+  // #750: the fill is its own translucent theme colour, layered over the header surface.
+  it('fills a marked panel’s header, of either kind, with the attention tint layered over the surface', () => {
     const r = rule();
-    const token = '--throng-colour-attentionMark';
-    expect(r).toMatch(new RegExp(`background:\\s*color-mix\\(in srgb, var\\(${token}\\) \\d+%, var\\(--bg-raised\\)\\)`));
-    const pct = Number(/color-mix\(in srgb, var\([^)]*\) (\d+)%/.exec(r)![1]);
-    expect(pct).toBeGreaterThanOrEqual(20); // obvious at a glance
-    expect(pct).toBeLessThanOrEqual(40); // the title stays readable over it
+    const tint = 'var(--throng-colour-panelAttentionHeader)';
+    expect(r).toContain(`background: linear-gradient(${tint}, ${tint}), var(--bg-raised)`);
+    const rule750 = TINT_RULES.panelAttentionHeader!;
+    expect(rule750.from).toBe('attentionMark');
+    expect(rule750.percent).toBeGreaterThanOrEqual(20); // obvious at a glance
+    expect(rule750.percent).toBeLessThanOrEqual(40); // the title stays readable over it
   });
 
   it('comes after the active panel’s header fill, so a marked active panel still shows it', () => {
@@ -251,11 +253,12 @@ describe('the pill slots keep their size (FR-133)', () => {
 });
 
 describe('a minimised category header is paler (FR-130)', () => {
-  it('mixes the header surface toward the sidebar background, with no new token', () => {
+  // #750: its own translucent theme colour, shipped from the header surface, layered over the sidebar background.
+  it('layers the minimised header tint over the sidebar background', () => {
     const bg = cssRule('.category-header--minimised').get('background') ?? '';
-    expect(bg).toContain('color-mix(');
-    expect(bg).toContain('--throng-colour-categoryHeaderBackground');
+    expect(bg).toContain('--throng-colour-categoryHeaderMinimised');
     expect(bg).toContain('--throng-colour-sidebarBg');
+    expect(TINT_RULES.categoryHeaderMinimised!.from).toBe('categoryHeaderBackground');
   });
 
   it('every bundled theme has a header surface distinct from its sidebar, so the mix shows', () => {

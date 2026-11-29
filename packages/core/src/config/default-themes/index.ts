@@ -8,7 +8,8 @@
  * Authored via {@link makeTheme}, which expands a compact palette into the full
  * colour token set, so each theme is complete without hand-listing 22 colours.
  */
-import { THRONG_THEME, TOKEN_PARENT, type Theme } from '../theme.js';
+import { THRONG_THEME, TOKEN_PARENT, resolveSplitColour, type Theme } from '../theme.js';
+import { deriveTintColours } from '../tint-colours.js';
 import { deriveFileIconColours } from '../file-icon-colours.js';
 import { deriveCalloutColours } from '../callout-colours.js';
 import { SYNTAX_SELECTION_MIN } from '../theme-quality.js';
@@ -1045,7 +1046,15 @@ function derivedOnRead<T>(entries: readonly (readonly [string, () => T])[]): Rec
  * The 14 bundled default themes, each derived on first read ({@link derivedOnRead}). `VI/VIM` is stored as
  * `VI-VIM` because a `/` is not a valid file-name segment (themes are one file per name).
  */
-export const DEFAULT_THEMES: Record<string, Theme> = derivedOnRead(Object.entries(DEFAULT_THEME_DEFINITIONS));
+export const DEFAULT_THEMES: Record<string, Theme> = derivedOnRead(
+  Object.entries(DEFAULT_THEME_DEFINITIONS).map(([name, derive]) => [name, () => withThemeTints(derive())] as const),
+);
+
+/** #750 — a bundled theme with its tints derived from its own colours, after every hand-tuned colour has landed. */
+function withThemeTints(theme: Theme): Theme {
+  const colours = theme.colours;
+  return { ...theme, colours: { ...colours, ...deriveTintColours((token) => resolveSplitColour(theme, token)) } };
+}
 
 /** All installable default themes, including the built-in `throng` (restore source). */
 

@@ -241,12 +241,12 @@
 /* A selected or active locked cell keeps its highlight ON the opaque ground, not over what scrolls beneath it. */
 .data-grid__cell--locked-col.data-grid__cell--selected {
   background:
-    linear-gradient(color-mix(in srgb, var(--throng-colour-accent) 22%, transparent), color-mix(in srgb, var(--throng-colour-accent) 22%, transparent)),
+    linear-gradient(var(--throng-colour-gridSelection), var(--throng-colour-gridSelection)),
     var(--throng-colour-editorBg);
 }
 
 .data-grid__cell--selected {
-  background: color-mix(in srgb, var(--throng-colour-accent) 22%, transparent);
+  background: var(--throng-colour-gridSelection);
 }
 
 .data-grid__cell--active {
@@ -389,7 +389,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--throng-colour-accent) 22%, transparent);
+  background: var(--throng-colour-syncMark);
   opacity: 0;
   pointer-events: none;
   transition: opacity 600ms ease-out;

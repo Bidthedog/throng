@@ -93,7 +93,7 @@
   border: 1px solid var(--throng-colour-danger);
   border-radius: 9px;
   color: var(--throng-colour-danger);
-  background: color-mix(in srgb, var(--throng-colour-danger) 14%, transparent);
+  background: var(--throng-colour-statusBarAdminTint);
   font-weight: var(--throng-font-weight-bold);
   font-size: 10px;
   letter-spacing: 0.5px;

@@ -3,8 +3,9 @@ import {
   ALL_DEFAULT_THEMES,
   ENTRY_BASE_SURFACE_TOKEN,
   ENTRY_SEVERITIES,
-  ENTRY_TINT_PERCENT,
-  ENTRY_TYPE_COLOUR_TOKEN,
+  ENTRY_TINT_TOKEN,
+  TINT_RULES,
+  parseHexAlpha,
   ENTRY_TYPE_ICON_TOKEN,
   THRONG_THEME,
   resolveColour,
@@ -18,35 +19,39 @@ import { isIconKey } from '../../../src/icons/icon-keys.js';
  * rendering are `notification-entry-look.test.ts`'s (component).
  */
 
-const blend = (fg: string, bg: string, percent: number): string => {
-  const a = hexToRgb(fg);
+/** A translucent tint layered over the opaque `bg`, as the stylesheet's gradient-over-surface draws it. */
+const blend = (tint: string, bg: string): string => {
+  const a = parseHexAlpha(tint)!;
   const b = hexToRgb(bg);
-  const mix = (x: number, y: number): number => Math.round((x * percent + y * (100 - percent)) / 100);
+  const mix = (x: number, y: number): number => Math.round(x * a.a + y * (1 - a.a));
   return `#${[mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 };
 
 const THEMES = [['throng', THRONG_THEME] as const, ...Object.entries(ALL_DEFAULT_THEMES)];
 
 describe('the tint is pastel and the text stays readable (FR-071)', () => {
-  it('is a modest share of the type colour, so it is understated', () => {
-    expect(ENTRY_TINT_PERCENT).toBeGreaterThan(0);
-    expect(ENTRY_TINT_PERCENT).toBeLessThanOrEqual(20);
+  it('ships as a modest share of the type colour, so it is understated', () => {
+    for (const severity of ENTRY_SEVERITIES) {
+      const rule = TINT_RULES[ENTRY_TINT_TOKEN[severity]]!;
+      expect(rule.percent, severity).toBeGreaterThan(0);
+      expect(rule.percent, severity).toBeLessThanOrEqual(20);
+    }
   });
 
   it.each(THEMES)('%s: the entry text reaches 4.5:1 on every type\'s tint', (_name, theme) => {
     const surface = resolveColour(theme, ENTRY_BASE_SURFACE_TOKEN);
     const text = resolveColour(theme, 'text');
     for (const severity of ENTRY_SEVERITIES) {
-      const tint = blend(resolveColour(theme, ENTRY_TYPE_COLOUR_TOKEN[severity]), surface, ENTRY_TINT_PERCENT);
+      const tint = blend(resolveColour(theme, ENTRY_TINT_TOKEN[severity]), surface);
       expect(contrastRatio(text, tint), `${severity} in ${_name}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it('maps every type to a colour token each theme carries', () => {
-    expect(Object.keys(ENTRY_TYPE_COLOUR_TOKEN).sort()).toEqual([...ENTRY_SEVERITIES].sort());
+  it('maps every type to a tint each theme carries', () => {
+    expect(Object.keys(ENTRY_TINT_TOKEN).sort()).toEqual([...ENTRY_SEVERITIES].sort());
     for (const [name, theme] of THEMES) {
       for (const severity of ENTRY_SEVERITIES) {
-        expect(() => resolveColour(theme, ENTRY_TYPE_COLOUR_TOKEN[severity]), `${name}.${severity}`).not.toThrow();
+        expect(theme.colours[ENTRY_TINT_TOKEN[severity]], `${name}.${severity}`).toMatch(/^#[0-9a-f]{8}$/);
       }
     }
   });

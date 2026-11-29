@@ -2432,7 +2432,9 @@ those and every other link kind.
   parent when unset (`linkUnderline` → `accent`; `linkUnderlineHover` → `linkUnderline`), each with a
   descriptor in the **General** area — shared by both panel types, which is what "General" is for —
   and editable in the theme editor (configuration-editor completeness; 021 FR-009/FR-010). A theme
-  change repaints every link without a restart.
+  change repaints every link without a restart. *(Amended 2026-11-29 by #750: `linkUnderline` is a translucent
+  colour drawn as stored, shipped as each theme's link colour at 45% (the strength the stylesheets used to apply);
+  an opaque value already on disk takes that alpha once, on upgrade.)*
 - **FR-139**: The affordance MUST NOT depend on the link kind's mechanism: whether xterm's linkifier,
   xterm's OSC 8 renderer, a decoration or a CodeMirror mark draws it, what the user sees is FR-135's.
   Where a mechanism cannot be styled to match, it is replaced rather than left different.

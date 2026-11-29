@@ -23,7 +23,8 @@ import {
   type Keybindings,
 } from './keybindings.js';
 import { ALL_DEFAULT_THEMES } from './default-themes/index.js';
-import { THRONG_THEME, type Theme } from './theme.js';
+import { THRONG_THEME, resolveSplitColour, type Theme } from './theme.js';
+import { deriveTintColours } from './tint-colours.js';
 import { setAtPath } from './metadata.js';
 
 /**
@@ -417,7 +418,11 @@ import { setAtPath } from './metadata.js';
 // Bumped by #748 (42 → 43): a THEMES payload, additive. One size token, `sizes.pictureHatchOpacity`, the strength of
 // an Image or SVG preview's transparency hatch, shipped at 1 so the hatch draws as before. The other new theme
 // setting, `colours.pictureBackground`, is optional and ships unset, so it adds no leaf.
-export const SHIPPED_DEFAULTS_VERSION = 43;
+//
+// Bumped by #750 (43 → 44): a THEMES payload, additive. Forty colour tokens, the tints the stylesheets used to mix
+// (`TINT_RULES`), each now a translucent theme colour. A built-in fills from its shipped record, a custom theme from
+// its own colours (`themeFillSource`), so every theme draws as it did before. No existing value moves.
+export const SHIPPED_DEFAULTS_VERSION = 44;
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's
@@ -1388,9 +1393,20 @@ function fillMissing(user: unknown, source: unknown): unknown {
  * The theme a missing token is taken from: a built-in's own shipped record, and for a custom theme (no
  * shipped counterpart) the base `throng` theme. One rule for the upgrade that writes the token and for the
  * read that paints it (constitution X, *Every theme setting belongs to its theme*; #643).
+ *
+ * #750 — a custom theme's TINTS are the exception: each is derived from the custom theme's own colours (`own`), so a
+ * tint a custom theme lacks draws as its old mix of that theme's colours did, never as throng's.
  */
-export function themeFillSource(name: string, shipped: ShippedDefaults, throngBase: Theme = shipped.themes.throng!): Theme {
-  return isReservedThemeName(name, shipped) ? shipped.themes[name]! : throngBase;
+export function themeFillSource(
+  name: string,
+  shipped: ShippedDefaults,
+  throngBase: Theme = shipped.themes.throng!,
+  own?: Theme,
+): Theme {
+  if (isReservedThemeName(name, shipped)) return shipped.themes[name]!;
+  if (!own) return throngBase;
+  // Resolved through the custom theme's own split chain (an unset `linkUnderline` follows its own `accent`).
+  return { ...throngBase, colours: { ...throngBase.colours, ...deriveTintColours((token) => resolveSplitColour(own, token)) } };
 }
 
 /**
@@ -1399,7 +1415,7 @@ export function themeFillSource(name: string, shipped: ShippedDefaults, throngBa
  * theme's own value until an edit writes the theme back whole (#643, 069 FR-071).
  */
 export function completeTheme(name: string, theme: Theme, shipped: ShippedDefaults = buildShippedDefaults()): Theme {
-  return fillMissingThemeProps(theme, themeFillSource(name, shipped));
+  return fillMissingThemeProps(theme, themeFillSource(name, shipped, undefined, theme));
 }
 
 export interface ThemeUpgradePlan {
@@ -1427,7 +1443,7 @@ export function planThemeUpgrade(args: {
   }
   const fillThemes: ThemeUpgradePlan['fillThemes'] = [];
   for (const [name, theme] of Object.entries(present)) {
-    const filled = fillMissingThemeProps(theme, themeFillSource(name, shipped, throngBase));
+    const filled = fillMissingThemeProps(theme, themeFillSource(name, shipped, throngBase, theme));
     if (JSON.stringify(filled) !== JSON.stringify(theme)) fillThemes.push({ name, theme: filled });
   }
   return { addThemes, fillThemes };

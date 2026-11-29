@@ -516,7 +516,9 @@ ready-made pages; the first shows the print actions disabled, the second prints 
 - **FR-020**: Callouts MUST be styled only by throng's own preview styles and theme tokens. Each of the seven
   **colour roles** — neutral, info, accent, success, question, warning, danger — MUST be one theme colour token,
   colouring the callout's border, icon and title; the callout's background MUST be a tint of that colour over
-  the preview background, using the theme's existing tinting mechanism. A role colour change MUST show in an
+  the preview background, using the theme's existing tinting mechanism. *(Amended 2026-11-29 by #750: each role's
+  tint is a translucent theme colour of its own, `callout<Role>Tint`, shipped as the role colour at 12% and layered
+  over the preview background; a change to the role colour no longer moves its tint.)* A role colour change MUST show in an
   open preview without reopening it (044 FR-083).
 - **FR-021**: The seven role tokens MUST be listed and editable in a **Markdown preview · Callouts** area of
   the Themes editor, each with a description naming the types it colours. **Markdown preview** joins the closed

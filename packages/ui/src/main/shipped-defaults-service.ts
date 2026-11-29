@@ -18,6 +18,7 @@ import {
   applySettingsUpgrade,
   planThemeUpgrade,
   planThemeIconSetUpgrade,
+  planLinkUnderlineAlphaUpgrade,
   planThemeValueUpgrade,
   reservedThemeNames,
   resetBindingValue,
@@ -445,6 +446,14 @@ export class ShippedDefaultsService {
           if (!current) continue;
           const iconSets = planThemeIconSetUpgrade(current, appliedVersion);
           if (iconSets) toWrite.set(name, iconSets.theme as Theme);
+        }
+        // #750 — a theme still holding `linkUnderline` opaque takes the alpha the stylesheets used to draw it at, every
+        // theme alike: the same pixels, written as the translucent colour the setting now is. Composed last, once.
+        for (const name of new Set([...Object.keys(present), ...toWrite.keys()])) {
+          const current = toWrite.get(name) ?? present[name];
+          if (!current) continue;
+          const underline = planLinkUnderlineAlphaUpgrade(current, appliedVersion);
+          if (underline) toWrite.set(name, underline);
         }
         const files: Array<{ path: string; content: string }> = [];
         for (const [name, theme] of toWrite) {
