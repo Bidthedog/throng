@@ -655,11 +655,19 @@ test('#86 C19: a THEME COLOUR edit inside its 150ms debounce survives closing th
         // debounce; if the close were requested AFTER the debounce fired there would be no race
         // left to observe and the test would pass while proving nothing. The bound is what makes
         // the scenario the scenario, which is why the message says so.
-        expect(
-          closeRequestedAfterMs,
-          'the close must be REQUESTED inside the 150ms debounce, or this test proves nothing',
-        ).toBeLessThan(150);
+        //
+        // A run that could not stage the race is SKIPPED, not failed and not given a wider bound (#365's
+        // rule for a reading taken where it means nothing): a loaded macOS runner took 371ms for the quit's
+        // `app.evaluate` alone (pipeline run 46266065058), which says nothing about the drain. The skip carries
+        // the reading, so the report still shows it; a run that does stage the race asserts everything below.
         await closed;
+        if (closeRequestedAfterMs >= 150) {
+          test.info().annotations.push({
+            type: 'race-not-staged',
+            description: `the close was requested ${closeRequestedAfterMs}ms after the edit, outside the 150ms debounce: nothing raced, so nothing was asserted`,
+          });
+          test.skip(true, 'the close could not be requested inside the 150ms debounce on this host');
+        }
       },
       { dataDir, userDataDir, env: { THRONG_CONFIG_ROOT: cfgRoot } },
     );
