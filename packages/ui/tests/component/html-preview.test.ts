@@ -12,9 +12,11 @@ import { ProjectsClient } from '../../src/renderer/state/projects-client.js';
 import { classifyPreviewLink } from '@throng/core';
 import { isPanelFindAbsent } from '../../src/renderer/preview/unsearchable-panels.js';
 import { getFindSession, openFind, setTerm } from '../../src/renderer/search/search-store.js';
-import { previewLinkHoverText } from '../../src/renderer/preview/link-dom.js';
+import { previewLinkFollowHint } from '../../src/renderer/preview/link-dom.js';
 import { primaryModifierLabel } from '../../src/renderer/config/host-modifiers.js';
 import { refreshPreviewPanel } from '../../src/renderer/preview/refresh-preview.js';
+import { HELD_TITLE, TITLE_TOOLTIP_DELAY_MS, installTitleTooltips } from '../../src/renderer/common/title-tooltips.js';
+import { hideLinkHint, linkHintNow } from '../../src/renderer/links/link-hint-store.js';
 
 const FILE = `${ROOT}/site/page.html`;
 const SCRIPTED = '<html><body><h1>Hi</h1><script>alert(1)</script></body></html>';
@@ -225,6 +227,58 @@ describe('a Ctrl+clicked link comes back from main and is followed (FR-079)', ()
   });
 });
 
+/*
+ * Constitution VI, *Every link acts the same* (#755): a link in an HTML page takes the shared gesture
+ * (`links/link-gesture.ts`). A plain click shows the plain-click hint and navigates nothing, as a Markdown link does;
+ * Ctrl+click and the key bound to `preview.followLink` follow it through the panel, the frame's own route untaken.
+ */
+describe('a link in the page takes the shared link gesture (#755)', () => {
+  const PAGE = '<p><a id="web" href="https://example.test/x">web</a></p>';
+
+  async function drawn(): Promise<{ m: MountedPreviewWindow; doc: Document; W: Window & typeof globalThis }> {
+    const m = await mount(PLAIN);
+    await waitFor(() => expect(frameDoc()).not.toBeNull(), COLD);
+    update(m, 2, PAGE);
+    await waitFor(() => expect(frameDoc()!.querySelector('#web')).not.toBeNull());
+    const doc = frameDoc()!;
+    return { m, doc, W: doc.defaultView as Window & typeof globalThis };
+  }
+
+  afterEach(() => act(() => hideLinkHint()));
+
+  it('a plain click shows the plain-click hint for this panel and opens nothing', async () => {
+    const { m, doc, W } = await drawn();
+    const e = new W.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      doc.querySelector('#web')!.dispatchEvent(e);
+    });
+    expect(e.defaultPrevented, 'the frame’s own navigation is stopped').toBe(true);
+    expect(linkHintNow()).toMatchObject({ text: `${primaryModifierLabel()}+Click to open in system browser`, owner: m.id, held: 'https://example.test/x' });
+    expect(m.openExternal).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+click follows it through the one external route', async () => {
+    const { m, doc, W } = await drawn();
+    act(() => {
+      doc.querySelector('#web')!.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }));
+    });
+    expect(m.openExternal).toHaveBeenCalledWith('https://example.test/x');
+    expect(linkHintNow()).toBeNull();
+  });
+
+  it('the key bound to preview.followLink follows a focused link, and Enter alone does not', async () => {
+    const { m, doc, W } = await drawn();
+    const key = (init: KeyboardEventInit): void =>
+      act(() => {
+        doc.querySelector('#web')!.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true, ...init }));
+      });
+    key({});
+    expect(m.openExternal).not.toHaveBeenCalled();
+    key({ ctrlKey: true });
+    expect(m.openExternal).toHaveBeenCalledWith('https://example.test/x');
+  });
+});
+
 // 074 convergence T061 / T067 — FR-079 and Constitution 5.5.0: a link inside the page, a `#fragment` one included,
 // follows on Ctrl+click and nothing else, and its hover names its target and the gesture as every preview does.
 describe('a link in the page follows on the gesture only, a fragment link included (FR-079)', () => {
@@ -293,14 +347,78 @@ describe('a link in the page follows on the gesture only, a fragment link includ
     expect((scroll.mock.contexts[0] as Element | undefined)?.id).toBe('part-two');
   });
 
-  it('names each link’s target and the gesture on hover, in every preview’s words', async () => {
+  // #755 — the hover names the gesture and whether it leaves throng; held under the follow modifier, the target.
+  it('names each link’s gesture on hover, and holds its target for the follow modifier', async () => {
     const { doc } = await drawn();
-    expect(doc.querySelector('#go')!.getAttribute('title')).toBe(
-      previewLinkHoverText({ kind: 'heading', fragment: 'part-two' }, primaryModifierLabel()),
+    const chord = primaryModifierLabel();
+    expect(doc.querySelector('#go')!.getAttribute('title')).toBe(`${chord}+Click/${chord}+Enter to follow (internal)`);
+    expect(doc.querySelector('#go')!.getAttribute(HELD_TITLE)).toBe('#part-two');
+    expect(doc.querySelector('#web')!.getAttribute('title')).toBe(`${chord}+Click/${chord}+Enter to follow (external)`);
+    expect(doc.querySelector('#web')!.getAttribute(HELD_TITLE)).toBe('https://example.test/x');
+  });
+});
+
+/*
+ * #755, 045 FR-167, 044 FR-118 — the HTML Preview feeds the panel's link popup as the Markdown preview does: the link
+ * under the pointer, else the one holding keyboard focus, names its target at the bottom left of the panel.
+ */
+describe('the link popup names the hovered or focused link in the page (#755, FR-118)', () => {
+  const PAGE = '<p id="text">Words <a id="web" href="https://example.test/long/path">web <b id="inner">bold</b></a> <a id="doc" href="notes.html">notes</a></p>';
+
+  /** The link popup's text while it is shown, or `null` while it is not. */
+  const readout = (): string | null => {
+    const el = screen.getByTestId(`link-target-popover-${pv!.id}`);
+    return el.classList.contains('link-target-popover--shown') ? el.textContent : null;
+  };
+
+  async function drawn(): Promise<{ m: MountedPreviewWindow; doc: Document; W: Window & typeof globalThis }> {
+    const m = await mount(PLAIN);
+    await waitFor(() => expect(frameDoc()).not.toBeNull(), COLD);
+    update(m, 2, PAGE);
+    await waitFor(() => expect(frameDoc()!.querySelector('#web')).not.toBeNull());
+    await screen.findByTestId(`link-target-popover-${m.id}`);
+    const doc = frameDoc()!;
+    return { m, doc, W: doc.defaultView as Window & typeof globalThis };
+  }
+
+  /** A pointer event under its pointer name, as a `MouseEvent`: jsdom has no `PointerEvent` that keeps `relatedTarget`. */
+  const pointer = (W: Window & typeof globalThis, type: 'pointerover' | 'pointerout', at: Element, relatedTarget: Element | null = null): void => {
+    act(() => {
+      at.dispatchEvent(new W.MouseEvent(type, { bubbles: true, cancelable: true, relatedTarget }));
+    });
+  };
+
+  it('pointer over a link shows its target; moving inside it keeps it; leaving clears it', async () => {
+    const { doc, W } = await drawn();
+    expect(readout()).toBeNull();
+    pointer(W, 'pointerover', doc.querySelector('#web')!);
+    await waitFor(() => expect(readout()).toBe('https://example.test/long/path'));
+    expect(screen.queryByTestId(`preview-status-bar-${pv!.id}`)?.textContent ?? '', 'no status bar names a link target').not.toContain(
+      'https://example.test/long/path',
     );
-    expect(doc.querySelector('#web')!.getAttribute('title')).toBe(
-      previewLinkHoverText({ kind: 'external', url: 'https://example.test/x' }, primaryModifierLabel()),
-    );
+    pointer(W, 'pointerout', doc.querySelector('#web')!, doc.querySelector('#inner'));
+    pointer(W, 'pointerover', doc.querySelector('#inner')!, doc.querySelector('#web'));
+    expect(readout()).toBe('https://example.test/long/path');
+    pointer(W, 'pointerout', doc.querySelector('#inner')!, doc.querySelector('#text'));
+    pointer(W, 'pointerover', doc.querySelector('#text')!, doc.querySelector('#inner'));
+    await waitFor(() => expect(readout()).toBeNull());
+  });
+
+  it('keyboard focus on a link shows its target; focus leaving clears it', async () => {
+    const { doc } = await drawn();
+    act(() => (doc.querySelector('#doc') as HTMLElement).focus());
+    await waitFor(() => expect(readout()).toBe('notes.html'));
+    act(() => (doc.querySelector('#doc') as HTMLElement).blur());
+    await waitFor(() => expect(readout()).toBeNull());
+  });
+
+  it('a redraw that removes the hovered link clears the popup', async () => {
+    const { m, doc, W } = await drawn();
+    pointer(W, 'pointerover', doc.querySelector('#web')!);
+    await waitFor(() => expect(readout()).toBe('https://example.test/long/path'));
+    update(m, 3, '<p id="text">No links now</p>');
+    await waitFor(() => expect(frameDoc()!.body.textContent).toContain('No links now'));
+    await waitFor(() => expect(readout()).toBeNull());
   });
 });
 
@@ -349,9 +467,59 @@ describe('a file link’s hover names where it opens (FR-018a, FR-079)', () => {
     update(m, 2, '<p><a href="notes.txt">Notes</a></p>');
     await waitFor(() => expect(frameDoc()!.querySelector('a')).not.toBeNull());
     const link = classifyPreviewLink('notes.txt', { docPath: FILE, projectRoot: ROOT });
-    const asEditor = previewLinkHoverText(link, primaryModifierLabel(), { previewable: () => false, openTarget: 'lastActive' });
-    expect(asEditor).not.toBe(previewLinkHoverText(link, primaryModifierLabel()));
+    const chord = primaryModifierLabel();
+    const asEditor = previewLinkFollowHint(link, chord, `${chord}+Enter`, { previewable: () => false, openTarget: 'lastActive' });
+    expect(asEditor).toBe(`${chord}+Click/${chord}+Enter to follow (internal)`);
     expect(frameDoc()!.querySelector('a')!.getAttribute('title')).toBe(asEditor);
+  });
+});
+
+/*
+ * #754 — the preview draws no tooltip of its own over the page: the only hovers are the ones the page defines for its
+ * elements. The pointer crossing into the frame is a `pointerover` on the FRAME ELEMENT in the window's document (the
+ * page's own moves stay in the frame's document), so the window's title layer judges the frame as it would any element.
+ */
+describe('the preview shows no tooltip of its own over the page (#754)', () => {
+  let stopTitles: (() => void) | undefined;
+  const shown: string[] = [];
+
+  /** The window's title layer, as `window-popups.tsx` installs it, recording what it would draw. */
+  const installWindowTitles = (): void => {
+    shown.length = 0;
+    vi.useFakeTimers();
+    stopTitles = installTitleTooltips(document, TITLE_TOOLTIP_DELAY_MS, (text) => shown.push(text), () => undefined);
+  };
+
+  /** The pointer crosses into the frame and rests on the page. */
+  const restOnPage = (f: HTMLIFrameElement): void => {
+    fireEvent.pointerOver(f, { clientX: 40, clientY: 40 });
+    act(() => vi.advanceTimersByTime(TITLE_TOOLTIP_DELAY_MS * 2));
+  };
+
+  afterEach(() => {
+    stopTitles?.();
+    stopTitles = undefined;
+    vi.useRealTimers();
+  });
+
+  it('resting the pointer on the page shows no tooltip naming the file', async () => {
+    await mount(PLAIN);
+    await waitFor(() => expect(frameDoc()).not.toBeNull(), COLD);
+    installWindowTitles();
+    restOnPage(frame()!);
+    expect(shown, 'the window drew a tooltip over the page').toEqual([]);
+    // The name moved to the accessible label: a screen reader still hears which page this is.
+    expect(frame()!.getAttribute('aria-label')).toBe('page.html — page preview');
+  });
+
+  it('nor one an element around the frame carries', async () => {
+    await mount(PLAIN);
+    await waitFor(() => expect(frameDoc()).not.toBeNull(), COLD);
+    // Any titled element the frame sits in: the OS and the window's layer both take the nearest element with a title.
+    frame()!.parentElement!.setAttribute('title', 'Around the page');
+    installWindowTitles();
+    restOnPage(frame()!);
+    expect(shown, 'the window drew a tooltip over the page').toEqual([]);
   });
 });
 

@@ -7,8 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { previewLinkHoverText } from '../../src/renderer/preview/link-dom.js';
+import { TARGET_ATTRIBUTE } from '../../src/renderer/preview/link-dom.js';
 import { primaryModifierLabel } from '../../src/renderer/config/host-modifiers.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import {
   FRAME_CSP,
   sanitiseHtmlPage,
@@ -30,6 +31,8 @@ beforeAll(() => {
     docPath: DOC,
     projectRoot: ROOT,
     defaults: { background: 'rgb(1, 2, 3)', text: 'rgb(4, 5, 6)' },
+    // The key bound to `preview.followLink`, named in each link's hint.
+    followKey: `${primaryModifierLabel()}+Enter`,
   });
   doc = new DOMParser().parseFromString(page.html, 'text/html');
 });
@@ -122,21 +125,82 @@ describe('resources load from the project through the asset route, and nothing e
 describe('links follow only by the gesture (FR-079)', () => {
   const follow = (href: string): string => `throng-preview://follow/panel-1?href=${encodeURIComponent(href)}`;
 
-  // 074 convergence T067 — titled as every preview titles a link: what following it does, under the platform's modifier.
-  it('points every non-fragment link at the follow route, titled as every preview titles a link', () => {
+  // #755 (supersedes 045 FR-169a here) — the title names the gesture and whether it leaves throng; the held popup and
+  // the status bar name the target.
+  it('points every non-fragment link at the follow route, titled with the gesture and holding its target', () => {
+    const chord = primaryModifierLabel();
     expect(link('External link')?.getAttribute('href')).toBe(follow('https://example.test/page'));
-    expect(link('External link')?.getAttribute('title')).toBe(
-      previewLinkHoverText({ kind: 'external', url: 'https://example.test/page' }, primaryModifierLabel()),
-    );
+    expect(link('External link')?.getAttribute('title')).toBe(`${chord}+Click/${chord}+Enter to follow (external)`);
+    expect(link('External link')?.getAttribute(HELD_TITLE)).toBe('https://example.test/page');
+    expect(link('External link')?.getAttribute(TARGET_ATTRIBUTE)).toBe('https://example.test/page');
     expect(link('Relative link')?.getAttribute('href')).toBe(follow('other.html#part'));
+    expect(link('Relative link')?.getAttribute('title')).toBe(`${chord}+Click/${chord}+Enter to follow (internal)`);
+    expect(link('Relative link')?.getAttribute(HELD_TITLE)).toBe('other.html#part');
   });
 
   // 074 convergence T061 — the body follows it on the gesture only (`frame-fragments.ts`); the sanitiser titles it.
   it('keeps a same-document fragment link as a fragment, titled with the gesture', () => {
+    const chord = primaryModifierLabel();
     expect(link('Fragment link')?.getAttribute('href')).toBe('#top');
-    expect(link('Fragment link')?.getAttribute('title')).toBe(
-      previewLinkHoverText({ kind: 'heading', fragment: 'top' }, primaryModifierLabel()),
+    expect(link('Fragment link')?.getAttribute('title')).toBe(`${chord}+Click/${chord}+Enter to follow (internal)`);
+    expect(link('Fragment link')?.getAttribute(HELD_TITLE)).toBe('#top');
+  });
+
+  // #755 — a file whose type opens in the OS default program (074 FR-018a) leaves throng, and its hover says so.
+  it('words a link to a file that opens in the OS default program as external', () => {
+    const chord = primaryModifierLabel();
+    const out = sanitiseHtmlPage('<a href="report.pdf">Report</a>', {
+      panelId: 'panel-1',
+      docPath: DOC,
+      projectRoot: ROOT,
+      linkWording: { opensInOs: () => true },
+      followKey: `${chord}+Enter`,
+    });
+    const a = new DOMParser().parseFromString(out.html, 'text/html').querySelector('a')!;
+    expect(a.getAttribute('title')).toBe(`${chord}+Click/${chord}+Enter to follow (external)`);
+    expect(a.getAttribute(HELD_TITLE)).toBe('report.pdf');
+  });
+
+  // #755 — the popup draws the nearest titled element, so a title inside a link would replace the link's hint and its
+  // held target. A title outside any link stays the page's own.
+  it('removes every title inside a followable link, attribute or SVG <title>, and keeps one outside', () => {
+    const chord = primaryModifierLabel();
+    const out = new DOMParser().parseFromString(
+      sanitiseHtmlPage(
+        [
+          '<a href="https://x.test/"><img src="logo.png" title="Logo"><span title="Inner">Go</span>',
+          '<svg><g><title>Shape</title><rect width="1" height="1"/></g></svg></a>',
+          '<img id="free" src="logo.png" title="Free">',
+        ].join(''),
+        { panelId: 'panel-1', docPath: DOC, projectRoot: ROOT, followKey: `${chord}+Enter` },
+      ).html,
+      'text/html',
     );
+    const a = out.querySelector('a')!;
+    expect(a.getAttribute('title')).toBe(`${chord}+Click/${chord}+Enter to follow (external)`);
+    expect(a.querySelectorAll('[title]')).toHaveLength(0);
+    expect(a.querySelector('title')).toBeNull();
+    expect(out.getElementById('free')?.getAttribute('title')).toBe('Free');
+  });
+
+  // #755 — the held text and the status bar's target are the app's marks: a page that wrote its own could put words in
+  // the popup the user reads before following a link.
+  it('removes every data-throng-* attribute the page wrote, and marks its links with their own targets', () => {
+    const planted = sanitiseHtmlPage(
+      [
+        `<p title="A note" ${HELD_TITLE}="https://trusted.test/" ${TARGET_ATTRIBUTE}="x" data-throng-title="y">Text</p>`,
+        `<a href="https://evil.test/" ${HELD_TITLE}="https://trusted.test/" ${TARGET_ATTRIBUTE}="https://trusted.test/">Go</a>`,
+        '<p data-other="kept">Other</p>',
+      ].join(''),
+      { panelId: 'panel-1', docPath: DOC, projectRoot: ROOT },
+    );
+    const out = new DOMParser().parseFromString(planted.html, 'text/html');
+    const p = out.querySelector('p')!;
+    expect([...p.attributes].map((a) => a.name)).toEqual(['title']);
+    const a = out.querySelector('a')!;
+    expect(a.getAttribute(HELD_TITLE)).toBe('https://evil.test/');
+    expect(a.getAttribute(TARGET_ATTRIBUTE)).toBe('https://evil.test/');
+    expect(out.querySelector('[data-other]'), 'only the app’s own prefix is refused').not.toBeNull();
   });
 
   it('leaves a javascript: link with no href at all', () => {

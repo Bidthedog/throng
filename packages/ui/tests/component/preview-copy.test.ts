@@ -376,12 +376,10 @@ function textIn(el: Element): Text {
 describe('fix round 1 (item 1) — a copy that starts outside the body still goes through the export profile', () => {
   it('a selection dragged from the document into the status bar: intercepted, trimmed to the body, cleaned', async () => {
     await mountDoc();
-    // The link readout (FR-118) is panel text outside the body, below it; a hovered link puts it on screen. (The
-    // outside text was the link notice, above the body, until FR-123 moved that out of the panel.)
-    act(() => {
-      screen.getByText('setup').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
-    });
-    const readout = await screen.findByTestId(`preview-status-readout-${m!.id}`);
+    // The status bar's line count (FR-118a) is panel text outside the body, below it. (The outside text was the
+    // link notice until FR-123 moved that out of the panel, then the hovered link's target until #755 moved that
+    // into the link popup, which takes no selection.)
+    const readout = await screen.findByTestId(`preview-status-lines-${m!.id}`);
     // Positive control: the readout really sits OUTSIDE the body.
     expect(host().contains(readout)).toBe(false);
 

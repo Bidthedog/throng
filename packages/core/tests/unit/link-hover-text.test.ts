@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { linkHoverText, type LinkHoverDestination } from '../../src/links/hover-text.js';
+import {
+  linkFollowHint,
+  linkFollowScope,
+  linkHoverText,
+  type LinkHoverDestination,
+} from '../../src/links/hover-text.js';
 
 /**
  * 045 FR-168 — `contracts/menus-and-gestures.md` §9.4, §9.7. One function, shared by the terminal's
@@ -82,5 +87,52 @@ describe('linkHoverText — the chord is the caller’s, so macOS says Cmd', () 
     );
     expect(linkHoverText({ kind: 'heading' }, 'Cmd')).toBe('Cmd+Click to go to the heading');
     expect(linkHoverText({ kind: 'stays' }, 'Cmd')).toBe('Cmd+Click to follow');
+  });
+});
+
+/** #755 — the hover popup's text: how to follow the link, and whether it leaves throng. */
+describe('linkFollowScope — internal when throng opens it, external when the OS does', () => {
+  it('editor, preview, heading and the stays-on-this-file link are internal', () => {
+    for (const destination of [
+      { kind: 'editor', openTarget: 'lastActive' },
+      { kind: 'editor', openTarget: 'new' },
+      { kind: 'preview' },
+      { kind: 'heading' },
+      { kind: 'stays' },
+    ] as const) {
+      expect(linkFollowScope(destination), destination.kind).toBe('internal');
+    }
+  });
+
+  it('browser, OS Explorer, OS default program and a protocol handler are external', () => {
+    for (const destination of [
+      { kind: 'systemBrowser' },
+      { kind: 'osExplorer' },
+      { kind: 'osDefaultProgram' },
+      { kind: 'protocol', scheme: 'mailto' },
+    ] as const) {
+      expect(linkFollowScope(destination), destination.kind).toBe('external');
+    }
+  });
+});
+
+describe('linkFollowHint — the click and the bound key, then the scope', () => {
+  it('names the click and the keyboard follow key', () => {
+    expect(linkFollowHint({ kind: 'preview' }, 'Ctrl', 'Ctrl+Enter')).toBe(
+      'Ctrl+Click/Ctrl+Enter to follow (internal)',
+    );
+    expect(linkFollowHint({ kind: 'systemBrowser' }, 'Ctrl', 'Ctrl+Enter')).toBe(
+      'Ctrl+Click/Ctrl+Enter to follow (external)',
+    );
+  });
+
+  it('names the key the user bound, and Cmd on macOS', () => {
+    expect(linkFollowHint({ kind: 'heading' }, 'Cmd', 'Cmd+Enter')).toBe('Cmd+Click/Cmd+Enter to follow (internal)');
+    expect(linkFollowHint({ kind: 'osExplorer' }, 'Ctrl', 'Alt+O')).toBe('Ctrl+Click/Alt+O to follow (external)');
+  });
+
+  it('a surface with no keyboard follow names the click alone', () => {
+    expect(linkFollowHint({ kind: 'systemBrowser' }, 'Ctrl', null)).toBe('Ctrl+Click to follow (external)');
+    expect(linkFollowHint({ kind: 'editor', openTarget: 'new' }, 'Cmd')).toBe('Cmd+Click to follow (internal)');
   });
 });

@@ -103,10 +103,11 @@ describe('the bar draws the editor strip’s readouts (FR-118a, FR-118b)', () =>
     expect(shown().map((r) => r.id)).toEqual(['line']);
   });
 
-  it('keeps the link readout after the counts, and its two controls unchanged (FR-118, FR-122c)', () => {
-    draw({ metrics: METRICS, readout: 'https://example.com/page' });
+  // #755 (045 FR-169c): no link target reaches the bar any more; its one extra readout is the body's own (074 R8).
+  it('keeps the body’s own readout after the counts, and its two controls unchanged (074 R8, FR-122c)', () => {
+    draw({ metrics: METRICS, readout: 'Page 2 of 14' });
     const readouts = screen.getByTestId('preview-status-bar-pv').querySelector('.editor-status-strip__group--readouts')!;
-    expect(readouts.lastElementChild).toHaveTextContent('https://example.com/page');
+    expect(readouts.lastElementChild).toHaveTextContent('Page 2 of 14');
     const controls = screen.getByTestId('preview-status-controls-pv');
     expect(within(controls).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual([
       'preview-sync-scroll-pv',

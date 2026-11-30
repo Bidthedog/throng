@@ -19,10 +19,10 @@ import { previewLinkHoverText } from '../../src/renderer/preview/link-dom.js';
  *
  * ══ ROUND FIVE: THE EDITOR'S HALF MOVED OFF THE DECORATION'S `title` ══
  *
- * The maintainer asked for a link's hover to be its plain target, in full, in the native HTML title —
- * "any other popup / hover / title text should be removed". So `link-decorations.ts`'s `title`
- * attribute no longer carries this wording; it carries the target (`link-decorations.test.ts` covers
- * that). What still carries it is the plain-click hint (`showHintForPlainClick`, not exported), and
+ * Round five moved the decoration's `title` off this wording. Since #755 the `title` is the follow hint
+ * (`Ctrl+Click/Ctrl+Enter to follow (internal)`) and the target sits in `HELD_TITLE`
+ * (`link-decorations-scan.test.ts` covers both). What still carries the FR-168 wording is the plain-click
+ * hint (`showHintForPlainClick`, not exported), and
  * for the WEB/protocol hits this suite drives, that function's wording is exactly
  * `linkHoverText(uriHoverDestination(hit.uri), chord)` — the same two calls the terminal's
  * `hoveredLinkTipText` and the preview's `previewLinkHoverText` make for their own web/external kind.

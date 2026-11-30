@@ -98,10 +98,11 @@ describe('on macOS a link follows on Cmd+click (045 FR-040, 070 FR-030)', () => 
 
 describe('external links (FR-091)', () => {
   /*
-   * Through the PREVIEW's channel, not the general one (adversarial review ruling): main opens `mailto:` for
-   * a preview link only (044 FR-091), and keeps http(s)-only for a terminal's (024 FR-019).
+   * Constitution VI, *Every link acts the same* (#755, supersedes the preview's own channel): through the ONE external
+   * route an editor's and a terminal's links take, so `editor.links.protocolAllowlist` governs a preview's `mailto:`
+   * too. Never the general http(s)-only channel, and nothing goes to main's navigate.
    */
-  it('open through window.throng.preview.openExternal, never the general channel, and nothing goes to main', async () => {
+  it('open through window.throng.linkUri.openExternal, never the general channel, and nothing goes to main', async () => {
     await mountDoc();
     ctrlClick('Site');
     expect(panel().openExternal).toHaveBeenCalledWith('https://example.com/');

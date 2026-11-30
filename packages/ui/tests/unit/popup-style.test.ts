@@ -29,11 +29,13 @@ const POPUPS: Readonly<Record<string, string>> = {
   'status-popover': 'resources/status-popover.tsx',
   'info-helper-popover': 'common/help-tip.tsx',
   'cm-ws-hover-name': 'editor/view-whitespace.ts',
-  'link-hint': 'links/link-hint.tsx',
+  // #755: the plain-click hint is a state of the one link popover, which `common/title-tooltips.tsx` draws.
+  'link-hint': 'common/title-tooltips.tsx',
   'editor-pending-chord': 'editor/pending-chord.tsx',
   'zoom-indicator': 'workspace/zoom-indicator.tsx',
   'tree-drag-label': 'explorer/drag-action-label.tsx',
   'title-tooltip': 'common/title-tooltips.tsx',
+  'link-target-popover': 'common/link-target-popover.tsx',
 };
 
 /** What only the shared class may say. Placement, width, wrapping and pointer behaviour stay each popup's own. */

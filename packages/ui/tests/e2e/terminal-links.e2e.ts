@@ -533,11 +533,11 @@ test('a detected path is marked and a look-alike is marked too, a wrapped link i
        * No hover state at all for any of them: an unfollowable hyperlink has none (FR-154).
        *
        * Round five retired the hover tip this used to assert on. The two things that remain are the
-       * status bar's readout and the native `title` on the terminal host — and the title is the one
-       * worth checking here, because FR-169a made it the hover affordance a user actually sees, and
-       * a stale one would name a target that Ctrl+click refuses to follow.
+       * link popup (#755) and the `title` on the terminal host — and the title is the one worth
+       * checking here, because it is the hover popup a user actually sees (the follow hint, #755), and
+       * a stale one would offer to follow a link that Ctrl+click refuses.
        */
-      await expect(win.locator('[data-testid^="terminal-status-link-readout-"]')).toHaveCount(0);
+      await expect(win.locator('[data-testid^="link-target-popover-"].link-target-popover--shown')).toHaveCount(0);
       expect(
         await win.evaluate(() => (() => { const host = document.querySelector('.terminal-panel'); return host?.getAttribute('title') || host?.getAttribute('data-throng-title') || ''; })()),
       ).toBe('');
@@ -675,7 +675,7 @@ test('with editor.links.detectInTerminals off, a program-declared OSC 8 hyperlin
             title: await win.evaluate(
               () => (() => { const host = document.querySelector('.terminal-panel'); return host?.getAttribute('title') || host?.getAttribute('data-throng-title') || ''; })(),
             ),
-            readouts: await win.locator('[data-testid^="terminal-status-link-readout-"]').count(),
+            readouts: await win.locator('[data-testid^="link-target-popover-"].link-target-popover--shown').count(),
           };
         };
         /** Arrive from the row BELOW, so each hover is a fresh query rather than a cached reply. */
@@ -699,7 +699,7 @@ test('with editor.links.detectInTerminals off, a program-declared OSC 8 hyperlin
               expect(got.underline, `${token} is underlined${held}`).toEqual([]);
               expect(got.cursor, `${token} shows the hand${held}`).not.toBe('pointer');
               expect(got.pointerHost, `${token} set the hand on the panel${held}`).toBe(false);
-              expect(got.readouts, `${token} produced a status-bar readout${held}`).toBe(0);
+              expect(got.readouts, `${token} showed the link target popover${held}`).toBe(0);
               expect(got.title, `${token} put a target in the panel's native title${held}`).toBe('');
             } finally {
               if (ctrl) await win.keyboard.up('Control');

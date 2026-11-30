@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { WINDOWS_HOST_TRAITS, configureHostTraits, macosHostTraits } from '@throng/core';
 import {
+  hoveredLinkFollowHint,
   hoveredLinkMenuText,
   hoveredLinkTipText,
   keepsClickFromProgram,
@@ -98,6 +100,9 @@ describe('reader 1 — keepLinkClickFromProgram (FR-043, #198 extended to file l
   });
 
   it('accepts Cmd for macOS, as every other link gesture does (FR-040)', () => {
+    // The one follow modifier is the host's (`links/link-gesture.ts`): Cmd on a macOS host.
+    configureHostTraits(macosHostTraits('/tmp/throng-ipc', []));
+    onTestFinished(() => configureHostTraits(WINDOWS_HOST_TRAITS));
     expect(
       keepsClickFromProgram({
         hovered: FILE,
@@ -167,6 +172,37 @@ describe('reader 2, amended — a file link’s tooltip says where the click goe
   it('an in-project file still names an editor, and macOS still says Cmd', () => {
     expect(hoveredLinkTipText(FILE, 'Ctrl', ROOT)).toBe('Ctrl+Click to open in throng active editor');
     expect(hoveredLinkTipText(OUT_OF_PROJECT, 'Cmd', ROOT)).toBe('Cmd+Click to show in OS Explorer');
+  });
+});
+
+/*
+ * #755: the hover popup's hint. A terminal has no keyboard follow, so it names the click alone, and it
+ * says whether the follow stays in throng (internal) or leaves it (external), from the same destination
+ * the plain-click hint words.
+ */
+describe('#755 — the hover popup’s follow hint', () => {
+  it('a web address leaves throng: external, with no Enter half', () => {
+    expect(hoveredLinkFollowHint(WEB, 'Ctrl')).toBe('Ctrl+Click to follow (external)');
+  });
+
+  it('an allowlisted protocol leaves throng too', () => {
+    expect(hoveredLinkFollowHint({ kind: 'web', uri: 'mailto:a@example.com' }, 'Ctrl')).toBe(
+      'Ctrl+Click to follow (external)',
+    );
+  });
+
+  it('an in-project file opens in throng: internal, whichever editor the preference picks', () => {
+    expect(hoveredLinkFollowHint(FILE, 'Ctrl', ROOT)).toBe('Ctrl+Click to follow (internal)');
+    expect(hoveredLinkFollowHint(FILE, 'Ctrl', ROOT, { openTarget: 'new' })).toBe('Ctrl+Click to follow (internal)');
+  });
+
+  it('an out-of-project file and a folder go to OS Explorer: external', () => {
+    expect(hoveredLinkFollowHint(OUT_OF_PROJECT, 'Ctrl', ROOT)).toBe('Ctrl+Click to follow (external)');
+    expect(hoveredLinkFollowHint(FOLDER, 'Ctrl', ROOT)).toBe('Ctrl+Click to follow (external)');
+  });
+
+  it('says Cmd on macOS', () => {
+    expect(hoveredLinkFollowHint(WEB, 'Cmd')).toBe('Cmd+Click to follow (external)');
   });
 });
 

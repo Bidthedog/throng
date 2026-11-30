@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { LINK_HINT_MS } from '@throng/core';
 import {
   openApp,
   createProject as newProject,
@@ -308,7 +307,7 @@ async function clickLink(win: Page, text: string, opts: { ctrl: boolean }): Prom
 
   // Rest on the link so xterm resolves it, THEN press. See the gesture note in the header.
   await win.mouse.move(x, y);
-  // sleep-justified: xterm's Linkifier2 resolves the hovered link internally with no DOM signal of its own. The visible proxy is the status bar's link readout, but it appears only once throng's OWN resolution answers, which is a strictly later event than the one this wait is for — so waiting on it would couple every press to a main-process round trip that the press does not need.
+  // sleep-justified: xterm's Linkifier2 resolves the hovered link internally with no DOM signal of its own. The visible proxy is the link popup (#755), but it appears only once throng's OWN resolution answers, which is a strictly later event than the one this wait is for — so waiting on it would couple every press to a main-process round trip that the press does not need.
   await win.waitForTimeout(300);
   if (opts.ctrl) await win.keyboard.down(LINK_MODIFIER);
   await win.mouse.down();
@@ -542,16 +541,16 @@ test('a PLAIN click on a link opens nothing — it keeps its terminal meaning', 
       await opens.reset();
 
       // 045 T280 (FR-164, FR-167) — resting on the link WITHOUT Ctrl already shows the hand and names
-      // the target in the status bar. Neither waits for a modifier any more.
+      // the target in the link target popover. Neither waits for a modifier any more.
       const pid = ((await term.getAttribute('data-testid')) ?? '').replace(/^terminal-/, '');
       const linkRow = win.locator('.xterm-rows > div', { hasText: url }).last();
       await expectHoverWithoutCtrl(win, term, linkRow, url, pid);
 
       await clickLink(win, url, { ctrl: false });
 
-      // 045 T280 (FR-165 – FR-165d) — the plain click raised the ONE hint, at the link's own
-      // bottom-right in real cell geometry, fully on screen; and Ctrl hides it at once.
-      await expectHintAtLinkThenCtrlHides(win, linkRow, url);
+      // 045 T280 (FR-165 – FR-165d) — the plain click raised the ONE hint, below the click as the
+      // hover popup sits, fully on screen; and Ctrl shows the link's target (#755).
+      await expectHintBelowClickThenCtrlShowsTarget(win, linkRow);
 
       // A bare `expect(await opens.urls()).toEqual([])` right here would be satisfied whether the
       // click genuinely opens nothing, or the app just hasn't gotten around to it yet — the exact
@@ -599,7 +598,7 @@ async function hoverUntilMarked(win: Page, row: Locator, text: string, what: str
 }
 
 /**
- * 045 T280 (FR-164, FR-167) — the hand and the status-bar target on a hover with NO modifier held.
+ * 045 T280 (FR-164, FR-167) — the hand and the link popup's target (#755) on a hover with NO modifier held.
  * The hand is read twice: the class `link-marks.ts` puts on the panel, and the computed cursor under
  * the pointer, which is what `terminal.css` turns that class into.
  */
@@ -609,49 +608,24 @@ async function expectHoverWithoutCtrl(win: Page, term: Locator, row: Locator, te
     true,
   );
   expect(await cursorAt(win, at), 'the computed cursor over a hovered link').toBe('pointer');
-  await expect(win.getByTestId(`terminal-status-link-readout-${pid}`)).toHaveText(text);
+  const popover = win.getByTestId(`link-target-popover-${pid}`);
+  await expect(popover).toHaveClass(/link-target-popover--shown/);
+  await expect(popover).toHaveText(text);
 }
 
 /**
- * 045 T280 (FR-165a – FR-165d) — the plain-click hint, read against the REAL rendered cells.
+ * 045 T280 (FR-165a – FR-165d), revised by #755 — the plain-click hint, read against the REAL rendered cells.
  *
- * Its anchor is the link's own last cell's bottom-right (`terminalLinkHintAnchor`, from xterm's cell
- * geometry), so the hint's top-left must sit on the right edge of the link's last glyph and the
- * bottom of its row — within one cell, since the anchor divides the screen's width by the columns
- * while the glyph box is the DOM renderer's. Then Ctrl hides it, and the hide is proven to be Ctrl's
- * rather than `LINK_HINT_MS` running out by timing it against that constant.
+ * The hint is a state of the one link popover, so it sits where the hover popup sits: just below the click, which
+ * landed on the link's row (`pointerPopupAnchor`). Fully on screen (FR-165c). Holding Ctrl (Cmd on macOS) turns it
+ * into `Visit <target>`, read from the terminal host's held target, and letting go brings the warning back.
  */
-async function expectHintAtLinkThenCtrlHides(win: Page, row: Locator, text: string): Promise<void> {
+async function expectHintBelowClickThenCtrlShowsTarget(win: Page, row: Locator): Promise<void> {
   const hint = win.getByTestId('link-hint');
   await expect(hint, 'a plain click on a link raised no hint').toBeVisible({ timeout: 5000 });
-  const shownAt = Date.now();
   await expect(hint).toContainText(LINK_MODIFIER_LABEL);
 
   const rowBox = (await row.boundingBox())!;
-  const last = await row.evaluate((el, want) => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const nodes: Text[] = [];
-    let all = '';
-    while (walker.nextNode()) {
-      nodes.push(walker.currentNode as Text);
-      all += walker.currentNode.textContent ?? '';
-    }
-    const at = all.replace(/\u00a0/g, ' ').indexOf(want) + want.length - 1;
-    let seen = 0;
-    for (const node of nodes) {
-      const length = (node.textContent ?? '').length;
-      if (at < seen + length) {
-        const range = document.createRange();
-        range.setStart(node, at - seen);
-        range.setEnd(node, at - seen + 1);
-        const r = range.getBoundingClientRect();
-        return { right: r.right, width: r.width };
-      }
-      seen += length;
-    }
-    return null;
-  }, text);
-  expect(last, `the row does not hold ${text}`).not.toBeNull();
   const box = (await hint.boundingBox())!;
   const viewport = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
   // Fully on screen (FR-165c).
@@ -659,20 +633,18 @@ async function expectHintAtLinkThenCtrlHides(win: Page, row: Locator, text: stri
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-  // At the link's bottom-right (FR-165b) — never over its own text.
-  expect(Math.abs(box.x - last!.right), `hint left ${box.x} vs link end ${last!.right}`).toBeLessThanOrEqual(last!.width);
-  expect(Math.abs(box.y - (rowBox.y + rowBox.height)), `hint top ${box.y} vs row bottom`).toBeLessThanOrEqual(
-    rowBox.height / 2,
-  );
+  // Below the click, as the hover popup sits: under the clicked row's top, within a row and the pointer offset.
+  expect(box.y, `hint top ${box.y} vs row top ${rowBox.y}`).toBeGreaterThan(rowBox.y);
+  expect(box.y, `hint top ${box.y} vs row bottom`).toBeLessThanOrEqual(rowBox.y + rowBox.height + 2 * 18);
 
-  // FR-165d — Ctrl (Cmd on macOS) hides it at once.
+  // #755 — Ctrl (Cmd on macOS) shows the link's full target in the same popover; letting go restores the warning.
   await win.keyboard.down(LINK_MODIFIER);
   try {
-    await expect(hint, 'Ctrl did not hide the hint').toHaveCount(0, { timeout: 1000 });
+    await expect(hint, 'Ctrl did not show the link target').toContainText('Visit ', { timeout: 1000 });
   } finally {
     await win.keyboard.up(LINK_MODIFIER);
   }
-  expect(Date.now() - shownAt, 'the hint went on its own timer, not on Ctrl').toBeLessThan(LINK_HINT_MS);
+  await expect(hint).toContainText(LINK_MODIFIER_LABEL, { timeout: 1000 });
 }
 
 /**
@@ -874,7 +846,7 @@ test('Ctrl+clicking a link on the ALTERNATE screen opens exactly once', { tag: [
         expect(await cursorAt(win, altAt)).toBe('pointer');
         await win.mouse.down();
         await win.mouse.up();
-        await expectHintAtLinkThenCtrlHides(win, altRow, 'ALTLINKTEXT');
+        await expectHintBelowClickThenCtrlShowsTarget(win, altRow);
         await win.mouse.move(2, 2);
         await win.keyboard.press('r');
         await expect(term).toContainText('REPAINTED', { timeout: 10_000 });
@@ -1033,12 +1005,11 @@ function leftPresses(bytes: string): number[] {
  * `terminal-links.e2e.ts`, where a same-row nudge underlined nothing in 20 seconds while an https
  * URL in the same row underlined at once, the web scanner needing no round trip.
  *
- * The signal is the status bar's link readout, which is a positive fact rather than a duration: it is
+ * The signal is the link popup (#755) showing, which is a positive fact rather than a duration: it is
  * written from `hoveredLink`, and a file link is in `hoveredLink` only once it has resolved.
  *
- * It used to be the hover TIP, which round five deleted — the maintainer asked for a link's hover to
- * be its address in a native HTML `title` and nothing else, and a native title is drawn by the OS
- * where Playwright cannot see it. The readout is written from the same `hoveredLink` on the same
+ * It used to be the hover TIP, which round five deleted. The hover is now the host's `title` (the follow
+ * hint, #755), shown after the title layer's 500ms delay. The popup is fed from the same `hoveredLink` on the same
  * beat, so it says exactly what the tip said about resolution, and it says it without the 500ms
  * show delay the tip was gated by.
  */
@@ -1056,7 +1027,7 @@ async function armFileLink(win: Page, text: string): Promise<LinkPoint> {
   // Measured per character rather than divided out of a column count — see `charPoint`.
   const point = await charPoint(row, text, 3);
   const at: LinkPoint = { ...point, row: box.height };
-  const readout = win.locator('[data-testid^="terminal-status-link-readout-"]');
+  const readout = win.locator('[data-testid^="link-target-popover-"].link-target-popover--shown');
   /*
    * THREE PHASES, ONE PER PROBE, AND THE SPACING BETWEEN THEM IS THE POINT.
    *

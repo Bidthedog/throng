@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownBody } from '../../src/renderer/preview/providers/markdown/markdown-body.js';
 import type { PreviewBodyProps } from '../../src/renderer/preview/provider-view.js';
 import { EditorOpenListener } from '../../src/renderer/editor/editor-open.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import { __resetPreviewStore } from '../../src/renderer/preview/preview-store.js';
 import { COLD, ROOT, mountMarkdownPreview, type MountedPreviewWindow } from './helpers/mount-preview-panel.js';
 
@@ -140,11 +141,12 @@ describe('every whole-value link form of the editor is a link (FR-132, SC-015)',
     expect(linkIn(host, key)).toEqual(expected);
   });
 
-  it('a link that has a destination names it on hover, as the editor’s hover does', async () => {
+  it('a link that has a destination says how to follow it on hover, and names it under Ctrl (#755)', async () => {
     const host = await draw(doc(LINK_TYPES_FRONT_MATTER));
     const a = cell(host, 'path_line').querySelector('a')!;
     expect(a.textContent).toBe('./test.ts:3');
-    expect(a.getAttribute('title')).toBe('./test.ts:3');
+    expect(a.getAttribute('title')).toBe('Ctrl+Click/Ctrl+Enter to follow (internal)');
+    expect(a.getAttribute(HELD_TITLE)).toBe('./test.ts:3');
     expect(a.getAttribute('role')).toBe('link');
     expect(a.getAttribute('tabindex')).toBe('0');
   });

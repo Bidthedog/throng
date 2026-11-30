@@ -5,6 +5,7 @@ import {
   LINK_ALT_BUFFER_HOST_CLASS,
   LINK_POINTER_HOST_CLASS,
 } from '../../src/renderer/terminal/link-marks.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 
 /**
  * 045 T185 — the terminal's link AFFORDANCE, drawn as xterm decorations (FR-130, FR-131, FR-135,
@@ -479,19 +480,53 @@ describe('T280 — a mark whose marker xterm disposed is drawn again on the next
 });
 
 /*
- * Round five (maintainer) — "hovering over a link in a terminal … should simply show the link text,
- * in full, in the HTML title popup." The bespoke floating tooltip is gone from the terminal entirely
- * (`use-terminal.ts`, not this file); this is what replaced it: a native `title` on `deps.host`, set
- * for exactly as long as a LIVE hover lasts.
+ * #755 (superseding round five's FR-169a, "the link text, in full, in the HTML title popup"): the
+ * hovered link's popup says how to follow it, and shows its full target while the follow modifier is
+ * held. xterm's canvas has no element per link, so both go on `deps.host`: the hint as `title`, the
+ * target as `HELD_TITLE`, set for exactly as long as a LIVE hover lasts. The swap itself is the title
+ * layer's (`title-tooltips.test.ts`).
  */
-describe('round five — the hovered link’s native `title` (link-marks.ts, "THE HOVER TITLE")', () => {
-  function mountWithTitledHost(): {
-    terminal: FakeTerminal;
-    marks: ReturnType<typeof createLinkMarks>;
-    host: { classes: Set<string>; classList: { toggle(c: string, on?: boolean): void }; title: string };
-  } {
+describe('#755 — the hovered link’s popup on the host (link-marks.ts, "THE HOVER TITLE")', () => {
+  interface TitledHost {
+    classes: Set<string>;
+    classList: { toggle(c: string, on?: boolean): void };
+    title: string;
+    attrs: Map<string, string>;
+    /** Every write in order, so the target-before-hint rule can be read back. */
+    writes: string[];
+    setAttribute(name: string, value: string): void;
+    removeAttribute(name: string): void;
+  }
+
+  function titledHost(): TitledHost {
+    const attrs = new Map<string, string>();
+    const writes: string[] = [];
+    let title = '';
+    return {
+      ...hostLike(),
+      attrs,
+      writes,
+      get title() {
+        return title;
+      },
+      set title(value: string) {
+        writes.push('title');
+        title = value;
+      },
+      setAttribute(name, value) {
+        writes.push(name);
+        attrs.set(name, value);
+      },
+      removeAttribute(name) {
+        writes.push(`-${name}`);
+        attrs.delete(name);
+      },
+    };
+  }
+
+  function mountWithTitledHost(): { terminal: FakeTerminal; marks: ReturnType<typeof createLinkMarks>; host: TitledHost } {
     const terminal = new FakeTerminal();
-    const host = { ...hostLike(), title: '' };
+    const host = titledHost();
     const marks = createLinkMarks({
       terminal,
       cols: COLS,
@@ -501,41 +536,61 @@ describe('round five — the hovered link’s native `title` (link-marks.ts, "TH
     return { terminal, marks, host };
   }
 
-  it('falls back to the mark’s own uri (an OSC 8 target) or text (web/file) with no caller wording', () => {
-    const { marks, host } = mountWithTitledHost();
-    marks.sync([WEB], WEB, false);
-    expect(host.title).toBe(WEB.text);
+  const EXTERNAL = { hint: 'Ctrl+Click to follow (external)', target: 'https://example.com/a' };
+  const INTERNAL = { hint: 'Ctrl+Click to follow (internal)', target: 'D:\\resolved\\path.ts' };
 
-    marks.sync([OSC8], OSC8, false);
-    expect(host.title).toBe(OSC8.uri);
+  it('a live hover puts the hint in `title` and the full target in HELD_TITLE', () => {
+    const { marks, host } = mountWithTitledHost();
+    marks.sync([WEB], WEB, false, EXTERNAL);
+    expect(host.title).toBe('Ctrl+Click to follow (external)');
+    expect(host.attrs.get(HELD_TITLE)).toBe('https://example.com/a');
+
+    marks.sync([WEB], WEB, false, INTERNAL);
+    expect(host.title).toBe('Ctrl+Click to follow (internal)');
+    expect(host.attrs.get(HELD_TITLE)).toBe('D:\\resolved\\path.ts');
   });
 
-  it('a caller-supplied `hoverTitle` wins over the fallback', () => {
+  it('writes the target before the hint, so the title layer’s swap reads the new target', () => {
     const { marks, host } = mountWithTitledHost();
-    marks.sync([WEB], WEB, false, 'D:\\resolved\\path.ts');
-    expect(host.title).toBe('D:\\resolved\\path.ts');
+    marks.sync([WEB], WEB, false, EXTERNAL);
+    expect(host.writes.indexOf(HELD_TITLE)).toBeLessThan(host.writes.lastIndexOf('title'));
   });
 
-  it('clears the instant the pointer leaves — no stale title', () => {
+  it('a sync that names the same target leaves HELD_TITLE alone', () => {
+    const { marks, host } = mountWithTitledHost();
+    marks.sync([WEB], WEB, false, EXTERNAL);
+    marks.sync([WEB], WEB, false, EXTERNAL);
+    expect(host.writes.filter((w) => w === HELD_TITLE)).toHaveLength(1);
+  });
+
+  it('a hover with no wording from the caller sets neither', () => {
     const { marks, host } = mountWithTitledHost();
     marks.sync([WEB], WEB, false);
-    expect(host.title).toBe(WEB.text);
-    marks.sync([WEB], null, false);
     expect(host.title).toBe('');
+    expect(host.attrs.has(HELD_TITLE)).toBe(false);
   });
 
-  it('a hovered target that turns out not to be a live link (FR-154) gets no title either', () => {
+  it('clears both the instant the pointer leaves, so neither goes stale', () => {
+    const { marks, host } = mountWithTitledHost();
+    marks.sync([WEB], WEB, false, EXTERNAL);
+    marks.sync([WEB], null, false, null);
+    expect(host.title).toBe('');
+    expect(host.attrs.has(HELD_TITLE)).toBe(false);
+  });
+
+  it('a hovered target that turns out not to be a live link (FR-154) gets neither', () => {
     const { marks, host } = mountWithTitledHost();
     const dead = link('osc8', 'label', [3, 9], [12, 9], 'notascheme:foo');
-    marks.sync([dead], dead, false);
+    marks.sync([dead], dead, false, { hint: 'Ctrl+Click to follow (external)', target: 'notascheme:foo' });
     expect(host.title).toBe('');
+    expect(host.attrs.has(HELD_TITLE)).toBe(false);
   });
 
-  it('dispose clears it', () => {
+  it('dispose clears both', () => {
     const { marks, host } = mountWithTitledHost();
-    marks.sync([WEB], WEB, false);
-    expect(host.title).toBe(WEB.text);
+    marks.sync([WEB], WEB, false, EXTERNAL);
     marks.dispose();
     expect(host.title).toBe('');
+    expect(host.attrs.has(HELD_TITLE)).toBe(false);
   });
 });

@@ -7,8 +7,8 @@
  * An editor carries Open Preview in its status bar; a preview carries the route back — in the same
  * element, with the same classes, following the same `editor.showStatusBar` setting, and in the same
  * trailing controls group, so it is never hidden by width. A rendered document has no caret and no character
- * count worth reporting, so its one readout is a hovered or focused link's target (FR-118, iteration
- * 2026-09-15) — the mounted behaviour is `preview-link-readout.test.ts`'s.
+ * count worth reporting. FR-118 once put a hovered or focused link's target here; #755 (045 FR-169c) moved it to
+ * the panel's link target popup, so the bar carries only the counts and the body's own readout (074 R8).
  *
  * One button, token `editorPanel`, named *Open in Editor* in both states (v1 review, #732): unpressed while the
  * preview is standalone, pressed while it is parented. A binary provider has no editor at all, so its preview's bar would
@@ -63,7 +63,8 @@ afterEach(() => {
 describe('the preview status bar looks like the editor’s (FR-015a)', () => {
   /*
    * Amended for FR-118 (iteration 2026-09-15), which supersedes FR-015a's "it carries no readouts" for ONE
-   * readout: the hovered or focused link's target. With nothing to name, the readouts group is still empty.
+   * readout: the hovered or focused link's target. #755 (045 FR-169c) took that target off the bar; the one extra
+   * readout is now the body's own (074 R8).
    */
   /*
    * #637 (FR-118a) amends this again: the readouts group now carries the document's counts once they settle. With
@@ -91,7 +92,7 @@ describe('the preview status bar looks like the editor’s (FR-015a)', () => {
     ]);
   });
 
-  it('with a readout, shows that text in the editor strip’s readout class — the controls group unchanged (FR-118)', () => {
+  it('with the body’s readout, shows that text in the editor strip’s readout class — the controls group unchanged (074 R8)', () => {
     const draw = (readout: string | null) =>
       render(
         createElement(PreviewStatusBar, {
@@ -104,7 +105,7 @@ describe('the preview status bar looks like the editor’s (FR-015a)', () => {
           readout,
         }),
       );
-    const target = 'D:/proj/docs/a-very-long-folder-name/setup.md#install';
+    const target = 'Page 12,345 of 99,999';
     const view = draw(target);
     const strip = screen.getByTestId('preview-status-bar-pv');
     const readouts = strip.querySelector('.editor-status-strip__group--readouts') as HTMLElement;

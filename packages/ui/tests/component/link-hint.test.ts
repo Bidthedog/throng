@@ -111,13 +111,27 @@ describe('LinkHint — what hides it (FR-165d)', () => {
     expect(screen.queryByTestId('link-hint')).toBeNull();
   });
 
-  it('hides at once on a Ctrl keydown — which also covers a link Ctrl+click, since Ctrl must already be held', () => {
+  it('hides at once on a Ctrl keydown when it carries no target to show', () => {
     mount();
     act(() => showLinkHint({ text: 'x', anchor: ANCHOR }, 60_000));
     act(() => {
       fireEvent.keyDown(window, { key: 'Control' });
     });
     expect(screen.queryByTestId('link-hint')).toBeNull();
+  });
+
+  // #755 — one link popover: over a hint that carries its link's target, the modifier shows the target instead.
+  it('shows "Visit <target>" while Ctrl is held when it carries its link’s target', () => {
+    mount();
+    act(() => showLinkHint({ text: 'x', anchor: ANCHOR, held: 'https://example.test/' }, 60_000));
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Control', ctrlKey: true });
+    });
+    expect(screen.getByTestId('link-hint')).toHaveTextContent('Visit https://example.test/');
+    act(() => {
+      fireEvent.keyUp(window, { key: 'Control' });
+    });
+    expect(screen.getByTestId('link-hint')).toHaveTextContent('x');
   });
 
   it('hides at once on window blur', () => {
