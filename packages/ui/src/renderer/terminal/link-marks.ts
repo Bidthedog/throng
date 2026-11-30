@@ -1,3 +1,4 @@
+import { HELD_TITLE } from '../common/title-tooltips.js';
 import { hyperlinkTargetKind } from './terminal-link-activation.js';
 
 /**
@@ -32,22 +33,32 @@ import { hyperlinkTargetKind } from './terminal-link-activation.js';
  * carrying control characters or `%00` (FR-156) get no mark, no hover state and no pointer. The
  * judgement lives here so no caller can forget it.
  *
- * ══ THE HOVER TITLE (round five, maintainer correction) ══
+ * ══ THE HOVER TITLE (#755, superseding round five's FR-169a) ══
  *
- * "Hovering over a link in a terminal … should simply show the link text, in full, in the HTML title
- * popup." xterm's canvas has no per-glyph DOM element to hang a native `title` on, so it goes on
- * `deps.host` — the same element `LINK_POINTER_HOST_CLASS` is already toggled on — for as long as a
- * FOLLOWABLE link is hovered, and is cleared the instant it is not (hover-out, a dead OSC 8 target, or
- * dispose). The bespoke floating tooltip this used to be is gone from the terminal entirely; only this
- * native title, and the click-triggered bottom-right hint (`renderer/links/link-hint.tsx`, unrelated to
- * this file), remain.
+ * A hovered link's popup says how to follow it (`Ctrl+Click to follow (external)`), and shows the
+ * link's full target while the follow modifier is held. xterm's canvas has no per-glyph DOM element to
+ * hang a `title` on, so both go on `deps.host`, the same element `LINK_POINTER_HOST_CLASS` is toggled
+ * on: the hint as its `title`, the target as its `HELD_TITLE` attribute, which the title layer
+ * (`renderer/common/title-tooltips.tsx`) swaps in while the modifier is down. They are set for as long
+ * as a FOLLOWABLE link is hovered and cleared together the instant it is not (hover-out, a dead OSC 8
+ * target, or dispose). The click-triggered hint (`renderer/links/link-hint.tsx`) is unrelated to this
+ * file.
  *
- * The text is `hoverTitle` when the caller supplies one, else the mark's own `uri` (an OSC 8 target,
- * verbatim) or `text` (a web url, or a detected path's RAW span — not run through
- * `hoveredLinkReadoutText`'s by-name resolution, since this module never sees a base directory or a
- * project root). A caller that wants byte-parity with the status-bar readout for a relative path passes
- * the same string it already computed for `setTerminalLinkReadout` as `hoverTitle`.
+ * The caller words both (`LinkHoverTitle`): the hint from where a click lands, which this module
+ * cannot judge without a project root, and the target as the same string the link popup (#755)
+ * shows. A sync with no wording sets neither.
+ *
+ * `HELD_TITLE` is written BEFORE `title`. The title layer re-reads both when it sees the owner rewrite
+ * `title` under a resting pointer, so the swap must find the new target already in place.
  */
+
+/** #755: what the hovered link's popup says, and what it shows while the follow modifier is held. */
+export interface LinkHoverTitle {
+  /** `Ctrl+Click to follow (internal)` / `(external)`: the popup's text at rest. */
+  readonly hint: string;
+  /** The link's full target, as the link popup (#755) names it. */
+  readonly target: string;
+}
 
 /** A link as the provider or xterm hands it over — 1-based inclusive range — with its kind. */
 export interface MarkedLink {
@@ -92,13 +103,16 @@ export interface LinkMarksDeps {
   /** Columns in a row — a number, or a reader for a terminal that resizes. */
   readonly cols: number | (() => number);
   /**
-   * Where the hand pointer is shown (FR-135): the class is toggled on this element. Round five: also
-   * where the hovered link's native `title` is set and cleared — see "THE HOVER TITLE" above. A real
-   * `HTMLElement` (xterm's mount point) satisfies this structurally; `title` is declared here only
-   * because that is all this module reads or writes on it.
+   * Where the hand pointer is shown (FR-135): the class is toggled on this element. Also where the
+   * hovered link's `title` and `HELD_TITLE` are set and cleared: see "THE HOVER TITLE" above. A real
+   * `HTMLElement` (xterm's mount point) satisfies this structurally.
    */
   readonly host?:
-    | ({ readonly classList: { toggle(c: string, on?: boolean): boolean | void } } & { title?: string })
+    | ({ readonly classList: { toggle(c: string, on?: boolean): boolean | void } } & {
+        title?: string;
+        setAttribute(name: string, value: string): void;
+        removeAttribute(name: string): void;
+      })
     | null;
   /** FR-159: the current protocol allowlist, read per sync. Absent: the shipped one. */
   readonly allowlist?: () => ReadonlySet<string>;
@@ -110,16 +124,15 @@ export interface LinkMarks {
    * the pointer. `modifierHeld` no longer changes anything drawn — FR-164 withdrew the modifier-only
    * hand — and is accepted so a caller that still tracks the modifier need not change shape.
    *
-   * Round five: also sets `deps.host`'s native `title` to `hoverTitle` while `hovered` is a LIVE,
-   * followable link (dropped to `''` the instant it is not — hover-out, or a dead OSC 8 target with no
-   * hover state at all). `hoverTitle` absent falls back to `hovered.uri ?? hovered.text` — see "THE
-   * HOVER TITLE" at the top of this file.
+   * #755: also puts `hoverTitle` on `deps.host` (hint as `title`, target as `HELD_TITLE`) while
+   * `hovered` is a LIVE, followable link, and clears both the instant it is not (hover-out, or a dead
+   * OSC 8 target with no hover state at all). See "THE HOVER TITLE" at the top of this file.
    */
   sync(
     links: readonly MarkedLink[],
     hovered: MarkedLink | null,
     modifierHeld?: boolean,
-    hoverTitle?: string | null,
+    hoverTitle?: LinkHoverTitle | null,
   ): void;
   dispose(): void;
 }
@@ -197,6 +210,22 @@ export function createLinkMarks(deps: LinkMarksDeps): LinkMarks {
     return hyperlinkTargetKind(uri, deps.allowlist?.()) !== null;
   };
 
+  /** The target first, then the hint: the title layer re-reads both when it sees `title` change. */
+  // The last target written. Nothing else writes `HELD_TITLE` on the host, so a sync that names the same
+  // target (every render pass does) leaves the attribute alone rather than wake the title layer's observer.
+  let heldWritten: string | null = null;
+  const setHostTitle = (title: LinkHoverTitle | null): void => {
+    const host = deps.host;
+    if (!host) return;
+    const held = title?.target ?? null;
+    if (held !== heldWritten) {
+      if (held === null) host.removeAttribute(HELD_TITLE);
+      else host.setAttribute(HELD_TITLE, held);
+      heldWritten = held;
+    }
+    host.title = title?.hint ?? '';
+  };
+
   return {
     sync(links, hovered, _modifierHeld, hoverTitle) {
       const live = new Map<string, MarkedLink>();
@@ -226,20 +255,17 @@ export function createLinkMarks(deps: LinkMarksDeps): LinkMarks {
       deps.host?.classList.toggle(LINK_POINTER_HOST_CLASS, pointerShown);
       // Read per sync: a buffer switch clears the marks through a sync (D5), so this follows it.
       deps.host?.classList.toggle(LINK_ALT_BUFFER_HOST_CLASS, deps.terminal.buffer.active.type === 'alternate');
-      // Round five — "THE HOVER TITLE" above: a live hover gets a native title (the caller's exact
-      // wording, or the mark's own uri/text as a fallback); anything else — nothing hovered, or a
-      // hovered target that turned out not to be a live link (FR-154) — clears it, so a title never
-      // survives past the pointer leaving the link.
-      if (deps.host) {
-        deps.host.title = hoveredKeys.size > 0 ? (hoverTitle ?? hovered!.uri ?? hovered!.text) : '';
-      }
+      // #755, "THE HOVER TITLE" above: a live hover gets the caller's hint and target. Nothing
+      // hovered, or a hovered target that is not a live link (FR-154), clears both, so neither
+      // survives the pointer leaving the link.
+      setHostTitle(hoveredKeys.size > 0 ? (hoverTitle ?? null) : null);
     },
     dispose() {
       for (const mark of marks.values()) drop(mark);
       marks.clear();
       deps.host?.classList.toggle(LINK_POINTER_HOST_CLASS, false);
       deps.host?.classList.toggle(LINK_ALT_BUFFER_HOST_CLASS, false);
-      if (deps.host) deps.host.title = '';
+      setHostTitle(null);
     },
   };
 }

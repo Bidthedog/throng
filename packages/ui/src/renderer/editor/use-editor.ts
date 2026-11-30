@@ -123,7 +123,7 @@ import {
   takeEditorViewState,
 } from './editor-view-state.js';
 import { forgetPanelCaret, setPanelCaret } from './caret-store.js';
-import { clearEditorHoveredLink, setEditorHoveredLink } from './editor-hovered-link-store.js';
+import { clearEditorHoveredLink, setEditorCaretLink, setEditorHoveredLink } from './editor-hovered-link-store.js';
 import { hideLinkHintFor } from '../links/link-hint-store.js';
 import { syncMarkExtension } from './sync-mark.js';
 import { attachEditorScrollRelay, type EditorScrollRelay } from './editor-scroll-relay.js';
@@ -807,6 +807,8 @@ export function useEditor(params: UseEditorParams): void {
     openTarget: () => metaRef.current.settings.openTarget,
     previewRegistry: () => previewProvidersRef.current.registry,
     previewSettings: () => metaRef.current.settings.previews,
+    // #755: the Enter half of the hover popup names the key the user bound, or nothing where unbound.
+    followKey: () => firstBinding(keybindingsRef.current, 'preview.followLink') ?? null,
     // FR-103: a web link goes to the system browser by the one route the terminal takes too; a file
     // link goes through the click rule.
     follow: (hit) =>
@@ -900,6 +902,7 @@ export function useEditor(params: UseEditorParams): void {
     openTarget: () => linkDepsRef.current!.openTarget?.() ?? 'lastActive',
     previewRegistry: () => linkDepsRef.current!.previewRegistry?.(),
     previewSettings: () => linkDepsRef.current!.previewSettings?.(),
+    followKey: () => linkDepsRef.current!.followKey?.() ?? null,
     follow: (hit) => linkDepsRef.current!.follow(hit),
   }).current;
   const linkPointer = useRef(createLinkPointerHandlers(linkDeps)).current;
@@ -908,6 +911,8 @@ export function useEditor(params: UseEditorParams): void {
   const detectLinks = settings.links.detectInEditors;
   /** FR-159, FR-178 — a value key for what the scan reads, so an edit rebuilds the marks at once. */
   const linkScan = linkScanKey(settings.links);
+  /** #755 — what the marks' hover popup is worded with, so a rebind or an open-target change rewords it at once. */
+  const linkWording = `${firstBinding(keybindings, 'preview.followLink') ?? ''}|${settings.openTarget}`;
 
   /**
    * 045 FR-169 – FR-171, FR-170a – FR-170c, §5 — open the ONE Link menu over the link the menu was
@@ -1109,12 +1114,15 @@ export function useEditor(params: UseEditorParams): void {
    * 045 FR-159 / FR-178 (round four): a change to the known extensions or the protocol allowlist
    * rebuilds the marks the same way. The scan reads them live (`linkDeps.scanOptions`); this only makes
    * the redraw immediate rather than waiting for the next edit or scroll.
+   *
+   * #755: a rebind of `preview.followLink` or a change to `editor.openTarget` rewords the hover popup the
+   * same way.
    */
   useEffect(() => {
     viewRef.current?.dispatch({
       effects: linkCompartment.reconfigure(editorLinkExtension(linkDeps)),
     });
-  }, [detectLinks, linkScan, linkDeps]);
+  }, [detectLinks, linkScan, linkWording, linkDeps]);
 
   // FR-045 — the Open Link chord is dispatched at the window (it has to be: CodeMirror's own
   // `defaultKeymap` binds Ctrl+Enter), and the window knows a panel id and nothing else.
@@ -1730,7 +1738,7 @@ export function useEditor(params: UseEditorParams): void {
        * 045 FR-167 (review round four, editor L1) — the hovered link belongs to the OUTGOING
        * document. A Ctrl+click that loads its target into this same panel (023 FR-025's "Active
        * Editor") never moves the pointer, so `mouseleave` never fires and the hit would survive the
-       * swap — leaving the status bar naming a link the panel no longer shows. Cleared here, where
+       * swap — leaving the link popup naming a link the panel no longer shows. Cleared here, where
        * the document changes, rather than only in `disposeEditor`, which a swap never reaches.
        */
       clearEditorHoveredLink(panelId);
@@ -2001,11 +2009,29 @@ export function useEditor(params: UseEditorParams): void {
     replicaRef.current = replica;
     /** Set once the view exists (below); the listener can fire only after that. */
     let scrollRelay: EditorScrollRelay | null = null;
+    /** #755 — whether the pointer placed the caret last; a caret the pointer put in a link opens no popup. */
+    let caretByPointer = false;
 
     const updateListener = EditorView.updateListener.of((update) => {
       // 044 FR-121f — the top line can change with no scroll event (lines inserted above the viewport,
       // a reflow at the top). Its own guard, above the one below, which it must never widen.
       if (update.docChanged || update.geometryChanged) scrollRelay?.onUpdate(update);
+      /*
+       * #755 — the link the keyboard caret sits in keeps the link popup up, as a focused link does in a preview.
+       * It is the link the Open Link chord would follow (FR-044: one empty caret inside a link), and only while
+       * the editor has focus. A click into a link counts as the pointer's, so it fades on pointer leave. Its own
+       * guard, above the one below.
+       */
+      if (update.docChanged || update.selectionSet || update.focusChanged) {
+        if (update.transactions.some((tr) => tr.isUserEvent('select.pointer'))) caretByPointer = true;
+        else if (update.selectionSet) caretByPointer = false;
+        const { ranges, main } = update.state.selection;
+        const atCaret =
+          !caretByPointer && update.view.hasFocus && ranges.length === 1 && main.empty
+            ? linkAtPosition(update.state, main.head, linkDeps)
+            : null;
+        setEditorCaretLink(panelId, atCaret);
+      }
       /*
        * 040 US1 — the status bar's readouts ride THIS listener (FR-008: no figure adds one of its
        * own, in the hottest path in the editor).
@@ -2200,7 +2226,7 @@ export function useEditor(params: UseEditorParams): void {
             mousedown: (event, target) => linkPointer.mousedown(event, target),
             mouseup: (event, target) => linkPointer.mouseup(event, target),
             /*
-             * 045 FR-167 — the status-bar readout's source. `linkAtPosition` is the SAME hit-test the
+             * 045 FR-167 — the link popup's source. `linkAtPosition` is the SAME hit-test the
              * decoration and the pointer handlers use, so the readout can never name a link the mark
              * does not draw. Never claims the event (always `false`): this is an observer, not a
              * gesture.

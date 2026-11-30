@@ -89,12 +89,17 @@ export interface RenderEnvironment {
    */
   readonly frontMatter?: boolean;
   /**
-   * 045 FR-168 (review round four, editor M2) — how a link's title words its destination, for the
-   * sanitiser's `a` hook. The title is baked during the render pass, so the wording has to arrive
-   * with the render; the plain-click hint words itself at the click. Absent: every in-project file
-   * link reads as "open in throng preview".
+   * 045 FR-168 (review round four, editor M2) — what a followed link opens, for the sanitiser's `a` hook: its
+   * title says whether that is internal or external (#755). The title is baked during the render pass, so the
+   * wording has to arrive with the render; the plain-click hint words itself at the click. Absent: every
+   * in-project file link opens in throng preview.
    */
   readonly linkWording?: PreviewLinkWording;
+  /**
+   * #755 — the label of the key bound to `preview.followLink` (FR-096c), `Ctrl+Enter` as shipped, for the Enter half
+   * of a link's title. Absent or `null` (unbound): the title names Ctrl+Click alone.
+   */
+  readonly followKey?: string | null;
   /**
    * 067 FR-132 — the editor's link-scan options (the protocol allowlist and known extensions), for the
    * FRONT MATTER table only: a scalar that is wholly a link in the editor's grammar is drawn as a link and

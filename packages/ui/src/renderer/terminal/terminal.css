@@ -96,25 +96,19 @@
   user-select: none;
 }
 
-/* 045 T280 — the label is a fixed cost, never a thing that gives way. As an ordinary flex item it
-   could shrink to its longest word, and `Windows PowerShell` then broke onto a second line the moment
-   a long link readout arrived beside it — which doubled the bar's height, resized the terminal, made
-   xterm drop the hovered link, and cleared the readout, over and over. The readout is what gives way
-   (`link-target-readout.css`), exactly as FR-167 and 040 FR-022 have it. */
+/* 045 T280 — the label never wraps. As an ordinary flex item it could shrink to its longest word and break
+   onto a second line, which doubled the bar's height, resized the terminal, made xterm drop the hovered link,
+   and so on in a loop. The hovered link's target is no longer in this bar (#755): the link popup draws it from
+   a zero-height anchor above the bar, so it cannot resize the terminal either. */
 .terminal-status-bar__flavour {
   opacity: 0.85;
-  /* 076 FR-007 — it may give way now, but only AFTER the readout (shrink 1 against the readout's 1000), and
-     only by clipping: `nowrap` keeps it one line, so T280's height loop cannot come back. */
+  /* 076 FR-007 — it may give way, but only by clipping: `nowrap` keeps it one line, so T280's height loop
+     cannot come back. */
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* 076 FR-007 — the readout is the first thing to give way: far more willing to shrink than the label. */
-.terminal-status-bar .link-target-readout {
-  flex: 0 1000 auto;
 }
 
 /* 076 FR-001 — the per-panel toggles, pinned to the right and never shrinking. */

@@ -49,6 +49,8 @@ import { ensureAppTerminatingBridge, isAppTerminating, onAppCloseCancelled } fro
 import { setTerminalDebugLogging, terminalDebug } from './debug-log.js';
 import { useActiveTheme, useKeybindings, useAppSettings } from '../config/config-store.js';
 import { TerminalStatusBar } from './terminal-status-bar.js';
+import { useTerminalLinkReadout } from './terminal-link-readout-store.js';
+import { LinkTargetPopover } from '../common/link-target-popover.js';
 import {
   getTreeDrag,
   clearTreeDrag,
@@ -73,12 +75,12 @@ import { requestPreviewOpen } from '../preview/open-preview.js';
 import {
   linkFailureReport,
   linkRouting,
-  openWebLink,
   osLinkActions,
   type LinkRoutingInputs,
 } from '../links/link-actions.js';
 import { refusedAsBinaryToOs } from '../links/open-unsupported-in-os.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
+import { openExternalLink } from '../links/link-gesture.js';
 import { openFileLinkMenu, openWebLinkMenu } from '../links/file-link-menu.js';
 import type { HoveredLink } from './hovered-link.js';
 import {
@@ -234,6 +236,8 @@ export function TerminalPanel({
   const debugLogging = appSettings.diagnostics.logLevel === 'debug';
   useEffect(() => setTerminalDebugLogging(debugLogging), [debugLogging]);
   const showStatusBar = terminalSettings.showStatusBar;
+  // #755 — the hovered link's target, written by `use-terminal.ts` on every hover and leave, for the link popup.
+  const linkTarget = useTerminalLinkReadout(panel.id);
   const xtermTheme = useMemo(() => buildXtermTheme(theme), [theme]);
   const font = useMemo(() => terminalFont(theme), [theme]);
   // Match highlights are painted by xterm's own decorations, so the colours have to be
@@ -259,6 +263,8 @@ export function TerminalPanel({
    * cannot forget to.
    */
   const editorSettings = useAppSettings().editor;
+  const editorSettingsRef = useRef(editorSettings);
+  editorSettingsRef.current = editorSettings;
   const openTarget = editorSettings.openTarget;
   const reportSubject = useReportSubjectFailure();
   /** Shared with the start-failure banner below: one reading of the platform per render. */
@@ -433,7 +439,7 @@ export function TerminalPanel({
           opener: { openMenu },
           // The same route the editor's web links take (FR-104); the OS url opener is the seam 024
           // built its refusal of `file:` into, and the one a file link must never touch.
-          openLink: () => openWebLink(uri),
+          openLink: () => openExternalLink(uri, editorSettingsRef.current.links.protocolAllowlist),
           copyLink: () => void window.throng?.terminal?.writeClipboard?.(uri),
         });
         return;
@@ -1263,6 +1269,9 @@ export function TerminalPanel({
           </button>
         </div>
       ) : null}
+      {/* #755 — the hovered link's target, bottom-left, above the status bar when it shows. A terminal link takes
+          no keyboard focus, so the popup follows the pointer alone. */}
+      <LinkTargetPopover panelId={panel.id} hover={linkTarget} statusBar={showStatusBar} />
       {/* 024 US1 (FR-001/001b): the terminal status bar, preference-controlled. The flavour label at the left;
           076's per-panel toggles at the right, each also in the content menu (FR-005). No wrap control (024
           FR-003e stands; 076 dropped #169). */}

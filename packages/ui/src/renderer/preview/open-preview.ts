@@ -56,6 +56,7 @@ import { revealPreviewFragment, setPendingReveal, type PreviewReveal } from './p
 import { candidateFor, recordLastActivePreview } from './last-active-preview.js';
 import { getPreviewState } from './preview-store.js';
 import { logExpected } from '@throng/core';
+import { dismissTransientUi } from '../common/hover-popup.js';
 
 /** What asking for a preview names: the file, its project, and the panel that asked, if one did. */
 export interface PreviewOpenIntent {
@@ -558,6 +559,8 @@ export async function requestPreviewOpen(intent: PreviewOpenIntent): Promise<boo
  * THERE — `placed` — or main focused an existing one, placed it in another window, or refused.
  */
 export async function requestPreviewOpenOutcome(intent: PreviewOpenIntent): Promise<OpenPreviewOutcome> {
+  // Opening a file hides the hover popup and closes a context menu (maintainer, 2026-11-30; `common/hover-popup.ts`).
+  dismissTransientUi({ menus: true });
   if (!opener) return { kind: 'unavailable' };
   return opener(intent);
 }

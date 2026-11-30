@@ -28,7 +28,7 @@ type Ws = Parameters<typeof openFileLinkMenu>[0]['ws'];
  *
  * ══ OPEN LINK IS 044'S OWN FOLLOW, UNCHANGED (S6) ══
  *
- * The preview's hover tooltip, its Ctrl+click, its status-bar readout and what each link does when
+ * The preview's hover tooltip, its Ctrl+click, its link popup and what each link does when
  * followed (044 FR-090 – FR-096) are unchanged by this feature — only how the Link menu is BUILT
  * moves onto the shared path. So Open Link, and the surface's own Ctrl+click, both run `onFollow`
  * unaltered: they can never diverge from what this panel already does for that link (FR-054).

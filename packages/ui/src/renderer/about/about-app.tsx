@@ -1,4 +1,5 @@
-import { useEffect, useState, type MouseEvent, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
+import { ContentLink } from '../links/content-link.js';
 import { ConfigProvider, useActiveTheme } from '../config/config-store.js';
 import { useNoDropNavigation } from '../common/no-drop-navigation.js';
 import { NotificationProvider } from '../common/notification.js';
@@ -81,12 +82,6 @@ function AboutShell(): ReactElement {
     };
   }, []);
 
-  // Open any external link in the user's browser rather than navigating the sandboxed About window.
-  const openExternal = (url: string) => (event: MouseEvent): void => {
-    event.preventDefault();
-    window.throng?.about?.openExternal?.(url);
-  };
-
   const closeWindow = (): void => window.throng?.window?.close?.();
 
   // The throng licence link points at the LICENSE in throng's own repo (falling back to the
@@ -114,27 +109,17 @@ function AboutShell(): ReactElement {
 
           <p className="about-copyright" data-testid="about-copyright">
             © {new Date().getFullYear()} {info.author || 'Christopher Sebok'}. Licensed under{' '}
-            <a
-              href={throngLicenceUrl}
-              className="about-licence-link"
-              data-testid="about-licence-link"
-              onClick={openExternal(throngLicenceUrl)}
-            >
+            <ContentLink href={throngLicenceUrl} className="about-licence-link" testId="about-licence-link">
               GNU AGPL-3.0-only
-            </a>
+            </ContentLink>
             .
           </p>
 
           {info.repoUrl ? (
             <p className="about-repo">
-              <a
-                href={info.repoUrl}
-                className="about-licence-link"
-                data-testid="about-repo-link"
-                onClick={openExternal(info.repoUrl)}
-              >
+              <ContentLink href={info.repoUrl} className="about-licence-link" testId="about-repo-link">
                 {repoDisplay}
-              </a>
+              </ContentLink>
             </p>
           ) : null}
 
@@ -171,28 +156,18 @@ function AboutShell(): ReactElement {
               thirdParty.map((p) => (
               <div className="about-thirdparty__row" role="listitem" key={`${p.name}@${p.version}`}>
                 {p.projectUrl ? (
-                  <a
-                    className="about-thirdparty__name"
-                    href={p.projectUrl}
-                    onClick={openExternal(p.projectUrl)}
-                    title={`Open the ${p.name} project page`}
-                  >
+                  <ContentLink className="about-thirdparty__name" href={p.projectUrl}>
                     {p.name}
-                  </a>
+                  </ContentLink>
                 ) : (
                   <span className="about-thirdparty__name">{p.name}</span>
                 )}
                 <span className="about-thirdparty__version">{p.version}</span>
                 <span className="about-thirdparty__licence-cell">
                   {p.licenseUrl ? (
-                    <a
-                      className="about-thirdparty__licence"
-                      href={p.licenseUrl}
-                      onClick={openExternal(p.licenseUrl)}
-                      title={`Open the ${p.license} licence`}
-                    >
+                    <ContentLink className="about-thirdparty__licence" href={p.licenseUrl}>
                       {p.license}
-                    </a>
+                    </ContentLink>
                   ) : (
                     <span className="about-thirdparty__licence">{p.license}</span>
                   )}

@@ -10,6 +10,7 @@ import {
 } from '@throng/core';
 import { followLink, openWebLink, type LinkFollowDeps } from '../links/link-actions.js';
 import { absolutePathByName } from '../links/path-by-name.js';
+import { followModifierHeld } from '../links/link-gesture.js';
 import { refusedSchemes } from '../links/refused-schemes-client.js';
 import type { HoveredLink } from './hovered-link.js';
 
@@ -246,7 +247,7 @@ export async function activateTerminalHyperlink(args: {
 }): Promise<void> {
   const { event, uri, site, deps, allowlist } = args;
   // 024 FR-019c: a plain click keeps its terminal meaning, on every kind of link.
-  if (!(event.ctrlKey || event.metaKey)) return;
+  if (!followModifierHeld(event)) return;
   const kind = hyperlinkTargetKind(uri, allowlist);
   if (kind === 'uri') {
     openWebLink(uri, allowlist ?? SHIPPED_ALLOWLIST);
@@ -273,7 +274,7 @@ export function plainClickShowsHint(
   event: { readonly ctrlKey: boolean; readonly metaKey: boolean },
   hovered: HoveredLink | null,
 ): boolean {
-  return !(event.ctrlKey || event.metaKey) && hovered !== null;
+  return !followModifierHeld(event) && hovered !== null;
 }
 
 /**

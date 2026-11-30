@@ -37,6 +37,7 @@ import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { linkFailureReport, osLinkActions } from '../links/link-actions.js';
 import { refusedAsBinaryToOs } from '../links/open-unsupported-in-os.js';
 import { OPEN_IN_OS_EVENT, useOpenInOs, type OpenInOsDetail } from '../links/use-open-in-os.js';
+import { dismissTransientUi } from '../common/hover-popup.js';
 
 /**
  * #719 — the asker named on the OS open of a refused binary file. Main's link gate refuses a request with no
@@ -339,6 +340,8 @@ export async function openFileInTab(
     ownerProjectId?: string;
   } = {},
 ): Promise<boolean> {
+  // Opening a file hides the hover popup and closes a context menu (maintainer, 2026-11-30; `common/hover-popup.ts`).
+  dismissTransientUi({ menus: true });
   const landedAt = (panelId: string): string => {
     if (opts.flash === true) requestPanelFlash(panelId);
     return panelId;

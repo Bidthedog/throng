@@ -32,6 +32,7 @@ import {
 import type { FailureCause, PtyExitFailure } from '@throng/core';
 import type { SearchCount } from '../search/search-model.js';
 import {
+  hoveredLinkFollowHint,
   hoveredLinkReadoutText,
   hoveredLinkTipText,
   keepsClickFromProgram,
@@ -47,14 +48,14 @@ import {
   type TerminalLinkDeps,
   type TerminalLinkSite,
 } from './terminal-link-activation.js';
-import { hideLinkHintFor, showLinkHint } from '../links/link-hint-store.js';
+import { hideLinkHintFor } from '../links/link-hint-store.js';
+import { showPlainClickHint } from '../links/link-gesture.js';
 import { createFileLinkProvider, pathLinkUnder, type FileLinkProvider, type ProvidedLink } from './file-link-provider.js';
 import { linkMarkRefreshKey, useLinkMarkRefresh } from './link-mark-refresh.js';
 import { createLinkViewMarks, terminalViewScan, type LinkViewMarks } from './link-view-marks.js';
 import { linkScanOptions } from '../links/link-scan-options.js';
 import { logicalLinesBetween, trackWrittenWidths } from './logical-line.js';
-import { createLinkMarks, type MarkedLink } from './link-marks.js';
-import { terminalLinkHintAnchor } from './link-hint-anchor.js';
+import { createLinkMarks, type LinkHoverTitle, type MarkedLink } from './link-marks.js';
 import { shouldDropScrollback, withScrollbackDrop } from './clear-detect.js';
 import { sliceReplay } from './replay-slices.js';
 import { subscribeTerminalOutput } from './output-router.js';
@@ -97,14 +98,15 @@ import { logCaught, logExpected, TERMINAL_REPLAY_SLICE_CHARS, TERMINAL_RETAINED_
  * `LINK_TIP_LEAVE_GRACE_MS`, the delay it waited out (`terminals.linkHoverDelayMs`) and the
  * leave-grace that kept it steady under a motionless pointer.
  *
- * The maintainer's rule: "Any other popup / hover / title text should be removed." A link's full
- * target is carried by a native HTML `title` on the mark itself (`link-marks.ts`), which the OS
- * places, times and dismisses — so there is nothing here to position against the viewport, nothing to
- * flash while the pointer sweeps, and nothing to re-arm when xterm re-evaluates its providers under a
+ * The maintainer's rule: "Any other popup / hover / title text should be removed." A link's follow
+ * hint and full target (#755) are a `title` and a held attribute on the terminal's host
+ * (`link-marks.ts`), which the app's title layer places, times and dismisses, so there is nothing
+ * here to position against the viewport, nothing to flash while the pointer sweeps, and nothing to
+ * re-arm when xterm re-evaluates its providers under a
  * pointer that never moved. That last one was the whole of the #159 follow-up.
  *
  * What did NOT go: the hovered link itself. `setHovered` still records it, still drives the marks,
- * the status-bar readout (FR-167), the context menu and #198's click guard.
+ * the link popup (FR-167), the context menu and #198's click guard.
  */
 
 /**
@@ -232,8 +234,8 @@ export interface UseTerminalOptions {
   onSearchCount?: (count: SearchCount) => void;
   /*
    * `linkHoverDelayMs` (024 US7, #159 follow-up) is GONE — round five retired both the tooltip it
-   * delayed and the setting behind it (`app-settings.ts`). A native `title` on the mark is the whole
-   * hover now, and the OS owns its timing.
+   * delayed and the setting behind it (`app-settings.ts`). The hover is now the follow hint and held target the
+   * link marks write on the terminal host (#755), drawn and timed by the app's title layer (`title-tooltips.tsx`).
    */
   /**
    * 045 FR-023 — this terminal's LIVE working directory, as a reader rather than a value.
@@ -458,21 +460,20 @@ export function useTerminal(opts: UseTerminalOptions): void {
      */
     let hoveredMark: MarkedLink | null = null;
     /**
-     * Round five — the native `title` for the hovered link, and the whole of the hover now that the
-     * floating tooltip is gone.
+     * #755: the hovered link's popup, its follow hint and its full target (`link-marks.ts`, "THE HOVER
+     * TITLE"), and the whole of the hover now that the floating tooltip is gone.
      *
-     * It is the SAME string the status bar reads (`hoveredLinkReadoutText`), passed to `marks.sync`
-     * rather than recomputed there, because the two naming one link differently is the failure this
-     * feature has already had once: a rooted `/d/git/x.ts` read out against the working directory
-     * while the click opened `D:\git\x.ts` (round four, I1). `''` whenever nothing followable is
-     * hovered — `setHovered(null)` is the only way this is written, so there is no path that sets it
-     * without clearing it.
+     * The target is the SAME string the link popup reads (`hoveredLinkReadoutText`), passed to
+     * `marks.sync` rather than recomputed there, because the two naming one link differently is the
+     * failure this feature has already had once: a rooted `/d/git/x.ts` read out against the working
+     * directory while the click opened `D:\git\x.ts` (round four, I1). Null whenever nothing followable
+     * is hovered: `setHovered` is the only writer, so no path sets it without clearing it.
      *
-     * A plain string on a DOM attribute, deliberately: it is never measured and never laid out, so it
+     * Plain strings on DOM attributes, deliberately: they are never measured and never laid out, so they
      * cannot repeat the readout's own trap, where a growing status bar resized the terminal, which
      * cancelled the hover, which cleared the readout.
      */
-    let hoveredTitle = '';
+    let hoveredTitle: LinkHoverTitle | null = null;
     /** Repaints the marks; assigned once they exist (after `term.open`). */
     let syncMarks = (): void => {};
     /** Where a link seen in THIS panel is judged from (FR-021, FR-023). Read fresh: `cd` moves it. */
@@ -482,7 +483,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
       ...(linkCwdRef.current?.() ? { baseDirectory: linkCwdRef.current() as string } : {}),
       ...(linkWslRef.current?.() === true ? { wslFlavour: true as const } : {}),
     });
-    /** The activation chord, as FR-165g's hint words it. (The tooltip that also used it is gone.) */
+    /** The activation chord, as FR-165g's hint and the hover popup's follow hint (#755) word it. */
     // From host traits, not `navigator.platform` (070 R32): Cmd on macOS, Ctrl elsewhere.
     const linkChord = primaryModifierLabel();
     /**
@@ -492,11 +493,12 @@ export function useTerminal(opts: UseTerminalOptions): void {
      *
      * It used to own a floating `.terminal-link-tip` div, its 500 ms arming delay, a leave-grace and
      * a `tipKey` guard against xterm re-evaluating its providers under a motionless pointer. All of
-     * it is gone: the link's full target is a native `title` on the mark (`link-marks.ts`), which the
-     * OS steadies for free. What is left is the hover SIGNAL — and every reader of it stayed:
+     * it is gone: the link's popup is a `title` on the terminal's host (`link-marks.ts`), which the
+     * title layer steadies for free. What is left is the hover SIGNAL — and every reader of it stayed:
      *
-     *  - the marks (`syncMarks`), which draw the hovered link solid across all of its rows;
-     *  - the status-bar readout (FR-167);
+     *  - the marks (`syncMarks`), which draw the hovered link solid across all of its rows and write
+     *    its popup (#755);
+     *  - the link popup (FR-167);
      *  - `hoveredLink`, which the right-click menu (FR-019d) and #198's click guard read.
      *
      * ══ 045: THE `^https?://` TEST IS GONE FROM HERE ══
@@ -509,11 +511,14 @@ export function useTerminal(opts: UseTerminalOptions): void {
     const setHovered = (next: HoveredLink | null, mark: MarkedLink | null = null): void => {
       hoveredLink = next;
       hoveredMark = next === null ? null : mark;
-      // FR-167 — the link's full target, worded ONCE: the status-bar readout and the mark's native
-      // `title` are the same string. Computed before `syncMarks`, because that is what draws the
-      // title. Immediate both ways: no delay to show it, and none to leave a stale target up.
+      // FR-167: the link's full target, worded ONCE. The link popup and the popup's held target
+      // (#755) are the same string. Computed before `syncMarks`, because that is what writes the popup.
+      // Immediate both ways: no delay to show it, and none to leave a stale target up.
       const readout = next === null ? null : hoveredLinkReadoutText(next, linkCwdRef.current?.(), projectRoot);
-      hoveredTitle = readout ?? '';
+      hoveredTitle =
+        next === null || readout === null
+          ? null
+          : { hint: hoveredLinkFollowHint(next, linkChord, projectRoot, linkWordingRef.current?.() ?? {}), target: readout };
       syncMarks();
       setTerminalLinkReadout(panelId, readout);
     };
@@ -1258,28 +1263,19 @@ export function useTerminal(opts: UseTerminalOptions): void {
       if (moved) return; // FR-165e — a drag selects; it is not a click
       if (!plainClickShowsHint(ev, hoveredLink)) return;
       const wording = linkWordingRef.current?.() ?? {};
-      const clickPoint = { left: ev.clientX, top: ev.clientY, right: ev.clientX, bottom: ev.clientY };
-      const screenRect = screenEl?.getBoundingClientRect();
-      const anchor =
-        hoveredMark && screenRect && screenRect.width > 0 && screenRect.height > 0 && term.cols > 0 && term.rows > 0
-          ? terminalLinkHintAnchor(hoveredMark, {
-              cellWidth: screenRect.width / term.cols,
-              cellHeight: screenRect.height / term.rows,
-              screenLeft: screenRect.left,
-              screenTop: screenRect.top,
-              viewportY: term.buffer.active.viewportY,
-            })
-          : clickPoint;
-      showLinkHint({
-        text: hoveredLinkTipText(hoveredLink!, linkChord, projectRoot, {
+      // #755: below the click, where the hover popup sits (`link-gesture.ts`). The host carries the link's full target
+      // (`link-marks.ts`), which the popover shows while the follow modifier is held. FR-165d (I4): this panel's, so its
+      // destroy takes the hint with it and no other panel's.
+      showPlainClickHint(
+        hoveredLinkTipText(hoveredLink!, linkChord, projectRoot, {
           openTarget: wording.openTarget,
           previewRegistry: wording.previewRegistry,
           previewSettings: wording.previewSettings,
         }),
-        anchor,
-        // FR-165d (I4): this panel's, so its destroy takes the hint with it and no other panel's.
-        owner: panelId,
-      });
+        { x: ev.clientX, y: ev.clientY },
+        panelId,
+        container,
+      );
     };
     screenEl?.addEventListener('mousedown', onHintMouseDown);
     screenEl?.addEventListener('mouseup', onHintMouseUp);
@@ -1303,8 +1299,8 @@ export function useTerminal(opts: UseTerminalOptions): void {
       allowlist: currentAllowlist,
     });
     syncMarks = () => {
-      // Round five: the fourth argument is the hover's native `title` — the same string the status
-      // bar shows, never a second wording of the same link. `undefined` for `modifierHeld`, which
+      // #755: the fourth argument is the hover's popup, its follow hint and the same target the link
+      // popup shows, never a second wording of the same link. `undefined` for `modifierHeld`, which
       // FR-164 withdrew.
       if (!disposed) marks.sync(viewLinks, hoveredMark, undefined, hoveredTitle);
     };
@@ -1916,7 +1912,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
       if (resizeTimer !== undefined) clearTimeout(resizeTimer);
       container.removeEventListener('paste', swallowNativePaste, true); // issue 142 paste seam
       // 024 US7 (#159 follow-up): drop the right-button guard. (The hover tooltip element it also
-      // removed is gone — round five: the link's target is a native `title` on the mark.)
+      // removed is gone: a link's popup is a `title` on the host, `link-marks.ts`.)
       container.removeEventListener('mousedown', swallowRightButton, true);
       container.removeEventListener('mouseup', swallowRightButton, true);
       container.removeEventListener('auxclick', swallowRightButton, true);

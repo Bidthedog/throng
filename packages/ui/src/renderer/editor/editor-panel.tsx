@@ -8,6 +8,8 @@ import { registerPickerReveal, unregisterPickerReveal, type PickerRequest } from
 import { toRelPath } from './language-override.js';
 import { PanelSkeleton, useDelayedFlag } from '../common/loading.js';
 import { useAppSettings } from '../config/config-store.js';
+import { LinkTargetPopover } from '../common/link-target-popover.js';
+import { useEditorCaretLinkTarget, useEditorLinkTarget } from './editor-hovered-link-store.js';
 import './editor.css';
 
 /**
@@ -60,6 +62,13 @@ export function EditorPanel({
     registerPickerReveal(panel.id, (request) => setRevealedFor(request));
     return () => unregisterPickerReveal(panel.id);
   }, [panel.id]);
+  // #755 — the hovered link's target, or the one the keyboard caret sits in, in the popup at the panel's
+  // bottom-left. Read against the same root the strip's preview button uses: a rootless (sub-workspace-owned)
+  // editor has none.
+  const linkRoot = rootless ? null : projectRoot;
+  const linkTarget = useEditorLinkTarget(panel.id, linkRoot);
+  const caretLinkTarget = useEditorCaretLinkTarget(panel.id, linkRoot);
+  const stripShown = showStatusBar || revealedForPicker;
   return (
     <div className="editor-panel-wrap">
       <div
@@ -79,7 +88,8 @@ export function EditorPanel({
           over it. */}
       {/* 024 US1 (FR-001b/c): the status strip is preference-controlled. Hidden → its row is
           reclaimed for content, and the wrap command + language picker stay reachable by chord/menu. */}
-      {(showStatusBar || revealedForPicker) && (
+      <LinkTargetPopover panelId={panel.id} hover={linkTarget} focus={caretLinkTarget} statusBar={stripShown} />
+      {stripShown && (
         <StatusStrip
           panelId={panel.id}
           projectId={ownerProjectId ?? null}

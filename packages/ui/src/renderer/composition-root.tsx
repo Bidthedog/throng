@@ -17,7 +17,6 @@ import { NotificationProvider } from './common/notification.js';
 import { PrintSavedNotice } from './print/print-saved-notice.js';
 import { ContextMenuProvider } from './context-menu-provider.js';
 import { ConfigProvider } from './config/config-store.js';
-import { LinkHint } from './links/link-hint.js';
 import { AttentionToasts } from './attention/attention-toasts.js';
 import { BadgeAnswerer } from './attention/badge-answerer.js';
 import { App } from './app.js';
@@ -111,8 +110,6 @@ export function CompositionRoot(): ReactElement {
                   {/* 053 — the template, limits and names a terminal panel's title is rendered from. */}
                   <TerminalTitleContextFeeder />
                   <App />
-                  {/* 045 FR-166 — one link hint per WINDOW (each renderer is its own process). */}
-                  <LinkHint />
                 </SubWorkspacesProvider>
               </ProjectsProvider>
             </ContextMenuProvider>
@@ -165,7 +162,6 @@ export function SubWorkspaceCompositionRoot({ id }: { id: string }): ReactElemen
                 <ReplaceAllPrompt />
                 <PrintSavedNotice />
                 <SubWorkspaceApp subWorkspaceId={id} />
-                <LinkHint />
                 {/* 080 FR-070 — a link followed in this window asks here. */}
                 <LinkPromptHost />
               </ProjectsProvider>

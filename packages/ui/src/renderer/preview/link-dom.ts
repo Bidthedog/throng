@@ -16,7 +16,9 @@
  */
 import {
   headingSlug,
+  linkFollowHint,
   linkHoverText,
+  logExpected,
   uriHoverDestination,
   type LinkHoverDestination,
   type PreviewLink,
@@ -78,7 +80,7 @@ const LINK_SELECTOR = `[${LINK_ATTRIBUTE}]`;
 
 /**
  * The attribute a followable link's target is carried in for DISPLAY (iteration 2026-09-15, FR-118): the text
- * its title names, without the gesture hint, bidi controls already stripped. The status bar readout shows it.
+ * its title names, without the gesture hint, bidi controls already stripped. The link popup shows it.
  * Like {@link LINK_ATTRIBUTE}, only the sanitiser's hook can set it.
  */
 export const TARGET_ATTRIBUTE = 'data-throng-target';
@@ -159,6 +161,35 @@ export function previewLinkDestination(
  */
 export function previewLinkHoverText(link: PreviewLink, chord = 'Ctrl', wording: PreviewLinkWording = {}): string {
   return link.kind === 'inert' ? '' : linkHoverText(previewLinkDestination(link, wording), chord);
+}
+
+/**
+ * #755 — a preview link's hover popup text, `Ctrl+Click/Ctrl+Enter to follow (internal)`, for the destination
+ * {@link previewLinkDestination} gives it. `enterKey` is the whole label of the key that follows it from the keyboard;
+ * `null` names the click alone. An inert link answers `''`, as {@link previewLinkHoverText} does.
+ */
+export function previewLinkFollowHint(
+  link: PreviewLink,
+  chord: string,
+  enterKey: string | null,
+  wording: PreviewLinkWording = {},
+): string {
+  return link.kind === 'inert' ? '' : linkFollowHint(previewLinkDestination(link, wording), chord, enterKey);
+}
+
+/**
+ * A link's target as a reader would recognise it, for the held popup and the link popup (#755, FR-118):
+ * percent escapes decoded where they decode, and no bidi control left to reorder it. Display only.
+ */
+export function linkDisplayTarget(raw: string): string {
+  let shown: string;
+  try {
+    shown = decodeURI(raw.trim());
+  } catch (error) {
+    logExpected('link-dom: decode a link target for display', 'a document may carry a malformed percent escape; the target is shown as written', error);
+    shown = raw.trim();
+  }
+  return stripBidiControls(shown);
 }
 
 function parseLink(raw: string): PreviewLink | null {

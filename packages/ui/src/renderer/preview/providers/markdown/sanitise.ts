@@ -39,9 +39,9 @@
  *    this: DOMPurify keeps a `data:` `src` on `img`, `audio`, `video`, `source` and `track` whatever the
  *    URI regexp says (its `DATA_URI_TAGS` exception). An `href` on anything but a link goes too.
  * 2. **`a`** — `classifyPreviewLink`, then the `href` is removed. A followable link carries its
- *    classification in `data-throng-link`, `tabindex=0`, `role=link` and a title naming its target and
- *    the gesture (FR-094, FR-096b), and that target alone in `data-throng-target` for the status bar
- *    readout (FR-118). An inert link carries nothing, so it is not focusable and offers no
+ *    classification in `data-throng-link`, `tabindex=0`, `role=link`, a title naming the gesture and
+ *    whether it stays in throng (#755), and its target in the held title the popup shows under the follow
+ *    modifier and in `data-throng-target` for the link popup (FR-118). An inert link carries nothing, so it is not focusable and offers no
  *    link menu (FR-091, FR-095). Every element INSIDE a followable link loses its `title`, so no tooltip
  *    but the link's own can show over it (adversarial review I3).
  * 3. **`img`** — `resolvePreviewImage`: a project image is served by `throng-preview://asset/…`, a
@@ -66,16 +66,19 @@
  * back an external link's address.
  */
 import DOMPurify, { type Config, type WindowLike } from 'dompurify';
-import { classifyPreviewLink, resolvePreviewImage, type PreviewLink } from '@throng/core';
+import { classifyPreviewLink, linkFollowHint, resolvePreviewImage, type PreviewLink } from '@throng/core';
 import {
   FRONT_MATTER_LINK_ATTRIBUTE,
   LINK_ATTRIBUTE,
   TARGET_ATTRIBUTE,
   decodeFrontMatterLink,
   linkOf,
+  previewLinkDestination,
   serialiseLink,
   stripBidiControls,
 } from '../../link-dom.js';
+import { HELD_TITLE } from '../../../common/title-tooltips.js';
+import { primaryModifierLabel } from '../../../config/host-modifiers.js';
 import type { PipelineContext } from './pipeline.js';
 import { WIKI_HREF_ATTRIBUTE, WIKI_SCHEME_PREFIX, wikiHrefDisplayText } from './wikilinks.js';
 import { CALLOUT_ATTRIBUTES, sanitiseCalloutAttributes } from './callout-sanitise.js';
@@ -123,13 +126,13 @@ export const PROFILE = Object.freeze({
 export const BLOCKED_IMAGE_ATTRIBUTE = 'data-throng-alt';
 
 /*
- * 045 FR-169a's note — a link's title carries NO gesture wording at all now.
+ * #755 — a link's title says how to follow it, and its held title names its target.
  *
- * It was a fixed `FOLLOW_HINT` string here, then FR-168 made it `previewLinkHoverText`, worded by
- * destination so the three surfaces could not disagree about what "Ctrl+Click" would do. Round five
- * removed the wording from the hover entirely, in all three: the title is the target address and
- * nothing else. The wording lives on, unchanged and still shared, in the plain-click hint — which is
- * where it is actually read, because a hint is asked for and a tooltip is not.
+ * It was a fixed `FOLLOW_HINT` string here, then FR-168 made it `previewLinkHoverText`, then 045 FR-169a made
+ * it the target alone. #755 supersedes FR-169a: every surface that draws a link titles it
+ * `Ctrl+Click/Ctrl+Enter to follow (internal)` (or `(external)`) through `linkFollowHint`, and holding the
+ * follow modifier swaps the popup to the target (`HELD_TITLE`, `common/title-tooltips.tsx`). The plain-click
+ * hint keeps `previewLinkHoverText`'s wording.
  */
 
 /** Sanitises markdown-it's HTML. Shaped to be the pipeline's injected `Sanitiser`. */
@@ -181,6 +184,18 @@ export function createSanitiser(root: WindowLike = window): MarkdownSanitiser {
     return link.kind === 'external' || link.kind === 'heading' ? link : { kind: 'inert' };
   };
 
+  /**
+   * #755 — a followable link's three display attributes, set after DOMPurify's checks so none is the document's. The
+   * title says how to follow the link and whether that stays in throng; the held title is what the popup shows while
+   * the follow modifier is down; `TARGET_ATTRIBUTE` feeds the link popup (FR-118).
+   */
+  const markFollowable = (node: Element, link: Exclude<PreviewLink, { kind: 'inert' }>, target: string): void => {
+    const env = current?.context?.environment;
+    node.setAttribute('title', linkFollowHint(previewLinkDestination(link, env?.linkWording), primaryModifierLabel(), env?.followKey));
+    node.setAttribute(HELD_TITLE, target);
+    node.setAttribute(TARGET_ATTRIBUTE, target);
+  };
+
   const onLink = (node: Element): void => {
     // 047 T061 — a wikilink's href BODY travelled in this data attribute with no scheme on it at all
     // (`wikilinks.ts`'s `WIKI_HREF_ATTRIBUTE`): DOMPurify checks every allowed attribute's VALUE
@@ -200,9 +215,7 @@ export function createSanitiser(root: WindowLike = window): MarkdownSanitiser {
       node.setAttribute('tabindex', '0');
       node.setAttribute('role', 'link');
       // The value as the author wrote it (the anchor's own text), not the path with its position split off.
-      const shown = displayTarget(node.textContent ?? frontMatterLink.text);
-      node.setAttribute('title', shown);
-      node.setAttribute(TARGET_ATTRIBUTE, shown);
+      markFollowable(node, frontMatterLink, displayTarget(node.textContent ?? frontMatterLink.text));
       return;
     }
     const wikiBody = node.getAttribute(WIKI_HREF_ATTRIBUTE);
@@ -221,28 +234,14 @@ export function createSanitiser(root: WindowLike = window): MarkdownSanitiser {
       wikiShown !== null
         ? stripBidiControls(wikiShown)
         : displayTarget(link.kind === 'external' ? link.url : link.kind === 'outside' ? link.target : href);
-    /*
-     * FR-169a (round five) — the title is the TARGET, and nothing else.
-     *
-     * ══ SUPERSEDES FR-168's "<target> — <wording>" ══
-     *
-     * Round four gave every surface a tooltip that named the gesture and its destination, worded by
-     * one shared function so the three could not disagree. Hands-on, that reads as noise over a link
-     * whose address is the thing you wanted to see. The gesture is still explained — by the
-     * plain-click hint, which is where the maintainer asked for it and which still uses
-     * `previewLinkHoverText`. The hover's only job is now to show the full address, untruncated,
-     * which is what a native `title` is for.
-     */
-    node.setAttribute('title', target);
-    // FR-118 — the same text, for the status bar readout. Set after DOMPurify's checks, so never the document's.
-    node.setAttribute(TARGET_ATTRIBUTE, target);
+    markFollowable(node, link, target);
   };
 
   /**
    * FR-120 — an image's tooltip: the source AS WRITTEN (`src` before the rewrite below), then the document's own
    * title, each in the link title's display form. Never the rewritten `throng-preview://asset/<panelId>/…`
    * address, which would expose the internal scheme and the panel id. Inside a followable link there is none:
-   * the link's own title must show over it (I3), and the status bar readout names that link (FR-118).
+   * the link's own title must show over it (I3), and the link popup names that link (FR-118).
    */
   const imageTitle = (node: Element, src: string | null, embedFileName: string | null = null): void => {
     const authored = node.getAttribute('title');

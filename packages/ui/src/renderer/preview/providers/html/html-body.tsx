@@ -27,16 +27,18 @@
  * whose remote resources were left out says which, grouped by source, with Allow this source (FR-093a).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { htmlSafeSourcesFrom, safeSourceList } from '@throng/core';
+import { firstBinding, htmlSafeSourcesFrom, safeSourceList } from '@throng/core';
 import type { PreviewBodyProps } from '../../provider-view.js';
-import { useActiveTheme, useAppSettings } from '../../../config/config-store.js';
+import { useActiveTheme, useAppSettings, useKeybindings } from '../../../config/config-store.js';
+import { primaryModifierLabel } from '../../../config/host-modifiers.js';
+import { previewLinkHoverText } from '../../link-dom.js';
 import { useProjectsOptional } from '../../../state/projects-store.js';
 import { IconButton } from '../../../common/icon-button.js';
 import { sanitiseHtmlPage, type BlockedResource } from './html-sanitise.js';
 import { readFrameScroll, updateFrameInPlace, writeFrameScroll, type FrameScroll } from './html-frame-update.js';
 import { framePointToClient, listenToFrameInput } from './frame-input.js';
 import { installFrameTitleTooltips } from '../../../common/title-tooltips.js';
-import { listenToFrameFragments, listenToFrameLinkMenu, scrollToFragment } from './frame-fragments.js';
+import { listenToFrameFragments, listenToFrameLinkMenu, listenToFrameLinkTargets, scrollToFragment } from './frame-fragments.js';
 import { listenToFrameMiddleDrag } from './frame-middle-drag.js';
 import { previewRefreshCount } from '../../refresh-preview.js';
 import { BlockedResourcesNotice, blockedFromViolation } from './blocked-notice.js';
@@ -79,7 +81,9 @@ export function HtmlBody({
   initialViewState,
   navigationSeq,
   onDrawn,
+  onFollow,
   onLinkMenu,
+  onLinkTarget,
   linkWording,
   onViewStateCapture,
   registerSelectionHost,
@@ -88,6 +92,10 @@ export function HtmlBody({
   const text = content.kind === 'text' ? content.text : '';
   const theme = useActiveTheme();
   const settings = useAppSettings();
+  // The key bound to `preview.followLink`: named in each link's hint, and answered in the frame (`frame-fragments.ts`).
+  const followKey = firstBinding(useKeybindings(), 'preview.followLink') ?? null;
+  const followKeyRef = useRef(followKey);
+  followKeyRef.current = followKey;
   const projects = useProjectsOptional();
   const project = projects?.projects.find((p) => samePath(p.rootFolder, projectRoot)) ?? null;
 
@@ -125,9 +133,10 @@ export function HtmlBody({
         safeSources,
         revision,
         ...(linkWording ? { linkWording } : {}),
+        followKey,
         ...(defaults ? { defaults } : {}),
       }),
-    [text, panelId, filePath, projectRoot, defaults, safeSources, revision, linkWording],
+    [text, panelId, filePath, projectRoot, defaults, safeSources, revision, linkWording, followKey],
   );
 
   /*
@@ -178,12 +187,16 @@ export function HtmlBody({
   // Runtime refusals the page's content policy reported (a font inside a remote stylesheet), for this page.
   const [violations, setViolations] = useState<BlockedResource[]>([]);
 
+  // #755, FR-118 — the link popup's links in the frame's current document; redrawn in place, they are re-read.
+  const refreshLinkTargets = useRef<(() => void) | null>(null);
+
   const sync = useCallback((doc: Document, fresh: boolean): void => {
     const want = latest.current;
     const done = applied.current;
     if (want.html !== done.html) {
       updateFrameInPlace(doc, want.html);
       done.html = want.html;
+      refreshLinkTargets.current?.();
     }
     if (fresh && reloadPlace.current !== null) {
       writeFrameScroll(doc, reloadPlace.current);
@@ -218,6 +231,12 @@ export function HtmlBody({
   projectRootRef.current = projectRoot;
   const linkMenuRef = useRef(onLinkMenu);
   linkMenuRef.current = onLinkMenu;
+  const followRef = useRef(onFollow);
+  followRef.current = onFollow;
+  const linkWordingRef = useRef(linkWording);
+  linkWordingRef.current = linkWording;
+  const linkTargetRef = useRef(onLinkTarget);
+  linkTargetRef.current = onLinkTarget;
 
   // Removes the listeners in the frame's current document (another realm: no AbortSignal, see `frame-input.ts`).
   const stopListening = useRef<(() => void) | null>(null);
@@ -229,8 +248,14 @@ export function HtmlBody({
     if (frame === null || doc === null) return;
     stopListening.current?.();
     const stopInput = listenToFrameInput(frame, doc);
-    // FR-079 — a `#fragment` link follows on the gesture only (`frame-fragments.ts`).
-    const stopFragments = listenToFrameFragments(doc);
+
+    // Constitution VI, *Every link acts the same*: the page's links take the shared gesture (`links/link-gesture.ts`).
+    const stopFragments = listenToFrameFragments(doc, frame, {
+      panelId,
+      follow: (link) => followRef.current(link),
+      hintText: (link) => previewLinkHoverText(link, primaryModifierLabel(), linkWordingRef.current ?? {}),
+      followKey: () => followKeyRef.current,
+    });
     // FR-063a — a plain middle-button drag scrolls the page (`frame-middle-drag.ts`).
     const stopMiddleDrag = listenToFrameMiddleDrag(doc);
     // #718 — the page's titles (a link's, an image's, an SVG's `<title>`) in the app's popup, never the OS's tooltip.
@@ -239,6 +264,11 @@ export function HtmlBody({
     const stopLinkMenu = listenToFrameLinkMenu(frame, doc, { docPath: filePathRef.current, projectRoot: projectRootRef.current }, (link, point) =>
       linkMenuRef.current?.(link, point),
     );
+    // #755, FR-118 — a newly loaded document has no hovered or focused link; the old one's went with it.
+    linkTargetRef.current?.('hover', null);
+    linkTargetRef.current?.('focus', null);
+    const linkTargets = listenToFrameLinkTargets(doc, (source, target) => linkTargetRef.current?.(source, target));
+    refreshLinkTargets.current = linkTargets.refresh;
     // FR-093a — a request the page's content policy refused at run time joins the notice's list.
     const onViolation = (e: SecurityPolicyViolationEvent): void => {
       const found = blockedFromViolation(e);
@@ -253,6 +283,8 @@ export function HtmlBody({
       stopInput();
       stopFragments();
       stopLinkMenu();
+      linkTargets.stop();
+      refreshLinkTargets.current = null;
       stopMiddleDrag();
       stopTitles();
       doc.removeEventListener('securitypolicyviolation', onViolation);
@@ -265,7 +297,7 @@ export function HtmlBody({
     frame.dataset.loaded = 'true';
     // The page is in a document only now: what waits on a draw (an open find re-searching) runs again.
     onDrawnRef.current(filePathRef.current);
-  }, [sync]);
+  }, [sync, panelId]);
 
   // Runtime refusals belong to the page that raised them: another file, or a reload, starts a clean list.
   useEffect(() => {
@@ -338,7 +370,11 @@ export function HtmlBody({
           key={frameBase.generation}
           ref={frameRef}
           className="preview-html__frame"
-          title={`${basename(filePath)} — page preview`}
+          // #754 — the frame draws no tooltip over the page; the page's own titles are the only hovers (#718). Screen
+          // readers get its name from aria-label. The empty title stops the window's popup and the OS from taking a
+          // title from an element around the frame.
+          aria-label={`${basename(filePath)} — page preview`}
+          title=""
           name={htmlFrameName(panelId)}
           sandbox={HTML_FRAME_SANDBOX}
           srcDoc={frameBase.html}

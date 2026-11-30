@@ -1,0 +1,55 @@
+/* #755 — the hovered or focused link's target, bottom-left of its panel (link-target-popover in common).
+
+   The anchor sits in the panel's flex column where the status bar starts, at zero height, so it moves nothing:
+   the popup opens upward from it, above the bar while the bar shows and near the panel's foot while it is hidden. */
+.link-target-popover-anchor {
+  position: relative;
+  flex: 0 0 0;
+  height: 0;
+  min-height: 0;
+}
+
+/* The look is the shared popup class's. This rule says where it sits, how wide it may grow and how it fades.
+   Above the panel's content (an editor's scroller, xterm's layers, a preview's view controls) and below the
+   panel's find bar, its modals and every menu. Always mounted, so it fades by opacity rather than by the popup
+   class's mount animation, at the popup's fade-in duration both ways: the pointer crossing a line of links must
+   not leave a trail of half-faded targets. */
+.link-target-popover {
+  position: absolute;
+  left: 8px;
+  z-index: 8;
+  max-width: calc(100% - 16px);
+  /* One line: a target is arbitrarily long, so the popup cuts it with an ellipsis rather than wrapping over the
+     content it describes. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  animation: none;
+  opacity: 0;
+  transition: opacity var(--throng-popup-fade-in) ease-in;
+}
+
+/* Just above the status bar. */
+.link-target-popover--above-bar {
+  bottom: 4px;
+}
+
+/* No status bar: the same left inset, clear of the panel's rounded bottom edge. */
+.link-target-popover--at-edge {
+  bottom: 6px;
+}
+
+.link-target-popover--shown {
+  opacity: 1;
+  transition: opacity var(--throng-popup-fade-in) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-target-popover,
+  .link-target-popover--shown {
+    transition: none;
+  }
+}

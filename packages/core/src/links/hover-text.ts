@@ -3,13 +3,11 @@
  * GESTURE ("Ctrl+Click to open in…"), shared by every surface that still needs them so they cannot
  * disagree (FR-104, FR-166).
  *
- * Round five (maintainer): "hovering … should simply show the link text, in full, in the HTML title
- * popup. Any other popup / hover / title text should be removed." So this function no longer feeds any
- * hover title — a terminal's, an editor's and the Markdown preview's native `title` now show the
- * link's plain TARGET (by-name in the terminal and the editor; the preview's own render already words
- * its title as the target). What still calls this is the ONE click-triggered hint
- * (`renderer/links/link-hint.tsx`, unrelated to a hover) that shows after a plain click on a link,
- * plus the preview's own hint half — the maintainer asked for that surface to stay.
+ * This function feeds no hover title. What calls it is the click-triggered hint
+ * (`renderer/links/link-hint.tsx`) that shows after a plain click on a link, plus the preview's own
+ * hint half. A link's hover popup says how to follow it, from {@link linkFollowHint} (#755, which
+ * supersedes FR-169a's "the link text, in full, and nothing else"), and shows the target while the
+ * follow modifier is held.
  *
  * The caller derives the DESTINATION — never this file: editors and terminals derive it by name from
  * FR-157 / FR-160 (`linkDestinationByName`, `renderer/links/click-by-name.ts`), and the Markdown
@@ -38,6 +36,8 @@ export type LinkHoverDestination =
   | { readonly kind: 'protocol'; readonly scheme: string }
   /** The preview's own in-document heading link (044 FR-090f). */
   | { readonly kind: 'heading' }
+  /** A link to another page of the same document (a PDF's page link). */
+  | { readonly kind: 'page' }
   /** The preview's FR-090e link, which stays on the current file with a notice. */
   | { readonly kind: 'stays' };
 
@@ -57,9 +57,46 @@ export function linkHoverText(destination: LinkHoverDestination, chord: string):
       return `${chord}+Click to open with the ${destination.scheme} handler`;
     case 'heading':
       return `${chord}+Click to go to the heading`;
+    case 'page':
+      return `${chord}+Click to go to the page`;
     case 'stays':
       return `${chord}+Click to follow`;
   }
+}
+
+/** #755 — whether following a link keeps you in throng or hands the target to something outside it. */
+export type LinkFollowScope = 'internal' | 'external';
+
+/**
+ * #755 — `internal` for a link throng opens itself (an editor, a preview, a heading, the link that stays on this file);
+ * `external` for one it hands to the OS (the system browser, OS Explorer, the OS default program, a protocol handler).
+ */
+export function linkFollowScope(destination: LinkHoverDestination): LinkFollowScope {
+  switch (destination.kind) {
+    case 'editor':
+    case 'preview':
+    case 'heading':
+    case 'page':
+    case 'stays':
+      return 'internal';
+    case 'osDefaultProgram':
+    case 'osExplorer':
+    case 'systemBrowser':
+    case 'protocol':
+      return 'external';
+  }
+}
+
+/**
+ * #755 — a link's hover popup text on every surface: `Ctrl+Click/Ctrl+Enter to follow (internal)`.
+ *
+ * `chord` is the click's modifier as a user reads it (`Cmd` on macOS). `enterKey` is the whole label of the key that
+ * follows the link from the keyboard (`Ctrl+Enter`, or whatever the user bound); a surface with no keyboard follow (a
+ * terminal) passes `null` or nothing, and the hint names the click alone.
+ */
+export function linkFollowHint(destination: LinkHoverDestination, chord: string, enterKey?: string | null): string {
+  const gesture = enterKey ? `${chord}+Click/${enterKey}` : `${chord}+Click`;
+  return `${gesture} to follow (${linkFollowScope(destination)})`;
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   type TerminalLinkSite,
 } from './terminal-link-activation.js';
 import type { HoveredLink } from './hovered-link.js';
+import { followModifierHeld } from '../links/link-gesture.js';
 import { cellAt, logicalLineAt, rangeOf, type WidthsAt } from './logical-line.js';
 
 /**
@@ -219,7 +220,7 @@ function fileLinkFor(candidate: LinkCandidate, range: ProvidedLink['range'], dep
     decorations: { ...NO_XTERM_DECORATIONS },
     activate: (event) => {
       // FR-040: Ctrl/Cmd, or the press belongs to the terminal exactly as it does today.
-      if (!(event.ctrlKey || event.metaKey)) return;
+      if (!followModifierHeld(event)) return;
       deps.follow({ request: requestNow(), ...(position === undefined ? {} : { position }) });
     },
     // The position travels on the HOVERED value as well as on the follow: the context menu composes

@@ -12,7 +12,7 @@
  *
  * The classification the sanitiser gives a wikilink targets candidate 0 only. Which candidate EXISTS is
  * main's answer (`resolveWikiTargets`), and {@link applyWikiResolution} rewrites each link's
- * `data-throng-link` to it — so styling, follow, Copy Link and the status bar all use the one decision.
+ * `data-throng-link` to it — so styling, follow, Copy Link and the link popup (#755) all use the one decision.
  *
  * ══ NEVER INSIDE CODE (FR-050) ══
  *
@@ -85,7 +85,7 @@ export function decodeWikiHref(body: string): { path: string; rooted: boolean } 
 
 /**
  * The attribute's BODY → the target as the author wrote it (`folder/sub/Target#Some Heading`, a rooted
- * one with its leading `/`) for the link's tooltip and the status bar (068 FR-004, FR-005): decoded, no
+ * one with its leading `/`) for the link's tooltip and the link popup (068 FR-004, FR-005): decoded, no
  * `throng-wiki:` scheme, no `%2F`. `null` when a part fails to decode.
  */
 export function wikiHrefDisplayText(body: string): string | null {

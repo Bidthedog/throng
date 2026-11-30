@@ -38,7 +38,8 @@
  * Drawn here, over the canvas, from what `pdf-renderer.ts` admits: a page inside the document, or an
  * `http:`/`https:`/`mailto:` URL. Both follow on the constitution's one gesture — Ctrl+click, or Ctrl+Enter on a
  * focused link (FR-079's rule, 044 FR-091) — and a plain click does nothing. An external link goes to the chrome
- * through `onFollow`; an internal one scrolls this body to its page.
+ * through `onFollow`; an internal one scrolls this body to its page. A link's popup and the link popup follow
+ * #755: the title names the gesture, the follow modifier swaps the popup to the target, and the link popup names it.
  *
  * ══ VIEW CONTROLS (2026-11-19, FR-062a) ══
  *
@@ -77,7 +78,8 @@ import {
   type MouseEvent,
   type ReactElement,
 } from 'react';
-import { classifyPreviewLink, formatGrouped, formatSetting, logCaught, type FieldDescriptor } from '@throng/core';
+import { classifyPreviewLink, firstBinding, formatGrouped, formatSetting, linkFollowHint, linkHoverText, logCaught, logExpected, type FieldDescriptor } from '@throng/core';
+import { isBoundFollowKey, linkClick, showPlainClickHint } from '../../../links/link-gesture.js';
 
 /** The PDF size limit as Preferences shows it (MB, with its bytes), for the refusal that names it (077 T061). */
 const LIMIT_DESCRIPTOR: FieldDescriptor = { key: '', label: '', description: '', group: '', control: 'slider', storedUnit: 'bytes', display: 'MB' };
@@ -112,8 +114,10 @@ import { getPanelSearch } from '../../../search/search-controller.js';
 import type { PreviewSearchController } from '../../preview-search.js';
 import { updateCount, useVisibleFindSession } from '../../../search/search-store.js';
 import { openPdf, type PdfDocument, type PdfLink, type PdfPage } from './pdf-renderer.js';
-import { previewLinkHoverText } from '../../link-dom.js';
-import { primaryModifierHeld, primaryModifierLabel } from '../../../config/host-modifiers.js';
+import { previewLinkDestination, previewLinkHoverText, stripBidiControls } from '../../link-dom.js';
+import { HELD_TITLE } from '../../../common/title-tooltips.js';
+import { trackInputModality, type InputModality } from '../../../common/input-modality.js';
+import { primaryModifierLabel } from '../../../config/host-modifiers.js';
 import { GoToDialog } from '../../../navigate/go-to-dialog.js';
 import './pdf.css';
 
@@ -124,6 +128,17 @@ const PAGE_GAP_PX = 12;
 type PdfView = { mode: 'fit' } | { mode: 'zoom'; scale: number } | { mode: 'open' };
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+
+/** A link's address as a reader recognises it: percent escapes decoded where they decode, no bidi control left (#755). */
+function displayUrl(url: string): string {
+  let shown = url.trim();
+  try {
+    shown = decodeURI(shown);
+  } catch (error) {
+    logExpected('pdf-body: decode a link address for display', 'the PDF may carry a malformed percent-escape; the address is shown as written', error);
+  }
+  return stripBidiControls(shown);
+}
 
 /**
  * FR-062a / FR-062d — the least Fit goes to. Not the zoom steps' floor (`DIAGRAM_MIN_SCALE`, 10%): a panel narrower
@@ -231,6 +246,8 @@ export function PdfBody({
   onViewStateCapture,
   onFollow,
   onLinkMenu,
+  onLinkTarget,
+  linkWording,
   providerSettings,
   onDrawn,
   onBodyFailure,
@@ -310,8 +327,21 @@ export function PdfBody({
   /** Where to put the reader once the next document is laid out. */
   const restoreTo = useRef<PdfViewState | null>(isViewState(initialViewState) ? initialViewState : null);
 
-  const latest = useRef({ onDrawn, onBodyFailure, onStatusReadout, readSource, onFollow, onLinkMenu, providerSettings });
-  latest.current = { onDrawn, onBodyFailure, onStatusReadout, readSource, onFollow, onLinkMenu, providerSettings };
+  const latest = useRef({ onDrawn, onBodyFailure, onStatusReadout, readSource, onFollow, onLinkMenu, onLinkTarget, providerSettings });
+  latest.current = { onDrawn, onBodyFailure, onStatusReadout, readSource, onFollow, onLinkMenu, onLinkTarget, providerSettings };
+  // #755 — a link this body drew under the pointer or the focus goes with it, and its removal sends no leave or blur.
+  const clearLinkTargets = useCallback((): void => {
+    latest.current.onLinkTarget?.('hover', null);
+    latest.current.onLinkTarget?.('focus', null);
+  }, []);
+  useEffect(() => clearLinkTargets, [clearLinkTargets]);
+  // #755 — a link a click focused is the pointer's, so the popup fades when the pointer leaves it.
+  const modality = useRef<InputModality | null>(null);
+  useEffect(() => {
+    const tracked = trackInputModality(document);
+    modality.current = tracked;
+    return () => tracked.stop();
+  }, []);
 
   // FR-064 — the reader's place, as the chrome reads it when it leaves this entry.
   const capture = useCallback((): PdfViewState => {
@@ -392,6 +422,8 @@ export function PdfBody({
 
   // The panel's zoom chords and Ctrl+wheel zoom this view, as they zoom a drawing that fills its panel.
   const keybindings = useKeybindings();
+  // The key bound to `preview.followLink`: named in each link's hint, and answered by this body's links.
+  const followKey = firstBinding(keybindings, 'preview.followLink') ?? null;
   const titles = useMemo(() => zoomTitles(keybindings, 'Fit page width', 'actual'), [keybindings]);
   const zoomKey = diagramZoomKey(panelId, 'pdf');
   useEffect(
@@ -448,6 +480,8 @@ export function PdfBody({
       setDrawing(new Set());
       setSizes(first === null ? {} : { 1: { width: first.width, height: first.height } });
       setLinks({});
+      // The old document's links go with it, and their removal sends no leave or blur.
+      clearLinkTargets();
       setLoaded({ kind: 'ready', doc: result.doc, size: first === null ? { width: 612, height: 792 } : first });
     })().catch((error: unknown) => {
       // The chrome shows the shared failure banner for it (data-model §13); logged here, where it was caught.
@@ -850,19 +884,51 @@ export function PdfBody({
     if (link.target.kind === 'url') report(previewLinkOf(link.target.url), point);
     else report({ kind: 'heading', fragment: `page=${link.target.page}` }, point);
   };
-  /** 074 convergence T067 — FR-066 / 044 FR-094: the hover in every preview's words, with the platform's modifier. */
-  const linkTitle = (link: PdfLink): string =>
-    link.target.kind === 'url'
-      ? previewLinkHoverText(previewLinkOf(link.target.url), primaryModifierLabel())
-      : `${primaryModifierLabel()}+Click to go to page ${formatGrouped(link.target.page)}`;
+  /**
+   * #755 — a link's popup and link popup, as every preview draws them. The title says how to follow it, with
+   * the platform's modifier and the key bound to `preview.followLink`, which this body's own key handler answers; the
+   * held title and the link popup name the target: the address, or `Page N` for a page of this PDF.
+   */
+  const linkHover = (link: PdfLink): { title: string; target: string } | null => {
+    const chord = primaryModifierLabel();
+    const enterKey = followKey;
+    if (link.target.kind === 'page') {
+      return { title: linkFollowHint({ kind: 'page' }, chord, enterKey), target: `Page ${formatGrouped(link.target.page)}` };
+    }
+    const classified = previewLinkOf(link.target.url);
+    if (classified.kind === 'inert') return null;
+    return {
+      title: linkFollowHint(previewLinkDestination(classified, linkWording), chord, enterKey),
+      target: displayUrl(link.target.url),
+    };
+  };
+  /**
+   * #755 — the link under the pointer, or holding keyboard focus, names its target in the panel's link popup;
+   * leaving it clears. A focus a click gave the link is not reported, as Markdown's press never focuses one.
+   */
+  const reportLinkTarget = (source: 'hover' | 'focus', target: string | null): void => {
+    if (source === 'focus' && target !== null && modality.current?.pointer() === true) return;
+    latest.current.onLinkTarget?.(source, target);
+  };
+  /** The plain-click hint's words for a link: FR-168's, as every surface words where a link goes. */
+  const plainHintText = (link: PdfLink): string => {
+    const chord = primaryModifierLabel();
+    if (link.target.kind === 'page') return linkHoverText({ kind: 'page' }, chord);
+    return previewLinkHoverText(previewLinkOf(link.target.url), chord, linkWording ?? {});
+  };
+  // Constitution VI, *Every link acts the same* (`links/link-gesture.ts`): a plain click shows the hint; Ctrl+click
+  // (Cmd on macOS) or the key bound to `preview.followLink` follows.
   const onLinkClick = (link: PdfLink) => (e: MouseEvent<HTMLAnchorElement>): void => {
     e.preventDefault();
-    if (primaryModifierHeld(e)) follow(link);
+    const anchor = e.currentTarget;
+    linkClick(e, {
+      follow: () => follow(link),
+      hint: () => showPlainClickHint(plainHintText(link), { x: e.clientX, y: e.clientY }, panelId, anchor),
+    });
   };
   const onLinkKey = (link: PdfLink) => (e: KeyboardEvent<HTMLAnchorElement>): void => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    if (primaryModifierHeld(e)) follow(link);
+    if (e.key === 'Enter') e.preventDefault(); // a plain Enter on a link navigates nothing
+    if (isBoundFollowKey(e, followKey)) follow(link);
   };
 
   const pageCount = loaded.kind === 'ready' ? loaded.doc.pageCount : 0;
@@ -944,16 +1010,22 @@ export function PdfBody({
 
             {(links[n] ?? []).map((link, k) => {
               const [left, top, width, height] = link.rect;
+              const hover = linkHover(link);
               return (
                 <a
                   key={k}
                   className="preview-pdf__link"
                   href={link.target.kind === 'url' ? link.target.url : `#page-${link.target.page}`}
-                  title={linkTitle(link)}
+                  title={hover?.title}
+                  {...(hover ? { [HELD_TITLE]: hover.target } : {})}
                   style={{ left: `${left * zoom}px`, top: `${top * zoom}px`, width: `${width * zoom}px`, height: `${height * zoom}px` }}
                   onClick={onLinkClick(link)}
                   onKeyDown={onLinkKey(link)}
                   onContextMenu={onLinkContextMenu(link)}
+                  onPointerEnter={() => reportLinkTarget('hover', hover?.target ?? null)}
+                  onPointerLeave={() => reportLinkTarget('hover', null)}
+                  onFocus={() => reportLinkTarget('focus', hover?.target ?? null)}
+                  onBlur={() => reportLinkTarget('focus', null)}
                 />
               );
             })}

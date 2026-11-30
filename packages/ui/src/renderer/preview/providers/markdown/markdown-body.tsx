@@ -61,7 +61,7 @@
  * - **A primary press** on a link lifts its `tabindex` until the press ends, so a drag that starts on the
  *   link selects text (FR-094) — Chromium will not start a selection on a focusable element.
  * - **Pointer over, or keyboard focus on, a link** reports its `data-throng-target` through `onLinkTarget`,
- *   hover and focus separately, and `null` when each leaves; the chrome shows it in its status bar (FR-118).
+ *   hover and focus separately, and `null` when each leaves; the chrome shows it in the panel's link popup (#755).
  * - **Enter** does nothing; **Ctrl+Enter** is `preview.followLink`, resolved by the window's key handler
  *   and routed to the chrome (FR-096c).
  * - **Right-click** on a link with nothing selected asks the chrome for the link menu (FR-095). With a
@@ -87,6 +87,7 @@ import {
 } from 'react';
 import {
   buildSymbolTree,
+  firstBinding,
   initialFold,
   resolveIcon,
   revealing,
@@ -110,9 +111,8 @@ import {
   DIAGRAM_LANG_ATTRIBUTE,
   DIAGRAM_SOURCE_ATTRIBUTE,
 } from '../../diagram/diagram-host.js';
-import { linkHintAnchor } from '../../../links/link-hint-anchor.js';
-import { showLinkHint } from '../../../links/link-hint-store.js';
-import { useActiveTheme, useAppSettings, useIconSets } from '../../../config/config-store.js';
+import { followModifierHeld, showPlainClickHint } from '../../../links/link-gesture.js';
+import { useActiveTheme, useAppSettings, useIconSets, useKeybindings } from '../../../config/config-store.js';
 import { linkScanOptions } from '../../../links/link-scan-options.js';
 import type { MarkdownRenderer } from './markdown-renderer.js';
 import { placeOnStep, shouldDrive, shouldFollow } from '../../scroll-sync-policy.js';
@@ -150,7 +150,7 @@ import {
 // the panel chrome's `preview.css`, which never mentions a provider (FR-070).
 import './markdown.css';
 import { logCaught, logExpected } from '@throng/core';
-import { primaryModifierHeld, primaryModifierLabel } from '../../../config/host-modifiers.js';
+import { primaryModifierLabel } from '../../../config/host-modifiers.js';
 
 let renderer: Promise<MarkdownRenderer> | null = null;
 
@@ -417,6 +417,9 @@ export function MarkdownBody({
    */
   const linkWordingRef = useRef(linkWording);
   linkWordingRef.current = linkWording;
+  /** #755 — the `preview.followLink` key a link's title names (FR-096c), read through a ref for the same reason. */
+  const followKeyRef = useRef<string | null>(null);
+  followKeyRef.current = firstBinding(useKeybindings(), 'preview.followLink') ?? null;
   /** FR-117 — Show front matter. Shipped on, so anything but an explicit `false` shows the block. */
   const frontMatter = providerSettings.showFrontMatter !== false;
   /** 075 FR-042 — Typeset math. Shipped on, so anything but an explicit `false` typesets. */
@@ -982,7 +985,7 @@ export function MarkdownBody({
         const body = bodyRef.current;
         // A newer text, or an unmount, has overtaken this render: drawing it would show stale content.
         if (cancelled || body === null) return;
-        const { fragment, headings, wikiTargets } = r.render(text, { panelId, docPath: filePath, projectRoot, remoteImages, frontMatter, linkWording: linkWordingRef.current ?? {}, linkScan, typesetMath });
+        const { fragment, headings, wikiTargets } = r.render(text, { panelId, docPath: filePath, projectRoot, remoteImages, frontMatter, linkWording: linkWordingRef.current ?? {}, followKey: followKeyRef.current, linkScan, typesetMath });
         lastHeadingsRef.current = headings;
         // Dressed BEFORE it is inserted, so the place kept or restored below is measured against the layout the
         // reader will see. The front matter class alone makes its table shorter; dressed after the restore, the
@@ -1321,25 +1324,21 @@ export function MarkdownBody({
         requestToggle(box);
         return;
       }
-      if (!primaryModifierHeld(e)) {
+      if (!followModifierHeld(e)) {
         // 045 FR-165, FR-166 (round four; S6) — the shared link hint SUPERSEDES 044 FR-094's own
         // plain-click remedy as far as the plain click goes (FR-094's HOVER tooltip stands unchanged).
         // Additive: nothing here is prevented, so whatever a plain click already does — placing the
         // caret, starting a selection — is untouched.
         const link = linkOf(e.target);
         if (link !== null && selectionIsEmpty(e.currentTarget.ownerDocument)) {
-          const text = previewLinkHoverText(link, primaryModifierLabel(), linkWordingRef.current ?? {});
-          if (text.length > 0) {
-            // Maintainer correction (FR-165b, FR-165c): the LINK's own last row's bottom-right corner
-            // — `getClientRects()`'s LAST rect, for an anchor text that wraps across lines — not the
-            // click point. Falls back to the click point only when nothing was measured at all.
-            const rects = linkElementOf(e.target)?.getClientRects();
-            const anchor =
-              rects && rects.length > 0
-                ? linkHintAnchor(rects[rects.length - 1]!)
-                : { left: e.clientX, top: e.clientY, right: e.clientX, bottom: e.clientY };
-            showLinkHint({ text, anchor });
-          }
+          // Below the click, where the hover popup sits (#755, `link-gesture.ts`). This panel's, so closing it takes
+          // the hint with it.
+          showPlainClickHint(
+            previewLinkHoverText(link, primaryModifierLabel(), linkWordingRef.current ?? {}),
+            { x: e.clientX, y: e.clientY },
+            panelId,
+            linkElementOf(e.target),
+          );
         }
         return;
       }
@@ -1350,7 +1349,7 @@ export function MarkdownBody({
       e.preventDefault();
       onFollow(link);
     },
-    [onFollow, requestToggle],
+    [onFollow, requestToggle, panelId],
   );
 
   const onContextMenu = useCallback(
@@ -1416,7 +1415,7 @@ export function MarkdownBody({
   }, []);
 
   /*
-   * FR-118 — the link under the pointer, for the chrome's status bar readout. Delegated, and resolved with
+   * FR-118 — the link under the pointer, for the chrome's link popup. Delegated, and resolved with
    * `closest`, so an image or an emphasis inside a link counts as the link. Moving between two elements of
    * the SAME link (its text onto its image) is not leaving it, so that `pointerout` reports nothing; any other
    * `pointerout` from a link clears, and the `pointerover` that follows names whatever is under the pointer.
