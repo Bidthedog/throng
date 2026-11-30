@@ -8,6 +8,7 @@ import type {
   ResolvedLink,
 } from '@throng/core';
 import type { LinkFailure } from '../../src/renderer/links/link-actions.js';
+import { primaryModifierLabel } from '../../src/renderer/config/host-modifiers.js';
 import { createFileLinkProvider, type ProvidedLink } from '../../src/renderer/terminal/file-link-provider.js';
 import { keepsClickFromProgram, type HoveredLink } from '../../src/renderer/terminal/hovered-link.js';
 import {
@@ -460,16 +461,16 @@ describe('a terminal link is followed on the FIRST Ctrl+click, with nothing answ
 describe('plainClickShowsHint (FR-165, FR-165e, FR-165f)', () => {
   const HOVERED: HoveredLink = { kind: 'web', uri: 'https://example.com/' };
   const PLAIN = { ctrlKey: false, metaKey: false };
-  const CTRL_HELD = { ctrlKey: true, metaKey: false };
-  const META_HELD = { ctrlKey: false, metaKey: true };
+  // #755: the follow modifier is the host's own (Cmd on macOS, Ctrl elsewhere), as on every other link surface.
+  const FOLLOW_HELD =
+    primaryModifierLabel() === 'Cmd' ? { ctrlKey: false, metaKey: true } : { ctrlKey: true, metaKey: false };
 
   it('shows on a plain click over a hovered link', () => {
     expect(plainClickShowsHint(PLAIN, HOVERED)).toBe(true);
   });
 
-  it('never on Ctrl+click or Cmd+click (FR-165e)', () => {
-    expect(plainClickShowsHint(CTRL_HELD, HOVERED)).toBe(false);
-    expect(plainClickShowsHint(META_HELD, HOVERED)).toBe(false);
+  it("never on a click with the host's follow modifier held (FR-165e)", () => {
+    expect(plainClickShowsHint(FOLLOW_HELD, HOVERED)).toBe(false);
   });
 
   it('never where nothing is hovered — including where that kind is disabled, which the hover pipeline already leaves null for (FR-165f)', () => {
