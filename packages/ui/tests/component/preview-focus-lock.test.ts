@@ -28,7 +28,10 @@ async function mountCovered(): Promise<{ body: HTMLElement; tabId: string }> {
   m = await mountMarkdownPreview(DOC);
   const body = await screen.findByText('body one', {}, COLD);
   const tabId = m.ws().layout!.tabs[0]!.id;
-  act(() => maximiseSection(tabId, 'p1', 'diagram-0', () => createElement('span', null, 'the diagram')));
+  // Not a `diagram-<n>` id: DOC draws no diagram, so the body's next draw would release a `diagram-0` target as
+  // gone (`releaseDiagramSections`). A slow machine draws again after `body one` shows, and the cover vanished
+  // before the menu opened (CI, 2026-11-30). The lock reads only that a section of this panel is maximised.
+  act(() => maximiseSection(tabId, 'p1', 'covering-section', () => createElement('span', null, 'the diagram')));
   return { body, tabId };
 }
 
