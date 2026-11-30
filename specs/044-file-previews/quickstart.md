@@ -204,11 +204,13 @@ npx playwright test packages/ui/tests/e2e/preview-scroll.e2e.ts   # serial tier;
    **Expect** no table, no horizontal rule, no YAML text; the document starts at its first real block.
    Scroll sync (step 2) still lands on the right heading. Turn it back on: the table returns. Turn
    **Markdown: Enabled** off: *Show front matter* is drawn disabled, not hidden.
-6. **Link target readout (FR-118).** Hover a link to `https://example.com/`: the left of the preview's
-   status bar reads it; move away: it clears. Tab to a link: its target shows; Tab past the last link:
-   it clears. Hover a linked image: the readout names the link. Narrow the panel: the readout is clipped
-   with an ellipsis and *Open in Editor* stays. Turn **Editor · Status Bar** off: no bar, and the link's
-   tooltip still names its target.
+6. **Link target popup (FR-118, amended 2026-11-30 by 045 FR-169c, S18, #755).** Hover a link to
+   `https://example.com/`: its target fades in on a popup at the panel's bottom-left, just above the
+   status bar; move away: it fades out. Tab to a link: its target shows and stays; Tab past the last link:
+   it fades out. Click a link with the mouse and move away: it fades out (a click is not keyboard focus).
+   Hover a linked image: the popup names the link. Narrow the panel: the target is clipped with an
+   ellipsis. The status bar never names the target. Turn **Editor · Status Bar** off: no bar, and the
+   popup shows at the same left inset, nearer the panel's bottom edge.
 7. **Browser in front (FR-119).** With the default browser already running, Ctrl+click an `https:`
    link in a preview three times, and the same URL in a terminal three times; repeat with the browser
    closed. **Expect** the browser in front of throng every time. Record Windows build, browser and the

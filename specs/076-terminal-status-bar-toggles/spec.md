@@ -16,7 +16,8 @@ was dropped at clarification (see Clarifications, Q1).
 ## Background
 
 The terminal status bar (024 US1, FR-001) was built "to host per-terminal affordances", and so far hosts none: it
-shows the shell flavour label and, since 045 FR-167, the hovered link's target. Two issues now want a control on it,
+shows the shell flavour label and, since 045 FR-167, the hovered link's target *(until 2026-11-30: 045 FR-169c moved the
+target to a popup above the bar, #755)*. Two issues now want a control on it,
 each at its **bottom right**, and each acting on one terminal panel:
 
 | Toggle | Issue | Per-panel value today | Global default today |
@@ -185,11 +186,14 @@ name and theme-derived icon colours; tabbing reaches each one; Space and Enter f
 1. **Given** a terminal status bar, **When** it renders, **Then** the flavour label and link readout stay at the left
    and the toggles sit together at the right, in the order Remember command, Reopen directory, Terminal
    notifications.
+   *Amended 2026-11-30 (045 FR-169c, S18, #755): the bar carries no link readout; the flavour label alone sits at the
+   left.*
 2. **Given** any toggle, **When** it is hovered or focused, **Then** its title and accessible name state the setting
    and whether it is enabled, followed by its chord when one is bound (for example "Remember the last running command:
    enabled", or "Terminal notifications: disabled (Ctrl+Alt+I)").
 3. **Given** a panel narrowed until the bar cannot hold everything, **When** it renders, **Then** the link readout
    truncates first and no toggle is hidden or overlaps the label.
+   *Amended 2026-11-30 (045 FR-169c, S18, #755): with no link readout on the bar, the flavour label truncates first.*
 4. **Given** a theme change, **When** the bar renders, **Then** each toggle's glyph and colours come from the new
    theme's icon set and tokens.
 
@@ -242,6 +246,8 @@ name and theme-derived icon colours; tabbing reaches each one; Space and Enter f
   with the flavour label and the link readout (045 FR-167) at its left. The group's order MUST be Remember the last
   running command, Reopen in the last directory, then Terminal notifications. 024 FR-001's prohibition on a
   wrap toggle stands.
+  *Superseded in part 2026-11-30 by 045 FR-169c (S18, #755): the link readout left the bar for the link target popup
+  above it; the flavour label alone sits at the left.*
 - **FR-002**: Each toggle MUST be a themeable icon control (constitution, Themeable icon controls): a glyph from the
   active icon set, colours from theme tokens, and a pressed state when on. On, the glyph is drawn in the theme's
   full-contrast text colour on the pressed background; off, it is the muted text colour with a diagonal line struck
@@ -267,6 +273,8 @@ name and theme-derived icon colours; tabbing reaches each one; Space and Enter f
   default chord**. A user who binds one MUST NOT be offered a reserved terminal key (constitution IV).
 - **FR-007**: Width pressure MUST NOT hide or overlap any toggle; the link readout truncates first, then the flavour
   label.
+  *Superseded in part 2026-11-30 by 045 FR-169c (S18, #755): the bar has no link readout, so the flavour label
+  truncates first.*
 - **FR-008**: The toggles MUST act on one panel only. No toggle flip MUST change another panel's value or any global
   preference.
 

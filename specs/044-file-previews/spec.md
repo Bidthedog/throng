@@ -264,6 +264,8 @@ Change requests from the maintainer's hands-on testing of the delivered build (`
   cleared when the pointer or focus leaves *(keyboard focus derived from FR-096 parity; not
   confirmed)*. The tooltip stays. This supersedes FR-015a's "it carries no readouts" for this one
   readout. (FR-118)
+  *Superseded in part 2026-11-30 by 045 FR-169c, S18 (#755): the target shows in a popup at the panel's
+  bottom-left, above the status bar, whether the bar is shown or not.*
 - Q: Ctrl+click on a web link opens the browser, which then disappears behind throng. What should
   happen? → A: **The browser ends in front.** After following a web or `mailto:` link, throng MUST NOT
   take the foreground back. (FR-119, refines FR-091)
@@ -586,6 +588,9 @@ editor's zoom did not change; try to rename and type — both inert.
    `https://example.com/docs`, **Then** the left of the status bar reads that address; **When** the
    pointer leaves the link, **Then** it clears; **When** they Tab to a link, **Then** its target shows
    there too. *(FR-118)*
+   *Superseded in part 2026-11-30 by 045 FR-169c, S18 (#755): the address fades in on the link target popup
+   at the panel's bottom-left, above the status bar, and the status bar shows no link target; with the
+   bar hidden the popup still shows, nearer the bottom edge.*
 11. **Given** a standalone Markdown preview with its status bar shown, **When** the user looks at its
    controls, **Then** the scroll-sync button sits immediately left of Open in Editor and shows the
    setting's state, and its body menu offers a checkable **Synchronise Scrolling** in View & state.
@@ -704,6 +709,7 @@ themes; preview a hostile fixture and confirm nothing executes.
    its tooltip reads `assets/logo.png` and `Project logo`; **Given** the same image inside a link,
    **When** hovered, **Then** the tooltip and status bar name the link's target, not the image.
    *(FR-120, FR-118)*
+   *Amended 2026-11-30 (045 FR-169c, S18, #755): the link target popup, not the status bar, names the target.*
 
 ---
 
@@ -905,6 +911,8 @@ restart; Back again. Repeat in a preview by following links.
     hidden by width.
     *Partly superseded by FR-118 (Session 2026-09-15) — the status bar shows a hovered or focused
     link's target.*
+    *That readout left the bar 2026-11-30 (045 FR-169c, S18, #755): the link target popup above the bar shows
+    the target now.*
     *Partly superseded by FR-122c (Session 2026-09-16) — "a button" becomes two: the scroll-sync toggle
     sits immediately left of this one, in the same controls group, on every text-provider preview.*
   - **FR-015b**: An item in the preview panel's **body** right-click menu and **header** right-click
@@ -1305,6 +1313,14 @@ restart; Back again. Repeat in a preview by following links.
   status bar**, and clear it when the pointer or focus leaves. It MUST appear only while the status bar
   is shown (`editor.showStatusBar`). This supersedes FR-015a's "it carries no readouts" for this
   readout only.
+  *Superseded in part 2026-11-30 by 045 FR-169c, S18 (#755, maintainer): the target no longer shows on the
+  status bar. It shows in the link target popup at the preview panel's bottom-left, just above the
+  status bar while the bar is shown and nearer the panel's bottom edge while it is hidden, so it no
+  longer depends on `editor.showStatusBar`. It fades in on hover and out when the pointer leaves, and
+  stays shown while a link holds keyboard focus; it has no setting. Every preview provider that draws
+  links feeds it, the HTML Preview and the PDF Preview included, and editors and terminals show the
+  same popup. What the target says, and the hover and focus that raise it, are unchanged. The bar keeps
+  the provider's own readout (074 FR-022, FR-062) and FR-118a's counts.*
   - **FR-118a** *(2026-11-16, #637 — supersedes FR-015a's "it carries no readouts" for the counts too)*: A
     text provider's preview status bar MUST show the drawn document's line, character and word counts, in
     the editor strip's readout class, labels, short forms and announced names (040 FR-012, FR-015; 067
@@ -1351,6 +1367,7 @@ restart; Back again. Repeat in a preview by following links.
   text — blocked (FR-093) or failed to load — MUST carry the same tooltip. An image inside a followable
   link MUST carry none, so the link's target is not masked (FR-094; the whole-branch security ruling
   I3); the status bar readout (FR-118) names that link.
+  *Amended 2026-11-30 (045 FR-169c, S18, #755): the link target popup names that link, not the status bar.*
 - **FR-121**: While **Synchronise preview and editor scrolling** (FR-114) is on, synchronisation MUST
   be **two-way**: scrolling a parented preview MUST scroll its parent editor, as scrolling the editor
   scrolls the preview (FR-113). This partly supersedes FR-113's "Scrolling the preview MUST NOT scroll

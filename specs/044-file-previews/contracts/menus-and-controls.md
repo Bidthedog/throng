@@ -183,6 +183,13 @@ readouts.** Controls group holds one button:
 
 **One readout** *(iteration 2026-09-15, FR-118 — supersedes "No readouts" above for this readout only)*:
 
+*Superseded 2026-11-30 by 045 FR-169c, S18 (#755, maintainer): the bar no longer holds a link's target.
+The hovered or keyboard-focused link's target fades in on the link target popup at the panel's bottom-left,
+above the bar while it shows and nearer the panel's bottom edge while it is hidden, with no setting. The
+precedence below (hover wins, focus shows once the pointer leaves) and the ellipsis carry over to that popup;
+"Rendered only inside the bar" and "with the bar hidden the link's tooltip is the surface" no longer hold. The
+bar's readouts group keeps only the body's own readout (074 R8).*
+
 | Readouts group holds | When |
 |---|---|
 | the hovered or focused followable link's target — the link title's text without " — Ctrl+click to follow" (bidi controls stripped, from `data-throng-target`) | pointer over a followable link (an image inside one counts as the link), or keyboard focus on one (FR-096b) |
