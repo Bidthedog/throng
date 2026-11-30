@@ -138,9 +138,11 @@ other panels carry on working.
 
 The editor finds links and file paths in your text. Ctrl+click follows one to the web page, the file, or the line it names.
 
-1. Hold **Ctrl** (macOS: **Cmd**) and click a path or URL.
-2. Or put the caret on it and press **Ctrl+Enter**.
-3. Right-click a link for every other place it could open. For a file or folder, **Open In** lists the same places
+1. Point at a link. Its popup says how to follow it, and whether it opens in throng (internal) or leaves
+   it (external). Hold **Ctrl** (macOS: **Cmd**) and the popup reads **Visit** followed by the whole address.
+2. Hold **Ctrl** (macOS: **Cmd**) and click a path or URL.
+3. Or put the caret on it and press **Ctrl+Enter**.
+4. Right-click a link for every other place it could open. For a file or folder, **Open In** lists the same places
    as the File Explorer's **Open In** for that file.
 
 ## Go back to where you were
@@ -158,11 +160,14 @@ Each panel remembers the files it has shown, across restarts.
 
 **The bar along the bottom of an editor**
 
-The status bar along the bottom of an editor shows where the caret is, how long the document is, and where a hovered link goes.
+The status bar along the bottom of an editor shows where the caret is and how long the document is.
 
 1. Read the caret's line and column, and the size of the selection.
 2. Read the document's lines, characters and words.
-3. Hover a link to see its target there, and use **Open Preview** to preview the file.
+3. Use **Open Preview** to preview the file.
+
+Point at a link and its target shows at the bottom-left of the panel, just above the bar, or near the bottom edge
+when the bar is hidden.
 
 ## When a file changes on disk or goes missing
 

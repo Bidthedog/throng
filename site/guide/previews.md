@@ -58,6 +58,11 @@ headings in Markdown, pages in a PDF, rows in a CSV.
    until you choose, or close it with **Esc**, its **✕** or a click on the dimmed preview.
 2. Press **Alt+Left** and **Alt+Right** to step back and forward.
 3. Drag with the middle mouse button to scroll. Zoom as you would any panel.
+4. Point at a link. Its popup says how to follow it, and whether it stays in throng (internal) or leaves it
+   (external). Hold **Ctrl** (macOS: **Cmd**) and the popup reads **Visit** followed by the whole address.
+5. Read where a link goes in the small box at the bottom-left of the panel, just above the status bar, or near
+   the bottom edge when the bar is hidden. It fades in while you point at the link. Tab to a link and the box
+   stays until you move focus off it.
 
 ## Copy from a preview
 

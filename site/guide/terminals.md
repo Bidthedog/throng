@@ -167,9 +167,11 @@ The reserved keys always reach the shell: see [Terminal bindings](../../docs/key
 
 throng finds file paths and URLs in terminal output. Ctrl+click opens a file at the line a compiler or Claude Code names, or a web page.
 
-1. Hold **Ctrl** (macOS: **Cmd**) and click a path such as `src/foo.ts:42:7`, a URL or a hyperlink.
-2. A project file opens in throng at that line; a web address opens in your browser.
-3. For anywhere else it could open, right-click the link instead.
+1. Point at a link. Its popup says whether a click opens it in throng (internal) or outside it (external).
+   Hold **Ctrl** (macOS: **Cmd**) and the popup reads **Visit** followed by the whole address.
+2. Hold **Ctrl** (macOS: **Cmd**) and click a path such as `src/foo.ts:42:7`, a URL or a hyperlink.
+3. A project file opens in throng at that line; a web address opens in your browser.
+4. For anywhere else it could open, right-click the link instead.
 
 > [!NOTE]
 > A click opens a link and never runs it.
@@ -221,9 +223,11 @@ Terminals left unticked still run as you. Linux and macOS have no elevated termi
 The status bar along the bottom of a terminal panel shows its shell and its switches.
 
 1. Read the flavour on the left.
-2. Hover a link in the output: its target shows on the bar.
-3. Use the three toggles: **Remember the last running command**, **Reopen in the last directory** and
+2. Use the three toggles: **Remember the last running command**, **Reopen in the last directory** and
    **Terminal notifications**. One that is on is bright; one that is off is greyed with a line through it.
+
+Point at a link in the output and its target shows at the bottom-left of the panel, just above the bar, or near
+the bottom edge when the bar is hidden.
 
 ## When a terminal will not start
 

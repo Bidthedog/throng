@@ -43,6 +43,23 @@ What changed in each release of throng, written for someone deciding whether to 
   colour you see: Notifications panel rows, callout backgrounds, selections, drop targets, the current line, the
   link underline and more. Each is a translucent colour whose opacity you set in its picker, and each theme ships
   them looking as they did. ([guide](https://throng-ide.com/guide/preferences/#pick-a-colour), [#750](https://github.com/Bidthedog/throng/issues/750))
+- Pointing at a link works the same in editors, terminals and the Markdown, HTML and PDF previews. Its popup says how
+  to follow it, such as "Ctrl+Click/Ctrl+Enter to follow (external)", and whether it opens in throng or outside it.
+  Hold Ctrl (Cmd on macOS) and the popup reads "Visit" followed by the whole address. The address now shows in a small box at
+  the bottom-left of the panel, just above the status bar, and no longer on the bar itself. It fades in while you
+  point at a link, stays while a preview link has keyboard focus, and still appears when the status bar is off,
+  nearer the bottom edge. ([guide](https://throng-ide.com/guide/editing/#follow-links-in-your-files), [#755](https://github.com/Bidthedog/throng/issues/755))
+- Every link in throng now acts the same, in every window. Click one without Ctrl and you get the same hint naming
+  Ctrl+Click (Cmd+Click on macOS) and where it goes, in HTML and PDF previews and the About window too. The About
+  window's links now open on Ctrl+Click, not a plain click. The hint is the same popup as the hover one, so holding
+  Ctrl after a plain click shows "Visit" and the address there too. Your follow-link key works on HTML and PDF preview links,
+  and a preview's email or app link obeys **Allowed protocols**, as an editor's does. Only one hover popup shows at a
+  time, and it goes when you click anywhere, open a context menu or a file, switch tab or project, or leave throng;
+  opening a file or switching also closes an open context menu. ([guide](https://throng-ide.com/guide/editing/#follow-links-in-your-files), [#755](https://github.com/Bidthedog/throng/issues/755))
+
+### Fixed
+
+- An HTML preview no longer shows a tooltip naming the file while you hover over the page. The only tooltips are the ones the page gives its own elements. ([#754](https://github.com/Bidthedog/throng/issues/754))
 
 ## 1.0.0-beta3 — 2026-11-28
 
