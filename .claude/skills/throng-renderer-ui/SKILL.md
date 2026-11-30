@@ -54,12 +54,13 @@ Principle XI — layout, sub-workspaces, focus, Panel state). The bullets below 
   modal the whole window; nothing beneath takes click, hover, Tab or a shortcut key; Esc, ✕ or the
   scrim dismisses.
   The reference has the placement and the exceptions.
-- **One gesture follows a link** (constitution **5.5.0**). A link rendered inside content — terminal
-  output, document text, a preview, a dialog or notice body — follows on **Ctrl+click**, and on
-  **Ctrl+Enter** where it holds a keyboard position; a plain click never navigates. Hover names the
-  gesture, and a panel's menu over a link offers Open Link / Copy Link to Clipboard. Tree rows, result
-  rows, tabs, buttons and menu items are not links. Known gap: `about/about-app.tsx` follows its
-  links on a plain click — do not copy it.
+- **Every link acts the same** (constitution **5.5.0**, **8.5.0**). A link rendered inside content — terminal
+  output, document text, a preview, a dialog or notice body, in any window — follows on **Ctrl+click**, and
+  on the key bound to `preview.followLink` where it holds a keyboard position; a plain click never navigates
+  and shows the plain-click hint. The gesture, the hint and the external route come from
+  `links/link-gesture.ts`; a link the UI draws itself is a `links/content-link.tsx`. Never test
+  `ctrlKey || metaKey` or open a URL on your own. Tree rows, result rows, tabs, buttons and menu items are
+  not links. The reference lists the known gaps.
 - **A preference picks the default; the menu offers every variant** (constitution **5.5.0**, **8.3.0**).
   Where a preference chooses an action's variant, the menu names each variant, and a plain item, where
   there is one, runs the preference's choice labelled for the action. A copy in named formats is one

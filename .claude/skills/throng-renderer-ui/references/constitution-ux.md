@@ -85,12 +85,13 @@ row means.
 - The test is whether **any** future state of the application would enable it. If yes,
   disable it now. If no, do not draw it.
 
-## One gesture follows a link, everywhere (known gap included)
+## Every link acts the same (known gaps included)
 
-**One gesture follows a link, everywhere.** A link that navigates on a plain click on one
-surface and needs a modifier on another teaches the user to click warily on all of them, and
-a plain click that navigates takes the gesture every content surface already uses to place
-a caret or start a selection.
+**Every link acts the same** (8.5.0; was *One gesture follows a link, everywhere*, 5.5.0). A link that
+navigates on a plain click on one surface and needs a modifier on another teaches the user to click warily
+on all of them, and a plain click that navigates takes the gesture every content surface already uses to
+place a caret or start a selection. A link that hints on one surface and stays silent on the next leaves the
+user guessing, and a link that ignores a preference the others honour makes the preference a lie.
 
 - A **link**, for this rule, is a reference rendered *inside content*: terminal output,
   document text, a rendered preview, and the body of a dialog or notice. Tree rows, list and
@@ -100,17 +101,39 @@ a caret or start a selection.
   NOT navigate**: it keeps its ordinary meaning on that surface — placing the caret, starting
   a selection, or nothing — and a modified click that drags is a selection, not an
   activation.
+- A **plain click on a link MUST show the plain-click hint** (045 FR-165): one hint per window,
+  in every window kind, naming the gesture and where the link goes.
 - Where a surface gives a link a **keyboard position** — a focused link, a caret inside a
-  detected reference — **Ctrl+Enter** MUST follow it exactly as Ctrl+click does, through a
-  rebindable command. It MUST NOT take Ctrl+Enter where no link holds that position: a shell
-  keeps the chord (Principle IV, *Terminal keys belong to the terminal*).
+  detected reference — the key bound to **`preview.followLink`** (Ctrl+Enter by default) MUST follow
+  it exactly as Ctrl+click does, and the hover MUST name that key, not a fixed one. It MUST NOT take
+  the key where no link holds that position: a shell keeps the chord (Principle IV, *Terminal keys
+  belong to the terminal*).
 - A link MUST show on hover that it is actionable, and by which gesture, so a plain click
   that does nothing is never a dead end. A panel's context menu opened over a link MUST
   offer **Open Link** and **Copy Link to Clipboard**, which is the menu route this principle
   requires for every action.
+- **One implementation.** Every link — terminals, editors, every preview type, the About window,
+  notices, the resource monitor, sub-workspace windows and the main window — MUST take its gesture
+  from `renderer/links/link-gesture.ts`: the follow modifier (`followModifierHeld`, never
+  `ctrlKey || metaKey`), the click rule (`linkClick`), the plain-click hint (`showPlainClickHint`),
+  the bound follow key (`isBoundFollowKey`) and the external route (`openExternalLink`). A link
+  throng's own UI draws is a `renderer/links/content-link.tsx`. The hover wording comes from core's
+  `linkFollowHint` / `linkHoverText`, and the popup and link popup from 045 FR-169c.
+- **The same preferences.** An external address — a web page, `mailto:`, a protocol — MUST open
+  through `openExternalLink`, under `editor.links.protocolAllowlist`, the refused schemes and
+  `confirmations.openExternalLink`, whichever surface drew it. A file link MUST follow under
+  `editor.openTarget`, `editor.previews` and `explorer.openUnsupportedInOs` (`links/link-actions.ts`
+  and the preview's navigate route, which reads the same settings).
 - This is an **end-state requirement** delivered incrementally under the Incremental
-  Delivery rule, binding on new work immediately. **Known gap:** the **About window** follows
-  its licence, repository and third-party links on a plain click (`about/about-app.tsx`).
+  Delivery rule, binding on new work immediately. **Known gaps** (8.5.0):
+  - The **Help window's guide** navigates its own pages on a plain click, as a document viewer does
+    (`main/help-window.ts`); its links have no hint.
+  - Main still registers the preview's and the About window's own external channels
+    (`throng:preview:openExternal`, `throng:openExternal`), though no link in the renderer sends on them
+    now; `throng:openExternal` reports a failure (`open-external-failed-notice.tsx`) and
+    `throng:linkUri:openExternal` does not.
+  - A preview's **file** link follows through main's navigate route, not `link-actions.ts`'s
+    `followLink`; both read the same settings.
 
 ## A preference picks the default; the menu offers every variant
 
