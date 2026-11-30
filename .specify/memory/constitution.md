@@ -1,36 +1,39 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 8.3.0 → 8.4.0
-Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28 asked that every panel dialog (Go to Line, Go to
-                Heading, Go to Row, the counted inserts, Go to Page) and every app dialog (Quick Find and the rest)
-                share one frame and one behaviour: a panel dialog dims and disables its own panel only, an app
-                dialog the whole window, nothing beneath either takes a click, hover or Tab, and Esc, the close
-                button or a click on the scrim dismisses. Principle VI gains the rule.
+Version change: 8.4.0 → 8.5.0
+Bump rationale: MINOR. The maintainer, 2026-11-30 (#755): "HTML preview links do not show the same 'Ctrl+Click...'
+                message that markdown previews do when clicked without the Ctrl modifier. All links across the app
+                should act the same. This needs to be a constitution rule, and we should share the code that opens
+                links across terminals, editors, all preview types, throng, the about window, resource monitor,
+                sub-workspaces. They should all act the same, and respond to the same preference settings."
+                Principle VI's link rule becomes *Every link acts the same*: one shared implementation decides the
+                gesture, a plain click shows the plain-click hint everywhere, and every link honours the same
+                preferences.
                 Argued against the project's own test:
-                - Not MAJOR: no guarantee is withdrawn or reversed; dialogs already had to be reachable and
-                  dismissable, and the rule narrows how.
-                - MINOR, which decides it: a new obligation within an existing principle. Dialogs drawn in their own
-                  frames, or that left their panel or the window usable beneath them, complied with 8.3.0 and fail
-                  8.4.0.
-                - Not PATCH: it adds an obligation.
-Modified principles: VI (One modal frame, scoped to what it blocks: added).
+                - Not MAJOR: no guarantee is withdrawn or reversed. Ctrl+click still follows, a plain click still never
+                  navigates, Ctrl+Enter, the hover and the menu rules stand.
+                - MINOR, which decides it: new obligations within an existing rule. The HTML and PDF previews (no
+                  plain-click hint), the About window (followed on a plain click) and the preview's own external
+                  channel (outside `editor.links.protocolAllowlist`) complied with 8.4.0's wording or its known gap
+                  and fail 8.5.0.
+                - Not PATCH: it adds obligations.
+Modified principles: VI (One gesture follows a link, everywhere → Every link acts the same).
 Modified sections: none outside VI. Added sections: none. Removed sections: none.
-Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › One modal frame, scoped to what it
-                blocks (new section).
-Audit before the rule: every dialog surveyed on the same branch moved onto common/modal.tsx. Two surfaces stay off it
-                and the reference names them: the app-closing progress overlay (a blocking status with nothing to
-                dismiss) and the editor status strip's language and encoding pickers (anchored pop-ups, not
-                dialogs). The toasts and the context menu, drawn outside the window shell, go inert beneath an app
-                modal through their own providers.
-Enforcement: packages/ui/tests/component/modal.test.ts, panel-modal.test.ts and app-modal-outer-layers.test.ts.
-             The same review's next message added shortcut keys: while an app modal is open, or from inside a panel
-             modal, no window, pane or panel shortcut runs (common/modal-store.ts's key guard); panel-modal.test.ts
-             holds it.
+Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › Every link acts the same (renamed
+                from *One gesture follows a link, everywhere*; the About window's known gap closed, new gaps listed).
+Audit before the rule: every link surface surveyed on the #755 branch. Terminals, editors, the Markdown, HTML and PDF
+                previews, the About window and the limit warning now decide the gesture through links/link-gesture.ts
+                (or links/content-link.tsx, built on it); the plain-click hint is mounted once per window in every
+                window kind (common/window-popups.tsx). Known gaps are listed in the reference: the Help window's
+                guide, and main's legacy external channels left registered.
+Enforcement: packages/ui/tests/component/content-link.test.ts, html-preview.test.ts (*a link in the page takes the
+             shared link gesture*), preview-follow.test.ts, notification-limit-warning.test.ts.
 Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
            ✅ .specify/extensions.yml — no constitution hooks.
-Artifacts: ✅ the dialogs' FRs (033, 047, 073, 074, 018, 031, 043) carry dated amendments on the same branch.
-Deferred: none.
+Artifacts: ✅ specs/045-clickable-file-links/spec.md FR-169c records the shared gesture on the same branch.
+Deferred: ⚠ the Help window's guide links and main's unused `throng:preview:openExternal` / About channel, tracked
+          in the reference's known gaps.
 -->
 
 # throng Constitution
@@ -339,10 +342,11 @@ rules below is in the `throng-renderer-ui` skill (`references/constitution-ux.md
   unavailable MUST be drawn and disabled; one structurally meaningless for the thing under the
   pointer MUST NOT be drawn. The test is whether **any** future state of the application would
   enable it.
-- **One gesture follows a link, everywhere.** A link rendered inside content MUST be followed by
-  **Ctrl+click** (**Cmd+click** on macOS), and a plain click MUST NOT navigate, with the keyboard,
-  hover and menu rules in the reference. An end-state requirement; known gaps are tracked in the
-  reference.
+- **Every link acts the same.** A link rendered inside content, on every surface and in every window,
+  MUST be followed by **Ctrl+click** (**Cmd+click** on macOS), and a plain click MUST NOT navigate but
+  MUST show the plain-click hint. Every link MUST take that gesture, its hover and its opening from the
+  one shared implementation, and honour the same preferences, with the keyboard, hover, menu and module
+  rules in the reference. An end-state requirement; known gaps are tracked in the reference.
 - **A menu row shows its key.** Every menu row whose command a key performs where the menu
   was opened MUST show that key: the user's current binding for a rebindable command, the fixed key
   for one the surface handles itself, and nothing for a command with no key; the rules and the gate
@@ -657,4 +661,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 8.4.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-28
+**Version**: 8.5.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-30

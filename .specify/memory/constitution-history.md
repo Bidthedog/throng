@@ -12,6 +12,41 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 8.3.0 → 8.4.0
+Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28 asked that every panel dialog (Go to Line, Go to
+                Heading, Go to Row, the counted inserts, Go to Page) and every app dialog (Quick Find and the rest)
+                share one frame and one behaviour: a panel dialog dims and disables its own panel only, an app
+                dialog the whole window, nothing beneath either takes a click, hover or Tab, and Esc, the close
+                button or a click on the scrim dismisses. Principle VI gains the rule.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn or reversed; dialogs already had to be reachable and
+                  dismissable, and the rule narrows how.
+                - MINOR, which decides it: a new obligation within an existing principle. Dialogs drawn in their own
+                  frames, or that left their panel or the window usable beneath them, complied with 8.3.0 and fail
+                  8.4.0.
+                - Not PATCH: it adds an obligation.
+Modified principles: VI (One modal frame, scoped to what it blocks: added).
+Modified sections: none outside VI. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › One modal frame, scoped to what it
+                blocks (new section).
+Audit before the rule: every dialog surveyed on the same branch moved onto common/modal.tsx. Two surfaces stay off it
+                and the reference names them: the app-closing progress overlay (a blocking status with nothing to
+                dismiss) and the editor status strip's language and encoding pickers (anchored pop-ups, not
+                dialogs). The toasts and the context menu, drawn outside the window shell, go inert beneath an app
+                modal through their own providers.
+Enforcement: packages/ui/tests/component/modal.test.ts, panel-modal.test.ts and app-modal-outer-layers.test.ts.
+             The same review's next message added shortcut keys: while an app modal is open, or from inside a panel
+             modal, no window, pane or panel shortcut runs (common/modal-store.ts's key guard); panel-modal.test.ts
+             holds it.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ the dialogs' FRs (033, 047, 073, 074, 018, 031, 043) carry dated amendments on the same branch.
+Deferred: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 8.2.0 → 8.3.0
 Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28: "If there is a 'Copy As' menu option on any menu,
                 then it should replace the 'Copy' option instead of being in addition to it." Principle VI's
