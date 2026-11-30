@@ -74,7 +74,8 @@ you edit the file, so you can watch the layout change.
 
 1. Click the HTML file. The page renders in a sandbox.
 2. Edit the file beside it: the preview updates as you go.
-3. Links follow, **Ctrl+F** finds and **Copy** works.
+3. Links follow, **Ctrl+F** finds and **Copy** works. Point at a link to see its address at the
+   bottom-left of the panel.
 
 ## Allow remote content in an HTML preview
 

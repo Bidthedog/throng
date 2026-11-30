@@ -722,7 +722,7 @@ the project.
 **Wikilinks and embeds** are resolved by main in one batch per render (`resolveWikiTargets`): each
 target's candidates, from the document's folder then the project root, come from core's
 `wikiCandidates`, and the first that exists wins. That one answer governs the link's click, hover text,
-context menu and readout, and an `![[image.png]]` embed's source. A candidate that leaves the project is
+context menu and link target popup, and an `![[image.png]]` embed's source. A candidate that leaves the project is
 never probed.
 
 **Printing.** A provider whose descriptor declares `print` (`document` or `pages`) supplies `printable`
@@ -770,8 +770,8 @@ provider, and a test holds it to that.
     chrome (`preview/preview.css`), so it ships in the provider's own lazily loaded chunk.
   - A body may honour optional props the panel passes it:
     - `syncLine`: the source line to scroll to, for editor-to-preview scroll sync.
-    - `onLinkTarget`: report the target of a hovered or keyboard-focused link, for the status-bar
-      readout.
+    - `onLinkTarget`: report the target of a hovered or keyboard-focused link, for the panel's link
+      target popup (`common/link-target-popover.tsx`, the one editors and terminals use too).
     - `onTopLineChange`: report the top block's source line as the reader scrolls, for the editor
       half of two-way scroll sync.
     - `placePolicy`: where a followed link or a history step should land.
