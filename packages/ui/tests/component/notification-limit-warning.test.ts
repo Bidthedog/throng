@@ -129,7 +129,7 @@ describe('the X and the link (FR-031g)', () => {
     await mount();
     act(() => reachLimit());
     const link = screen.getByTestId('notification-limit-warning-link');
-    // One gesture follows a link: Ctrl+click. A plain click navigates nothing (constitution 5.5.0).
+    // Every link acts the same: Ctrl+click follows. A plain click navigates nothing (constitution 5.5.0, 8.5.0).
     fireEvent.click(link);
     expect(openPreferences).not.toHaveBeenCalled();
     expect(warning()).not.toBeNull();
@@ -145,7 +145,9 @@ describe('the X and the link (FR-031g)', () => {
     await mount();
     act(() => reachLimit());
     const link = screen.getByTestId('notification-limit-warning-link');
-    expect(link.getAttribute('tabindex')).toBe('0');
+    // A real link, so Tab reaches it (`links/content-link.tsx`).
+    expect(link.tagName).toBe('A');
+    expect(link).toHaveAttribute('href');
     fireEvent.keyDown(link, { key: 'Enter' });
     expect(openPreferences).not.toHaveBeenCalled();
     fireEvent.keyDown(link, { key: 'Enter', ctrlKey: true });
@@ -156,7 +158,7 @@ describe('the X and the link (FR-031g)', () => {
   it('names the gesture in the link’s hover text', async () => {
     await mount();
     act(() => reachLimit());
-    expect(screen.getByTestId('notification-limit-warning-link').getAttribute('title')).toMatch(/Ctrl\+click/);
+    expect(screen.getByTestId('notification-limit-warning-link').getAttribute('title')).toBe('Ctrl+Click/Ctrl+Enter to follow (internal)');
   });
 
   it('a later report after the card was closed raises it again (main decides whether to report)', async () => {

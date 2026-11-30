@@ -6,6 +6,7 @@ import {
   type EditorLinkDeps,
   type LinkScanView,
 } from '../../src/renderer/editor/link-decorations.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import { linkFirstReadingByName } from '../../src/renderer/links/path-by-name.js';
 
 /**
@@ -101,26 +102,76 @@ describe('every path the grammar accepts is decorated, and nothing is asked (FR-
     expect(marks(buildLinkDecorations(view('e.g. version 1.2.3 is fine, i.e. not a path'), deps))).toEqual([]);
   });
 
-  it('the mark’s native title is the link’s own target, read by name — not a gesture hint (round five, FR-042)', () => {
+  it('the mark carries the link’s own target, read by name, in the held attribute (#755, FR-042)', () => {
     const { deps } = resolverFor({ 'src/foo.ts': link() });
-    const set = buildLinkDecorations(view('see src/foo.ts here'), deps);
-    const iter = set.iter();
-    const spec = iter.value?.spec as { attributes?: Record<string, string>; class?: string };
+    const spec = firstMark(buildLinkDecorations(view('see src/foo.ts here'), deps));
     expect(spec.class).toContain('cm-throng-link');
-    // FR-155: nothing is resolved to word a link — `linkFirstReadingByName` is the SAME by-name
-    // reading the status-strip readout shows, over the same `site.baseDirectory`.
-    expect(spec.attributes?.title).toBe(
+    // FR-155: nothing is resolved to word a link. `linkFirstReadingByName` is the SAME by-name reading
+    // the status-strip readout shows, over the same `site.baseDirectory`.
+    expect(spec.attributes?.[HELD_TITLE]).toBe(
       linkFirstReadingByName({ text: 'src/foo.ts', baseDirectory: site.baseDirectory, projectRoot: null }),
     );
-    expect(spec.attributes?.title ?? '').not.toMatch(/click/i);
   });
 
-  it('a web link’s title is its address, verbatim — not the click-hint wording', () => {
+  it('a web link’s held attribute is its address, verbatim', () => {
     const { deps } = resolverFor({});
-    const set = buildLinkDecorations(view('see https://example.com/x here'), deps);
-    const iter = set.iter();
-    const spec = iter.value?.spec as { attributes?: Record<string, string> };
-    expect(spec.attributes?.title).toBe('https://example.com/x');
+    const spec = firstMark(buildLinkDecorations(view('see https://example.com/x here'), deps));
+    expect(spec.attributes?.[HELD_TITLE]).toBe('https://example.com/x');
+  });
+});
+
+/** The first mark's spec, as CodeMirror keeps it. */
+function firstMark(set: ReturnType<typeof buildLinkDecorations>): {
+  attributes?: Record<string, string>;
+  class?: string;
+} {
+  return set.iter().value?.spec as { attributes?: Record<string, string>; class?: string };
+}
+
+/*
+ * #755 (supersedes 045 FR-169a): the `title` says how to follow the link and whether it stays in throng; the
+ * target moved to `HELD_TITLE`, which the popup shows while Ctrl/Cmd is held.
+ */
+describe('the mark’s title is the follow hint (#755)', () => {
+  it('a file link that opens in throng reads "(internal)", with the shipped keyboard follow', () => {
+    const { deps } = resolverFor({});
+    const spec = firstMark(buildLinkDecorations(view('see src/foo.ts here'), deps));
+    expect(spec.attributes?.title).toBe('Ctrl+Click/Ctrl+Enter to follow (internal)');
+  });
+
+  it('a web link reads "(external)"', () => {
+    const { deps } = resolverFor({});
+    const spec = firstMark(buildLinkDecorations(view('see https://example.com/x here'), deps));
+    expect(spec.attributes?.title).toBe('Ctrl+Click/Ctrl+Enter to follow (external)');
+  });
+
+  it('a path outside the project, revealed in OS Explorer, reads "(external)"', () => {
+    const { deps } = resolverFor({});
+    const spec = firstMark(buildLinkDecorations(view('see D:\\elsewhere\\x.ts here'), deps));
+    expect(spec.attributes?.title).toBe('Ctrl+Click/Ctrl+Enter to follow (external)');
+    expect(spec.attributes?.[HELD_TITLE]).toBe('D:\\elsewhere\\x.ts');
+  });
+
+  it('names the key the user bound, and the click alone where nothing is bound', () => {
+    const { deps } = resolverFor({});
+    const rebound = { ...deps, followKey: () => 'Alt+Enter' };
+    expect(firstMark(buildLinkDecorations(view('see src/foo.ts'), rebound)).attributes?.title).toBe(
+      'Ctrl+Click/Alt+Enter to follow (internal)',
+    );
+    const unbound = { ...deps, followKey: () => null };
+    expect(firstMark(buildLinkDecorations(view('see src/foo.ts'), unbound)).attributes?.title).toBe(
+      'Ctrl+Click to follow (internal)',
+    );
+  });
+
+  it('two links with one hint and different targets keep their own targets (the mark cache)', () => {
+    const { deps } = resolverFor({});
+    const set = buildLinkDecorations(view('see https://a.example/1 and https://b.example/2'), deps);
+    const held: string[] = [];
+    for (const iter = set.iter(); iter.value !== null; iter.next()) {
+      held.push((iter.value.spec as { attributes: Record<string, string> }).attributes[HELD_TITLE]!);
+    }
+    expect(held).toEqual(['https://a.example/1', 'https://b.example/2']);
   });
 });
 

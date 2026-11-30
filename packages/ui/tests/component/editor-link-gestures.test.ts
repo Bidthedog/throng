@@ -17,6 +17,7 @@ import {
   type EditorLinkHit,
 } from '../../src/renderer/editor/link-decorations.js';
 import { hideLinkHint, peekLinkHint } from '../../src/renderer/links/link-hint-store.js';
+import { pointerPopupAnchor } from '../../src/renderer/common/title-tooltips.js';
 
 /**
  * 045 FR-040, FR-041 — the pointer gestures in an editor (T092): G1, G3 and G4 of
@@ -197,11 +198,10 @@ describe('the plain click shows the link hint, without changing what the click i
   });
 
   /*
-   * Maintainer correction (FR-165b, FR-165c): the hint anchors at the LINK's own end, not the release
-   * point — `coordsAtPos(hit.to, -1)`, collapsed to its bottom-right corner, so the popover never
-   * lands over the link's own text.
+   * #755 (maintainer, 2026-11-30, superseding FR-165b's link's-own-end anchor): the hint is a state of the one link
+   * popover, so it sits where the hover popup sits, just below the release point, wherever the link ends.
    */
-  it("anchors the hint at the link's own end, not the release point", () => {
+  it('anchors the hint below the release point, where the hover popup sits', () => {
     const d = deps();
     const handlers = createLinkPointerHandlers(d);
     const view = new FakeView();
@@ -211,35 +211,7 @@ describe('the plain click shows the link hint, without changing what the click i
     handlers.mousedown(plain, view);
     handlers.mouseup(plain, view);
 
-    expect(peekLinkHint()?.anchor).toEqual({ left: 210, top: 74, right: 210, bottom: 74 });
-  });
-
-  it("anchors at the LAST row's bottom-right for a link that wraps across rows, not the click", () => {
-    const d = deps();
-    const handlers = createLinkPointerHandlers(d);
-    const view = new FakeView();
-    // The click lands on an earlier wrapped row; `coordsAtPos(hit.to, -1)` must still be read at the
-    // link's END (its last row), which this rect — deliberately different from the click point — stands in for.
-    view.coordsAt = { left: 5, top: 200, right: 40, bottom: 220 };
-    const plain = press({ ctrlKey: false, clientX: 15, clientY: 55 });
-
-    handlers.mousedown(plain, view);
-    handlers.mouseup(plain, view);
-
-    expect(peekLinkHint()?.anchor).toEqual({ left: 40, top: 220, right: 40, bottom: 220 });
-  });
-
-  it('falls back to the release point when the position cannot be measured at all', () => {
-    const d = deps();
-    const handlers = createLinkPointerHandlers(d);
-    const view = new FakeView();
-    view.coordsAt = null;
-    const plain = press({ ctrlKey: false, clientX: 123, clientY: 45 });
-
-    handlers.mousedown(plain, view);
-    handlers.mouseup(plain, view);
-
-    expect(peekLinkHint()?.anchor).toEqual({ left: 123, top: 45, right: 123, bottom: 45 });
+    expect(peekLinkHint()?.anchor).toEqual(pointerPopupAnchor(123, 45));
   });
 
   it('shows nothing for a click that drags (FR-165e)', () => {

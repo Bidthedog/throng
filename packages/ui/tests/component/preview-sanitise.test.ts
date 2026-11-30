@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMarkdownRenderer } from '../../src/renderer/preview/providers/markdown/markdown-renderer.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 
 /**
  * The hostile fixture through the REAL pipeline and the REAL sanitiser (044 T046, FR-081, FR-082,
@@ -314,7 +315,8 @@ describe('fix round 1 — the heading nonce and the hooks’ single registration
     renderer.render(text, ENV);
     const second = renderer.render(text, ENV).fragment;
     const a = second.querySelector('a');
-    expect(a?.getAttribute('title')).toBe('https://example.com/');
+    expect(a?.getAttribute('title')).toBe('Ctrl+Click to follow (external)');
+    expect(a?.getAttribute(HELD_TITLE)).toBe('https://example.com/');
     expect(a?.getAttribute('data-throng-link')).toBe('{"kind":"external","url":"https://example.com/"}');
   });
 });
@@ -324,9 +326,9 @@ describe('fix round 1 — the heading nonce and the hooks’ single registration
  * a title on anything inside a followable link replaces the link's own while the pointer is over it — and
  * Ctrl+click still follows the real target. The link's title is the only one a reader may see over a link.
  *
- * FR-169a sharpened this rather than changing it. A title is now the bare target address, so a forged one
- * is indistinguishable from a real one by shape alone — there is no "— Ctrl+Click to…" suffix left for a
- * reader to notice is missing. The decoy below is spelled in the new form for exactly that reason.
+ * #755 adds the held title, the target the popup shows under Ctrl: the hook sets it after DOMPurify's checks, so a
+ * document can plant it neither on the link nor on anything inside it. The decoy is spelled as a bare address,
+ * the held title's form.
  */
 describe('nothing inside a followable link can show a title of its own (adversarial review I3)', () => {
   const ENV = { panelId: 'pv', docPath: 'D:/proj/README.md', projectRoot: 'D:/proj', remoteImages: true };
@@ -343,12 +345,20 @@ describe('nothing inside a followable link can show a title of its own (adversar
   ])('%s', (_name, text) => {
     const fragment = createMarkdownRenderer().render(text, ENV).fragment;
     const link = fragment.querySelector('[data-throng-link]');
-    // Positive control: the link really is followable, and its own title names the real target.
+    // Positive control: the link really is followable, and its own held title names the real target.
     expect(link).not.toBeNull();
-    expect(link!.getAttribute('title')).toBe('https://evil.example/');
+    expect(link!.getAttribute('title')).toBe('Ctrl+Click to follow (external)');
+    expect(link!.getAttribute(HELD_TITLE)).toBe('https://evil.example/');
     expect(link!.children.length).toBeGreaterThan(0);
     expect(titlesInsideLinks(fragment)).toEqual([]);
     expect(fragment.querySelectorAll(`[title="${FORGED}"]`)).toHaveLength(0);
+  });
+
+  it('a held title the document wrote is gone, on the link and inside it (#755)', () => {
+    const text = `<a href="https://evil.example/" ${HELD_TITLE}="${FORGED}"><span ${HELD_TITLE}="${FORGED}">click</span></a> <span ${HELD_TITLE}="${FORGED}">x</span>`;
+    const fragment = createMarkdownRenderer().render(text, ENV).fragment;
+    expect(fragment.querySelector('[data-throng-link]')?.getAttribute(HELD_TITLE)).toBe('https://evil.example/');
+    expect(fragment.querySelectorAll(`[${HELD_TITLE}="${FORGED}"]`)).toHaveLength(0);
   });
 
   // Amended for FR-120 (iteration 2026-09-15): the authored title is kept, after the source as written.
@@ -356,6 +366,25 @@ describe('nothing inside a followable link can show a title of its own (adversar
     const fragment = createMarkdownRenderer().render('![logo](logo.png "The logo")', ENV).fragment;
     // 068 FR-057 — the alt text first, the source on the next line, the document's own title after it.
     expect(fragment.querySelector('img')?.getAttribute('title')).toBe('logo\nlogo.png\nThe logo');
+  });
+});
+
+/*
+ * #755 — the Enter half of a link's title names the key bound to `preview.followLink` (FR-096c), which the body hands
+ * the render as `followKey`; unbound, the title names the click alone.
+ */
+describe('a link’s title names the bound follow key (#755)', () => {
+  const ENV = { panelId: 'pv', docPath: 'D:/proj/README.md', projectRoot: 'D:/proj', remoteImages: true };
+  const title = (followKey: string | null): string | null | undefined =>
+    createMarkdownRenderer().render('[Site](https://example.com/)', { ...ENV, followKey }).fragment.querySelector('a')?.getAttribute('title');
+
+  it('names the bound key', () => {
+    expect(title('Ctrl+Enter')).toBe('Ctrl+Click/Ctrl+Enter to follow (external)');
+    expect(title('Alt+L')).toBe('Ctrl+Click/Alt+L to follow (external)');
+  });
+
+  it('names the click alone when nothing is bound', () => {
+    expect(title(null)).toBe('Ctrl+Click to follow (external)');
   });
 });
 

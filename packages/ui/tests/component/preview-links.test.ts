@@ -13,7 +13,9 @@ import { DEFAULT_KEYBINDINGS, resolveAction, type PreviewLink } from '@throng/co
 import { MarkdownBody } from '../../src/renderer/preview/providers/markdown/markdown-body.js';
 import type { PreviewBodyProps } from '../../src/renderer/preview/provider-view.js';
 import { linkNoticeMessage } from '../../src/renderer/preview/preview-link-notice.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import { hideLinkHint, peekLinkHint } from '../../src/renderer/links/link-hint-store.js';
+import { pointerPopupAnchor } from '../../src/renderer/common/title-tooltips.js';
 import { COLD, mountMarkdownPreview } from './helpers/mount-preview-panel.js';
 
 const ROOT = 'D:/proj';
@@ -83,14 +85,15 @@ describe('what a link carries (FR-091, FR-094, FR-096b)', () => {
     expect(site.getAttribute('role')).toBe('link');
     expect(site.getAttribute('tabindex')).toBe('0');
     expect(JSON.parse(site.getAttribute('data-throng-link')!)).toEqual({ kind: 'external', url: 'https://example.com/' });
-    expect(site.getAttribute('title')).toBe('https://example.com/');
+    expect(site.getAttribute('title')).toBe('Ctrl+Click/Ctrl+Enter to follow (external)');
+    expect(site.getAttribute(HELD_TITLE)).toBe('https://example.com/');
 
     expect(JSON.parse(link('Setup').getAttribute('data-throng-link')!)).toEqual({
       kind: 'file',
       absPath: 'D:/proj/docs/setup.md',
       fragment: 'install',
     });
-    expect(link('Setup').getAttribute('title')).toBe('docs/setup.md#install');
+    expect(link('Setup').getAttribute(HELD_TITLE)).toBe('docs/setup.md#install');
     expect(JSON.parse(link('Here').getAttribute('data-throng-link')!)).toEqual({ kind: 'heading', fragment: 'links' });
     expect(JSON.parse(link('Mail').getAttribute('data-throng-link')!)).toEqual({ kind: 'external', url: 'mailto:a@b.c' });
     expect(JSON.parse(link('Out').getAttribute('data-throng-link')!)).toMatchObject({ kind: 'outside' });
@@ -104,24 +107,53 @@ describe('what a link carries (FR-091, FR-094, FR-096b)', () => {
     expect(bad.hasAttribute('tabindex')).toBe(false);
     expect(bad.hasAttribute('role')).toBe(false);
     expect(bad.hasAttribute('title')).toBe(false);
+    expect(bad.hasAttribute(HELD_TITLE)).toBe(false);
   });
 
-  it('a link a document authored with its own title keeps no author text: the title names the target', async () => {
+  it('a link a document authored with its own title keeps no author text: the title is the follow hint', async () => {
     const { host } = mountBody('# T\n\n[x](https://example.com/ "Totally safe")');
     await ready(host);
-    expect(link('x').getAttribute('title')).toBe('https://example.com/');
+    expect(link('x').getAttribute('title')).toBe('Ctrl+Click/Ctrl+Enter to follow (external)');
+    expect(link('x').getAttribute(HELD_TITLE)).toBe('https://example.com/');
   });
 });
 
 /*
- * FR-169a (round five) — the destination wording moved OFF the tooltip and onto the plain-click hint.
- *
- * FR-168's rule is unchanged: every kind of preview link words its own destination rather than
- * sharing one hint. What changed is where a user reads it. The hover is now the target address alone
- * (asserted above), so these cases follow the wording to the surface that still carries it — which is
- * also the surface a user actually asked for, a hint appearing because they clicked.
+ * #755 (supersedes 045 FR-169a) — a link's hover popup names the gesture and whether following it stays in throng,
+ * from the same destination the plain-click hint words. Ctrl+Enter is `preview.followLink`'s shipped key (FR-096c).
  */
-describe('the plain-click hint is worded by destination (FR-168, FR-169a)', () => {
+describe('a link’s title says how to follow it, internal or external (#755)', () => {
+  it.each([
+    ['Site', 'external'],
+    ['Setup', 'internal'],
+    ['Here', 'internal'],
+    ['Mail', 'external'],
+    ['Out', 'internal'],
+  ])('%s → (%s)', async (name, scope) => {
+    const { host } = mountBody();
+    await ready(host);
+    expect(link(name).getAttribute('title')).toBe(`Ctrl+Click/Ctrl+Enter to follow (${scope})`);
+  });
+
+  it('a file link that opens in the editor is internal; one that goes to the OS default program is external', async () => {
+    const { host } = mountBody('# T\n\n[Doc](docs/setup.md) and [Entry](src/main.ts) and [Sheet](data/book.xlsx)', {
+      linkWording: {
+        previewable: (absPath) => absPath.endsWith('.md'),
+        opensInOs: (absPath) => absPath.endsWith('.xlsx'),
+      },
+    });
+    await ready(host);
+    expect(link('Entry').getAttribute('title')).toBe('Ctrl+Click/Ctrl+Enter to follow (internal)');
+    expect(link('Sheet').getAttribute('title')).toBe('Ctrl+Click/Ctrl+Enter to follow (external)');
+    expect(link('Sheet').getAttribute(HELD_TITLE)).toBe('data/book.xlsx');
+  });
+});
+
+/*
+ * FR-168 — every kind of preview link words its own destination in the plain-click hint, which a user reads because
+ * they clicked. #755 left this wording alone.
+ */
+describe('the plain-click hint is worded by destination (FR-168)', () => {
   it.each([
     ['Site', 'Ctrl+Click to open in system browser'],
     ['Setup', 'Ctrl+Click to open in throng preview'],
@@ -178,17 +210,16 @@ describe('data-throng-target — the target the status bar names (FR-118)', () =
   const RLO = String.fromCharCode(0x202e);
 
   /*
-   * FR-169a — the readout and the title are now the SAME STRING, not one derived from the other by
-   * trimming a hint off the end. That is worth asserting as equality rather than dropping: the two
-   * are written by different lines of the same hook, so they can still drift apart, and a user who
-   * sees one address in the status bar and another over the pointer has no way to tell which is real.
+   * #755 — the readout and the held title (what the popup shows under Ctrl) are the SAME STRING. The two are written
+   * by different lines of the same hook, so they can drift apart, and a user who sees one address in the status bar
+   * and another over the pointer cannot tell which is real.
    */
-  it('a followable link carries the same text as its title', async () => {
+  it('a followable link carries the same text as its held title', async () => {
     const { host } = mountBody();
     await ready(host);
     for (const name of ['Site', 'Setup', 'Here', 'Mail', 'Out']) {
       const el = link(name);
-      expect(el.getAttribute('data-throng-target'), name).toBe(el.getAttribute('title'));
+      expect(el.getAttribute('data-throng-target'), name).toBe(el.getAttribute(HELD_TITLE));
     }
     expect(link('Setup').getAttribute('data-throng-target')).toBe('docs/setup.md#install');
   });
@@ -238,9 +269,8 @@ describe('fix round 1 (item 7) — a link title cannot be reordered by bidi cont
   ])('%s', async (_name, markdown) => {
     const { host } = mountBody(`# T\n\n${markdown}`);
     await ready(host);
-    const title = link('Bidi').getAttribute('title') ?? '';
-    // FR-169a: the title is the address alone now, so the address IS the positive control — there is
-    // no trailing wording left to prove the attribute was written rather than merely emptied.
+    // #755: the held title is the address the popup shows under Ctrl, so the address is the positive control.
+    const title = link('Bidi').getAttribute(HELD_TITLE) ?? '';
     expect(title).toContain('example.com/');
     for (const ch of BIDI) expect(title.includes(ch), `U+${ch.charCodeAt(0).toString(16)}`).toBe(false);
   });
@@ -277,25 +307,11 @@ describe('Ctrl+click follows, a plain click does not (FR-094)', () => {
   describe('a plain click shows the shared link hint instead (FR-165, S6)', () => {
     afterEach(() => hideLinkHint());
 
-    it('shows the hint, worded for this link, anchored at the link (not the click) when measured', async () => {
-      const { host, onFollow } = mountBody();
-      await ready(host);
-      const el = link('Setup');
-      vi.spyOn(el, 'getClientRects').mockReturnValue([
-        { left: 100, top: 30, right: 140, bottom: 44 },
-      ] as unknown as DOMRectList);
-      fireEvent.click(el, { clientX: 10, clientY: 20 });
-      expect(onFollow).not.toHaveBeenCalled();
-      expect(peekLinkHint()?.text).toBe('Ctrl+Click to open in throng preview');
-      expect(peekLinkHint()?.anchor).toEqual({ left: 140, top: 44, right: 140, bottom: 44 });
-    });
-
     /*
-     * Maintainer correction (FR-165b, FR-165c): an anchor text that WRAPS across lines produces one
-     * client rect per line — the hint must anchor at the LAST one's bottom-right, not the first
-     * (nearer the click) and not the click point itself.
+     * #755 (maintainer, 2026-11-30, superseding FR-165b's link's-own-end anchor): the hint is a state of the one link
+     * popover, so it sits where the hover popup sits, just below the click, however the link wraps.
      */
-    it("anchors at the LAST row's bottom-right for a link that wraps across lines", async () => {
+    it('shows the hint, worded for this link, below the click where the hover popup sits', async () => {
       const { host, onFollow } = mountBody();
       await ready(host);
       const el = link('Setup');
@@ -305,15 +321,8 @@ describe('Ctrl+click follows, a plain click does not (FR-094)', () => {
       ] as unknown as DOMRectList);
       fireEvent.click(el, { clientX: 10, clientY: 20 });
       expect(onFollow).not.toHaveBeenCalled();
-      expect(peekLinkHint()?.anchor).toEqual({ left: 55, top: 58, right: 55, bottom: 58 });
-    });
-
-    it('falls back to the click point when the link has no measured rects', async () => {
-      const { host, onFollow } = mountBody();
-      await ready(host);
-      fireEvent.click(link('Setup'), { clientX: 10, clientY: 20 });
-      expect(onFollow).not.toHaveBeenCalled();
-      expect(peekLinkHint()?.anchor).toEqual({ left: 10, top: 20, right: 10, bottom: 20 });
+      expect(peekLinkHint()?.text).toBe('Ctrl+Click to open in throng preview');
+      expect(peekLinkHint()?.anchor).toEqual(pointerPopupAnchor(10, 20));
     });
 
     it('never shows on a Ctrl+click — the hint and the follow are mutually exclusive', async () => {
@@ -502,10 +511,10 @@ describe('068 FR-002, FR-006 — a vault-root wikilink follows the file main res
     expect(onFollow).toHaveBeenCalledWith({ kind: 'file', absPath: RESOLVED, fragment: 'Heading' });
   });
 
-  it('the status-bar target and the hover title stay the text as written, before and after resolution', async () => {
+  it('the status-bar target and the held title stay the text as written, before and after resolution', async () => {
     const { a } = await mountWiki();
     expect(a.getAttribute('data-throng-target')).toBe('folder/sub/Target#Heading');
-    expect(a.getAttribute('title')).toBe('folder/sub/Target#Heading');
+    expect(a.getAttribute(HELD_TITLE)).toBe('folder/sub/Target#Heading');
   });
 });
 

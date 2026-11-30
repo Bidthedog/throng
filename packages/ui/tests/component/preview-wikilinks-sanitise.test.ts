@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMarkdownRenderer } from '../../src/renderer/preview/providers/markdown/markdown-renderer.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 
 /**
  * 047 T061/T063 — a wikilink through the REAL pipeline AND the real sanitiser (not the spy
@@ -38,12 +39,12 @@ describe('a wikilink survives the real sanitiser and carries data-throng-link (R
     expect(link?.kind).toBe('outside');
   });
 
-  it('068 FR-004/FR-005: the title and data-throng-target read as written — no scheme, no %2F', () => {
+  it('068 FR-004/FR-005: the held title (#755) and data-throng-target read as written — no scheme, no %2F', () => {
     const a = render('[[folder/sub/Target#Some Heading]]').querySelector('a');
-    expect(a?.getAttribute('title')).toBe('folder/sub/Target#Some Heading');
+    expect(a?.getAttribute(HELD_TITLE)).toBe('folder/sub/Target#Some Heading');
     expect(a?.getAttribute('data-throng-target')).toBe('folder/sub/Target#Some Heading');
     const rooted = render('[[/x/Y]]').querySelector('a');
-    expect(rooted?.getAttribute('title')).toBe('/x/Y');
+    expect(rooted?.getAttribute(HELD_TITLE)).toBe('/x/Y');
     expect(rooted?.getAttribute('data-throng-target')).toBe('/x/Y');
   });
 

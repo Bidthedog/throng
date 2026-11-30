@@ -134,7 +134,7 @@ export interface MountedPreview {
     attach: ReturnType<typeof vi.fn>;
     navigate: ReturnType<typeof vi.fn<(req: PreviewNavigateRequest) => Promise<PreviewNavigateResponse>>>;
   } & Record<string, ReturnType<typeof vi.fn>>;
-  /** `window.throng.preview.openExternal` — the preview's own channel, whose policy allows `mailto:` (044 FR-091). */
+  /** `window.throng.linkUri.openExternal` — the one external route every link takes (constitution VI, *Every link acts the same*). */
   openExternal: ReturnType<typeof vi.fn>;
   /** `window.throng.openExternal` — the GENERAL channel (terminal, About); a preview must never use it. */
   generalOpenExternal: ReturnType<typeof vi.fn>;
@@ -240,7 +240,8 @@ export async function mountMarkdownPreview(
             }),
           ),
         }),
-    openExternal,
+    // The preview's old channel: nothing may use it now, so it is a fresh mock no test reads.
+    openExternal: vi.fn(),
     attach: vi.fn((req: PreviewAttachRequest) =>
       Promise.resolve({
         ok: true as const,
@@ -311,6 +312,7 @@ export async function mountMarkdownPreview(
     preview,
     links,
     openExternal: generalOpenExternal,
+    linkUri: { openExternal, refusedSchemes: () => Promise.resolve([]) },
     clipboard: { write: clipboardWrite, writeRich, paste: vi.fn() },
     editor: { openInto },
     files: { revealDocument },

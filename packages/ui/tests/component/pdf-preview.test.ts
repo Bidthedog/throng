@@ -29,7 +29,7 @@ import {
 import type { SearchCount } from '@throng/core';
 import { pdfView } from '../../src/renderer/preview/providers/pdf/view.js';
 import { PREVIEW_LOADING_CLASS } from '../../src/renderer/preview/loading-placeholder.js';
-import { previewLinkHoverText } from '../../src/renderer/preview/link-dom.js';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import { primaryModifierLabel } from '../../src/renderer/config/host-modifiers.js';
 
 const BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
@@ -528,13 +528,60 @@ describe('links (FR-066)', () => {
     expect(onLinkMenu).toHaveBeenCalledWith({ kind: 'external', url: 'https://example.test/spec' }, { x: 30, y: 40 });
   });
 
-  // 074 convergence T067 — FR-066 / 044 FR-094: the hover names the target and what following it does, in the words
-  // every preview uses, with the platform's own modifier.
-  it('names an external link’s target and gesture on hover as every preview does', async () => {
-    const [web] = await drawnWithLinks(props());
-    expect(web!.title).toBe(
-      previewLinkHoverText({ kind: 'external', url: 'https://example.test/spec' }, primaryModifierLabel()),
-    );
+  // #755 — every preview's popup: the title names the gesture and whether it leaves throng, with the platform's own
+  // modifier; the held title (shown under that modifier) names the target.
+  it('says how to follow a link on hover, external or internal, and holds its target', async () => {
+    const [web, internal] = await drawnWithLinks(props());
+    const chord = primaryModifierLabel();
+    expect(web!.title).toBe(`${chord}+Click/${chord}+Enter to follow (external)`);
+    expect(web!.getAttribute(HELD_TITLE)).toBe('https://example.test/spec');
+    expect(internal!.title).toBe(`${chord}+Click/${chord}+Enter to follow (internal)`);
+    expect(internal!.getAttribute(HELD_TITLE)).toBe('Page 3');
+  });
+
+  // #755 / FR-118 — the panel's link popup names the link under the pointer or holding focus, as every preview's does.
+  it('reports the hovered and the focused link’s target for the link popup, and clears it on leaving', async () => {
+    const onLinkTarget = vi.fn();
+    const [web, internal] = await drawnWithLinks(props({ onLinkTarget }));
+    fireEvent.pointerEnter(web!);
+    expect(onLinkTarget).toHaveBeenLastCalledWith('hover', 'https://example.test/spec');
+    fireEvent.pointerLeave(web!);
+    expect(onLinkTarget).toHaveBeenLastCalledWith('hover', null);
+    fireEvent.focus(internal!);
+    expect(onLinkTarget).toHaveBeenLastCalledWith('focus', 'Page 3');
+    fireEvent.blur(internal!);
+    expect(onLinkTarget).toHaveBeenLastCalledWith('focus', null);
+  });
+
+  // #755 — the popup stays up only for KEYBOARD focus: a link a click focused fades when the pointer leaves.
+  it('reports no focus for a link a press focused, and reports it again after a key', async () => {
+    const onLinkTarget = vi.fn();
+    const [web, internal] = await drawnWithLinks(props({ onLinkTarget }));
+    fireEvent.pointerDown(internal!);
+    fireEvent.focus(internal!);
+    expect(onLinkTarget).not.toHaveBeenCalledWith('focus', 'Page 3');
+    fireEvent.blur(internal!);
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    fireEvent.focus(web!);
+    expect(onLinkTarget).toHaveBeenLastCalledWith('focus', 'https://example.test/spec');
+  });
+
+  // #755 — a reload removes every link, and a removed link sends no leave or blur.
+  it('clears the hovered and focused target when the file reloads in place', async () => {
+    const onLinkTarget = vi.fn();
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3, links) });
+    const p = props({ onLinkTarget });
+    const { rerender } = mount(p);
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    act(() => show(pages()[0]!));
+    await waitFor(() => expect(pages()[0]!.querySelectorAll('a')).toHaveLength(2));
+    const [web, internal] = [...pages()[0]!.querySelectorAll('a')];
+    fireEvent.pointerEnter(web!);
+    fireEvent.focus(internal!);
+    onLinkTarget.mockClear();
+    rerender({ ...p, content: { kind: 'resource', url: 'throng-preview://source/p1?rev=2' } });
+    await waitFor(() => expect(onLinkTarget).toHaveBeenCalledWith('hover', null));
+    expect(onLinkTarget).toHaveBeenCalledWith('focus', null);
   });
 
   // 074 convergence T083 — Constitution VI, FR-066: a link to another page of the PDF opens the link menu too, and its

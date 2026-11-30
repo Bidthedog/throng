@@ -77,7 +77,7 @@ const EDITOR_WEB_LINK = 'https://example.com/editor-link-menu';
 
 /**
  * 045 T280 (FR-165, FR-167, FR-169 – FR-171) — an editor's link surfaces against a REAL CodeMirror:
- * the status-bar target on hover, the plain-click hint, and the ONE Link menu on a right-click with
+ * the link popup's target on hover (#755), the plain-click hint, and the ONE Link menu on a right-click with
  * nothing selected — web rows for a web link, the file rows for a path, and never the content menu.
  * What a lower layer cannot see is the pointer hit-test: a real `posAtCoords` over real glyphs deciding
  * the right-click is ON a link.
@@ -86,7 +86,7 @@ async function expectEditorLinkSurfaces(win: Page, pid: string): Promise<void> {
   await win.getByTestId('file-explorer-tree').getByText('links.txt', { exact: true }).click();
   const editor = win.getByTestId(`editor-${pid}`);
   await expect(editor.locator('.cm-content')).toContainText('editor-link-menu', { timeout: 8000 });
-  const readout = win.getByTestId(`editor-status-link-readout-${pid}`);
+  const readout = win.getByTestId(`link-target-popover-${pid}`);
   const menu = win.getByTestId('context-menu');
 
   // A web link: hover names it, a plain click raises the hint, a right-click opens the Link menu.
@@ -108,7 +108,7 @@ async function expectEditorLinkSurfaces(win: Page, pid: string): Promise<void> {
     .poll(() => win.evaluate(async () => (await window.throng?.clipboard?.paste())?.text ?? ''))
     .toBe(EDITOR_WEB_LINK);
 
-  // A path in the project: named absolutely in the status bar, and the file rows in the menu.
+  // A path in the project: named absolutely in the link target popover, and the file rows in the menu.
   const fileAt = await charPoint(line(win, pid, 'lines.txt too'), './lines.txt', 4);
   await win.mouse.move(fileAt.x, fileAt.y);
   await expect(readout).toHaveText(process.platform === 'win32' ? /^[A-Za-z]:\\.*\\lines\.txt$/ : /^\/.*\/lines\.txt$/);

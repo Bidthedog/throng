@@ -34,7 +34,7 @@ const button = (id: string): HTMLButtonElement => screen.getByTestId(`terminal-t
 afterEach(() => document.body.replaceChildren());
 
 describe('the terminal status bar toggle row (076)', () => {
-  it('sits at the right, after the flavour label and the link readout, in FR-001’s order', () => {
+  it('sits at the right, after the flavour label, in FR-001’s order', () => {
     const { list } = toggles();
     mount(list);
     const bar = screen.getByTestId(`terminal-status-bar-${PANEL}`);
@@ -113,7 +113,7 @@ describe('the terminal status bar toggle row (076)', () => {
     }
   });
 
-  it('keeps the row whole under width pressure: the toggles never shrink, the readout truncates first (FR-007)', () => {
+  it('keeps the row whole under width pressure: the toggles never shrink, the label truncates (FR-007)', () => {
     const css = readFileSync(resolve(process.cwd(), 'packages/ui/src/renderer/terminal/terminal.css'), 'utf8');
     const rule = (selector: string): string => {
       const at = css.indexOf(`${selector} {`);
@@ -122,9 +122,8 @@ describe('the terminal status bar toggle row (076)', () => {
     };
     expect(rule('.terminal-status-bar__toggles')).toMatch(/flex:\s*0 0 auto/);
     expect(rule('.terminal-status-bar__toggles')).toMatch(/margin-left:\s*auto/);
-    // The flavour label may shrink, but only after the readout: a lower shrink factor, and it ellipsises.
+    // The flavour label may shrink, and it ellipsises. The hovered link's target is in the link popup (#755), not here.
     expect(rule('.terminal-status-bar__flavour')).toMatch(/flex:\s*0 1 auto/);
     expect(rule('.terminal-status-bar__flavour')).toMatch(/text-overflow:\s*ellipsis/);
-    expect(rule('.terminal-status-bar .link-target-readout')).toMatch(/flex:\s*0 1000 auto/);
   });
 });

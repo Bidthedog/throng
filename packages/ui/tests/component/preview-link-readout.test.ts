@@ -1,10 +1,10 @@
 /**
- * 044 T195 (3) — the link target readout in a mounted preview panel (iteration 2026-09-15, FR-118;
- * contracts/menus-and-controls.md §8).
+ * 044 T195 (3) — the link target in a mounted preview panel (iteration 2026-09-15, FR-118;
+ * contracts/menus-and-controls.md §8), drawn since #755 in the panel's link popup rather than its status bar.
  *
  * The body reports hover and focus separately (`onLinkTarget`); the chrome resolves them — the hovered link
- * wins, the focused one is the fallback — and draws the result at the left of its status bar. Only a mounted
- * panel holds both halves, so this mounts one with the shipped Markdown view.
+ * wins, the focused one is the fallback — and the popup at the panel's bottom-left shows the result. Only a
+ * mounted panel holds both halves, so this mounts one with the shipped Markdown view.
  *
  * Pointer events are dispatched as `MouseEvent`s under their pointer names: React listens by event name, and
  * a `MouseEvent` carries the `relatedTarget` the "moved inside the same link" case turns on, where jsdom's
@@ -12,6 +12,7 @@
  */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import { COLD, ROOT, mountMarkdownPreview, previewUpdate, type MountedPreviewWindow } from './helpers/mount-preview-panel.js';
 
 const DOC = [
@@ -38,11 +39,15 @@ function pointer(type: 'pointerover' | 'pointerout', target: Element, relatedTar
 
 const linkEl = (name: string): HTMLElement => screen.getByText(name).closest<HTMLElement>('[data-throng-link]')!;
 
-/** The link readout's text, or `null` when the bar shows none. Its own class: the counts (#637) sit beside it. */
+/** The link popup's text while it is shown, or `null` while it is not (#755). */
 function readout(id: string): string | null {
-  const bar = screen.getByTestId(`preview-status-bar-${id}`);
-  const el = bar.querySelector('.editor-status-strip__group--readouts .link-target-readout');
-  return el === null ? null : el.textContent;
+  const el = screen.getByTestId(`link-target-popover-${id}`);
+  return el.classList.contains('link-target-popover--shown') ? el.textContent : null;
+}
+
+/** The status bar never names a link target (#755). */
+function barNames(id: string, target: string): boolean {
+  return (screen.queryByTestId(`preview-status-bar-${id}`)?.textContent ?? '').includes(target);
 }
 
 async function mount(settings?: Record<string, unknown>): Promise<MountedPreviewWindow> {
@@ -51,7 +56,7 @@ async function mount(settings?: Record<string, unknown>): Promise<MountedPreview
   return m;
 }
 
-describe('the status bar names the hovered or focused link (FR-118)', () => {
+describe('the link popup names the hovered or focused link (FR-118, #755)', () => {
   it('pointer over a link shows its target; pointer out clears it', async () => {
     const { id } = await mount();
     await screen.findByTestId(`preview-status-bar-${id}`);
@@ -63,6 +68,8 @@ describe('the status bar names the hovered or focused link (FR-118)', () => {
     const site = linkEl('Site');
     pointer('pointerover', site);
     await waitFor(() => expect(readout(id)).toBe('https://example.com/'));
+    expect(barNames(id, 'https://example.com/'), 'the status bar carries no link target').toBe(false);
+    expect(screen.getByTestId(`link-target-popover-${id}`)).toHaveClass('link-target-popover--above-bar');
 
     pointer('pointerout', site, screen.getByText(/Plain words/));
     await waitFor(() => expect(readout(id)).toBeNull());
@@ -131,13 +138,15 @@ describe('the status bar names the hovered or focused link (FR-118)', () => {
     await waitFor(() => expect(readout(id)).toBeNull());
   });
 
-  it('with editor.showStatusBar off, no bar is rendered — the link’s tooltip is the surface', async () => {
+  it('with editor.showStatusBar off, no bar is rendered — the popup still shows, at the panel edge', async () => {
     const { id } = await mount({ editor: { showStatusBar: false } });
     const site = linkEl('Site');
     pointer('pointerover', site);
     fireEvent.focus(site);
     await waitFor(() => expect(screen.queryByTestId(`preview-status-bar-${id}`)).toBeNull());
     expect(document.querySelector('.editor-status-strip__readout')).toBeNull();
-    expect(site.getAttribute('title')).toBe('https://example.com/');
+    expect(site.getAttribute(HELD_TITLE)).toBe('https://example.com/');
+    await waitFor(() => expect(readout(id)).toBe('https://example.com/'));
+    expect(screen.getByTestId(`link-target-popover-${id}`)).toHaveClass('link-target-popover--at-edge');
   });
 });

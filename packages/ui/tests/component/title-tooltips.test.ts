@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  HELD_TITLE,
   MOVED_TITLE,
   TITLE_TOOLTIP_DELAY_MS,
   TitleTooltipHost,
@@ -42,6 +43,8 @@ afterEach(() => {
 });
 
 const tooltip = (): HTMLElement | null => screen.queryByRole('tooltip');
+const HINT = 'Ctrl+Click/Ctrl+Enter to follow (external)';
+const TARGET = 'https://example.com/a/very/long/path/that/the/popup/wraps/rather/than/cuts';
 /** The title the OS would draw at `el`: the nearest element, itself or an ancestor, that has the attribute at all. */
 const nativeTitleAt = (el: Element): string | null => el.closest('[title]')?.getAttribute('title') ?? null;
 const rest = (el: Element): void => {
@@ -339,5 +342,98 @@ describe('a title inside a preview frame (#718)', () => {
     fireEvent.pointerOut(img, { relatedTarget: null });
     expect(tooltip()).toBeNull();
     expect(img).toHaveAttribute('title', 'diagram.png');
+  });
+
+  it('swaps to a link’s target when the modifier goes down in the window, outside the frame (#755)', () => {
+    const doc = frame.contentDocument!;
+    const a = doc.createElement('a');
+    a.title = HINT;
+    a.setAttribute(HELD_TITLE, TARGET);
+    doc.body.append(a);
+    fireEvent.pointerOver(a, { clientX: 20, clientY: 20 });
+    act(() => vi.advanceTimersByTime(TITLE_TOOLTIP_DELAY_MS));
+    expect(tooltip()).toHaveTextContent(HINT);
+    fireEvent.keyDown(document.body, { key: 'Control', ctrlKey: true });
+    expect(tooltip()).toHaveTextContent(`Visit ${TARGET}`);
+    fireEvent.keyUp(doc.body, { key: 'Control', ctrlKey: false });
+    expect(tooltip()).toHaveTextContent(HINT);
+  });
+});
+
+/*
+ * #755 — a link's title says how to follow it, and its HELD_TITLE carries the target, shown while the follow modifier
+ * (Ctrl here: the default host traits are Windows') is down.
+ */
+describe('a link’s target while the follow modifier is held (#755)', () => {
+  let link: HTMLAnchorElement;
+
+  beforeEach(() => {
+    link = document.createElement('a');
+    link.title = HINT;
+    link.setAttribute(HELD_TITLE, TARGET);
+    document.body.append(link);
+  });
+
+  afterEach(() => {
+    fireEvent.keyUp(document.body, { key: 'Control' });
+    link.remove();
+  });
+
+  it('pressing the modifier while the hint is up shows the target, without hiding the tooltip', () => {
+    rest(link);
+    expect(tooltip()).toHaveTextContent(HINT);
+    fireEvent.keyDown(document.body, { key: 'Control', ctrlKey: true });
+    expect(tooltip()).toHaveTextContent(`Visit ${TARGET}`);
+    expect(nativeTitleAt(link), 'the OS would draw this title').toBe('');
+  });
+
+  it('letting go brings the hint back', () => {
+    rest(link);
+    fireEvent.keyDown(document.body, { key: 'Control', ctrlKey: true });
+    fireEvent.keyUp(document.body, { key: 'Control', ctrlKey: false });
+    expect(tooltip()).toHaveTextContent(HINT);
+  });
+
+  it('held when the pointer arrives, the tooltip opens on the target', () => {
+    fireEvent.pointerOver(link, { clientX: 20, clientY: 20, ctrlKey: true });
+    act(() => vi.advanceTimersByTime(TITLE_TOOLTIP_DELAY_MS));
+    expect(tooltip()).toHaveTextContent(`Visit ${TARGET}`);
+  });
+
+  it('any other key still hides it, the modifier held or not', () => {
+    rest(link);
+    fireEvent.keyDown(document.body, { key: 'Control', ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: 'c', ctrlKey: true });
+    expect(tooltip()).toBeNull();
+    rest(other);
+    rest(link);
+    fireEvent.keyDown(document.body, { key: 'Shift', shiftKey: true });
+    expect(tooltip()).toBeNull();
+  });
+
+  it('the modifier over a title with no held target hides it, as any key did before', () => {
+    rest(button);
+    fireEvent.keyDown(document.body, { key: 'Control', ctrlKey: true });
+    expect(tooltip()).toBeNull();
+  });
+
+  it('a title with no held target, rested on with the modifier held, shows its title', () => {
+    fireEvent.pointerOver(button, { clientX: 20, clientY: 20, ctrlKey: true });
+    act(() => vi.advanceTimersByTime(TITLE_TOOLTIP_DELAY_MS));
+    expect(tooltip()).toHaveTextContent('Zoom in');
+  });
+
+  it('an owner rewriting both attributes under a held modifier shows the new target at once', async () => {
+    rest(link);
+    fireEvent.keyDown(document.body, { key: 'Control', ctrlKey: true });
+    link.setAttribute(HELD_TITLE, 'https://example.com/next');
+    link.setAttribute('title', 'Ctrl+Click to follow (external)');
+    await act(async () => {
+      await Promise.resolve(); // the MutationObserver's microtask
+    });
+    expect(tooltip()).toHaveTextContent('Visit https://example.com/next');
+    expect(link).toHaveAttribute('title', '');
+    fireEvent.keyUp(document.body, { key: 'Control' });
+    expect(tooltip()).toHaveTextContent('Ctrl+Click to follow (external)');
   });
 });

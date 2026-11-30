@@ -129,7 +129,7 @@ const REGISTERED: Readonly<Record<string, string>> = {
   '.attention-popover':
     "attention/attention-popover.tsx — the project-row / category-header mark popover (057 FR-097, FR-098), built as the tab popover is. ANCHORED to its mark, so it has edges to run off: it opens down-left and clampToViewport right-aligns it when the mark's left edge would overflow, flips it above the mark when there is no room below (the last rows of the project list), and clamps whatever remains so no part leaves the viewport. Measured in a layout effect and held `visibility: hidden` until placed, portaled to the body, and `pointer-events: none` so it never swallows the row's click",
   '.link-hint':
-    'links/link-hint.tsx — the plain-click link hint (045 FR-165, FR-166, round four). ANCHORED at the link\'s bottom-right, so `clampToViewport` (the same positioner the context menu, colour picker and tab popover share) slides it back on screen; FR-165c says staying on screen wins over not covering the link, so it is never FLIPPED to the opposite side the way those are. Measured in a layout effect and held `visibility: hidden` until placed, and `pointer-events: none` so the click that raised it keeps its ordinary meaning',
+    'common/title-tooltips.tsx (the one link popover, #755) — the plain-click link hint (045 FR-165, FR-166, round four). ANCHORED at the link\'s bottom-right, so `clampToViewport` (the same positioner the context menu, colour picker and tab popover share) slides it back on screen; FR-165c says staying on screen wins over not covering the link, so it is never FLIPPED to the opposite side the way those are. Measured in a layout effect and held `visibility: hidden` until placed, and `pointer-events: none` so the click that raised it keeps its ordinary meaning',
   '.preview-diagram-frame__toolbar':
     'chrome — 054 FR-046b\'s diagram view controls (preview/diagram/diagram-frame.tsx): pinned to the top-left INSIDE its own diagram box, which clips it (overflow: hidden); anchored to nothing that moves, so nothing to flip away from',
   '.panel-box--active':
@@ -148,6 +148,8 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'chrome — #486 / 054 FR-046n\'s zoom percentage (workspace/zoom-indicator.tsx): pinned to the top-right INSIDE the panel or diagram box that zoomed, which clips it, `pointer-events: none`, no controls; anchored to nothing that moves, so nothing to flip away from',
   '.title-tooltip':
     'common/title-tooltips.tsx (constitution v6.7.0) — the app\'s stand-in for the OS `title` tooltip. ANCHORED below the resting pointer, and clampToViewport FLIPS it above the pointer at the window\'s foot and clamps whatever remains; measured in a layout effect and held `visibility: hidden` until placed, `pointer-events: none`',
+  '.link-target-popover':
+    'common/link-target-popover.tsx (#755) — the hovered or focused link\'s target, pinned to the bottom-left INSIDE its own panel, which clips it, with a max-width of the panel less its insets; `pointer-events: none`; anchored to nothing that moves, so nothing to flip away from',
   '.project-insert': 'a drag INSERTION MARKER inside its list — a line, not a surface',
   '.subworkspace-insert': 'a drag insertion marker inside its list',
   '.tab-insert': 'a drag insertion marker inside the tab strip',
