@@ -88,6 +88,21 @@ names a location only where the text settles it, else the text as written), and 
 supersedes FR-167a's project-root clause; **FR-024 is unchanged** — it governs resolution, not what a
 hover may claim.*
 
+**Amended 2026-11-30 — #755, a maintainer tweak.** A link's hover popup now says how to follow it,
+"&lt;chord&gt;+Click/&lt;Enter key&gt; to follow (internal|external)", and shows the full target while
+the follow modifier is held (**FR-169c**). No status bar shows a link's target any more. The hovered or
+focused link's target shows in a **link target popup** at the panel's bottom-left: just above the status
+bar while the bar is shown, and lower, near the panel's bottom edge, while it is hidden. It fades in on
+hover and out when the pointer leaves, and stays shown while a link holds keyboard focus. Every panel
+that draws links shows the same popup, the HTML Preview and the PDF Preview included, and no setting
+turns it off. This supersedes in place (**S18**) FR-169a's popup text; FR-169a(ii)'s "the title and the
+readout MUST be the same string"; FR-167's placement in the status bar and its "only while that status
+bar is shown"; the round-four clarification that answered "No" to showing the readout with the bar
+hidden; User Story 16's scenarios 1 and 3; SC-027; and 044 FR-118's placement and its "only while the
+status bar is shown". Specs 068 (FR-002, FR-005) and 076 (FR-001, FR-007, US1 scenarios 1 and 3) placed
+the readout on a status bar too, and carry dated notes. The text stays where it was and is marked there.
+Nothing is deleted or renumbered.
+
 ---
 
 ## Background
@@ -491,8 +506,12 @@ The maintainer's feedback on PR #408, 2026-09-19. Answers marked **(maintainer)*
 - Q: Where is a hovered link's target shown? → A (maintainer, M8): **at the bottom-left of that panel's
   status bar**, to the right of any persistent content, as the Markdown preview's hover already does
   (044 FR-118) (FR-167).
+  *Superseded 2026-11-30 by FR-169c (S18, #755): the target shows in a popup at the panel's bottom-left,
+  above the status bar, not on the bar.*
 - Q: Is the readout shown while the panel's status bar is hidden? → A: **No — as 044 FR-118, only while
   the status bar is shown** *(derived — not confirmed by the maintainer)*.
+  *Superseded 2026-11-30 by FR-169c (S18, #755; maintainer): **yes**. With the bar hidden the popup
+  shows at the same left inset, nearer the panel's bottom edge.*
 - Q: What does the tooltip say for a file that opens in throng? → A (maintainer, M9): **"Click to open in
   throng [active/new] editor"**, following the open-target preference (FR-168).
 - Q: Does that wording keep the modifier? → A: **Yes — "Ctrl+Click to open in throng active editor" or
@@ -1547,10 +1566,15 @@ from its target, in a terminal and an editor with the status bar shown and then 
 1. **Given** the status bar shown, **When** a link is hovered, **Then** its full target appears at the
    bottom-left of that panel's status bar, to the right of any persistent content, and clears when the
    pointer leaves (FR-167).
+   *Superseded 2026-11-30 by FR-169c (S18, #755): the target fades in on a popup at the panel's
+   bottom-left, just above the status bar, and fades out when the pointer leaves. The bar shows no
+   target.*
 2. **Given** an OSC 8 hyperlink whose text is `README`, **When** hovered, **Then** the readout shows its
    target, not its text (FR-167).
 3. **Given** the status bar hidden, **When** a link is hovered, **Then** nothing is shown and nothing
    else changes (FR-167).
+   *Superseded 2026-11-30 by FR-169c (S18, #755): the popup shows at the same left inset, nearer the
+   panel's bottom edge.*
 
 ---
 
@@ -2772,6 +2796,10 @@ found and is kept as written.*
   when the pointer leaves. It MUST appear only while that status bar is shown *(derived — not confirmed
   by the maintainer)*, as 044 FR-118 does for previews, whose readout is unchanged.
   *"The resolved-by-grammar address" is defined by FR-167a (2026-09-19, derived).*
+  *Superseded in part 2026-11-30 by FR-169c (S18, #755): the target shows in the panel's link target
+  popup at its bottom-left, just above the status bar, and no longer on the bar. It shows whether the
+  bar is shown or not, nearer the panel's bottom edge when it is hidden. The target's text, defined
+  here and by FR-167a and FR-187, is unchanged. Every preview feeds the same popup.*
 - **FR-168**: The tooltip for a file that a Ctrl+click opens in an editor MUST say which editor, from the
   open-target preference (**023 FR-025/FR-026**): **"Ctrl+Click to open in throng active editor"** or
   **"Ctrl+Click to open in throng new editor"** (M9; the modifier is kept *(derived — not confirmed by the
@@ -3159,6 +3187,11 @@ older text is kept where it stands and marked there.
   that word it), **FR-135**'s hovered row where it says a tooltip appears after the hover delay,
   **FR-105** and **FR-042** as the tooltip's wording, and **044 FR-094**'s "target **and the gesture**"
   for the preview (**S12**, **S13**).
+  *Superseded in part 2026-11-30 by FR-169c (S18, #755): the popup now says how to follow the link,
+  and shows the full target only while the follow modifier is held. "No other popup … MUST exist" no
+  longer holds for the link target popup at the panel's bottom-left, which replaces the status-bar
+  readout. FR-169a(i) stands. FR-169a(ii) no longer ties the title to anything; the link target popup
+  shows the string FR-167 and FR-167a define.*
   - **FR-169a(i)**: FR-168's wording survives in full and is **not** superseded as the **link hint**'s
     text (FR-165): the hint is what M7 asked for and M12 keeps in as many words ("The new bottom right
     popover on click needs to stay"). `linkHoverText`, `previewLinkHoverText` and `uriHoverDestination`
@@ -3180,6 +3213,75 @@ older text is kept where it stands and marked there.
   is dropped by the tolerant parse and the next ordinary write leaves it out — **019 FR-023's mechanism**,
   exactly as FR-112 / FR-113 retired `editor.links.defaultAction`. Its clamp in `parseAppSettings` goes
   with it (**S12**).
+- **FR-169c** — *the hover popup says how to follow (2026-11-30, maintainer, #755; supersedes FR-169a's
+  "one thing and one thing only: its full target" as the popup's text, and FR-169a(ii)'s "the title and
+  the readout MUST be the same string")*: every surface that draws a link (Markdown Preview, HTML
+  Preview, PDF Preview, editors and terminals) MUST behave the same way on a hover:
+  - **Popup text.** Throng's title popup reads **"&lt;chord&gt;+Click/&lt;Enter key&gt; to follow
+    (internal)"** for a link that opens in throng (an editor, a preview, a heading, or the link 044
+    FR-090e keeps on the current file), and **"(external)"** for one that leaves throng (the system
+    browser, OS Explorer, the OS default program, a protocol handler). The chord is the platform's
+    (**Cmd** on macOS). The Enter half names the key bound to follow a link from the keyboard (044
+    FR-096c, FR-045), and is left out where that key is unbound. The HTML Preview and the PDF Preview
+    name **&lt;chord&gt;+Enter**: their own key handlers follow a focused link on it, and the bindable
+    command does not reach their links (044 FR-096c's binding serves the Markdown Preview). A terminal
+    has no keyboard follow (FR-046), so its popup reads "&lt;chord&gt;+Click to follow (…)". Internal or external comes from the
+    destination that surface already derives for FR-168's wording, so the popup and the plain-click hint
+    cannot disagree about where a link goes.
+  - **Follow modifier held.** While the follow modifier (Ctrl, Cmd on macOS) is held, the popup MUST
+    read **"Visit &lt;target&gt;"**, where the target is the string FR-167 and FR-167a define, in place of the hint
+    *(maintainer, 2026-11-30: "The Ctrl modifier popover for links should say "Visit &lt;path&gt;" instead of
+    just the path / url.")*; letting go
+    restores the hint. A modifier already held when the pointer arrives opens the popup on the target.
+    A long target wraps in the popup and is never cut short.
+  - **Every link acts the same** *(maintainer, 2026-11-30: "All links across the app should act the same. This needs
+    to be a constitution rule, and we should share the code that opens links across terminals, editors, all preview
+    types, throng, the about window, resource monitor, sub-workspaces. They should all act the same, and respond to
+    the same preference settings."; constitution 8.5.0)*. Every link MUST take its gesture from
+    `renderer/links/link-gesture.ts`: a plain click shows the plain-click hint (FR-165) on every surface, the HTML
+    Preview, the PDF Preview and the About window included; Ctrl+click (Cmd on macOS) or the key bound to
+    `preview.followLink` follows; an external address opens through the one route under
+    `editor.links.protocolAllowlist`, which supersedes 044 FR-091's preview-only `mailto:` channel. The About window's
+    plain-click follow (constitution 5.5.0's known gap) ends here. The plain-click warning is a state of the one link
+    popover (`common/title-tooltips.tsx` `TitleTooltipHost`): it sits below the click, where the hover popup sits,
+    superseding FR-165b's anchor at the link's own end *(maintainer, 2026-11-30: "the click (unmodified) popover can
+    stay in the same location as the hover popover - no need to move it to the end of the link itself")*, and holding
+    the follow modifier over it shows "Visit <target>" as it does over a hovered link.
+  - **One hover popup** *(maintainer, 2026-11-30: "Only one mouse-over title hover should be active across
+    all of throng at any time.")*. At most one hover popup MUST be up across throng: a title tooltip, the
+    plain-click link hint (FR-165), and a tab's, an explorer row's or a status item's hover popover. The
+    popup that shows last hides the one before it. The link target popup below is not a hover popup and is
+    not counted. This extends FR-166's "at most one hint" to every hover popup. A project or tab switch
+    MUST hide the hover popup that is up, and the link target popup's hover, at once *(maintainer,
+    2026-11-30: "When switching between projects or tabs, any active popovers should be hidden
+    immediately.")*; a link target popup showing a keyboard-focused link keeps it. Opening any context menu, a press
+    anywhere and the window losing focus MUST hide the hover popup, and opening a file MUST hide it and close an open
+    context menu *(maintainer, 2026-11-30: "Opening ANY context menu, or opening a file in throng, or clicking anywhere
+    on the screen, or throng losing focus, should also cancel the title popover. Those actions should also cancel
+    context menus, if they are loaded.")*; a project or tab switch closes the menu too.
+  - **Link target popup** *(maintainer, 2026-11-30: "I don't want links in the status bar of the panel, I want
+    them to show up in a popover, in the bottom left of the panel, above the status bar. The popover should
+    fade in and out quickly as the user mouse over / mouse outs the link, or should fade in and stay faded
+    in if the user has focus on the link via the keyboard. There are no preferences for this - its just a
+    default action that always shows. It works the same in all panel types. If the statusbar is not turned
+    on, then the popover appears in the same position, closer to the bottom edge of the panel.")*. A status
+    bar MUST NOT carry a link target. The target FR-167 and FR-167a define (044 FR-118's for a preview)
+    MUST show in a popup in the app's one popup style at the bottom-left of the panel: just above the
+    status bar while the bar is shown, and at the same left inset, nearer the panel's bottom edge, while
+    it is hidden. Every panel type that draws links MUST show the same popup with the same behaviour,
+    which extends 044 FR-118 to the **HTML Preview** and the **PDF Preview**. It fades in quickly while
+    the pointer is over a link and fades out when the pointer leaves. Where a surface lets a link take
+    keyboard focus (the previews, 044 FR-096b), a focused link fades the popup in and keeps it shown until
+    focus leaves the link; while the pointer is over another link, that link's target shows, and the
+    focused link's returns when the pointer leaves. The popup takes no pointer events, sits above the
+    panel's content and below its menus and modals, and does not animate under reduced motion. One line:
+    a long target is cut with an ellipsis, inside the panel's width. It has no setting and is always on.
+    A preview's own status-bar readout (074 FR-022 and FR-062, research R8: an image's size, a PDF's page)
+    stays on the bar. This supersedes FR-167's and 044 FR-118's placement in the status bar and their
+    "only while the status bar is shown", and the specs 068 and 076 requirements that place the readout on
+    a status bar (S18).
+  - **Unchanged:** the plain-click link hint and its FR-168 wording (FR-165, FR-169a(i)), the Link menu
+    (FR-169), what a follow does, and an element's own `title` that is not a link's.
 - **FR-180** *(maintainer, M13)*: **The two detection switches govern every kind of link.** With a panel
   type's switch **on**, every link kind is shown in that panel type — a detected path, a web link, an
   allowlisted protocol link and a hyperlink a program declared (OSC 8). With it **off**, **none** of them
@@ -3513,6 +3615,7 @@ where it is.
 | S16 *(2026-11-06, maintainer, #418)* | **FR-174**'s "`/help` in prose is a link", where the token opens its line or follows a prompt glyph; the confirmed table's `/file 1` row (now `see /file 1`) | Not a link there (FR-188d) | FR-174 mid-line; every multi-segment rooted path | Slash commands in agent terminals were underlined as files |
 | S17 *(2026-11-06, maintainer, #526 hand-test)* | **FR-004**'s "the span of a positioned candidate covers its path only" (made visible in the underline) | The underline, hover title and readout include the position (FR-188g) | The position is still not part of the path that is resolved and opened | The maintainer could not see that a range was recognised |
 | S13 *(2026-09-20, round five, maintainer M12)* | **044 FR-094**, "Hovering a link MUST show its target **and the gesture that follows it**" — the half **S6** kept unchanged for the Markdown preview, and FR-168's note that refined its wording | The preview's `title` is the **target alone**, by the same function the terminal and the editor use (FR-169a) | The preview's hover itself, its status-bar readout (044 FR-118), its Ctrl+click and what a preview link does when followed (044 FR-090 – FR-096, S6); the gesture wording, which the preview shows in the shared hint S6 already gave it | The same answer as S12, applied to the third surface: a preview whose title reads differently from a terminal's is precisely the second wording M12 removed |
+| S18 *(2026-11-30, maintainer, #755)* | **FR-169a**'s popup text, "its full target … and nothing else", with **S12** and **S13** where they give the popup that text; **FR-169a(ii)**'s "the title and the readout MUST be the same string"; **FR-167**'s and **044 FR-118**'s placement "in the status bar" and "only while the status bar is shown", with the round-four clarification that answered "No" for a hidden bar, **US16** scenarios 1 and 3, **SC-027**, **068 FR-002 / FR-005** and **076 FR-001 / FR-007** where they put the readout on a status bar | The popup reads "&lt;chord&gt;+Click/&lt;Enter key&gt; to follow (internal\|external)" and shows the full target only while the follow modifier is held (FR-169c). The target shows in a link target popup at the panel's bottom-left, just above the status bar, or nearer the panel's bottom edge while the bar is hidden; it fades in on hover, stays while a link holds keyboard focus, has no setting, and every panel type that draws links shows it, the HTML Preview and the PDF Preview included. No status bar shows a link target | The target's text (FR-167, FR-167a, FR-187); the plain-click hint and FR-168's wording; the Link menu; what a follow does; FR-169b | Each surface handled a hovered link its own way: the HTML Preview showed no target anywhere, and no popup said how to follow a link. The maintainer then asked for the target in a popover above the status bar, not on it, always shown, the same in every panel type |
 
 **024 is not edited in place.** The repository has two conventions for a superseded requirement — a
 pointer written into the older spec (004 FR-028 → 019 FR-032) and a record kept only in the newer
@@ -3892,6 +3995,8 @@ round-four list is the same set)*:
 - **Hover title** *(2026-09-20, round five)*: the native HTML `title` carrying a hovered link's full
   target — the only hover surface throng draws, and the same string the status-bar readout shows
   (FR-169a). The retired `terminals.linkHoverDelayMs` was its predecessor's delay (FR-169b).
+  *Superseded in part 2026-11-30 by FR-169c (S18, #755): the title says how to follow the link and shows
+  the target only while the follow modifier is held; the link target popup shows the target.*
 - **Link hint** *(2026-09-19)*: the one app-wide popover a plain click shows — its anchor link, its
   message, and when it hides (FR-165, FR-166). View state only; never persisted.
 - **Link menu** *(2026-09-19)*: the one menu component holding link actions, and the single resolution
@@ -3901,6 +4006,10 @@ round-four list is the same set)*:
   *Amended 2026-09-20 (round five, FR-169a, FR-187): the same string is the hover title on all three
   surfaces, and it names a location only where the link's text settles it — a rooted non-drive path
   shows as written, because nothing but the disk can say where it goes (D8).*
+  *Superseded 2026-11-30 by the link target popup (FR-169c, S18, #755).*
+- **Link target popup** *(2026-11-30, #755)*: the popup at a panel's bottom-left, above its status bar,
+  that shows the hovered or keyboard-focused link's full target, the string FR-167 and FR-167a define.
+  One per panel, in every panel type that draws links. View state only; never persisted (FR-169c).
 
 ---
 
@@ -4036,12 +4145,19 @@ round-four list is the same set)*:
   the status bar hidden.
   *Amended 2026-09-20 (round five): the readout is unchanged, and SC-028 adds that the hover **title**
   carries the same string — one function, two places, so they cannot disagree (FR-169a(ii)).*
+  *Superseded 2026-11-30 by FR-169c (S18, #755): hovering a fixture link in any panel type fades its
+  full target in on the link target popup at the panel's bottom-left, just above the status bar when it
+  is shown and nearer the bottom edge when it is hidden, in 100% of cases; the status bar shows no link
+  target.*
 - **SC-028** *(2026-09-20, round five)*: Hovering any fixture link in a terminal, an editor or a
   Markdown preview shows **exactly one** hover surface — a native HTML `title` whose text is the link's
   full target and nothing else — in 100% of cases; **0** tooltips, tips or popovers drawn by throng
   appear on hover, in any surface, at any delay; the title is cleared when the pointer leaves and on
   dispose; and the plain-click hint and the status-bar readout still appear exactly as SC-023 and SC-027
   require. A hovered OSC 8 hyperlink's title is its declared target, never its visible text.
+  *Superseded in part 2026-11-30 by FR-169c (S18, #755): the title reads how to follow the link and
+  shows the target while the follow modifier is held, and the link target popup (not a status-bar
+  readout) shows the target on hover.*
 - **SC-029** *(round five)*: With a panel type's detection switch **off**, **0** links of any kind —
   detected path, web, allowlisted protocol, OSC 8 hyperlink — are marked, hovered, hinted, followed or
   given a Link menu in that panel type, across the full link fixture; with it **on**, 100% of the same

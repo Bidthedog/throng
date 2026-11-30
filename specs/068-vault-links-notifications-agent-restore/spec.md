@@ -128,6 +128,7 @@ A user previews an Obsidian note in a subfolder. Its links name other notes by t
 
 1. **Given** `folder/sub/Note.md` contains `[[folder/sub/Target#Some Heading|Alias]]` and `folder/sub/Target.md` exists, **When** the user Ctrl+clicks `Alias` in the preview, **Then** `folder/sub/Target.md` opens at `Some Heading`.
 2. **Given** the same link, **When** the user hovers it, **Then** the hover and the status bar both read `folder/sub/Target#Some Heading`, with no internal scheme and no percent-escapes.
+   *Amended 2026-11-30 (045 FR-169c, S18, #755): the link target popup, not the status bar, reads `folder/sub/Target#Some Heading`.*
 3. **Given** `folder/sub/Target.md` and `folder/sub/folder/sub/Target.md` both exist, **When** the user follows `[[folder/sub/Target]]` from `folder/sub/Note.md`, **Then** the file next to the note wins: `folder/sub/folder/sub/Target.md` opens.
 4. **Given** neither candidate exists, **When** the user follows the link, **Then** the link is drawn as unresolved and the missing-target notice names the path relative to the document's folder, as 047 FR-055 already requires.
 5. **Given** the link resolves from the project root, **When** the user copies the link, **Then** the clipboard holds the path that was actually resolved, not the doubled one.
@@ -291,9 +292,11 @@ A user has Claude Code running in several terminal panels that have "Remember th
 
 - **FR-001**: A wikilink or wikilink embed target with no leading `/` MUST first resolve relative to the current document's folder, by 047 FR-052c's matching order. When no candidate exists there, it MUST then resolve from the root of the preview's throng project, by the same matching order. The fallback is the project root only: throng MUST NOT search for an Obsidian vault root (a folder holding `.obsidian`). *(Supersedes 047 FR-052a in part.)*
 - **FR-002**: The resolution in FR-001 MUST be one rule, shared by the link's styling as resolved or unresolved, by following it, by copying it, and by its hover and status bar readout. No two of these may choose different candidates.
+  *Amended 2026-11-30 (045 FR-169c, S18, #755): the link target popup at the panel's bottom-left replaces the status bar readout; it shares the same rule.*
 - **FR-003**: When neither try in FR-001 finds a target, the link MUST be unresolved under 047 FR-055, and the notice MUST name the path relative to the document's folder.
 - **FR-004**: A wikilink's hover MUST show its readable target — the path as written, plus `#Heading` when present — in the same form an ordinary link's hover takes under 045 FR-169a. It MUST NOT show an internal scheme or percent-escapes.
 - **FR-005**: The status bar readout for a hovered wikilink MUST be the same text as its hover (045 FR-169a(ii)).
+  *Superseded in part 2026-11-30 by 045 FR-169c (S18, #755): no status bar shows a link target. The link target popup at the panel's bottom-left shows the wikilink's readable target, FR-004's form, with no internal scheme or percent-escapes.*
 - **FR-006**: Copying a wikilink MUST put the resolved target on the clipboard.
 
 #### Image embeds (#615)

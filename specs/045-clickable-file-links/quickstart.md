@@ -320,7 +320,7 @@ automated test that already holds it — the hands-on row checks what only a per
 | 5 | `echo mailto:a@example.com`, Ctrl+click | the mail handler opens | `external-link-uri.test.ts` |
 | 6 | Add `ms-msdt` to *Editor · Links · Protocol allowlist*; `echo ms-msdt:x` | not a link; nothing opens | `link-resource-class.test.ts`, `refused-schemes-client.test.ts`, contract |
 | 7 | Right-click each fixture link in a terminal, an editor and a Markdown preview | the same Link menu, FR-170's items, "Copy Link to Clipboard" last | `link-menu.test.ts`, component menus |
-| 8 | Hover a link with the status bar shown, then hidden | full target bottom-left; nothing when hidden | `link-target-readout.test.tsx` |
+| 8 | Hover a link with the status bar shown, then hidden | the full target fades in on a popup at the panel's bottom-left, above the bar; with the bar hidden, the same popup nearer the panel's bottom edge (FR-169c, superseding "nothing when hidden") | `link-target-popover.test.ts` |
 | 9 | Run Claude Code full-screen; let the spinner run; hover a path it prints | marked at rest, solid on hover, hand pointer; exit to the normal screen — no stale marks | D5's RED test, E2E alternate-screen case |
 | 10 | Add `foo` to *Known file extensions · Added*; `echo "D:\my dir\a.foo"` (quoted — PowerShell prints one argument per line) | one link across the space, no restart | `link-detect-spaces.test.ts`, `known-extensions.test.ts` |
 | 11 | Put the hint at the window's right and bottom edges (a link in the last column/row) | fully on screen | `link-hint.test.tsx` clamp cases |
@@ -344,7 +344,7 @@ Prerequisites as above. Create a folder whose last segment contains a space —
 | # | Do | Expect | Held by |
 |---|---|---|---|
 | 1 | Hover any link in a terminal, an editor and a Markdown preview | **one** popup: the OS's own tooltip showing the link's full target and nothing else. No throng-drawn tip, at any pause | `terminal-link-affordance.test.ts`, `link-decorations.test.ts`, `preview-links.test.ts` (FR-169a) |
-| 2 | Hover a link with the status bar shown | the status bar and the tooltip say the **same** string | `link-target-readout.test.tsx` (FR-169a(ii)) |
+| 2 | Hover a link, then hold the follow modifier | the link target popup at the panel's bottom-left and the held tooltip say the **same** string; no status bar names the target | `link-target-popover.test.ts` (FR-169c, superseding FR-169a(ii)) |
 | 3 | Plain-click a link | the bottom-right hint, unchanged, with FR-168's wording | `link-hint.test.tsx` (FR-165) |
 | 4 | Look for *Link hover tooltip delay* in Preferences → Terminal | it is not there | `settings-metadata-links.test.ts` (FR-169b) |
 | 5 | Turn *Detect links in terminals* off; print a path, a URL, `mailto:a@b.c` and an OSC 8 hyperlink | **none** of the four is marked, hovered, hinted or followable; a Ctrl+click reaches the program as over plain text. Turn it on: all four return, with no restart — including at an idle prompt | `link-detection-switches.test.ts`, `link-setting-live.test.ts` (FR-180) |
