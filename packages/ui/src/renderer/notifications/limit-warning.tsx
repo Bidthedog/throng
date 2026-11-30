@@ -1,4 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useRef } from 'react';
+import { ContentLink } from '../links/content-link.js';
 import { formatGrouped, logCaught } from '@throng/core';
 import { useAppSettings } from '../config/config-store.js';
 import { useNotify } from '../common/notification.js';
@@ -60,24 +61,17 @@ export function LimitWarning(): null {
         display: { toast: true, panel: false },
         sticky: true,
         body: (
-          <span
+          // Constitution VI, *Every link acts the same*: the shared link (`links/content-link.tsx`).
+          <ContentLink
+            href="#preferences-notifications"
+            onFollow={follow}
+            destination={{ kind: 'stays' }}
+            target="Preferences › Notifications"
             className="notice__link"
-            role="link"
-            tabIndex={0}
-            data-testid={`${TEST_ID}-link`}
-            title="Ctrl+click to open the notification preferences"
-            onClick={(e: ReactMouseEvent) => {
-              if (e.ctrlKey || e.metaKey) follow();
-            }}
-            onKeyDown={(e: ReactKeyboardEvent) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                e.preventDefault();
-                follow();
-              }
-            }}
+            testId={`${TEST_ID}-link`}
           >
             Open the notification preferences
-          </span>
+          </ContentLink>
         ),
         onDismiss: () => {
           liveId.current = '';

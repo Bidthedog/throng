@@ -18,6 +18,7 @@ import { fileIconToken, folderIconToken } from './tree-icons.js';
 import { ExplorerPathPopover } from './path-popover.js';
 import { fileIconCategory } from '@throng/core';
 import { useExplorerRow } from './explorer-context.js';
+import { useHoverPopupSlot } from '../common/hover-popup.js';
 import type { TreeNodeData } from './use-explorer-data.js';
 
 export function TreeRow({
@@ -84,6 +85,8 @@ export function TreeRow({
   }, []);
   const showPopover = rested && !popoverSuppressed && !node.isEditing;
   const suppressPopover = (): void => setPopoverSuppressed(true);
+  // One hover popup across throng: another one showing hides this row's.
+  useHoverPopupSlot(showPopover, suppressPopover);
 
   // Selection — including Ctrl/Shift multi-select (FR-015) — is handled by
   // react-arborist's DefaultRow (node.handleClick). Here we decide what a click

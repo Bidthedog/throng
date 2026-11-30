@@ -8,9 +8,10 @@
  * `title` differently: components keep writing the attribute they always wrote, and keep their accessible description
  * everywhere except under the resting pointer.
  *
- * - A press, a key, a wheel or scroll, or the window losing focus hides it, as the OS's does. After a press the title
- *   stays aside, and the tooltip stays down, until the pointer leaves that element — a click is not a request to read
- *   its label, and the OS must not draw the title under the pointer that just pressed it.
+ * - A press, a key (other than the follow modifier, #755), a wheel or scroll, or the window losing focus hides it, as
+ *   the OS's does. After a press the title stays aside, and the tooltip stays down, until the pointer leaves that
+ *   element — a click is not a request to read its label, and the OS must not draw the title under the pointer that
+ *   just pressed it.
  * - While a title is aside its element keeps an EMPTY `title`, never none: the OS takes the nearest element that has
  *   the attribute, so removing it would hand the OS an ancestor's title to draw beside this one (a project row's path
  *   inside its "Double-click to rename" button, a panel header's icons inside the header that names the panel).
@@ -39,18 +40,56 @@
  * - **A same-origin frame's document** — an HTML Preview's page — which the window's listeners never see.
  *   `installFrameTitleTooltips` takes it over, drawn by this window's popup.
  *
+ * ══ A LINK'S TARGET WHILE THE FOLLOW MODIFIER IS HELD (#755) ══
+ *
+ * A link's `title` says how to follow it (`Ctrl+Click/Ctrl+Enter to follow (external)`), and its `HELD_TITLE`
+ * attribute carries its full target. While the follow modifier is down (Ctrl, Cmd on macOS: `primaryModifierHeld`, the
+ * test every link surface follows on) the popup shows the target in place of the title; letting go brings the title
+ * back. Four rules:
+ *
+ * - **The modifier swaps the text in place.** Its own press and release do not hide the tooltip, as every other key
+ *   does: the user is reaching for the click the tooltip just named.
+ * - **Held before the pointer arrives counts.** Every pointer and key event carries the modifier's state, so a link
+ *   reached with Ctrl already down opens on its target, and a release missed while the window was away is corrected by
+ *   the next move.
+ * - **One held state per window, shared with its frames.** A key reaches only the focused document, so a press made
+ *   while focus sits in the window must still swap a tooltip drawn for an HTML Preview's frame, and the reverse.
+ * - **Both attributes are read when the text is shown or swapped, never cached.** The terminal rewrites its host's
+ *   `title` and `HELD_TITLE` together as the pointer crosses links, so the observer watches both, and a held target
+ *   rewritten under a visible tooltip is shown at once.
+ *
+ * `HELD_TITLE` is not a `title`: the OS never draws it, so it stays on the element and needs no moving aside. An element
+ * without a `title` gets no tooltip, held or not. The popup wraps a long target (`.title-tooltip` in `theme.css`).
+ *
  * One host per window, mounted at the renderer entry every window kind shares (`window-popups.tsx`).
  */
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import { primaryModifierHeld, primaryModifierKey } from '../config/host-modifiers.js';
 import { clampToViewport } from './clamp-to-viewport.js';
+import { claimHoverPopup } from './hover-popup.js';
+import { installLinkHintDismissals, useLinkHint } from '../links/link-hint-store.js';
 
 /** How long the pointer rests before the tooltip shows — the OS's own delay. */
 export const TITLE_TOOLTIP_DELAY_MS = 500;
 /** Where a hovered element's `title` waits while the app draws it. */
 export const MOVED_TITLE = 'data-throng-title';
+/** #755 — what the tooltip shows in place of the `title` while the follow modifier is held: a link's full target. */
+export const HELD_TITLE = 'data-throng-title-held';
+/** #755 — the words the tooltip shows for a held target: "Visit <path or URL>". */
+export function heldTitleText(target: string): string {
+  return `Visit ${target}`;
+}
 /** The tooltip sits this far below the pointer, clear of the cursor's own glyph. */
 const BELOW_POINTER = 18;
+
+/**
+ * Where the link popover sits for a pointer at (`x`, `y`) in window coordinates: just below it, flipped above it at the
+ * window's foot by the one positioner. The hover popup and the plain-click warning both sit here (#755).
+ */
+export function pointerPopupAnchor(x: number, y: number): { left: number; top: number; right: number; bottom: number } {
+  return { left: x, top: y - BELOW_POINTER, right: x, bottom: y + BELOW_POINTER };
+}
 
 interface Shown {
   readonly text: string;
@@ -60,10 +99,27 @@ interface Shown {
 
 let shown: Shown | null = null;
 const listeners = new Set<() => void>();
+/** The tooltip's hold on the one hover popup slot (`hover-popup.ts`), while it is up. */
+let releaseSlot: (() => void) | null = null;
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
 
 function publish(next: Shown | null): void {
+  if (next !== null && releaseSlot === null) {
+    // Showing takes the slot from any other hover popup; another popup taking it hides this one.
+    releaseSlot = claimHoverPopup(() => {
+      releaseSlot = null;
+      shown = null;
+      notify();
+    });
+  } else if (next === null && releaseSlot !== null) {
+    releaseSlot();
+    releaseSlot = null;
+  }
   shown = next;
-  for (const listener of listeners) listener();
+  notify();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -75,6 +131,17 @@ function subscribe(listener: () => void): () => void {
 
 function snapshot(): Shown | null {
   return shown;
+}
+
+/** #755 — whether the follow modifier is down, shared by the window's document and its frames'. */
+let followHeld = false;
+/** Each installed document's swap, run when `followHeld` changes. */
+const heldWatchers = new Set<() => void>();
+
+function setFollowHeld(next: boolean): void {
+  if (next === followHeld) return;
+  followHeld = next;
+  for (const watcher of heldWatchers) watcher();
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -178,16 +245,33 @@ export function installTitleTooltips(
     visible = false;
   };
 
+  /** What `el` shows now: "Visit <target>" while the modifier is down and it has a held target, else its title. */
+  const textFor = (el: Element): string => {
+    const title = el.getAttribute(MOVED_TITLE) ?? '';
+    if (title === '' || !followHeld) return title;
+    const held = el.getAttribute(HELD_TITLE);
+    return held ? heldTitleText(held) : title;
+  };
+
   const arm = (): void => {
     stopTimer();
     timer = setTimeout(() => {
       timer = undefined;
-      const now = current?.getAttribute(MOVED_TITLE);
-      if (current === null || !current.isConnected || !now) return;
+      if (current === null || !current.isConnected) return;
+      const now = textFor(current);
+      if (!now) return;
       visible = true;
       show(now, pointer.x, pointer.y + BELOW_POINTER);
     }, delayMs);
   };
+
+  /** #755 — the modifier went down or up, or the held target changed: swap the visible text in place. */
+  const swap = (): void => {
+    if (!visible || current === null) return;
+    const now = textFor(current);
+    if (now) show(now, pointer.x, pointer.y + BELOW_POINTER);
+  };
+  heldWatchers.add(swap);
 
   /** The owner wrote `current`'s title while it was aside. */
   const rewritten = (el: Element): void => {
@@ -206,7 +290,7 @@ export function installTitleTooltips(
     write(el, () => el.setAttribute('title', ''));
     el.setAttribute(MOVED_TITLE, text);
     if (visible) {
-      show(text, pointer.x, pointer.y + BELOW_POINTER);
+      show(textFor(el), pointer.x, pointer.y + BELOW_POINTER);
       return;
     }
     if (text === previous) return; // the same label restated — a repaint, not a new request
@@ -226,12 +310,16 @@ export function installTitleTooltips(
 
   const handle = (records: readonly MutationRecord[]): void => {
     let currentChanged = false;
+    let heldChanged = false;
     let nearPointer = false;
     for (const record of records) {
-      if (record.target === current) currentChanged = true;
+      if (record.attributeName === HELD_TITLE) {
+        if (record.target === current) heldChanged = true;
+      } else if (record.target === current) currentChanged = true;
       else if (under !== null && record.target.contains(under)) nearPointer = true;
     }
     if (currentChanged && current !== null) rewritten(current);
+    else if (heldChanged && followHeld) swap();
     if (nearPointer) reconsider();
   };
 
@@ -292,6 +380,7 @@ export function installTitleTooltips(
     const e = event as PointerEvent;
     pointer = { x: e.clientX, y: e.clientY };
     under = asElement(e.target);
+    setFollowHeld(primaryModifierHeld(e));
     if (pressed !== null) {
       if (pressed.contains(asNode(e.target))) return;
       pressed = null;
@@ -317,27 +406,48 @@ export function installTitleTooltips(
     conceal();
   };
 
+  /**
+   * #755 — over a link (an element with a `HELD_TITLE`), the follow modifier's own press or release swaps the text.
+   * Any other key, and the modifier over anything else, hides the tooltip as before.
+   */
+  const onKey = (event: Event): void => {
+    const e = event as KeyboardEvent;
+    const own = e.key === primaryModifierKey();
+    setFollowHeld(own ? e.type === 'keydown' : primaryModifierHeld(e));
+    const swaps = own && current !== null && current.hasAttribute(HELD_TITLE);
+    if (e.type === 'keydown' && !swaps) conceal();
+  };
+
+  const onBlur = (): void => {
+    release();
+    setFollowHeld(false); // its release may land in another window; the next pointer event says how it stands
+  };
+
   const root = doc.documentElement ?? doc;
-  observer.observe(root, { attributes: true, attributeFilter: ['title'], subtree: true });
+  observer.observe(root, { attributes: true, attributeFilter: ['title', HELD_TITLE], subtree: true });
   doc.addEventListener('pointerover', onMove, true);
   doc.addEventListener('pointermove', onMove, true);
   doc.addEventListener('pointerout', onOut, true);
   doc.addEventListener('pointerdown', onPress, true);
-  doc.addEventListener('keydown', conceal, true);
+  doc.addEventListener('keydown', onKey, true);
+  doc.addEventListener('keyup', onKey, true);
   doc.addEventListener('wheel', conceal, { capture: true, passive: true });
   doc.addEventListener('scroll', conceal, true);
-  view?.addEventListener('blur', release);
+  view?.addEventListener('blur', onBlur);
   return () => {
     release();
     observer.disconnect();
+    heldWatchers.delete(swap);
+    if (heldWatchers.size === 0) followHeld = false;
     doc.removeEventListener('pointerover', onMove, true);
     doc.removeEventListener('pointermove', onMove, true);
     doc.removeEventListener('pointerout', onOut, true);
     doc.removeEventListener('pointerdown', onPress, true);
-    doc.removeEventListener('keydown', conceal, true);
+    doc.removeEventListener('keydown', onKey, true);
+    doc.removeEventListener('keyup', onKey, true);
     doc.removeEventListener('wheel', conceal, true);
     doc.removeEventListener('scroll', conceal, true);
-    view?.removeEventListener('blur', release);
+    view?.removeEventListener('blur', onBlur);
   };
 }
 
@@ -354,34 +464,102 @@ export function installFrameTitleTooltips(doc: Document, toWindow: (x: number, y
   });
 }
 
-/** The tooltip. Below the pointer, flipped above it at the window's foot, kept on screen by the one positioner. */
+function subscribeHeld(listener: () => void): () => void {
+  heldWatchers.add(listener);
+  return () => {
+    heldWatchers.delete(listener);
+  };
+}
+
+function heldSnapshot(): boolean {
+  return followHeld;
+}
+
+/** What the link popover draws now: its words, and the rectangle it is anchored to. */
+interface PopoverView {
+  readonly kind: 'title' | 'hint';
+  readonly text: string;
+  readonly anchor: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+}
+
+/**
+ * THE link popover (#755, maintainer 2026-11-30: "These three popovers should be the same popover and respond
+ * depending on what action the user is taking"). One element in every window, drawn in the shared popup style, whose
+ * words follow what the user is doing:
+ *
+ * | The user | The popover shows | From |
+ * |---|---|---|
+ * | rests the pointer on a link (or any titled element) | how to follow it: `Ctrl+Click/Ctrl+Enter to follow (…)` | the element's `title`, via this module's title layer |
+ * | clicks a link without the modifier | the plain-click warning: `Ctrl+Click to open in …` (045 FR-165) | `links/link-hint-store.ts` (`showPlainClickHint`) |
+ * | holds Ctrl (Cmd on macOS) over either | `Visit <target>` | the link's {@link HELD_TITLE}, or the hint's `held` |
+ *
+ * The warning takes precedence over a hover tooltip while it is up; letting go of the modifier brings back what the
+ * modifier replaced. A hover popup is anchored below the pointer, the warning at the link's bottom-right corner, and
+ * both are kept on screen by the one positioner (`clampToViewport`).
+ */
 export function TitleTooltipHost(): ReactElement | null {
   const tip = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const hint = useLinkHint();
+  const held = useSyncExternalStore(subscribeHeld, heldSnapshot, heldSnapshot);
   const box = useRef<HTMLDivElement>(null);
-  const [placed, setPlaced] = useState<{ tip: Shown; left: number; top: number } | null>(null);
+  const [placed, setPlaced] = useState<{ key: string; left: number; top: number } | null>(null);
+  /** Bumped by a `resize`, to re-place the popover against the new viewport (FR-165c). */
+  const [viewportGeneration, setViewportGeneration] = useState(0);
+
+  // FR-165d — what hides the warning; and the follow modifier, tracked here as well as by the title layer, so a
+  // window whose layer is not installed (a test, a bare host) still swaps the warning for the target.
+  useEffect(() => {
+    const stopHint = installLinkHintDismissals(window);
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === primaryModifierKey()) setFollowHeld(e.type === 'keydown');
+    };
+    const onResize = (): void => setViewportGeneration((n) => n + 1);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKey, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      stopHint();
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKey, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
+  const view: PopoverView | null =
+    hint !== null
+      ? { kind: 'hint', text: held && hint.held ? heldTitleText(hint.held) : hint.text, anchor: hint.anchor }
+      : tip !== null
+        ? { kind: 'title', text: tip.text, anchor: pointerPopupAnchor(tip.x, tip.y - BELOW_POINTER) }
+        : null;
+  const key = view === null ? '' : `${view.kind}|${view.text}|${view.anchor.left},${view.anchor.top},${view.anchor.right},${view.anchor.bottom}|${viewportGeneration}`;
 
   useLayoutEffect(() => {
     const el = box.current;
-    if (tip === null || el === null) return;
+    if (view === null || el === null) return;
     const pos = clampToViewport(
-      { left: tip.x, top: tip.y - 2 * BELOW_POINTER, right: tip.x, bottom: tip.y },
+      view.anchor,
       { width: el.offsetWidth, height: el.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
     );
-    setPlaced({ tip, ...pos });
-  }, [tip]);
+    setPlaced({ key, ...pos });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything the placement reads
+  }, [key]);
 
-  if (tip === null) return null;
-  const at = placed?.tip === tip ? placed : null;
+  if (view === null) return null;
+  const at = placed?.key === key ? placed : null;
   return createPortal(
     <div
       ref={box}
-      className="throng-popup title-tooltip"
+      className={view.kind === 'hint' ? 'throng-popup link-hint title-tooltip' : 'throng-popup title-tooltip'}
       role="tooltip"
-      data-testid="title-tooltip"
-      style={at ? { left: `${at.left}px`, top: `${at.top}px` } : { visibility: 'hidden' }}
+      data-testid={view.kind === 'hint' ? 'link-hint' : 'title-tooltip'}
+      style={
+        at
+          ? { left: `${at.left}px`, top: `${at.top}px`, visibility: 'visible' }
+          : { left: `${view.anchor.left}px`, top: `${view.anchor.bottom}px`, visibility: 'hidden' }
+      }
     >
-      {tip.text}
+      {view.text}
     </div>,
     document.body,
   );

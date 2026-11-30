@@ -18,15 +18,17 @@
  *    preview titles a link. A plain click navigates the frame to that route, which answers 204 (nothing happens);
  *    a Ctrl+click reaches main's window-open guard, which hands it back to the panel to follow (FR-079). A
  *    `#fragment` link keeps its href and gets the same kind of title; the body follows it (`frame-fragments.ts`).
+ *    No `data-throng-*` attribute the page wrote survives: those are the app's own marks (#755).
  * 4. **Inject the frame's own CSP** first in `<head>`, on top of the policy the `srcdoc` document inherits, and the
  *    themed default colours at zero specificity, so the page's own rules always win (FR-082).
  *
  * Pure apart from the DOM it is handed; no I/O.
  */
 import DOMPurify, { type WindowLike } from 'dompurify';
-import { classifyPreviewLink, logExpected, matchesSafeSource, relPathUnderRoot, sourceOf } from '@throng/core';
-import { previewLinkHoverText, type PreviewLinkWording } from '../../link-dom.js';
+import { classifyPreviewLink, logExpected, matchesSafeSource, relPathUnderRoot, sourceOf, type PreviewLink } from '@throng/core';
+import { LINK_ATTRIBUTE, TARGET_ATTRIBUTE, linkDisplayTarget, previewLinkFollowHint, serialiseLink, type PreviewLinkWording } from '../../link-dom.js';
 import { primaryModifierLabel } from '../../../config/host-modifiers.js';
+import { HELD_TITLE } from '../../../common/title-tooltips.js';
 
 /**
  * The frame document's own policy (FR-075) for a page with no safe sources: the preview protocol and the page's inline
@@ -81,6 +83,8 @@ export interface HtmlPageContext {
    * every body (`PreviewBodyProps.linkWording`), so the hover names the preview, editor or OS program it opens in.
    */
   linkWording?: PreviewLinkWording;
+  /** The key bound to `preview.followLink` (`Ctrl+Enter`), named in each link's hint; `null` while unbound. */
+  followKey?: string | null;
 }
 
 export interface SanitisedHtmlPage {
@@ -234,6 +238,44 @@ function recordRemovedRemote(source: string, win: ParsingWindow, r: Resolver): v
   }
 }
 
+/** The prefix of every attribute the app marks a page with. The page may write none of them. */
+const APP_ATTRIBUTE_PREFIX = 'data-throng-';
+
+/**
+ * #755 — a link's hover and target, as every preview marks one. The `title` names the gesture and where it goes
+ * (`Ctrl+Click/Ctrl+Enter to follow (external)`). `HELD_TITLE` holds the target the popup shows while the follow
+ * modifier is down, and `TARGET_ATTRIBUTE` the same target for the link popup (FR-118). The Enter half names the key
+ * bound to `preview.followLink`, which `frame-fragments.ts` answers in the frame. `LINK_ATTRIBUTE` carries the link's
+ * classification, as the Markdown sanitiser's does, so the frame's gesture follows exactly what this classified.
+ */
+function markLink(anchor: Element, link: PreviewLink, href: string, ctx: HtmlPageContext): void {
+  const chord = primaryModifierLabel();
+  const hint = previewLinkFollowHint(link, chord, ctx.followKey ?? null, ctx.linkWording);
+  if (hint === '') return;
+  const target = linkDisplayTarget(link.kind === 'external' ? link.url : link.kind === 'outside' ? link.target : href);
+  anchor.setAttribute(LINK_ATTRIBUTE, serialiseLink(link));
+  anchor.setAttribute('title', hint);
+  anchor.setAttribute(HELD_TITLE, target);
+  anchor.setAttribute(TARGET_ATTRIBUTE, target);
+  clearInnerTitles(anchor);
+}
+
+/**
+ * #755 — inside a followable link, the link's own title is the only one. The popup draws the nearest titled element,
+ * so an inner `<img title>` or an inline SVG's `<title>` child would take the popup from the link, and neither carries
+ * the held target. The Markdown sanitiser applies the same rule (adversarial review I3).
+ */
+function clearInnerTitles(anchor: Element): void {
+  for (const el of [...anchor.querySelectorAll('*')]) {
+    if (el.namespaceURI === SVG_NS && el.localName === 'title') {
+      // An SVG anchor's own `<title>` child goes too; the popup reads the anchor's `title` attribute before it.
+      el.remove();
+      continue;
+    }
+    el.removeAttribute('title');
+  }
+}
+
 function setOrRemove(el: Element, name: string, value: string | null): void {
   if (value === null || value === '') el.removeAttribute(name);
   else el.setAttribute(name, value);
@@ -268,6 +310,9 @@ export function sanitiseHtmlPage(source: string, ctx: HtmlPageContext, win: Pars
 
   // 2. Resources and links.
   for (const el of doc.querySelectorAll('*')) {
+    // The app's own marks (a link's held target, its link popup target, a title moved aside) are written below or by
+    // the app at run time. A page that wrote one could put its own words in the hover popup or the link popup (#755).
+    for (const attr of [...el.attributes]) if (attr.name.toLowerCase().startsWith(APP_ATTRIBUTE_PREFIX)) el.removeAttribute(attr.name);
     if (el.hasAttribute('src')) setOrRemove(el, 'src', r.resolve(el.getAttribute('src') ?? '', srcKind(el)));
     if (el.hasAttribute('poster')) setOrRemove(el, 'poster', r.resolve(el.getAttribute('poster') ?? '', 'image'));
     // The legacy `background` of `<body>`, `<table>` and `<td>` is an image like any other (FR-072, FR-093a).
@@ -290,8 +335,7 @@ export function sanitiseHtmlPage(source: string, ctx: HtmlPageContext, win: Pars
     const href = anchor.getAttribute('href') ?? '';
     if (href.trim().startsWith('#')) {
       // A same-page link stays a fragment; the body follows it on the gesture only (`frame-fragments.ts`, FR-079).
-      const hover = previewLinkHoverText({ kind: 'heading', fragment: href.trim().slice(1) }, primaryModifierLabel());
-      if (hover !== '') anchor.setAttribute('title', hover);
+      markLink(anchor, { kind: 'heading', fragment: href.trim().slice(1) }, href, ctx);
       continue;
     }
     if (href.trim() === '') {
@@ -299,9 +343,7 @@ export function sanitiseHtmlPage(source: string, ctx: HtmlPageContext, win: Pars
       continue;
     }
     anchor.setAttribute('href', `throng-preview://follow/${encodeURIComponent(ctx.panelId)}?href=${encodeURIComponent(href)}`);
-    // 074 convergence T067 — the hover in every preview's words: what following it does, under the platform's modifier.
-    const hover = previewLinkHoverText(classifyPreviewLink(href, { docPath: ctx.docPath, projectRoot: ctx.projectRoot }), primaryModifierLabel(), ctx.linkWording);
-    if (hover !== '') anchor.setAttribute('title', hover);
+    markLink(anchor, classifyPreviewLink(href, { docPath: ctx.docPath, projectRoot: ctx.projectRoot }), href, ctx);
   }
 
   // 4. The frame's own policy first, then the themed defaults, ahead of every page rule.

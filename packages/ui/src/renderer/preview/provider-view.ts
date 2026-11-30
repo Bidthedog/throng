@@ -167,7 +167,7 @@ export interface PreviewBodyProps {
    * FR-118 — the followable link under the pointer (`'hover'`) or holding keyboard focus (`'focus'`) now names
    * `target`, its display target as the link's tooltip names it; `null` when the pointer or focus has left
    * every link. The two are reported separately, and the chrome resolves them — the hovered link wins, the
-   * focused one is the fallback — into its status bar readout. Optional: a body that draws no links never
+   * focused one is the fallback — into its link popup (#755). Optional: a body that draws no links never
    * calls it.
    */
   onLinkTarget?(source: 'hover' | 'focus', target: string | null): void;

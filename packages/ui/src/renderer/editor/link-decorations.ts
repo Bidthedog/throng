@@ -8,7 +8,9 @@ import {
 } from '@codemirror/view';
 import {
   MAX_LINK_CANDIDATES_PER_LINE,
+  chordLabel,
   hostTraits,
+  linkFollowHint,
   linkHoverText,
   scanLinkLine,
   shippedBindingsFor,
@@ -22,9 +24,10 @@ import {
   type PreviewSettings,
   type ScanOptions,
 } from '@throng/core';
+import { HELD_TITLE } from '../common/title-tooltips.js';
 import { linkDestinationByName } from '../links/click-by-name.js';
-import { linkHintAnchor } from '../links/link-hint-anchor.js';
-import { showLinkHint } from '../links/link-hint-store.js';
+import { followModifierHeld, showPlainClickHint } from '../links/link-gesture.js';
+import { primaryModifierLabel } from '../config/host-modifiers.js';
 import { linkFirstReadingByName } from '../links/path-by-name.js';
 
 /**
@@ -127,9 +130,8 @@ export interface EditorLinkDeps {
    */
   projectRoot?(): string | null;
   /**
-   * 045 FR-168 — 023's `editor.openTarget`, live, so the plain-click hint names which editor (round
-   * five: the native `title` no longer takes this — it names the target alone). Absent means
-   * `lastActive`.
+   * 045 FR-168 — 023's `editor.openTarget`, live, so the plain-click hint names which editor and the
+   * hover popup says whether the link stays in throng (#755). Absent means `lastActive`.
    */
   openTarget?(): 'lastActive' | 'new';
   /**
@@ -138,6 +140,12 @@ export interface EditorLinkDeps {
    */
   previewRegistry?(): PreviewProviderRegistry | undefined;
   previewSettings?(): PreviewSettings | undefined;
+  /**
+   * #755 — the keyboard follow (`preview.followLink`, FR-045) as the user reads it (`firstBinding`'s
+   * label, `Cmd+Enter` on macOS), live, for the Enter half of the hover popup. `null` when the user
+   * unbound it, so the popup names the click alone. Absent means the host's shipped binding.
+   */
+  followKey?(): string | null;
   /**
    * FR-054 / FR-103 — the surface's route, shared with the menu's Open Link: a file link through the
    * click rule, a web link to the system browser. The hit is the one the decoration drew.
@@ -175,40 +183,79 @@ export interface LinkPointerView extends LinkScanView {
 export const linkCompartment = new Compartment();
 
 /**
- * FR-042 / FR-105 — the mark, with a native `title` naming the link's own TARGET.
+ * FR-042 / FR-105, #755 — the mark, and what the app's title popup shows over it.
  *
- * Round five (maintainer): "hovering … should simply show the link text, in full, in the HTML title
- * popup. Any other popup / hover / title text should be removed." So the bespoke gesture wording
- * (`linkHoverText`) no longer feeds this `title` — it still words the plain-click hint alone
- * (`showHintForPlainClick`, below), which is a separate, click-triggered surface the maintainer asked
- * to keep. This `title` is the link's target exactly as the editor's own status-strip readout shows it
- * (`linkFirstReadingByName`, FR-167a — a drive form as the drive it names, any other rooted path
- * against the project root, a relative one against the document's folder, the text as written where
- * there is nothing to read it against) — a web link's address stands for both readings at once, same
- * as the readout. One mark per distinct title, reused across builds, and every one carries the same
- * class: a file link and a web link wear the SAME mark (FR-136); the kind is data on it, not a look.
+ * The `title` says how to follow the link and whether it stays in throng: `Ctrl+Click/Ctrl+Enter to
+ * follow (internal)` (`linkFollowHint`). It is worded from the same by-name destination the plain-click
+ * hint reads (`editorLinkDestination`, below), so the two cannot disagree about one link. #755 supersedes
+ * 045 FR-169a, which made the `title` the target alone.
+ *
+ * `HELD_TITLE` carries the target, and the popup shows it in place of the hint while the follow modifier
+ * is held. It is the target exactly as the editor's link popup shows it (#755)
+ * (`linkFirstReadingByName`, FR-167a: a drive form as the drive it names, any other rooted path against
+ * the project root, a relative one against the document's folder, the text as written where there is
+ * nothing to read it against). A web link's address stands for both readings at once, as in the link popup.
+ *
+ * One mark per distinct kind, hint and target, reused across builds. A file link and a web link wear the
+ * same class (FR-136): the kind is data on the mark, not a look.
  */
 const marks = new Map<string, Decoration>();
 
-function markFor(at: EditorLinkAt, projectRoot: string | null): Decoration {
-  const title =
+/** What every mark in one build is worded with, read once per build rather than once per link. */
+interface MarkWording {
+  readonly projectRoot: string | null;
+  readonly chord: string;
+  readonly enterKey: string | null;
+}
+
+function markFor(at: EditorLinkAt, wording: MarkWording, deps: EditorLinkDeps): Decoration {
+  const target =
     at.kind === 'web'
       ? at.uri
       : linkFirstReadingByName({
           text: at.request.text,
           baseDirectory: at.request.baseDirectory,
-          projectRoot,
+          projectRoot: wording.projectRoot,
         }) + (at.positionText ?? ''); // FR-188g
-  const key = `${at.kind}|${title}`;
+  const title = linkFollowHint(editorLinkDestination(at, wording.projectRoot, deps), wording.chord, wording.enterKey);
+  const key = `${at.kind}|${title}|${target}`;
   let mark = marks.get(key);
   if (mark === undefined) {
     mark = Decoration.mark({
       class: 'cm-throng-link',
-      attributes: { title, 'data-link-kind': at.kind },
+      attributes: { title, [HELD_TITLE]: target, 'data-link-kind': at.kind },
     });
     marks.set(key, mark);
   }
   return mark;
+}
+
+/**
+ * FR-168 — where following `at` goes, read by name (FR-155: nothing is resolved to word a link). The
+ * hover popup and the plain-click hint both read it.
+ */
+function editorLinkDestination(
+  at: EditorLinkAt,
+  projectRoot: string | null,
+  deps: EditorLinkDeps,
+): LinkHoverDestination {
+  if (at.kind === 'web') return uriHoverDestination(at.uri);
+  return linkDestinationByName({
+    text: at.request.text,
+    projectRoot,
+    baseDirectory: at.request.baseDirectory,
+    openTarget: deps.openTarget?.() ?? 'lastActive',
+    previewRegistry: deps.previewRegistry?.(),
+    previewSettings: deps.previewSettings?.(),
+    hasPosition: at.position !== undefined,
+  });
+}
+
+/** #755 — the keyboard follow's label for the popup (`Cmd+Enter` on macOS), or `null` where nothing is bound. */
+function followKeyLabel(deps: EditorLinkDeps): string | null {
+  if (deps.followKey) return deps.followKey() || null;
+  const token = shippedBindingsFor(hostTraits().os).bindings['preview.followLink']?.[0];
+  return token ? chordLabel(token) : null;
 }
 
 /**
@@ -384,10 +431,14 @@ function hitFor(candidate: LinkCandidate, lineStart: number, site: EditorLinkSit
 /** FR-002 / FR-073 — the marks for one build, over the visible ranges and nothing else. */
 export function buildLinkDecorations(view: LinkScanView, deps: EditorLinkDeps): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
-  const projectRoot = deps.projectRoot?.() ?? null;
+  const wording: MarkWording = {
+    projectRoot: deps.projectRoot?.() ?? null,
+    chord: linkModifierLabel(),
+    enterKey: followKeyLabel(deps),
+  };
   for (const range of view.visibleRanges) {
     for (const hit of linkHitsBetween(view.state, range.from, range.to, deps)) {
-      builder.add(hit.from, hit.to, markFor(hit, projectRoot));
+      builder.add(hit.from, hit.to, markFor(hit, wording, deps));
     }
   }
   return builder.finish();
@@ -479,15 +530,16 @@ export function linkModifierName(platform: OsName = hostTraits().os): 'Ctrl' | '
 }
 
 /**
- * The label the tooltip uses — `Ctrl`, or `Cmd` where the modifier is Meta, which is how the
- * terminal's tooltip names it (FR-105). Separate from the name so the wording has one source too.
+ * The label the hover popup and the plain-click hint use: `Ctrl`, or `Cmd` where the modifier is Meta,
+ * which is how the terminal names it (FR-105). Separate from the name so the wording has one source too.
  */
 function linkModifierLabel(): string {
-  return linkModifierName() === 'Meta' ? 'Cmd' : 'Ctrl';
+  return primaryModifierLabel();
 }
 
+/** The one follow modifier every link surface tests (`links/link-gesture.ts`). */
 function modifierHeld(event: { ctrlKey: boolean; metaKey: boolean }): boolean {
-  return linkModifierName() === 'Meta' ? event.metaKey : event.ctrlKey;
+  return followModifierHeld(event);
 }
 
 /**
@@ -561,15 +613,11 @@ export function createLinkPointerHandlers(deps: EditorLinkDeps): {
 }
 
 /**
- * 045 FR-165, FR-168 (round four) — the plain-click hint's own destination and wording, shared with
- * the tooltip's (`markFor`, above) so the two can never disagree about the same link.
+ * 045 FR-165, FR-168 (round four) — the plain-click hint, worded from the destination the hover popup
+ * reads (`editorLinkDestination`, above) so the two can never disagree about the same link.
  *
- * The anchor is the LINK'S OWN end (`view.coordsAtPos(hit.to, -1)`), collapsed to its bottom-right
- * corner by the shared `linkHintAnchor` — the maintainer's correction over round four's release-point
- * anchor, which could land the hint mid-link or off a wrapped line's end. `-1` biases to the character
- * BEFORE `hit.to`, so a link ending at a wrapped line's break stays anchored to that line rather than
- * jumping to the one below. Falls back to the release point only when the position cannot be measured
- * at all (`coordsAtPos` returned `null`).
+ * It sits below the release point, where the hover popup sits: the two are one link popover (#755; the maintainer,
+ * 2026-11-30, superseding the link's-own-end anchor of round four).
  */
 function showHintForPlainClick(
   event: MouseEvent,
@@ -583,29 +631,14 @@ function showHintForPlainClick(
   if (pos === null) return;
   const hit = linkAtPosition(view.state, pos, deps);
   if (!hit) return;
-  const projectRoot = deps.projectRoot?.() ?? null;
-  const destination: LinkHoverDestination =
-    hit.kind === 'web'
-      ? uriHoverDestination(hit.uri)
-      : linkDestinationByName({
-          text: hit.request.text,
-          projectRoot,
-          baseDirectory: hit.request.baseDirectory,
-          openTarget: deps.openTarget?.() ?? 'lastActive',
-          previewRegistry: deps.previewRegistry?.(),
-          previewSettings: deps.previewSettings?.(),
-          hasPosition: hit.position !== undefined,
-        });
-  const rect = view.coordsAtPos(hit.to, -1);
-  const anchor = rect
-    ? linkHintAnchor(rect)
-    : { left: event.clientX, top: event.clientY, right: event.clientX, bottom: event.clientY };
-  showLinkHint({
-    text: linkHoverText(destination, linkModifierLabel()),
-    anchor,
-    // FR-165d (review round four, I4): this panel's, so its destroy takes the hint with it.
-    owner: deps.site().panelId,
-  });
+  const destination = editorLinkDestination(hit, deps.projectRoot?.() ?? null, deps);
+  // FR-165d (review round four, I4): this panel's, so its destroy takes the hint with it.
+  showPlainClickHint(
+    linkHoverText(destination, linkModifierLabel()),
+    { x: event.clientX, y: event.clientY },
+    deps.site().panelId,
+    event.target instanceof Element ? event.target : null,
+  );
 }
 
 /* ────────────────────────────────────────────────────────────────────────── *

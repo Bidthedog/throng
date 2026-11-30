@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import {
 import { ContextMenu, type MenuAction } from './workspace/context-menu.js';
 import { useAppSettings } from './config/config-store.js';
 import { useAppModalOpen } from './common/modal-store.js';
+import { dismissTransientUi, onDismissMenus } from './common/hover-popup.js';
 
 /** Options for a menu that is folding a bespoke implementation into this one (018 / FR-013). */
 export interface OpenMenuOptions {
@@ -99,6 +101,8 @@ export function ContextMenuProvider({ children }: { children: ReactNode }): Reac
       // so a keyboard/action close can hand focus back with its highlighted item intact (#157 follow-up).
       const opener = document.activeElement as HTMLElement | null;
       const opId = ++nextOpId.current;
+      // Opening a menu hides the hover popup that is up (a title tooltip, the link hint, a hover popover).
+      dismissTransientUi();
       setMenu({ x, y, items, testId: options?.testId, opener, opId });
       return opId;
     },
@@ -108,6 +112,8 @@ export function ContextMenuProvider({ children }: { children: ReactNode }): Reac
     setMenu((prev) => (prev && prev.opId === opId ? { ...prev, items } : prev));
   }, []);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // Opening a file, or a project or tab switch, closes the menu (`common/hover-popup.ts` `dismissTransientUi`).
+  useEffect(() => onDismissMenus(closeMenu), [closeMenu]);
   const value = useMemo<ContextMenuController>(
     () => ({ openMenu, updateMenu, closeMenu, isOpen: menu !== null, openId: menu?.opId ?? null }),
     [openMenu, updateMenu, closeMenu, menu],

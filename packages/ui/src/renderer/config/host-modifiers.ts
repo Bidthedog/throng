@@ -16,6 +16,11 @@ export function primaryModifierLabel(): 'Cmd' | 'Ctrl' {
   return hostTraits().os === 'macos' ? 'Cmd' : 'Ctrl';
 }
 
+/** The primary modifier as a `KeyboardEvent.key` names it on its own press: `Meta` on macOS, `Control` elsewhere. */
+export function primaryModifierKey(): 'Meta' | 'Control' {
+  return hostTraits().os === 'macos' ? 'Meta' : 'Control';
+}
+
 /** The primary modifier as a binding token names it: `Meta` on macOS, `Ctrl` elsewhere. */
 export function primaryModifierToken(): 'Meta' | 'Ctrl' {
   return hostTraits().os === 'macos' ? 'Meta' : 'Ctrl';

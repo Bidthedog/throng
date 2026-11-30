@@ -14,8 +14,9 @@
  * names, filtered by the same two preferences (`editor.statusBar.showCursorPosition` for the line,
  * `editor.statusBar.showCounts` for the counts), and fitted to the width by the editor's own rules — measured on a
  * hidden ruler (`useStripMeasure`) and decided by `fitReadouts`: every label shortens before anything hides, then
- * `words → chars → lines → selected → line`. The hovered or focused link's target (FR-118) keeps its place after
- * them, unfitted and clipped by the same ellipsis rule as the editor's link readout.
+ * `words → chars → lines → selected → line`. The body's own readout (074 R8: an image's size, a PDF's page) keeps its
+ * place after them, unfitted and clipped with an ellipsis. The hovered or focused link's target (FR-118) is not on
+ * this bar: the panel's link popup shows it (#755, `link-target-popover.tsx`).
  *
  * ══ THE CONTROLS ══
  *
@@ -40,7 +41,6 @@ import { memo, useRef, type ReactElement } from 'react';
 import { FOCUS_MODE_STRIP_CLASS, FocusModeBadge, usePanelInFocusMode } from '../workspace/focus-mode-badge.js';
 import type { PreviewProviderKind } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
-import { LinkTargetReadout } from '../common/link-target-readout.js';
 import { SyncScrollButton } from './sync-scroll-button.js';
 import { ReadOnlyMarker } from './read-only-marker.js';
 import { SettingToggleButton } from '../common/setting-toggle-button.js';
@@ -79,7 +79,7 @@ export interface PreviewStatusBarProps {
   lockFirstColumn?: { on: boolean; onToggle: () => void };
   /** 073 FR-050a — a read-only grid (a workbook): the bar carries the permanent **Read-only** marker. */
   readOnly?: boolean;
-  /** FR-118 — the hovered or focused link's target; omitted, `null` or empty shows nothing. */
+  /** 074 R8 — the body's own readout (an image's size, a PDF's page); omitted, `null` or empty shows nothing. */
   readout?: string | null;
   /** FR-118a — the drawn document's counts, or `null` until they settle (no counts are drawn). */
   metrics?: DocumentMetrics | null;
@@ -95,6 +95,16 @@ function textAt(r: Readout, form: LabelForm): string {
 }
 
 const ALL_ON = { showCursorPosition: true, showCounts: true };
+
+/** The body's own readout, one clipped line; nothing for an absent or empty one. */
+function BodyReadout({ panelId, text }: { panelId: string; text: string | null | undefined }): ReactElement | null {
+  if (!text) return null;
+  return (
+    <span className="editor-status-strip__readout preview-status-bar__readout" data-testid={`preview-status-readout-${panelId}`}>
+      {text}
+    </span>
+  );
+}
 
 /** The cell dialog toggle's name: the setting's own label, so the control and the Preferences row read alike. */
 const CELL_DIALOG_LABEL = 'Edit long cells in a dialog';
@@ -142,7 +152,7 @@ function PreviewStatusBarView({
       >
         <FocusModeBadge panelId={panelId} active={focusMode} />
         <div className="editor-status-strip__group editor-status-strip__group--readouts">
-          {hasReadout ? <LinkTargetReadout testId={`preview-status-readout-${panelId}`} target={readout} /> : null}
+          {hasReadout ? <BodyReadout panelId={panelId} text={readout} /> : null}
         </div>
         {readOnly ? (
           <div className="editor-status-strip__group editor-status-strip__group--controls">
@@ -193,9 +203,9 @@ function PreviewStatusBarView({
             {r.text}
           </span>
         ))}
-        {/* FR-118 — after the persistent readouts, so it never displaces them; unfitted, clipped by the ellipsis
-            rule (`preview.css`), as the editor's link readout is. */}
-        <LinkTargetReadout testId={`preview-status-readout-${panelId}`} target={readout} />
+        {/* 074 R8 — after the persistent readouts, so it never displaces them; unfitted, clipped by the ellipsis
+            rule (`preview.css`). */}
+        <BodyReadout panelId={panelId} text={readout} />
       </div>
       <div
         className="editor-status-strip__group editor-status-strip__group--controls"

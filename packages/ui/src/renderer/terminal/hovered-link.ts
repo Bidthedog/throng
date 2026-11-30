@@ -1,6 +1,7 @@
-import { linkHoverText, uriHoverDestination } from '@throng/core';
-import type { LinkPosition, LinkResolutionRequest, PreviewProviderRegistry, PreviewSettings } from '@throng/core';
+import { linkFollowHint, linkHoverText, uriHoverDestination } from '@throng/core';
+import type { LinkHoverDestination, LinkPosition, LinkResolutionRequest, PreviewProviderRegistry, PreviewSettings } from '@throng/core';
 import { linkDestinationByName } from '../links/click-by-name.js';
+import { followModifierHeld } from '../links/link-gesture.js';
 import { linkFirstReadingByName } from '../links/path-by-name.js';
 
 /**
@@ -57,30 +58,23 @@ export interface HoveredLinkTipOptions {
 }
 
 /**
- * FR-042's gesture wording, worded by FR-168 — delegated to core's `linkHoverText`, which the editor's
- * plain-click hint and the Markdown preview's own hint share, so no surface can word one link
- * differently (FR-104, FR-166).
+ * Where a Ctrl+click on the hovered link lands (FR-168). The plain-click hint and the hover popup's
+ * hint (#755) both read it, so they cannot name two destinations for one link.
  *
- * Round five (maintainer): the bespoke floating tooltip this used to feed is gone from the terminal
- * (`use-terminal.ts`) — a hovered link's native `title` shows the plain TARGET now
- * (`link-marks.ts`'s "THE HOVER TITLE"), not this wording. What still calls this function is the ONE
- * plain-click hint (`renderer/links/link-hint-store.ts`), which the maintainer asked to keep.
- *
- * A file link's wording follows where the click will land (FR-110), judged from the text by name
- * (`linkDestinationByName`, FR-155 — nothing is resolved to word a link), against the owning
- * project's root where the terminal has one, and against the panel's own live working directory for
- * a relative path (FR-168a).
+ * A file link's destination follows where the click will land (FR-110), judged from the text by name
+ * (`linkDestinationByName`, FR-155: nothing is resolved to word a link), against the owning project's
+ * root where the terminal has one, and against the panel's own live working directory for a relative
+ * path (FR-168a).
  */
-export function hoveredLinkTipText(
+export function hoveredLinkDestination(
   hovered: HoveredLink,
-  chord: string,
   projectRoot: string | null = null,
   options: HoveredLinkTipOptions = {},
-): string {
-  // FR-168 / §9.4: an address is worded by its SCHEME — `http(s)` and a loopback host leave for the
-  // browser, an allowlisted `mailto:`/`tel:`/`slack:` for its own handler (review round four, M1).
-  if (hovered.kind === 'web') return linkHoverText(uriHoverDestination(hovered.uri), chord);
-  const destination = linkDestinationByName({
+): LinkHoverDestination {
+  // FR-168 / §9.4: an address goes by its SCHEME. `http(s)` and a loopback host leave for the browser,
+  // an allowlisted `mailto:`/`tel:`/`slack:` for its own handler (review round four, M1).
+  if (hovered.kind === 'web') return uriHoverDestination(hovered.uri);
+  return linkDestinationByName({
     text: hovered.request.text,
     projectRoot,
     baseDirectory: hovered.request.baseDirectory,
@@ -88,11 +82,41 @@ export function hoveredLinkTipText(
     previewRegistry: options.previewRegistry,
     previewSettings: options.previewSettings,
   });
-  return linkHoverText(destination, chord);
 }
 
 /**
- * 045 FR-167, FR-167a (round four) — the status-bar readout's target: an OSC 8 hyperlink's DECLARED
+ * FR-042's gesture wording, worded by FR-168 through core's `linkHoverText`, which the editor's
+ * plain-click hint and the Markdown preview's own hint share, so no surface can word one link
+ * differently (FR-104, FR-166).
+ *
+ * Only the plain-click hint (`renderer/links/link-hint-store.ts`) calls this. The hover popup reads
+ * {@link hoveredLinkFollowHint} (#755).
+ */
+export function hoveredLinkTipText(
+  hovered: HoveredLink,
+  chord: string,
+  projectRoot: string | null = null,
+  options: HoveredLinkTipOptions = {},
+): string {
+  return linkHoverText(hoveredLinkDestination(hovered, projectRoot, options), chord);
+}
+
+/**
+ * #755: the hover popup's hint for the hovered link, `Ctrl+Click to follow (internal)` or `(external)`.
+ * A terminal has no keyboard follow, so the hint names the click alone. Holding the modifier swaps the
+ * target in (`link-marks.ts`, "THE HOVER TITLE").
+ */
+export function hoveredLinkFollowHint(
+  hovered: HoveredLink,
+  chord: string,
+  projectRoot: string | null = null,
+  options: HoveredLinkTipOptions = {},
+): string {
+  return linkFollowHint(hoveredLinkDestination(hovered, projectRoot, options), chord, null);
+}
+
+/**
+ * 045 FR-167, FR-167a (round four) — the target the link popup names (#755): an OSC 8 hyperlink's DECLARED
  * target verbatim (whether a plain web address or a `file:` URI — the target it names, never the
  * text a program drew), and a detected path's FIRST reading by name (`linkFirstReadingByName`).
  *
@@ -143,7 +167,7 @@ export function keepsClickFromProgram(args: {
   /** xterm's `term.modes.mouseTrackingMode`. `'none'` means no program is listening. */
   readonly mouseTrackingMode: string;
 }): boolean {
-  if (args.button !== 0 || !(args.ctrlKey || args.metaKey)) return false;
+  if (args.button !== 0 || !followModifierHeld(args)) return false;
   if (args.hovered === null) return false;
   return args.mouseTrackingMode !== 'none';
 }

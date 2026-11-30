@@ -41,7 +41,7 @@
  *
  * | Link              | Here                                                                          |
  * |-------------------|-------------------------------------------------------------------------------|
- * | `external`        | `window.throng.preview.openExternal` — main's preview-link scheme check, the OS seam |
+ * | `external`        | `openExternalLink` (`links/link-gesture.ts`): the one external route, under `editor.links.protocolAllowlist` (#755) |
  * | `heading`         | scroll to the heading, then `preview.navigate` with intent `heading` and both places (FR-115); or one `link-missing-heading` notice, sending nothing (FR-090f) |
  * | `outside`         | one `link-outside` notice; main is not asked (FR-090e)                         |
  * | `file`, this file | with a fragment, as a heading; without one, the top, sending nothing (FR-103)  |
@@ -80,8 +80,8 @@
  * Copy as Plain Text, Select All — for a provider that draws selectable text, and Navigate's route back to
  * the source for a text provider. The status bar (`preview-status-bar.tsx`) carries that same route, under
  * the editor's `editor.showStatusBar`, and the panel HEADER's menu the same again: all three call the one
- * `onEditorRoute` the panel body hands in. The bar's one readout is the hovered or focused link's target
- * (FR-118), resolved here from the body's two reports.
+ * `onEditorRoute` the panel body hands in. The hovered or focused link's target (FR-118) shows in the panel's
+ * link popup at its bottom-left (#755), resolved here from the body's two reports.
  */
 import {
   useCallback,
@@ -157,6 +157,7 @@ import {
   osLinkActions,
   type LinkActionDeps,
 } from '../links/link-actions.js';
+import { openExternalLink } from '../links/link-gesture.js';
 import { linkScanOptions } from '../links/link-scan-options.js';
 import { refusedAsBinaryToOs } from '../links/open-unsupported-in-os.js';
 import { useReportSubjectFailure } from '../workspace/panel-failure-notice.js';
@@ -239,6 +240,7 @@ import {
   selectionRangeIn,
   type CapturedSelection,
 } from './copy.js';
+import { LinkTargetPopover } from '../common/link-target-popover.js';
 import { PreviewStatusBar } from './preview-status-bar.js';
 import { toggleSyncScroll } from './sync-scroll-toggle.js';
 import { clearSyncMark, settleSyncMark, syncMarkSource } from './sync-mark-store.js';
@@ -473,6 +475,8 @@ export function PreviewPanel({
   const failure = usePreviewFailure(panelId);
   const { views, registry } = usePreviewProviders();
   const settings = useAppSettings();
+  const linkAllowlistRef = useRef(settings.editor.links.protocolAllowlist);
+  linkAllowlistRef.current = settings.editor.links.protocolAllowlist;
   const keybindings = useKeybindings();
   const place = usePanelPlace(panelId);
   const placeRef = useRef(place);
@@ -976,12 +980,13 @@ export function PreviewPanel({
     [raiseLinkNotice],
   );
 
-  /* ── The link target readout (FR-118) ────────────────────────────────────────────────────────── */
+  /* ── The link target popup (FR-118, #755) ────────────────────────────────────────────────────── */
 
   /**
-   * The link under the pointer and the link holding keyboard focus, as the body reports them. The readout shows
-   * `hover ?? focus`: the hovered link wins, and when the pointer leaves it a still-focused link shows again
-   * (contracts/menus-and-controls.md §8). Both go when the panel shows another file.
+   * The link under the pointer and the link holding keyboard focus, as the body reports them. The panel's link
+   * popup (`link-target-popover.tsx`) shows `hover ?? focus`: the hovered link wins, and when the pointer leaves it
+   * a still-focused link shows again (contracts/menus-and-controls.md §8). Both go when the panel shows another
+   * file. #755 moved the target out of the status bar, which keeps only the body's own readout below.
    */
   const [linkTargets, setLinkTargets] = useState<{ hover: string | null; focus: string | null }>({ hover: null, focus: null });
   const onLinkTarget = useCallback((source: 'hover' | 'focus', target: string | null): void => {
@@ -991,10 +996,9 @@ export function PreviewPanel({
   useEffect(() => {
     setLinkTargets((current) => (current.hover === null && current.focus === null ? current : { hover: null, focus: null }));
   }, [shownFile]);
-  // 074 R8 — the body's own readout (an image's size, a PDF's page), shown when no link names a target.
+  // 074 R8 — the body's own readout (an image's size, a PDF's page), the status bar's.
   const [bodyReadout, setBodyReadout] = useState<string | null>(null);
   const onStatusReadout = useCallback((text: string | null): void => setBodyReadout(text), []);
-  const linkReadout = linkTargets.hover ?? linkTargets.focus ?? bodyReadout;
 
   /*
    * MT-02 (review, 2026-09-28) — a NAVIGATION onto another file (a Last Active open, a followed link, a
@@ -1669,8 +1673,10 @@ export function PreviewPanel({
           editorFollowRef.current(link);
           return;
         case 'external':
-          // The preview's own channel: main allows `mailto:` there, and keeps the general one http(s)-only.
-          window.throng?.preview?.openExternal?.(link.url);
+          // Constitution VI, *Every link acts the same*: the one external route every surface uses
+          // (`links/link-gesture.ts`), so `editor.links.protocolAllowlist` and the refused schemes govern a preview's
+          // `mailto:` exactly as they govern an editor's.
+          openExternalLink(link.url, linkAllowlistRef.current);
           clearLinkNotice();
           return;
         case 'heading':
@@ -2673,6 +2679,11 @@ export function PreviewPanel({
     if (tabId) recordLastActivePreview(tabId, panelId);
   }, [ws, panelId]);
 
+  // Whether the status bar is drawn: under the editor's setting, for a text preview (which has an editor route), and
+  // for a binary one only while it has a readout of its own or is a read-only grid. The link popup sits above it.
+  const statusBarShown =
+    settings.editor.showStatusBar && (onEditorRoute !== undefined || (providerKind === 'binary' && (bodyReadout !== null || readOnlyGrid)));
+
   return (
     <div
       className="preview-panel"
@@ -2836,9 +2847,11 @@ export function PreviewPanel({
         onJump={onHeadingOutlineJump}
         onClose={onHeadingOutlineClose}
       />
-      {/* FR-015a — the editor's bar, under the editor's setting; FR-015e — none for a binary provider. FR-118 —
-          its one readout, the hovered or focused link's target, is shown only while the bar is. */}
-      {settings.editor.showStatusBar && (onEditorRoute !== undefined || (providerKind === 'binary' && (linkReadout !== null || readOnlyGrid))) ? (
+      {/* #755 — the hovered or focused link's target, bottom-left, above the status bar when it shows. */}
+      <LinkTargetPopover panelId={panelId} hover={linkTargets.hover} focus={linkTargets.focus} statusBar={statusBarShown} />
+      {/* FR-015a — the editor's bar, under the editor's setting; FR-015e — none for a binary provider, unless it has
+          a readout of its own (074) or is a read-only grid. */}
+      {statusBarShown ? (
         <PreviewStatusBar
           panelId={panelId}
           providerKind={providerKind}
@@ -2854,7 +2867,7 @@ export function PreviewPanel({
           lockFirstColumn={hasLockToggles ? { on: lockColumnEffective, onToggle: onToggleLockColumn } : undefined}
           readOnly={readOnlyGrid}
           onToggleSyncScroll={onToggleSyncScroll}
-          readout={linkReadout}
+          readout={bodyReadout}
           metrics={documentMetrics}
           selection={selectionReadout}
           readoutPrefs={settings.editor.statusBar}

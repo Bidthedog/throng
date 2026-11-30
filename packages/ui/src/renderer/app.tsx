@@ -17,6 +17,7 @@ import { useServices } from './composition-root.js';
 import { TabGroup } from './workspace/tab-group.js';
 import { requestPanelFocus } from './workspace/panel-focus.js';
 import { consumeProjectSwitchPendingFor, setActivePane } from './workspace/active-pane.js';
+import { dismissHoverPopups } from './common/hover-popup.js';
 import { MouseZoomHandler } from './workspace/mouse-zoom.js';
 import { ModalBlocker } from './common/modal-blocker.js';
 import { FocusReporter } from './attention/focus-reporter.js';
@@ -146,6 +147,25 @@ export function KeybindingsHandler({
  * — so it fires there too. A panel that is a bare placeholder registers no focus callback, so
  * requesting its focus is a harmless no-op; only a real input surface (editor/terminal) is focused.
  */
+/**
+ * A project or tab switch hides every hover popup at once (maintainer, 2026-11-30): the content under the pointer is
+ * new, so a tooltip, link hint or hover popover raised over the old content must not stay up until its timeout.
+ */
+export function HoverPopupSwitchDismiss(): null {
+  const { layout } = useWorkspace();
+  const projectId = layout?.projectId ?? null;
+  const activeTabId = layout?.activeTabId ?? null;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    dismissHoverPopups();
+  }, [projectId, activeTabId]);
+  return null;
+}
+
 export function PanelFocusSync(): null {
   const { layout } = useWorkspace();
   const activeTabId = layout?.activeTabId ?? null;
@@ -574,6 +594,7 @@ export function App(): ReactElement {
             <PanelStateSync />
       <PanelNameSync />
             <PanelFocusSync />
+            <HoverPopupSwitchDismiss />
             {/* 057 — what this window shows and where focus is, for main's attended-panel rule. A
                 sub-workspace window is its own renderer realm and mounts its own copy. */}
             <FocusReporter />

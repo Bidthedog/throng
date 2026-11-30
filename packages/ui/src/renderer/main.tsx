@@ -105,7 +105,7 @@ loadWindowApp().then(
     root.render(
       <StrictMode>
         {app}
-        {/* The title tooltip — one in every window kind. */}
+        {/* The title tooltip and the plain-click link hint — one of each in every window kind. */}
         <WindowPopups />
       </StrictMode>,
     ),

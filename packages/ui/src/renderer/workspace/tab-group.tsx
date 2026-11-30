@@ -88,6 +88,7 @@ import {
   NEW_TAB_DROP_ID,
 } from './drag-state.js';
 import { dragFromNonInteractive } from './drag-handle.js';
+import { useHoverPopupSlot } from '../common/hover-popup.js';
 
 /** Joins tab ids into the by-value key `hiddenSides` holds; ids never contain it. */
 const TAB_ID_SEP = '\n';
@@ -402,6 +403,8 @@ function TabChip({
     // FR-059 keeps the close affordance dead).
     !dragInProgress &&
     !drag.isDragging;
+  // One hover popup across throng: another one showing hides this tab's, until the pointer leaves the chip.
+  useHoverPopupSlot(showPopover, () => setPopoverSuppressed(true));
 
   return (
     <div

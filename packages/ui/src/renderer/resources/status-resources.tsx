@@ -40,6 +40,7 @@ import { StatusPopover } from './status-popover.js';
 import { StatusHistory } from './status-history.js';
 import { useResourceSummary } from './use-resource-summary.js';
 import { useResourceMonitorSettings } from './use-monitor-settings.js';
+import { useHoverPopupSlot } from '../common/hover-popup.js';
 import { logExpected } from '@throng/core';
 
 /** Pixels the bar keeps for its own padding, and for the project path on its left (which ellipsises). */
@@ -81,6 +82,8 @@ function usePopoverOpen(openDelayMs: number): {
   const timer = useRef<number | undefined>(undefined);
   const openTimer = useRef<number | undefined>(undefined);
   const open = (hover || focused) && !dismissed;
+  // One hover popup across throng: another one showing closes this, as Esc does.
+  useHoverPopupSlot(open, () => setDismissed(true));
 
   const cancelClose = useCallback((): void => {
     window.clearTimeout(timer.current);
