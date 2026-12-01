@@ -17,6 +17,7 @@
     "key-bindings/change-a-key-binding.png": ["packages/ui/src/renderer/preferences/", "packages/core/src/config/keybindings-metadata.ts"],
     "layout/split-the-workspace.png": ["packages/ui/src/renderer/panes/", "packages/ui/src/renderer/grid/", "packages/ui/src/renderer/context-menu-provider.tsx", "packages/ui/src/renderer/workspace/"],
     "markdown/preview-markdown.png": ["packages/ui/src/renderer/preview/providers/markdown/", "packages/ui/src/renderer/preview/blocks/", "packages/ui/src/renderer/panes/"],
+    "notifications/keep-order-and-clear-the-notifications-panel.png": ["packages/ui/src/renderer/notifications/", "packages/ui/src/renderer/panes/"],
     "preferences/change-a-setting.png": ["packages/ui/src/renderer/preferences/", "packages/core/src/config/settings-metadata.ts"],
     "previews/open-a-preview.png": ["packages/ui/src/renderer/preview/", "packages/ui/src/renderer/explorer/", "packages/ui/src/renderer/context-menu-provider.tsx"],
     "projects/add-a-project.png": ["packages/ui/src/renderer/sidebar/", "packages/ui/src/renderer/workspace/"],

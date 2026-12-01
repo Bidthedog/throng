@@ -206,7 +206,7 @@ and each process wires the two together in one place.
 - `abstractions/`: the OS seams, including `pty-host`, `shell-detection`, `elevation`,
   `de-elevator`, `file-system`, `file-watcher`, `clipboard`, `display-info`, `font-enumeration`,
   `platform-info`, `process-cwd`, `directory-lock`, `shell-integration`, `user-context`,
-  `config-store`, `foreground-handoff`, `path-forms`, `executable-extensions` and
+  `config-store`, `foreground-handoff`, `path-forms`, `executable-probe` and
   `refused-uri-schemes`.
 - `ports/`: the storage contracts `project-store`, `workspace-store` and `subworkspace-store`,
   implemented by `@throng/persistence`.
@@ -261,17 +261,19 @@ links working by implementing these two and nothing else.
   *spellings* only an OS can map: `homeDirectory()`, `fromDriveForm()` (`/d/x` and `/mnt/d/x`),
   `fromFileUrl()` (a `file:` URI, percent-decoded, host to UNC) and `fromHomeForm()` (`~`). Every
   method is **total**. It returns `null` rather than throwing when the input is not its form.
-- **`IExecutableExtensions`** (`packages/core/src/abstractions/executable-extensions.ts`) answers
-  whether the OS would *run* a file, judged from its extension alone. The feature calls
-  `isExecutable(path)`. `executableExtensions()` reports the whole set, which lets the test assert
-  that **none** of them runs on a click, without a hand-copied list that would go stale.
+- **`IExecutableProbe`** (`packages/core/src/abstractions/executable-probe.ts`) reports the facts the
+  executable classification needs about one item: whether it is a folder, its mode bits and its first four bytes.
+  It reads and never runs. The classification itself is one pure function in
+  `packages/core/src/links/executable.ts`, with fixed tables shipped with throng: the answer is the same on
+  every machine and never consults the file associations installed on this one. It covers every file the
+  operating system runs, or hands to a program that runs its content, and an application bundle.
 
-The Windows implementations are `packages/platform-windows/src/windows-path-forms.ts` and
-`windows-executable-extensions.ts`. Both are bound in the UI composition root, under
-`UI_TYPES.PathForms` and `UI_TYPES.ExecutableExtensions`.
+`packages/platform-windows/src/windows-path-forms.ts` implements `IPathForms`, and
+`packages/platform-node/src/node-executable-probe.ts` implements `IExecutableProbe` for all three
+platforms. Both are bound in the UI composition root.
 
-The contract suites are `runPathFormsContract(makeSubject)` and
-`runExecutableExtensionsContract(makeSubject)`. They use the repo's **pure-throw** style: the file
+The contract suites are `runPathFormsContract(makeSubject)` and the shared cases in
+`packages/platform/tests/unit/executable-probe-contract.ts`. They use the repo's **pure-throw** style: the file
 imports nothing, not even a test runner, and reports a failure by throwing
 `IPathForms contract violation: …`. That keeps `@throng/core` free of a test dependency and lets any
 layer run the suite. A platform package calls it from one `it(...)`
@@ -296,7 +298,7 @@ terminal, and the component that can see every panel in every project.
 
 **Code.**
 
-- `packages/daemon/src/main.ts`: the entry point. It composes the container, reaps orphaned helper
+- `packages/daemon/src/main.ts`: the entry point, small on purpose: it installs the output guard (`early-output-guard.ts`) and then loads `daemon-main.ts` with a dynamic import, so a module that fails to load writes through the guard (082 FR-154). `daemon-main.ts` composes the container, reaps orphaned helper
   processes left by a previous daemon, opens and migrates the store, and starts the IPC server. On
   SIGINT or SIGTERM it ends every terminal first, then releases the pipe and closes the database.
 - `ipc-server.ts` handles the transport only. `rpc-router.ts` is the method registry and maps domain
@@ -641,8 +643,8 @@ copy, delete to the Recycle Bin, and undo.
 - Main: `files-service.ts`, `files-ipc.ts`, `node-file-system.ts` (the `IFileSystem` binding,
   with the Recycle Bin), `node-file-watcher.ts`, `shared-file-watcher.ts` (one watch per folder,
   shared by the tree, the file index, editors and previews, leaving out only folders every reader ignores;
-  `project-watch-exclusion.ts` says which those are for the tree and Find in Files), `explorer-watcher.ts`, `recycle-bin-restore.ts`,
-  `undo-service.ts` and `in-app-moves.ts`; `file-clipboard.ts`, `transfer-service.ts` and
+  `project-watch-exclusion.ts` says which those are for the tree and Find in Files), `explorer-watcher.ts`,
+  `undo-service.ts` (the Windows Recycle Bin restore is `packages/platform-windows/src/recycle-bin-restore.ts`, behind `ITrashRestore`) and `in-app-moves.ts`; `file-clipboard.ts`, `transfer-service.ts` and
   `transfer-ipc.ts` for the clipboard and pastes.
 - Renderer: `renderer/explorer/`, with the tree on react-arborist, its drags driven by mouse events through a react-dnd backend of throng's own (`tree-pointer-backend.ts`).
 - Daemon and persistence: the per-project undo and redo stack is stored through `fileopUndo.*` and

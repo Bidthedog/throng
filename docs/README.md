@@ -32,6 +32,7 @@ setting, every binding, every install step.
 | [Architecture](architecture.md) | How throng is built, domain by domain, with component and process diagrams. |
 | [Testing](testing.md) | The test layers, how to run them, the gate and the E2E lanes. |
 | [Releasing](releasing.md) | What a release is and how one is cut. |
+| [Threat model](threat-model.md) | What throng protects and from whom, its trust boundaries, and each surface's controls and review areas. |
 | [Contributing](../CONTRIBUTING.md) | How work is proposed, specced, built and reviewed. |
 
 What's planned lives in the [issue tracker](https://github.com/Bidthedog/throng/issues), grouped by

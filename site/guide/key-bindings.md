@@ -1,6 +1,6 @@
 ---
 title: Key bindings
-order: 16
+order: 17
 ---
 
 # Key bindings

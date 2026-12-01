@@ -1,6 +1,6 @@
 ---
 title: Themes and icons
-order: 15
+order: 16
 ---
 
 # Themes and icons

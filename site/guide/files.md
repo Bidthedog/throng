@@ -1,9 +1,9 @@
 ---
-title: Files
-order: 7
+title: File Explorer
+order: 8
 ---
 
-# Files
+# File Explorer
 
 The File Explorer on the right shows the active project's files and keeps in step with the disk, so a
 file another program writes turns up on its own. It does the usual file-manager jobs (create, rename,
@@ -46,7 +46,9 @@ Opening a file puts it in an editor or a preview, by its type's default open act
    [File Explorer settings](../../docs/preferences.md#file-explorer); **Enter** works whatever you choose.
 3. The panel it opens in flashes, and the keyboard stays in the tree so you can keep going.
 
-A file throng cannot show as text opens in your OS program instead.
+A file throng cannot show as text goes to your OS program instead, after throng asks. The prompt names the file and
+offers **Open in the OS** and **Cancel**. You can turn it off in
+[Choose whether throng asks before opening a file](preferences.md#choose-whether-throng-asks-before-opening-a-file).
 
 ## Create, rename and delete files and folders
 
@@ -73,7 +75,9 @@ Dragging moves or copies items between folders, and dropping a file on a panel o
 
 1. Drag the items to their new folder. The pointer shows whether the drop will copy or move.
 2. Hold the copy or move key, before or during the drag, to change it.
-3. Drop a file on a panel to open it there, or on a terminal to type its path.
+3. Drop a file on a panel to open it there, or on a terminal to type its path. Each dropped path reaches the
+   shell as one argument, whatever the name holds, and a drop never runs a command. Drop several files on an
+   editor and the first opens there, each other in a new editor panel beside it, in the order dropped.
 
 ## Cut, copy and paste, including between projects
 
@@ -120,7 +124,8 @@ The File Explorer keeps an undo history of moves, renames and deletes for each p
 2. Press **Ctrl+Z** to undo the last change, **Ctrl+Y** to redo it.
 
 Each project keeps its own history, even across restarts. A delete comes back from the Recycle Bin or
-Trash, and throng tells you when it cannot undo something.
+Trash. Undoing a paste or a drop from your file manager moves what it added to the Recycle Bin or Trash, and never
+deletes it for good. throng tells you when it cannot undo something.
 
 ## Work with your system's file manager
 

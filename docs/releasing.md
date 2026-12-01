@@ -72,7 +72,8 @@ The notes come from [`CHANGELOG.md`](../CHANGELOG.md). Entries collect under `##
 merges; before the tag, that section is renamed to the version and committed, so the notes are
 **reviewed as a diff** in the release PR. The pipeline composes the release body from that section
 plus a fixed footer (the unrecognised-app warning, the macOS support level and its first-launch **Open Anyway** step,
-one SHA-256 per artifact, the source revision). It
+one SHA-256 per artifact, the source revision and the Node.js version bundled into every artifact; the pipeline
+resolves that version once per run as the newest patch of the supported line). It
 never writes prose and never falls back to another version's notes. The exact body is rendered and
 checked before anything is signed, so a release whose body cannot be composed stops there. Detail:
 [release notes](../.claude/skills/throng-release/references/release-notes.md).
@@ -142,9 +143,12 @@ What the user sees is [Installing on Windows → the unrecognised-app warning](i
 [apt and rpm repositories](install-linux.md#the-package-repository) at `/apt` and `/rpm`. No package file is on the site or
 in the repository. Each index points at its release's assets.
 
-- **A release updates them.** `sign-index` signs that release's indexes with the private key, the `REPO_SIGNING_KEY`
-  secret on the `release` Environment, before `publish` runs. The Environment accepts only `v*` tags, and the job makes
-  the same on-`master` check as `publish` before reading the key. `publish` attaches the signed bundle as
+- **A release updates them.** `index-build`, a job with no secret, builds the unsigned indexes and names the files
+  they list. `sign-index` then signs them with the private key, the `REPO_SIGNING_KEY` secret on the `release`
+  Environment, before `publish` runs. It installs nothing, runs only Node built-ins and `gpg`, and refuses a file name
+  that is not a plain package name. The Environment accepts only `v*` tags, a repository ruleset limits creating,
+  updating and deleting those tags to the admin role (`.github/rulesets/release-tags.json`, checked by the release
+  preflight), and the job makes the same on-`master` check as `publish` before reading the key. `publish` attaches the signed bundle as
   `throng-repo-index-<version>.tar.gz` when it creates the release, because a published release is immutable. Once the
   release is out, `deploy-repositories` deploys the site. A full release updates both channels, and a prerelease updates
   only `prerelease`.

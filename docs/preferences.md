@@ -13,6 +13,18 @@ Click the **cog** in the title bar and choose **Settings**, **Key Bindings** or 
 are tabs of one window that floats above throng and minimises with it; it stays on top but **does not
 block the app**, so you can keep working while you edit a theme and watch each change land.
 
+**Under native Wayland** (Linux, throng running through the Wayland backend rather than XWayland, which is the
+default), Preferences opens as a **panel inside the main window** instead. Electron 45.5.0 never sends
+`xdg_toplevel.set_parent` on Wayland, whether through `parent`, `modal` or `setParentWindow`, so no compositor can
+keep a separate window above throng. The panel floats over the window's content and blocks nothing; drag it by its
+title bar anywhere inside the window (it cannot leave it, and remembers where you left it for the run); **Esc** or its
+**X** closes it, its **(?)** opens this section of the guide, and **F1** does what it does in the separate window: it
+opens the section of the row that is focused or under the pointer, or else the top of the open tab's guide page. Everything it shows and does is the
+same, and the program dialog opened from inside throng appears as a modal over it. **About throng** opens in the same
+way, as a modal in the main window. Windows, macOS, X11 and XWayland keep the separate windows. Sub-workspace windows
+have no Preferences: a request made from one opens the main window's. `THRONG_FORCE_INWINDOW_PREFS=1` takes the
+in-window path on any platform; the test harness uses it.
+
 - **The visual editors apply each change at once**, with no Save button and no restart. Toggles and
   dropdowns apply at once; a typed value applies when you press **Enter** or leave the box.
 - **Settings**, **Key Bindings** and **Themes** each have typeahead search. Every word you type must
@@ -396,6 +408,91 @@ links, and the Help window's external links and **Open in browser**. The prompt 
 **Open** and **Cancel**; **Cancel** has the focus, and **Esc** or closing the prompt cancels too. Its **Change in
 Preferences** button opens Preferences with this setting unfolded and in view, so you can turn the prompt off. Off, a link opens as soon as you follow
 it. A file you open from a link is not an external link and never asks.
+
+### Ask before opening a file in the OS
+
+**Cog › Settings › Confirmations**
+
+`confirmations.openFileInOs`
+
+Ask before throng hands a file it cannot open to the OS. Open in OS Default Program never asks.
+
+**Default:** on · **Values:** on · off
+
+It covers a double-click or **Enter** in the File Explorer, Quick Open, a file dropped on a panel and a followed
+link to a file. The prompt names the file and offers **Open in the OS** and **Cancel**; **Cancel**, **Esc** or closing it hands
+nothing over. Its **Change in Preferences** button opens Preferences with this setting in view. Off, throng hands the
+file over as soon as you ask, provided **Open unsupported files in the OS** is on. The setting changes nothing
+about a followed link to a program: throng reveals that in the file manager and tells you it did not run it,
+whatever this says.
+
+### Ask before a multi-line paste
+
+**Cog › Settings › Confirmations**
+
+`confirmations.multiLinePaste`
+
+Ask before pasting text with a line break into a terminal that has not turned on bracketed paste.
+
+**Default:** on · **Values:** on · off
+
+The prompt shows the text, or its first lines and the line count when it is long, with **Paste**, **Cancel** (focused)
+and **Change in Preferences**. A paste with no line break goes straight through. Off, throng sends a multi-line
+paste without asking. The setting never turns bracketed paste off: a shell that asked for it always gets the
+paste as one bracketed block.
+
+## External programs
+
+throng starts a few programs besides itself: the shells in your terminals, and small system tools for tasks such as
+listing fonts or revealing a file. The [user guide](https://throng-ide.com/guide/preferences/#choose-the-programs-throng-starts) names each one.
+
+### External programs
+
+**Cog › Settings › External programs**
+
+`externalPrograms.paths`
+
+Absolute path of each program throng starts. You confirm them; throng never changes them.
+
+**Default:** none, until you confirm the list · **Values:** one absolute path per program, or empty (cleared); a denial is recorded beside the path, which it keeps
+
+In Preferences, **External programs** is one entry that opens the programs dialog. It has no per-program controls
+inline.
+
+throng runs each program from the path shown there and from nowhere else: never by bare name, and never one found in
+the folder throng was started from or in a project folder. The dialog opens at start until you confirm it, and again
+after an upgrade that adds a program. It opens "Thank you for choosing throng!" and lists each program in a group
+(Terminals, Version control, Files and folders, Fonts, System), in up to three columns that stack as the window
+narrows. Each entry shows the path throng found, or none, and one sentence beginning "Without it, " that says what
+stops working. It carries a mark taken from the theme: a green tick when its path names a program, an orange
+triangle when nothing was found, the path names nothing or none is set, and a red stop circle when you denied it.
+
+Each entry's actions are icon buttons whose popovers name them: **Browse**, **Clear**, **Restore the detected path**
+(unavailable when nothing was detected) and **Deny** or **Allow**. Denying keeps the stored path and withdraws only
+permission to start the program; allowing it uses that same path again. **Confirm** stores every entry as the dialog
+shows it. **I'll do this later**, or **Esc**, closes the dialog and stores nothing; a click outside does nothing.
+Until you confirm, throng starts no program, each feature that needs one reports that it is not set, and the dialog
+returns at every start. **F1**, or the key bound to `help.open`, opens [the guide's section on the
+dialog](https://throng-ide.com/guide/preferences/#confirm-the-programs-at-first-start) and leaves it open.
+
+A later start lists only a program that has no value yet, or one that was empty only because nothing was found; it
+never lists, detects or changes a program you confirmed, cleared or denied.
+
+A path left empty turns off the feature that needs the program. A denied program turns off the same features, and
+throng never detects, lists or starts it. Where a feature is off because a program is not set, missing or denied, a
+card in the style of the app's other inline notices explains it, with a cog button that opens the dialog and a
+dismiss button. A dismissed card stays hidden until the next start or until that program's value changes. A path
+that no longer names a program raises one notice naming the program and what will not work, with a button that shows
+the dialog; throng starts nothing in its place. A denied program raises no notice.
+
+The entry has no button of its own. Its standard **Reset** sets the dialog to show at the next start: it clears the
+record that the dialog was seen, which is kept outside `settings.json`, so the next start lists every program with its
+stored value, confirmed, cleared and denied ones included, and detects none of them again. Its **Revert** puts that
+flag back to what it was when Preferences opened. Each is enabled only when it would change something, and neither
+changes a stored path or a denial. Confirming records the dialog as seen.
+
+A machine set up in advance skips the dialog: a `settings.json` that already holds a value for every program counts
+as confirmed.
 
 ## Tabs
 
@@ -1288,6 +1385,18 @@ Keep the first column in view however far you scroll across.
 
 Keep the first column beside the row numbers however far the table is scrolled across, set apart by a line. Each CSV Preview Editor can switch it on or off for itself from the **Lock first column** toggle on its status bar, or its **Lock First Column** menu item; a panel that has not follows this setting.
 
+##### CSV: Remember the last view
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.csv.rememberView`
+
+Open new CSV previews at the zoom and view you last set in one.
+
+**Default:** on · **Values:** on · off
+
+The last zoom, **Wrap**, **Lock first row** and **Lock first column** you chose in any CSV Preview Editor are kept for your account, outside `settings.json`, and the next CSV preview that opens starts there. A preview that is already open keeps its own view. Off, nothing is kept and new previews open at the shipped view.
+
 #### Spreadsheet
 
 A read-only preview of a workbook (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`, `.fods` and `.numbers`),
@@ -1428,6 +1537,18 @@ Hatch the transparent parts of images, so their edges show against the backgroun
 
 Draw diagonal hatching behind an image's transparent parts, in the theme's Picture Transparency Marker. Off, the canvas shows through plainly.
 
+##### Image: Remember the last view
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.image.rememberView`
+
+Open new image previews at the zoom and view you last set in one.
+
+**Default:** on · **Values:** on · off
+
+The last zoom you chose in any Image preview (Fit or a scale) is kept for your account, outside `settings.json`, and the next Image preview that opens starts there. A picture shown inside another preview, such as a Markdown preview, is not affected. Off, nothing is kept and new previews open at 100%, or Fit where the picture is larger than the panel.
+
 #### SVG
 
 An SVG is drawn as a picture, never as part of throng's own page: an SVG file can carry scripts and
@@ -1496,6 +1617,18 @@ Hatch the transparent parts of SVGs, so their edges show against the background.
 
 Draw diagonal hatching behind an SVG's transparent parts, in the theme's Picture Transparency Marker. Off, the canvas shows through plainly.
 
+##### SVG: Remember the last view
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.svg.rememberView`
+
+Open new SVG previews at the zoom and view you last set in one.
+
+**Default:** on · **Values:** on · off
+
+The last zoom you chose in any SVG preview (Fit or a scale) is kept for your account, outside `settings.json`, and the next SVG preview that opens starts there. A drawing shown inside another preview, such as a Markdown preview, is not affected. Off, nothing is kept and new previews open at 100%, or Fit where the drawing is larger than the panel.
+
 #### PDF
 
 A PDF shows its pages one after another, at 100%, or fitted to the panel's width when a page is wider; throng draws pages as they come into
@@ -1554,6 +1687,18 @@ PDFs larger than this are not read; the preview says how large the file is inste
 **Default:** 100 MB (104,857,600 bytes) · **Values:** 5 – 250 MB, step 5 MB; 1,024 – 2,147,483,648 bytes in the box
 
 A file larger than this is not read: the preview names its size and this limit instead. Raise it and press **Refresh** to show the file.
+
+##### PDF: Remember the last view
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.pdf.rememberView`
+
+Open new PDF previews at the zoom and view you last set in one.
+
+**Default:** on · **Values:** on · off
+
+The last zoom and page layout you chose in any PDF preview (Fit or a zoom, and Single Page, Two Pages or Side by Side) are kept for your account, outside `settings.json`, and the next PDF preview that opens starts there. A PDF preview that is already open keeps its own view, and a change in one never moves another. Off, nothing is kept and new PDF previews open at 100%, or Fit where the page is wider than the panel; the kept view waits for when you turn it back on.
 
 #### HTML
 
@@ -1616,6 +1761,18 @@ HTML files larger than this are not read; the preview says how large the file is
 **Default:** 10 MB (10,485,760 bytes) · **Values:** 5 – 250 MB, step 5 MB; 1,024 – 2,147,483,648 bytes in the box
 
 A file larger than this is not read: the preview names its size and this limit instead. Raise it and press **Refresh** to show the file. A preview beside its editor applies the same limit to the unsaved text.
+
+##### HTML: Remember the last view
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.html.rememberView`
+
+Open new HTML previews at the zoom and view you last set in one.
+
+**Default:** on · **Values:** on · off
+
+The last zoom you chose in any HTML preview is kept for your account, outside `settings.json`, and the next HTML preview that opens starts there. A preview that is already open keeps its own zoom. Off, nothing is kept and new previews open at the default size.
 
 ##### HTML: Safe preview sources
 
@@ -2829,8 +2986,9 @@ Confirmations (none, one or two) before the Resource Monitor force-ends a proces
 
 `terminals.commandRecipes` (how a flavour receives a startup command, keyed by flavour id) takes effect
 from a hand-edited `settings.json` but has no control in the Settings editor. `settings.json` also carries
-bookkeeping throng writes for itself, a `version` marker and the last folder chosen for a new project,
-which is not a preference.
+bookkeeping throng writes for itself, a `version` marker, the last folder chosen for a new project and
+`externalPrograms.autoEmpty` (the programs confirmed empty because nothing was found, which throng looks for
+again at start-up), which are not preferences.
 
 ## Themes and icon sets
 

@@ -131,7 +131,7 @@ launches.
 | `THRONG_MEASURE_ASSERT_P95_MS` | Fails the measurement when the 95th-percentile typing echo is slower than this many milliseconds. `pipeline.yml`'s macOS typing-latency job sets `100`; the figures print either way. | unset |
 | `THRONG_TEST_EXEC_PATH` | macOS: the path throng treats as its own when checking whether macOS moved it to a temporary read-only copy. The macOS package check sets a translocated path to prove throng then starts nothing; the refusal is logged instead of shown. | unset |
 | `THRONG_E2E_STEP_MS` | Pauses between the steps of a spec that opts in, so a run can be watched. | `0` |
-| `THRONG_E2E_LINK_PROMPT` | `off` skips the prompt before an external link opens (080 FR-063), whatever [Ask before opening external links](preferences.md#ask-before-opening-external-links) says; the E2E harness sets it for every app unless a spec asks for the prompt, so the link specs can count their opens. | unset |
+| `THRONG_E2E_LINK_PROMPT` | `off` skips the prompts before a link or file leaves throng: the external-link prompt (080 FR-063), whatever [Ask before opening external links](preferences.md#ask-before-opening-external-links) says, the Open in the OS prompt ([Ask before opening a file in the OS](preferences.md#ask-before-opening-a-file-in-the-os)) and the prompt for a location on another machine. It never skips the external-programs dialog, which has no bypass: a test gets past it by seeding settings. The E2E harness sets it for every app unless a spec asks for the prompts, so the link specs can count their opens. | unset |
 | `THRONG_E2E_CLIPBOARD` | `memory` gives each app an in-memory clipboard; the harness sets it, and it also marks a run as a test run. See [global OS resources](../.claude/skills/throng-testing/references/global-os-resources.md). | unset |
 | `THRONG_E2E_ATTENTION_OS` | `record` swaps the operating system notification and taskbar badge for recorders that append each effective call to a JSON-lines log, which Playwright cannot otherwise observe. Without it a test run uses no-ops, so no real notification is raised. | unset |
 | `THRONG_E2E_ATTENTION_OS_LOG` | Where the recorders write; read only when `THRONG_E2E_ATTENTION_OS` is `record`. | `attention-os.jsonl` in the app's user data folder |
@@ -167,6 +167,7 @@ the `throng-release` skill's [publishing reference](../.claude/skills/throng-rel
 | `THRONG_ARTIFACT_DIR` | Where the built artifacts are. | `dist/installer` |
 | `THRONG_ALREADY_PUBLISHED` | `1` when a release for this version already exists. | unset |
 | `THRONG_RELEASE_TAG` | The tag the artifacts are matched against. | `GITHUB_REF_NAME`, then `v<version>` |
+| `THRONG_RUNTIME_VERSION` | The Node.js version the pipeline resolved for the run (the newest patch of the bundled line). `npm run stage:runtime` refuses to bundle any other, and on CI refuses to run without it. | unset locally, which skips the check |
 | `GITHUB_REF_NAME` / `GITHUB_SHA` | Fallbacks for the release tag and the commit the release notes name. | set by GitHub Actions |
 
 `scripts/verify-installer.mjs` also sets `THRONG_PIPE_NAME` for the app it probes, and `pipeline.yml`

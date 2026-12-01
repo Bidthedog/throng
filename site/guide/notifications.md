@@ -1,0 +1,32 @@
+---
+title: Notifications
+order: 7
+---
+
+# Notifications
+
+When something happens that you would want to know about, throng shows a notice. It appears as a toast in
+the corner of the window, and it waits in the Notifications panel until you dismiss it. How each kind of
+notice is announced is under [Notifications](../../docs/preferences.md#notifications) in Settings.
+
+## Read and act on notifications
+
+**The toasts in the corner of the window**
+
+A toast appears in the corner when something happens, and a click on it takes you to the panel it is about.
+
+1. Read the toast. It leaves after a few seconds, unless the pointer or focus is on it.
+2. Click it to go to its panel.
+3. Press **Ctrl+Shift+Alt+V** to move focus to the newest notice from the keyboard.
+
+## Keep, order and clear the Notifications panel
+
+**The Notifications panel at the bottom of the right pane**
+
+The Notifications panel keeps the notices you have not dismissed, across restarts, so you can catch up on what happened while you were away.
+
+1. Open the **Notifications** panel. Each notice names its project, tab and panel.
+2. Click **Copy** on one to copy its text.
+3. Dismiss them one by one, or click **Dismiss all**.
+
+![The Notifications panel under the File Explorer](images/notifications/keep-order-and-clear-the-notifications-panel.png)
