@@ -96,6 +96,11 @@ node scripts/release-preflight.mjs   # exit 0, or a line for each thing to fix
     `repos/{owner}/{repo}/environments/release` with no reviewers and `custom_branch_policies: true`,
     then `POST` `v*` (type `tag`) to its `deployment-branch-policies`. A guard refusing that is a
     [stop](#when-to-stop). Never approve a waiting deployment.
+  - `[ruleset]` means the repository has no tag rule limiting who can create, update or delete a `v*` tag
+    (082 FR-071, FR-072). Apply it yourself, the same way: `POST` `.github/rulesets/release-tags.json` to
+    `repos/{owner}/{repo}/rulesets` (`gh api --input`), or `PUT` it to `rulesets/<id>` when a ruleset of that
+    name exists with drifted content. It adds no reviewer and no human act. A guard refusing that is a
+    [stop](#when-to-stop). Run the preflight again.
 - The tree must be clean. Uncommitted work belongs to the user — never stash or discard it to make a
   release tidy; stop and report it.
 - `master` must be the release base and must be up to date with `origin/master`.
@@ -327,7 +332,7 @@ already become slow. Do it on the release branch, alongside the docs audit, **be
 
 ```sh
 npm run build                                                   # release-notes.mjs imports @throng/core
-node scripts/release-notes.mjs render --version <version> --guide-links  # exit 0, and READ what it prints; exit 5 names an Added/Changed entry with no guide link (080 FR-019): link it to its guide task
+node scripts/release-notes.mjs render --version <version> --runtime "$(node -p process.versions.node)" --guide-links  # exit 0, and READ what it prints; exit 5 names an Added/Changed entry with no guide link (080 FR-019): link it to its guide task
 npx vitest run --project contract product-version
 npx vitest run --project unit release-notes-cli
 npm run lint
@@ -446,10 +451,12 @@ cancels the run.
 6. **Render the release body** `render-body` [all of the above, `!cancelled()`] — runs the gate
    (any refusal fails it), writes `unproven` steps to the job summary, and uploads `release-body`
    (`release-body-preview.md` + `verification-gaps.json`).
-7. **Sign the repository indexes** `sign-index` [on-master, pipeline] — the first job that can read the
-   signing key. Refuses a tag not on `master`, then
-   builds, signs and uploads the `repo-index-bundle` run artifact. No approval.
-8. **Publish** [on-master, pipeline, sign-index] — the same on-`master` check, then ~3 min to
+6a. **Build the repository indexes** `index-build` [on-master, pipeline] — holds no secret. Builds the unsigned
+   indexes, validates the `.deb` and `.rpm` names and hands them on as job outputs.
+7. **Sign the repository indexes** `sign-index` [on-master, pipeline, index-build] — the first job that can read the
+   signing key. Refuses a tag not on `master`, re-checks the names, then signs and uploads the `repo-index-bundle`
+   run artifact. It installs nothing and runs only Node built-ins and `gpg` (082 FR-073). No approval.
+8. **Publish** [on-master, pipeline, index-build, sign-index] — the same on-`master` check, then ~3 min to
    compute the checksums, compose the body and create the release with the signed
    `throng-repo-index-<version>.tar.gz` attached. It has to go in at creation: the repository has immutable releases
    on, so nothing can be added afterwards (#571, which is why v1.0.0-alpha13 never reached the repositories).

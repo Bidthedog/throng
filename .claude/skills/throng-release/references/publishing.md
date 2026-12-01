@@ -85,7 +85,7 @@ When all five hold, publication:
 | Artifact verification (clean machine) | **CI** — one fresh `windows-2022` runner per combination (matrix), then the coexistence job. Runs locally too, with the caveats in [verification.md](verification.md#running-it-on-a-developer-machine). Never install on the workstation by hand. |
 | Render the release body | CI, the `render-body` job, after every verdict exists; uploaded with `verification-gaps.json`. It runs the gate and fails on any refusal, before anything is signed. |
 | Publish the GitHub Release | **CI only**, a `v*` tag on `master`, unattended. |
-| Sign the repository indexes | **CI only**, `sign-index`, on the same condition. The only job that can read `REPO_SIGNING_KEY`. |
+| Sign the repository indexes | **CI only**, `sign-index`, on the same condition, after `index-build` (no secret) has built the indexes. The only job that can read `REPO_SIGNING_KEY`, and it installs nothing. |
 | Update the package repositories | **CI only**, `deploy-repositories`, after the release is out. It uses no key, and dispatches `pages.yml` on `master`. |
 
 ## One thing only a real release can prove

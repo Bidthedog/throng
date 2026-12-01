@@ -137,9 +137,13 @@ each was learned from a failure that looked like a broken package and was not:
 
 - Its launcher unpacks to a directory it **deletes when it exits**, so the harness copies the tree
   before stopping the launcher and probes the copy.
-- It copies only once the tree has **settled**. `throng.exe` appears early and the remaining ~135 MB
-  lands behind it, so copying on first sight takes a torn read — which starts, attaches a debugger,
-  and then hangs forever waiting for a file that was never copied.
+- It copies only once the launcher has **started the app**, and then once the tree has **settled**.
+  `throng.exe` appears early and the remaining ~135 MB lands behind it, so copying on first sight
+  takes a torn read. A settled listing alone is not enough: the launcher writes each file with its
+  archived timestamp, so the listing can hold still for two seconds mid-file. Run 46766858184 copied
+  a tree without `resources/runtime/node.exe` that way, and the probe exited 1 with no window.
+  `portable.nsi` runs `throng.exe` only after the whole tree is in place, so the harness waits for a
+  `throng.exe` carrying the unpack profile in its command line.
 - It passes **no** `PORTABLE_EXECUTABLE_*` variables. Supplying them — which looks obviously correct,
   since the launcher sets them — makes the app exit 1 the instant Playwright attaches. The archive
   is the same binary driven the same way without them, and passes.
