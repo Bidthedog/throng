@@ -1,4 +1,5 @@
 import type { ThrongDatabase } from '../database.js';
+import { addColumnsFor } from '../schema-guard.js';
 
 /**
  * Migration v3: add a per-owner `position` to `projects` so the user can reorder
@@ -8,7 +9,10 @@ import type { ThrongDatabase } from '../database.js';
 export const MIGRATION_V3_VERSION = 3;
 
 export function applyMigrationV3(db: ThrongDatabase): void {
-  db.exec(`ALTER TABLE projects ADD COLUMN position INTEGER NOT NULL DEFAULT 0;`);
+  // Replaying this step on a store that already holds the column neither errors nor rewrites the order the user set (082 FR-034).
+  const present = db.prepare('PRAGMA table_info(projects)').all().some((r) => (r as { name: string }).name === 'position');
+  if (present) return;
+  addColumnsFor(db, 'projects', ['position']);
   db.exec(`
     UPDATE projects SET position = (
       SELECT COUNT(*) FROM projects p2

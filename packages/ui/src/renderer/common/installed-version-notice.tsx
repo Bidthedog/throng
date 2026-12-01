@@ -6,7 +6,9 @@
  * says the user must be told, and a timer could take it before they look. Its Restart is on the notice because it resolves the condition.
  */
 import { useEffect, type ReactElement } from 'react';
-import { installedVersionNoticeText } from '@throng/core';
+import { hostTraits, installedVersionNoticeText } from '@throng/core';
+import { programDisabledReason } from '../external-programs/program-notice.js';
+import { ProgramReason } from '../external-programs/use-program-availability.js';
 import { IconButton } from './icon-button.js';
 import { useNotify } from './notification.js';
 
@@ -19,13 +21,14 @@ export function InstalledVersionNotice(): null {
   useEffect(() => {
     const instance = window.throng?.instance;
     if (!instance?.onInstalledVersion) return undefined;
-    const off = instance.onInstalledVersion((payload) => {
+    const raise = (payload: Parameters<Parameters<typeof instance.onInstalledVersion>[0]>[0], reason: string | null): void => {
       const restart: ReactElement = (
         <IconButton
           token="retry"
           className="notice__control"
           testId="installed-version-restart"
-          title="Restart throng"
+          title={reason ?? 'Restart throng'}
+          disabled={reason !== null}
           onClick={() => instance.restartInstalled()}
         />
       );
@@ -35,11 +38,22 @@ export function InstalledVersionNotice(): null {
         message: installedVersionNoticeText(payload),
         // The card's own control, beside Copy and Dismiss (constitution, toast controls).
         controls: restart,
+        // 082 FR-014b1: a restart that cannot start says why, with the way to the setting.
+        ...(reason !== null ? { body: <ProgramReason reason={reason} programId="osascript" testId="installed-version-program-reason" inline /> } : {}),
         testId: TEST_ID,
         instanceKey: payload.installedVersion,
         display: ALWAYS_SHOWN,
         sticky: true,
       });
+    };
+    const off = instance.onInstalledVersion((payload) => {
+      // Linux restarts through `sh`: without a confirmed one the button is disabled (082 FR-014b1).
+      const programs = window.throng?.externalPrograms;
+      if (hostTraits().os !== 'linux' || !programs) return raise(payload, null);
+      void programs.state().then(
+        (state) => raise(payload, programDisabledReason(state.unavailable, 'sh')),
+        () => raise(payload, null),
+      );
     });
     instance.installedVersionReady();
     return off;

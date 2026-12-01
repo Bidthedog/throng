@@ -9,8 +9,9 @@ import {
   type Holder,
   type IDirectoryLock,
   type IElevationState,
-  type IExecutableExtensions,
+  type IExecutableProbe,
   type IFileListCodec,
+  type IHostLocality,
   type IFileManagerRegistration,
   type IFileAttributes,
   type IOsPropertiesDialog,
@@ -26,7 +27,12 @@ import {
   type IProcessMetrics,
   type IPtyHost,
   type IRefusedUriSchemes,
+  NO_PROGRAMS,
+  type IEndpointSecurity,
+  type IExternalProgramResolver,
   type IShellDetection,
+  type ProgramDetection,
+  type IProtectionCopy,
   type ITrashRestore,
   type IUserDirectories,
   type IVolumeRoots,
@@ -34,16 +40,19 @@ import {
 import {
   MACOS_SHELL_SEARCH_DIRS,
   NoDeElevatedLauncher as PosixNoDeElevatedLauncher,
+  NodeProtectionCopy,
+  PosixEndpointSecurity,
   NodeUserContext,
   PosixDirectoryLock,
   PosixElevation,
+  NodeExecutableProbe,
+  NodeHostLocality,
   PosixPathForms,
   PosixShellDetection,
   posixLookupHolder,
 } from '@throng/platform-node';
 import {
   MacosCommandLineInstall,
-  MacosExecutableExtensions,
   MacosFileAccessInfo,
   MacosFileAttributes,
   MacosFileListCodec,
@@ -57,9 +66,13 @@ import {
   MacosProcessIdentity,
   MacosProcessMetrics,
   MacosPtyHost,
+  MacosProgramDetection,
+  createRunTool,
+  readMountTable,
   MacosRefusedUriSchemes,
   MacosTrash,
   MacosUserDirectories,
+  MacosHostLocality,
   MacosVolumeRoots,
   macosTraitsForThisProcess,
   startupRefusal as macosStartupRefusal,
@@ -67,7 +80,6 @@ import {
 import {
   LinuxDirectoryLock,
   LinuxElevation,
-  LinuxExecutableExtensions,
   LinuxFileListCodec,
   LinuxFileManagerRegistration,
   LinuxFileAttributes,
@@ -85,6 +97,7 @@ import {
   LinuxPtyHost,
   LinuxRefusedUriSchemes,
   LinuxShellDetection,
+  LinuxProgramDetection,
   LinuxTrash,
   LinuxUserDirectories,
   LinuxVolumeRoots,
@@ -98,24 +111,29 @@ import {
   WindowsDeElevatedLauncher,
   WindowsDirectoryLock,
   WindowsElevation,
-  WindowsExecutableExtensions,
   WindowsFileListCodec,
   WindowsFileManagerRegistration,
   WindowsFileAttributes,
   WindowsOsPropertiesDialog,
   WindowsFileAccessInfo,
-  REG_EXE,
+  createRegExe,
   WindowsFontEnumeration,
   WindowsForegroundHandoff,
   WindowsGpuCounters,
   WindowsNetworkTrace,
   WindowsOrphanProcesses,
+  WindowsHostLocality,
   WindowsPathForms,
   WindowsPlatformInfo,
   WindowsProcessCwd,
   WindowsProcessMetrics,
   WindowsRefusedUriSchemes,
   WindowsShellDetection,
+  WindowsProgramDetection,
+  WindowsEndpointSecurity,
+  windowsAccountSid,
+  WindowsProtectionCopy,
+  openPowerShellRecycleBin,
   WindowsTrashRestore,
   WindowsUserDirectories,
   WindowsVolumeRoots,
@@ -139,6 +157,12 @@ export interface PlatformServices {
   readonly platformInfo: () => IPlatformInfo;
   readonly userDirectories: () => IUserDirectories;
   readonly shellDetection: () => IShellDetection;
+  /** Finds a program by looking at files, never running one (082 FR-014a). */
+  readonly programDetection: () => ProgramDetection;
+  /** Owner-only endpoints and the check of who serves one (082 FR-026). */
+  readonly endpointSecurity: () => IEndpointSecurity;
+  /** Keeps a file's permissions and access list across a save (082 FR-090). */
+  readonly protectionCopy: () => IProtectionCopy;
   readonly ptyHost: () => PlatformPtyHost;
   readonly directoryLock: () => IDirectoryLock;
   readonly elevation: () => IElevationState;
@@ -150,10 +174,12 @@ export interface PlatformServices {
   readonly foregroundHandoff: () => IForegroundHandoff;
   readonly fontEnumeration: () => IFontEnumeration;
   readonly pathForms: () => IPathForms;
-  readonly executableExtensions: () => IExecutableExtensions;
+  /** 082 FR-003: the stat and four-byte read the executable classification needs. */
+  readonly executableProbe: () => IExecutableProbe;
+  /** 082 FR-005a: this computer's names and the network drives and mounts. */
+  readonly hostLocality: () => IHostLocality;
   readonly refusedUriSchemes: () => IRefusedUriSchemes;
-  /** `restoreFromRecycleBin` is the caller's on Windows (UI main owns that script); ignored elsewhere. */
-  readonly trashRestore: (windowsRestore?: (originalPath: string, deletedAt: number) => Promise<void>) => ITrashRestore;
+  readonly trashRestore: () => ITrashRestore;
   /** Whether a window can carry a taskbar overlay. Electron documents `setOverlayIcon` for Windows only (062 FR-008). */
   readonly hasTaskbarOverlay: boolean;
   readonly volumeRoots: () => IVolumeRoots;
@@ -210,35 +236,36 @@ const MACOS_CHROME: BrowserWindowChromeOptions = { titleBarStyle: 'hidden', traf
 const INSTALLER_OWNS_COMMAND = 'The installer already puts the throng command on your PATH.';
 
 
-const WINDOWS: PlatformServices = {
+const windowsServices = (programs: IExternalProgramResolver): PlatformServices => ({
   traits: () => WINDOWS_HOST_TRAITS,
   platformInfo: () => new WindowsPlatformInfo(),
   userDirectories: () => new WindowsUserDirectories(),
-  shellDetection: () => new WindowsShellDetection(),
-  ptyHost: () => new NodePtyHost(),
+  shellDetection: () => new WindowsShellDetection(programs),
+  programDetection: () => new WindowsProgramDetection(),
+  endpointSecurity: () => new WindowsEndpointSecurity(),
+  protectionCopy: () => new WindowsProtectionCopy(),
+  ptyHost: () => new NodePtyHost(undefined, undefined, { programs }),
   directoryLock: () => new WindowsDirectoryLock(),
   elevation: () => new WindowsElevation(),
-  deElevatedLauncher: () => new WindowsDeElevatedLauncher(),
+  deElevatedLauncher: () => new WindowsDeElevatedLauncher(programs),
   processCwd: () => new WindowsProcessCwd(),
   // Windows reports no argv or start marker beyond the process table's; the resolver splits the command line (068 FR-043).
   processIdentity: () => ({ argv: async () => undefined, startMarker: async () => undefined }),
   processMetrics: () =>
     new WindowsProcessMetrics(new WindowsGpuCounters(), undefined, WindowsNetworkTrace.lazyReader()),
-  orphanProcesses: () => new WindowsOrphanProcesses(),
+  orphanProcesses: () => new WindowsOrphanProcesses(programs),
   foregroundHandoff: () => new WindowsForegroundHandoff(),
-  fontEnumeration: () => new WindowsFontEnumeration(),
+  fontEnumeration: () => new WindowsFontEnumeration(programs),
   // FR-151: Git Bash's mount table needs Git's install root, which the shell detection already finds (005 FR-024).
   // A function, so that probe (a registry query at worst) runs on the first rooted path a link asks about.
+  executableProbe: () => new NodeExecutableProbe(),
+  hostLocality: () => new WindowsHostLocality(),
   pathForms: () => {
-    const git = new WindowsShellDetection();
+    const git = new WindowsShellDetection(programs);
     return new WindowsPathForms({ gitRoot: () => git.gitInstallRoot() });
   },
-  executableExtensions: () => new WindowsExecutableExtensions(),
   refusedUriSchemes: () => new WindowsRefusedUriSchemes(),
-  trashRestore: (windowsRestore) =>
-    new WindowsTrashRestore(
-      windowsRestore ?? (() => Promise.reject(new Error('restore-from-trash is not supported here'))),
-    ),
+  trashRestore: () => new WindowsTrashRestore(openPowerShellRecycleBin(programs)),
   hasTaskbarOverlay: true,
   volumeRoots: () => new WindowsVolumeRoots(),
   displaySwitches: () => [],
@@ -250,17 +277,20 @@ const WINDOWS: PlatformServices = {
   fileAttributes: () => new WindowsFileAttributes(),
   osPropertiesDialog: () => new WindowsOsPropertiesDialog(),
   fileAccessInfo: () => new WindowsFileAccessInfo(),
-  fileManagerRegistration: ({ execPath, installed }) => new WindowsFileManagerRegistration(REG_EXE, execPath, installed),
+  fileManagerRegistration: ({ execPath, installed }) => new WindowsFileManagerRegistration(createRegExe(programs), execPath, installed),
   windowChrome: () => FRAMELESS,
   privacyProtectedRoots: () => [],
   commandLineInstall: () => new NoCommandLineInstall(INSTALLER_OWNS_COMMAND),
-};
+});
 
-const LINUX: PlatformServices = {
+const linuxServices = (programs: IExternalProgramResolver): PlatformServices => ({
   traits: () => linuxTraitsForThisProcess(),
   platformInfo: () => new LinuxPlatformInfo(),
   userDirectories: () => new LinuxUserDirectories(),
-  shellDetection: () => new LinuxShellDetection(),
+  shellDetection: () => new LinuxShellDetection({ skip: () => programs.searchSkips() }),
+  programDetection: () => new LinuxProgramDetection(),
+  endpointSecurity: () => new PosixEndpointSecurity(),
+  protectionCopy: () => new NodeProtectionCopy(programs),
   ptyHost: () => new LinuxPtyHost(),
   directoryLock: () => new LinuxDirectoryLock(),
   elevation: () => new LinuxElevation(),
@@ -270,9 +300,10 @@ const LINUX: PlatformServices = {
   processMetrics: () => new LinuxProcessMetrics(new LinuxGpuUsage()),
   orphanProcesses: () => new LinuxOrphanProcesses(),
   foregroundHandoff: () => new NoForegroundHandoff(),
-  fontEnumeration: () => new LinuxFontEnumeration(),
+  fontEnumeration: () => new LinuxFontEnumeration(programs),
   pathForms: () => new LinuxPathForms(),
-  executableExtensions: () => new LinuxExecutableExtensions(),
+  executableProbe: () => new NodeExecutableProbe(),
+  hostLocality: () => new NodeHostLocality(),
   refusedUriSchemes: () => new LinuxRefusedUriSchemes(),
   trashRestore: () => new LinuxTrash(),
   hasTaskbarOverlay: false,
@@ -291,17 +322,23 @@ const LINUX: PlatformServices = {
   windowChrome: () => FRAMELESS,
   privacyProtectedRoots: () => [],
   commandLineInstall: () => new NoCommandLineInstall(INSTALLER_OWNS_COMMAND),
-};
+});
 
 /**
  * macOS (070 contracts/platform-services-macos.md): its own classes where the OS differs, the shared POSIX ones from
  * `@throng/platform-node` where it does not, and a stated absence where macOS has no such concept (FR-013).
  */
-const MACOS: PlatformServices = {
+const macosServices = (programs: IExternalProgramResolver): PlatformServices => {
+  // One mount table for the volume roots and the host locality (FR-005a): the table is read once, off the loop.
+  const volumeRoots = new MacosVolumeRoots(() => readMountTable(programs));
+  return {
   traits: () => macosTraitsForThisProcess(),
   platformInfo: () => new MacosPlatformInfo(),
   userDirectories: () => new MacosUserDirectories(),
-  shellDetection: () => new PosixShellDetection({ extraSearchDirs: MACOS_SHELL_SEARCH_DIRS }),
+  shellDetection: () => new PosixShellDetection({ extraSearchDirs: MACOS_SHELL_SEARCH_DIRS, skip: () => programs.searchSkips() }),
+  programDetection: () => new MacosProgramDetection(),
+  endpointSecurity: () => new PosixEndpointSecurity(),
+  protectionCopy: () => new NodeProtectionCopy(programs),
   ptyHost: () => new MacosPtyHost(),
   directoryLock: () => new PosixDirectoryLock(),
   elevation: () => new PosixElevation(),
@@ -311,13 +348,14 @@ const MACOS: PlatformServices = {
   processMetrics: () => new MacosProcessMetrics(),
   orphanProcesses: () => new MacosOrphanProcesses(),
   foregroundHandoff: () => new NoForegroundHandoff(),
-  fontEnumeration: () => new MacosFontEnumeration(),
+  fontEnumeration: () => new MacosFontEnumeration(programs),
   pathForms: () => new PosixPathForms(),
-  executableExtensions: () => new MacosExecutableExtensions(),
+  executableProbe: () => new NodeExecutableProbe(),
+  hostLocality: () => new MacosHostLocality(volumeRoots),
   refusedUriSchemes: () => new MacosRefusedUriSchemes(),
   trashRestore: () => new MacosTrash(),
   hasTaskbarOverlay: false,
-  volumeRoots: () => new MacosVolumeRoots(),
+  volumeRoots: () => volumeRoots,
   // Chromium on macOS has one display backend; there is nothing to choose.
   displaySwitches: () => [],
   lookupHolder: posixLookupHolder,
@@ -326,13 +364,14 @@ const MACOS: PlatformServices = {
   // 063 FR-013: a daemon ends once its bundle is gone and nothing needs it.
   exitWhenEntryRemoved: true,
   fileListCodec: () => new MacosFileListCodec(),
-  fileAttributes: () => new MacosFileAttributes(),
+  fileAttributes: () => new MacosFileAttributes(createRunTool(programs)),
   osPropertiesDialog: () => new MacosOsPropertiesDialog(),
-  fileAccessInfo: () => new MacosFileAccessInfo(),
+  fileAccessInfo: () => new MacosFileAccessInfo(createRunTool(programs)),
   fileManagerRegistration: () => new MacosFileManagerRegistration(),
   windowChrome: () => MACOS_CHROME,
   privacyProtectedRoots: (home) => macosPrivacyProtectedRoots(home),
-  commandLineInstall: ({ execPath }) => new MacosCommandLineInstall({ execPath }),
+  commandLineInstall: ({ execPath }) => new MacosCommandLineInstall({ execPath, programs }),
+  };
 };
 
 /**
@@ -358,27 +397,39 @@ export class UnsupportedPlatformError extends Error {
   }
 }
 
-export function selectPlatform(nodePlatform: string): PlatformServices {
+/**
+ * @param programs where each external program is, for the services that start one (082 FR-014). A process that has
+ *   none to give is handed {@link NO_PROGRAMS}, and starts nothing.
+ */
+export function selectPlatform(nodePlatform: string, programs: IExternalProgramResolver = NO_PROGRAMS): PlatformServices {
   switch (nodePlatform) {
     case 'win32':
-      return WINDOWS;
+      return windowsServices(programs);
     case 'linux':
-      return LINUX;
+      return linuxServices(programs);
     case 'darwin':
-      return MACOS;
+      return macosServices(programs);
     default:
       throw new UnsupportedPlatformError(nodePlatform);
   }
 }
 
 /** This process's set, with its host traits configured. The first thing every process entry does. */
-export function startPlatform(nodePlatform: string = process.platform): PlatformServices {
-  const services = selectPlatform(nodePlatform);
+export function startPlatform(
+  nodePlatform: string = process.platform,
+  programs: IExternalProgramResolver = NO_PROGRAMS,
+): PlatformServices {
+  const services = selectPlatform(nodePlatform, programs);
   configureHostTraits(services.traits());
   return services;
 }
 
 export { NodeUserContext };
+
+/** The user context for this platform: on Windows it carries the account SID, which the endpoint names derive from (082 FR-026). */
+export function userContextFor(nodePlatform: string = process.platform): NodeUserContext {
+  return new NodeUserContext(nodePlatform === 'win32' ? windowsAccountSid : undefined);
+}
 export { CRASH_DIR_NAME, clearStaleSocket, createFileLog, writeCrashReport, execFileOffLoop } from '@throng/platform-node';
 export type { DiagnosticLog, FileLogOptions } from '@throng/platform-node';
 // 068 — the anonymised diagnostic log: keyed hash, per-install salt, machine identity.

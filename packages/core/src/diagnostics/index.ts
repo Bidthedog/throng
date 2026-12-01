@@ -20,7 +20,7 @@ export {
   type Anonymiser,
   type AnonymiserOptions,
 } from './anonymise.js';
-export { FATAL_CONSOLE_PREFIX, describeError, logAt, logCaught, logExpected, logFatal } from './caught.js';
+export { EXPECTED_LOG_KEY_CAP, FATAL_CONSOLE_PREFIX, describeError, droppedExpectedCount, logAt, logCaught, logExpected, logFatal, resetExpectedLog } from './caught.js';
 export {
   crashFileName,
   formatCrashReport,

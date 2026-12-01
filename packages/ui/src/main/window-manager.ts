@@ -23,20 +23,33 @@ export interface ManagedWindow {
 export class WindowManager {
   private readonly children = new Map<string, ManagedWindow>();
   private raising = false;
+  /** The main window has closed: a sub-workspace window that appears after that is closed on arrival (082 FR-125). */
+  private mainClosed = false;
   // Child ids most-recently-focused first → the visual top-to-bottom order, used
   // to resolve which overlapping window is under the cursor (drop hit-test).
   private recentFocus: string[] = [];
 
   /** Register the main window: focusing raises only it; closing closes all children. */
   registerMain(win: ManagedWindow): void {
+    // A main window made after the last one closed (macOS activate) is a new application window again.
+    this.mainClosed = false;
     // The main window is independent too — focusing it must not drag the
     // sub-workspace windows forward (issue #138).
     win.on('focus', () => this.raiseOne(win));
-    win.on('closed', () => this.closeChildren());
+    win.on('closed', () => {
+      this.mainClosed = true;
+      this.closeChildren();
+    });
   }
 
   /** Track a detached sub-workspace window keyed by its sub-workspace id. */
   registerChild(id: string, win: ManagedWindow): void {
+    // An open still in flight when the main window closed lands here: nothing is left for it to belong to, and
+    // throng exits once the last window is gone (082 FR-125).
+    if (this.mainClosed) {
+      if (!win.isDestroyed()) win.close();
+      return;
+    }
     this.children.set(id, win);
     this.recentFocus = [id, ...this.recentFocus.filter((x) => x !== id)];
     win.on('focus', () => {

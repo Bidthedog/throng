@@ -22,6 +22,7 @@
  */
 import type { EditorOpenTarget, ResultRow } from '@throng/core';
 import { openFileInTab } from '../editor/editor-open.js';
+import { committedWrite, rebase, rebaseLine, type CommittedEdits } from './find-in-files-store.js';
 import { performOpenIn, readOpenInFacts } from '../editor/open-in-perform.js';
 import { describeOpenInTargets, type OpenInTarget } from '../editor/open-in-targets.js';
 import type { PreviewOpenInFacts } from '../preview/preview-open-in.js';
@@ -67,9 +68,23 @@ export interface ResultOpenRequest {
   previewTarget?: 'lastActive' | 'new';
 }
 
-/** A row as the panel hands it over, with the root it belongs to. */
-export function requestFromRow(row: ResultRow): ResultOpenRequest {
-  return { relPath: row.relPath, from: row.from, to: row.to, text: row.snippet.matched, line: row.line - 1 };
+/**
+ * A row as the panel hands it over, with the root it belongs to.
+ *
+ * 082 FR-144: a row's offsets are the scan's. With the panel's ledger of its own commits, the range is where the text
+ * is NOW: a pending row follows the commits before it, and a committed row selects the whole replacement its commit
+ * wrote (a commit that changed the length leaves the scanned range pointing at other text).
+ */
+export function requestFromRow(row: ResultRow, committed?: CommittedEdits): ResultOpenRequest {
+  const request = { relPath: row.relPath, text: row.snippet.matched, line: row.line - 1 };
+  if (committed === undefined) return { ...request, from: row.from, to: row.to };
+  const now = rebase(committed, row);
+  const write = committedWrite(committed, row);
+  // 082 FR-144: the line follows the lines the panel's own commits added or removed before it, and a committed row is
+  // looked for as WRITTEN (a preview searches its page for this text).
+  const line = request.line + rebaseLine(committed, row);
+  if (write === undefined) return { ...request, line, from: now.from, to: now.to };
+  return { ...request, line, text: write.replacement, from: now.from, to: now.from + write.replacement.length };
 }
 
 /**

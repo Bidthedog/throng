@@ -158,6 +158,29 @@ export function EditorOpenListener(): null {
         void (async () => {
           const { registry: providers, previews: previewSettings } = routeRef.current;
           const opensAsPreview = defaultOpenActionFor(providers, previewSettings, absPath) === 'preview';
+          // 082 FR-001, FR-002: an executable the editor refuses is shown in the file manager and never run, whatever
+          // Open unsupported files in the OS is set to, and before any consent prompt. One notice says so.
+          if (!opensAsPreview) {
+            const refuses = refusedAsBinaryToOs(() => ({
+              enabled: routeRef.current.openUnsupportedInOs,
+              ws,
+              ...(link.originProjectId ? { ownerProjectId: link.originProjectId } : {}),
+            }));
+            if (await refuses({ path: absPath }, { ignoreSetting: true })) {
+              const request = {
+                text: absPath,
+                kind: 'detectedPath' as const,
+                panelId: link.panelId,
+                ...(link.originProjectId ? { originProjectId: link.originProjectId } : {}),
+              };
+              const resolved = await window.throng?.links?.resolve?.(request);
+              if (resolved?.ok === true && resolved.link.executable) {
+                const shown = await osLinkActions().revealInOsExplorer(request);
+                reportOsFailureRef.current(shown.ok ? { ok: false, reason: 'notRun', path: absPath } : shown, link.originProjectId);
+                return;
+              }
+            }
+          }
           if (
             !opensAsPreview &&
             (await refusedAsBinaryToOs(() => ({
@@ -197,7 +220,7 @@ export function EditorOpenListener(): null {
           const opensAsPreview =
             !!detail.projectId && defaultOpenActionFor(providers, previewSettings, absPath) === 'preview';
           if (routeRef.current.openUnsupportedInOs && !opensAsPreview) {
-            const decision = await openDecisionFor(ws, absPath, detail.projectId);
+            const decision = await openDecisionFor(ws, absPath, detail.projectId, { ask: true });
             if (decision?.action === 'refuse' && decision.reason === 'binary') {
               if (gesture !== 'click' && relPath !== undefined) {
                 window.dispatchEvent(

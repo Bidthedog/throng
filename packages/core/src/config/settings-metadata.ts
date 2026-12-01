@@ -48,6 +48,10 @@ export const SETTINGS_INTERNAL_KEYS: readonly string[] = [
   // its scope. Hidden here rather than left undescribed. Marking it internal is what keeps the
   // completeness rule (FR-047) satisfied: an internal leaf neither demands a descriptor nor may carry one.
   'terminals.commandRecipes',
+  // 082 FR-014b2: the ids confirmed empty because nothing was found. Bookkeeping the External programs editor
+  // maintains (a cleared row leaves the list), not a choice of its own.
+  'externalPrograms.autoEmpty',
+  'externalPrograms.denied',
 ];
 
 /**
@@ -414,6 +418,32 @@ export const SETTINGS_METADATA: MetadataRegistry = [
     description: 'Show a link and ask before throng opens it in your browser or another app.',
     group: 'Confirmations',
     control: 'toggle',
+  },
+  {
+    key: 'confirmations.openFileInOs',
+    label: 'Ask before opening a file in the OS',
+    description: 'Ask before throng hands a file it cannot open to the OS. Open in OS Default Program never asks.',
+    group: 'Confirmations',
+    control: 'toggle',
+  },
+  {
+    key: 'confirmations.multiLinePaste',
+    label: 'Ask before a multi-line paste',
+    description: 'Ask before pasting text with a line break into a terminal that has not turned on bracketed paste.',
+    group: 'Confirmations',
+    control: 'toggle',
+  },
+  // 082 FR-014c — the programs throng starts. The Preferences editor lists every catalogue entry for this platform
+  // with Browse and Clear; the descriptor is the one row the completeness gate counts.
+  {
+    key: 'externalPrograms.paths',
+    label: 'External programs',
+    description: 'Absolute path of each program throng starts. You confirm them; throng never changes them.',
+    group: 'External programs',
+    control: 'map',
+    keyLabel: 'Program',
+    keyKind: 'text',
+    columns: [{ label: 'Path', control: 'text' }],
   },
   // 055 FR-063 — the Resource Monitor's own confirmation sits in its group (077 FR-022); its other actions reuse the
   // rows above.

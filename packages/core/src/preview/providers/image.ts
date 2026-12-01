@@ -6,11 +6,13 @@
  * Default OS Program (Q2). Pure data — the drawing is `ui/src/renderer/preview/providers/image/`.
  */
 import type { PreviewProviderDescriptor } from '../provider.js';
-import { maxFileBytesSetting, transparencyHatchSetting } from './media-settings.js';
+import { maxFileBytesSetting, rememberViewSetting, transparencyHatchSetting } from './media-settings.js';
 
 export const imageProvider: PreviewProviderDescriptor = {
   id: 'image',
   displayName: 'Image',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'images-pdfs-svg-html' },
   // `.jfif`, `.pjpeg`, `.pjp` are JPEG; `.dib` is a BMP; `.cur` is a cursor in the ICO container (2026-11-19).
   extensions: ['.png', '.apng', '.jpg', '.jpeg', '.jfif', '.pjpeg', '.pjp', '.gif', '.webp', '.avif', '.bmp', '.dib', '.ico', '.cur'],
   kind: 'binary',
@@ -27,5 +29,6 @@ export const imageProvider: PreviewProviderDescriptor = {
     // No Default fit (2026-11-19, FR-020a supersedes FR-020's setting): every preview opens at 100%, or Fit when the
     // picture is larger than the panel.
     transparencyHatchSetting('images'),
+    rememberViewSetting('image'),
   ],
 };

@@ -13,6 +13,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import { Modal } from '../common/modal.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import { StandaloneEditor } from '../editor/standalone-editor.js';
 import './cell-dialog.css';
 
@@ -65,6 +66,7 @@ export function CellDialog({ panelId, cellLabel, initial, json, onSave, onCancel
       onDismiss={onCancel}
       {...(returnFocus ? { returnFocus } : {})}
       testId="cell-dialog"
+      help={helpFor('cellDialog', 'Edit cell')}
       overlayTestId="cell-dialog-overlay"
       className="modal cell-dialog"
       onKeyDownCapture={onKeyDownCapture}

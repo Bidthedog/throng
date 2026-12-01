@@ -1,7 +1,7 @@
 import { logCaught, resolveIpcAddress, sensitive } from '@throng/core';
 import 'reflect-metadata';
 import { connect, type Socket } from 'node:net';
-import { injectable, inject } from 'inversify';
+import { injectable, inject, optional } from 'inversify';
 import {
   HEALTH_PING_METHOD,
   type DaemonStatus,
@@ -9,6 +9,7 @@ import {
   type JsonRpcResponse,
 } from '@throng/ipc-contract';
 import type { IUiSettings } from '@throng/core';
+import { PeerNotConfirmedError, type DaemonPeerGate } from './daemon-peer-gate.js';
 import { UI_TYPES } from './tokens.js';
 
 /**
@@ -47,7 +48,11 @@ export class RpcTimeoutError extends Error {
 export class DaemonClient {
   private nextId = 1;
 
-  constructor(@inject(UI_TYPES.UiSettings) private readonly settings: IUiSettings) {}
+  constructor(
+    @inject(UI_TYPES.UiSettings) private readonly settings: IUiSettings,
+    /** 082 FR-027: nothing is sent to the component until its account is confirmed. Absent only in tests. */
+    @inject(UI_TYPES.DaemonPeerGate) @optional() private readonly gate?: DaemonPeerGate,
+  ) {}
 
   /**
    * Generic typed JSON-RPC call over the named pipe (002 / research D10). Used by
@@ -61,7 +66,13 @@ export class DaemonClient {
    *   `pingTimeoutMs`; the terminal attach path passes the much larger `attachTimeoutMs`
    *   so a slow-starting shell is not cut off by the ping budget (008 FR-004).
    */
-  call<TResult>(method: string, params: unknown = {}, timeoutMs?: number): Promise<TResult> {
+  async call<TResult>(method: string, params: unknown = {}, timeoutMs?: number): Promise<TResult> {
+    const peer = await this.gate?.check();
+    if (peer === 'refused' || peer === 'unconfirmed') throw new PeerNotConfirmedError();
+    return this.callUnchecked<TResult>(method, params, timeoutMs);
+  }
+
+  private callUnchecked<TResult>(method: string, params: unknown, timeoutMs?: number): Promise<TResult> {
     return new Promise<TResult>((resolve, reject) => {
       let settled = false;
       let buffer = '';
@@ -113,7 +124,9 @@ export class DaemonClient {
     });
   }
 
-  getStatus(): Promise<DaemonStatus> {
+  async getStatus(): Promise<DaemonStatus> {
+    const peer = await this.gate?.check();
+    if (peer === 'refused' || peer === 'unconfirmed') return { available: false, reason: 'unconfirmed' };
     return new Promise<DaemonStatus>((resolve) => {
       let settled = false;
       let buffer = '';

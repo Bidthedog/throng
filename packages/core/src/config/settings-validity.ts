@@ -202,7 +202,7 @@ export function checkSettingsText(text: string, context?: SettingsCheckContext):
   if (!isRecord(parsed)) {
     return {
       kind: 'not-an-object',
-      message: 'The document must be a JSON object — it starts with { and ends with }.',
+      message: 'The document is not a JSON object. Start it with { and end it with }.',
     };
   }
 

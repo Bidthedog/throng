@@ -170,6 +170,7 @@ import { docDirectory, openPreviewLinkMenu } from './preview-link-menu.js';
 import { focusLocalPanel, requestPreviewOpen } from './open-preview.js';
 import { FindBar } from '../search/find-bar.js';
 import { setPanelFindAbsent } from './unsearchable-panels.js';
+import { usePanelViewMemory } from './use-panel-view-memory.js';
 import { attachPanelSearch, closeFind, getFindSession, openFind, updateCount } from '../search/search-store.js';
 import { unregisterPanelSearch } from '../search/search-controller.js';
 import { clearPanel } from './highlight-registry.js';
@@ -453,12 +454,12 @@ export interface PreviewPanelProps {
 /** 073 FR-024 (T082) — what a grid copy or cut stopped at the cell bound says; quantities digit-grouped (5.4.0). */
 export function copyCappedMessage(copied: number, selected: number, bound: number, verb: 'copy' | 'cut' | 'paste'): string {
   if (verb === 'paste') {
-    return `A paste sets at most ${formatGrouped(bound)} cells, and the clipboard holds ${formatGrouped(selected)}, so nothing was pasted.`;
+    return `The clipboard holds ${formatGrouped(selected)} cells, more than the ${formatGrouped(bound)} a paste can set, so nothing was pasted.`;
   }
-  const limit = `A copy holds at most ${formatGrouped(bound)} cells`;
+  const over = `The selection has ${formatGrouped(selected)} cells, more than the ${formatGrouped(bound)} a copy holds`;
   return verb === 'cut'
-    ? `${limit}, so only ${formatGrouped(copied)} of the ${formatGrouped(selected)} selected cells were copied, and nothing was cut. Select fewer cells to cut them.`
-    : `${limit}, so only the first ${formatGrouped(copied)} of the ${formatGrouped(selected)} selected cells were copied.`;
+    ? `${over}, so only ${formatGrouped(copied)} were copied, and nothing was cut. Select fewer cells to cut them.`
+    : `${over}, so only the first ${formatGrouped(copied)} were copied.`;
 }
 
 export function PreviewPanel({
@@ -2055,6 +2056,16 @@ export function PreviewPanel({
     ws.updatePanelConfig(panelId, { lockFirstColumn: !lockColumnEffective });
   }, [ws, panelId, lockColumnEffective]);
 
+  // 082 FR-178 — a new panel of a type that remembers its view takes it; a change here is remembered for the next one.
+  usePanelViewMemory({
+    providerId: state?.providerId,
+    enabled: (state ? settings.editor.previews.providers[state.providerId]?.rememberView : undefined) !== false,
+    panel,
+    config,
+    bumpZoom: ws.bumpZoom,
+    updatePanelConfig: ws.updatePanelConfig,
+  });
+
   /*
    * FR-113, FR-114, FR-121 — two-way scroll sync. The parent editor's top line, from the store its view in
    * THIS window publishes to; nothing when the setting is off, the preview is standalone, or the provider has
@@ -2568,10 +2579,11 @@ export function PreviewPanel({
           if (current) revealFragmentIn(current.filePath, fragment);
         },
         navigateHistory: onHistoryStep,
+        placeLeft,
         openHeadingOutline: openHeadingOutlineHandler,
         print: printPanel,
       }),
-    [panelId, onFollow, revealFragmentIn, onHistoryStep, openHeadingOutlineHandler, printPanel],
+    [panelId, onFollow, revealFragmentIn, onHistoryStep, placeLeft, openHeadingOutlineHandler, printPanel],
   );
 
   // FR-034 — this panel's own zoom, published for `preview.css` to multiply the body text with.
@@ -2688,6 +2700,8 @@ export function PreviewPanel({
     <div
       className="preview-panel"
       data-testid={`preview-${panelId}`}
+      // 082 FR-164: which provider shows here, so F1 opens that type's section.
+      data-preview-provider={state?.providerId}
       style={zoomStyle}
       ref={panelRootRef}
       onCopy={onRootCopy}

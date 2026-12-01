@@ -10,6 +10,7 @@ import {
   rankField,
   SPLIT_TIER,
   getAtPath,
+  setAtPath,
   isSettingOverridden,
   LANGUAGES,
   raisedIntervalFor,
@@ -26,6 +27,7 @@ import { effectiveHelpBase } from '../help/help-opener.js';
 import { useConfirm, type ConfirmOptions } from '../confirm-dialog.js';
 import { useResetNotice } from './reset-notice.js';
 import { useOnEntry } from './on-entry.js';
+import { useProgramsStartFlag } from './programs-start-flag.js';
 import { RowActions } from './row-actions.js';
 import { FieldNote, SettingControl } from './form-controls.js';
 import { FileManagerItemControl } from './file-manager-item-control.js';
@@ -37,6 +39,7 @@ import { FoldAllButtons, FoldHeading } from './fold-heading.js';
 import { useTabFolding, type FoldCount } from './use-preference-folds.js';
 import { useCapabilities } from '../panel-type/use-capabilities.js';
 import { createApplyClient } from './apply-client.js';
+import { HELP_URL_ATTR, groupHelpUrl, settingsSearchHelpUrl } from '../help/preferences-help.js';
 import { logCaught, settingHelpUrl } from '@throng/core';
 
 /**
@@ -193,6 +196,8 @@ export function SettingsTab({
   // signal 005 FR-025a requires the per-panel control to use; the renderer never probes the OS.
   const { elevated } = useCapabilities();
   const entry = useOnEntry().settings;
+  // 082 FR-166 — the External programs row's Reset and Revert act on the show-at-start flag, not on the stored paths.
+  const programsFlag = useProgramsStartFlag();
   const { report } = useResetNotice();
   // THE confirmation model — the one `preferences-app.tsx` already mounts around this tab. A second
   // dialog in this window is the exact duplication 018/FR-054 exists to have removed.
@@ -236,9 +241,12 @@ export function SettingsTab({
   // 056 — the UNFILTERED grouping gives the fold totals (and the keys that exist); with no query applied
   // it IS what is shown, so it is reused rather than grouped a second time. The fold wiring is shared
   // with the other two tabs (FR-013); see `useTabFolding`.
-  const allGroups = useMemo(() => groupDescriptors(metadata), [metadata]);
+  // 082 FR-168: General is the first category here; the rest keep the registry's order (the sort is stable).
+  const generalFirst = (gs: ReturnType<typeof groupDescriptors>): ReturnType<typeof groupDescriptors> =>
+    [...gs].sort((a, b) => Number(b.group === 'General') - Number(a.group === 'General'));
+  const allGroups = useMemo(() => generalFirst(groupDescriptors(metadata)), [metadata]);
   const groups = useMemo(
-    () => (applied.trim() === '' ? allGroups : groupDescriptors(matches)),
+    () => (applied.trim() === '' ? allGroups : generalFirst(groupDescriptors(matches))),
     [applied, allGroups, matches],
   );
   const fileManagerAvailable = window.throng?.fileManagerItem !== undefined;
@@ -387,6 +395,32 @@ export function SettingsTab({
   };
 
   /**
+   * Apply several settings as ONE action (082 FR-135): a row's Revert or Clear over a type's Toast and Panel.
+   *
+   * The Never display question is asked from the state the whole action LEAVES, once, before anything is written.
+   * Asked leaf by leaf, each answer looked at the setting beside it as it stood before the action, so an action
+   * that cleared both said nothing. Declining changes nothing; so does an action that changes nothing.
+   */
+  const commitMany = (changes: ReadonlyArray<readonly [FieldDescriptor, unknown]>): void => {
+    const moving = changes.filter(([d, value]) => JSON.stringify(getAtPath(settings, d.key)) !== JSON.stringify(value));
+    if (moving.length === 0) return;
+    let after: unknown = settings;
+    for (const [d, value] of moving) after = setAtPath(after, d.key, value);
+    const question = moving.map(([d, value]) => silenceConfirmation(d, value, after)).find((q) => q !== null) ?? null;
+    const applyAll = (): void => moving.forEach(([d, value]) => applyEdit(d, value));
+    if (question === null) {
+      applyAll();
+      return;
+    }
+    void confirm(question).then(
+      (accepted) => {
+        if (accepted) applyAll();
+      },
+      () => {},
+    );
+  };
+
+  /**
    * Is this control SHOWN BUT INERT, because the value beside it has taken its meaning away
    * (FR-011)?
    *
@@ -500,6 +534,8 @@ export function SettingsTab({
             type="text"
             className="settings-search__input"
             data-testid="settings-search"
+            // 082 FR-181: F1 here opens the guide's section on finding a setting.
+            {...{ [HELP_URL_ATTR]: settingsSearchHelpUrl() }}
             placeholder="Search settings…"
             aria-label="Search settings"
             value={query}
@@ -540,6 +576,7 @@ export function SettingsTab({
             testId={`settings-group-${group}`}
             name={group}
             titleClassName="settings-group__title"
+            helpUrl={groupHelpUrl('settings', group)}
             folded={folds.isFolded(foldKey(group))}
             onToggle={() => folds.toggle(foldKey(group))}
             {...groupCount(group)}
@@ -556,6 +593,7 @@ export function SettingsTab({
                 key={subgroup}
                 testIdPrefix="settings-subgroup"
                 group={group}
+                helpUrl={groupHelpUrl('settings', group)}
                 subgroup={subgroup}
                 folded={folds.isFolded(foldKey(group, subgroup))}
                 onToggle={() => folds.toggle(foldKey(group, subgroup))}
@@ -568,6 +606,7 @@ export function SettingsTab({
                     key={subsection}
                     testIdPrefix="settings-subsection"
                     group={group}
+                    helpUrl={groupHelpUrl('settings', group)}
                     subgroup={subgroup}
                     subsection={subsection}
                     level={5}
@@ -592,6 +631,7 @@ export function SettingsTab({
             testId={`settings-group-${GENERAL}`}
             name={GENERAL}
             titleClassName="settings-group__title"
+            helpUrl={groupHelpUrl('settings', GENERAL)}
             folded={folds.isFolded(foldKey(GENERAL))}
             onToggle={() => folds.toggle(foldKey(GENERAL))}
             {...groupCount(GENERAL)}
@@ -730,8 +770,8 @@ export function SettingsTab({
               () => report(`Resetting ${r.label}`, undefined),
             );
           }}
-          onRevert={() => leaves.forEach((d) => commit(d, getAtPath(entry, d.key)))}
-          onClear={clearable ? () => leaves.filter(canClear).forEach((d) => commit(d, emptyValueFor(d))) : undefined}
+          onRevert={() => commitMany(leaves.map((d) => [d, getAtPath(entry, d.key)] as const))}
+          onClear={clearable ? () => commitMany(leaves.filter(canClear).map((d) => [d, emptyValueFor(d)] as const)) : undefined}
         />
       </div>
     );
@@ -804,6 +844,9 @@ export function SettingsTab({
                 {d.wide ? control : null}
               </div>
               {d.wide ? null : control}
+              {d.key === 'externalPrograms.paths' ? (
+                <RowActions kind="setting" itemKey={d.key} label={d.label} {...programsFlag.rowActions} />
+              ) : (
               <RowActions
                 kind="setting"
                 itemKey={d.key}
@@ -829,6 +872,7 @@ export function SettingsTab({
                 onRevert={() => commit(d, getAtPath(entry, d.key))}
                 onClear={() => commit(d, emptyValueFor(d))}
               />
+              )}
             </div>
     );
   }

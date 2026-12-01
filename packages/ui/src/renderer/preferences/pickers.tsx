@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
+  hostTraits,
   matchFamilies,
   parseFontStack,
   serializeFontStack,
   type FieldDescriptor,
 } from '@throng/core';
 import { SettingControl } from './form-controls.js';
+import { ProgramReason, useProgramAvailability } from '../external-programs/use-program-availability.js';
 import { IconButton } from '../common/icon-button.js';
 
 /**
@@ -240,20 +242,33 @@ export interface ThemeTokenControlProps {
   onCommit: (value: unknown) => void;
 }
 
+/** The program that lists installed fonts on this host (082 FR-014b1). */
+const FONT_PROGRAM: Readonly<Record<'windows' | 'linux' | 'macos', string>> = { windows: 'powershell', linux: 'fcList', macos: 'osascript' };
+
+/** The font picker, with the reason the installed fonts are missing when their program cannot start. */
+function FontFamilyControl(props: ThemeTokenControlProps): ReactElement {
+  const availability = useProgramAvailability();
+  const reason = props.fonts.length === 0 ? availability.reason([FONT_PROGRAM[hostTraits().os]]) : null;
+  return (
+    <>
+      <FontFamilyPills
+        descriptor={props.descriptor}
+        value={props.value}
+        families={props.fonts.length ? props.fonts : CURATED_FONTS}
+        onCommit={props.onCommit}
+      />
+      <ProgramReason reason={reason} programId={FONT_PROGRAM[hostTraits().os]} testId="font-program-reason" />
+    </>
+  );
+}
+
 /** Render the control for a theme token, dispatching to the type-matched picker. */
 export function ThemeTokenControl(props: ThemeTokenControlProps): ReactElement {
   switch (props.descriptor.control) {
     case 'colour':
       return <ColourPicker {...props} />;
     case 'font-family':
-      return (
-        <FontFamilyPills
-          descriptor={props.descriptor}
-          value={props.value}
-          families={props.fonts.length ? props.fonts : CURATED_FONTS}
-          onCommit={props.onCommit}
-        />
-      );
+      return <FontFamilyControl {...props} />;
     default:
       // number / font-size / enum reuse the generic controls.
       return (

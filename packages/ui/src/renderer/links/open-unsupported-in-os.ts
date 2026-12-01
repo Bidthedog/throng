@@ -22,11 +22,12 @@ export interface OpenUnsupportedInOsInputs {
 
 export function refusedAsBinaryToOs(
   read: () => OpenUnsupportedInOsInputs,
-): (file: Pick<ResolvedLink, 'path'>) => Promise<boolean> {
-  return async (link) => {
+): (file: Pick<ResolvedLink, 'path'>, options?: { readonly ignoreSetting?: boolean }) => Promise<boolean> {
+  return async (link, options) => {
     const { enabled, ws, ownerProjectId } = read();
-    if (!enabled) return false;
-    const decision = await openDecisionFor(ws, link.path, ownerProjectId);
+    // 082 FR-002: whether the editor refuses a file does not depend on the setting that decides what follows.
+    if (!enabled && options?.ignoreSetting !== true) return false;
+    const decision = await openDecisionFor(ws, link.path, ownerProjectId, { ask: true });
     return decision?.action === 'refuse' && decision.reason === 'binary';
   };
 }

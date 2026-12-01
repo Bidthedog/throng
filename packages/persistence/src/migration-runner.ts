@@ -15,6 +15,18 @@ import { applyMigrationV13, MIGRATION_V13_VERSION } from './migrations/v13-grid-
 import { applyMigrationV14, MIGRATION_V14_VERSION } from './migrations/v14-project-html-safe-sources.js';
 import { applyMigrationV15, MIGRATION_V15_VERSION } from './migrations/v15-attention-ledger.js';
 
+/**
+ * Whether `error` says the store is locked by another connection: the sign that a second background component is
+ * starting on the same store and this one lost the race (082 FR-035).
+ */
+export function isStoreBusy(error: unknown): boolean {
+  for (let e: unknown = error, depth = 0; e instanceof Error && depth < 5; e = (e as { cause?: unknown }).cause, depth += 1) {
+    const code = (e as { code?: unknown }).code;
+    if (code === 'SQLITE_BUSY' || code === 'SQLITE_LOCKED' || (typeof code === 'string' && /^SQLITE_(BUSY|LOCKED)/.test(code))) return true;
+  }
+  return false;
+}
+
 /** The baseline schema version (no domain tables — only a `_meta` marker). */
 export const BASELINE_VERSION = 1;
 
@@ -129,11 +141,15 @@ export function runMigrations(db: ThrongDatabase): MigrationResult {
   let applied = false;
   for (const migration of MIGRATIONS) {
     if (migration.version <= from) continue;
-    const step = db.transaction(() => migration.up(db));
-    try {
-      step();
+    // The step and the stamp of the version it reaches commit together, so a stop at any moment leaves the store at the
+    // version before the step or the version after it (082 FR-033). `user_version` is part of the transaction.
+    const step = db.transaction(() => {
+      migration.up(db);
       // PRAGMA user_version cannot be parameterised; the version is a trusted constant.
       db.pragma(`user_version = ${migration.version}`);
+    });
+    try {
+      step();
     } catch (error) {
       throw new Error(
         `Migration v${migration.version} failed: ${(error as Error).message}`,

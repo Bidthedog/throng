@@ -36,6 +36,17 @@ const plural = (n: number): string => `${formatGrouped(n)} ${n === 1 ? 'item' : 
  * `total` is the run's top-level item count when the progress feed supplied it; without it the headline
  * says how many failed and not out of how many, rather than guessing a denominator.
  */
+/** The notice for a paste that went through but left no undo entry because it was too large (082 FR-081). */
+export function pasteUndoSkippedNotice(result: Pick<TransferResult, 'undoSkipped'>): NoticeInput | null {
+  if (result.undoSkipped !== 'tooLarge') return null;
+  return {
+    severity: 'info',
+    message: 'This paste is too large to undo',
+    subject: { kind: 'none' },
+    testId: 'paste-progress',
+  };
+}
+
 export function pasteFailureNotice(
   result: Pick<TransferResult, 'failures' | 'rollbackFailures' | 'outcome'>,
   total?: number,
@@ -57,9 +68,12 @@ export function pasteFailureNotice(
     // A SET of items: no single subject names it (the rows name each one).
     subject: { kind: 'none' },
     details: failures.map(failureRow),
+    // Copy keeps the real names; the log gets each item's reason in an entry of its own, so the writer tokenises the
+    // name whole and none leads a line of prose (082 FR-151).
     copyDetail: failures
       .map((f) => `${f.name}: ${f.cause?.raw ?? f.message}`)
       .join('\n'),
+    logItems: failures.map((f) => ({ name: f.name, detail: f.cause?.raw ?? f.message })),
     testId: 'paste-progress',
   };
 }

@@ -135,16 +135,16 @@ export function checkTyped(text: string, d: FieldDescriptor): TypedCheck {
 /**
  * 077 FR-024 — what the Preferences toast says about the text in a numeric box, or `null` when it is a value the box
  * accepts. The toast stands apart from the box, so the sentence names the setting and its whole range rather than the
- * one bound that was passed: "Font size must be between 6 and 72".
+ * one bound that was passed: "Font size is out of range: enter a value between 6 and 72" (constitution 9.1.0, Notice wording: the problem first).
  */
 export function typedProblem(text: string, d: FieldDescriptor): string | null {
   const n = parseGrouped(text);
-  if (n === null || !Number.isInteger(n)) return `${d.label} must be a whole number`;
+  if (n === null || !Number.isInteger(n)) return `${d.label} is not a whole number`;
   if (checkAgainst(n, d).ok) return null;
   const { lo, hi } = hardBounds(d);
   const word = storedWord(d);
-  if (lo !== undefined && hi !== undefined) return `${d.label} must be between ${formatGrouped(lo)} and ${withUnit(hi, word)}`;
-  return lo !== undefined ? `${d.label} must be at least ${withUnit(lo, word)}` : `${d.label} must be at most ${withUnit(hi!, word)}`;
+  if (lo !== undefined && hi !== undefined) return `${d.label} is out of range: enter a value between ${formatGrouped(lo)} and ${withUnit(hi, word)}`;
+  return lo !== undefined ? `${d.label} is too small: enter at least ${withUnit(lo, word)}` : `${d.label} is too large: enter at most ${withUnit(hi!, word)}`;
 }
 
 function checkAgainst(n: number | null, d: FieldDescriptor): TypedCheck {

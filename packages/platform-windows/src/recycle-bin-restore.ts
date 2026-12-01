@@ -14,7 +14,7 @@
  */
 import { spawn } from 'node:child_process';
 import { win32 } from 'node:path';
-import { logExpected } from '@throng/core';
+import { logExpected, type IExternalProgramResolver } from '@throng/core';
 import { watchChild } from '@throng/platform-node';
 
 /** A recycle-bin entry from the target's folder whose displayed name matches the target's, with or without extension. */
@@ -106,7 +106,7 @@ export function chooseRecycleBinItem(listing: RecycleBinListing, originalPath: s
  * then restores the one whose index arrives on stdin (an empty line restores nothing).
  * Column 1 of GetDetailsOf is "Original Location" — measured on Windows 11 10.0.26200, not assumed.
  */
-const RESTORE_SCRIPT = `
+export const RESTORE_SCRIPT = `
 $ErrorActionPreference = 'Stop'
 $target = $env:THRONG_RESTORE_TARGET
 $targetDir = Split-Path $target -Parent
@@ -142,9 +142,17 @@ $listing = [pscustomobject]@{ scanned = $items.Count; sample = [object[]]$seen; 
 $chosen = [Console]::In.ReadLine()
 if ([string]::IsNullOrWhiteSpace($chosen)) { exit 0 }
 $match = $found[[int]$chosen]
-$restore = $match.Verbs() | Where-Object { ($_.Name -replace '&','') -ieq 'Restore' } | Select-Object -First 1
-if ($null -eq $restore) { throw "no Restore verb" }
-$restore.DoIt()
+# Never replace what stands at the original path (the trash-restore contract): the shell would ask in a dialog that
+# nobody answers, so the restore would hang rather than refuse.
+if (Test-Path -LiteralPath $target) { throw "something already stands at $target" }
+# 'undelete' is the shell's own name for the bin's restore verb. The labels FolderItemVerb.Name returns follow the
+# display language, so none is matched here (082 FR-088). InvokeVerb reports nothing, so the result is checked.
+$match.InvokeVerb('undelete')
+for ($i = 0; $i -lt 30; $i++) {
+  if (Test-Path -LiteralPath $target) { exit 0 }
+  Start-Sleep -Milliseconds 100
+}
+throw "the item is still in the recycle bin"
 `;
 
 /** PowerShell 5.1's ConvertTo-Json writes a one-element array as its element; take either. */
@@ -169,10 +177,16 @@ export function parseRecycleBinListing(line: string): RecycleBinListing {
 }
 
 /** The real bin: one PowerShell process, listing on stdout, the chosen index on stdin. */
-const openPowerShellRecycleBin: OpenRecycleBin = (originalPath) =>
+export const openPowerShellRecycleBin = (programs: Pick<IExternalProgramResolver, 'resolve'>): OpenRecycleBin => (originalPath) =>
   new Promise((resolveOpen, reject) => {
+    // 082 FR-014d: PowerShell from the confirmed path; not set or missing, the restore is refused like any other failure.
+    const resolved = programs.resolve('powershell');
+    if (resolved.kind !== 'ok') {
+      reject(new Error(resolved.kind === 'missing' ? `powershell no longer exists at ${resolved.path}` : 'powershell is not set'));
+      return;
+    }
     const child = spawn(
-      'powershell.exe',
+      resolved.path,
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', RESTORE_SCRIPT],
       { env: { ...process.env, THRONG_RESTORE_TARGET: originalPath }, windowsHide: true },
     );
@@ -230,7 +244,7 @@ const openPowerShellRecycleBin: OpenRecycleBin = (originalPath) =>
 export async function restoreFromRecycleBin(
   originalPath: string,
   deletedAt: number,
-  open: OpenRecycleBin = openPowerShellRecycleBin,
+  open: OpenRecycleBin,
 ): Promise<void> {
   const session = await open(originalPath);
   let chosen: RecycleBinCandidate;
@@ -241,4 +255,25 @@ export async function restoreFromRecycleBin(
     throw error;
   }
   await session.restore(chosen.index);
+}
+
+/**
+ * Whether the bin holds `originalPath`'s copy deleted at (or closest before) `deletedAt`, asked without restoring
+ * it (082 FR-083). False for an item the choice refuses, as ambiguous or absent.
+ */
+export async function canRestoreFromRecycleBin(
+  originalPath: string,
+  deletedAt: number,
+  open: OpenRecycleBin,
+): Promise<boolean> {
+  const session = await open(originalPath);
+  try {
+    chooseRecycleBinItem(session.listing, originalPath, deletedAt);
+    return true;
+  } catch (error) {
+    logExpected('recycle-bin restore: check', 'a check that finds no unique item answers false', error);
+    return false;
+  } finally {
+    session.cancel();
+  }
 }

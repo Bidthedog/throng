@@ -20,6 +20,10 @@ import type { PreviewProviderDescriptor } from '../provider.js';
 export const mermaidProvider: PreviewProviderDescriptor = {
   id: 'mermaid',
   displayName: 'Mermaid',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'markdown' },
+  // A diagram inside a rendered page, or a file that is one: F1 opens how to draw diagrams.
+  inlineHelp: { diagram: { page: 'markdown', anchor: 'draw-diagrams-with-mermaid' } },
   extensions: ['.mmd', '.mermaid'],
   kind: 'text',
   // 074 FR-103 — drawn as the preview icon with this type's mark.

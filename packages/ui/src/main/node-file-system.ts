@@ -11,17 +11,20 @@ import { pipeline } from 'node:stream/promises';
 import { basename, dirname, join } from 'node:path';
 import {
   cp,
+  chmod,
+  constants,
   lstat,
+  lutimes,
   mkdir,
+  open,
   opendir,
   readdir,
-  readFile,
   realpath as fsRealpath,
   rm,
   stat,
 } from 'node:fs/promises';
 import { renameWithRetry, writeFileAtomic } from './atomic-file-replace.js';
-import { logCaught, logExpected, type DirEntry, type IFileSystem } from '@throng/core';
+import { logCaught, logExpected, type DirEntry, type IFileSystem, type IProtectionCopy } from '@throng/core';
 
 /** Move a path to the OS Recycle Bin / Trash (Electron `shell.trashItem`). */
 export type TrashItem = (path: string) => Promise<void>;
@@ -43,10 +46,18 @@ export type OpenRead = (path: string) => Readable;
 export class NodeFileSystem implements IFileSystem {
   constructor(
     private readonly trashItem: TrashItem,
-    private readonly restoreItem: RestoreItem = () =>
-      Promise.reject(new Error('restore-from-trash is not supported on this platform')),
-    private readonly openRead: OpenRead = (path) => createReadStream(path),
-  ) {}
+    restoreItem: RestoreItem | undefined,
+    openRead: OpenRead | undefined,
+    private readonly canRestoreItem: ((originalPath: string, deletedAt: number) => Promise<boolean>) | undefined,
+    /** Carries a replaced file's permissions and access list onto its copy (082 FR-090a); the composition root binds the platform's. */
+    private readonly protection: IProtectionCopy,
+  ) {
+    this.restoreItem = restoreItem ?? (() => Promise.reject(new Error('restore-from-trash is not supported on this platform')));
+    this.openRead = openRead ?? ((path) => createReadStream(path));
+  }
+
+  private readonly restoreItem: RestoreItem;
+  private readonly openRead: OpenRead;
 
   async list(dir: string): Promise<DirEntry[]> {
     const dirents = await readdir(dir, { withFileTypes: true });
@@ -55,11 +66,19 @@ export class NodeFileSystem implements IFileSystem {
         const isSymlink = d.isSymbolicLink();
         const full = join(dir, d.name);
         let kind: 'file' | 'folder';
+        let special = false;
         if (d.isDirectory()) kind = 'folder';
         else if (d.isFile()) kind = 'file';
-        else if (isSymlink) kind = await symlinkKind(full);
-        else kind = 'file';
+        else if (isSymlink) {
+          kind = await symlinkKind(full);
+          // A link to a device or a pipe is as much one as the thing itself (082 FR-096).
+          special = kind === 'file' && !(await resolvesToRegularFile(full));
+        } else {
+          kind = 'file';
+          special = true;
+        }
         const entry: DirEntry = { name: d.name, kind, isSymlink };
+        if (special) entry.special = true;
         // Only peek into a real folder for the chevron hint; never follow a link
         // out of the tree (FR-037) and keep it cheap (one entry, not a full read).
         entry.hasChildren = kind === 'folder' && !isSymlink ? await folderHasChildren(full) : false;
@@ -72,11 +91,15 @@ export class NodeFileSystem implements IFileSystem {
     await mkdir(path);
   }
 
-  async stat(path: string): Promise<{ kind: 'file' | 'folder'; isSymlink: boolean }> {
+  async stat(path: string): Promise<{ kind: 'file' | 'folder'; isSymlink: boolean; special?: boolean }> {
     const l = await lstat(path);
     const isSymlink = l.isSymbolicLink();
-    if (isSymlink) return { kind: await symlinkKind(path), isSymlink: true };
-    return { kind: l.isDirectory() ? 'folder' : 'file', isSymlink: false };
+    if (isSymlink) {
+      const kind = await symlinkKind(path);
+      return { kind, isSymlink: true, ...(kind === 'file' && !(await resolvesToRegularFile(path)) ? { special: true } : {}) };
+    }
+    const special = !l.isDirectory() && !l.isFile();
+    return { kind: l.isDirectory() ? 'folder' : 'file', isSymlink: false, ...(special ? { special } : {}) };
   }
 
   realpath(path: string): Promise<string> {
@@ -119,7 +142,10 @@ export class NodeFileSystem implements IFileSystem {
   ): Promise<void> {
     signal.throwIfAborted();
     try {
-      const write = createWriteStream(dest, { flags: 'wx' });
+      // Owner-only while it fills, then the source's own mode: a private file is never briefly readable, and an
+      // executable stays one (082 FR-092).
+      const sourceMode = process.platform === 'win32' ? undefined : (await stat(src)).mode & 0o7777;
+      const write = createWriteStream(dest, { flags: 'wx', ...(sourceMode === undefined ? {} : { mode: sourceMode & 0o700 }) });
       if (onBytes) {
         // Counted as each chunk passes on to the write: at most a chunk or two ahead of the disk.
         let copied = 0;
@@ -134,6 +160,7 @@ export class NodeFileSystem implements IFileSystem {
       } else {
         await pipeline(this.openRead(src), write, { signal });
       }
+      if (sourceMode !== undefined) await chmod(dest, sourceMode);
     } catch (error) {
       // `wx` refused an existing dest: that file is not ours to remove.
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
@@ -143,6 +170,15 @@ export class NodeFileSystem implements IFileSystem {
       }
       throw error;
     }
+  }
+
+  /** Give `dest` and everything under it the modified times of `src`'s tree, so a move done as copy-then-remove reads as a move (082 FR-093). */
+  async keepTimes(src: string, dest: string): Promise<void> {
+    const info = await lstat(src);
+    if (info.isDirectory() && !info.isSymbolicLink()) {
+      for (const name of await readdir(src)) await this.keepTimes(join(src, name), join(dest, name));
+    }
+    await lutimes(dest, info.atime, info.mtime);
   }
 
   async delete(path: string): Promise<void> {
@@ -157,6 +193,10 @@ export class NodeFileSystem implements IFileSystem {
     await this.restoreItem(originalPath, deletedAt);
   }
 
+  async canRestoreFromTrash(originalPath: string, deletedAt: number): Promise<boolean> {
+    return this.canRestoreItem ? this.canRestoreItem(originalPath, deletedAt) : true;
+  }
+
   async exists(path: string): Promise<boolean> {
     try {
       await lstat(path);
@@ -168,8 +208,15 @@ export class NodeFileSystem implements IFileSystem {
   }
 
   async readBytes(path: string): Promise<Uint8Array> {
-    // Return a plain Uint8Array view (a Node Buffer IS a Uint8Array).
-    return readFile(path);
+    // Opened without blocking and checked before the first read: a pipe with no writer would hold the open for ever,
+    // and a device never ends. Only a regular file is read (082 FR-097, FR-098). A Node Buffer IS a Uint8Array.
+    const handle = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    try {
+      if (!(await handle.stat()).isFile()) throw Object.assign(new Error(`"${basename(path)}" is not a regular file.`), { code: 'ENOTREG' });
+      return await handle.readFile();
+    } finally {
+      await handle.close();
+    }
   }
 
   /**
@@ -178,7 +225,7 @@ export class NodeFileSystem implements IFileSystem {
    * kept. The rename gives the file a new inode, so a hard link to it no longer shares the edit.
    */
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
-    await writeFileAtomic(path, bytes);
+    await writeFileAtomic(this.protection, path, bytes);
   }
 
   async size(path: string): Promise<number> {
@@ -195,6 +242,16 @@ export class NodeFileSystem implements IFileSystem {
   async modifiedAt(path: string): Promise<{ mtimeMs: number; size: number }> {
     const s = await stat(path);
     return { mtimeMs: s.mtimeMs, size: s.size };
+  }
+}
+
+/** Whether a link's target, followed, is a regular file. */
+async function resolvesToRegularFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch (error) {
+    logExpected('node-file-system: resolve link target', 'a broken link has no target; it is not a regular file', error);
+    return false;
   }
 }
 

@@ -83,7 +83,8 @@ export interface DaemonAvailable extends HealthPongResult {
 /** Client-side outcome: the daemon could not be reached (FR-010). */
 export interface DaemonUnavailable {
   available: false;
-  reason: string;
+  /** `'unconfirmed'`: throng could not confirm the account serving the endpoint, and sent nothing (082 FR-027). */
+  reason: 'unconfirmed' | 'timeout' | 'invalid-response' | 'daemon-unreachable' | (string & Record<never, never>);
 }
 
 export type DaemonStatus = DaemonAvailable | DaemonUnavailable;

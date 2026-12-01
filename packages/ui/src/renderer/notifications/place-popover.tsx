@@ -7,7 +7,7 @@ import { useAnchoredPosition } from '../common/use-anchored-position.js';
  * the entry's own line has cut off can be read in full.
  *
  * Built as the attention popover and the tab popover are: portaled to the body (the list scrolls and clips), placed by the
- * shared `clampToViewport` through `useAnchoredPosition` (flips and clamps, held `visibility: hidden` until measured), and
+ * shared `placeHover` through `useAnchoredPosition` (down-right, down-left, up-right or up-left, else not shown, held `visibility: hidden` until measured), and
  * `pointer-events: none` so it never swallows a click on the entry or strands a hover of its own. Not a native title: a title
  * waits, cannot be styled, and cannot wrap a long path.
  */

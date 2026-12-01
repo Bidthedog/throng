@@ -90,6 +90,7 @@ import {
 import { RpcError, type RpcRouter } from './rpc-router.js';
 import { TerminalEvents } from './terminal-events.js';
 import { TerminalLockManager } from './terminal-lock-manager.js';
+import { keyboardForAttach } from './keyboard-snapshot.js';
 import { TerminalAttention, type TerminalAttentionOptions } from './terminal-attention.js';
 
 
@@ -216,6 +217,8 @@ interface Session {
    * the sequence. Every attach hands it back, so the new view's header names the program as before.
    */
   windowTitle: WindowTitleScan;
+  /** The token this session's shell prints ahead of a directory report, set at spawn (082 FR-008). */
+  directoryToken?: string;
   /** 025 FR-019i — when this terminal last had output or input from the user, for the observation's backoff. */
   lastActivityAt: number;
   /** 057 FR-102 — the last command this terminal ran, kept after it finishes; null until one runs. */
@@ -786,6 +789,19 @@ export class TerminalService {
     }
   }
 
+  /** 082 FR-122: ends the sessions these panels own. The panel is being destroyed, so a failed end escalates as a kill does. */
+  endPanels(panelIds: readonly string[]): string[] {
+    const ended: string[] = [];
+    for (const id of panelIds) {
+      const session = this.sessions.get(id);
+      if (session && session.status === 'running') {
+        void this.beginEnd(session, true);
+        ended.push(id);
+      }
+    }
+    return ended;
+  }
+
   /**
    * Daemon shutdown (051 FR-015, FR-015a): end every live session — and every ending one — and
    * WAIT, within the end limit, for each to settle. A failure is escalated to a forced end of the
@@ -895,7 +911,23 @@ export class TerminalService {
     this.handleExit(session, { code: null });
   }
 
+  /** Panels whose shell is being started: resolves once the session is registered, or the start has failed (082 FR-037). */
+  private readonly startsInFlight = new Map<string, Promise<void>>();
+
+  /**
+   * An attach waits for a start already under way for its panel, then runs as the implicit attach it has become: it joins
+   * the one session that start registered, or starts afresh if that start failed. Without the wait, overlapping requests
+   * each found no session and each started a shell and took the folder lock.
+   */
   private async attach(rawParams: unknown): Promise<TerminalAttachResult> {
+    const panelId = (asObject(rawParams) as { panelId?: unknown }).panelId;
+    if (typeof panelId === 'string' && panelId) {
+      for (let pending = this.startsInFlight.get(panelId); pending; pending = this.startsInFlight.get(panelId)) await pending;
+    }
+    return this.attachNow(rawParams);
+  }
+
+  private async attachNow(rawParams: unknown): Promise<TerminalAttachResult> {
     const params = asObject(rawParams) as unknown as TerminalAttachParams;
     const { panelId, projectId, launch } = params;
     const rootless = params.rootless === true;
@@ -977,6 +1009,7 @@ export class TerminalService {
         return {
           status: 'running',
           sessionId: existing.id,
+          ...(existing.directoryToken !== undefined ? { directoryToken: existing.directoryToken } : {}),
           scrollback: replay,
           replayEnd: existing.outputPosition,
           windowTitle: existing.windowTitle.title,
@@ -985,7 +1018,7 @@ export class TerminalService {
           grid: existing.grid,
           redrawn,
           altScreen: existing.altScreen,
-          keyboard: existing.negotiation.state,
+          keyboard: keyboardForAttach(existing.negotiation.state),
           mouse: existing.negotiation.mouseModes,
         };
       }
@@ -1005,10 +1038,18 @@ export class TerminalService {
      * satisfied. It reverted the panel either way, which destroyed the user's terminal
      * configuration for a folder that was coming back.
      */
+    let startSettled!: () => void;
+    const inFlight = new Promise<void>((resolve) => (startSettled = resolve));
+    this.startsInFlight.set(panelId, inFlight);
+    const settleStart = (): void => {
+      if (this.startsInFlight.get(panelId) === inFlight) this.startsInFlight.delete(panelId);
+      startSettled();
+    };
     if (!rootless) {
       try {
         await this.locks.acquire(projectId, launch.cwd);
       } catch (error) {
+        settleStart();
         throw new RpcError(
           `Failed to launch terminal: ${(error as Error).message}`,
           JSON_RPC_INVALID_PARAMS,
@@ -1018,7 +1059,14 @@ export class TerminalService {
     }
     // Route to the de-elevated agent for an unchecked terminal on an elevated daemon
     // (FR-025c); otherwise the local host. Fixed per-session for its lifetime.
-    const host = this.hostFor(params.runAsAdmin === true);
+    let host: IPtyHost;
+    try {
+      host = this.hostFor(params.runAsAdmin === true);
+    } catch (error) {
+      settleStart();
+      if (!rootless) await this.locks.release(projectId).catch((e: unknown) => logCaught('terminal-service: release folder lock after a failed host choice', e));
+      throw error;
+    }
     const startCols = params.cols > 0 ? params.cols : 80;
     const startRows = params.rows > 0 ? params.rows : 24;
     let handle: PtyHandle;
@@ -1049,7 +1097,8 @@ export class TerminalService {
       });
     } catch (error) {
       // Launch failure (FR-019): release the lock we just took and surface it.
-      if (!rootless) await this.locks.release(projectId);
+      if (!rootless) await this.locks.release(projectId).catch((e: unknown) => logCaught('terminal-service: release folder lock after a failed launch', e));
+      settleStart();
       // 029: carry a cause where the shell's own failure has one — a cwd that vanished between the
       // lock and the spawn, a permission refusal. An unclassifiable launch failure (a missing
       // flavour, a broken shell path) yields `undefined`, and the panel then reverts exactly as it
@@ -1081,6 +1130,7 @@ export class TerminalService {
       negotiation: createNegotiationScan(),
       focusTold: 'in',
       windowTitle: createWindowTitleScan(),
+      ...(params.directoryToken !== undefined ? { directoryToken: params.directoryToken } : {}),
       lastActivityAt: Date.now(),
       lastRanCommand: null,
       promptTitle: '',
@@ -1150,6 +1200,7 @@ export class TerminalService {
     );
     session.disposers.push(host.onExit(handle, (e) => this.handleExit(session, e)));
     this.sessions.set(panelId, session);
+    settleStart();
     // 053 — what was last published for this panel belonged to its previous terminal. Kept, it would
     // swallow this one's first observation whenever that matched (a remembered command relaunched after
     // End Terminals or a restart), and the panel — which dropped the old value as it mounted — would name
@@ -1162,7 +1213,14 @@ export class TerminalService {
     if (this.attachColdStartDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, this.attachColdStartDelayMs));
     }
-    return { status: 'running', sessionId: session.id, scrollback: '', replayEnd: 0, grid: session.grid };
+    return {
+      status: 'running',
+      sessionId: session.id,
+      ...(session.directoryToken !== undefined ? { directoryToken: session.directoryToken } : {}),
+      scrollback: '',
+      replayEnd: 0,
+      grid: session.grid,
+    };
   }
 
   private keepOutput(session: Session, chunk: string): void {

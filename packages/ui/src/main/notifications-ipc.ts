@@ -56,6 +56,9 @@ function descriptor(raw: unknown): NotificationActionDescriptor | undefined {
   if (raw.kind === 'openPreferences' && typeof raw.section === 'string') return { kind: 'openPreferences', section: raw.section, label };
   // 069 R7: the icon set backup notice's Open folder, kept so the Notifications panel still carries it.
   if (raw.kind === 'openIconSetsFolder') return { kind: 'openIconSetsFolder', label };
+  if (raw.kind === 'openProgram' && typeof raw.programId === 'string') {
+    return { kind: 'openProgram', programId: raw.programId, ...(typeof raw.settingKey === 'string' ? { settingKey: raw.settingKey } : {}), label };
+  }
   return undefined;
 }
 

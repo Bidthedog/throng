@@ -46,6 +46,11 @@ export interface PdfPage {
    * replaced before it finishes.
    */
   renderText(container: HTMLElement, scale: number): Promise<() => void>;
+  /**
+   * 082 FR-069 — let the engine drop what it holds for this page (its decoded operators, images and fonts used only
+   * here). The page can be painted again afterwards; it is read again from the document.
+   */
+  release?(): void;
 }
 
 export interface PdfLink {
@@ -67,6 +72,26 @@ export type PdfOpenResult =
   | { ok: false; reason: string };
 
 const EXTERNAL = /^(https?:|mailto:)/i;
+
+/**
+ * 082 FR-061: the most pixels one page's drawing may hold, 4096 squared. It is the bottom of the 16 to 33 megapixel range
+ * mainstream PDF viewers use. A page that would exceed it is painted at the highest resolution inside it and stretched to
+ * its laid-out size, whatever the page box, the view zoom, the panel zoom and the display density.
+ */
+export const PDF_PAGE_PIXEL_MAX = 16_777_216;
+
+/** The longest side a canvas can have in the engine this runs in; a very long, thin page is held to it as well. */
+const PDF_CANVAS_SIDE_MAX = 32_767;
+
+/** `pixelScale` (CSS scale times display density), lowered to the highest value whose drawing fits the bound. */
+function boundedPixelScale(width: number, height: number, pixelScale: number): number {
+  const area = width * pixelScale * (height * pixelScale);
+  const longest = Math.max(width, height) * pixelScale;
+  let bounded = pixelScale;
+  if (area > PDF_PAGE_PIXEL_MAX) bounded *= Math.sqrt(PDF_PAGE_PIXEL_MAX / area);
+  if (longest * (bounded / pixelScale) > PDF_CANVAS_SIDE_MAX) bounded *= PDF_CANVAS_SIDE_MAX / (longest * (bounded / pixelScale));
+  return bounded;
+}
 
 /** Open `bytes` as a PDF. Never rejects for a bad document — that is `{ ok: false }`; a library failure rejects. */
 export async function openPdf(bytes: Uint8Array): Promise<PdfOpenResult> {
@@ -117,11 +142,13 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfOpenResult> {
         height: base.height,
         async render(canvas, scale, pixelRatio, signal) {
           if (signal?.aborted) throw new DOMException('The page paint was cancelled', 'AbortError');
-          const viewport = page.getViewport({ scale: scale * pixelRatio });
+          // FR-061: the drawing is held to the pixel bound; the canvas's CSS box is the page's, so it stretches to fit.
+          const viewport = page.getViewport({ scale: boundedPixelScale(base.width, base.height, scale * pixelRatio) });
           // Off screen: resizing the shown canvas clears it, and it would stay blank until the paint finished.
           const off = document.createElement('canvas');
-          off.width = Math.max(1, Math.floor(viewport.width));
-          off.height = Math.max(1, Math.floor(viewport.height));
+          // Floor then clamp: rounding down keeps the product inside the bound.
+          off.width = Math.min(PDF_CANVAS_SIDE_MAX, Math.max(1, Math.floor(viewport.width)));
+          off.height = Math.min(PDF_CANVAS_SIDE_MAX, Math.max(1, Math.floor(viewport.height)));
           const task = page.render({ canvas: off, viewport, annotationMode: lib.AnnotationMode.ENABLE });
           const cancel = (): void => task.cancel();
           signal?.addEventListener('abort', cancel, { once: true });
@@ -145,6 +172,9 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfOpenResult> {
             container,
             () => new lib.TextLayer({ textContentSource: page.streamTextContent(), container, viewport }),
           );
+        },
+        release() {
+          page.cleanup();
         },
         async links() {
           const annotations = (await page.getAnnotations({ intent: 'display' })) as Array<Record<string, unknown>>;

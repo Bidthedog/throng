@@ -256,3 +256,5 @@ export type {
   WorkspaceContextProject,
   WorkspaceContextTab,
 } from './resources.js';
+
+export * from './external-programs.js';

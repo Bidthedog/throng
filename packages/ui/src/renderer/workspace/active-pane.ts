@@ -8,7 +8,11 @@
  */
 import { useSyncExternalStore } from 'react';
 
-export type ActivePane = 'files' | 'workspace' | 'projects';
+/**
+ * 082 FR-172 — every side-pane PANEL is a focus target of its own: the Projects and Sub-workspaces panels on the left,
+ * the File Explorer ('files') and Notifications panels on the right, each outlined while it holds the active pane.
+ */
+export type ActivePane = 'files' | 'workspace' | 'projects' | 'subworkspaces' | 'notifications';
 
 let current: ActivePane = 'workspace';
 const listeners = new Set<() => void>();

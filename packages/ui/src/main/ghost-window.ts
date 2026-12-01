@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain, screen } from 'electron';
-import { logExpected, type IShellIntegration } from '@throng/core';
+import { cssColourOr, logExpected, type IShellIntegration } from '@throng/core';
 import { denyRendererWindows } from './window-open-guard.js';
 
 /**
@@ -46,20 +46,33 @@ export interface GhostColours {
   accent: string;
   border: string;
 }
-let ghostColours: GhostColours = {
+const DEFAULT_GHOST_COLOURS: GhostColours = {
   surface: '#1e1f23',
   surfaceActive: '#2a2d34',
   text: '#e6e6e6',
   accent: '#6aa3ff',
   border: '#34363c',
 };
+let ghostColours: GhostColours = { ...DEFAULT_GHOST_COLOURS };
+
+/** 082 FR-064: each value is used only as a colour; one that is not falls back to this ghost's default for it. */
+function onlyColours(colours: GhostColours): GhostColours {
+  return {
+    surface: cssColourOr(colours.surface, DEFAULT_GHOST_COLOURS.surface),
+    surfaceActive: cssColourOr(colours.surfaceActive, DEFAULT_GHOST_COLOURS.surfaceActive),
+    text: cssColourOr(colours.text, DEFAULT_GHOST_COLOURS.text),
+    accent: cssColourOr(colours.accent, DEFAULT_GHOST_COLOURS.accent),
+    border: cssColourOr(colours.border, DEFAULT_GHOST_COLOURS.border),
+  };
+}
 
 /** The ghost's one-time shell. Content is set later via `__renderGhost`, which
  *  uses `textContent` (no HTML interpolation → no escaping/XSS concerns). Colours
  *  are CSS custom properties on :root, injected/updated by {@link applyGhostColours}
  *  from the active theme; the literals here are only the pre-theme fallback. */
-function shellHtml(): string {
-  const C = ghostColours;
+export function shellHtml(): string {
+  // Whatever reached `ghostColours`, only colours are written into the page (FR-064).
+  const C = onlyColours(ghostColours);
   const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
     :root{--g-surface:${C.surface};--g-surface-active:${C.surfaceActive};--g-text:${C.text};--g-accent:${C.accent};--g-border:${C.border}}
     html,body{margin:0;background:transparent;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
@@ -153,7 +166,7 @@ function applyGhostColours(): void {
  * and baked into the shell literals for the next ghost that is created.
  */
 export function setGhostTheme(colours: GhostColours): void {
-  ghostColours = { ...colours };
+  ghostColours = onlyColours(colours);
   applyGhostColours();
 }
 

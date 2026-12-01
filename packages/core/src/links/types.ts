@@ -60,6 +60,14 @@ export interface LinkResolutionRequest {
    * widen it, which is why main takes it without verification (unlike a root, I2).
    */
   readonly wslFlavour?: true;
+  /**
+   * 082 FR-001a, FR-001b. On an Open in OS Default Program request: `explicit` is the user's own command (the menu
+   * items), which hands the file over without asking; anything else is an implicit route (a double-click, Enter,
+   * Quick Open, a drop, a followed link), which main asks about first. Absent means implicit.
+   */
+  readonly route?: 'explicit' | 'implicit';
+  /** 082 FR-005. On a follow: the user confirmed the prompt for a location on another machine. */
+  readonly confirmed?: true;
 }
 
 export interface ResolvedLink {
@@ -68,8 +76,10 @@ export interface ResolvedLink {
   readonly kind: 'file' | 'folder';
   /** FR-021, decided against the panel's owning project root. */
   readonly inProject: boolean;
-  /** FR-039a, from `IExecutableExtensions`. A folder is never executable. */
+  /** 082 FR-003: the OS would run this file, from its name, mode and first bytes. A folder is never executable. */
   readonly executable: boolean;
+  /** 082 FR-004: a folder the OS launches as a program (an application bundle). Never opened; revealed. */
+  readonly bundle?: true;
   /** FR-030: whether an enabled preview provider accepts this file's type, and whether it is off. */
   readonly preview: 'none' | 'enabled' | 'disabled';
 }
@@ -99,7 +109,7 @@ export type LinkActionOutcome =
   | { readonly ok: true }
   | {
       readonly ok: false;
-      readonly reason: 'gone' | 'refused' | 'unreachable';
+      readonly reason: 'gone' | 'refused' | 'unreachable' | 'notRun';
       readonly path: string;
       /**
        * 045 FR-036, T229 (data-model §16.15): the OS's own words, set only when `reason` is `'refused'`
@@ -114,6 +124,11 @@ export type LinkActionOutcome =
  * only ever has to open in throng or raise the one notice.
  *
  * - `openInThrong` — an existing in-project file; the renderer opens it by the click rule (FR-110).
+ * - `revealed-not-run` — 082 FR-002, FR-004: an executable or an application bundle was revealed selected in its
+ *   parent and not run; the renderer names it in one inline notice.
+ * - `needs-confirm` — 082 FR-005: the target is on another machine; nothing was contacted. The renderer asks, then
+ *   follows again with `confirmed`.
+ * - `declined` — 082 FR-005: the user cancelled the prompt for another machine; nothing was contacted, nothing to show.
  * - `revealed` — OS Explorer was asked: a folder as itself, a file's parent with it selected, or an
  *   out-of-project location that is not there on its parent (FR-158a, FR-158b, FR-160a).
  * - `notFound` — an in-project first reading with nothing behind it (FR-160): one notice, no editor.
@@ -126,6 +141,9 @@ export type LinkActionOutcome =
 export type LinkFollowOutcome =
   | { readonly kind: 'openInThrong'; readonly link: ResolvedLink }
   | { readonly kind: 'revealed' }
+  | { readonly kind: 'revealed-not-run'; readonly path: string }
+  | { readonly kind: 'declined' }
+  | { readonly kind: 'needs-confirm'; readonly host: string; readonly target: string }
   | { readonly kind: 'notFound'; readonly path: string }
   | { readonly kind: 'unreachable'; readonly path: string }
   | { readonly kind: 'refused'; readonly path: string; readonly osReason?: string }

@@ -72,7 +72,7 @@ export function useProjectIdForRoot(projectRoot: string): string | undefined {
 export function useGridColumnWidths(
   projectRoot: string,
   filePath: string,
-): { widths: Widths; setWidth: (col: number, width: number) => void; resetWidth: (col: number) => void } {
+): { widths: Widths; setWidth: (col: number, width: number) => void; resetWidth: (col: number) => void; replaceWidths: (next: Widths) => void } {
   const key = pathCompareKey(filePath);
   const [widths, setWidths] = useState<Widths>(() => cache.get(key) ?? {});
   const documents = useServicesOptional()?.documents;
@@ -150,5 +150,6 @@ export function useGridColumnWidths(
     [key, apply],
   );
 
-  return { widths, setWidth, resetWidth };
+  // 082 FR-066: a structural edit re-indexes the whole map at once; stored and shown like any other change.
+  return { widths, setWidth, resetWidth, replaceWidths: apply };
 }

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -14,10 +15,9 @@ import {
   collectPanels,
   detachPanel,
   detachTab,
-  findPanelLocations,
   nextSubWorkspaceName,
   pickUnusedColour,
-  stripPanelFromSubWorkspaces,
+  stripPanelsFromSubWorkspaces,
   type NoticeSubject,
   type Panel,
   type SubWorkspace,
@@ -55,6 +55,9 @@ const DetachContext = createContext<DetachActions | null>(null);
 export function useDetach(): DetachActions | null {
   return useContext(DetachContext);
 }
+
+/** How long the cascade's per-panel announcements are collected before the persisted sub-workspaces are rewritten. */
+const PURGE_COALESCE_MS = 30;
 
 const newId = (): string => globalThis.crypto.randomUUID();
 
@@ -224,17 +227,21 @@ export function DetachProvider({ children }: { children: ReactNode }): ReactElem
     [ws, bridge, refresh, loadFull, reportError, clearError, subjectForSub],
   );
 
-  const purgePanel = useCallback<DetachActions['purgePanel']>(
-    (panelId) => {
-      void (async () => {
+  /** Panels destroyed and waiting for the one purge pass that handles them all (082 FR-114, FR-123). */
+  const pendingPurge = useRef<Set<string>>(new Set());
+  const purgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const purgeChain = useRef<Promise<void>>(Promise.resolve());
+
+  const purgePanels = useCallback(
+    async (panelIds: string[]) => {
+      {
         try {
           const { subWorkspaces: all } = await bridge.invoke<WorkspaceLoadSubsResult>(
             'workspace.loadSubWorkspaces',
             {},
           );
-          const affected = findPanelLocations(all, panelId);
-          if (affected.length === 0) return; // panel not mirrored anywhere persisted
-          const { list, deletedIds } = stripPanelFromSubWorkspaces(all, panelId);
+          const { list, deletedIds, affectedIds: affected } = stripPanelsFromSubWorkspaces(all, panelIds);
+          if (affected.length === 0) return; // no panel mirrored anywhere persisted
           // Per record (052 R3): each affected survivor is saved, the emptied are deleted, and no
           // unaffected record is sent at all.
           for (const survivor of list) {
@@ -261,9 +268,25 @@ export function DetachProvider({ children }: { children: ReactNode }): ReactElem
           // many-things mechanism is US3's affected list.
           reportError(messageOf(err), 'update your sub-workspaces after destroying a panel');
         }
-      })();
+      }
     },
     [bridge, refresh, loadFull, reportError, clearError],
+  );
+
+  const purgePanel = useCallback<DetachActions['purgePanel']>(
+    (panelId) => {
+      pendingPurge.current.add(panelId);
+      // The announcements of one destroy arrive one by one: wait a beat, then handle them all together.
+      if (purgeTimer.current !== null) return;
+      purgeTimer.current = setTimeout(() => {
+        purgeTimer.current = null;
+        const ids = [...pendingPurge.current];
+        pendingPurge.current.clear();
+        // One pass at a time: each reads the persisted set only after the one before it has written (FR-114, FR-123).
+        purgeChain.current = purgeChain.current.then(() => purgePanels(ids));
+      }, PURGE_COALESCE_MS);
+    },
+    [purgePanels],
   );
 
   const value = useMemo<DetachActions>(

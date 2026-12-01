@@ -13,6 +13,11 @@ export interface CurrentUser {
   userId: string;
   /** Friendly display name of the current OS user. */
   userName: string;
+  /**
+   * What the system itself knows the account by (the SID on Windows), when it can say (082 FR-026). Endpoint names derive
+   * from it, not from `userId`, which stays the user name so stored records keep their owner.
+   */
+  accountId?: string;
 }
 
 export interface IUserContext {

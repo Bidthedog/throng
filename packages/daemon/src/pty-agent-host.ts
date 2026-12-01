@@ -1,4 +1,5 @@
 import { resolveIpcAddress, sensitive } from '@throng/core';
+import { randomBytes } from 'node:crypto';
 import { connect, type Socket } from 'node:net';
 import process from 'node:process';
 import {
@@ -54,8 +55,11 @@ const CONNECT_RETRY_MS = 200;
  * handle immediately and queues the command until the agent connects (then flushes).
  */
 export class PtyAgentHost implements IPtyHost {
+  /** Held only by this component and the host it starts: the host closes a connection whose hello lacks it (082 FR-030). */
+  private readonly launchSecret = randomBytes(16).toString('hex');
   private socket: Socket | null = null;
-  private readonly outbox: string[] = [];
+  /** Commands held until an agent connects; a keyed one belongs to a terminal and goes when that terminal does (082 FR-036). */
+  private readonly outbox: { readonly key: number | null; readonly line: string }[] = [];
   private buffer = '';
   private nextKey = 1;
   private disposing = false;
@@ -82,6 +86,8 @@ export class PtyAgentHost implements IPtyHost {
   private readonly liveKeys = new Set<number>();
   /** 055 R5 — each live key's shell OS pid, from its `started` ack. */
   private readonly osPids = new Map<number, number>();
+  private readonly problemCbs: ((problem: { id: string; kind: 'notSet' | 'missing'; path?: string }) => void)[] = [];
+  private readonly startedCbs = new Map<number, Set<(osPid: number) => void>>();
   /** 055 T101 — each live key's console host, from the agent's `conhost` event. */
   private readonly conhostPids = new Map<number, number>();
   /** Each live key's shell start, on the clock of its children, from the agent's `childprocs` (`shellStartedAt`). */
@@ -115,7 +121,7 @@ export class PtyAgentHost implements IPtyHost {
      * Starts the agent. `report` hands back why a launch failed, for the panel; `alreadyLogged` says the
      * launcher recorded it itself (a watched spawn), so the host does not record the same failure twice.
      */
-    private readonly launch: (pipeName: string, report: (reason: string, alreadyLogged?: boolean) => void) => void,
+    private readonly launch: (pipeName: string, report: (reason: string, alreadyLogged?: boolean) => void, secret: string) => void,
     private readonly budgets: AgentBudgets = DEFAULT_AGENT_BUDGETS,
     private readonly log: (level: LogLevel, message: string) => void = logToConsole,
   ) {
@@ -147,7 +153,7 @@ export class PtyAgentHost implements IPtyHost {
       // lapse, with no terminal open, and would then reach nobody (066 FR-007). Unless the launcher
       // already recorded it — one condition, one record.
       if (!alreadyLogged) this.log('error', `PTY agent launch failed: ${reason}`);
-    });
+    }, this.launchSecret);
   }
 
   /** True once the daemon has closed this host on purpose: an agent exit after it was asked for (FR-008). */
@@ -183,10 +189,13 @@ export class PtyAgentHost implements IPtyHost {
     sock.on('connect', () => {
       connected = true;
       this.socket = sock;
+      // 082 FR-038: whatever the previous host left unfinished is not part of this one's first message.
+      this.buffer = '';
       // First frame: hand the agent our pid so it self-terminates (reaping its
       // terminals) if we die without a clean pipe close (T134).
-      sock.write(encodeLine({ op: 'hello', daemonPid: process.pid }));
-      for (const line of this.outbox) sock.write(line);
+      sock.write(encodeLine({ op: 'hello', daemonPid: process.pid, secret: this.launchSecret }));
+      if (this.programPaths) sock.write(encodeLine({ op: 'programs', paths: this.programPaths }));
+      for (const queued of this.outbox) sock.write(queued.line);
       this.outbox.length = 0;
       // Only now is there an agent that could ack: start each pending key's readiness
       // budget FROM CONNECT (C7), never from start().
@@ -195,6 +204,7 @@ export class PtyAgentHost implements IPtyHost {
     sock.on('data', (chunk: string) => this.ingest(chunk));
     sock.on('close', () => {
       if (this.socket === sock) this.socket = null;
+      this.buffer = '';
       if (this.disposing || !connected) return;
       // An ESTABLISHED agent connection dropped: the agent process died (crash /
       // external kill) while the daemon lives. Its ConPTYs are gone, so surface an
@@ -284,8 +294,29 @@ export class PtyAgentHost implements IPtyHost {
     this.readyTimers.set(key, timer);
   }
 
+  /** A program the terminal host needed was not usable (082 FR-014d). */
+  onProgramProblem(cb: (problem: { id: string; kind: 'notSet' | 'missing'; path?: string }) => void): void {
+    this.problemCbs.push(cb);
+  }
+
   /** Drop all per-terminal state for a key that has ended (avoids leaks + double-fire). */
+
+  onShellStarted(handle: PtyHandle, cb: (osPid: number) => void): () => void {
+    const known = this.osPids.get(handle.pid);
+    if (known !== undefined) {
+      cb(known);
+      return () => undefined;
+    }
+    const set = this.startedCbs.get(handle.pid) ?? new Set();
+    set.add(cb);
+    this.startedCbs.set(handle.pid, set);
+    return () => void set.delete(cb);
+  }
+
   private forgetKey(key: number): void {
+    this.startedCbs.delete(key);
+    // 082 FR-036: nothing queued for a terminal that has ended, or failed, may reach a host that connects later.
+    for (let i = this.outbox.length - 1; i >= 0; i -= 1) if (this.outbox[i]!.key === key) this.outbox.splice(i, 1);
     this.dataCbs.delete(key);
     this.exitCbs.delete(key);
     this.liveKeys.delete(key);
@@ -306,10 +337,37 @@ export class PtyAgentHost implements IPtyHost {
     }
   }
 
+  /** The confirmed external-program paths the agent starts helpers from (082 FR-015); resent on every connect. */
+  private programPaths: Record<string, string | false> | null = null;
+
+  setPrograms(paths: Readonly<Record<string, string | false>>): void {
+    this.programPaths = { ...paths };
+    if (this.socket) this.socket.write(encodeLine({ op: 'programs', paths: this.programPaths }));
+  }
+
+  /**
+   * The launch was held back until the paths were known (082): launch now, and start a fresh connect budget if the old
+   * one has lapsed. Does nothing while an agent is connected.
+   */
+  launchHeldAgent(): void {
+    if (this.disposing || this.socket) return;
+    this.launchAgent(true);
+    if (this.connectLapsed) {
+      this.connectLapsed = false;
+      this.connectWithRetry(Date.now() + this.budgets.connectMs);
+    }
+  }
+
   private sendCmd(cmd: AgentCommand): void {
     const line = encodeLine(cmd);
-    if (this.socket) this.socket.write(line);
-    else this.outbox.push(line);
+    if (this.socket) {
+      this.socket.write(line);
+      return;
+    }
+    const key = 'key' in cmd ? cmd.key : null;
+    // 082 FR-036: a keyed command for a terminal that is no longer live is dropped, never queued.
+    if (key !== null && cmd.op !== 'start' && !this.liveKeys.has(key)) return;
+    this.outbox.push({ key, line });
   }
 
   private ingest(chunk: string): void {
@@ -394,6 +452,9 @@ export class PtyAgentHost implements IPtyHost {
         }
         break;
       }
+      case 'programProblem':
+        for (const cb of this.problemCbs) cb({ id: ev.id, kind: ev.kind, ...(ev.path !== undefined ? { path: ev.path } : {}) });
+        break;
       case 'conhost':
         if (this.liveKeys.has(ev.key) && typeof ev.pid === 'number') this.conhostPids.set(ev.key, ev.pid);
         break;
@@ -401,7 +462,10 @@ export class PtyAgentHost implements IPtyHost {
         // The readiness ack (pty-agent-protocol.ts:26): the agent's ConPTY is spawned.
         // Whatever the shell does next — including printing nothing for a long time —
         // is no longer this budget's business.
-        if (typeof ev.pid === 'number') this.osPids.set(ev.key, ev.pid);
+        if (typeof ev.pid === 'number') {
+          this.osPids.set(ev.key, ev.pid);
+          for (const cb of this.startedCbs.get(ev.key) ?? []) cb(ev.pid);
+        }
         const timer = this.readyTimers.get(ev.key);
         if (timer) {
           clearTimeout(timer);
@@ -421,6 +485,7 @@ export class PtyAgentHost implements IPtyHost {
       handlePid: key,
       osPid: this.osPids.get(key) ?? null,
       conhostPid: this.conhostPids.get(key) ?? null,
+      ...(this.shellStarts.has(key) ? { osStartedAt: this.shellStarts.get(key)! } : {}),
     }));
   }
 

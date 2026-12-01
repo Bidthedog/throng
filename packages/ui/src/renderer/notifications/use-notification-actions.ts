@@ -6,6 +6,7 @@ import { useProjects } from '../state/projects-store.js';
 import { useWorkspaceOptional } from '../state/workspace-store.js';
 import { useNotifyOptional } from '../common/notification.js';
 import { openIconSetsFolder } from '../common/open-icon-sets-folder.js';
+import { openProgramDialog } from '../external-programs/use-program-availability.js';
 import { useNotifications } from './use-notifications.js';
 
 /**
@@ -73,6 +74,7 @@ export function useNotificationActions(): {
           return activeProject?.id === action.projectId && layout !== null;
         case 'openPreferences':
         case 'openIconSetsFolder':
+        case 'openProgram':
           return true;
       }
     },
@@ -96,6 +98,9 @@ export function useNotificationActions(): {
         }
         case 'openPreferences':
           window.throng?.openPreferences?.('settings', action.section);
+          return;
+        case 'openProgram':
+          openProgramDialog(action.programId, action.settingKey);
           return;
         case 'openIconSetsFolder':
           // No set named: main opens the icon sets directory itself (contracts/icon-sets-ipc.md).

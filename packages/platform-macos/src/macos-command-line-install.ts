@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { lstat, readlink, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path/posix';
-import { logExpected, type CommandLineStatus, type ICommandLineInstall } from '@throng/core';
+import { logExpected, NO_PROGRAMS, type IExternalProgramResolver, type CommandLineStatus, type ICommandLineInstall } from '@throng/core';
 
 /** Where the command goes: on every Mac's default PATH, and where Homebrew on Intel and most installers put theirs. */
 export const DEFAULT_LINK_PATH = '/usr/local/bin/throng';
@@ -27,11 +27,16 @@ export function appleScriptString(value: string): string {
 const USER_CANCELED = /\(-128\)|User canceled/i;
 
 /** The system administrator prompt, through `osascript … with administrator privileges` (070 R20). */
-export const osascriptAdministrator: PrivilegedRunner = (command) =>
+export const osascriptAdministrator = (programs: IExternalProgramResolver): PrivilegedRunner => (command) =>
   new Promise((resolve, reject) => {
+    const resolved = programs.resolve('osascript');
+    if (resolved.kind !== 'ok') {
+      reject(new Error(resolved.kind === 'missing' ? `osascript no longer exists at ${resolved.path}` : 'osascript is not set'));
+      return;
+    }
     const script = `do shell script ${appleScriptString(command)} with administrator privileges`;
     // child-exempt: every failure rejects with its stderr, and MacosCommandLineInstall.run, the only caller, records each through logExpected; a declined prompt is routine, so logChildFailure's error line would be wrong.
-    execFile('osascript', ['-e', script], { timeout: 5 * 60_000, encoding: 'utf8' }, (error, _stdout, stderr) => {
+    execFile(resolved.path, ['-e', script], { timeout: 5 * 60_000, encoding: 'utf8' }, (error, _stdout, stderr) => {
       if (!error) {
         resolve();
         return;
@@ -64,6 +69,8 @@ export interface MacosCommandLineInstallOptions {
   readonly execPath: string;
   readonly linkPath?: string;
   readonly privileged?: PrivilegedRunner;
+  /** Where `osascript` is, when no `privileged` runner is given. */
+  readonly programs?: IExternalProgramResolver;
 }
 
 /**
@@ -83,7 +90,7 @@ export class MacosCommandLineInstall implements ICommandLineInstall {
     const bundle = bundleOf(opts.execPath);
     this.script = bundle === null ? null : join(bundle, 'Contents', SCRIPT_IN_CONTENTS);
     this.linkPath = opts.linkPath ?? DEFAULT_LINK_PATH;
-    this.privileged = opts.privileged ?? osascriptAdministrator;
+    this.privileged = opts.privileged ?? osascriptAdministrator(opts.programs ?? NO_PROGRAMS);
     this.available = this.script !== null;
     if (!this.available) this.unavailableReason = 'This copy of throng is not running from an app bundle, so it has no command to install.';
   }

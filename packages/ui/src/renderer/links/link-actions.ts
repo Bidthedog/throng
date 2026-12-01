@@ -65,6 +65,8 @@ export interface LinkActionDeps {
  */
 export type LinkFailure =
   | Extract<LinkActionOutcome, { ok: false }>
+  /** 082 FR-002: an executable or application bundle was shown in the file manager and not run. */
+  | { readonly ok: false; readonly reason: 'notRun'; readonly path: string; readonly osReason?: undefined }
   | { readonly ok: false; readonly reason: 'notFound'; readonly path: string; readonly osReason?: undefined }
   | {
       readonly ok: false;
@@ -101,6 +103,8 @@ export function linkFailureMessage(outcome: LinkFailure): string {
         : `That link could not be opened: ${outcome.osReason}`;
     case 'failed':
       return `Following that link went wrong: ${outcome.message}`;
+    case 'notRun':
+      return `throng did not run ${outcome.path.split(/[\\/]/).filter(Boolean).pop() ?? 'it'}. It is shown in your file manager.`;
   }
 }
 
@@ -218,6 +222,8 @@ export async function performLinkTarget(args: {
   /** FR-004's position, when the link carried one. */
   readonly position?: LinkPosition;
   readonly deps: LinkActionDeps;
+  /** 082 FR-001a: `explicit` is the user's own Open in OS Default Program; a followed link is `implicit`. */
+  readonly route?: 'explicit' | 'implicit';
 }): Promise<void> {
   const { target, link, request, position, deps } = args;
 
@@ -241,7 +247,7 @@ export async function performLinkTarget(args: {
       await report(deps, deps.revealInOsExplorer(request));
       return;
     case 'osDefaultProgram':
-      await report(deps, deps.openInOsDefaultProgram(request));
+      await report(deps, deps.openInOsDefaultProgram({ ...request, route: args.route ?? 'explicit' }));
       return;
   }
 }
@@ -274,7 +280,7 @@ export interface LinkFollowDeps {
    * that supplies none keeps the editor's own "cannot open" message. A reader, like `previewIsDefault`,
    * because the deps are built once and the preference changes live.
    */
-  readonly opensInOs?: (link: ResolvedLink) => boolean | Promise<boolean>;
+  readonly opensInOs?: (link: ResolvedLink, options?: { readonly ignoreSetting?: boolean }) => boolean | Promise<boolean>;
 }
 
 /**
@@ -353,19 +359,22 @@ export async function followLink(args: {
       // 067 FR-131 — a file throng cannot open goes to the OS as a File Explorer double-click sends it.
       // Only an in-project file the click rule would have put in an editor, and never one whose default
       // open action is its preview; everything else keeps the route it had.
-      const target =
-        clickTarget === 'editor' &&
-        link.kind === 'file' &&
-        link.inProject &&
-        !previewIsDefault &&
-        (await deps.opensInOs?.(link)) === true
-          ? 'osDefaultProgram'
-          : clickTarget;
+      const editorBound = clickTarget === 'editor' && link.kind === 'file' && link.inProject && !previewIsDefault;
+      // 082 FR-001, FR-002: an executable the editor refuses is shown in the file manager and never run, whatever
+      // Open unsupported files in the OS is set to. One notice says so; a repeat flashes it.
+      if (editorBound && link.executable && (await deps.opensInOs?.(link, { ignoreSetting: true })) === true) {
+        const shown = await osLinkActions().revealInOsExplorer(request);
+        deps.reportFailure(shown.ok ? { ok: false, reason: 'notRun', path: link.path } : shown);
+        return;
+      }
+      // Any other refused file is handed to the OS only through the consent prompt (FR-001b): the route is implicit.
+      const target = editorBound && (await deps.opensInOs?.(link)) === true ? 'osDefaultProgram' : clickTarget;
       await performLinkTarget({
         target,
         link,
         request,
         ...(position === undefined ? {} : { position }),
+        route: 'implicit',
         deps: {
           openInEditor: deps.openInEditor,
           openInPreview: deps.openInPreview,
@@ -376,6 +385,13 @@ export async function followLink(args: {
       return;
     }
     case 'revealed':
+    case 'declined':
+      return;
+    case 'revealed-not-run':
+      deps.reportFailure({ ok: false, reason: 'notRun', path: outcome.path });
+      return;
+    case 'needs-confirm':
+      // Main asks and follows again itself; a bare answer means a main that did not, so nothing is contacted.
       return;
     case 'rejected':
       // I1 / FR-156: main refused the request itself. Nothing a user can do produces one, so a notice

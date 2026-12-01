@@ -18,6 +18,13 @@ import { foldKey, type DescriptorGroup } from './group-descriptors.js';
 export interface RevealRequest {
   name: string;
   nonce: number;
+  /**
+   * Which nonce the reveal has already acted on, held by whoever made the request (082 T362, 014 FR-013). The tabs share
+   * one scrolling element and each mounts afresh on a switch, so a record kept in the tab would forget, and the request —
+   * which stays in the window's state — would scroll the tab back to the setting it was opened at every time the user
+   * returned to it. Absent, the hook keeps its own record.
+   */
+  handled?: { nonce: number | null };
 }
 
 export interface RevealableDescriptor {
@@ -39,13 +46,20 @@ export function useRevealRow(
   folds: RevealFolds,
   testIds: { row: (key: string) => string; group: (group: string) => string },
 ): void {
-  const handled = useRef<number | null>(null);
+  const own = useRef<number | null>(null);
   useEffect(() => {
-    if (!request || handled.current === request.nonce) return;
+    if (!request) return;
+    const box = request.handled;
+    const handledNonce = (): number | null => (box ? box.nonce : own.current);
+    const markHandled = (): void => {
+      if (box) box.nonce = request.nonce;
+      else own.current = request.nonce;
+    };
+    if (handledNonce() === request.nonce) return;
     const row = descriptors.find((d) => d.key === request.name);
     const group = row?.group ?? request.name;
     if (!groups.some((g) => g.group === group)) {
-      handled.current = request.nonce;
+      markHandled();
       return;
     }
     const keys = [foldKey(group)];
@@ -56,7 +70,7 @@ export function useRevealRow(
       folds.toggle(folded);
       return;
     }
-    handled.current = request.nonce;
+    markHandled();
     const testId = row ? testIds.row(row.key) : testIds.group(group);
     const target = [...document.querySelectorAll<HTMLElement>('[data-testid]')].find(
       (el) => el.getAttribute('data-testid') === testId,

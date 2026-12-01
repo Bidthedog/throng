@@ -7,6 +7,7 @@
  * (SC-010).
  */
 import type { IconKey } from '../icons/icon-keys.js';
+import type { HelpTarget } from '../help/help-focus.js';
 import type { PanelConfig, PanelKind } from '../workspace/model.js';
 
 /**
@@ -22,6 +23,8 @@ export interface FlavourOption {
   /** Whether this shell can report its working directory as configured (025 follow-up).
    *  False disables "Reopen in the last directory" rather than offering an inert control. */
   reportsDirectory?: boolean;
+  /** Why this option cannot be started (082 FR-014): shown disabled, with a link to the setting that holds it. */
+  unusable?: string;
 }
 
 /**
@@ -163,6 +166,8 @@ export interface PanelTypeDescriptor<V extends PanelTypeValues = PanelTypeValues
    * `listOfferable()` is the only listing that reads it.
    */
   offered?: boolean;
+  /** 082 FR-164: the guide section F1 opens over a panel of this type (a guide-map task, checked by `helpUrl`). */
+  help?: HelpTarget;
   inputs: PanelTypeInputSpec[];
   defaults(ctx: PanelTypeContext): V;
   validate(values: V, ctx: PanelTypeContext): ValidationResult;

@@ -1,0 +1,26 @@
+/*
+ * 082 FR-014t — the card a feature shows when it is off because a program is not set, missing or denied. It wears the
+ * app's notice look (surface, border, radius, padding and type from the notice tokens, in theme.css `.notice`), laid
+ * out inline rather than floating, with the cog and dismiss icon buttons at its end. Every colour is the theme's.
+ */
+.program-reason-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 10px;
+  padding: var(--throng-notice-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--throng-notice-radius);
+  /* The warning notice's own edge (theme.css `.notice--warning`): this card is a warning, so it wears it (FR-014t). */
+  border-left: 3px solid var(--throng-colour-warning);
+  /* FR-014t: yellow, as a warning entry in the Notifications panel is (068 FR-071 tint over the surface). */
+  background: linear-gradient(var(--throng-colour-notificationWarningTint), var(--throng-colour-notificationWarningTint)), var(--throng-colour-surface);
+  color: var(--throng-colour-text);
+  font-size: var(--throng-notice-font-size);
+  line-height: var(--throng-notice-line-height);
+}
+
+.program-reason-card__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}

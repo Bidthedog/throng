@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
-import type { IExecutableExtensions, IFontEnumeration, IPlatformInfo, IRefusedUriSchemes, OsName } from '@throng/core';
+import { NO_PROGRAMS, type IExternalProgramResolver, type IFontEnumeration, type IPlatformInfo, type IRefusedUriSchemes, type OsName } from '@throng/core';
 import { logChildFailure } from '@throng/platform-node';
 
 /**
@@ -27,10 +27,15 @@ export class LinuxPlatformInfo implements IPlatformInfo {
 
 /** Font families from fontconfig. A machine without it gets an empty list, which the picker already handles. */
 export class LinuxFontEnumeration implements IFontEnumeration {
+  constructor(private readonly programs: IExternalProgramResolver = NO_PROGRAMS) {}
+
   listInstalledFamilies(): Promise<string[]> {
+    const resolved = this.programs.resolve('fcList');
+    // Not set or missing: the picker lists no installed fonts, as on a machine without fontconfig.
+    if (resolved.kind !== 'ok') return Promise.resolve([]);
     return new Promise((resolve) => {
       execFile(
-        'fc-list',
+        resolved.path,
         [':', 'family'],
         { timeout: 10_000, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
         (error, stdout, stderr) => {
@@ -48,37 +53,6 @@ export class LinuxFontEnumeration implements IFontEnumeration {
         },
       );
     });
-  }
-}
-
-/** File types the desktop's opener would run rather than show (045 FR-015's question, asked of Linux). */
-const LINUX_EXECUTABLE_EXTENSIONS: readonly string[] = [
-  '.appimage',
-  '.bash',
-  '.bin',
-  '.csh',
-  '.desktop',
-  '.fish',
-  '.ksh',
-  '.pl',
-  '.py',
-  '.rb',
-  '.run',
-  '.sh',
-  '.zsh',
-];
-
-export class LinuxExecutableExtensions implements IExecutableExtensions {
-  isExecutable(filePath: string): boolean {
-    if (typeof filePath !== 'string' || filePath.length === 0 || /[\\/]$/.test(filePath)) return false;
-    const name = filePath.slice(filePath.lastIndexOf('/') + 1);
-    const dot = name.lastIndexOf('.');
-    if (dot <= 0 || dot === name.length - 1) return false;
-    return LINUX_EXECUTABLE_EXTENSIONS.includes(name.slice(dot).toLowerCase());
-  }
-
-  executableExtensions(): readonly string[] {
-    return LINUX_EXECUTABLE_EXTENSIONS;
   }
 }
 

@@ -18,8 +18,8 @@ import type { NetworkReader } from './windows-process-metrics.js';
  * posts the sums after each buffer the session delivers. The caller's loop only ever adds those sums up.
  *
  * Sessions are named `throng-net-<pid>`. Each is stopped on `dispose` and, best effort, on process exit; one
- * left behind by a collector that crashed is stopped by the next one to start, since the system allows only
- * 64 sessions and a leaked one holds its buffers until reboot.
+ * left behind by a collector that crashed is stopped by the next one to start, whether or not another process
+ * now holds that pid, since the system allows only 64 sessions and a leaked one holds its buffers until reboot.
  */
 const require = createRequire(import.meta.url);
 
@@ -288,17 +288,7 @@ function properties(layout: Layout, realTime: boolean): Buffer {
   return buf;
 }
 
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    logExpected('windows-network-trace: probe session owner', "a stale session's owner has usually exited — finding that is what this probe is for", error);
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
-/** Stop every `throng-net-<pid>` session whose owner is no longer running. Best effort. */
+/** Stop every `throng-net-<pid>` session an earlier collector left, whoever holds that pid now. Best effort. */
 async function stopStaleSessions(api: TraceFfi): Promise<void> {
   const each = api.layout.props.size + NAME_BYTES * 2;
   const block = Buffer.alloc(each * MAX_SESSIONS);
@@ -316,11 +306,17 @@ async function stopStaleSessions(api: TraceFfi): Promise<void> {
     const at = one.readUInt32LE(api.layout.props.loggerNameOffset);
     const raw = one.subarray(at, at + NAME_BYTES).toString('utf16le');
     const name = raw.slice(0, Math.max(0, raw.indexOf('\0')));
-    const owner = name.startsWith(SESSION_PREFIX) ? Number(name.slice(SESSION_PREFIX.length)) : NaN;
-    if (Number.isInteger(owner) && owner !== process.pid && !isRunning(owner)) {
-      await api.stop(name, properties(api.layout, false));
-    }
+    if (isLeftBehind(name, `${SESSION_PREFIX}${process.pid}`)) await api.stop(name, properties(api.layout, false));
   }
+}
+
+/**
+ * Whether a trace session is one an earlier throng collector left (082 FR-040): its name is exactly a throng session
+ * name, and it is not this collector's own. The owner's process id says nothing — the system reuses it, and a session
+ * whose id another process now holds is still ours to stop. A trace some other program started never carries the name.
+ */
+export function isLeftBehind(sessionName: string, ownName: string): boolean {
+  return /^throng-net-\d+$/.test(sessionName) && sessionName !== ownName;
 }
 
 // Plain CommonJS, evaluated in the worker (the off-loop-exec.ts pattern): no module of its own to resolve, so

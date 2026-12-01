@@ -45,6 +45,8 @@ export interface FailureEnvelope {
 }
 
 export type OkOrError = { ok: true } | FailureEnvelope;
+/** A delete in which some items failed: the root-relative paths that were removed and that failed (082 FR-086). */
+export type DeleteResult = { ok: true } | (FailureEnvelope & { readonly removed?: string[]; readonly failed?: string[] });
 /** One completed move — both paths ABSOLUTE, as the OS spelled them (019, FR-001). */
 export interface MovePair {
   readonly from: string;
@@ -283,7 +285,7 @@ export class FilesService {
     reportingWindowId?: number,
   ): Promise<OkOrError> {
     if (!this.root) return { error: NO_ROOT };
-    if (relPath === '') return { error: 'The project root cannot be renamed.' };
+    if (relPath === '') return { error: 'That is the project folder itself, so it was not renamed.' };
     const name = newName.trim();
     const problem = nameProblem(name);
     if (problem !== null) return { error: problem };
@@ -377,7 +379,7 @@ export class FilesService {
       bracketOpen = true;
       this.onMoveStarted?.(srcRelPaths.filter((rel) => rel !== '').map((rel) => this.absOf(rel)));
       for (const rel of srcRelPaths) {
-        if (rel === '') return { error: 'The project root cannot be moved.' };
+        if (rel === '') return { error: 'That is the project folder itself, so it was not moved.' };
         const srcAbs = this.absOf(rel);
         const srcReal = await this.fs.realpath(srcAbs);
         // Dropping an item onto its OWN current folder is a no-op — never the
@@ -386,7 +388,7 @@ export class FilesService {
         const srcParentReal = await this.fs.realpath(dirname(srcAbs));
         if (srcParentReal === destReal) continue;
         if (!isDropAllowed(srcReal, destReal, rootReal)) {
-          return { error: 'Cannot move there.' };
+          return { error: 'That destination is the item itself, inside it, or outside the project, so nothing was moved.' };
         }
         if (await this.fs.exists(join(destAbs, basename(srcAbs)))) {
           return { error: `"${basename(srcAbs)}" already exists in the destination.` };
@@ -406,7 +408,7 @@ export class FilesService {
     }
   }
 
-  async delete(relPaths: readonly string[], mode: DeleteMode): Promise<OkOrError> {
+  async delete(relPaths: readonly string[], mode: DeleteMode): Promise<DeleteResult> {
     if (!this.root) return { error: NO_ROOT };
     // Delete EVERY item independently: one failure (a locked file, or an item
     // already removed because a selected parent folder was deleted first) must not
@@ -416,9 +418,12 @@ export class FilesService {
     /** The first system reason a failure carried: the notice says what went wrong, not only which item. */
     let reason: string | null = null;
     const removed: string[] = [];
+    const removedRel: string[] = [];
+    const failedRel: string[] = [];
     for (const rel of relPaths) {
       if (rel === '') {
         failures.push('the project root');
+        failedRel.push(rel);
         continue;
       }
       const abs = this.absOf(rel);
@@ -429,22 +434,28 @@ export class FilesService {
         if (!(await this.fs.exists(abs))) continue;
         if (!(await this.within(abs))) {
           failures.push(basename(abs));
+          failedRel.push(rel);
           continue;
         }
         if (mode === 'recycle') await this.fs.trash(abs);
         else await this.fs.delete(abs);
         removed.push(abs);
+        removedRel.push(rel);
       } catch (error) {
         logCaught(`files-service: delete ${abs}`, error);
         failures.push(basename(abs));
+        failedRel.push(rel);
         reason ??= error instanceof Error ? error.message : String(error);
       }
     }
     // Let the editor coordinator mark any open editor of a removed file dirty (FR-099).
     if (removed.length > 0) this.onDeleted?.(removed);
     if (failures.length === 0) return { ok: true };
+    // `removed` and `failed` let the window record one undo entry for what did reach the bin (082 FR-086).
     return {
       error: `Could not delete ${failures.length} item${failures.length === 1 ? '' : 's'} (${failures.join(', ')}).${reason ? ` ${reason}` : ''}`,
+      removed: removedRel,
+      failed: failedRel,
     };
   }
 

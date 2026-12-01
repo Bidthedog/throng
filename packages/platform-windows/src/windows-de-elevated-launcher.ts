@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { join } from 'node:path';
 import process from 'node:process';
+import { NO_PROGRAMS, type IExternalProgramResolver } from '@throng/core';
 
 /**
  * Launches a process **de-elevated** (at the interactive user's medium integrity)
@@ -13,6 +13,8 @@ import process from 'node:process';
  * agent connects back on its own.
  */
 export class WindowsDeElevatedLauncher {
+  constructor(private readonly programs: IExternalProgramResolver = NO_PROGRAMS) {}
+
   isAvailable(): boolean {
     return process.platform === 'win32';
   }
@@ -28,13 +30,12 @@ export class WindowsDeElevatedLauncher {
    * forever with no prompt and no error (#94).
    */
   launch(file: string, args: string[], report?: (reason: string) => void): void {
-    const powershell = join(
-      process.env.SystemRoot ?? 'C:\\Windows',
-      'System32',
-      'WindowsPowerShell',
-      'v1.0',
-      'powershell.exe',
-    );
+    // 082 FR-014: PowerShell comes from the path the user confirmed, never from a lookup.
+    const resolved = this.programs.resolve('powershell');
+    if (resolved.kind !== 'ok') {
+      report?.(resolved.kind === 'missing' ? `powershell no longer exists at ${resolved.path}` : 'powershell is not set');
+      return;
+    }
     // Hand the de-elevated process a REAL working directory rather than NULL. A NULL
     // lpCurrentDirectory to CreateProcessWithTokenW leaves the child's cwd undefined,
     // which can break module/asset resolution for the launched node/agent.
@@ -51,7 +52,7 @@ export class WindowsDeElevatedLauncher {
     const script = buildLaunchScript(file, args, cwd);
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     // child-exempt: watched by hand below — its error and a non-zero exit with stderr go to `report`, which PtyAgentHost logs at error (066 FR-007); watchChild would log each failure twice
-    const child = spawn(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
+    const child = spawn(resolved.path, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
       // stdout stays ignored — the agent's own output belongs on the pipe, not here.
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,

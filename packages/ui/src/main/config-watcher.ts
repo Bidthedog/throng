@@ -257,7 +257,8 @@ export function startConfigWatcher(deps: {
   store: IConfigStore;
   watcher: IFileWatcher;
   config: IConfigSettings;
-  broadcast: (payload: ConfigPayload) => void;
+  /** `settingsUnreadable`: the payload's settings are the shipped defaults standing in for a file that cannot be read. */
+  broadcast: (payload: ConfigPayload, read: { settingsUnreadable: boolean }) => void;
   loadIconSets?: () => readonly UserIconSetDto[];
   /** Injected at the main composition root; defaults here so existing callers are unaffected. */
   policy?: ConfigWatchPolicy;
@@ -277,8 +278,21 @@ export function startConfigWatcher(deps: {
          * watcher is watching, so it has already queued the event whose read WILL be current.
          */
         if (isSupersededPayload(deps.store, result.payload)) return;
-        deps.broadcast(result.payload);
+        deps.broadcast(result.payload, { settingsUnreadable: result.settingsUnreadable });
       },
     );
   });
+}
+
+/**
+ * The settings UI main adopts from a watcher read: the payload's, except that the confirmed external programs outlive a
+ * settings file that cannot be read (082 FR-014b, FR-014b2, FR-014c).
+ *
+ * An unreadable file is broadcast as the shipped defaults (G7 above), and the defaults confirm no program. Adopting that
+ * would read as "no confirmed paths": the first-start dialog would open in the middle of a session (and make the window
+ * under it inert), and the background component would be told every program is unset. The dialog belongs to a start, and
+ * throng never changes a confirmed path itself, so the last paths the app read stay until the file can be read again.
+ */
+export function settingsToAdopt(previous: AppSettings, next: AppSettings, settingsUnreadable: boolean): AppSettings {
+  return settingsUnreadable ? { ...next, externalPrograms: previous.externalPrograms } : next;
 }

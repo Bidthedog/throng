@@ -2,7 +2,9 @@
  * POSIX code Linux and macOS share as-is (070 R1, contracts/platform-services-macos.md *Shared POSIX code*). Neutral
  * names; `platform-linux` re-exports each under its old `Linux*` name, so nothing Linux imports moved.
  */
-export { ensureOwnerOnlyDir } from './owner-only-dir.js';
+export { ensureOwnerOnlyDir, resolveIpcDirectory } from './owner-only-dir.js';
+export { PosixRuntimeDir } from './posix-runtime-dir.js';
+export { PosixEndpointSecurity } from './posix-endpoint-security.js';
 export {
   NoDeElevatedLauncher,
   PosixDirectoryLock,

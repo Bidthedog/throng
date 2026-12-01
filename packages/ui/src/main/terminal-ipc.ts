@@ -1,7 +1,8 @@
 import type { TerminalOutputRoutes } from './terminal-output-routes.js';
 import { homedir } from 'node:os';
 import { ipcMain, type WebContents } from 'electron';
-import { statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import {
   hyperlinkAdvertisementEnv,
   logCaught,
@@ -11,12 +12,19 @@ import {
   shellHistoryOff,
   resolveStartDirectory,
   fallbackToReport,
+  inRootSpelling,
   requestedStartDirectory,
   isTransportFailure,
   submitsCommand,
   TERMINAL_END_TIMEOUT_MS,
   type IClipboard,
   type IForegroundHandoff,
+  type IExternalProgramResolver,
+  shellProgramId,
+  terminalRefusalMessage,
+  withDirectoryToken,
+  isAbsoluteProgramPath,
+  NOT_ABSOLUTE_FILE_MESSAGE,
   type FailureCause,
   type TerminalSettings,
 } from '@throng/core';
@@ -73,6 +81,8 @@ type AttachEnvelope =
        * root because of it (029 FR-005b). Absent on every ordinary start.
        */
       cwdFallback?: string;
+      /** 082 FR-008: the token this terminal's shell integration puts ahead of a directory report. */
+      directoryToken?: string;
     } & TerminalAttachResult)
   | {
       ok: false;
@@ -80,6 +90,8 @@ type AttachEnvelope =
       error: { code: number | null; message: string };
       /** The classified reason, where the daemon could derive one (029, FR-003/FR-011). */
       cause?: FailureCause;
+      /** 082 FR-014z: the program whose refusal this is, so the panel's one notice carries its cog. */
+      program?: { id: string; settingKey?: string };
     };
 
 /**
@@ -174,6 +186,18 @@ export function registerTerminalIpc(deps: {
   readTerminalSettings: () => TerminalSettings;
   /** 061 FR-001 — which windows hear which terminal's output. */
   outputRoutes: Pick<TerminalOutputRoutes, 'add' | 'remove' | 'releaseWindow'>;
+  /**
+   * 082 FR-014b: resolves once the user has confirmed the external programs. A terminal start waits for it, because the
+   * shell is one of them. Absent in tests that exercise attach alone.
+   */
+  whenProgramsConfirmed?: () => Promise<void>;
+  /** 082 FR-014d: the reporting resolver. A built-in shell is asked for here before attach, so a missing one raises its one notice. */
+  programs?: IExternalProgramResolver;
+  /** Whether a file is there; a custom flavour's absolute file is checked with it. Absent: the real file system. */
+  fileExists?: (path: string) => boolean;
+  /** 082 FR-014d: a custom flavour whose file is missing raises the one program notice; it is cleared when the file is back. */
+  reportCustomProblem?: (problem: { id: string; label: string; path: string }) => void;
+  clearCustomProblem?: (id: string) => void;
 }): void {
   const {
     daemonClient,
@@ -270,6 +294,24 @@ export function registerTerminalIpc(deps: {
       if (!flavour) {
         return { ok: false, error: { code: null, message: `Flavour "${req.flavourId}" is not available on this machine` } };
       }
+      // 082 FR-014, FR-014d: a terminal starts only from a program the user confirmed and that is still there.
+      if (flavour.unusable !== undefined) return { ok: false, error: { code: null, message: `${flavour.label}: ${flavour.unusable}` }, program: { id: `flavour:${flavour.id}`, settingKey: 'terminals.flavours' } };
+      if (flavour.source === 'user' && !isAbsoluteProgramPath(flavour.file.trim())) {
+        return { ok: false, error: { code: null, message: `${flavour.label}: ${NOT_ABSOLUTE_FILE_MESSAGE}` } };
+      }
+      if (flavour.source === 'user') {
+        if ((deps.fileExists ?? existsSync)(flavour.file)) deps.clearCustomProblem?.(`flavour:${flavour.id}`);
+        else {
+          deps.reportCustomProblem?.({ id: `flavour:${flavour.id}`, label: flavour.label, path: flavour.file });
+          // The program notice names the missing file and links the setting: the panel does not say it a second time.
+          return { ok: false, error: { code: null, message: `${flavour.label} did not start. The notice about it says why.` } };
+        }
+      } else if (flavour.source === 'builtin' && deps.programs) {
+        const resolved = deps.programs.resolve(shellProgramId(flavour.id));
+        if (resolved.kind !== 'ok') {
+          return { ok: false, error: { code: null, message: terminalRefusalMessage(flavour.label, resolved) }, program: { id: shellProgramId(flavour.id) } };
+        }
+      }
       // A sub-workspace-owned (rootless) Panel has no project root — its terminal
       // launches at the user's home directory (FR-028). Otherwise a null root is an
       // error (no active project to start in).
@@ -300,7 +342,17 @@ export function registerTerminalIpc(deps: {
        * remembered directory, so a start directory inherits all four by being handed to the same
        * resolver rather than by a second implementation agreeing with the first.
        */
-      const requestedCwd = requestedStartDirectory(req.rememberedCwd, req.startDirectory);
+      // A shell reports its directory by its real path (`/private/var/…` for a root under `/var/…` on macOS): it is
+      // respelled under the root before the containment check, which compares spellings. Only the root is resolved.
+      const realRoot = ((): string | undefined => {
+        try {
+          return realpathSync.native(root);
+        } catch (error) {
+          logExpected('terminal-ipc: resolve project root', 'a root that is gone has no real spelling; the launch reports it', error);
+          return undefined;
+        }
+      })();
+      const requestedCwd = inRootSpelling(requestedStartDirectory(req.rememberedCwd, req.startDirectory), root, realRoot);
       const cwd = resolveStartDirectory(root, requestedCwd, dirExists);
       /*
        * 029 FR-005b — the fallback is no longer SILENT.
@@ -316,7 +368,7 @@ export function registerTerminalIpc(deps: {
        * escaped its project also falls back, but that is a boundary throng enforces on purpose and
        * announcing it would be noise.
        */
-      const cwdFallback = fallbackToReport(requestedCwd, cwd, dirExists);
+      const cwdFallback = fallbackToReport(requestedCwd, cwd, dirExists, root);
       // 025 FR-010: the flavour decides HOW a Startup Command is handed to it — `cmd` keeps its
       // session with /K, PowerShell with -NoExit, bash by re-execing itself. A flavour with no
       // recipe falls back to writing the command into the PTY once it is ready (FR-012), which is
@@ -329,14 +381,21 @@ export function registerTerminalIpc(deps: {
         flavour.id,
         shellHistoryOff(process.env),
       );
+      // 082 FR-008: a candidate token for a shell spawned now. A running session keeps the one it was spawned with (the
+      // daemon holds it), so a restarted UI re-attaching is told the token its shell still prints.
+      const candidateToken = randomBytes(12).toString('hex');
+      const directoryToken = candidateToken;
       const launch = resolveLaunchSpec(
         {
           id: flavour.id,
           file: flavour.file,
           args: flavour.args,
           commandRecipe: flavour.commandRecipe,
-          shellIntegration: flavour.shellIntegration,
-          shellIntegrationEnv: flavour.shellIntegrationEnv,
+          shellIntegration: flavour.shellIntegration === undefined ? undefined : withDirectoryToken(flavour.shellIntegration, directoryToken),
+          shellIntegrationEnv:
+            flavour.shellIntegrationEnv === undefined
+              ? undefined
+              : Object.fromEntries(Object.entries(flavour.shellIntegrationEnv).map(([k, v]) => [k, withDirectoryToken(v, directoryToken)])),
           historySuppression: historySuppression.snippet,
           historySuppressionEnv: historySuppression.env,
         },
@@ -395,6 +454,7 @@ export function registerTerminalIpc(deps: {
           // terminates a running session and cold-starts the new flavour; an implicit
           // attach always reuses a running session.
           explicit: req.explicit === true,
+          directoryToken: candidateToken,
           rootless: req.rootless === true,
           runAsAdmin: req.runAsAdmin === true,
           cols: req.cols,
@@ -403,7 +463,7 @@ export function registerTerminalIpc(deps: {
         },
         attachTimeoutMs,
       );
-      return { ok: true, ...result, ...(cwdFallback ? { cwdFallback } : {}) };
+      return { ok: true, ...result, directoryToken: result.directoryToken ?? candidateToken, ...(cwdFallback ? { cwdFallback } : {}) };
     } catch (error) {
       // A timeout is NOT a failure (008 FR-005): the daemon may still be launching the
       // shell, and any existing session keeps running. Surface it as a non-fatal
@@ -457,7 +517,10 @@ export function registerTerminalIpc(deps: {
     // Before the RPC: output produced while it is in flight must reach this view's gate (061 FR-012).
     watchWindow(sender);
     outputRoutes.add(sender, req.panelId, req.viewId);
-    return serializeAttach(() => doAttach(req)).then((res) => {
+    return serializeAttach(async () => {
+      await deps.whenProgramsConfirmed?.();
+      return doAttach(req);
+    }).then((res) => {
       // Only track a view once its session is actually attached, so the backstop never
       // detaches a view that failed to attach.
       if (res.ok) trackView(sender, req.panelId, req.viewId);

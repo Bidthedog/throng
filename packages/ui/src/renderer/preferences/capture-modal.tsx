@@ -21,6 +21,7 @@ import {
 } from '@throng/core';
 import { candidateEvent, chordCandidates, effectiveShift, type ChordEventLike } from '../config/chord-key.js';
 import { Modal } from '../common/modal.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import { claimModalKeys } from '../common/modal-store.js';
 
 /**
@@ -267,7 +268,7 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
   return (
     // The shared app modal (#732). Its keys are all this box's (the capture listener above takes them first); the close button
     // or a press on the scrim closes it without binding, as bare Escape does.
-    <Modal scope="app" title={`Bind “${label}”`} onDismiss={onClose} testId="capture-modal" className="capture-modal">
+    <Modal scope="app" title={`Bind “${label}”`} onDismiss={onClose} testId="capture-modal" help={helpFor('chordCapture', 'Binding a key')} className="capture-modal">
       <p className="capture-modal__hint">
         Press the key combination. For a two-key chord, keep the modifiers held and press both keys.
       </p>

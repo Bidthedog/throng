@@ -98,11 +98,15 @@
 .explorer__crash {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 10px;
   flex: 0 0 auto;
-  padding: 4px 8px;
+  /* 082 FR-014aa — the same room around the text as the app's notice cards. */
+  margin: 8px 10px;
+  padding: var(--throng-notice-padding);
+  border-radius: var(--throng-notice-radius);
   color: var(--throng-colour-danger);
-  font-size: 11px;
+  font-size: var(--throng-notice-font-size);
+  line-height: var(--throng-notice-line-height);
 }
 
 

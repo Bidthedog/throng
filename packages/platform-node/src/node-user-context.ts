@@ -13,11 +13,13 @@ import type { CurrentUser, IUserContext } from '@throng/core';
 export class NodeUserContext implements IUserContext {
   private readonly user: CurrentUser;
 
-  constructor() {
+  /** `accountId` reads the system's own identity for the account (the SID on Windows); absent where the name is it. */
+  constructor(accountId: () => string | undefined = () => undefined) {
     const { username } = userInfo();
     // Guard against an empty/odd username so the owner key is always usable.
     const name = username && username.trim().length > 0 ? username : 'throng-user';
-    this.user = { userId: name, userName: name };
+    const account = accountId();
+    this.user = { userId: name, userName: name, ...(account !== undefined && account !== '' ? { accountId: account } : {}) };
   }
 
   currentUser(): CurrentUser {

@@ -24,6 +24,7 @@ import {
   resetBindingValue,
   resetSettingValue,
   setAtPath,
+  type AppSettings,
   type ConfigDocId,
   type ShippedDefaults,
   type Theme,
@@ -127,8 +128,34 @@ export class ShippedDefaultsService {
    */
   async resetSettings(): Promise<RestoreResult> {
     return withDocumentLock({ kind: 'settings' }, async () =>
-      this.store.writeFilesAtomic([this.settingsFile()]),
+      this.store.writeFilesAtomic([await this.settingsFileKeepingPrograms()]),
     );
+  }
+
+  /**
+   * 082 T379 — the shipped settings document with the user's confirmed programs carried over. `externalPrograms.paths`
+   * and `.denied` are confirmations the user made (the program dialog, 005 FR-024), not preferences, so no Reset scope
+   * may empty them; the show-at-start flag (`autoEmpty`) is a preference and resets. A document that cannot be read or
+   * parsed has nothing to carry, so the shipped one is written whole, as a reset of a broken document must.
+   */
+  private async settingsFileKeepingPrograms(): Promise<{ path: string; content: string }> {
+    const shipped = this.settingsFile();
+    let current: AppSettings;
+    try {
+      current = guardedSettingsValidator(JSON.parse(await this.store.readRaw({ kind: 'settings' })));
+    } catch (error) {
+      logExpected('shipped-defaults-service: reset keeps programs', 'an absent or unparseable settings file has no confirmed programs to keep', error);
+      return shipped;
+    }
+    const kept: AppSettings = {
+      ...this.shipped.settings,
+      externalPrograms: {
+        ...this.shipped.settings.externalPrograms,
+        paths: { ...current.externalPrograms.paths },
+        denied: [...current.externalPrograms.denied],
+      },
+    };
+    return { path: shipped.path, content: FileConfigStore.serialize(kept) };
   }
 
   /** Feature 015, FR-011/FR-011b: the Key Bindings counterpart of {@link resetSettings}. */
@@ -154,7 +181,7 @@ export class ShippedDefaultsService {
       ],
       async () =>
         this.store.writeFilesAtomic([
-          this.settingsFile(),
+          await this.settingsFileKeepingPrograms(),
           this.keybindingsFile(),
           ...names.map((name) => this.themeFile(name)),
         ]),
@@ -413,11 +440,16 @@ export class ShippedDefaultsService {
         { kind: 'keybindings' },
       ],
       async () => {
-        const present = await this.readPresentThemes();
+        const { present, unusable } = await this.readThemeFiles();
         // 069 — the version this configuration was last brought to, before this upgrade moves the marker on.
         // A missing marker means nothing was ever applied, so it counts as predating icon sets.
         const appliedVersion = (await this.readAppliedVersion()) ?? 0;
-        const plan = planThemeUpgrade({ shipped: this.shipped, present, throngBase: this.shipped.themes.throng });
+        const planned = planThemeUpgrade({ shipped: this.shipped, present, throngBase: this.shipped.themes.throng });
+        // 082 FR-138 — a built-in that exists but cannot be used is left byte for byte; only an ABSENT one is added.
+        for (const [name, why] of unusable) {
+          console.warn(`[shipped-defaults] left theme "${name}" unchanged: ${why}`);
+        }
+        const plan = { ...planned, addThemes: planned.addThemes.filter((a) => !unusable.has(a.name)) };
         /*
          * One entry per theme, not one per plan. A theme can be owed BOTH an additive fill and a
          * 043 value rewrite, and two entries for the same path in one `writeFilesAtomic` is a
@@ -488,26 +520,34 @@ export class ShippedDefaultsService {
     }
   }
 
-  /** Themes actually present on disk (parsed), including custom themes. */
-  private async readPresentThemes(): Promise<Record<string, Theme>> {
+  /**
+   * Themes on disk, parsed, and the names of those that are THERE but cannot be used (082 FR-138): text that does
+   * not parse, an empty file, or a file that cannot be read. Absent is a different answer — `listThemes` names only
+   * files that exist — and only an absent built-in is added back by the upgrade.
+   */
+  private async readThemeFiles(): Promise<{ present: Record<string, Theme>; unusable: Map<string, string> }> {
     const present: Record<string, Theme> = {};
+    const unusable = new Map<string, string>();
     for (const name of await this.store.listThemes()) {
       const raw = await this.store.readRaw({ kind: 'theme', name });
-      if (!raw || raw.trim().length === 0) continue; // phantom (e.g. throng with no file)
+      if (!raw || raw.trim().length === 0) {
+        unusable.set(name, 'the file is empty or cannot be read');
+        continue;
+      }
       try {
         present[name] = JSON.parse(raw) as Theme;
       } catch (error) {
-        logExpected('shipped-defaults-service: read present theme', 'a hand-edited theme may not parse; a custom one is left for repair, a built-in restored', error);
-        // Malformed on disk → omit from `present`. A malformed CUSTOM theme is thus
-        // left untouched for the user to repair. A malformed BUILT-IN, being absent
-        // from `present`, is recreated from the record by planThemeUpgrade.addThemes
-        // — intentional, matching US2.5 (a corrupt built-in is restorable).
+        unusable.set(name, 'the file is not valid JSON');
+        logExpected('shipped-defaults-service: read present theme', 'a hand-edited theme may not parse; the upgrade leaves it alone and Restore All Themes brings a built-in back', error);
+        // Malformed on disk → omit from `present`, and report it as unusable. The upgrade then leaves the file
+        // exactly as it is, built-in or custom (082 FR-138, superseding the old "a corrupt built-in is
+        // recreated"): a hand-edit the user can still repair must not be overwritten at startup. Restore All
+        // Themes is the explicit way back (010 US2 scenario 5).
         //
-        // A theme omitted here is also invisible to the 043 value rewrite, which reads `present`.
-        // That is the right outcome and not an accident: a file this method could not parse has no
-        // readable on-disk value, so the guard has nothing to compare against.
+        // A theme omitted here is also invisible to the 043 value rewrite, which reads `present`: a file this
+        // method could not parse has no readable on-disk value, so the guard has nothing to compare against.
       }
     }
-    return present;
+    return { present, unusable };
   }
 }

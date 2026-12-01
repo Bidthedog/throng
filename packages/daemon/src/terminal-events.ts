@@ -7,6 +7,8 @@ import {
   TERMINAL_CWD_NOTIFICATION,
   TERMINAL_COMMAND_NOTIFICATION,
   TERMINAL_ATTENTION_NOTIFICATION,
+  EXTERNAL_PROGRAMS_PROBLEM_NOTIFICATION,
+  type ExternalProgramsProblemParams,
   type TerminalSubscribeParams,
 } from '@throng/ipc-contract';
 import {
@@ -82,7 +84,8 @@ export class TerminalEvents {
       batch = undefined;
     }
     if (!batch) {
-      const sinceLast = Date.now() - (this.lastSentAt.get(panelId) ?? -Infinity);
+      // 082 FR-041: an interval is measured on a clock the system time does not move.
+      const sinceLast = performance.now() - (this.lastSentAt.get(panelId) ?? -Infinity);
       if (sinceLast >= TERMINAL_BATCH_INTERVAL_MS) {
         this.send(panelId, sessionId, [data], end);
         return;
@@ -119,7 +122,7 @@ export class TerminalEvents {
 
   /** Chunk boundaries travel with the delivery: a view's clear detection is per chunk (061 FR-022). */
   private send(panelId: string, sessionId: number, chunks: string[], end: number): void {
-    this.lastSentAt.set(panelId, Date.now());
+    this.lastSentAt.set(panelId, performance.now());
     this.emit(TERMINAL_OUTPUT_NOTIFICATION, {
       panelId,
       sessionId,
@@ -127,6 +130,11 @@ export class TerminalEvents {
       end,
       ...(chunks.length > 1 ? { lengths: chunks.map((chunk) => chunk.length) } : {}),
     });
+  }
+
+  /** A program the background component or its terminal host could not start: UI main raises the one notice (082 FR-014d). */
+  publishProgramProblem(problem: ExternalProgramsProblemParams): void {
+    this.emit(EXTERNAL_PROGRAMS_PROBLEM_NOTIFICATION, problem);
   }
 
   publishExit(

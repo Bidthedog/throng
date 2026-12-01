@@ -24,6 +24,7 @@ import {
   indentUnitOf,
   isRectangular,
   offsetAt,
+  logExpected,
   rectPaste,
   rowsOf,
   type ActionId,
@@ -108,9 +109,55 @@ export function cutLineCommand(lineEndingOf: LineEndingOf): Command {
   return (view) => {
     const entry = clipboardEntry(view, ENDINGS[lineEndingOf(view)]);
     if (!entry || entry.changes.length === 0) return false;
-    cutThrough(view, entry);
+    cutThrough(view, entry, () => clipboardEntry(view, ENDINGS[lineEndingOf(view)]));
     return true;
   };
+}
+
+/**
+ * The ranges a cut in flight will remove, kept in step with every edit made while the clipboard answers
+ * (082 FR-106). A state field, added to the view the first time it is needed.
+ */
+const trackCut = StateEffect.define<{ id: number; ranges: { from: number; to: number }[] }>();
+const releaseCut = StateEffect.define<number>();
+const cutRanges = StateField.define<Map<number, { from: number; to: number }[]>>({
+  create: () => new Map(),
+  update(value, tr) {
+    let next = value;
+    if (tr.docChanged) {
+      next = new Map();
+      for (const [id, ranges] of value) {
+        next.set(
+          id,
+          ranges.map((r) => ({ from: tr.changes.mapPos(r.from, 1), to: tr.changes.mapPos(r.to, -1) })),
+        );
+      }
+    }
+    for (const effect of tr.effects) {
+      if (effect.is(trackCut)) {
+        if (next === value) next = new Map(value);
+        next.set(effect.value.id, effect.value.ranges);
+      } else if (effect.is(releaseCut)) {
+        if (next === value) next = new Map(value);
+        next.delete(effect.value);
+      }
+    }
+    return next;
+  },
+});
+
+let nextCutId = 1;
+/** The cut each view is still finishing; the next one waits for it. */
+const cutsInFlight = new WeakMap<EditorView, Promise<void>>();
+
+function track(view: EditorView, id: number, ranges: readonly { from: number; to: number }[]): void {
+  const effects: StateEffect<unknown>[] = [trackCut.of({ id, ranges: ranges.map((r) => ({ ...r })) })];
+  if (view.state.field(cutRanges, false) === undefined) effects.unshift(StateEffect.appendConfig.of(cutRanges));
+  view.dispatch({ effects });
+}
+
+function cutRangesOf(state: EditorState, id: number): { from: number; to: number }[] {
+  return state.field(cutRanges, false)?.get(id) ?? [];
 }
 
 /**
@@ -125,17 +172,46 @@ export function cutLineCommand(lineEndingOf: LineEndingOf): Command {
  * So the deletion waits for the write. The command still reports "handled" synchronously — the key
  * is ours either way, and letting the browser's native cut run as well would delete the text twice.
  */
-export function cutThrough(view: EditorView, entry: ClipboardEntry): void {
-  void (async () => {
-    await win()?.clipboard?.write({ text: entry.text, mode: entry.mode });
-    view.dispatch({
-      changes: entry.changes,
-      // A COMMAND, so it is its own undo entry — it must never coalesce into a backspace run
-      // above it (FR-026). `delete.cut` is not one of the run classes, which is what enforces that.
-      userEvent: 'delete.cut',
-      scrollIntoView: true,
-    });
-  })().catch((error: unknown) => {
+export function cutThrough(view: EditorView, entry: ClipboardEntry, again?: () => ClipboardEntry | null): void {
+  const behind = cutsInFlight.get(view);
+  const run = async (): Promise<void> => {
+    // A second cut pressed while the first is still writing asks what the document looks like once that one
+    // has landed, so two presses on line N take lines N and N+1 (082 FR-106).
+    const mine = behind !== undefined && again !== undefined ? again() : entry;
+    if (!mine || mine.changes.length === 0) return;
+    const doc = view.state.doc;
+    const originals = mine.changes.map((r) => doc.sliceString(r.from, r.to));
+    const id = nextCutId++;
+    track(view, id, mine.changes);
+    try {
+      await win()?.clipboard?.write({ text: mine.text, mode: mine.mode });
+      // The document may have changed while the clipboard answered: remove each range where it now is, and
+      // only while it still holds exactly the text that was copied. Text that was not copied stays.
+      const moved = cutRangesOf(view.state, id);
+      const changes = moved.filter((r, i) => r.from <= r.to && view.state.doc.sliceString(r.from, r.to) === originals[i]);
+      if (changes.length > 0) {
+        view.dispatch({
+          changes,
+          // A COMMAND, so it is its own undo entry — it must never coalesce into a backspace run
+          // above it (FR-026). `delete.cut` is not one of the run classes, which is what enforces that.
+          userEvent: 'delete.cut',
+          scrollIntoView: true,
+        });
+      }
+    } finally {
+      view.dispatch({ effects: releaseCut.of(id) });
+    }
+  };
+  const turn = behind !== undefined ? behind.then(run) : run();
+  // The failure itself is reported below; here it only has to end the queue so the next cut is not held by it.
+  const settled = turn.catch((error: unknown) => {
+    logExpected('editor-commands: cut turn ended', 'the failure is reported where the cut was started; the queue only moves on', error);
+  });
+  cutsInFlight.set(view, settled);
+  void settled.then(() => {
+    if (cutsInFlight.get(view) === settled) cutsInFlight.delete(view);
+  });
+  void turn.catch((error: unknown) => {
     // The document is UNTOUCHED on this path — that is the point. Say so loudly rather than
     // pretending a cut happened.
     console.error('[editor] cut failed; the document was not changed', error);
@@ -161,7 +237,7 @@ export function clipboardEventHandlers(lineEndingOf: LineEndingOf): Extension {
     if (!entry) return false;
 
     if (remove && entry.changes.length > 0) {
-      cutThrough(view, entry); // …the deletion waits for the clipboard write to succeed
+      cutThrough(view, entry, () => clipboardEntry(view, ENDINGS[lineEndingOf(view)])); // …the deletion waits for the clipboard write to succeed
       return true;
     }
 

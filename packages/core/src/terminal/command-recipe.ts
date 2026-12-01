@@ -121,6 +121,18 @@ export function resolveCommandRecipe(
  * launch directory kept that folder undeletable after the user had `cd`-ed out of it. Only a
  * FileSystem location is applied; a registry or certificate location has no directory to move to.
  */
+/**
+ * Stands where a terminal's report token goes in a shell-integration snippet. UI main replaces it with a fresh token when it
+ * launches the terminal and hands the same token to the view, which accepts a directory report only when it carries it
+ * (082 FR-008): output a program prints cannot name a directory without knowing it.
+ */
+export const DIRECTORY_REPORT_TOKEN_PLACEHOLDER = '@@throng-report-token@@';
+
+/** `text` with the placeholder replaced by `token`. */
+export function withDirectoryToken(text: string, token: string): string {
+  return text.split(DIRECTORY_REPORT_TOKEN_PLACEHOLDER).join(token);
+}
+
 function powershellIntegration(): string {
   return [
     '$__throngPrior = $function:prompt;',
@@ -128,7 +140,7 @@ function powershellIntegration(): string {
     '$__l = Get-Location;',
     "if ($__l.Provider.Name -eq 'FileSystem') { try { [System.IO.Directory]::SetCurrentDirectory($__l.ProviderPath) } catch {} };",
     '$__o = if ($__throngPrior) { & $__throngPrior } else { $(Get-Location).Path + [char]62 + [char]32 };',
-    '[char]27 + [char]93 + [char]57 + [char]59 + [char]57 + [char]59 + $(Get-Location).ProviderPath + [char]7 + $__o',
+    `[char]27 + [char]93 + [char]57 + [char]59 + [char]57 + [char]59 + '${DIRECTORY_REPORT_TOKEN_PLACEHOLDER};' + $(Get-Location).ProviderPath + [char]7 + $__o`,
     '}',
   ].join(' ');
 }
@@ -184,8 +196,8 @@ export const BASH_ENTER_START_DIR = `cd -- "$${START_DIR_ENV}" && unset ${START_
  * launcher's install folder. With the variable unset, that clause is a no-op.
  */
 export const BASH_PROMPT_COMMAND =
-  `if [ -n "$${START_DIR_ENV}" ]; then cd -- "$${START_DIR_ENV}"; unset ${START_DIR_ENV}; fi; ` +
-  'printf "\\033]9;9;%s\\007" "$(cygpath -w "$PWD" 2>/dev/null || printf %s "$PWD")"';
+  `export -n PROMPT_COMMAND; if [ -n "$${START_DIR_ENV}" ]; then cd -- "$${START_DIR_ENV}"; unset ${START_DIR_ENV}; fi; ` +
+  `printf "\\033]9;9;${DIRECTORY_REPORT_TOKEN_PLACEHOLDER};%s\\007" "$(cygpath -w "$PWD" 2>/dev/null || printf %s "$PWD")"`;
 
 /** Per-flavour integration snippets. A flavour absent here needs none. */
 export const BUILTIN_SHELL_INTEGRATION: Record<string, string> = {

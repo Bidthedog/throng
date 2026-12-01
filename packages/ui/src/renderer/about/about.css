@@ -201,3 +201,18 @@
   border-color: var(--throng-colour-cancelButtonHoverBorder);
   color: var(--throng-colour-cancelButtonHoverText);
 }
+
+/* 082 FR-170 — the same About content inside the main window's modal: sized to the modal, not to a window. */
+/* 082 T377 — About's header matches the title bars beside it: 34px, the title centred, equal space above and below. The
+   shared modal header has 8px above and none below, which put the title 12.5px from the top and 4.5px from the content;
+   the other modals keep it, their bodies supply the space. */
+.throng-modal:has(> .throng-modal__body.about-modal) > .throng-modal__header {
+  box-sizing: border-box;
+  min-height: var(--pane-header-height, 34px);
+  padding: 0 8px 0 16px;
+}
+
+.about-root--modal {
+  width: min(720px, calc(100vw - 64px));
+  height: min(640px, calc(100vh - 140px));
+}

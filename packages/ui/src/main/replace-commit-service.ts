@@ -35,7 +35,9 @@ import {
   postCommitSnippets,
   resolveSaveConfinement,
   toAbsPath,
+  textFingerprint,
   verifyEdits,
+  type OwnCommit,
   type AppSettings,
   type EncodingId,
   type IFileSystem,
@@ -51,6 +53,8 @@ export interface CommitTarget {
   readonly relPath: string;
   /** Offsets as SCANNED. Re-verified against current content before anything is written. */
   readonly edits: readonly Match[];
+  /** 082 FR-141 — the fingerprint of the file's text at the scan the rows came from. */
+  readonly fingerprint?: string;
 }
 
 export interface CommitRequest {
@@ -71,12 +75,21 @@ export interface CommitRequest {
   readonly targets: readonly CommitTarget[];
   /** FR-057b — the user has read the file count and agreed. */
   readonly confirmedIrreversible: boolean;
+  /**
+   * 082 FR-141 — which scan the rows came from (the panel's results generation). A commit from another scan starts
+   * an empty ledger: a fresh scan's offsets already reflect every earlier commit, so no earlier shift applies to them.
+   */
+  readonly scan?: number;
 }
 
 /** FR-054a — the match could no longer be found, so nothing was written at that position. */
 export interface RefusedCommit {
   readonly relPath: string;
   readonly reason: 'matchGone';
+  /** 082 FR-143 — each refused row, by the offsets the caller asked with. */
+  readonly offsets: readonly Match[];
+  /** 082 FR-143 — the same file also had rows written: it is changed in part, not refused. */
+  readonly partly: boolean;
 }
 
 /**
@@ -199,6 +212,10 @@ export interface BulkEditTarget {
     modes: MatchModes;
     replacement: string;
     edits: readonly Match[];
+    /** 082 FR-141 — this panel's own earlier commits in the file, the only movement a row may follow. */
+    ownCommits?: readonly OwnCommit[];
+    /** 082 FR-141 — the fingerprint the document's text must have, else every row is refused. */
+    expectedFingerprint?: string;
   }): {
     applied: readonly Match[];
     /**
@@ -211,6 +228,8 @@ export interface BulkEditTarget {
      */
     applicable: readonly Match[];
     refused: number;
+    /** 082 FR-143 — the refused rows, at the offsets the caller gave. */
+    gone: readonly Match[];
     /** The document AFTER the dispatch — the one new text FR-083b's snippets are derived from. */
     after: Text;
     /** WHICH document, so {@link BulkEditTarget.save} can name it rather than re-resolve the path. */
@@ -253,6 +272,34 @@ export interface OwnWriteWitness {
 }
 
 export class ReplaceCommitService {
+  /**
+   * 082 FR-141 — per panel and file, the commits this service has written for it: where each wrote in the scan's
+   * coordinates and how much longer the text became. A second commit whose row no longer holds follows ONLY these.
+   * It belongs to one scan (its generation, term and modes); a commit for another scan starts a new ledger.
+   */
+  private readonly ledgers = new Map<string, { search: string; commits: OwnCommit[]; after: string }>();
+
+  /** The fingerprint the file must hold: the one this panel's last commit left, else the scan's. */
+  private expectedFingerprint(request: CommitRequest, target: CommitTarget): string | undefined {
+    const held = this.ledgers.get(`${request.panelId}\u0000${target.relPath}`);
+    return held !== undefined && held.search === JSON.stringify([request.term, request.modes, request.scan ?? null]) ? held.after : target.fingerprint;
+  }
+
+  private ledgerFor(request: CommitRequest, relPath: string): readonly OwnCommit[] {
+    const held = this.ledgers.get(`${request.panelId}\u0000${relPath}`);
+    return held !== undefined && held.search === JSON.stringify([request.term, request.modes, request.scan ?? null]) ? held.commits : [];
+  }
+
+  private recordCommits(request: CommitRequest, relPath: string, applied: readonly Match[], afterText: string): void {
+    if (applied.length === 0) return;
+    const key = `${request.panelId}\u0000${relPath}`;
+    const search = JSON.stringify([request.term, request.modes, request.scan ?? null]);
+    const held = this.ledgers.get(key);
+    const commits = held !== undefined && held.search === search ? held.commits : [];
+    for (const m of applied) commits.push({ from: m.from, delta: request.replacement.length - (m.to - m.from) });
+    this.ledgers.set(key, { search, commits, after: textFingerprint(afterText) });
+  }
+
   constructor(
     private readonly fs: IFileSystem,
     private readonly editors: BulkEditTarget,
@@ -330,7 +377,9 @@ export class ReplaceCommitService {
           });
           return;
         }
-        if (outcome.refusedAny) refused.push({ relPath: target.relPath, reason: 'matchGone' });
+        if (outcome.gone.length > 0) {
+          refused.push({ relPath: target.relPath, reason: 'matchGone', offsets: outcome.gone, partly: outcome.applied.length > 0 });
+        }
         if (outcome.applied.length > 0) {
           applied.push({ relPath: target.relPath, edits: outcome.applied });
           budget -= snippetChars(outcome.applied);
@@ -399,12 +448,15 @@ export class ReplaceCommitService {
       modes: request.modes,
       replacement: request.replacement,
       edits: target.edits,
+      ownCommits: this.ledgerFor(request, target.relPath),
+      expectedFingerprint: this.expectedFingerprint(request, target),
     });
     if (applied === null) {
       // It closed between the check and the call. Nothing was written anywhere, and the honest
       // report is that this file did not change.
       return { kind: 'failed', reason: 'io' };
     }
+    this.recordCommits(request, target.relPath, applied.applied, applied.after.toString());
     const outcome: PathOutcome = {
       kind: 'buffer',
       // FR-083b — from the AUTHORITY's text after the dispatch, which is the only place the buffer
@@ -416,7 +468,7 @@ export class ReplaceCommitService {
         request.replacement.length,
         budget,
       ),
-      refusedAny: applied.refused > 0,
+      gone: applied.gone,
     };
 
     /*
@@ -483,9 +535,9 @@ export class ReplaceCommitService {
       (text) => {
         // FR-054, unconditionally, against the text as it is NOW — which is why the bytes are read
         // here and the scan's own metadata was deliberately discarded rather than carried. The
-        // replacement goes in because a match this same commit has already moved is RE-RESOLVED
-        // rather than refused, and the shift it caused is a function of the replacement's length.
-        const checked = verifyEdits(text, request.term, request.modes, target.edits, request.replacement);
+        // replacement is passed for the callers that still read it. A row whose position no longer holds follows only
+        // this panel's own earlier commits in the file (082 FR-141), and anything else that moved it is refused.
+        const checked = verifyEdits(text, request.term, request.modes, target.edits, request.replacement, this.ledgerFor(request, target.relPath), this.expectedFingerprint(request, target));
         const next =
           checked.applicable.length === 0 ? null : applyReplacements(text, checked.applicable, request.replacement);
         return { next, value: checked };
@@ -498,7 +550,7 @@ export class ReplaceCommitService {
     if (outcome.kind === 'failed' || outcome.kind === 'becameOpen') return outcome;
     const checked = outcome.value;
     if (outcome.kind === 'unchanged') {
-      return { kind: 'disk', applied: [], refusedAny: checked.gone.length > 0 };
+      return { kind: 'disk', applied: [], gone: checked.gone };
     }
     const next = outcome.next;
     try {
@@ -517,6 +569,7 @@ export class ReplaceCommitService {
        * FR-083c is a question about which FIND PANEL wrote the file, which only this service knows.
        */
       await this.ownWrites?.noteOwnWrite(request.panelId, target.relPath);
+      this.recordCommits(request, target.relPath, checked.applied, next);
       return {
         kind: 'disk',
         // FR-083b — `next` is this file's whole new text, already in hand, so the snippets cost no
@@ -528,7 +581,7 @@ export class ReplaceCommitService {
           request.replacement.length,
           budget,
         ),
-        refusedAny: checked.gone.length > 0,
+        gone: checked.gone,
       };
     } catch (e) {
       logCaught('replace-commit-service: write replacements to disk', e);
@@ -549,7 +602,7 @@ type PathOutcome =
   | {
       kind: 'buffer' | 'disk';
       applied: readonly AppliedEdit[];
-      refusedAny: boolean;
+      gone: readonly Match[];
       /**
        * FR-086 asked for a save here and it did not happen — the reason, or absent.
        *

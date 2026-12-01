@@ -70,6 +70,8 @@ export interface DocumentMovePathResult {
  */
 export interface DocumentPruneParams {
   projectId: string;
+  /** True only after the caller listed the project's root. The component checks the root again and prunes nothing without it. */
+  rootReachable?: boolean;
 }
 export interface DocumentPruneResult {
   pruned: number;

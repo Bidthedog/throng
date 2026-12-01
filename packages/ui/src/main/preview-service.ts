@@ -467,6 +467,12 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
         logExpected('preview-service: decode embed path', 'a stray % is part of the name as written', error);
       }
       const candidate = join(run.projectRoot, relPath);
+      // 082 FR-063: the reference is confined in its decoded form before the file system is asked about it. One that
+      // leaves the project is `outside` whether or not the file exists, and no path beyond the project is inspected.
+      if (!isUnderPath(candidate, run.projectRoot)) {
+        if (absPath === '') return { ref, ok: false, reason: 'outside' };
+        continue;
+      }
       if (absPath === '') absPath = candidate; // candidate 0 is what a miss reports and a hit replaces
       if (await this.isFile(candidate)) {
         absPath = candidate;
@@ -640,7 +646,13 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
       // unsaved edits: leaving the file releases the grid document with them (`gridDocumentLeft`).
       const moved = await this.navigate(
         fromWebContentsId,
-        { panelId: reuse.panelId, target: { absPath }, intent: { kind: 'open' } },
+        {
+          panelId: reuse.panelId,
+          target: { absPath },
+          intent: { kind: 'open' },
+          // 082 FR-184 — the place being left goes on the entry being left, so Back returns to it.
+          ...(req.leavingViewState !== undefined ? { leavingViewState: req.leavingViewState } : {}),
+        },
         unsaved && req.unsavedChoice === 'discard',
       );
       if (moved.kind === 'shown') return { kind: 'navigated', panelId: reuse.panelId };

@@ -42,6 +42,7 @@ import { ThemeProvider } from '../theme/theme-provider.js';
 import { windowTitle } from '../common/window-title.js';
 import { HoverSuppression } from '../common/use-hover-suppression.js';
 import { TitleBar } from '../title-bar/title-bar.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import {
   endSession,
   getSavedView,
@@ -55,6 +56,9 @@ import {
 } from './monitor-session.js';
 import { Liveness } from './liveness.js';
 import { useResourceMonitorSettings } from './use-monitor-settings.js';
+
+/** This window's guide section: its (?) and F1 open the same one (082 FR-162). */
+const HELP = helpFor('resourceMonitorWindow', 'the Resource Monitor');
 
 const loadBody = (): Promise<typeof import('./monitor-body.js')> => import('./monitor-body.js');
 const MonitorBody = lazy(loadBody);
@@ -110,7 +114,7 @@ function useSaveView(enabled: boolean): void {
 }
 
 function MonitorShell(): ReactElement {
-  useHelpKey(); // 080 FR-010 — F1 opens the guide (this window mounts no window dispatcher)
+  useHelpKey(HELP.url); // 080 FR-010, 082 FR-162 — F1 opens this window's guide section (no window dispatcher here)
   const theme = useActiveTheme();
   const settings = useResourceMonitorSettings();
   // Only whether there is a first frame: the shell is not redrawn for the captures after it (D3).
@@ -205,7 +209,7 @@ function MonitorShell(): ReactElement {
         data-state={hasFrame ? 'ready' : 'loading'}
       >
         <HoverSuppression />
-        <TitleBar identity={windowTitle('Resource Monitor')} showCog={false} onMinimise={minimise} />
+        <TitleBar identity={windowTitle('Resource Monitor')} showCog={false} onMinimise={minimise} help={HELP} />
         <div className="resource-monitor__content" data-testid="monitor-content">
           {/* "Collecting the first reading…", "Updated <time> (n s ago)" or "Figures from N s ago": one line (FR-091).
               Once the body is up it is the body's own first row (FR-121); until then — no reading, the view still

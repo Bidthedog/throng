@@ -30,6 +30,7 @@ export function SvgBody(props: PreviewBodyProps): ReactElement {
       scrolls
       hatch={props.providerSettings.transparencyHatch !== false}
       onScale={onScale}
+      rememberAs="svg"
     />
   );
 }

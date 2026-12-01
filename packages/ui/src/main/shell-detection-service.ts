@@ -8,10 +8,14 @@
  */
 import {
   DEFAULT_APP_SETTINGS,
+  confirmedShells,
+  hostTraits,
   mergeFlavours,
   parseAppSettings,
+  programPlatformOf,
   type IConfigStore,
   type IShellDetection,
+  type ProgramPlatform,
   type TerminalFlavour,
 } from '@throng/core';
 
@@ -47,24 +51,31 @@ export interface ShellDetectionService {
 export function createShellDetectionService(deps: {
   detection: IShellDetection;
   configStore: IConfigStore;
+  /** Which programs the catalogue names; defaults to this machine's OS. */
+  platform?: ProgramPlatform;
 }): ShellDetectionService {
+  const platform = deps.platform ?? programPlatformOf(hostTraits().os);
+  /**
+   * 082 FR-014, FR-014b1: a built-in shell starts from the path the user confirmed for it, so it is offered only with
+   * one, and from that path. A shell with no confirmed path, or an empty one, is not offered. Detection proposes; the
+   * stored path decides.
+   */
+  const confirmed = async (paths: Readonly<Record<string, string | false>>) =>
+    confirmedShells(await deps.detection.detectInstalledShells(), paths, platform);
+  const readSettings = () =>
+    deps.configStore.read({ kind: 'settings' }, DEFAULT_APP_SETTINGS, parseAppSettings);
   return {
     async listFlavours(): Promise<TerminalFlavour[]> {
-      const settings = await deps.configStore.read(
-        { kind: 'settings' },
-        DEFAULT_APP_SETTINGS,
-        parseAppSettings,
-      );
-      const detected = await deps.detection.detectInstalledShells();
-      return mergeFlavours(detected, settings.terminals);
+      const settings = await readSettings();
+      return mergeFlavours(await confirmed(settings.externalPrograms.paths), settings.terminals);
     },
 
     async listDetectedFlavours(): Promise<DetectedFlavour[]> {
       // Re-detect per call, as `listFlavours` does, so the editor is never showing a stale
       // catalogue after a hot reload. Nothing is subtracted here — not `disabledBuiltins`, not
       // user flavours, no merge: the catalogue a picker is built from is the DETECTED set.
-      const detected = await deps.detection.detectInstalledShells();
-      return detected.map((d) => ({ id: d.id, label: d.label, file: d.file }));
+      const settings = await readSettings();
+      return (await confirmed(settings.externalPrograms.paths)).map((d) => ({ id: d.id, label: d.label, file: d.file }));
     },
   };
 }

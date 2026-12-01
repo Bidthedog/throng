@@ -1,9 +1,7 @@
 import { basename } from 'node:path';
 import { readlinkSync } from 'node:fs';
 import { readFile, readdir, readlink } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
 import { logExpected } from '@throng/core';
-import { logChildFailure } from '@throng/platform-node';
 
 /** One process, from `/proc/<pid>/stat`. */
 export interface ProcRow {
@@ -27,14 +25,19 @@ interface KernelUnits {
   readonly bootTimeMs: number;
 }
 
-function getconf(name: string, fallback: number): Promise<number> {
-  return new Promise((resolve) => {
-    execFile('getconf', [name], { timeout: 2000, encoding: 'utf8' }, (error, stdout, stderr) => {
-      if (error) logChildFailure(`getconf ${name}`, error, stderr);
-      const value = Number(String(stdout).trim());
-      resolve(!error && value > 0 ? value : fallback);
-    });
-  });
+/** The kernel's USER_HZ: fixed at 100 on every Linux architecture the userland ABI supports (see time(7)). */
+const CLOCK_TICKS_PER_SECOND = 100;
+
+/** The kernel's page size, as the first mapping of this process reports it; 4 KiB when the file says nothing. */
+async function readPageSize(): Promise<number> {
+  try {
+    const smaps = await readFile('/proc/self/smaps', 'utf8');
+    const kib = Number(/^KernelPageSize:\s+(\d+) kB$/m.exec(smaps)?.[1]);
+    return kib > 0 ? kib * 1024 : 4096;
+  } catch (error) {
+    logExpected('proc-table: read the page size', 'a kernel without smaps uses the common 4 KiB page', error);
+    return 4096;
+  }
 }
 
 async function readBootTimeMs(): Promise<number> {
@@ -47,14 +50,11 @@ let units: Promise<KernelUnits> | null = null;
 
 /** Read once per process: none of the three changes while the machine is up. */
 export function kernelUnits(): Promise<KernelUnits> {
-  units ??= (async () => {
-    const [ticksPerSecond, pageSize, bootTimeMs] = await Promise.all([
-      getconf('CLK_TCK', 100),
-      getconf('PAGESIZE', 4096),
-      readBootTimeMs(),
-    ]);
-    return { ticksPerSecond, pageSize, bootTimeMs };
-  })();
+  units ??= Promise.all([readPageSize(), readBootTimeMs()]).then(([pageSize, bootTimeMs]) => ({
+    ticksPerSecond: CLOCK_TICKS_PER_SECOND,
+    pageSize,
+    bootTimeMs,
+  }));
   return units;
 }
 

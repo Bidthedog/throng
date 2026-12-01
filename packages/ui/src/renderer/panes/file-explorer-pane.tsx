@@ -72,23 +72,9 @@ export function FileExplorerPane({
         aria-hidden
       />
       <div
-        className={`pane-explorer__body${filesActive ? ' pane-explorer__body--active' : ''}`}
+        className="pane-explorer__body"
         data-testid="files-pane"
         data-active-pane={filesActive}
-        // Principle I: the active-pane highlight follows the open project's colour (021 — the same rule
-        // the workspace panels use). Set the colour inline only while this pane is the active one AND a
-        // project is open; otherwise the CSS falls through to the shared `activePanelBorder` token.
-        style={
-          filesActive && activeProject?.colour
-            ? ({ '--active-pane-colour': activeProject.colour } as CSSProperties)
-            : undefined
-        }
-        onPointerDown={() => setActivePane('files')}
-        // 046 US2 (FR-017, R3) — `focusin` joins `pointerdown`: `focus.explorer` moves DOM focus into
-        // the pane WITHOUT a preceding click, and without this the active-pane indicator (and the
-        // panel-scope gate it drives) would lag one interaction behind the highlight it is meant to
-        // explain.
-        onFocus={() => setActivePane('files')}
       >
         {/* 068 US3/US4 (FR-035, FR-038, FR-038a): the pane is a stack of two — the File Explorer, then the
             Notifications panel, which minimises to its header and starts small. */}
@@ -102,7 +88,25 @@ export function FileExplorerPane({
               defaultHeight: 480,
               dividerTestId: 'explorer-vresize-notifications',
               render: () => (
-        <div className="panel">
+        <div
+          className={`panel explorer-panel${filesActive ? ' explorer-panel--active' : ''}`}
+          data-testid="explorer-panel"
+          // Principle I: the active-pane highlight follows the open project's colour (021 — the same rule
+          // the workspace panels use). Set the colour inline only while this panel is the active one AND a
+          // project is open; otherwise the CSS falls through to the shared `activePanelBorder` token.
+          style={
+            filesActive && activeProject?.colour
+              ? ({ '--active-pane-colour': activeProject.colour } as CSSProperties)
+              : undefined
+          }
+          // 082 FR-172 — the File Explorer PANEL is the focus target, as the Projects panel is: the Notifications panel
+          // below it is a target of its own, so a press there no longer reads as the explorer's.
+          onPointerDown={() => setActivePane('files')}
+          // 046 US2 (FR-017, R3) — `focusin` joins `pointerdown`: `focus.explorer` moves DOM focus into the panel
+          // WITHOUT a preceding click, and without this the active-pane indicator (and the panel-scope gate it
+          // drives) would lag one interaction behind the highlight it is meant to explain.
+          onFocus={() => setActivePane('files')}
+        >
           <header className="panel__header">
             <span className="panel__title">File Explorer</span>
             <span className="panel__header-actions">

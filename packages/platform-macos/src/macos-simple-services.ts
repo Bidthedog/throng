@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process';
 import process from 'node:process';
 import type {
   FileManagerRegistration,
-  IExecutableExtensions,
   IFileManagerRegistration,
   IFontEnumeration,
   IOsPropertiesDialog,
@@ -11,7 +10,7 @@ import type {
   OsName,
   ShellActionResult,
 } from '@throng/core';
-import { logCaught } from '@throng/core';
+import { logCaught, NO_PROGRAMS, type IExternalProgramResolver } from '@throng/core';
 import { logChildFailure, posixStartupRefusal } from '@throng/platform-node';
 
 export class MacosPlatformInfo implements IPlatformInfo {
@@ -21,26 +20,6 @@ export class MacosPlatformInfo implements IPlatformInfo {
 
   pathSeparator(): string {
     return '/';
-  }
-}
-
-/**
- * What Finder would run or install rather than show (045 FR-015's question, asked of macOS; 070 R13). The execute bit
- * is the file system's answer and is asked where a file is opened; this is the extension half the seam carries.
- */
-const MACOS_EXECUTABLE_EXTENSIONS: readonly string[] = ['.app', '.command', '.mpkg', '.pkg', '.terminal', '.tool', '.workflow'];
-
-export class MacosExecutableExtensions implements IExecutableExtensions {
-  isExecutable(filePath: string): boolean {
-    if (typeof filePath !== 'string' || filePath.length === 0 || /[\\/]$/.test(filePath)) return false;
-    const name = filePath.slice(filePath.lastIndexOf('/') + 1);
-    const dot = name.lastIndexOf('.');
-    if (dot <= 0 || dot === name.length - 1) return false;
-    return MACOS_EXECUTABLE_EXTENSIONS.includes(name.slice(dot).toLowerCase());
-  }
-
-  executableExtensions(): readonly string[] {
-    return MACOS_EXECUTABLE_EXTENSIONS;
   }
 }
 
@@ -141,10 +120,15 @@ export function parseFontFamilies(stdout: string): string[] {
 export class MacosFontEnumeration implements IFontEnumeration {
   private cached: Promise<string[]> | null = null;
 
+  constructor(private readonly programs: IExternalProgramResolver = NO_PROGRAMS) {}
+
   listInstalledFamilies(): Promise<string[]> {
+    const resolved = this.programs.resolve('osascript');
+    // Not set or missing: an empty list, asked again once the program is set (nothing is cached).
+    if (resolved.kind !== 'ok') return Promise.resolve([]);
     this.cached ??= new Promise((resolve) => {
       execFile(
-        'osascript',
+        resolved.path,
         ['-l', 'JavaScript', '-e', FONT_FAMILIES_JXA],
         { timeout: 10_000, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
         (error, stdout, stderr) => {

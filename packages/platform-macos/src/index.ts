@@ -2,7 +2,7 @@
  * The macOS implementation set (070 contracts/platform-services-macos.md). Shared POSIX code comes from
  * `@throng/platform-node`; what is macOS's own lives here, behind the same `@throng/core` seams Windows and Linux fill.
  */
-export { findCaseSensitiveRoots, macosIpcDirectory, macosTraitsForThisProcess, mountedVolumes, type VolumeCaseProbe } from './macos-host.js';
+export { MacosRuntimeDir, findCaseSensitiveRoots, macosIpcDirectory, macosTraitsForThisProcess, mountedVolumes, type VolumeCaseProbe } from './macos-host.js';
 export { MacosUserDirectories } from './macos-user-directories.js';
 export { MacosPtyHost, type MacosPtyHostDeps } from './macos-pty-host.js';
 export { MacosOrphanProcesses, MacosProcessCwd, MacosProcessIdentity } from './macos-process-services.js';
@@ -26,8 +26,9 @@ export {
   type PrivilegedRunner,
 } from './macos-command-line-install.js';
 export { MacosInstalledVersion, THRONG_BUNDLE_ID, plistString } from './macos-installed-version.js';
-export { MacosVolumeRoots, parseMountOutput, type MacosMount } from './macos-volume-roots.js';
-export { MacosFileAccessInfo, MacosFileAttributes, UF_HIDDEN, groupNameOf, type RunTool } from './macos-file-info.js';
+export { MacosVolumeRoots, parseMountOutput, readMountTable, type MacosMount } from './macos-volume-roots.js';
+export { MacosHostLocality, type NetworkMountSource } from './macos-host-locality.js';
+export { MacosFileAccessInfo, MacosFileAttributes, UF_HIDDEN, createRunTool, groupNameOf, type RunTool } from './macos-file-info.js';
 export {
   isLiveMacosRow,
   readMacosArgv,
@@ -40,7 +41,6 @@ export {
 } from './macos-proc-table.js';
 export {
   FONT_FAMILIES_JXA,
-  MacosExecutableExtensions,
   MacosFileManagerRegistration,
   MacosFontEnumeration,
   MacosOsPropertiesDialog,
@@ -52,3 +52,4 @@ export {
   startupRefusal,
   type MacosStartupFacts,
 } from './macos-simple-services.js';
+export { MacosProgramDetection } from './macos-program-detection.js';

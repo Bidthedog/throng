@@ -56,6 +56,7 @@ export function Subsection({
   folded,
   onToggle,
   count,
+  helpUrl,
   children,
 }: {
   /**
@@ -80,6 +81,8 @@ export function Subsection({
   onToggle: () => void;
   /** Rows beneath it (FR-006): the unfiltered total, and the match count while a search is active. */
   count: FoldCount;
+  /** What F1 opens over the heading: the group's help page (082 FR-185). */
+  helpUrl?: string;
   /** The already-rendered rows. The tabs each render their own row shape. */
   children: ReactNode;
 }): ReactElement {
@@ -107,6 +110,7 @@ export function Subsection({
         onToggle={onToggle}
         headingId={headingId}
         titleClassName="settings-subgroup__title"
+        {...(helpUrl === undefined ? {} : { helpUrl })}
       >
         {children}
       </FoldHeading>

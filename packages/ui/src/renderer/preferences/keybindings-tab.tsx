@@ -16,7 +16,8 @@ import {
 } from '@throng/core';
 import { useKeybindings } from '../config/config-store.js';
 import { useContextMenu } from '../context-menu-provider.js';
-import { debounce, writeConfig } from '../config/write-config.js';
+import { debounce, reloadConfig, setBinding } from '../config/write-config.js';
+import { bindingEditsHeld, holdBindingEdits } from './binding-reset-gate.js';
 import { IconButton } from '../common/icon-button.js';
 import { HelpLink, helpUrlOrNone } from '../common/help-link.js';
 import { effectiveHelpBase } from '../help/help-opener.js';
@@ -26,6 +27,7 @@ import { RowActions } from './row-actions.js';
 import { CaptureModal } from './capture-modal.js';
 import { foldKey, groupDescriptors } from './group-descriptors.js';
 import { useRevealRow, type RevealRequest } from './use-reveal-row.js';
+import { groupHelpUrl } from '../help/preferences-help.js';
 import { Subsection } from './subsection.js';
 import { FoldAllButtons, FoldHeading } from './fold-heading.js';
 import { useTabFolding } from './use-preference-folds.js';
@@ -129,11 +131,36 @@ export function KeybindingsTab({
     group: (group) => `keybindings-group-${group}`,
   });
 
+  /**
+   * Send the actions `next` changes, and ONLY those, one patch each (082 FR-136).
+   *
+   * `next` is the whole map the tab or the capture modal built from the copy this window is showing. Writing it as
+   * a document would put that copy's chords back for every action the user did not touch, undoing whatever main
+   * changed since the tab last refreshed (a Reset it carried out in the background, a hand edit). Main applies each
+   * patch to the document as it stands on disk.
+   */
   const writeBindings = (next: Record<string, string[]>): void => {
-    void writeConfig(
-      { kind: 'keybindings' },
-      JSON.stringify({ version: keybindings.version, bindings: next }),
-    );
+    for (const [action, chords] of Object.entries(next)) {
+      // A Reset of this action (or of every binding) is still on its way to the screen: no edit to it yet (FR-137).
+      if (bindingEditsHeld(action)) continue;
+      const held = keybindings.bindings[action];
+      if (held !== undefined && held.length === chords.length && held.every((c, i) => c === chords[i])) continue;
+      void setBinding(action, chords);
+    }
+  };
+
+  /** Run a Reset in main, then show what it left before the tab takes another edit. */
+  const resetThenReload = async <T,>(action: string, run: () => Promise<T> | undefined): Promise<T | undefined> => {
+    const release = holdBindingEdits(action);
+    try {
+      return await Promise.resolve(run());
+    } finally {
+      try {
+        await reloadConfig();
+      } finally {
+        release();
+      }
+    }
   };
 
   const applyBindings = (next: Record<string, string[]>): void => {
@@ -215,6 +242,7 @@ export function KeybindingsTab({
             testId={`keybindings-group-${group}`}
             name={group}
             titleClassName="settings-group__title"
+            helpUrl={groupHelpUrl('keybindings', group)}
             folded={folds.isFolded(foldKey(group))}
             onToggle={() => folds.toggle(foldKey(group))}
             {...countOf(foldKey(group))}
@@ -230,6 +258,7 @@ export function KeybindingsTab({
                 key={subgroup}
                 testIdPrefix="keybindings-subgroup"
                 group={group}
+                helpUrl={groupHelpUrl('keybindings', group)}
                 subgroup={subgroup}
                 folded={folds.isFolded(foldKey(group, subgroup))}
                 onToggle={() => folds.toggle(foldKey(group, subgroup))}
@@ -242,6 +271,7 @@ export function KeybindingsTab({
                     key={subsection}
                     testIdPrefix="keybindings-subsection"
                     group={group}
+                    helpUrl={groupHelpUrl('keybindings', group)}
                     subgroup={subgroup}
                     subsection={subsection}
                     level={5}
@@ -356,7 +386,7 @@ export function KeybindingsTab({
                   clearable={chords.length > 0}
                   onReset={() => {
                     // See settings-tab: neither a missing bridge nor a throw may be silent.
-                    void Promise.resolve(window.throng?.config?.resetBinding?.(d.key)).then(
+                    void resetThenReload(d.key, () => window.throng?.config?.resetBinding?.(d.key)).then(
                       (r) => report(`Resetting ${d.label}`, r),
                       () => report(`Resetting ${d.label}`, undefined),
                     );

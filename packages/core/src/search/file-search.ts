@@ -46,6 +46,8 @@ export interface ResultRow {
   readonly from: number;
   readonly to: number;
   readonly snippet: SnippetView;
+  /** 082 FR-141 — the fingerprint of the file's text when it was scanned; a commit refuses rows once the text has changed. */
+  readonly fileFingerprint?: string;
 }
 
 /**

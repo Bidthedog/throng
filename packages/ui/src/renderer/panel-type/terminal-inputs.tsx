@@ -75,6 +75,8 @@ export function TerminalInputs({
             value={values.flavourId ?? ''}
             onChange={(e) => selectFlavour(e.target.value)}
           >
+            {/* 082 FR-014z: every shell stays selectable; the form shows no notice, and the start raises the one app notice
+                for a shell that cannot start (the panel's start-refusal notice). */}
             {flavours.map((f) => (
               <option key={f.value} value={f.value}>
                 {f.label}

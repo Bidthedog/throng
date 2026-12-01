@@ -5,6 +5,8 @@
  * collapse/expand and load lazily. Open-state, selection, and the level-by-level
  * Expand are driven by useExplorerData. All colours/fonts/icons are themed.
  */
+import { osDragRefusalMessage, type RefusedOsDrag } from './os-drag-notice.js';
+import { requestOpenInOs } from '../links/use-open-in-os.js';
 import { hostTraits, logCaught, normaliseForCompare, pathCompareKey } from '@throng/core';
 import {
   useCallback,
@@ -63,6 +65,7 @@ import {
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { readPreviewOpenIn } from '../preview/preview-open-in.js';
 import { useFlavours } from '../panel-type/use-flavours.js';
+import { ProgramReason, showProgramSetting, useProgramAvailability } from '../external-programs/use-program-availability.js';
 import { requestFindInFiles } from '../find-in-files/open-find-in-files.js';
 import { requestPreviewOpen } from '../preview/open-preview.js';
 import { focusPanel, requestPanelFocus } from '../workspace/panel-focus.js';
@@ -223,6 +226,7 @@ export function FileTree({
     undoFileOp,
     redoFileOp,
     canUndoFileOp,
+    undoBlockedReason,
     canRedoFileOp,
   } = useExplorerData(rootFolder, projectId, treeRef, name, hiddenPaths);
 
@@ -355,6 +359,20 @@ export function FileTree({
       testId: 'os-drop-error-no-path',
     });
 
+  // 082 FR-013 — one notice for a drag refused because an item lies outside the project, naming that item.
+  const osDragRefusedRef = useRef((_outcome: RefusedOsDrag | undefined) => {});
+  osDragRefusedRef.current = (outcome: RefusedOsDrag | undefined) => {
+    const message = osDragRefusalMessage(outcome);
+    if (message === null) return;
+    notify({
+      severity: 'warning',
+      subject: { kind: 'none' },
+      action: 'drag files out of the project',
+      message,
+      testId: 'os-drag-outside-project',
+    });
+  };
+
   // Whether the in-progress drag will copy (vs move): set by the pointer backend at the drop, read by onMove.
   const copyDrag = useRef(false);
   const actionLabel = useRef<DragActionLabelHandle | null>(null);
@@ -401,7 +419,14 @@ export function FileTree({
         copyDrag.current = copy;
       },
       end: () => clearTreeDrag(),
-      handOver: (relPaths) => window.throng?.files?.startOsDrag?.(relPaths),
+      handOver: (relPaths) => {
+        // 082 FR-013: main refuses a drag with an item whose real location is outside the project, and names it.
+        void Promise.resolve(window.throng?.files?.startOsDrag?.(relPaths))
+          .then((outcome) => {
+            osDragRefusedRef.current(outcome);
+          })
+          .catch((error: unknown) => logCaught('file-tree: hand over an OS drag', error));
+      },
       scrollElement: () => treeRef.current?.listEl.current ?? null,
       clearHover: () => treeRef.current?.hover(null, null),
     };
@@ -528,6 +553,9 @@ export function FileTree({
    * than by two lists being kept in step.
    */
   const flavours = useFlavours();
+  // 082 FR-014b1: a row whose program cannot start is drawn disabled with the reason and a way to the setting.
+  const programs = useProgramAvailability();
+  const programReason = programs.surface;
 
   /*
    * 033 US3 (T081, FR-031/FR-033/FR-033a) — the launch, in the order contract §A.2 states it.
@@ -674,18 +702,20 @@ export function FileTree({
         // 033 US4 (T091) — both act on the RIGHT-CLICKED node's relative path, which
         // `buildContextMenuItems` closes over from `node`, never on the selection.
         ops: { beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, properties: openProperties, hide: onHide, excludeFromSearch: onExcludeFromSearch, newFolder: createFolder, newFile: createFile, undoFileOp, redoFileOp, openInTerminal, expandChildren, collapseChildren, findInFiles: searchFromTree },
-        undoState: { canUndo: canUndoFileOp, canRedo: canRedoFileOp },
+        undoState: { canUndo: canUndoFileOp, canRedo: canRedoFileOp, undoReason: undoBlockedReason },
         openIn,
         preview,
         keybindings,
         projectRoot: rootFolder,
         flavours,
+        programReason,
+        showProgramSetting,
         showOpenInDefaultProgram: explorerSettings.showOpenInOsDefaultProgram,
         osFiles,
       });
       openMenu(event.clientX, event.clientY, items);
     },
-    [selectedRelPaths, clipboard, pasteLabelText, beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, openProperties, explorerSettings.showOpenInOsDefaultProgram, onHide, onExcludeFromSearch, openMenu, ws, rootFolder, projectId, createFolder, createFile, keybindings, undoFileOp, redoFileOp, canUndoFileOp, canRedoFileOp, flavours, openInTerminal, expandChildren, collapseChildren, searchFromTree],
+    [programReason, selectedRelPaths, clipboard, pasteLabelText, beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, openProperties, explorerSettings.showOpenInOsDefaultProgram, onHide, onExcludeFromSearch, openMenu, ws, rootFolder, projectId, createFolder, createFile, keybindings, undoFileOp, redoFileOp, canUndoFileOp, canRedoFileOp, undoBlockedReason, flavours, openInTerminal, expandChildren, collapseChildren, searchFromTree],
   );
 
   // Right-clicking empty space (below the rows) opens a menu targeting the ROOT —
@@ -702,16 +732,18 @@ export function FileTree({
         clipboard,
         pasteLabel: pasteLabelText,
         ops: { beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, properties: openProperties, hide: onHide, excludeFromSearch: onExcludeFromSearch, newFolder: createFolder, newFile: createFile, undoFileOp, redoFileOp, openInTerminal, expandChildren, collapseChildren, findInFiles: searchFromTree },
-        undoState: { canUndo: canUndoFileOp, canRedo: canRedoFileOp },
+        undoState: { canUndo: canUndoFileOp, canRedo: canRedoFileOp, undoReason: undoBlockedReason },
         keybindings,
         projectRoot: rootFolder,
         flavours,
+        programReason,
+        showProgramSetting,
         showOpenInDefaultProgram: explorerSettings.showOpenInOsDefaultProgram,
         osFiles,
       });
       openMenu(event.clientX, event.clientY, items);
     },
-    [clipboard, pasteLabelText, beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, openProperties, explorerSettings.showOpenInOsDefaultProgram, onHide, onExcludeFromSearch, createFolder, createFile, openMenu, keybindings, rootFolder, undoFileOp, redoFileOp, canUndoFileOp, canRedoFileOp, flavours, openInTerminal, expandChildren, collapseChildren, searchFromTree],
+    [programReason, clipboard, pasteLabelText, beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, openProperties, explorerSettings.showOpenInOsDefaultProgram, onHide, onExcludeFromSearch, createFolder, createFile, openMenu, keybindings, rootFolder, undoFileOp, redoFileOp, canUndoFileOp, canRedoFileOp, undoBlockedReason, flavours, openInTerminal, expandChildren, collapseChildren, searchFromTree],
   );
   /*
    * GREYED ROWS (004 FR-017, 050 FR-004): the clipboard holds ABSOLUTE paths from any project, so the
@@ -748,11 +780,12 @@ export function FileTree({
   useEffect(() => {
     const handler = (e: Event): void => {
       const detail = (e as CustomEvent<{ projectId?: string; relPath?: string }>).detail;
-      if (detail.projectId === projectId && detail.relPath !== undefined) openInDefaultProgram(detail.relPath);
+      // 082 FR-001b: implicit, so through the link route where consent applies; the menu item keeps the files channel.
+      if (detail.projectId === projectId && detail.relPath !== undefined) void requestOpenInOs(`${rootFolder}/${detail.relPath}`, projectId);
     };
     window.addEventListener('throng:open-in-os', handler);
     return () => window.removeEventListener('throng:open-in-os', handler);
-  }, [projectId, openInDefaultProgram]);
+  }, [projectId, rootFolder]);
   // Enter opens a highlighted file (never renames) and toggles a folder (FR-070).
   // Captured on the pane so it preempts react-arborist's default Enter=edit.
   // Left arrow and Space are react-arborist's collapse keys; on the root row they are swallowed,
@@ -825,6 +858,8 @@ export function FileTree({
         quickOpenEnabled
         findInFilesEnabled
       />
+      {/* 082 FR-014b1: ignored files are not dimmed while git cannot start; the tree says so, with the way to the setting. */}
+      <ProgramReason reason={programs.surface({ kind: 'ignoredFading' })} programId={programs.surfaceProgram({ kind: 'ignoredFading' })} testId="explorer-git-reason" />
       {/* 018 / FR-051 — the second of four copy-pasted error strips. Now the shared model. */}
       <div className="explorer__body" ref={ref} onContextMenu={onEmptyContextMenu}>
         {!ready && (

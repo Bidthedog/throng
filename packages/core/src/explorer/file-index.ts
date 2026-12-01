@@ -14,6 +14,11 @@ import { toAbsPath } from './tree-drag-payload.js';
 
 export interface WalkOptions {
   /**
+   * Called with the path of each entry that is not a regular file. When given, such entries are left out of the
+   * result; when absent, they are listed as any file is (a name index lists them, and opening one refuses it).
+   */
+  onSpecial?: (relPath: string) => void;
+  /**
    * True when the caller has abandoned the walk — a project switch, or the last subscriber going
    * away. Polled once per directory, so an abandoned walk stops within one `list` rather than
    * enumerating a tree nobody is waiting for (W5).
@@ -77,6 +82,9 @@ export async function walkFiles(
           pending.push(relPath);
           options.onDir?.(relPath);
         }
+      } else if (entry.special && options.onSpecial) {
+        // Not a regular file: reported to the caller, never listed (082 FR-096).
+        options.onSpecial(relPath);
       } else {
         found.push(relPath);
       }

@@ -17,20 +17,41 @@
 import * as XLSX from 'xlsx';
 import { logExpected } from '@throng/core';
 
+/**
+ * 082 FR-057: the most cells one sheet may hold for the preview. Held in proportion to the cells a sheet stores, never to
+ * its rows times its furthest column; a sheet past it is handed over as a count and shown as a notice. The bound holds a
+ * densified hostile workbook out and leaves a real hundred-thousand-row sheet usable.
+ */
+export const WORKBOOK_CELL_MAX = 2_000_000;
+
+/** One sheet, sparse: only the cells that hold text (FR-057). Row and column are zero-based. */
 export interface WorkbookSheet {
   name: string;
   hidden: boolean;
-  /** Rows of display text, dense from A1; short rows are not padded. */
-  rows: string[][];
-  /** The widest row's cell count. */
-  width: number;
+  cells: Array<[row: number, col: number, value: string]>;
+  /** One past the last row that holds a cell. */
+  rowCount: number;
+  /** One past the last column that holds a cell. */
+  colCount: number;
 }
+
+/** A sheet whose cells exceed the bound, in place of its cells (FR-057, FR-058). */
+export interface OverBoundSheet {
+  name: string;
+  hidden: boolean;
+  overBound: true;
+  cellCount: number;
+  /** The bound the sheet exceeded, so the notice names it without importing the reader. */
+  cellMax: number;
+}
+
+export type WorkbookSheetRead = WorkbookSheet | OverBoundSheet;
 
 /** `reader` (073 FR-056, T092): the reader itself could not start or stopped, which says nothing about the file. */
 export type WorkbookRefusal = 'password' | 'malformed' | 'unsupported' | 'reader';
 
 export type WorkbookRead =
-  | { ok: true; sheets: WorkbookSheet[] }
+  | { ok: true; sheets: WorkbookSheetRead[] }
   | { ok: false; reason: WorkbookRefusal; detail: string };
 
 /** The options every read uses — exported so a test can pin them (SC-007). */
@@ -71,30 +92,42 @@ function refusalOf(error: unknown): { reason: WorkbookRefusal; detail: string } 
   return { reason: 'malformed', detail };
 }
 
-function sheetRows(sheet: XLSX.WorkSheet | undefined): { rows: string[][]; width: number } {
-  if (sheet === undefined) return { rows: [], width: 0 };
+/**
+ * A sheet's text cells, sparse. Visits only the entries the file stored, so a stored cell in the last column costs one
+ * entry, not a row of empty strings. Counting continues past the bound so the notice can name the sheet's size, but
+ * nothing more is kept.
+ */
+function sheetCells(
+  sheet: XLSX.WorkSheet | undefined,
+  cellMax: number,
+): { cells: Array<[number, number, string]>; rowCount: number; colCount: number; cellCount: number } {
+  const none = { cells: [], rowCount: 0, colCount: 0, cellCount: 0 };
+  if (sheet === undefined) return none;
   const ref = sheet['!ref'];
-  if (ref === undefined) return { rows: [], width: 0 };
+  if (ref === undefined) return none;
   const range = XLSX.utils.decode_range(ref);
   const data = (sheet['!data'] ?? []) as (XLSX.CellObject[] | undefined)[];
-  const rows: string[][] = [];
-  let width = 0;
-  // Rows past the last stored one are empty and would be trimmed below; a used range left at row 1,048,576 by
-  // whole-column formatting need not build them.
-  const last = Math.min(range.e.r, data.length - 1);
-  for (let r = 0; r <= last; r++) {
+  const cells: Array<[number, number, string]> = [];
+  let rowCount = 0;
+  let colCount = 0;
+  let cellCount = 0;
+  const lastRow = Math.min(range.e.r, data.length - 1);
+  for (let r = 0; r <= lastRow; r++) {
     const source = data[r];
-    const row: string[] = [];
-    if (source !== undefined) {
-      for (let c = 0; c <= range.e.c && c < source.length; c++) row.push(cellDisplay(source[c]));
-      // Trailing empty cells are not part of the row's width.
-      while (row.length > 0 && row[row.length - 1] === '') row.pop();
-    }
-    if (row.length > width) width = row.length;
-    rows.push(row);
+    if (source === undefined) continue;
+    source.forEach((cell, c) => {
+      if (c > range.e.c) return;
+      const text = cellDisplay(cell);
+      if (text === '') return;
+      cellCount++;
+      if (cellCount <= cellMax) {
+        cells.push([r, c, text]);
+        if (r + 1 > rowCount) rowCount = r + 1;
+        if (c + 1 > colCount) colCount = c + 1;
+      }
+    });
   }
-  while (rows.length > 0 && rows[rows.length - 1]?.length === 0) rows.pop();
-  return { rows, width };
+  return { cells, rowCount, colCount, cellCount };
 }
 
 /**
@@ -116,7 +149,8 @@ function looksLikeWorkbook(bytes: Uint8Array): boolean {
 }
 
 /** Read `bytes` as a workbook. Never throws: every failure is a named refusal (FR-056). */
-export function readWorkbook(bytes: ArrayBuffer): WorkbookRead {
+export function readWorkbook(bytes: ArrayBuffer, options: { cellMax?: number } = {}): WorkbookRead {
+  const cellMax = options.cellMax ?? WORKBOOK_CELL_MAX;
   if (!looksLikeWorkbook(new Uint8Array(bytes))) {
     logExpected('workbook-read: read', 'a file that is not in any workbook format is refused, not read as text', 'no workbook signature');
     return { ok: false, reason: 'malformed', detail: 'The file is not in any workbook format.' };
@@ -130,9 +164,11 @@ export function readWorkbook(bytes: ArrayBuffer): WorkbookRead {
   }
   if (book.SheetNames.length === 0) return { ok: false, reason: 'malformed', detail: 'The workbook has no sheets.' };
   const props = book.Workbook?.Sheets ?? [];
-  const sheets = book.SheetNames.map((name, i) => {
-    const { rows, width } = sheetRows(book.Sheets[name]);
-    return { name, hidden: (props[i]?.Hidden ?? 0) !== 0, rows, width };
+  const sheets: WorkbookSheetRead[] = book.SheetNames.map((name, i) => {
+    const hidden = (props[i]?.Hidden ?? 0) !== 0;
+    const { cells, rowCount, colCount, cellCount } = sheetCells(book.Sheets[name], cellMax);
+    if (cellCount > cellMax) return { name, hidden, overBound: true as const, cellCount, cellMax };
+    return { name, hidden, cells, rowCount, colCount };
   });
   return { ok: true, sheets };
 }

@@ -150,6 +150,12 @@
   transform-origin: 0 0;
 }
 
+/* 082 FR-069 — the text Find holds for a page beyond the paint margin: found, never drawn, until the page lays out its layer. */
+.preview-pdf__text[data-find-only] {
+  visibility: hidden;
+  white-space: pre;
+}
+
 .preview-pdf__text :is(span, br) {
   position: absolute;
   color: transparent;

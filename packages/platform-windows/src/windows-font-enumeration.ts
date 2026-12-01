@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { IFontEnumeration } from '@throng/core';
+import { NO_PROGRAMS, type IExternalProgramResolver, type IFontEnumeration } from '@throng/core';
 import { logChildFailure } from '@throng/platform-node';
 
 const run = promisify(execFile);
@@ -15,10 +15,15 @@ const run = promisify(execFile);
  * caller (font-cache in UI main).
  */
 export class WindowsFontEnumeration implements IFontEnumeration {
+  constructor(private readonly programs: IExternalProgramResolver = NO_PROGRAMS) {}
+
   async listInstalledFamilies(): Promise<string[]> {
+    const resolved = this.programs.resolve('powershell');
+    // Not set or missing: no list, and the picker falls back to its curated one.
+    if (resolved.kind !== 'ok') return [];
     try {
       const { stdout } = await run(
-        'powershell.exe',
+        resolved.path,
         [
           '-NoProfile',
           '-NonInteractive',

@@ -104,6 +104,13 @@ interface AdditiveColumn {
  * off this list so there is exactly one definition per column.
  */
 const ADDITIVE_COLUMNS: readonly AdditiveColumn[] = [
+  // v3 — a per-owner order for the project list. A healed column reads 0 everywhere; the list then falls back to
+  // its tie-break rather than throwing "no such column: position".
+  {
+    table: 'projects',
+    column: 'position',
+    ddl: `ALTER TABLE projects ADD COLUMN position INTEGER NOT NULL DEFAULT 0`,
+  },
   // v4 — sub-workspaces become first-class (independent name + dominant colour).
   {
     table: 'sub_workspaces',

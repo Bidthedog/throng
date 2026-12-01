@@ -11,6 +11,7 @@
  */
 import { useEffect, useId, useRef, type FormEvent, type ReactElement } from 'react';
 import { Modal } from '../common/modal.js';
+import { helpFor } from '../help/modal-help-sections.js';
 
 export interface GridNumberPromptProps {
   /** The panel the prompt is over: it fades and disables that panel alone. */
@@ -49,6 +50,7 @@ export function GridNumberPrompt(props: GridNumberPromptProps): ReactElement {
       onDismiss={onCancel}
       testId={testId}
       overlayTestId={`${testId}-scrim`}
+      help={helpFor('gridNumberPrompt', label)}
       className="preview-grid-prompt"
     >
       <form className="preview-grid-width" onSubmit={submit} data-testid={`${testId}-form`}>

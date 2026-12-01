@@ -1,5 +1,6 @@
 import process from 'node:process';
 import { logCaught, logExpected, type IOrphanProcesses } from '@throng/core';
+import type { OwnedShell } from './owned-shell-ledger.js';
 
 /**
  * Startup orphan reaper (Constitution VII — no orphaned OS processes). The daemon
@@ -24,6 +25,11 @@ export interface ProcInfo {
   /** Process creation time, ms since epoch. */
   createdMs: number;
   commandLine: string;
+  /**
+   * Whether the process belongs to the account running this component. `false` for another account's, or when that
+   * could not be told on a platform that can tell; absent where the OS already keeps accounts apart.
+   */
+  sameAccount?: boolean;
 }
 
 /** Whether a process is a throng-owned child that must not outlive its daemon. */
@@ -36,6 +42,24 @@ export function isThrongOwned(p: ProcInfo): boolean {
     return cmd.includes('pty-agent-entry') || cmd.includes('THRONG_LOCK_DIR') || cmd.includes('resource-collector-entry');
   }
   return false;
+}
+
+const isTerminalHost = (p: ProcInfo): boolean => p.name.toLowerCase() === 'conhost.exe';
+
+/** How long before it was recorded a shell may have been created and still be the one that was recorded. */
+const RECORD_WINDOW_MS = 30_000;
+
+/**
+ * Under ConPTY the shell is a SIBLING of the headless host (both are children of the process that spawned the pair), so a
+ * host holds a shell when the shell is its child or shares its parent and began no earlier than the host.
+ */
+function holdsOwnedShell(host: ProcInfo, procs: readonly ProcInfo[], owned: readonly OwnedShell[]): boolean {
+  return procs.some(
+    (child) =>
+      child.pid !== host.pid &&
+      (child.ppid === host.pid || (child.ppid === host.ppid && child.createdMs >= host.createdMs && child.createdMs - host.createdMs <= RECORD_WINDOW_MS)) &&
+      owned.some((o) => o.pid === child.pid && child.createdMs <= o.at && child.createdMs >= o.at - RECORD_WINDOW_MS),
+  );
 }
 
 /** The owning daemon's pid, from the pipe an agent serves (`throng.ptyagent.<daemonPid>.<id>`). */
@@ -52,7 +76,7 @@ const AGENT_PIPE_DAEMON = /throng\.ptyagent\.(\d+)\./;
  * Judging it by its parent reaped a live daemon's agent, including the sweeping daemon's
  * own, which `createDaemonContainer` has already launched by the time the sweep runs.
  */
-export function findOrphans(procs: ProcInfo[], selfPid = process.pid): number[] {
+export function findOrphans(procs: ProcInfo[], selfPid = process.pid, ownedShells: readonly OwnedShell[] = []): number[] {
   const byId = new Map<number, ProcInfo>();
   for (const p of procs) byId.set(p.pid, p);
   const alive = (ownerPid: number, child: ProcInfo): boolean => {
@@ -61,7 +85,9 @@ export function findOrphans(procs: ProcInfo[], selfPid = process.pid): number[] 
   };
   const orphans: number[] = [];
   for (const p of procs) {
-    if (p.pid === selfPid || !isThrongOwned(p)) continue;
+    if (p.pid === selfPid || !isThrongOwned(p) || p.sameAccount === false) continue;
+    // 082 FR-019: a terminal host is throng's only when it holds a shell throng recorded starting.
+    if (isTerminalHost(p) && !holdsOwnedShell(p, procs, ownedShells)) continue;
     const daemonPid = AGENT_PIPE_DAEMON.exec(p.commandLine)?.[1];
     if (daemonPid !== undefined && (Number(daemonPid) === selfPid || alive(Number(daemonPid), p))) continue;
     if (!alive(p.ppid, p)) orphans.push(p.pid);
@@ -76,11 +102,11 @@ export function findOrphans(procs: ProcInfo[], selfPid = process.pid): number[] 
  * THRONG_NO_ORPHAN_REAP=1 (the E2E harness sets it: test daemons are short-lived and
  * spawn many in parallel, and each test cleans up its own tree).
  */
-export async function reapOrphans(processes: IOrphanProcesses): Promise<number[]> {
+export async function reapOrphans(processes: IOrphanProcesses, ownedShells: readonly OwnedShell[] = []): Promise<number[]> {
   if (process.env.THRONG_NO_ORPHAN_REAP === '1') return [];
   let orphans: number[];
   try {
-    orphans = findOrphans(await processes.snapshot());
+    orphans = findOrphans(await processes.snapshot(), process.pid, ownedShells);
   } catch (error) {
     logCaught('reap-orphans: snapshot processes', error);
     return []; // never block startup

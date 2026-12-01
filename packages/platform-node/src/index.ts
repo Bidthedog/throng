@@ -4,8 +4,15 @@
  */
 export { NodeUserContext } from './node-user-context.js';
 // Durable diagnostics (#123): the file sink both boundaries log through, and crash reports.
-export { CRASH_DIR_NAME, createFileLog, reportOwnFailure, writeCrashReport } from './node-file-log.js';
-export type { DiagnosticLog, FileLogOptions } from './node-file-log.js';
+export {
+  CRASH_DIR_NAME,
+  OUTPUT_CHUNK_CAP_BYTES,
+  createFileLog,
+  guardOutputStream,
+  reportOwnFailure,
+  writeCrashReport,
+} from './node-file-log.js';
+export type { DiagnosticLog, FileLogOptions, OutputGuardOptions } from './node-file-log.js';
 // Anonymised diagnostic log (068, #623): the keyed hash, the per-install salt and the machine identity.
 export {
   ANON_SALT_FILE,
@@ -24,3 +31,7 @@ export { STDERR_TAIL_CHARS, logChildFailure, watchChild, type WatchChildOptions 
 export { clearStaleSocket } from './stale-socket.js';
 // 070 R1 — the POSIX code Linux and macOS share.
 export * from './posix/index.js';
+export { NodeExecutableProbe } from './node-executable-probe.js';
+export { NodeHostLocality, networkMountPoints, type NodeHostLocalityOptions } from './node-host-locality.js';
+export { NodeProgramDetection, type NodeProgramDetectionOptions } from './program-detection.js';
+export { NodeProtectionCopy, type PosixProtection } from './node-protection-copy.js';

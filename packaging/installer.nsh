@@ -44,23 +44,28 @@ Var throngInUseOthers
   Var throngScopeLabel
 !endif
 
-; Append one line to a diagnostic record, but ONLY when that file already exists: the hand-test driver
-; creates it (a path every account can write, whatever a process's own temp folder is), so a normal
-; install writes nothing. Lets a run that never showed the expected message be told from one that
-; never asked. Clobbers $R8 and the error flag.
+; 082 FR-023: a released installer writes no diagnostic file. A verification build (THRONG_VERIFY_BUILD=1 in the
+; environment of the build, set only by the hand-test pipeline) appends one line to a record in the installing account's
+; OWN temp folder, and only when the hand-test driver already created it, so a normal install writes nothing. Lets a run
+; that never showed the expected message be told from one that never asked. Clobbers $R8 and the error flag.
+!define THRONG_VERIFY "$%THRONG_VERIFY_BUILD%"
 !macro throngSetupLog text
-  ${If} ${FileExists} "C:\Users\Public\throng-setup.log"
-    ; The error flag may already be set by whatever ran before (a registry read of a missing value), and
-    ; the test below would then skip every write.
-    ClearErrors
-    FileOpen $R8 "C:\Users\Public\throng-setup.log" a
-    ${IfNot} ${Errors}
-      FileSeek $R8 0 END
-      FileWrite $R8 "${text}$\r$\n"
-      FileClose $R8
+  !if "${THRONG_VERIFY}" == "1"
+    ${If} ${FileExists} "$TEMP\throng-setup.log"
+      ; The error flag may already be set by whatever ran before (a registry read of a missing value), and
+      ; the test below would then skip every write.
+      ClearErrors
+      FileOpen $R8 "$TEMP\throng-setup.log" a
+      ${IfNot} ${Errors}
+        FileSeek $R8 0 END
+        FileWrite $R8 "${text}$\r$\n"
+        FileClose $R8
+      ${EndIf}
     ${EndIf}
-  ${EndIf}
-  ClearErrors
+    ClearErrors
+  !else
+    ; A released build: nothing is written.
+  !endif
 !macroend
 
 ; FR-010: a silent machine-wide install without administrator rights. Writes to the console the
@@ -298,13 +303,17 @@ cancel. Then click Retry.$\n$\nClick Cancel to abort and leave your current inst
 !macro throngRegisterVerb key
   WriteRegStr SHELL_CONTEXT "${key}" "" "Open as throng project"
   WriteRegStr SHELL_CONTEXT "${key}" "Icon" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
-  WriteRegStr SHELL_CONTEXT "${key}\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%V"'
+  WriteRegStr SHELL_CONTEXT "${key}\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%V\."'
 !macroend
 
 !macro throngEditPath action
   System::Call 'Kernel32::SetEnvironmentVariable(t "THRONG_SETUP_DIR", t "$INSTDIR")i'
-  nsExec::Exec `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& { $$s = if ('$installMode' -eq 'all') { 'Machine' } else { 'User' }; $$d = $$env:THRONG_SETUP_DIR; $$rest = @(([Environment]::GetEnvironmentVariable('Path', $$s) -split ';') | Where-Object { $$_ -and $$_ -ne $$d }); if ('${action}' -eq 'add') { $$rest += $$d }; [Environment]::SetEnvironmentVariable('Path', ($$rest -join ';'), $$s) }"`
+  ; 082 FR-017, FR-020: an absolute system tool, the stored text read unexpanded, and the value written back as its own
+  ; kind, so an entry naming a variable keeps following it and no entry but throng's changes.
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& { $$d = $$env:THRONG_SETUP_DIR.TrimEnd('\'); $$all = ('$installMode' -eq 'all'); $$root = if ($$all) { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }; $$sub = if ($$all) { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }; $$k = $$root.OpenSubKey($$sub, $$true); $$raw = [string]$$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames'); $$kind = try { $$k.GetValueKind('Path') } catch { 'ExpandString' }; $$parts = @(if ($$raw -ne '') { $$raw -split ';' }); if ('${action}' -eq 'add') { if (-not @($$parts | Where-Object { $$_.TrimEnd('\') -ieq $$d }).Count) { $$parts += $$d }; $$new = $$parts } else { $$new = @($$parts | Where-Object { -not ($$_.TrimEnd('\') -ieq $$d) }) }; $$k.SetValue('Path', ($$new -join ';'), $$kind); $$k.Close() }"`
   Pop $0
+  ; Programs already running learn of the change (the registry write does not announce itself).
+  System::Call 'user32::SendMessageTimeoutW(i 0xffff, i 0x1A, i 0, t "Environment", i 2, i 5000, *i .r0)'
 !macroend
 
 ; Unticking sets these; a silent install never sees the page, so both stay empty and both options are taken.

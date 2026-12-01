@@ -1,9 +1,12 @@
 import type { IVolumeRoots } from '@throng/core';
 import { hostTraits, logCaught, normaliseForCompare } from '@throng/core';
-import { dirname, parse as parsePath } from 'node:path';
+import { basename, dirname, parse as parsePath } from 'node:path';
 import {
   DEFAULT_APP_SETTINGS,
+  classifyLocality,
   detectPathCandidates,
+  isApplicationBundle,
+  isExecutableItem,
   isLinkInProject,
   knownFileExtensionsSet,
   LINK_ROOT_BACKOFF_MS,
@@ -11,7 +14,11 @@ import {
   resolveCandidate,
   sanitiseLinkTarget,
   type EditorLinkSettings,
-  type IExecutableExtensions,
+  type ExecutableFacts,
+  type ExecutableRule,
+  type IHostLocality,
+  type Locality,
+  type IExecutableProbe,
   type IFileSystem,
   type IPathForms,
   type IShellIntegration,
@@ -60,7 +67,15 @@ import {
 export interface FileLinkResolverDeps {
   readonly fs: IFileSystem;
   readonly pathForms: IPathForms;
-  readonly executables: IExecutableExtensions;
+  /**
+   * 082 FR-003a: the fixed rule that classifies an executable, with the machine's command extensions read once at
+   * start-up (`hostExecutableRule`, bound by the composition root).
+   */
+  readonly executableRule: ExecutableRule;
+  /** 082 FR-005a: this computer's names and the network drives and mounts, from the platform seam. */
+  readonly hostLocality: IHostLocality;
+  /** 082 FR-003: the stat and four-byte read the classification needs, from the platform seam. */
+  readonly executableProbe: IExecutableProbe;
   /**
    * I2. The owning project's ROOT, derived by main from the project ID the renderer named.
    *
@@ -132,6 +147,9 @@ function comparable(path: string): string {
   return path.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 }
 
+/** Facts for a name judged alone: no mode bits, no header. */
+const NAME_ONLY: ExecutableFacts = { name: '', isDirectory: false, mode: 0, header: new Uint8Array(0) };
+
 export class FileLinkResolver {
   private shell: IShellIntegration | undefined;
 
@@ -154,7 +172,13 @@ export class FileLinkResolver {
    */
   private readonly leftAloneUntil = new Map<string, number>();
 
-  constructor(private readonly deps: FileLinkResolverDeps) {}
+  private readonly rule: ExecutableRule;
+  private readonly probe: IExecutableProbe;
+
+  constructor(private readonly deps: FileLinkResolverDeps) {
+    this.rule = deps.executableRule;
+    this.probe = deps.executableProbe;
+  }
 
   /**
    * The OS seam, set after construction because `ElectronShellIntegration` and this resolver are
@@ -173,18 +197,47 @@ export class FileLinkResolver {
   async resolve(request: LinkResolutionRequest): Promise<LinkResolution> {
     const plan = this.plan(request);
     if (plan === null) return { ok: false };
+    // 082 FR-006: a location on another machine is not looked at to draw the menu; its rows draw disabled.
+    if ((await this.remoteOf(plan, false)) !== null) return this.unresolved(plan, undefined);
     if (plan.folderByGrammar && plan.first !== null) {
       return { ok: true, link: this.folderLink(plan.first, plan.projectRoot) };
     }
     const found = await this.locate(plan);
     if (typeof found === 'object') return { ok: true, link: found };
+    return this.unresolved(plan, found);
+  }
+
+  /** An unresolved answer, with what the menu would offer by extension (045 FR-170a). */
+  private unresolved(plan: Plan, found: 'unreachable' | 'missing' | undefined): LinkResolution {
     const named = plan.first ?? plan.request.text;
     return {
       ok: false,
       ...(found === 'unreachable' ? { reason: 'unreachable' as const } : {}),
-      executableByExtension: this.deps.executables.isExecutable(named),
+      executableByExtension: isExecutableItem({ ...NAME_ONLY, name: basename(named) }, this.rule),
       previewByExtension: this.previewStateOf(named),
     };
+  }
+
+  /**
+   * 082 FR-005, FR-005a, FR-007: the location on another machine this request names, or `null`. Decided from the
+   * spelling and the OS's record of drives and mounts, so nothing is contacted. The machine that holds the project root
+   * and the machine of the terminal's directory are not another machine. A confirmed follow is not asked again.
+   */
+  private async remoteOf(plan: Plan, honourConfirmed: boolean): Promise<{ host: string; target: string } | null> {
+    if (honourConfirmed && plan.request.confirmed === true) return null;
+    await this.deps.hostLocality.ready?.(); // the first answer waits for the mount table (FR-005a)
+    const facts = { identity: this.deps.hostLocality.localIdentity(), networkVolumes: this.deps.hostLocality.networkVolumes() };
+    const exempt = new Set<string>();
+    for (const anchor of [plan.projectRoot, plan.request.baseDirectory]) {
+      if (anchor === null || anchor === undefined || anchor.length === 0) continue;
+      const where: Locality = classifyLocality(anchor, facts);
+      if (where.kind === 'remote') exempt.add(where.key);
+    }
+    for (const candidate of [plan.request.text, ...plan.readings]) {
+      const where = classifyLocality(candidate, facts);
+      if (where.kind === 'remote' && !exempt.has(where.key)) return { host: where.host, target: candidate };
+    }
+    return null;
   }
 
   /**
@@ -205,18 +258,57 @@ export class FileLinkResolver {
     const plan = this.plan(request);
     if (plan === null) return { kind: 'rejected' };
     if (plan.first === null) return { kind: 'notFound', path: plan.request.text };
-    if (plan.folderByGrammar) return this.revealed(plan.first, (shell, p) => shell.openFolder(p));
+    // 082 FR-005: before any file system call, a location on another machine waits for the user's confirmation.
+    const remote = await this.remoteOf(plan, true);
+    if (remote !== null) return { kind: 'needs-confirm', ...remote };
+    if (plan.folderByGrammar) return this.followFolder(plan.first);
 
     const found = await this.locate(plan);
     if (typeof found === 'object') {
-      if (found.kind === 'folder') return this.revealed(found.path, (shell, p) => shell.openFolder(p));
+      if (found.kind === 'folder') return this.followFolder(found.path);
       if (found.inProject) return { kind: 'openInThrong', link: found };
+      // An executable outside the project is shown, never run, and the notice says so (FR-002).
+      if (found.executable) return this.revealedNotRun(found.path);
       return this.revealed(found.path, (shell, p) => shell.revealInFileManager(p));
     }
     if (isLinkInProject(plan.first, plan.projectRoot)) {
       return { kind: found === 'unreachable' ? 'unreachable' : 'notFound', path: plan.first };
     }
+    const bundle = this.bundleAround(plan.first);
+    if (bundle !== null) return this.revealedNotRun(bundle);
     return this.revealed(dirname(plan.first), (shell, p) => shell.openFolder(p));
+  }
+
+  /** A folder follow: a bundle is revealed in its parent and never opened (FR-004); any other folder opens as itself. */
+  private followFolder(path: string): Promise<LinkFollowOutcome> {
+    return this.isBundle(path) ? this.revealedNotRun(path) : this.revealed(path, (shell, p) => shell.openFolder(p));
+  }
+
+  /** Reveal `path` selected in its parent and report that throng did not run it (FR-002, FR-004). */
+  private async revealedNotRun(path: string): Promise<LinkFollowOutcome> {
+    const outcome = await this.act(path, (shell, p) => shell.revealInFileManager(p));
+    if (outcome.ok) return { kind: 'revealed-not-run', path };
+    return {
+      kind: 'refused',
+      path: outcome.path,
+      ...(outcome.osReason === undefined ? {} : { osReason: outcome.osReason }),
+    };
+  }
+
+  /** An application bundle by its name; only macOS has them (FR-004). */
+  private isBundle(path: string): boolean {
+    return isApplicationBundle({ ...NAME_ONLY, name: basename(path), isDirectory: true }, this.rule);
+  }
+
+  /** The outermost bundle `path` is, or lies under, else `null`: what a reveal selects instead of opening it. */
+  private bundleAround(path: string): string | null {
+    const separator = path.includes('\\') && !path.includes('/') ? '\\' : '/';
+    const parts = path.split(/[\\/]/);
+    for (let i = 1; i <= parts.length; i++) {
+      const prefix = parts.slice(0, i).join(separator);
+      if (prefix.length > 0 && this.isBundle(prefix)) return prefix;
+    }
+    return null;
   }
 
   /** One OS reveal, as a follow's outcome: `revealed`, or `refused` with the OS's words. */
@@ -248,18 +340,27 @@ export class FileLinkResolver {
     if (plan === null) return { ok: false, reason: 'refused', path: '' };
     const text = plan.request.text;
     if (plan.first === null) return { ok: false, reason: 'gone', path: text };
-    if (plan.folderByGrammar) return this.act(plan.first, (shell, p) => shell.openFolder(p));
+    if (plan.folderByGrammar) return this.openFolderOrReveal(plan.first);
 
     const found = await this.locate(plan);
     if (typeof found === 'object') {
       return found.kind === 'folder'
-        ? this.act(found.path, (shell, p) => shell.openFolder(p))
+        ? this.openFolderOrReveal(found.path)
         : this.act(found.path, (shell, p) => shell.revealInFileManager(p));
     }
     if (found === 'unreachable' && isLinkInProject(plan.first, plan.projectRoot)) {
       return { ok: false, reason: 'unreachable', path: text };
     }
+    const bundle = this.bundleAround(plan.first);
+    if (bundle !== null) return this.act(bundle, (shell, p) => shell.revealInFileManager(p));
     return this.act(dirname(plan.first), (shell, p) => shell.openFolder(p));
+  }
+
+  /** Open a folder as itself, unless it is an application bundle, which is revealed selected (FR-004). */
+  private openFolderOrReveal(path: string): Promise<LinkActionOutcome> {
+    return this.isBundle(path)
+      ? this.act(path, (shell, p) => shell.revealInFileManager(p))
+      : this.act(path, (shell, p) => shell.openFolder(p));
   }
 
   /**
@@ -281,6 +382,12 @@ export class FileLinkResolver {
     if (found === 'missing') return { ok: false, reason: 'gone', path: text };
     if (found === 'unreachable') return { ok: false, reason: 'unreachable', path: text };
     if (found.kind === 'folder') return { ok: false, reason: 'refused', path: found.path };
+    // 082 FR-001, FR-002: only the explicit item (Open Program, FR-170) runs an executable. Any implicit hand-off, such
+    // as a link followed in a preview, shows it in the file manager and says it was not run.
+    if (found.executable && request.route !== 'explicit') {
+      const shown = await this.act(found.path, (shell, p) => shell.revealInFileManager(p));
+      return shown.ok ? { ok: false, reason: 'notRun', path: found.path } : shown;
+    }
     return this.act(found.path, (shell, p) => shell.openWithDefaultProgram(p));
   }
 
@@ -347,7 +454,14 @@ export class FileLinkResolver {
 
   /** FR-158d's synthesised answer for a folder by grammar (data-model §16.22). */
   private folderLink(path: string, projectRoot: string | null): ResolvedLink {
-    return { path, kind: 'folder', inProject: isLinkInProject(path, projectRoot), executable: false, preview: 'none' };
+    return {
+      path,
+      kind: 'folder',
+      inProject: isLinkInProject(path, projectRoot),
+      executable: false,
+      ...(this.isBundle(path) ? { bundle: true as const } : {}),
+      preview: 'none',
+    };
   }
 
   /**
@@ -389,12 +503,25 @@ export class FileLinkResolver {
         path,
         kind,
         inProject: await this.inProject(path, plan.projectRoot),
-        // A folder is never executable, whatever it is named (FR-039a).
-        executable: kind === 'file' && this.deps.executables.isExecutable(path),
+        // A folder is never executable, whatever it is named; a bundle is marked instead (FR-003, FR-004).
+        executable: kind === 'file' && (await this.isExecutableFile(path)),
+        ...(kind === 'folder' && this.isBundle(path) ? { bundle: true as const } : {}),
         preview: kind === 'file' ? this.previewStateOf(path) : 'none',
       };
     }
     return unreachable ? 'unreachable' : 'missing';
+  }
+
+  /** Whether the OS would run this file: its name, mode and first bytes (FR-003). An unreadable file is judged by name. */
+  private async isExecutableFile(path: string): Promise<boolean> {
+    let facts: ExecutableFacts = { ...NAME_ONLY, name: basename(path) };
+    try {
+      const probed = await this.probe.probe(path);
+      if (probed !== null) facts = { ...probed, name: basename(path) };
+    } catch (error) {
+      logCaught('file-link-resolver: probe a file', error);
+    }
+    return isExecutableItem(facts, this.rule);
   }
 
   /** The timeout, read per request (SC-008): a changed setting applies to the next follow. */

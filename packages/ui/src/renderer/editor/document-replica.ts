@@ -214,6 +214,21 @@ export class DocumentReplica {
     await new Promise<void>((resolve) => this.idleWaiters.push(resolve));
   }
 
+  private ordered: Promise<void> = Promise.resolve();
+
+  /**
+   * Run `act` once the authority has seen everything typed so far, in the order the calls were made
+   * (082 FR-104). Undo and Redo go through here: sent straight away they would act on the document as
+   * the authority holds it, which is one keystroke behind the screen, and revert an older edit.
+   */
+  whenSettled(act: () => void): Promise<void> {
+    this.ordered = this.ordered.then(async () => {
+      await this.settled();
+      act();
+    });
+    return this.ordered;
+  }
+
   /**
    * Rebase an incoming canonical change over our pending changes, and our pending changes over it.
    *
@@ -266,6 +281,6 @@ export class DocumentReplica {
 
   private settleIfIdle(): void {
     if (this.pending) return;
-    while (this.idleWaiters.length > 0) this.idleWaiters.pop()?.();
+    while (this.idleWaiters.length > 0) this.idleWaiters.shift()?.();
   }
 }

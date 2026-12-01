@@ -100,6 +100,8 @@ import { Spinner, useDelayedFlag } from '../../../common/loading.js';
 import { RESIZE_SETTLE_MS } from '../../resize-freeze.js';
 import { useKeybindings } from '../../../config/config-store.js';
 import { zoomPercent, zoomTitles } from '../../zoom-titles.js';
+import { usePlaceReset } from '../../place-reset.js';
+import { panelOwnView, recordRememberedView, rememberedViewOf, setPanelOwnView } from '../../remembered-view-store.js';
 import { ZoomIndicator } from '../../../workspace/zoom-indicator.js';
 import { DIAGRAM_MAX_SCALE, DIAGRAM_MIN_SCALE, ZOOM_STEP } from '../../diagram/diagram-frame.js';
 import {
@@ -113,6 +115,7 @@ import {
 import { getPanelSearch } from '../../../search/search-controller.js';
 import type { PreviewSearchController } from '../../preview-search.js';
 import { updateCount, useVisibleFindSession } from '../../../search/search-store.js';
+import { textLayerRunning } from './text-layer-guard.js';
 import { openPdf, type PdfDocument, type PdfLink, type PdfPage } from './pdf-renderer.js';
 import { previewLinkDestination, previewLinkHoverText, stripBidiControls } from '../../link-dom.js';
 import { HELD_TITLE } from '../../../common/title-tooltips.js';
@@ -243,6 +246,7 @@ export function PdfBody({
   filePath,
   projectRoot,
   initialViewState,
+  navigationSeq,
   onViewStateCapture,
   onFollow,
   onLinkMenu,
@@ -260,11 +264,32 @@ export function PdfBody({
 }: PreviewBodyProps): ReactElement {
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   /** FR-062c — one page under another, two to a row, or as many as fit the panel's width. */
-  const [layout, setLayout] = useState<PageLayout>('single');
+  // 082 FR-178 — the view this panel chose for this file, else (setting on) the one last chosen in any PDF preview, else the shipped one.
+  const memoryKey = `${panelId}:${filePath}`;
+  const remembering = providerSettings.rememberView !== false;
+  const startView = useRef(panelOwnView(memoryKey) ?? (remembering ? rememberedViewOf('pdf') : undefined));
+  const [layout, setLayout] = useState<PageLayout>(startView.current?.layout ?? 'single');
   /** Whatever zoom the panel itself carries (044 FR-034); the view's own scale multiplies it. */
   const [panelZoom, setPanelZoom] = useState(1);
   /** FR-020a — a PDF opens at 100%, or Fit where its widest page is wider than the panel, until the reader zooms. */
-  const [view, setView] = useState<PdfView>({ mode: 'open' });
+  const [view, setView] = useState<PdfView>(() =>
+    startView.current?.fit === true
+      ? { mode: 'fit' }
+      : startView.current?.scale !== undefined
+        ? { mode: 'zoom', scale: startView.current.scale }
+        : { mode: 'open' },
+  );
+  // A view the panel opened in is not a change of the user's: only a later Fit, zoom or page layout is recorded.
+  const openedIn = useRef({ view, layout });
+  useEffect(() => {
+    if (view === openedIn.current.view && layout === openedIn.current.layout) return;
+    const next = {
+      layout,
+      ...(view.mode === 'fit' ? { fit: true } : view.mode === 'zoom' ? { fit: false, scale: view.scale } : {}),
+    };
+    setPanelOwnView(memoryKey, next);
+    if (remembering) recordRememberedView('pdf', next);
+  }, [view, layout, memoryKey, remembering]);
   const [width, setWidth] = useState(0);
   const [zoomCue, setZoomCue] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -291,6 +316,8 @@ export function PdfBody({
   const paints = useRef(new Map<number, AbortController>());
   /** FR-065c — the pages whose canvas holds a drawing, at any scale. */
   const drawn = useRef(new Set<number>());
+  /** 082 FR-069 — the engine's page for each page painted, so its data can be released when the page leaves. */
+  const enginePages = useRef(new Map<number, PdfPage>());
   /** FR-065c — the pages being drawn for the first time: each shows a spinner once the delay has passed. */
   const [drawing, setDrawing] = useState<ReadonlySet<number>>(() => new Set());
   const lastScrollAt = useRef(Number.NEGATIVE_INFINITY);
@@ -326,6 +353,15 @@ export function PdfBody({
   currentRef.current = current;
   /** Where to put the reader once the next document is laid out. */
   const restoreTo = useRef<PdfViewState | null>(isViewState(initialViewState) ? initialViewState : null);
+  /** The file and navigation the document on screen was loaded for: what tells a navigation from a reload of the same file. */
+  const drawnFor = useRef({ file: filePath, seq: navigationSeq });
+  /** The latest place the chrome handed over for the entry being shown (a history step's own), read by the load below. */
+  const entryPlace = useRef(initialViewState);
+  entryPlace.current = initialViewState;
+  const fileRef = useRef(filePath);
+  fileRef.current = filePath;
+  const navigationRef = useRef(navigationSeq);
+  navigationRef.current = navigationSeq;
 
   const latest = useRef({ onDrawn, onBodyFailure, onStatusReadout, readSource, onFollow, onLinkMenu, onLinkTarget, providerSettings });
   latest.current = { onDrawn, onBodyFailure, onStatusReadout, readSource, onFollow, onLinkMenu, onLinkTarget, providerSettings };
@@ -357,6 +393,13 @@ export function PdfBody({
   useEffect(() => {
     onViewStateCapture(capture);
   }, [onViewStateCapture, capture]);
+
+  // 082 FR-184 — the file this preview already shows, opened again from the explorer, opens as a new file: at its top.
+  usePlaceReset(panelId, () => {
+    setCurrent(1);
+    const scroller = scrollerRef.current;
+    if (scroller !== null) scroller.scrollTop = 0;
+  });
 
   // The panel's zoom: read from the panel root's own style, and followed as it changes.
   useEffect(() => {
@@ -450,8 +493,16 @@ export function PdfBody({
   useEffect(() => {
     let cancelled = false;
     let opened: PdfDocument | null = null;
-    // A reload (the file changed on disk) keeps the reader where they are (FR-064).
-    if (loaded.kind === 'ready') restoreTo.current = capture();
+    // 082 FR-184 — the place belongs to a history entry for ONE file, never to the panel. A navigation (another file, or a
+    // fresh open) shows its file from the top, or from the place its history entry recorded (a Back or Forward step carries it);
+    // the place the reader had in the file being left goes with that file. A reload of the SAME file (it changed on disk, or was
+    // renamed in place: no navigation) keeps the reader where they are (FR-064).
+    const was = drawnFor.current;
+    drawnFor.current = { file: fileRef.current, seq: navigationRef.current };
+    const navigated =
+      fileRef.current !== was.file ? navigationRef.current === undefined || navigationRef.current !== was.seq : navigationRef.current !== was.seq;
+    if (navigated) restoreTo.current = isViewState(entryPlace.current) ? entryPlace.current : null;
+    else if (loaded.kind === 'ready') restoreTo.current = capture();
     void (async () => {
       const read = (await latest.current.readSource?.()) ?? { ok: false as const, status: 404 };
       if (cancelled) return;
@@ -496,24 +547,32 @@ export function PdfBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
+  // Where the reader is put once a document has been laid out. Keyed by the DOCUMENT, never by the file's path: a path that
+  // changes while the old document is still on screen would spend the place on it, and the new document would open at the top
+  // (082 FR-184 found this: a Back step's own place was lost, and a rename lost the reader's).
+  useEffect(() => {
+    if (loaded.kind !== 'ready') return;
+    const target = restoreTo.current;
+    restoreTo.current = null;
+    const page = target === null ? 1 : Math.min(Math.max(1, Math.round(target.page)), loaded.doc.pageCount);
+    setCurrent(page);
+    if (target === null) {
+      // A file with no place to come back to starts at its top, whatever the last one left the scroller at.
+      if (scrollerRef.current !== null) scrollerRef.current.scrollTop = 0;
+    } else {
+      // FR-064 — back to the same point of the page, not only its top: `offset` is the fraction of the page above
+      // the scroller's top edge, as `capture` measured it.
+      const el = pageEls.current.get(page);
+      const scroller = scrollerRef.current;
+      if (el !== undefined && scroller !== null && el.offsetHeight > 0) {
+        scroller.scrollTop = el.offsetTop + Math.min(1, Math.max(0, target.offset)) * el.offsetHeight;
+      } else el?.scrollIntoView({ block: 'start' });
+    }
+  }, [loaded]);
+
   // Report every draw (provider-view.ts): the laid-out document, or the one notice.
   useEffect(() => {
     if (loaded.kind === 'loading') return;
-    if (loaded.kind === 'ready') {
-      const target = restoreTo.current;
-      restoreTo.current = null;
-      const page = target === null ? 1 : Math.min(Math.max(1, Math.round(target.page)), loaded.doc.pageCount);
-      setCurrent(page);
-      if (target !== null) {
-        // FR-064 — back to the same point of the page, not only its top: `offset` is the fraction of the page above
-        // the scroller's top edge, as `capture` measured it.
-        const el = pageEls.current.get(page);
-        const scroller = scrollerRef.current;
-        if (el !== undefined && scroller !== null && el.offsetHeight > 0) {
-          scroller.scrollTop = el.offsetTop + Math.min(1, Math.max(0, target.offset)) * el.offsetHeight;
-        } else el?.scrollIntoView({ block: 'start' });
-      }
-    }
     latest.current.onDrawn(filePath);
   }, [loaded, filePath]);
 
@@ -585,6 +644,50 @@ export function PdfBody({
     [setPageDrawing],
   );
 
+  /**
+   * 082 FR-069 (T294) — hold page `n`'s text for Find as ONE text node, in place of its layer of positioned spans. Find
+   * reads rendered text and not geometry, and the model joins text nodes without separators, so what it finds is the same;
+   * the page lays its layer out again when it is painted, and the held text is hidden until then.
+   */
+  const holdTextForFind = useCallback((n: number): void => {
+    const el = pageEls.current.get(n)?.querySelector<HTMLElement>('.preview-pdf__text');
+    // A layer still streaming into the container would append spans beside the held text and be counted twice: it is held
+    // once the stream has ended (the paint's own end calls this again).
+    if (el == null || textLayerRunning(el)) return;
+    const held = el.textContent ?? '';
+    textLayers.current.get(n)?.();
+    textLayers.current.delete(n);
+    el.replaceChildren(document.createTextNode(held));
+    el.dataset.findOnly = '';
+  }, []);
+
+  /**
+   * 082 FR-069 — page `n` has moved beyond the paint margin: its drawing, its text layer and the engine's data for it
+   * go, so what the preview holds depends on the pages near the view, not the pages visited. It is painted again, at its
+   * size, when it returns. While Find has a term its text layer stays: Find walks the pages' text.
+   */
+  const releasePage = useCallback((n: number): void => {
+    const el = pageEls.current.get(n);
+    const canvas = el?.querySelector('canvas');
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    drawn.current.delete(n);
+    painted.current.delete(n);
+    if (!hasQueryRef.current) {
+      textLayers.current.get(n)?.();
+      textLayers.current.delete(n);
+      el?.querySelector('.preview-pdf__text')?.replaceChildren();
+      textBuilt.current.delete(n);
+    } else if (textBuilt.current.has(n)) {
+      holdTextForFind(n);
+    }
+    const page = enginePages.current.get(n);
+    enginePages.current.delete(n);
+    page?.release?.();
+  }, [holdTextForFind]);
+
   /** Paint page `n` at the current zoom, unless it already is. Settles when the paint ends, however it ends. */
   const startPaint = useCallback(
     (n: number): Promise<void> => {
@@ -603,6 +706,7 @@ export function PdfBody({
         .page(n)
         .then(async (page: PdfPage) => {
           if (signal.aborted) return;
+          enginePages.current.set(n, page);
           setSizes((s) => (s[n]?.width === page.width && s[n]?.height === page.height ? s : { ...s, [n]: { width: page.width, height: page.height } }));
           const pageEl = pageEls.current.get(n);
           const canvas = pageEl?.querySelector('canvas');
@@ -613,10 +717,15 @@ export function PdfBody({
           setPageDrawing(n, false);
           // FR-068a — the selectable text, at the scale just painted; a layer still building for an older one stops.
           const text = pageEl?.querySelector<HTMLElement>('.preview-pdf__text');
-          if (text && painted.current.get(n) === scale && scale >= PDF_TEXT_MIN_ZOOM) {
+          // Below the least readable zoom no layer is drawn for reading, but a held query still needs one that Find can
+          // frame and scroll to, as Find's own build laid it out before the text was held.
+          if (text && painted.current.get(n) === scale && (scale >= PDF_TEXT_MIN_ZOOM || hasQueryRef.current)) {
             textLayers.current.get(n)?.();
+            delete text.dataset.findOnly;
             textLayers.current.set(n, await page.renderText(text, scale));
             textBuilt.current.add(n);
+            // The page left the margin while its layer streamed: hold it now the stream has ended.
+            if (hasQueryRef.current && !visible.current.has(n)) holdTextForFind(n);
             scheduleFindRefresh();
           }
           const found = await page.links();
@@ -631,7 +740,7 @@ export function PdfBody({
           logCaught('pdf-body: paint a page', error);
         });
     },
-    [loaded, scheduleFindRefresh, setPageDrawing],
+    [loaded, scheduleFindRefresh, setPageDrawing, holdTextForFind],
   );
 
   /** Start the queued paints, up to {@link PDF_PAINT_CONCURRENCY} at once; each that ends hands the thread back first. */
@@ -720,6 +829,11 @@ export function PdfBody({
       const cancel = await page.renderText(text, zoomRef.current);
       if (!textLayers.current.has(n)) textLayers.current.set(n, cancel);
       textBuilt.current.add(n);
+      // Beyond the margin the layer is not kept: Find holds the page's text as one node.
+      if (!visible.current.has(n)) holdTextForFind(n);
+      // 082 FR-069: Find reads the text layer's spans, not the engine's page, so a page laid out only for Find gives the
+      // engine's data back at once. A page the view holds (painted or near) keeps its own, and releases it on leaving.
+      if (!enginePages.current.has(n)) page.release?.();
     };
     const step = (): void => {
       handle = null;
@@ -737,7 +851,7 @@ export function PdfBody({
       cancelled = true;
       if (handle !== null) cancelIdle(handle);
     };
-  }, [loaded, hasQuery, scheduleFindRefresh]);
+  }, [loaded, hasQuery, scheduleFindRefresh, holdTextForFind]);
 
   // FR-065 — pages near the viewport are painted; the rest stay placeholders.
   useEffect(() => {
@@ -752,6 +866,7 @@ export function PdfBody({
           } else {
             visible.current.delete(n);
             cancelPaint(n);
+            releasePage(n);
           }
         }
       },
@@ -759,7 +874,7 @@ export function PdfBody({
     );
     for (const el of pageEls.current.values()) observer.observe(el);
     return () => observer.disconnect();
-  }, [loaded, schedulePaints, cancelPaint]);
+  }, [loaded, schedulePaints, cancelPaint, releasePage]);
 
   /** Every page's selectable text, gone: too small to select at this zoom, and costly in every frame (FR-065a). */
   const dropTextLayers = useCallback((): void => {
@@ -769,6 +884,19 @@ export function PdfBody({
     textBuilt.current.clear();
     scheduleFindRefresh();
   }, [scheduleFindRefresh]);
+
+  // 082 FR-069 (T307) — the query cleared: the text held only for Find on pages beyond the paint margin goes, at any zoom.
+  // A page in view keeps its own layer, which is the reader's selection and copy and is not marked find-only.
+  useEffect(() => {
+    if (hasQuery) return;
+    for (const [n, el] of pageEls.current) {
+      const held = el.querySelector<HTMLElement>('.preview-pdf__text[data-find-only]');
+      if (held === null || visible.current.has(n)) continue;
+      held.replaceChildren();
+      delete held.dataset.findOnly;
+      textBuilt.current.delete(n);
+    }
+  }, [hasQuery]);
 
   // A text layer still building when the body goes stops there.
   useEffect(

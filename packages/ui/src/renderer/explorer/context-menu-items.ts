@@ -7,6 +7,7 @@
 import type { MenuAction } from '../workspace/context-menu.js';
 import { copyPathSubmenu } from '../common/copy-path-menu.js';
 import { openInRows, openInSubmenu } from './open-in-rows.js';
+import type { ProgramSurface } from '../external-programs/program-surfaces.js';
 import type { FileClipboard } from '@throng/core';
 import {
   firstBinding,
@@ -121,7 +122,7 @@ export function buildContextMenuItems(args: {
   projectRoot?: string;
   /** 024 US3 (#85): whether there is anything to undo / redo, so the items grey themselves
    *  honestly rather than offering an action that would do nothing. */
-  undoState?: { canUndo: boolean; canRedo: boolean };
+  undoState?: { canUndo: boolean; canRedo: boolean; undoReason?: string | null };
   /**
    * 033 US3 (FR-030): the terminal flavours, from the ONE catalogue `useFlavours()` reads — the same
    * one the panel type-picker offers. Passed in rather than read here because a `.ts` module cannot
@@ -131,6 +132,9 @@ export function buildContextMenuItems(args: {
    * and disabled (FR-035).
    */
   flavours?: readonly FlavourOption[];
+  /** 082 FR-014b1: why a row's program cannot start (see `OpenInOps.programReason`), and the link to the setting. */
+  programReason?: (surface: ProgramSurface) => string | null;
+  showProgramSetting?: () => void;
   /**
    * 044 FR-003, FR-004, FR-012, FR-062 — *Open In → Preview* for a FILE: core's affordance, computed by
    * `file-tree.tsx` at right-click with `preview.isOpen` awaited, and the `preview.open` request for it.
@@ -188,15 +192,26 @@ export function buildContextMenuItems(args: {
   // 024 US3 (#85): undo/redo the last file OPERATION. Disabled — not hidden — when the stack is
   // empty: an action that exists and is unavailable teaches what the menu can do; one that vanishes
   // teaches nothing (and leaves the user wondering whether undo exists at all).
+  // 082 FR-014b1: undoing a delete restores from the Recycle Bin through PowerShell; while that cannot start, the row says so.
+  const restoreReason = args.programReason?.({ kind: 'recycleBinRestore' }) ?? null;
+  const undoDisabled = !(undoState?.canUndo ?? false);
   items.push({
     label: 'Undo',
     icon: 'undo',
     section: 'content',
     group: 'history',
-    disabled: !(undoState?.canUndo ?? false),
+    disabled: undoDisabled,
+    ...(undoDisabled && (undoState?.undoReason ?? null) !== null
+      ? { title: undoState?.undoReason as string }
+      : undoDisabled && restoreReason !== null
+        ? { title: restoreReason }
+        : {}),
     shortcut: sc('file.undo'),
     onClick: () => ops.undoFileOp(),
   });
+  if (undoDisabled && restoreReason !== null && args.showProgramSetting !== undefined) {
+    items.push({ label: 'Show setting\u2026', icon: 'settings', section: 'content', group: 'history', onClick: args.showProgramSetting });
+  }
   items.push({
     label: 'Redo',
     icon: 'redo',
@@ -245,6 +260,8 @@ export function buildContextMenuItems(args: {
       ...(openIn !== undefined ? { editorRows: openIn } : {}),
       ...(preview !== undefined ? { preview } : {}),
       ...(flavours !== undefined ? { flavours } : {}),
+      ...(args.programReason !== undefined ? { programReason: args.programReason } : {}),
+      ...(args.showProgramSetting !== undefined ? { showProgramSetting: args.showProgramSetting } : {}),
       ...(openInTerminal !== undefined ? { openInTerminal: (_abs: string, flavour: FlavourOption) => openInTerminal(node, flavour) } : {}),
       findInFiles: (_abs, replace) => ops.findInFiles(node.relPath, replace),
     },

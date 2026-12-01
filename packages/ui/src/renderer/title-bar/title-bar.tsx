@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react';
 import { hostTraits } from '@throng/core';
+import { HelpLink } from '../common/help-link.js';
 import { WindowControls } from './window-controls.js';
 import { CogMenu } from './cog-menu.js';
 import { ThrongMark } from './throng-mark.js';
@@ -29,6 +30,8 @@ export interface TitleBarProps {
   showMinimise?: boolean;
   /** Replaces the OS minimise for this window (055 FR-085). */
   onMinimise?: () => void;
+  /** The guide section this window is about: a (?) at the right of the bar opens it, as F1 does (082 FR-162). */
+  help?: { url: string; label: string };
 }
 
 export function TitleBar({
@@ -38,6 +41,7 @@ export function TitleBar({
   closeOnly = false,
   showMinimise = true,
   onMinimise,
+  help,
 }: TitleBarProps): ReactElement {
   // A fixed-size dialog has nothing to maximise; double-clicking its bar must be inert.
   const onDoubleClick = (): void => {
@@ -60,6 +64,7 @@ export function TitleBar({
       </div>
       <div className="title-bar__actions">
         {showCog ? <CogMenu /> : null}
+        {help ? <HelpLink url={help.url} label={help.label} testId="title-bar-help" full className="title-bar__action" /> : null}
         {trafficLights ? null : (
           <WindowControls closeOnly={closeOnly} showMinimise={showMinimise} onMinimise={onMinimise} />
         )}

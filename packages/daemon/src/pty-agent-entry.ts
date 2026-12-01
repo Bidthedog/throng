@@ -19,9 +19,11 @@ import 'reflect-metadata';
 import { createServer, type Socket } from 'node:net';
 import process from 'node:process';
 import { clearStaleSocket, startPlatform, type PlatformPtyHost } from '@throng/platform';
-import { logExpected, logFatal, resolveIpcAddress, type LogLevel } from '@throng/core';
+import { existsSync } from 'node:fs';
+import { listenOwnerOnly, DeferredProgramResolver, logExpected, logFatal, resolveIpcAddress, resolveProgram, type LogLevel } from '@throng/core';
 import type { ChildProcess, PtyHandle } from '@throng/core';
 import { encodeLine, type AgentCommand, type AgentEvent } from './pty-agent-protocol.js';
+import { AgentClientGate, daemonPidOfAgentPipe, ELEVATED_CLIENT_MARK, readLaunchSecret } from './pty-agent-connection.js';
 import { answerChildPids } from './pty-agent-childpids.js';
 import { answerAttachedProcs } from './pty-agent-attached.js';
 import { answerCwds } from './pty-agent-cwds.js';
@@ -29,7 +31,9 @@ import { describeAgentArgv, describeAgentStart, describeMalformedLine, openAgent
 import { probeErrorMeansDaemonGone } from './pty-agent-liveness.js';
 
 // 062: traits first, since the pipe this agent serves is resolved through them.
-const platform = startPlatform();
+// 082 FR-015: the helpers this host starts come from the map the daemon sends (`programs`), none before it.
+const programs = new DeferredProgramResolver();
+const platform = startPlatform(process.platform, programs);
 const agentLog = openAgentLog({ arg: process.argv[3], saltArg: process.argv[4], env: process.env, pid: process.pid, startedAt: new Date() });
 // `console.*` — including `logFatal` below — lands in the log as well. With no log folder the console
 // is left alone: stderr is what the daemon's `watchChild` reads for a plainly spawned agent.
@@ -178,6 +182,24 @@ function onCommand(msg: AgentCommand): void {
       watchDaemon(msg.daemonPid);
       break;
     }
+    case 'programs': {
+      const paths = msg.paths;
+      const told = new Set<string>();
+      programs.attach({
+        resolve: (id) => {
+          const resolved = resolveProgram(id, paths, (p) => existsSync(p));
+          if (resolved.kind === 'ok' || resolved.kind === 'denied') told.delete(id);
+          else if (!told.has(id)) {
+            told.add(id);
+            send({ ev: 'programProblem', id, kind: resolved.kind, ...(resolved.kind === 'missing' ? { path: resolved.path } : {}) });
+          }
+          return resolved;
+        },
+        searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+      });
+      log(`cmd programs (${Object.keys(paths).length})`);
+      break;
+    }
     case 'start': {
       log(describeAgentStart(msg));
       try {
@@ -294,12 +316,14 @@ function onCommand(msg: AgentCommand): void {
   }
 }
 
+// 082 FR-030: this host serves the one component that started it, and nobody else.
+const clientGate = new AgentClientGate(daemonPidOfAgentPipe(pipeName), (message) => log(message, 'warn'));
 const server = createServer((connection) => {
-  log('daemon connected on pipe');
-  sock = connection;
+  if (!clientGate.admit(connection)) return;
+  connection.on('error', (error) => log(`pipe connection error: ${errText(error)}`, 'warn'));
+  log('a connection arrived on the pipe');
   let buffer = '';
   connection.setEncoding('utf8');
-  send({ ev: 'ready', pid: process.pid });
   connection.on('data', (chunk: string) => {
     buffer += chunk;
     let nl: number;
@@ -308,18 +332,25 @@ const server = createServer((connection) => {
       buffer = buffer.slice(nl + 1);
       if (!line) continue;
       try {
-        onCommand(JSON.parse(line) as AgentCommand);
+        const command = JSON.parse(line) as AgentCommand;
+        if (!clientGate.isProved(connection)) {
+          // The first command must be the starting component's hello; only then is anything sent.
+          if (!clientGate.verifyHello(connection, command)) return;
+          log('daemon connected on pipe');
+          sock = connection;
+          send({ ev: 'ready', pid: process.pid });
+        }
+        onCommand(command);
       } catch (error) {
         log(describeMalformedLine(errText(error), line), 'warn');
       }
     }
   });
-  connection.on('error', (error) => {
-    log(`pipe connection error: ${errText(error)}`, 'warn');
-  });
   // When the daemon disconnects, reap every terminal (close each ConPTY host) then
   // exit — never leave orphaned conhost.exe processes behind.
   connection.on('close', () => {
+    // A connection that never proved itself is not the daemon: its closing ends nothing.
+    if (!clientGate.isProved(connection)) return;
     log('daemon pipe closed → shutdown');
     shutdown();
   });
@@ -328,8 +359,16 @@ server.on('error', (error) => {
   log(`pipe server error: ${errText(error)}; exiting 1`, 'fatal');
   process.exit(1);
 });
-void clearStaleSocket(resolveIpcAddress(pipeName)).then(() =>
-  server.listen(resolveIpcAddress(pipeName), () => log(`listening on pipe ${pipeName}`)),
+// 082 FR-030: read the launch secret from stdin before listening. A host for an elevated component has none to read: its
+// endpoint already admits only elevated clients.
+void (pipeName.endsWith(ELEVATED_CLIENT_MARK) ? Promise.resolve(null) : readLaunchSecret(process.stdin))
+  .then((secret) => clientGate.setSecret(secret))
+  .then(() => clearStaleSocket(resolveIpcAddress(pipeName)))
+  .then(() =>
+  // 082 FR-026: only this account can reach the terminal host's endpoint.
+  listenOwnerOnly(platform.endpointSecurity(), server, resolveIpcAddress(pipeName), () => log(`listening on pipe ${pipeName}`), {
+    elevatedClientsOnly: pipeName.endsWith(ELEVATED_CLIENT_MARK),
+  }),
 );
 // Safety net: if no daemon connects within 30s, don't linger.
 const idleExit = setTimeout(() => {

@@ -1,17 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
-import { planRevertAll, type OnEntrySnapshot } from '@throng/core';
+import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactElement } from 'react';
+import { logExpected, planRevertAll, type OnEntrySnapshot } from '@throng/core';
 import {
   ConfigProvider,
   useActiveTheme,
   useAppSettings,
   useConfigLoaded,
   useKeybindings,
+  loadedThemeFromFile,
+  toTheme,
   writeConfig,
   writeConfigPatch,
 } from '../config/config-store.js';
 import { ContextMenuProvider } from '../context-menu-provider.js';
 import { useNoDropNavigation } from '../common/no-drop-navigation.js';
 import { ConfirmProvider, useConfirm } from '../confirm-dialog.js';
+import { ExternalProgramsHost } from '../external-programs/external-programs-dialog.js';
 // `useNotify` is gone from this file with the toast it raised: an invalid JSON document is reported
 // by the editor that holds it, once, and not by every caller that bounced off it (032).
 import { NotificationProvider } from '../common/notification.js';
@@ -19,10 +22,14 @@ import { LinkPromptHost } from '../link-prompt/link-prompt-host.js';
 import { OpenExternalFailedNotice } from '../common/open-external-failed-notice.js';
 import { useConfigWriteFailureNotices } from '../config/config-write-notices.js';
 import { useHelpKey } from '../help/use-help-key.js';
+import { HELP_URL_ATTR, markHoveredRow, preferencesHelpUrl, tabHelpUrl } from '../help/preferences-help.js';
 import { ThemeProvider } from '../theme/theme-provider.js';
 import { windowTitle } from '../common/window-title.js';
 import { HoverSuppression } from '../common/use-hover-suppression.js';
 import { TitleBar } from '../title-bar/title-bar.js';
+import { PanelTitleBar } from './panel-title-bar.js';
+import { helpFor } from '../help/modal-help-sections.js';
+import type { RevealRequest } from './use-reveal-row.js';
 import { ResetNoticeProvider, useResetNotice, type ResetOutcome } from './reset-notice.js';
 import { OnEntryProvider, type OnEntryConfig } from './on-entry.js';
 import { SettingsTab } from './settings-tab.js';
@@ -30,7 +37,8 @@ import { KeybindingsTab } from './keybindings-tab.js';
 import { ThemesTab } from './themes-tab.js';
 import { JsonTab } from './json-tab.js';
 import { JsonEditGateProvider, useJsonEditGate } from './json-edit-gate.js';
-import { settleConfigWrites } from '../config/write-config.js';
+import { reloadConfig, settleConfigWrites } from '../config/write-config.js';
+import { ALL_BINDINGS, holdBindingEdits } from './binding-reset-gate.js';
 import {
   PreferencesToolbar,
   editorLabel,
@@ -54,13 +62,80 @@ import './preferences.css';
 export type { PreferencesTab } from './preferences-toolbar.js';
 export { isPreferencesTab } from './preferences-toolbar.js';
 
-function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; initialSection?: string }): ReactElement {
-  useHelpKey(); // 080 FR-010 — F1 opens the guide (this window mounts no window dispatcher)
+/** This window's guide section: its (?) and F1 open the same one (082 FR-162). */
+const HELP = helpFor('preferencesWindow', 'Preferences');
+
+/**
+ * Does theme `name`'s file differ from `entryJson`, the content it held when the window opened? A file that cannot
+ * be read counts as different, so a theme deleted since is restored rather than silently skipped.
+ */
+async function themeDiffersFromEntry(name: string, entryJson: string): Promise<boolean> {
+  try {
+    const current = await window.throng?.config?.readRaw?.({ kind: 'theme', name });
+    if (current === undefined || current === null) return true;
+    // Like with like: the entry content is the window's completed theme, so the file is completed the same way.
+    const parsed: unknown = JSON.parse(current);
+    const entry = JSON.stringify(JSON.parse(entryJson));
+    return JSON.stringify(loadedThemeFromFile(name, parsed)) !== entry && JSON.stringify(toTheme(parsed)) !== entry;
+  } catch (error) {
+    logExpected('preferences: compare a theme with its on-entry content', 'a theme file can be hand-edited into text that does not parse; it is then written back', error);
+    return true;
+  }
+}
+
+/**
+ * 082 FR-169 — Preferences drawn as a panel inside the main window (native Wayland) instead of a window of its own. The
+ * host owns where the panel is; the shell owns what is in it, so everything Preferences shows and does is the same.
+ */
+export interface PreferencesPanelChrome {
+  /** Closes the panel; the shell asks the JSON editor's gate first. */
+  onClose: () => void;
+  /** Drag handlers for the title bar the shell draws. */
+  dragProps: HTMLAttributes<HTMLDivElement>;
+  /** A request from main for another tab or section while the panel is already open (the nonce makes each one distinct). */
+  request?: { tab: Tab; section?: string; nonce: number };
+}
+
+/**
+ * F1 in the window of its own: this window mounts no window dispatcher (080 FR-010, 082 FR-162). It resolves the target
+ * as the in-window panel's dispatcher does (082 FR-181, FR-183).
+ */
+function WindowHelpKey(): null {
+  useHelpKey(() => preferencesHelpUrl(document.activeElement, document));
+  return null;
+}
+
+function PreferencesShell({
+  initialTab,
+  initialSection,
+  panel,
+}: {
+  initialTab: Tab;
+  initialSection?: string;
+  panel?: PreferencesPanelChrome;
+}): ReactElement {
   const [tab, setTab] = useState<Tab>(initialTab);
+  // The panel takes focus on open, so Esc, F1 and the keyboard reach it. The menu or button that asked for it hands focus
+  // back as it closes, so this waits that out (two frames) and only then takes it, if nothing inside has it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!panel) return undefined;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        if (!rootRef.current?.contains(document.activeElement)) rootRef.current?.focus();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the panel opens
+  }, []);
   // 068: a Settings section to open and scroll to — from the URL on open, or pushed by main into a reused
   // window. The nonce makes each request distinct, so asking for the same section again scrolls again.
-  const [section, setSection] = useState<{ name: string; nonce: number } | undefined>(
-    initialSection ? { name: initialSection, nonce: 1 } : undefined,
+  const [section, setSection] = useState<RevealRequest | undefined>(
+    initialSection ? { name: initialSection, nonce: 1, handled: { nonce: null } } : undefined,
   );
   const [mode, setMode] = useState<'ui' | 'json'>('ui'); // global UI⇄JSON toggle (FR-020)
   // A reset that could not be written must never fail silently (FR-006a) — including one
@@ -141,30 +216,42 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
       setOnEntry({ settings, keybindings });
     }
     // Record each theme's on-entry content the first time it is active this session.
-    if (capturedRef.current && !(activeName in snap.themes)) {
+    // 082 FR-132 — only once the theme's own content has arrived: the active NAME changes first, and until the
+    // content follows, `theme` is the previous theme's document.
+    if (capturedRef.current && !(activeName in snap.themes) && theme.name === activeName) {
       snap.themes[activeName] = JSON.stringify(theme);
     }
   }, [loaded, settings, keybindings, theme, activeName]);
 
-  // US9/FR-033 — drive the OS window title to the suffix form. The shared index.html carries
+  // US9/FR-033 — drive the OS window title to the suffix form. (A window of its own only: the panel is not a window.) The shared index.html carries
   // `<title>throng</title>`, which Electron uses as the window title; without this the Preferences
   // window's OS title (taskbar) would read a bare "throng" while its in-app titlebar reads correctly.
   useEffect(() => {
+    if (panel) return;
     document.title = windowTitle('Preferences');
-  }, []);
+  }, [panel]);
 
   // Reused window: the main process pushes a tab switch when the cog is clicked
-  // again while the window is already open (FR-010/011).
+  // again while the window is already open (FR-010/011). The panel is asked through its host instead.
   useEffect(() => {
+    if (panel) return undefined;
     const off = window.throng?.onPreferencesTab?.((t) => setTab(t));
     const offSection = window.throng?.onPreferencesSection?.((name) =>
-      setSection((previous) => ({ name, nonce: (previous?.nonce ?? 0) + 1 })),
+      setSection((previous) => ({ name, nonce: (previous?.nonce ?? 0) + 1, handled: { nonce: null } })),
     );
     return () => {
       off?.();
       offSection?.();
     };
-  }, []);
+  }, [panel]);
+
+  // The panel is asked for another tab or section by main, through its host (every caller of Preferences).
+  const request = panel?.request;
+  useEffect(() => {
+    if (!request) return;
+    setTab(request.tab);
+    if (request.section) setSection({ name: request.section, nonce: request.nonce, handled: { nonce: null } });
+  }, [request]);
 
   /**
    * Answer main's "may I close?" (032, FR-018/FR-018a).
@@ -179,6 +266,7 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
    * it FR-018 turns a window the user typed a stray comma into a window they have to kill.
    */
   useEffect(() => {
+    if (panel) return undefined;
     const off = window.throng?.onPreferencesCloseRequest?.(({ requestId }) => {
       // A refusal flashes the editor's notice — which carries *Discard and close*, so FR-018a's
       // escape is on screen and pressable the whole time rather than appearing only once a close
@@ -198,7 +286,7 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
     });
     return () => off?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [panel]);
 
   /*
    * The label the confirm message names, taken from the same function the button's title uses
@@ -215,11 +303,24 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
    * short-circuits the WHOLE chain when the bridge is absent, and a throw inside the handler
    * would surface as an unhandled rejection — both are the silent failure FR-006a forbids.
    */
-  const run = (operation: string, call: (() => Promise<ResetOutcome>) | undefined): void => {
-    void Promise.resolve(call?.()).then(
-      (r) => report(operation, r),
-      () => report(operation, undefined),
-    );
+  const run = (
+    operation: string,
+    call: (() => Promise<ResetOutcome>) | undefined,
+    /** Hold every key-binding edit until the reset is on screen (Reset to Defaults on the Key Bindings tab, FR-137). */
+    holdBindings = false,
+  ): void => {
+    const release = holdBindings ? holdBindingEdits(ALL_BINDINGS) : () => undefined;
+    // 082 FR-137 — the editors show what the reset left as soon as it is done, not when the watcher's broadcast
+    // arrives, so no edit is made against the values that were just replaced.
+    void Promise.resolve(call?.())
+      .then(
+        (r) => {
+          report(operation, r);
+          return reloadConfig();
+        },
+        () => report(operation, undefined),
+      )
+      .finally(release);
   };
 
   /**
@@ -253,7 +354,7 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
       if (tab === 'settings')
         run('Resetting the Settings editor', config?.resetSettings?.bind(config));
       else if (tab === 'keybindings')
-        run('Resetting the Key Bindings editor', config?.resetKeybindings?.bind(config));
+        run('Resetting the Key Bindings editor', config?.resetKeybindings?.bind(config), true);
     });
   };
 
@@ -282,7 +383,17 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
         if (plan.settingsChanges.length > 0) {
           void writeConfigPatch({ kind: 'settings' }, plan.settingsChanges);
         }
-        for (const entry of plan.documents) void writeConfig(entry.id, entry.json);
+        for (const entry of plan.documents) {
+          if (entry.id.kind !== 'theme') {
+            void writeConfig(entry.id, entry.json);
+            continue;
+          }
+          // 082 FR-133 — a theme the user activated but did not edit is left alone: only a file that differs
+          // from what it held on entry is written back.
+          void themeDiffersFromEntry(entry.id.name, entry.json).then((differs) => {
+            if (differs) void writeConfig(entry.id, entry.json);
+          });
+        }
       },
     );
   };
@@ -304,9 +415,42 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
   return (
     <ThemeProvider theme={theme}>
       <OnEntryProvider value={onEntry}>
-      <div className="prefs-root" data-testid="preferences-window" data-modal-inert-root="">
+      <div
+        ref={rootRef}
+        className="prefs-root"
+        data-testid="preferences-window"
+        data-modal-inert-root=""
+        tabIndex={panel ? -1 : undefined}
+        // In the main window F1 is the window dispatcher's: it finds this root and asks `preferencesHelpUrl` (082 FR-181).
+        onKeyDown={
+          panel
+            ? (e) => {
+                // Esc closes the panel unless something inside already took it (a dialog, a menu, a field).
+                if (e.key !== 'Escape' || e.defaultPrevented) return;
+                if ((e.target as Element).closest('[role="dialog"], [role="menu"]')) return;
+                if (mode === 'json' && !leaveJson()) return;
+                panel.onClose();
+              }
+            : undefined
+        }
+      >
         <HoverSuppression />
-        <TitleBar identity={windowTitle('Preferences')} showCog={false} showMinimise={false} />
+        {panel ? (
+          <PanelTitleBar
+            identity={windowTitle('Preferences')}
+            help={HELP}
+            dragProps={panel.dragProps}
+            onClose={() => {
+              if (mode === 'json' && !leaveJson()) return;
+              panel.onClose();
+            }}
+          />
+        ) : (
+          <>
+            <WindowHelpKey />
+            <TitleBar identity={windowTitle('Preferences')} showCog={false} showMinimise={false} help={HELP} />
+          </>
+        )}
         <div className="prefs-body">
           <PreferencesToolbar
             tab={tab}
@@ -349,6 +493,10 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
             className="prefs-tabpanel"
             role="tabpanel"
             data-testid={`prefs-panel-${tab}`}
+            // 082 FR-181: F1 with nothing focused opens the top of this tab's page; FR-183: or the hovered row's (?).
+            {...{ [HELP_URL_ATTR]: tabHelpUrl(tab) }}
+            onPointerOver={(e) => markHoveredRow(e.currentTarget, e.target)}
+            onPointerLeave={(e) => markHoveredRow(e.currentTarget, null)}
             ref={panelRef}
             onScroll={(e) => {
               scrollTops.current[tab] = e.currentTarget.scrollTop;
@@ -401,6 +549,30 @@ function PreferencesShell({ initialTab, initialSection }: { initialTab: Tab; ini
   );
 }
 
+/**
+ * Preferences inside the main window (082 FR-169): the same shell, in the providers the main window already mounts,
+ * plus the two this tree adds (the reset notice adapter and the JSON editor's gate) and the in-app program dialog as a
+ * modal over it.
+ */
+export function PreferencesPanelContent({
+  initialTab,
+  initialSection,
+  panel,
+}: {
+  initialTab: Tab;
+  initialSection?: string;
+  panel: PreferencesPanelChrome;
+}): ReactElement {
+  return (
+    <ResetNoticeProvider>
+      <JsonEditGateProvider>
+        <PreferencesShell initialTab={initialTab} initialSection={initialSection} panel={panel} />
+        <ExternalProgramsHost scope="preferences" />
+      </JsonEditGateProvider>
+    </ResetNoticeProvider>
+  );
+}
+
 export function PreferencesApp({ initialTab, initialSection }: { initialTab: Tab; initialSection?: string }): ReactElement {
   // 018 / FR-061a — the preferences window is a SEPARATE renderer realm with its own root, so it needs
   // the drop-navigation guard too. Without it, a file dropped anywhere on this window makes the engine
@@ -445,6 +617,8 @@ export function PreferencesApp({ initialTab, initialSection }: { initialTab: Tab
                   whether the buffer may be left. The gate is where they meet. */}
               <JsonEditGateProvider>
                 <PreferencesShell initialTab={initialTab} initialSection={initialSection} />
+                {/* 082 FR-014ac — the program dialog opened from inside throng is this window's modal, like a list editor. */}
+                <ExternalProgramsHost scope="preferences" />
               </JsonEditGateProvider>
             </ResetNoticeProvider>
           </ContextMenuProvider>

@@ -1,0 +1,15 @@
+/*
+ * 082 FR-044 — the text in the multi-line paste prompt. It sits inside the consent dialog's address box
+ * (`.link-prompt__url`, which gives it the input surface and the editor font); only the lines and the count need layout.
+ */
+.paste-prompt__text {
+  margin: 0;
+  white-space: pre-wrap;
+  font: inherit;
+}
+
+.paste-prompt__count {
+  display: block;
+  margin-top: 6px;
+  opacity: 0.8;
+}

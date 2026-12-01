@@ -1,8 +1,8 @@
-import { logCaught, resolveIpcAddress } from '@throng/core';
+import { listenOwnerOnly, logCaught, resolveIpcAddress, type IEndpointSecurity } from '@throng/core';
 import { clearStaleSocket } from '@throng/platform-node';
 import 'reflect-metadata';
 import { createServer, type Server, type Socket } from 'node:net';
-import { injectable, inject } from 'inversify';
+import { injectable, inject, optional } from 'inversify';
 import {
   RPC_MAX_LINE_CHARS,
   TERMINAL_SUBSCRIBE_METHOD,
@@ -38,6 +38,8 @@ export class IpcServer {
     // just settings + router (the terminal events channel is exercised separately).
     @inject(DAEMON_TYPES.TerminalEvents)
     private readonly terminalEvents: TerminalEvents = new TerminalEvents(),
+    // 082 FR-026: the endpoint is made owner-only through the platform seam. Absent only in tests that bind a throwaway endpoint.
+    @inject(DAEMON_TYPES.EndpointSecurity) @optional() private readonly security?: IEndpointSecurity,
   ) {}
 
   async start(): Promise<void> {
@@ -58,11 +60,20 @@ export class IpcServer {
       };
       server.once('error', onError);
       const address = resolveIpcAddress(this.settings.pipeName);
-      void clearStaleSocket(address).then(() => server.listen(address, () => {
+      const onListening = (): void => {
         server.removeListener('error', onError);
         this.server = server;
         resolve();
-      }));
+      };
+      void clearStaleSocket(address)
+        .then(() => {
+          if (this.security === undefined) server.listen(address, onListening);
+          else listenOwnerOnly(this.security, server, address, onListening);
+        })
+        .catch((error: unknown) => {
+          logCaught('ipc-server: listen', error); // the start fails with this error; recorded where it arose
+          reject(error);
+        });
     });
   }
 

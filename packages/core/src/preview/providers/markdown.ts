@@ -11,6 +11,10 @@ import type { PreviewProviderDescriptor } from '../provider.js';
 export const markdownProvider: PreviewProviderDescriptor = {
   id: 'markdown',
   displayName: 'Markdown',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'markdown' },
+  // A picture inside a rendered page: F1 opens how to add and size images.
+  inlineHelp: { image: { page: 'markdown', anchor: 'add-and-size-images' } },
   extensions: ['.md', '.markdown'],
   kind: 'text',
   // 074 FR-016, amended 2026-11-22 (maintainer) — Markdown opens in its Throng Preview by default.

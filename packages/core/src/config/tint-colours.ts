@@ -165,3 +165,13 @@ export function planLinkUnderlineAlphaUpgrade<T extends { colours?: Record<strin
   const next = tintFrom(TINT_RULES.linkUnderline!, value!);
   return next === undefined ? undefined : { ...theme, colours: { ...theme.colours, linkUnderline: next } };
 }
+
+/**
+ * `colour` at full strength: the same colour with its alpha dropped, as six digits (082 FR-139). The hover link underline
+ * of a custom theme is its resting underline's colour drawn solid, never the faded 45% the resting one is stored at.
+ * `undefined` for a value that is not a hex colour.
+ */
+export function atFullStrength(colour: string): string | undefined {
+  const parsed = parseHexAlpha(colour);
+  return parsed ? toHexAlpha({ ...parsed, a: 1 }) : undefined;
+}

@@ -68,7 +68,11 @@ function applyBootstrapTheme(): boolean {
 const testPanelThrow = applyBootstrapTheme();
 
 // 080 FR-063 — the link prompt's asks, held from the preload's start until the page subscribes (`linkPrompt.onAsk`).
-type LinkPromptRequest = { id: number; url: string };
+type LinkPromptRequest = {
+  id: number;
+  kind: { id: string; title: string; confirmLabel: string; settingKey: string };
+  item: string;
+};
 let linkPromptAsker: ((request: LinkPromptRequest) => void) | null = null;
 const linkPromptWaiting: LinkPromptRequest[] = [];
 ipcRenderer.on('throng:linkPrompt:ask', (_event: unknown, request: LinkPromptRequest) => {
@@ -249,6 +253,13 @@ contextBridge.exposeInMainWorld('throng', {
       return () => ipcRenderer.removeListener('throng:daemon:foreign', h);
     },
     replaceForeign: () => ipcRenderer.invoke('throng:daemon:replaceForeign'),
+    // 082 FR-029 — throng could not reach its own background component: one notice, at once.
+    unreachableNow: (): Promise<boolean> => ipcRenderer.invoke('throng:daemon:unreachableNow'),
+    onUnreachable: (cb: () => void) => {
+      const h = (): void => cb();
+      ipcRenderer.on('throng:daemon:unreachable', h);
+      return () => ipcRenderer.removeListener('throng:daemon:unreachable', h);
+    },
     onState: (cb: (s: unknown) => void) => {
       const h = (_e: unknown, s: unknown): void => cb(s);
       ipcRenderer.on('throng:daemon:state', h);
@@ -446,6 +457,22 @@ contextBridge.exposeInMainWorld('throng', {
     ipcRenderer.on('throng:preferences:section', handler);
     return () => ipcRenderer.removeListener('throng:preferences:section', handler);
   },
+  /*
+   * 082 FR-169, FR-170 — under native Wayland Preferences and About draw inside the MAIN window. Main pushes the request
+   * to that window (and holds the Preferences one until its host has mounted); the host takes it once.
+   */
+  onPreferencesPanel: (cb: (request: { tab: 'settings' | 'keybindings' | 'themes'; section?: string }) => void) => {
+    const handler = (_event: unknown, request: { tab: 'settings' | 'keybindings' | 'themes'; section?: string }): void => cb(request);
+    ipcRenderer.on('throng:preferences:panelRequested', handler);
+    return () => ipcRenderer.removeListener('throng:preferences:panelRequested', handler);
+  },
+  takePreferencesPanelRequest: (): Promise<{ tab: 'settings' | 'keybindings' | 'themes'; section?: string } | null> =>
+    ipcRenderer.invoke('throng:preferences:takePanelRequest'),
+  onAboutPanel: (cb: () => void) => {
+    const handler = (): void => cb();
+    ipcRenderer.on('throng:about:panelRequested', handler);
+    return () => ipcRenderer.removeListener('throng:about:panelRequested', handler);
+  },
   // The preferences renderer subscribes to tab switches when the window is reused.
   onPreferencesTab: (cb: (tab: 'settings' | 'keybindings' | 'themes') => void) => {
     const handler = (_event: unknown, tab: 'settings' | 'keybindings' | 'themes'): void => cb(tab);
@@ -511,7 +538,7 @@ contextBridge.exposeInMainWorld('throng', {
   // An ask can arrive before the page subscribes (the Help window's toolbar page mounts after its guide can take a
   // click), so the preload listens from the start and hands the first subscriber whatever is waiting.
   linkPrompt: {
-    onAsk: (cb: (request: { id: number; url: string }) => void) => {
+    onAsk: (cb: (request: LinkPromptRequest) => void) => {
       linkPromptAsker = cb;
       for (const request of linkPromptWaiting.splice(0)) cb(request);
       return () => {
@@ -519,6 +546,41 @@ contextBridge.exposeInMainWorld('throng', {
       };
     },
     answer: (id: number, reply: 'open' | 'cancel' | 'preferences') => ipcRenderer.send('throng:linkPrompt:answer', id, reply),
+  },
+  // 082 FR-178 — the view each preview type last had, kept per user by main.
+  previewViews: {
+    get: (): Promise<Record<string, unknown>> => ipcRenderer.invoke('throng:previewViews:get'),
+    set: (providerId: string, view: unknown): Promise<boolean> => ipcRenderer.invoke('throng:previewViews:set', providerId, view),
+  },
+  // 082 — the external-programs state and its confirmation, answered by main.
+  externalPrograms: {
+    state: () => ipcRenderer.invoke('throng:externalPrograms:state'),
+    confirm: (input: { paths: Record<string, string>; denied: string[] }) => ipcRenderer.invoke('throng:externalPrograms:confirm', input),
+    // "I'll do this later" and Esc (FR-014m): stores nothing. `open` asks main to show the dialog in the Preferences window (FR-014ac).
+    later: (): Promise<void> => ipcRenderer.invoke('throng:externalPrograms:later'),
+    open: (programId?: string): Promise<void> => ipcRenderer.invoke('throng:externalPrograms:open', programId),
+    // The Preferences window takes the dialog request waiting for it (FR-014ac); null when there is none.
+    takeOpen: (): Promise<{ programId: string | null } | null> => ipcRenderer.invoke('throng:externalPrograms:takeOpen'),
+    onOpenRequested: (cb: (request: { programId: string | null }) => void) => {
+      const listener = (_event: unknown, request: { programId: string | null }): void => cb(request ?? { programId: null });
+      ipcRenderer.on('throng:externalPrograms:openRequested', listener);
+      return () => {
+        ipcRenderer.removeListener('throng:externalPrograms:openRequested', listener);
+      };
+    },
+    // The sandboxed preload takes no runtime import from a workspace package, so the two channels below are written as
+    // their `@throng/ipc-contract` constants spell them (EXTERNAL_PROGRAMS_NAMES_CHANNEL, ..._SHOW_AGAIN_CHANNEL).
+    names: (path: string): Promise<boolean> => ipcRenderer.invoke('throng:externalPrograms:names', path),
+    showAgainNextStart: (): Promise<void> => ipcRenderer.invoke('throng:externalPrograms:showAgain'),
+    setShowAtStart: (show: boolean): Promise<void> => ipcRenderer.invoke('throng:externalPrograms:setShowAtStart', show),
+    browse: (current: string) => ipcRenderer.invoke('throng:externalPrograms:browse', current),
+    onChanged: (cb: () => void) => {
+      const listener = (): void => cb();
+      ipcRenderer.on('throng:externalPrograms:changed', listener);
+      return () => {
+        ipcRenderer.removeListener('throng:externalPrograms:changed', listener);
+      };
+    },
   },
   about: {
     // Cog → About throng (020, FR-003): create-or-focus the single shared, app-modal
@@ -587,6 +649,8 @@ contextBridge.exposeInMainWorld('throng', {
      */
     writePatch: (id: unknown, changes: unknown) =>
       ipcRenderer.invoke('throng:config:writePatch', id, changes),
+    // 082 FR-136 — one action's chords, applied to the key-bindings document as it stands on disk.
+    setBinding: (action: string, chords: string[]) => ipcRenderer.invoke('throng:config:setBinding', action, chords),
     // Raw on-disk text of a config document, for the JSON editor (007 US5/FR-043).
     readRaw: (id: unknown): Promise<string> => ipcRenderer.invoke('throng:config:readRaw', id),
     // Theme file management + discovery for the Themes tab (handlers land with the
@@ -719,7 +783,7 @@ contextBridge.exposeInMainWorld('throng', {
   // live-sync signal when the watched root changes (external or in-app).
   files: {
     openInDefaultProgram: (relPath: string) => ipcRenderer.invoke('throng:files:openInDefaultProgram', relPath),
-    startOsDrag: (relPaths: readonly string[]) => ipcRenderer.send('throng:files:startOsDrag', relPaths),
+    startOsDrag: (relPaths: readonly string[]) => ipcRenderer.invoke('throng:files:startOsDrag', relPaths),
     setRoot: (root: string | null) => ipcRenderer.send('throng:files:setRoot', root),
     list: (relDir: string) => ipcRenderer.invoke('throng:files:list', relDir),
     ignored: (relPaths: readonly string[]) => ipcRenderer.invoke('throng:files:ignored', relPaths),
@@ -1155,6 +1219,8 @@ contextBridge.exposeInMainWorld('throng', {
     /** Discard unsaved changes back to the content on disk (FR-075). */
     setWordWrap: (panelId: string, on: boolean) =>
       ipcRenderer.send('throng:editor:setWordWrap', { panelId, on }),
+    setLanguage: (panelId: string, languageId: string | null) =>
+      ipcRenderer.send('throng:editor:setLanguage', { panelId, languageId }),
     wordWrap: (panelId: string, seedDefault: boolean) =>
       ipcRenderer.invoke('throng:editor:wordWrap', { panelId, seedDefault }),
     /**

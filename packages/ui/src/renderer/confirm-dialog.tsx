@@ -3,7 +3,10 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -39,7 +42,60 @@ import { Modal } from './common/modal.js';
  * do (FR-053).
  */
 
+/**
+ * Whether a decision button may be pressed, owned by the content that decides it (082 FR-014b). The dialog's details
+ * hold their own state, which the provider never sees: they set the gate, and the button follows it.
+ */
+export interface ConfirmGate {
+  get(): boolean;
+  set(enabled: boolean): void;
+  subscribe(listener: () => void): () => void;
+}
+
+export function createConfirmGate(initial = true): ConfirmGate {
+  let enabled = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => enabled,
+    set: (next) => {
+      if (next === enabled) return;
+      enabled = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+const ALWAYS_ENABLED = createConfirmGate(true);
+
+function ChoiceButton(props: {
+  choice: ConfirmChoice;
+  className: string | undefined;
+  autoFocus: boolean;
+  onPress: () => void;
+}): ReactElement {
+  const gate = props.choice.gate ?? ALWAYS_ENABLED;
+  const enabled = useSyncExternalStore(gate.subscribe, gate.get);
+  return (
+    <button
+      type="button"
+      className={props.className}
+      data-testid={props.choice.testId}
+      autoFocus={props.autoFocus}
+      disabled={!enabled}
+      onClick={props.onPress}
+    >
+      {props.choice.label}
+    </button>
+  );
+}
+
 export interface ConfirmChoice {
+  /** The button is disabled while the gate says so. */
+  gate?: ConfirmGate;
   /** States the consequence. NEVER an icon — the constitution's exception to the icon rule. */
   label: string;
   /** What `confirm()` resolves to when this is chosen. */
@@ -88,12 +144,28 @@ export interface ConfirmOptions {
   details?: ReactNode;
   /** Override the root/message identifiers, so a folded-in surface keeps the ones its tests use. */
   testIds?: { overlay?: string; dialog?: string; message?: string };
+  /**
+   * `false` for a dialog the user can leave only through one of its buttons: no ✕, and Esc and a press on the scrim do
+   * nothing (082 FR-014b, the external programs dialog). Default `true`.
+   */
+  dismissable?: boolean;
+  /** With `dismissable` false, still draw the ✕, which dismisses (082 FR-174). */
+  closeButton?: boolean;
+  /**
+   * A key pressed anywhere in the dialog, before the dialog's own Esc and Tab handling. A key the handler
+   * default-prevents is left alone (082 FR-014k: F1 opens the guide and leaves the dialog open).
+   */
+  onKeyDown?(event: ReactKeyboardEvent<HTMLDivElement>): void;
+  /** The guide section this dialog is about: a (?) in its header and F1 open it (082 FR-162). Absent: no (?). */
+  help?: { url: string; label: string };
 }
 
 interface ConfirmContextValue {
   confirm(options: ConfirmOptions): Promise<boolean>;
   /** The n-way form: resolves to the chosen `value`, or `null` if dismissed. */
   choose(options: ConfirmOptions): Promise<string | null>;
+  /** Whether a consent prompt is open in this window (082 FR-044). */
+  consentOpen: { current: boolean };
 }
 
 const ConfirmContext = createContext<ConfirmContextValue | null>(null);
@@ -137,7 +209,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }): ReactEle
     setPending(null);
   };
 
-  const value = useMemo<ConfirmContextValue>(() => ({ confirm, choose }), [confirm, choose]);
+  // 082 FR-044: whether a consent prompt is open in this window. Held here, not in each asking hook, so a paste in one
+  // terminal is dropped while another's prompt is open.
+  const consentOpen = useRef(false);
+  const value = useMemo<ConfirmContextValue>(() => ({ confirm, choose, consentOpen }), [confirm, choose]);
 
   // The binary default. Cancel first, accept last — the destructive answer is never the one under
   // the pointer when the dialog opens.
@@ -165,6 +240,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }): ReactEle
           scope="app"
           {...(pending.title ? { title: pending.title } : {})}
           onDismiss={() => settle(DISMISSED)}
+          dismissable={pending.dismissable !== false}
+          {...(pending.closeButton ? { closeButton: true } : {})}
+          {...(pending.onKeyDown ? { onKeyDown: pending.onKeyDown } : {})}
+          {...(pending.help ? { help: pending.help } : {})}
           testId={pending.testIds?.dialog ?? 'confirm-dialog'}
           overlayTestId={pending.testIds?.overlay ?? 'confirm-overlay'}
           className="modal"
@@ -180,9 +259,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }): ReactEle
           {pending.details}
           <div className="modal__buttons">
             {choices.map((c, i) => (
-              <button
+              <ChoiceButton
                 key={c.value}
-                type="button"
+                choice={c}
                 className={
                   // The LAST choice is the primary one, and it is the only one that may be styled
                   // destructive. Text labels throughout — the label is the consequence.
@@ -194,16 +273,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }): ReactEle
                       ? 'modal__confirm--danger'
                       : undefined
                 }
-                data-testid={c.testId}
                 autoFocus={
                   pending.initialFocusValue !== undefined
                     ? c.value === pending.initialFocusValue
                     : i === choices.length - 1
                 }
-                onClick={() => settle(c.value)}
-              >
-                {c.label}
-              </button>
+                onPress={() => settle(c.value)}
+              />
             ))}
           </div>
         </Modal>
@@ -227,6 +303,13 @@ export function useOptionalConfirm(): ((options: ConfirmOptions) => Promise<bool
 }
 
 /** The n-way form — resolves to the chosen `value`, or `null` if the user dismissed the dialog. */
+/** The window's one open-consent flag (082 FR-044), or a private one where no provider is mounted. */
+export function useConsentOpenFlag(): { current: boolean } {
+  const ctx = useContext(ConfirmContext);
+  const fallback = useRef(false);
+  return ctx?.consentOpen ?? fallback;
+}
+
 export function useChoose(): (options: ConfirmOptions) => Promise<string | null> {
   const ctx = useContext(ConfirmContext);
   if (!ctx) throw new Error('useChoose must be used within a ConfirmProvider');

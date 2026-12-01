@@ -328,6 +328,27 @@ export function stripPanelFromSubWorkspaces(
 }
 
 /**
+ * Strip every panel in `panelIds` from `list` in one pass (082 FR-114, FR-115, FR-123): a destroy of several panels
+ * reads the persisted set once and each affected sub-workspace is rewritten once, so no later write carries an
+ * earlier one's panels back. `affectedIds` names every sub-workspace that held any of them, deleted or not.
+ */
+export function stripPanelsFromSubWorkspaces(
+  list: ReadonlyArray<SubWorkspace>,
+  panelIds: ReadonlyArray<string>,
+): { list: SubWorkspace[]; deletedIds: string[]; affectedIds: string[] } {
+  let current: SubWorkspace[] = [...list];
+  const deleted = new Set<string>();
+  const affected = new Set<string>();
+  for (const panelId of panelIds) {
+    for (const id of findPanelLocations(current, panelId)) affected.add(id);
+    const next = stripPanelFromSubWorkspaces(current, panelId);
+    current = next.list;
+    for (const id of next.deletedIds) deleted.add(id);
+  }
+  return { list: current, deletedIds: [...deleted], affectedIds: [...affected] };
+}
+
+/**
  * Structural validation for a sub-workspace (US4). Unlike the main layout, a
  * sub-workspace MAY contain Panels from multiple projects (INV-5), so no
  * cross-project check is applied — only ≥ 1 Tab, each with ≥ 1 Panel.

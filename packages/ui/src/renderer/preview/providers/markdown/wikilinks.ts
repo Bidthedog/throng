@@ -34,8 +34,9 @@
  * inspects — see {@link WIKI_HREF_ATTRIBUTE}.
  */
 import type { MarkdownIt as MarkdownItInstance, StateInline } from 'markdown-it';
-import { classifyResolvedWiki, parseWikilink, wikiDisplayText } from '@throng/core';
+import { MAX_EMBED_REF_LENGTH, classifyResolvedWiki, parseWikilink, wikiDisplayText } from '@throng/core';
 import { LINK_ATTRIBUTE, linkOf, serialiseLink } from '../../link-dom.js';
+import { closeAfter, headBefore } from './inline-close.js';
 import { logCaught } from '@throng/core';
 
 const OPEN = 0x5b; // [
@@ -159,8 +160,16 @@ function wikilinkRule(state: StateInline, silent: boolean): boolean {
   // field, and a wikilink is no different.
   if (state.linkLevel > 0) return false;
 
-  const close = src.indexOf(']]', start + 2);
+  // FR-059: the closer is looked for once per inline run, and a target with nothing before its alias is refused
+  // from the text up to its first `|`, so an opener that cannot become a link costs only its own text.
+  const close = closeAfter(state, start + 2);
   if (close === -1 || close > posMax) return false;
+  // The target is read no further than an embed's reference is (FR-059): one longer than that is no link, so an opener
+  // costs a bounded read however far the closer is.
+  const read = headBefore(state, start + 2, close, MAX_EMBED_REF_LENGTH * 2);
+  if (read.cut) return false;
+  const head = read.text.trim();
+  if (head === '' || head === '#') return false;
 
   const target = parseWikilink(src.slice(start + 2, close));
   if (target === null) return false; // malformed → literal (FR-050's implicit "otherwise")

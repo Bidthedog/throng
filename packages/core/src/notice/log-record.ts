@@ -63,6 +63,11 @@ export interface NoticeLogRecord {
   /** Per-panel raw errors (FR-048a); each becomes its own line in the file. */
   readonly affectedDetails?: readonly NoticeAffectedDetail[];
   /**
+   * The panels that joined a consolidated notice, each rendered `Tab — Panel` (030 FR-006a, 082 FR-150). A field of its
+   * own rather than words in the message, so the writer tokenises each name; a name inside a sentence is invisible to it.
+   */
+  readonly joined?: readonly string[];
+  /**
    * 068 FR-034a — how many entries were waiting in the Notifications panel when the record was
    * written. Zero is kept: "nothing waiting" is an answer, and a reader can tell it apart from a record that does not say.
    */
@@ -89,6 +94,8 @@ export interface NoticeLogInput {
   affectedCount?: number;
   detail?: string;
   affectedDetails?: readonly NoticeAffectedDetail[];
+  /** The panels that joined a consolidated notice, `Tab — Panel` each (082 FR-150). */
+  joined?: readonly string[];
   /** 068 FR-034a — entries pending in the Notifications panel now. */
   pending?: number;
   /** 068 FR-034c — the project's internal id. */
@@ -137,6 +144,9 @@ export function noticeLogRecord(input: NoticeLogInput): NoticeLogRecord {
     ...(count === undefined ? {} : { affectedCount: count }),
     ...(trimmed(input.detail) ? { detail: trimmed(input.detail) } : {}),
     ...(affected.length > 0 ? { affectedDetails: affected } : {}),
+    ...((input.joined ?? []).filter((j) => j.trim() !== '').length > 0
+      ? { joined: (input.joined ?? []).filter((j) => j.trim() !== '').map((j) => j.trim()) }
+      : {}),
     ...(typeof input.pending === 'number' && Number.isFinite(input.pending) && input.pending >= 0
       ? { pending: Math.trunc(input.pending) }
       : {}),

@@ -21,12 +21,24 @@ export interface WindowBounds extends DisplayBounds {
   displayId?: string;
 }
 
+/** The smallest size a window may be given when it shrinks to fit a display. */
+export interface WindowSizeLimits {
+  minWidth: number;
+  minHeight: number;
+}
+
 export interface IDisplayInfo {
   listDisplays(): DisplayDescriptor[];
-  /** True if the window bounds lie (at least partly) within some connected display. */
+  /**
+   * True if the window's WHOLE title bar, window controls included, lies on connected displays (082 FR-126). A
+   * window whose body shows but whose bar does not is not visible: the user cannot move or close it.
+   */
   isVisible(bounds: WindowBounds): boolean;
-  /** Bounds repositioned onto a currently-connected display (no-op if already visible). */
-  clampToVisible(bounds: WindowBounds): WindowBounds;
+  /**
+   * Bounds that are visible: unchanged when already so, else moved the shortest distance that puts the whole title
+   * bar on one display, shrunk to that display when larger than it and never below `limits` (082 FR-126).
+   */
+  clampToVisible(bounds: WindowBounds, limits?: WindowSizeLimits): WindowBounds;
   /** The primary display's bounds (the display at the desktop origin, else the
    *  first). Used to place a fresh window predictably on the primary monitor. */
   primaryBounds(): DisplayBounds;

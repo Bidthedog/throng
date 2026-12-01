@@ -18,7 +18,7 @@
  *
  * Edits to one panel are serialised, so a second edit never races the first edit's document opening.
  */
-import { logExpected, samePath, validateGridOperation, resolveGridOperation, type CsvGridOperation } from '@throng/core';
+import { logExpected, samePath, textFingerprint, validateGridOperation, resolveGridOperation, type CsvGridOperation } from '@throng/core';
 import { GRID_DOCUMENT_PREFIX, isGridDocumentId } from './editor-coordinator.js';
 import type { LoadResult, SaveResult } from './editor-service.js';
 
@@ -70,13 +70,15 @@ export interface CsvGridRuns {
 
 export type GridEditResponse =
   | { ok: true; dirty: boolean }
-  | { ok: false; reason: 'changed' | 'invalid' | 'unavailable' }
+  | { ok: false; reason: 'changed' | 'invalid' | 'unavailable' | 'stale' }
   | { ok: false; reason: 'malformed'; line: number };
 
 export interface GridEditRequest {
   panelId: string;
   filePath: string;
   operation: unknown;
+  /** 082 FR-065 — the fingerprint of the text the grid was showing; an edit against any other text is refused. */
+  textFingerprint?: string;
 }
 
 /** The grid document id for a preview panel. */
@@ -122,7 +124,7 @@ export class CsvGridService {
     if (this.editors.documentFor(run.filePath) === null && !(await this.openGridDocument(req.panelId, run))) {
       return { ok: false, reason: 'unavailable' };
     }
-    return this.apply(req.panelId, run.filePath, operation);
+    return this.apply(req.panelId, run.filePath, operation, req.textFingerprint);
   }
 
   /** Open the file as this preview's grid document (data-model §3). False when it could not be read. */
@@ -148,11 +150,17 @@ export class CsvGridService {
     return true;
   }
 
-  private apply(panelId: string, absPath: string, operation: CsvGridOperation): GridEditResponse {
+  private apply(panelId: string, absPath: string, operation: CsvGridOperation, shown?: string): GridEditResponse {
     let faultLine = 0;
+    let stale = false;
     const applied = this.editors.applyExternalEdit<'malformed' | 'unchanged'>({
       absPath,
       decide: (text) => {
+        // FR-065: positions in the operation are the grid's, so they mean this text only when it is the text shown.
+        if (shown !== undefined && textFingerprint(text) !== shown) {
+          stale = true;
+          return { refuse: 'unchanged' };
+        }
         const resolved = resolveGridOperation(text, operation);
         if ('refuse' in resolved) {
           faultLine = resolved.line;
@@ -164,6 +172,7 @@ export class CsvGridService {
     });
     if (applied === null) return { ok: false, reason: 'unavailable' };
     if (applied.kind === 'refused') {
+      if (stale) return { ok: false, reason: 'stale' };
       if (applied.reason === 'unchanged') return { ok: true, dirty: this.dirtyOf(absPath) };
       if (applied.reason === 'malformed') {
         logExpected('csv-grid: edit', `the document has an unterminated quote at line ${faultLine}; the grid refused the edit`, new Error('malformed csv'));

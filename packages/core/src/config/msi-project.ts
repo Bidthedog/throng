@@ -73,7 +73,7 @@ const USER_SCOPE_CONDITION = `(NOT ${MACHINE_SCOPE_CONDITION})`;
 
 /** The text shown when elevation for a machine-wide install was not given (FR-010a, install-switches.md). */
 export const ELEVATION_DECLINED_TEXT =
-  'Installing throng for everyone on this computer needs administrator approval, which was not given. ' +
+  'Installing throng for everyone on this computer needs administrator approval, which was not given, or the elevated install could not start. ' +
   'Nothing has been installed. Choose "Only for me" to install for yourself, or try again.';
 
 // ---------------------------------------------------------------------------------------------
@@ -92,8 +92,11 @@ export const ELEVATION_DECLINED_TEXT =
  */
 const ELEVATE_SCRIPT =
   '& { param($db) ' +
-  "try { Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') " +
-  "-ArgumentList ('/i', ([char]34 + $db + [char]34), 'ALLUSERS=1') -Verb RunAs -ErrorAction Stop; " +
+  "try { $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') " +
+  "-ArgumentList ('/i', ([char]34 + $db + [char]34), 'ALLUSERS=1') -Verb RunAs -PassThru -ErrorAction Stop; " +
+  // An elevated wizard stays up. One that ends within seconds could not open the package or start its install, and
+  // this wizard must then stay, on the scope page, with the reason (082 FR-022).
+  "if ($p.WaitForExit(4000)) { throw 'The elevated install ended at once.' }; " +
   // The elevated copy has started, so this wizard is finished. Its parent is the msiexec running it;
   // stopping that closes the window without the “installation was interrupted” page that every exit
   // through a dialog event shows (WixUI's UserExit follows any cancel). Nothing has been installed.
@@ -140,6 +143,20 @@ const IN_USE_SCRIPT =
 // ---------------------------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * The script as `-EncodedCommand` takes it: UTF-16LE, base64. The script's own text then crosses the command line with no
+ * quoting to get wrong. The one runtime value (a folder or package path) follows it as a separate, quoted argument that the
+ * script reads from the process's own command line, so PowerShell never parses it as code and a `$`, a backtick or a
+ * `'` in a folder name arrives as it is (082 FR-021).
+ */
+function encodedScript(script: string): string {
+  const withPath = `$a = [Environment]::GetCommandLineArgs() | Select-Object -Last 1; ${script} $a`;
+  return Buffer.from(withPath, 'utf16le').toString('base64');
+}
+
+/** The text a custom action's command line ends with: the path in quotes, as a plain argument. A Windows path holds no quote. */
+const pathArgument = (formatted: string): string => `&quot;${formatted}&quot;`;
 
 function attr(value: string): string {
   return value
@@ -342,6 +359,7 @@ export function addInUseCheck(wxs: string, options: MsiProjectOptions = {}): str
 
   const properties = [
     `    <Property Id="ThrongInUseScript" Value="${attr(IN_USE_SCRIPT)}"/>`,
+    `    <Property Id="ThrongInUseEncoded" Value="${encodedScript(IN_USE_SCRIPT)}"/>`,
     `    <Property Id="THRONG_PREV_USER"><RegistrySearch Id="ThrongPrevUser" Root="HKCU" Key="${key}" Name="InstallLocation" Type="directory"/></Property>`,
     `    <Property Id="THRONG_PREV_MACHINE"><RegistrySearch Id="ThrongPrevMachine" Root="HKLM" Key="${key}" Name="InstallLocation" Type="directory" Win64="yes"/></Property>`,
     '    <Property Id="THRONG_INUSE_ROOT" Secure="yes"/>',
@@ -356,7 +374,7 @@ export function addInUseCheck(wxs: string, options: MsiProjectOptions = {}): str
     '    <CustomAction Id="ThrongInUseRootRemove" Property="THRONG_INUSE_ROOT" Value="[APPLICATIONFOLDER]"/>',
     '    <CustomAction Id="ThrongInUseRootMachine" Property="THRONG_INUSE_ROOT" Value="[THRONG_PREV_MACHINE]"/>',
     '    <CustomAction Id="ThrongInUseRootUser" Property="THRONG_INUSE_ROOT" Value="[THRONG_PREV_USER]"/>',
-    `    <CustomAction Id="ThrongInUseCheck" Directory="TempFolder" ExeCommand="${powershell} -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command &quot;[ThrongInUseScript] \\&quot;[THRONG_INUSE_ROOT].\\&quot;&quot;" Execute="immediate" Return="check"/>`,
+    `    <CustomAction Id="ThrongInUseCheck" Directory="TempFolder" ExeCommand="${powershell} -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand [ThrongInUseEncoded] ${pathArgument('[THRONG_INUSE_ROOT].')}" Execute="immediate" Return="check"/>`,
     '    <CustomAction Id="ThrongInUseChecked" Property="THRONG_INUSE_CHECKED" Value="1"/>',
   ].join('\n');
 
@@ -468,7 +486,8 @@ export function addElevationRelaunch(wxs: string): string {
 
   const actions = [
     `    <Property Id="ThrongElevateScript" Value="${attr(ELEVATE_SCRIPT)}"/>`,
-    `    <CustomAction Id="ThrongElevate" Directory="TempFolder" ExeCommand="${powershell} -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command &quot;[ThrongElevateScript] \\&quot;[OriginalDatabase]\\&quot;&quot;" Execute="immediate" Return="ignore"/>`,
+    `    <Property Id="ThrongElevateEncoded" Value="${encodedScript(ELEVATE_SCRIPT)}"/>`,
+    `    <CustomAction Id="ThrongElevate" Directory="TempFolder" ExeCommand="${powershell} -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand [ThrongElevateEncoded] ${pathArgument('[OriginalDatabase]')}" Execute="immediate" Return="ignore"/>`,
     // WiX's scope page shows its two radio buttons only when `Privileged` is set (its ControlCondition
     // for BothScopes is `Privileged AND (1 AND 1)`), so a standard account saw a page with no choice
     // and could never ask for "all users" — which made this whole flow unreachable. Set for the
@@ -521,7 +540,7 @@ export function declareStandardFolders(wxs: string): string {
 export function addOsIntegration(wxs: string, options: MsiProjectOptions = {}): string {
   if (has(wxs, 'ThrongOpenAsProject')) return wxs;
   const { registryKey } = { ...DEFAULTS, ...options };
-  const exe = '&quot;[APPLICATIONFOLDER]throng.exe&quot; &quot;%V&quot;';
+  const exe = '&quot;[APPLICATIONFOLDER]throng.exe&quot; &quot;%V\\.&quot;';
   const verb = (key: string): string[] => [
     `        <RegistryValue Root="HKMU" Key="${key}" Type="string" Value="Open as throng project"/>`,
     `        <RegistryValue Root="HKMU" Key="${key}\\command" Type="string" Value="${exe}"/>`,

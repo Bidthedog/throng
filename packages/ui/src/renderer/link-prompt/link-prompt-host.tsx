@@ -1,41 +1,33 @@
 /**
- * 080 FR-063, FR-070 — the prompt every external link shows before throng hands it to the OS, drawn INLINE in the
- * window the link was followed in, with the common confirm dialog every other throng dialog uses.
+ * 080 FR-063, FR-070; 082 FR-001b — the consent prompt main asks (the external-link prompt and every other kind),
+ * drawn INLINE in the window the item was followed in, with the common confirm dialog every other throng dialog uses.
  *
- * Main asks the window on `throng:linkPrompt:ask` with a request id and the address; this host shows the whole
- * address with Change in Preferences, Cancel (focused) and Open, and answers with the id. Esc is Cancel. The dialog
- * covers and blocks only its own window; the rest of throng stays usable.
+ * Main asks the window on `throng:linkPrompt:ask` with a request id, the kind and the item; this host shows the
+ * whole item with Change in Preferences, Cancel (focused) and the kind's confirm button, and answers with the id.
+ * Esc is Cancel. The dialog covers and blocks only its own window; the rest of throng stays usable.
  *
  * It carries its own provider, so it mounts anywhere: every window kind renders one (`help-every-window.test.ts`).
  */
 import { useEffect, type ReactElement } from 'react';
 import { ConfirmProvider, useChoose } from '../confirm-dialog.js';
-import './link-prompt.css';
+import { consentOptions, type ConsentKindView, type ConsentReply } from './consent-prompt.js';
 
-type Reply = 'open' | 'cancel' | 'preferences';
+/** What main sends (082 FR-001b): the kind it asks and the item the kind names. */
+interface ConsentRequest {
+  id: number;
+  kind: ConsentKindView;
+  item: string;
+}
 
-const CHOICES = [
-  { label: 'Change in Preferences', value: 'preferences', testId: 'link-prompt-preferences' },
-  { label: 'Cancel', value: 'cancel', testId: 'link-prompt-cancel' },
-  { label: 'Open', value: 'open', testId: 'link-prompt-open' },
-] as const;
+type OnAsk = (cb: (request: ConsentRequest) => void) => () => void;
 
 function Asker(): null {
   const choose = useChoose();
   useEffect(
     () =>
-      window.throng?.linkPrompt?.onAsk(({ id, url }) => {
-        void choose({
-          title: 'Open this link outside throng?',
-          message: (
-            <span className="link-prompt__url" data-testid="link-prompt-url">
-              {url}
-            </span>
-          ),
-          choices: CHOICES,
-          initialFocusValue: 'cancel',
-          testIds: { overlay: 'link-prompt-overlay', dialog: 'link-prompt' },
-        }).then((value) => window.throng?.linkPrompt?.answer(id, (value ?? 'cancel') as Reply));
+      // The bridge types the request as `{ id, url }` until `global.d.ts` carries the kind.
+      (window.throng?.linkPrompt?.onAsk as unknown as OnAsk | undefined)?.(({ id, kind, item }) => {
+        void choose(consentOptions(kind, item)).then((value) => window.throng?.linkPrompt?.answer(id, (value ?? 'cancel') as ConsentReply));
       }),
     [choose],
   );

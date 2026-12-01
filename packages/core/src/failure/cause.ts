@@ -311,7 +311,7 @@ export const WATCH_LIMIT_REASON = 'ENOSPC';
 export function watchFailureMessage(reason: string): string {
   if (reason === WATCH_LIMIT_REASON) {
     return (
-      'Live updates have stopped for this project: this machine allows too few watched folders. ' +
+      'This machine allows too few watched folders, so live updates have stopped for this project. ' +
       'Raise fs.inotify.max_user_watches with sysctl, then reopen the project.'
     );
   }

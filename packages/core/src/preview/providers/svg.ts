@@ -9,11 +9,13 @@
  * The core half only; the drawing is the renderer's `ui/src/renderer/preview/providers/svg/`. Pure data.
  */
 import type { PreviewProviderDescriptor } from '../provider.js';
-import { maxFileBytesSetting, transparencyHatchSetting } from './media-settings.js';
+import { maxFileBytesSetting, rememberViewSetting, transparencyHatchSetting } from './media-settings.js';
 
 export const svgProvider: PreviewProviderDescriptor = {
   id: 'svg',
   displayName: 'SVG',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'images-pdfs-svg-html' },
   extensions: ['.svg'],
   kind: 'text',
   // 075 FR-075a (the maintainer, 2026-11-20) — the drawing, fitted to the page and never past its own size.
@@ -24,5 +26,5 @@ export const svgProvider: PreviewProviderDescriptor = {
   filesNoun: 'SVG files',
   flowingDocument: false,
   maxFileBytesSetting: 'maxFileBytes',
-  settings: [maxFileBytesSetting('SVG files', 10 * 1024 * 1024), transparencyHatchSetting('SVGs')],
+  settings: [maxFileBytesSetting('SVG files', 10 * 1024 * 1024), transparencyHatchSetting('SVGs'), rememberViewSetting('SVG')],
 };

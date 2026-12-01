@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { logExpected, type IgnoreOracle } from '@throng/core';
+import { logExpected, type IExternalProgramResolver, type IgnoreOracle, type ProgramResolution } from '@throng/core';
 import { execFileOffLoop, type ExecCallback, type OffLoopExecOptions } from './off-loop-exec.js';
 
 /**
@@ -32,8 +32,8 @@ export interface GitIgnoreOracleOptions {
   log?: (message: string) => void;
   /** The process runner. Defaults to `execFileOffLoop`. */
   exec?: ExecLike;
-  /** The git executable. Defaults to `git` on PATH. */
-  git?: string;
+  /** Where a program is: the confirmed path, never a lookup (082 FR-014, FR-016). */
+  programs: Pick<IExternalProgramResolver, 'resolve'> | ((id: string) => ProgramResolution);
   /** The OS, which decides whether git's presence is checked first. Defaults to `process.platform`. */
   platform?: NodeJS.Platform;
   /** Where the empty repository for projects outside any repository is made. Defaults to the OS temp folder. */
@@ -72,20 +72,23 @@ export class GitIgnoreOracle implements IgnoreOracle {
   private readonly loggedRoots = new Set<string>();
   private readonly log: (message: string) => void;
   private readonly exec: ExecLike;
-  private readonly git: string;
+  private readonly programs: (id: string) => ProgramResolution;
   private readonly platform: NodeJS.Platform;
   private readonly scratchParent: string;
   /** Whether git can be started without a dialog: asked once, on macOS only. */
-  private gitPresent: Promise<boolean> | null = null;
+  private gitPresent: Promise<boolean> | undefined;
+  /** What the xcode-select program was confirmed as when `gitPresent` was asked. */
+  private presentKey: string | undefined;
   /** The empty bare repository for folders outside any repository: made once, on first need. */
   private scratchRepo: Promise<string> | null = null;
 
-  constructor(options: GitIgnoreOracleOptions = {}) {
+  constructor(options: GitIgnoreOracleOptions) {
     this.log =
       options.log ??
       ((message) => logExpected('git ignore oracle', 'a host without git, or a project folder that is gone, fades nothing', message));
     this.exec = options.exec ?? execFileOffLoop;
-    this.git = options.git ?? 'git';
+    const programs = options.programs;
+    this.programs = typeof programs === 'function' ? programs : (id) => programs.resolve(id);
     this.platform = options.platform ?? process.platform;
     this.scratchParent = options.scratchParent ?? tmpdir();
   }
@@ -113,9 +116,18 @@ export class GitIgnoreOracle implements IgnoreOracle {
 
   private present(root: string): Promise<boolean> {
     if (this.platform !== 'darwin') return Promise.resolve(true);
+    // The answer is for the program as it is confirmed NOW: when the user confirms or changes the path, ask again, so a
+    // "not set" answer never outlives the setting that caused it.
+    const resolved = this.programs('xcodeSelect');
+    const key = resolved.kind === 'ok' ? `ok:${resolved.path}` : resolved.kind;
+    if (this.presentKey !== key) {
+      this.presentKey = key;
+      this.gitPresent = undefined;
+    }
     this.gitPresent ??= new Promise((resolve) => {
+      if (resolved.kind !== 'ok') return resolve(false); // not set or missing: git is not started, as without the tools
       // child-exempt: a failed start or a non-zero exit is the callback's error, answered as no git and logged once below.
-      this.exec('xcode-select', ['-p'], { windowsHide: true }, (error) => {
+      this.exec(resolved.path, ['-p'], { windowsHide: true }, (error) => {
         if (error) this.logOnce(root, `no developer tools (xcode-select -p: ${error.message.trim()}), so git is not started`);
         resolve(!error);
       });
@@ -140,11 +152,13 @@ export class GitIgnoreOracle implements IgnoreOracle {
 
   private checkIgnore(repoArgs: readonly string[], cwd: string, names: readonly string[]): Promise<Outcome> {
     return new Promise((resolve) => {
+      const resolved = this.programs('git');
+      if (resolved.kind !== 'ok') return resolve({ failed: null, why: 'git is not set or no longer exists, so nothing is asked' });
       // child-exempt: a failed start or a non-zero exit is the callback's error, answered as an outcome the caller logs.
       // `core.fsmonitor` off: a repository's own config can name a command for it, and opening a cloned project in
       // throng must never run one.
       this.exec(
-        this.git,
+        resolved.path,
         ['-c', 'core.fsmonitor=false', ...repoArgs, '-C', cwd, 'check-ignore', '-z', '--stdin'],
         { input: names.join('\0') + '\0', maxBuffer: MAX_OUTPUT, windowsHide: true },
         (error, stdout, stderr) => {
@@ -163,8 +177,10 @@ export class GitIgnoreOracle implements IgnoreOracle {
         new Promise<string>((resolve, reject) => {
           forgetOnExit(dir);
           // `--template=` empty: no sample hooks or info files, so the repository holds nothing but its skeleton.
+          const resolved = this.programs('git');
+          if (resolved.kind !== 'ok') return reject(new Error('git is not set or no longer exists'));
           // child-exempt: a failed start or a non-zero exit is the callback's error, rejected and answered empty below.
-          this.exec(this.git, ['init', '--bare', '-q', '--template=', dir], { windowsHide: true }, (error, _stdout, stderr) =>
+          this.exec(resolved.path, ['init', '--bare', '-q', '--template=', dir], { windowsHide: true }, (error, _stdout, stderr) =>
             error ? reject(new Error(`git init of ${dir}: ${error.message.trim()} ${stderr.trim()}`.trim())) : resolve(dir),
           );
         }),

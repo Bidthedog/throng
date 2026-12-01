@@ -34,6 +34,7 @@ import {
   type EditorOpenTarget,
 } from '@throng/core';
 import { Picker, type PickerEntry } from '../common/picker.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useWorkspace } from '../state/workspace-store.js';
 import { openFileInTab } from '../editor/editor-open.js';
@@ -232,6 +233,7 @@ export function QuickOpen({
   return (
     <Picker
       title="Quick Open"
+      help={helpFor('quickOpen', 'Quick Open')}
       /*
        * `quickopen`, one word — matching `tabpicker`'s precedent (031) and leaving
        * `[data-testid^="quick-"]` free. Fixed by contracts/picker-extensions.md §5, not chosen here:

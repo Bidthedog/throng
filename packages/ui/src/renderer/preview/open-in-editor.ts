@@ -20,7 +20,8 @@
  * {@link runPreviewEditorRoute}, which reads the preview's parented state from `preview-store` when it is
  * chosen — so the three cannot disagree about which of the two routes a click takes (FR-015b).
  */
-import { PREVIEW_KIND, collectPanels, previewPathOf, type EditorOpenTarget, type Panel, type PreviewPanelConfig } from '@throng/core';
+import { PREVIEW_KIND, collectPanels, logExpected, previewPathOf, type EditorOpenTarget, type Panel, type PreviewPanelConfig } from '@throng/core';
+import { editorLoadFailed } from '../editor/editor-load-failures.js';
 import { getPreviewState } from './preview-store.js';
 import { focusLocalPanel, type PreviewPlacementWorkspace } from './open-preview.js';
 import { setActivePane } from '../workspace/active-pane.js';
@@ -37,6 +38,8 @@ type OpenIntoAnswer =
 /** The one bridge call the route makes. */
 export interface EditorOpenIntoBridge {
   openInto(req: { absPath: string; ownerKind?: 'project' | 'subworkspace'; ownerProjectId?: string }): Promise<OpenIntoAnswer>;
+  /** Whether main holds a document for the file (the one-buffer registry): true once a placed editor has loaded it. */
+  isOpen?(absPath: string): Promise<boolean>;
 }
 
 /**
@@ -85,8 +88,50 @@ function focusIfLocal(ws: PreviewPlacementWorkspace, panelId: string): void {
   if (ws.layout !== null) focusLocalPanel(ws, ws.layout, panelId);
 }
 
-/** FR-015c — Open in Editor, from a standalone preview. */
-export async function openPreviewInEditor(args: PreviewEditorRouteArgs): Promise<PreviewEditorRouteOutcome> {
+const REGISTER_POLL_MS = 50;
+/** A backstop only: the real releases are registration, the editor going, and its load failing. */
+const REGISTER_BACKSTOP_MS = 30_000;
+
+/**
+ * Held until main reports the document registered, the placed editor is gone from the layout (closed, or its window
+ * went), or its load failed or was refused (it will never register). A slow load is not released by time, which would
+ * let a second editor be placed; the upper bound is a backstop for a report that never comes.
+ */
+async function untilRegistered(args: PreviewEditorRouteArgs, editorPanelId: string): Promise<void> {
+  const isOpen = args.bridge?.isOpen;
+  if (isOpen === undefined) return;
+  const placed = (): boolean => (current(args.ws).layout?.tabs ?? []).some((t) => collectPanels(t.root).some((p) => p.id === editorPanelId));
+  for (let waited = 0; placed() && !editorLoadFailed(editorPanelId) && waited < REGISTER_BACKSTOP_MS; waited += REGISTER_POLL_MS) {
+    const registered = await isOpen.call(args.bridge, args.filePath).catch((error: unknown) => {
+      logExpected('open-in-editor: ask main whether the editor registered', 'a failed question counts as not yet registered; the poll asks again until the backstop', error);
+      return false;
+    });
+    if (registered) return;
+    await new Promise((resolve) => setTimeout(resolve, REGISTER_POLL_MS));
+  }
+}
+
+/** 082 FR-068 — a request for a preview and file still being answered, so a second one joins it and places nothing. */
+const inFlight = new Map<string, Promise<PreviewEditorRouteOutcome>>();
+
+/** FR-015c — Open in Editor, from a standalone preview. A repeat while the first is answered is that first's answer. */
+export function openPreviewInEditor(args: PreviewEditorRouteArgs): Promise<PreviewEditorRouteOutcome> {
+  const key = `${args.previewPanelId}\u0000${args.filePath}`;
+  const joined = inFlight.get(key);
+  if (joined !== undefined) return joined;
+  const run = placeEditor(args).then(async (outcome) => {
+    // 082 FR-068: the join holds until main reports the placed editor's document registered, so a request in that window
+    // is the same request and not a second `open` answer.
+    if (outcome.kind === 'opened') await untilRegistered(args, outcome.panelId);
+    return outcome;
+  }).finally(() => {
+    if (inFlight.get(key) === run) inFlight.delete(key);
+  });
+  inFlight.set(key, run);
+  return run;
+}
+
+async function placeEditor(args: PreviewEditorRouteArgs): Promise<PreviewEditorRouteOutcome> {
   // 075 FR-093b — "Open files in" = Last Active Editor: the tab's last active editor takes the file, by the same open
   // the file tree and Quick Open use. Only with no editor there to reuse does the preview place one of its own.
   if (args.editorOpen?.openTarget === 'lastActive') {

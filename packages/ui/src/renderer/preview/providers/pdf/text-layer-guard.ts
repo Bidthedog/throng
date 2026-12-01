@@ -16,6 +16,11 @@ export interface CancellableLayer {
 
 const running = new WeakMap<HTMLElement, CancellableLayer>();
 
+/** Whether a layer is still streaming into `container` (082 FR-069: text is held for Find only once none is). */
+export function textLayerRunning(container: HTMLElement): boolean {
+  return running.has(container);
+}
+
 /** Lay `create()`'s layer into `container`, stopping and clearing whatever layer was still running there. */
 export async function exclusiveTextLayer(container: HTMLElement, create: () => CancellableLayer): Promise<() => void> {
   running.get(container)?.cancel();

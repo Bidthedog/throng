@@ -100,6 +100,8 @@ function asOpen(payload: unknown): PreviewOpenRequest | null {
   if (p.keepFocus === true) req.keepFocus = true;
   // 073 FR-033b — the reader's answer to the unsaved-on-open prompt; anything else is no answer (the first request).
   if (p.unsavedChoice === 'save' || p.unsavedChoice === 'discard' || p.unsavedChoice === 'new') req.unsavedChoice = p.unsavedChoice;
+  // 082 FR-184 — the place being left by a Last Active reuse; stored on the entry it leaves.
+  if (p.leavingViewState !== undefined) req.leavingViewState = p.leavingViewState;
   return req;
 }
 
@@ -242,7 +244,12 @@ export function registerPreviewIpc(
     const panelId = panelIdOf(payload);
     if (grid === undefined || panelId === null || typeof p.filePath !== 'string') return GRID_UNAVAILABLE;
     try {
-      return await grid.edit({ panelId, filePath: p.filePath, operation: p.operation });
+      return await grid.edit({
+        panelId,
+        filePath: p.filePath,
+        operation: p.operation,
+        ...(typeof p.textFingerprint === 'string' ? { textFingerprint: p.textFingerprint } : {}),
+      });
     } catch (error) {
       logCaught('preview-ipc: gridEdit', error);
       return GRID_UNAVAILABLE;

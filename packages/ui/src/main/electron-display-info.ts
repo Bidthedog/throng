@@ -5,6 +5,7 @@ import {
   type DisplayDescriptor,
   type IDisplayInfo,
   type WindowBounds,
+  type WindowSizeLimits,
 } from '@throng/core';
 
 /** Supplies the current displays; the composition root binds `screen.getAllDisplays`. */
@@ -35,8 +36,8 @@ export class ElectronDisplayInfo implements IDisplayInfo {
     return createStaticDisplayInfo(this.descriptors()).isVisible(bounds);
   }
 
-  clampToVisible(bounds: WindowBounds): WindowBounds {
-    return createStaticDisplayInfo(this.descriptors()).clampToVisible(bounds);
+  clampToVisible(bounds: WindowBounds, limits?: WindowSizeLimits): WindowBounds {
+    return createStaticDisplayInfo(this.descriptors()).clampToVisible(bounds, limits);
   }
 
   primaryBounds(): DisplayBounds {

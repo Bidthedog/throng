@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { formatSubject, type NoticeSubject } from '@throng/core';
+import type { NoticeSubject } from '@throng/core';
 import { PanelFailureBanner } from '../common/panel-failure-banner.js';
 import { describeError, reportToLog } from '../diagnostics-log.js';
 
@@ -39,6 +39,15 @@ interface BoundaryState {
   error: unknown;
 }
 
+/**
+ * Who the crash record is about, by internal identifier alone (082 FR-152): the project by its id and the panel by its
+ * panel id. A tab or panel name is the user's own text, and the record is written whatever the log level.
+ */
+export function crashSubject(subject: NoticeSubject, panelId: string): string {
+  const projectId = subject.kind === 'panel' ? subject.projectId : undefined;
+  return `${projectId ? `project <project:${projectId}> ` : ''}panel ${panelId}`;
+}
+
 export class PanelErrorBoundary extends Component<BoundaryProps, BoundaryState> {
   state: BoundaryState = { failed: false, error: undefined };
 
@@ -50,13 +59,9 @@ export class PanelErrorBoundary extends Component<BoundaryProps, BoundaryState> 
     // The panel's identity is read at the moment of the failure: this is the only record of which panel
     // died, and the layout may have moved on by the time anyone reads the log.
     const stack = info.componentStack;
-    reportToLog(
-      'fatal',
-      'panel',
-      `${formatSubject(this.props.subject) || `panel ${this.props.panelId}`} was torn down by a failure: ${describeError(error)}${
-        stack ? `\ncomponent stack:${stack}` : ''
-      }`,
-    );
+    reportToLog('fatal', 'panel', `${crashSubject(this.props.subject, this.props.panelId)} was torn down by a failure: ${describeError(error)}${
+      stack ? `\ncomponent stack:${stack}` : ''
+    }`);
   }
 
   /** Remount the body. If it throws again the boundary catches again and says so. */

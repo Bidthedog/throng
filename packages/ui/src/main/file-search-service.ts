@@ -66,6 +66,7 @@ import {
   MAX_ROWS_PER_BATCH,
   compileExcluder,
   editorMatches,
+  textFingerprint,
   isUnderPath,
   normaliseForCompare,
   readText,
@@ -347,6 +348,12 @@ export class FileSearchService {
     private readonly push: (webContentsId: number, payload: FileSearchUpdate) => void,
     /** `editor.fallbackEncoding` (059 FR-069) — the editor's detection, read at scan time like the rest. */
     private readonly fallbackEncoding: () => CodePageId = () => 'windows1252',
+    /**
+     * 082 FR-141 — the text of a file an editor holds open, as the document reads (unsaved changes included), or `null`
+     * when it is not open. A commit into an open file runs against the document (043 FR-052, FR-054), so its rows must
+     * come from, and be fingerprinted against, that same text.
+     */
+    private readonly openText: (absPath: string) => string | null = () => null,
   ) {}
 
   /**
@@ -1115,6 +1122,10 @@ export class FileSearchService {
     const paths = await walkFiles(this.fs, base, {
       cancelled: () => this.stale(run, generation),
       excluded: this.excluderFor(run),
+      // A pipe, a device or a link to one is never read, and counts in the scan's one skipped count (082 FR-096).
+      onSpecial: () => {
+        run.skipped += 1;
+      },
     });
     return paths.map((rel) => ({ relPath: `${prefix}${rel}`, abs: toAbsPath(base, rel) }));
   }
@@ -1142,13 +1153,14 @@ export class FileSearchService {
        */
       let bytes: Uint8Array;
       let stamp: FileStamp;
+      const openText = this.openText(abs);
       try {
         stamp = await this.fs.modifiedAt(abs);
         if (stamp.size > limit) {
           run.skipped += 1;
           continue;
         }
-        bytes = await this.fs.readBytes(abs);
+        bytes = openText === null ? await this.fs.readBytes(abs) : new Uint8Array(0);
       } catch (error) {
         logExpected('file-search-service: read file to search', 'a file gone or unreadable since the walk is counted as skipped, and the panel reports the count', error);
         // A read that fails for ANY reason — permission, a file gone since the walk, a device
@@ -1159,7 +1171,7 @@ export class FileSearchService {
       }
       // 059 FR-050 — the editor's own detection: UTF-16 and Windows-1252 are searched, binary,
       // UTF-32 and undecodable files are skipped.
-      const read = readText(bytes, undefined, this.fallbackEncoding());
+      const read = openText === null ? readText(bytes, undefined, this.fallbackEncoding()) : { ok: true as const, file: { text: openText } };
       if (!read.ok) {
         run.skipped += 1;
         continue;
@@ -1174,6 +1186,7 @@ export class FileSearchService {
        * the stale answer FR-054's re-check exists to refuse.
        */
       const doc = Text.of(read.file.text.split('\n'));
+      const fileFingerprint = textFingerprint(read.file.text);
       run.filesScanned += 1;
       const before = run.totalMatches;
       for (const match of editorMatches(doc, run.term, run.modes)) {
@@ -1191,6 +1204,7 @@ export class FileSearchService {
           from: match.from,
           to: match.to,
           snippet: snippetFor(line.text, match.from - line.from, match.to - line.from),
+          fileFingerprint,
         });
         run.totalMatches += 1;
       }

@@ -69,6 +69,7 @@
  * carry a glyph, not prose. Primary buttons no longer hard-code `font-weight` — the weight role owns it
  * uniformly. */
 .modal__buttons button,
+.external-programs__button,
 .project-form__buttons button,
 .panel-type-form__actions button,
 .panel-type-form__confirm,
@@ -2314,7 +2315,8 @@ textarea,
    TYPES: a plain (non-last) button is the safe dismiss → Cancel; `.modal__confirm` (the last,
    primary answer) → Confirm; `.modal__confirm--danger` (a destructive answer, last or not) →
    Destroy. Each consumes only its own type's six tokens — no borrowed accent/danger/border. */
-.modal__buttons button {
+.modal__buttons button,
+.external-programs__button {
   background: var(--throng-colour-cancelButtonBg);
   border: 1px solid var(--throng-colour-cancelButtonBorder);
   color: var(--throng-colour-cancelButtonText);
@@ -2325,7 +2327,8 @@ textarea,
   cursor: pointer;
 }
 
-.modal__buttons button:hover {
+.modal__buttons button:hover,
+.external-programs__button:hover:not(:disabled) {
   background: var(--throng-colour-cancelButtonHoverBg);
   border-color: var(--throng-colour-cancelButtonHoverBorder);
   color: var(--throng-colour-cancelButtonHoverText);
@@ -2998,6 +3001,17 @@ textarea,
   display: contents;
 }
 
+/* 082 FR-044 — the open consent prompt blinks when a second ask is dropped. */
+.consent-prompt--flash {
+  animation: consent-flash 900ms ease-out;
+}
+
+@keyframes consent-flash {
+  0%, 50% { outline: 3px solid var(--accent); outline-offset: 2px; }
+  25%, 75% { outline: 3px solid transparent; outline-offset: 2px; }
+  100% { outline: 3px solid transparent; }
+}
+
 .panel-box__flash {
   position: absolute;
   inset: 0;
@@ -3492,10 +3506,10 @@ button.icon-button.help-link .icon {
  *
  * COLOURS are deliberately NOT here: those are the theme's, and a notice that stopped answering to
  * the active theme would be the one surface in the application that ignored it. */
+/* 082 FR-014aa — the card's own geometry is declared on :root as well as on the column: an inline card (the
+   explorer's program card) is not inside `.notices`, read these as undefined and had no padding at all. */
+:root,
 .notices {
-  --throng-notice-offset: 16px;
-  --throng-notice-gap: 10px;
-  --throng-notice-width: min(520px, 50vw);
   --throng-notice-padding: 14px 16px;
   --throng-notice-radius: 8px;
   /* Deliberately ABOVE the application's base size, not merely equal to it. A notice is read once,
@@ -3503,6 +3517,12 @@ button.icon-button.help-link .icon {
      unlike the UI around it, which is read by someone already looking at it. */
   --throng-notice-font-size: 15px;
   --throng-notice-line-height: 1.45;
+}
+
+.notices {
+  --throng-notice-offset: 16px;
+  --throng-notice-gap: 10px;
+  --throng-notice-width: min(520px, 50vw);
   --throng-notice-title-font-size: 16px;
   --throng-notice-details-max-height: 180px;
 

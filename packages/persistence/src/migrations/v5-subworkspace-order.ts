@@ -11,6 +11,9 @@ import { addColumnsFor } from '../schema-guard.js';
 export const MIGRATION_V5_VERSION = 5;
 
 export function applyMigrationV5(db: ThrongDatabase): void {
+  // Replaying this step on a store that already holds the column neither errors nor rewrites the order the user set (082 FR-034).
+  const present = db.prepare('PRAGMA table_info(sub_workspaces)').all().some((r) => (r as { name: string }).name === 'position');
+  if (present) return;
   addColumnsFor(db, 'sub_workspaces', ['position']);
   db.exec(`
     UPDATE sub_workspaces SET position = (

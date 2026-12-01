@@ -25,6 +25,7 @@
 import { editorMatches, type Match, type MatchModes } from './match-model.js';
 import { MAX_COMMIT_SNIPPET_CHARS, snippetFor, type SnippetView } from './file-search.js';
 import { Text } from '@codemirror/state';
+import { textFingerprint } from '../csv/text-fingerprint.js';
 
 /**
  * The outcome of re-checking a set of scanned matches against text as it is NOW (FR-054).
@@ -74,82 +75,58 @@ export interface EditVerification {
  * highlighted. The scan found these positions with {@link editorMatches}; the only honest
  * re-check is the same question asked again of the same engine (FR-039).
  *
- * ══ AND WHY A MATCH THAT MERELY MOVED IS RE-RESOLVED RATHER THAN REFUSED ══
+ * ══ WHAT MAY MOVE A MATCH, AND THE ONLY RE-RESOLUTION THIS ALLOWS (082 FR-141, FR-142) ══
  *
- * FR-054 allows either — "MUST be re-resolved or refused" — and refusing everything was the first
- * implementation. It is wrong for the ORDINARY case, and wrong in the way that costs the user work:
- * nothing rebases a panel's rows after a commit, so `foo bar foo` with `foo` → `bazqux` refuses row
- * 2 the moment row 1 has been written, and tells the user "the match had gone" about a match they
- * are looking at. FR-050 — replace one, then the next — fails on the second click, and so does any
- * Replace in File or Replace All issued after a single commit.
+ * A row names the position its match had when the panel scanned. If that position holds a match, it is written there.
+ * If not, the match moved, and the only movement this commit may account for is the panel's OWN earlier commits in
+ * this file: the caller hands them over as `ownCommits`, each as the scan position it wrote at and the change in length
+ * it made, and a row then resolves to its scanned position plus the lengths of the own commits before it. That is one
+ * position, an arithmetic consequence, never a search. It is written only if a match holds exactly there.
  *
- * ══ THE LADDER, WHICH IS WHY THIS CANNOT WRITE WHERE THE USER DID NOT MEAN ══
+ * Anything else that moved the text, an edit by the user, another view or another program, leaves the row refused as
+ * gone, and nothing is written for it. An earlier version also tried every position a length change could have produced
+ * and took a unique match there. That accepted a different occurrence than the one the row showed whenever a user edit
+ * made the arithmetic line up with another match, so it is gone: no ledger, no re-resolution.
  *
- * The only thing that can move a match while a commit is in progress is the commit: each
- * replacement written BEFORE a match moves it by exactly `|replacement| - |term|`. So the complete
- * set of offsets this operation could have moved an edit to is
+ * A caller that rebases its own rows past its own commits (`commit-replace.ts`) hands over offsets that already hold, so
+ * they take the first rule and need no ledger. #378: with `ab` → `zzabzz` over `abab`, committing row 1 leaves
+ * `zzabzzab`, and row 2's scanned `(2,4)` still holds the match the replacement inserted; only a caller that rebases
+ * can tell those apart, which is why it does. `applied` reports which rows actually landed, for that ledger.
  *
- *     from + k·(|replacement| - |term|)   for a whole number of prior replacements k ≥ 0
- *
- * and nothing else is a candidate. "The nearest match", "the same line", "search forwards" are all
- * guesses; a rung is an arithmetic consequence. A match the replacement itself INSERTED sits off
- * the ladder unless it happens to land on a rung — and when two rungs both hold a match there is no
- * way to tell how many replacements happened, so the edit is refused rather than resolved by
- * preference. Refusal costs a re-run; the wrong rung costs the user their text.
- *
- * An edit whose OWN offsets still hold a match is written there, untouched by any of this: that is
- * FR-054's "the position holds", and it is also what keeps an ordinary Replace All working over a
- * file where the replacement contains the term.
- *
- * ══ WHY THE LADDER IS A FALLBACK AND NOT THE ANSWER (#378) ══
- *
- * There is a case the ladder cannot reach, and it is not a gap in the arithmetic — it is a gap in the
- * evidence. With `ab` → `zzabzz` over `abab`, committing row 1 leaves `zzabzzab`, and row 2's scanned
- * `(2,4)` STILL HOLDS A MATCH: the one the replacement inserted. "The position holds" fires first and
- * writes there, over the middle of the text just written. Preferring the ladder instead would break
- * the far commoner shape one line above — an untouched `abab` whose replacement merely contains the
- * term — because the two produce identical bytes at identical offsets. Nothing in the text separates
- * them.
- *
- * So the information has to come from the caller, and it does: a caller stepping through one scan's
- * rows knows which of them it has already written, and hands over offsets ALREADY REBASED past its
- * own commits (`commit-replace.ts`). Those offsets take the "the position holds" path — the rebase
- * is exact, so there is nothing left to infer.
- *
- * The ladder is not narrowed to suit that, because it answers for the callers that have no such
- * ledger: a commit issued from a second panel over the same file, a re-verification against a
- * document some other view has since edited, and anything calling this directly. For a rebased
- * caller it is unreachable; for the rest it is the difference between a second commit working and
- * "the match had gone" (FR-050). Both are still true at once, which is why {@link EditVerification}
- * reports `applied` — the ledger the rebasing caller keeps is only as good as its knowledge of what
- * actually landed.
+ * Two rows never share a write. A row that resolves to a match another row has already taken is refused, not dropped,
+ * so every row asked for is reported once, as written or as gone (FR-143).
  */
 export function verifyEdits(
   text: string,
   term: string,
   modes: MatchModes,
   edits: readonly Match[],
+  /** Unused since 082 FR-141: a row no longer resolves by the length of this replacement. Kept so callers need not change. */
+  _replacement = '',
+  /** This panel's own earlier commits in the file, in the scan's coordinates. The only movement a row may follow. */
+  ownCommits: readonly OwnCommit[] = [],
   /**
-   * What this commit will write. Needed to re-resolve, because the shift a prior replacement caused
-   * is a function of its length; `''` is a valid deletion and shifts by `-|term|`.
+   * 082 FR-141 — the fingerprint the file's text must have for the rows to mean what they named: the scan's, or the one
+   * this panel's own last commit left. Absent, the rows are checked by position alone, as before.
    */
-  replacement = '',
+  expectedFingerprint?: string,
 ): EditVerification {
   // Paired rather than accumulated separately, because the two arrays must agree entry for entry
   // and the sort below would otherwise reorder one of them.
   const writes: { at: Match; requested: Match }[] = [];
   const gone: Match[] = [];
   if (edits.length === 0) return { applicable: [], applied: [], gone };
+  // A file whose text is not the text the rows were scanned in (or left by this panel's own commit) has changed under
+  // them: a position that still holds a match may be another occurrence, so every row is refused.
+  if (expectedFingerprint !== undefined && textFingerprint(text) !== expectedFingerprint) {
+    return { applicable: [], applied: [], gone: edits.map((e) => ({ from: e.from, to: e.to })) };
+  }
 
   // An empty term matches nothing (`editorMatches`' own rule), so every edit is refused rather
   // than every edit being written over an empty needle.
   const live = new Set<string>();
-  const liveFroms: number[] = [];
   if (term.length > 0) {
-    for (const m of editorMatches(Text.of(text.split('\n')), term, modes)) {
-      live.add(`${m.from}:${m.to}`);
-      liveFroms.push(m.from);
-    }
+    for (const m of editorMatches(Text.of(text.split('\n')), term, modes)) live.add(`${m.from}:${m.to}`);
   }
 
   const seen = new Set<string>();
@@ -161,17 +138,18 @@ export function verifyEdits(
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const at = live.has(key)
-      ? { from: edit.from, to: edit.to }
-      : reResolve(liveFroms, edit, term.length, replacement.length);
+    const at = live.has(key) ? { from: edit.from, to: edit.to } : followOwnCommits(live, edit, ownCommits);
     if (at === null) {
       gone.push({ from: edit.from, to: edit.to });
       continue;
     }
-    // Two DIFFERENT rows can re-resolve onto one live match; the second is already accounted for,
-    // exactly as a duplicate row is, and must not produce a second replacement.
+    // Two DIFFERENT rows resolving onto one live match would write twice at one place, or attribute one write to two
+    // rows. The second is refused (FR-142, FR-143).
     const resolved = `${at.from}:${at.to}`;
-    if (written.has(resolved)) continue;
+    if (written.has(resolved)) {
+      gone.push({ from: edit.from, to: edit.to });
+      continue;
+    }
     written.add(resolved);
     writes.push({ at, requested: { from: edit.from, to: edit.to } });
   }
@@ -183,36 +161,24 @@ export function verifyEdits(
   };
 }
 
-/**
- * The one live match this commit's own arithmetic can have moved `edit` to, or `null`.
- *
- * `null` for none — the match has genuinely gone — and `null` for more than one, which is the
- * uniqueness rule the header describes: an ambiguity is refused, never preferred away.
- */
-function reResolve(
-  liveFroms: readonly number[],
-  edit: Match,
-  termLength: number,
-  replacementLength: number,
-): Match | null {
-  const shift = replacementLength - termLength;
-  // A length-preserving replacement moves nothing, so the scanned offset is the only rung there is
-  // — and it has already been asked.
-  if (shift === 0 || termLength === 0) return null;
+/** One of this panel's earlier commits in the file: where the scan had its match, and how much longer the text became. */
+export interface OwnCommit {
+  /** The scanned offset of the match that commit replaced. */
+  readonly from: number;
+  /** `|replacement| - |term|`. */
+  readonly delta: number;
+}
 
-  /*
-   * Walked over the LIVE MATCHES rather than up the rungs, which is the same question asked the
-   * cheap way round: a ladder with a shift of one over a megabyte would be a million steps per
-   * edit, and the matches are the only rungs that could ever answer.
-   */
-  let found: Match | null = null;
-  for (const from of liveFroms) {
-    const k = (from - edit.from) / shift;
-    if (!Number.isInteger(k) || k <= 0) continue;
-    if (found !== null) return null; // two rungs hold a match — no way to tell which was meant
-    found = { from, to: from + termLength };
-  }
-  return found;
+/**
+ * The live match `edit` has moved to through the panel's own commits, or `null`: its scanned position plus the change in
+ * length of every own commit made before it. With no ledger there is no movement to follow.
+ */
+function followOwnCommits(live: ReadonlySet<string>, edit: Match, ownCommits: readonly OwnCommit[]): Match | null {
+  let moved = 0;
+  for (const commit of ownCommits) if (commit.from < edit.from) moved += commit.delta;
+  if (moved === 0) return null;
+  const at = { from: edit.from + moved, to: edit.to + moved };
+  return live.has(`${at.from}:${at.to}`) ? at : null;
 }
 
 /**

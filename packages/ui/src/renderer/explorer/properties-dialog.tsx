@@ -24,7 +24,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { formatGrouped, logCaught, type FolderTally, type ItemKind, type ItemProperties } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
+import { ProgramReason, useProgramAvailability } from '../external-programs/use-program-availability.js';
 import { Modal } from '../common/modal.js';
+import { helpFor } from '../help/modal-help-sections.js';
 
 type Opened = Awaited<ReturnType<NonNullable<NonNullable<Window['throng']>['properties']>['open']>>;
 
@@ -103,6 +105,9 @@ export function PropertiesDialog({
   onClose: () => void;
 }): ReactElement {
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const availability = useProgramAvailability();
+  const fileDetailsReason = availability.surface({ kind: 'fileDetails' });
+  const fileDetailsProgram = availability.surfaceProgram({ kind: 'fileDetails' });
   const [opened, setOpened] = useState<Opened | null>(null);
   const [tally, setTally] = useState<FolderTally | null>(null);
   // Paths main found deleted or renamed while the walk ran (T112); a tally carrying them is the last one.
@@ -216,6 +221,7 @@ export function PropertiesDialog({
       title={title}
       onDismiss={close}
       testId="properties-dialog"
+      help={helpFor('properties', 'Properties')}
       overlayTestId="properties-overlay"
       closeTestId="properties-dismiss"
       className="modal modal--wide properties-dialog"
@@ -314,6 +320,8 @@ export function PropertiesDialog({
                 {access.modeSymbolic}
               </Row>
             ) : null}
+            {/* 082 FR-014b1: the details the OS tools supply are missing because one of them cannot start. */}
+            <ProgramReason reason={fileDetailsReason} programId={fileDetailsProgram} testId="properties-program-reason" />
             {access?.modeOctal !== undefined ? (
               <Row label="Octal" id="octal" testId="properties-octal" copy={access.modeOctal}>
                 {access.modeOctal}

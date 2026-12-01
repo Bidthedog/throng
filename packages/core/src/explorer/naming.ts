@@ -17,11 +17,11 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\..*)
  * trailing dot or space, so `report.` would become `report` behind the caller's back.
  */
 export function nameProblem(name: string): string | null {
-  if (name.length === 0) return 'Name cannot be empty.';
-  if (name === '.' || name === '..') return 'Invalid name.';
-  if (hostTraits().os !== 'windows') return name.includes('/') ? 'A name cannot contain "/".' : null;
-  if (WINDOWS_FORBIDDEN.test(name)) return 'A name cannot contain any of these characters: \\ / : * ? " < > |';
-  if (/[. ]$/.test(name)) return 'A name cannot end with a dot or a space.';
+  if (name.length === 0) return 'The name is empty.';
+  if (name === '.' || name === '..') return `"${name}" is not a valid name.`;
+  if (hostTraits().os !== 'windows') return name.includes('/') ? 'The name contains "/", which a file or folder name cannot hold.' : null;
+  if (WINDOWS_FORBIDDEN.test(name)) return 'The name contains a character Windows does not allow: \\ / : * ? " < > |';
+  if (/[. ]$/.test(name)) return 'The name ends with a dot or a space, which Windows would drop.';
   if (WINDOWS_RESERVED.test(name)) return `"${name}" is a name Windows reserves for a device.`;
   return null;
 }

@@ -14,6 +14,11 @@ export interface DirEntry {
   isSymlink: boolean;
   /** Folders only — cheap hint so a chevron can show without reading grandchildren. */
   hasChildren?: boolean;
+  /**
+   * Files only: the entry is not a regular file (a pipe, socket or device) or is a link that resolves to one
+   * (082 FR-096). Reading it can block or never end.
+   */
+  special?: boolean;
 }
 
 export interface IFileSystem {
@@ -22,7 +27,7 @@ export interface IFileSystem {
   /** Create a directory at `path` (its parent must exist). */
   mkdir(path: string): Promise<void>;
   /** Lightweight stat; rejects if the path is gone. */
-  stat(path: string): Promise<{ kind: 'file' | 'folder'; isSymlink: boolean }>;
+  stat(path: string): Promise<{ kind: 'file' | 'folder'; isSymlink: boolean; special?: boolean }>;
   /** Canonical real path (follows symlinks) — used for root-confinement checks. */
   realpath(path: string): Promise<string>;
   /** Rename a leaf in place (same parent); returns the new absolute path. */
@@ -43,6 +48,11 @@ export interface IFileSystem {
    * (cumulative) — what a paste's progress bar fills by within a large file (050 FR-039, R23).
    */
   copyFileCancellable(src: string, dest: string, signal: AbortSignal, onBytes?: (copied: number) => void): Promise<void>;
+  /**
+   * Give `dest` and everything under it the modified times of `src`'s tree (082 FR-093). Absent means the
+   * implementation cannot, and a move done as copy-then-remove then carries the copy's own times.
+   */
+  keepTimes?(src: string, dest: string): Promise<void>;
   /** Permanent, irreversible delete (deleteMode = "permanent" only). */
   delete(path: string): Promise<void>;
   /** Move to the OS Recycle Bin / Trash (deleteMode = "recycle", default). */
@@ -55,6 +65,11 @@ export interface IFileSystem {
    * into the FR-008 refusal and changes nothing.
    */
   restoreFromTrash(originalPath: string, deletedAt: number): Promise<void>;
+  /**
+   * Whether the trash still holds an item that `restoreFromTrash` could bring back, asked without restoring
+   * (082 FR-083). Absent means the implementation cannot say, and the caller finds out when it restores.
+   */
+  canRestoreFromTrash?(originalPath: string, deletedAt: number): Promise<boolean>;
   exists(path: string): Promise<boolean>;
   /** Raw bytes of a file (editor load, 006). Rejects if the path is gone. */
   readBytes(path: string): Promise<Uint8Array>;

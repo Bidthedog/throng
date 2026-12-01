@@ -38,6 +38,8 @@ import {
   resolveTarget,
   sortNodes,
   toNodes,
+  NOT_UNDOABLE_REASONS,
+  notUndoableTop,
   undoFileOp as popUndo,
   validateFileOp,
   type DirEntry,
@@ -45,6 +47,7 @@ import {
   type FailureCause,
   type FileClipboard,
   type FileOpUndoEntry,
+  type UndoRefusal,
   type FileOpUndoStack,
   type NoticeSubject,
   type TargetNode,
@@ -53,6 +56,7 @@ import type { FilesOkOrError } from '../global.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { useServices } from '../composition-root.js';
+import { deleteOutcome } from './delete-outcome.js';
 import { clearFileClipboard, setFileClipboard, useFileClipboard } from './file-clipboard-store.js';
 import { hasPendingReveal, subscribeReveal, takeReveal } from './pending-reveal.js';
 import { useTransferFailureReporter } from './paste-failure-notice.js';
@@ -163,6 +167,8 @@ export interface ExplorerApi {
   redoFileOp: () => void;
   /** Whether there is anything to undo / redo, so a menu can grey its item honestly. */
   canUndoFileOp: boolean;
+  /** Why Undo is unavailable although the stack holds entries: the newest operation cannot be undone (082 FR-081). */
+  undoBlockedReason: string | null;
   canRedoFileOp: boolean;
 }
 
@@ -335,6 +341,9 @@ async function suppressedByAncestor(
  * under a timestamp that no longer exists. An entry without an id, or one the stack does not hold,
  * leaves the stack untouched.
  */
+/** What `applyEntry` answers when main refused the entry for good (082 FR-083a). */
+const DROPPED = 'dropped' as const;
+
 function withEntry(stack: FileOpUndoStack, entry: FileOpUndoEntry): FileOpUndoStack {
   if (!entry.id) return stack;
   const swap = (list: readonly FileOpUndoEntry[]): FileOpUndoEntry[] =>
@@ -634,15 +643,6 @@ export function useExplorerData(
       setReady(true);
       return;
     }
-    // Prune the document rows whose file has vanished (016, FR-028e) — the backstop for files
-    // deleted OUTSIDE throng. Fire-and-forget, deliberately: FR-028e forbids this from sitting on
-    // the path that opens a file, so it must not be awaited before the tree loads. The daemon
-    // checks each ROW against the project folder, so this costs one round-trip and nothing else.
-    void documents.pruneMissing(projectId).catch((error: unknown) => {
-      /* a store that cannot be pruned is not a reason to fail opening a project */
-      logCaught('use-explorer-data: prune missing document rows', error);
-    });
-
     void (async () => {
       const persisted = loadPersisted(projectId);
       const map = new Map<string, TreeNodeData[]>();
@@ -651,6 +651,16 @@ export function useExplorerData(
       tickets.set('', ++listingTicket.current);
       const rootKids = await fetchRef.current('');
       if (cancelled) return;
+      // Prune the document rows whose file has vanished (016, FR-028e) — the backstop for files
+      // deleted OUTSIDE throng. Only once the root has been listed (082 FR-032): a root that could not
+      // be listed says nothing about which files exist, and the daemon checks the root again itself.
+      // Fire-and-forget, deliberately: FR-028e forbids this from sitting on the path that opens a file.
+      if (rootKids !== null) {
+        void documents.pruneMissing(projectId).catch((error: unknown) => {
+          /* a store that cannot be pruned is not a reason to fail opening a project */
+          logCaught('use-explorer-data: prune missing document rows', error);
+        });
+      }
       map.set('', rootKids ?? []);
       await Promise.all(
         // `silent` — these paths are a GUESS about a filesystem that may have moved on while the
@@ -770,6 +780,18 @@ export function useExplorerData(
     }
     askIgnored(changed);
   }, [childrenMap, askIgnored]);
+
+  // Git is one of the external programs the user may set, allow or deny (082 FR-014c): when their stored values change, what
+  // fades is asked again for every listed folder, so enabling git fades the ignored entries now and denying it stops
+  // the fading, without a reload of the project.
+  useEffect(() => {
+    const programs = window.throng?.externalPrograms;
+    if (!programs) return undefined;
+    return programs.onChanged(() => {
+      askedFor.current.clear();
+      askIgnored(childrenMapRef.current.keys());
+    });
+  }, [askIgnored]);
 
   useEffect(
     () => () => {
@@ -1743,28 +1765,27 @@ export function useExplorerData(
           items.length === 1 ? 'delete' : 'delete these items',
           items.length === 1 ? nodeSubject(items[0]!) : { kind: 'none' },
         );
-        if (res && 'error' in res) {
-          // It is still on disk. Restore exactly what was on screen, then reconcile the parents
-          // from the filesystem so a PARTIAL batch failure converges on the truth rather than on
-          // our optimistic guess.
+        // A partial failure still removed some items: those get the undo entry and lose their override (082 FR-086, FR-087).
+        const outcome = deleteOutcome(items, res);
+        if (outcome.failed) {
+          // Restore exactly what was on screen, then reconcile the parents from the filesystem so a
+          // PARTIAL batch failure converges on the truth rather than on our optimistic guess.
           setChildrenMap(beforeDelete);
-          void reloadDirs(parents);
-          return;
         }
         void reloadDirs(parents);
         // Only a RECYCLED delete is undoable — a permanent one has nothing to restore from, and
         // recording it would offer the user an undo that could not possibly work (FR-007).
-        if (!(res && 'error' in res) && deleteMode === 'recycle') {
+        if (outcome.removed.length > 0 && deleteMode === 'recycle') {
           pushUndo({
             kind: 'delete',
-            items: items.map((rel) => ({ originalPath: toAbs(rel) })),
+            items: outcome.removed.map((rel) => ({ originalPath: toAbs(rel) })),
             at: Date.now(),
           });
         }
         // Remove the override with the file (016, FR-028e). Pruning is only an opportunistic
         // backstop for files deleted OUTSIDE throng — relying on it here would let a file
         // re-created at the same path silently inherit the deleted file's language.
-        for (const rel of items) {
+        for (const rel of outcome.removed) {
           void documents.setState(projectId, rel, null).catch((error: unknown) => {
             /* a file with no override is the common case */
             logCaught('use-explorer-data: drop a deleted file\'s language override', error);
@@ -1954,7 +1975,7 @@ export function useExplorerData(
    * who pressed undo and saw nothing at all would reasonably conclude undo is broken.
    */
   const applyEntry = useCallback(
-    async (entry: FileOpUndoEntry, direction: 'undo' | 'redo'): Promise<FileOpUndoEntry | null> => {
+    async (entry: FileOpUndoEntry, direction: 'undo' | 'redo'): Promise<FileOpUndoEntry | null | typeof DROPPED> => {
       const action = direction === 'undo' ? 'undo that file operation' : 'redo that file operation';
 
       /*
@@ -1974,7 +1995,8 @@ export function useExplorerData(
         const res = await window.throng?.transfer?.applyUndo(entry, direction);
         if (res && 'error' in res) {
           fail(res.error, action, { kind: 'none' }, res.cause);
-          return null;
+          // A refusal no retry can clear takes the entry off the stack, so the next undo reaches the one below (082 FR-083a).
+          return (res as { refusal?: UndoRefusal }).refusal?.dropped ? DROPPED : null;
         }
         const paths: string[] =
           entry.kind === 'move'
@@ -2108,6 +2130,19 @@ export function useExplorerData(
     [fileOpUndo, projectId],
   );
 
+  /** An entry that can never be applied leaves the other project's stack too (082 FR-083a). */
+  const dropFromOtherStack = useCallback(
+    async (entry: FileOpUndoEntry): Promise<void> => {
+      const named = entry.kind === 'move' || entry.kind === 'paste' ? entry.projects : undefined;
+      if (!named || !entry.id) return;
+      for (const other of new Set([named.source, named.target])) {
+        if (other === projectId) continue;
+        await fileOpUndo.save(other, removeFileOpById(await fileOpUndo.load(other), entry.id));
+      }
+    },
+    [fileOpUndo, projectId],
+  );
+
   /**
    * Whether an undo or redo is already being applied. Two quick presses would otherwise pop the SAME
    * entry twice — the stack only moves once the first has been applied — and ask main to do it again.
@@ -2146,12 +2181,23 @@ export function useExplorerData(
 
   const undoNow = useCallback(() => {
     if (applying.current) return;
+    // An operation that cannot be undone holds the top: Undo does not reach past it to an older one (082 FR-081).
+    if (notUndoableTop(stackRef.current) !== null) return;
     const popped = popUndo(stackRef.current);
     if (!popped) return; // nothing to undo is not a failure, and says so by being silent
     applying.current = true;
     void applyEntry(popped.entry, 'undo')
       .then(async (applied) => {
         if (!applied) return; // a refused entry STAYS on the undo stack — the user may fix the world and retry
+        if (applied === DROPPED) {
+          // The entry can never be applied: out of the undo list, and not onto the redo list.
+          const next = { undo: popped.stack.undo, redo: stackRef.current.redo };
+          stackRef.current = next;
+          setStack(next);
+          void fileOpUndo.save(projectId, next);
+          await dropFromOtherStack(popped.entry);
+          return;
+        }
         popped.stack = withEntry(popped.stack, applied);
         stackRef.current = popped.stack;
         setStack(popped.stack);
@@ -2161,7 +2207,7 @@ export function useExplorerData(
       .finally(() => {
         applying.current = false;
       });
-  }, [applyEntry, fileOpUndo, projectId, syncOtherStack]);
+  }, [applyEntry, dropFromOtherStack, fileOpUndo, projectId, syncOtherStack]);
 
   const redoNow = useCallback(() => {
     if (applying.current) return;
@@ -2170,7 +2216,7 @@ export function useExplorerData(
     applying.current = true;
     void applyEntry(popped.entry, 'redo')
       .then(async (applied) => {
-        if (!applied) return;
+        if (!applied || applied === DROPPED) return;
         popped.stack = withEntry(popped.stack, applied);
         stackRef.current = popped.stack;
         setStack(popped.stack);
@@ -2223,7 +2269,8 @@ export function useExplorerData(
     dropInbound,
     undoFileOp,
     redoFileOp,
-    canUndoFileOp: stack.undo.length > 0,
+    canUndoFileOp: stack.undo.length > 0 && notUndoableTop(stack) === null,
+    undoBlockedReason: ((marker) => (marker === null ? null : NOT_UNDOABLE_REASONS[marker.reason]))(notUndoableTop(stack)),
     canRedoFileOp: stack.redo.length > 0,
   };
 }

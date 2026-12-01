@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type R
 import { formatGrouped, languageName, type FieldDescriptor } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
 import { Modal } from '../common/modal.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import './list-editor.css';
 
 /** How many entries the row names before it says "…". */
@@ -158,6 +159,7 @@ export function ListEditorModal({ descriptor, value, editor, onSave, onCancel }:
       title={descriptor.label}
       onDismiss={onCancel}
       testId={`list-editor-${descriptor.key}`}
+      help={helpFor('listEditor', descriptor.label)}
       overlayTestId={`list-editor-overlay-${descriptor.key}`}
       className="modal list-editor"
       onBlurCapture={onBlurCapture}

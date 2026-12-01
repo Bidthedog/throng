@@ -1,6 +1,6 @@
 export { openDatabase } from './database.js';
 export type { ThrongDatabase } from './database.js';
-export { runMigrations, BASELINE_VERSION, LATEST_VERSION } from './migration-runner.js';
+export { runMigrations, isStoreBusy, BASELINE_VERSION, LATEST_VERSION } from './migration-runner.js';
 export type { MigrationResult } from './migration-runner.js';
 export { reconcileSchema, addColumnsFor } from './schema-guard.js';
 export type { ColumnRepair } from './schema-guard.js';

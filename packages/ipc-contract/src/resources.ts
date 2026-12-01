@@ -15,6 +15,8 @@ export interface RosterTerminal {
   /** The shell's OS pid; `null` until an agent-hosted terminal has reported it. */
   readonly osPid: number | null;
   readonly conhostPid: number | null;
+  /** Epoch-ms start of the shell, when its host knows it (082 FR-039); absent otherwise. */
+  readonly osStartedAt?: number;
   /**
    * The command poller's latest console-attached processes for this terminal, `[]` before the first
    * poll. Each carries its epoch-ms start time (0 when unknown): the collector attributes one only

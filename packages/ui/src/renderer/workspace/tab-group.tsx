@@ -26,12 +26,12 @@ import {
   type Edge,
   type StripCounts,
   type StripMetrics,
+  type Panel,
   type Tab,
 } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
 import { OverflowMark, TabMark } from '../attention/holder-marks.js';
 import { hiddenTabIds } from '../attention/hidden-tabs.js';
-import { panelsDestroyed } from '../attention/panels-destroyed.js';
 import { NameLimitField } from '../common/name-limit-field.js';
 import { useTransientOverlay } from '../common/transient-overlay.js';
 import { TabPopover, popoverTabName } from './tab-popover.js';
@@ -47,20 +47,16 @@ import { requestPreviewOpen, requestPreviewOpenOutcome } from '../preview/open-p
 import { useServices } from '../composition-root.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { useEditorDirty } from '../editor/editor-state.js';
-import { disposeEditor } from '../editor/use-editor.js';
-import { destroyPanelSearch } from '../search/search-store.js';
-import { destroyFindInFilesPanel } from '../find-in-files/find-in-files-store.js';
-import { releasePreviewView } from '../preview/forget-preview-panel.js';
-import { purgePanelHistory } from '../navigation/purge-history.js';
 import { useDetach } from './detach-context.js';
 import { useSubWorkspaceWindow } from './subworkspace-window-context.js';
 import { destroySubWorkspace } from './destroy-sub-workspace.js';
+import { confirmDirtyDestroy, describeSessionEffect, destroyPanels, subWorkspaceNamesHolding, type DestroyOrigin } from './destroy-panels.js';
 import { SplitTree } from './split-tree.js';
 import { OuterEdgeZones } from './outer-edge-zones.js';
 import { setTabGroupDragLive } from './drag-live.js';
 import { MaximiseLayer } from './maximise-layer.js';
 import { useMaximisedPanel, useTabMaximise } from './maximise-store.js';
-import { panelHasLiveTerminal, runningSubprocessCount } from './subprocess.js';
+import { runningSubprocessCount } from './subprocess.js';
 import { type MenuAction } from './context-menu.js';
 import { tabContextMenu } from './tab-menu.js';
 import { useContextMenu } from '../context-menu-provider.js';
@@ -1312,6 +1308,8 @@ export function TabGroup(): ReactElement {
     // mode: neither may sit over, or wait through, a drag.
     closeMenu();
     endSplitMode();
+    // 082 FR-127 — this drag has no pointer yet. A position left by an earlier drag must not decide where this one ends.
+    lastPointer.current = null;
     dragInfo.current = panelId ? { kind: 'panel', id: panelId } : { kind: 'tab', id: tabId! };
     setTabGroupDragLive(true);
 
@@ -1393,6 +1391,7 @@ export function TabGroup(): ReactElement {
     }
     window.throng?.dragGhost?.stop();
     clearHover();
+    lastPointer.current = null;
     // 048 FR-082 — the one teardown for a drop, a cancel and an unmount: nothing of this drag (a
     // split-mode pulse, an open + menu) outlives it, so the next drag starts as a first one.
     closeMenu();
@@ -1576,78 +1575,54 @@ export function TabGroup(): ReactElement {
     }
   };
 
-  // Tear down the editor documents a Tab destroy removes for good. Their state lives
-  // in UI-main keyed by panelId — the one-buffer registry, the machine-wide dirty-file
-  // lock and the recovery temp — and DELIBERATELY survives a panel unmount (a document
-  // moved between tabs/windows must not be destroyed, use-editor.ts:918-931). So a Tab
-  // destroy, which drops the panels for good, has to dispose them itself exactly as a
-  // Panel destroy does (panel-placeholder.tsx:268); `ws.closeTab` is a pure layout op
-  // and never would. Without this the file stays "open" forever and can never be
-  // reopened in another editor until the daemon restarts (issue #145). `killsSession`
-  // mirrors the Panel path: a LOCAL destroy of a *synced* project editor in a
-  // sub-workspace keeps the document alive in the project (FR-006a / FR-021).
-  const releaseTabEditors = (tab: Tab): void => {
-    const inSubWorkspace = subWin !== null;
-    const ended: string[] = [];
-    for (const p of collectPanels(tab.root)) {
-      const killsSession = !inSubWorkspace || p.originProjectId === layout.projectId;
-      // 057 FR-007 (#541) — a panel the Tab destroy ends takes its attention mark with it; a synced
-      // project panel closed inside a sub-workspace is still shown by the project, so it keeps its mark.
-      if (killsSession) ended.push(p.id);
-      if (p.kind === 'editor' && killsSession) disposeEditor(p.id);
-      // 044 FR-042/FR-110 — a preview the Tab destroy ends tells main, by the same rule; mounted or
-      // not, since a preview in a background Tab has a run too.
-      releasePreviewView(p, { inSubWorkspace, layoutProjectId: layout.projectId });
-      // 044 FR-110 (US7b fix round 1, item 7) — an editor or preview the Tab destroy ends loses its history,
-      // by the same rule; a synced project panel keeps its one history in the project.
-      if (killsSession) purgePanelHistory(p);
-      // Every panel in the Tab is gone from this window, so every find session on one goes too
-      // (043 FR-006) — terminals included, and regardless of `killsSession`.
-      destroyPanelSearch(p.id);
-      // Closing a Tab destroys every Panel in it, so a Find in Files panel's results go with it
-      // (043 FR-023). Same reasoning, same unconditional application.
-      destroyFindInFilesPanel(p.id);
-    }
-    panelsDestroyed(ended);
+  // What a Tab destroy tears down, and the dirty prompt before it, are `destroy-panels.ts`'s (082 FR-113 to
+  // FR-121): the same rules destroying one Panel applies, over every Panel the action removes.
+  const destroyOrigin = (): DestroyOrigin => ({ inSubWorkspace: subWin !== null, layoutProjectId: layout.projectId });
+
+  /** FR-117 — the highlighted line when a Panel this destroy removes also lives in a sub-workspace. */
+  const subWorkspaceWarning = (panels: readonly Panel[]): string | undefined => {
+    const names = detach ? subWorkspaceNamesHolding(panels, detach.subWorkspaces, destroyOrigin()) : [];
+    if (names.length === 0) return undefined;
+    return `Panels in this destroy also appear in ${names.length} sub-workspace${names.length === 1 ? '' : 's'} (${names.join(', ')}). They leave ${names.length === 1 ? 'it' : 'them'}.`;
   };
 
   const confirmCloseTab = async (tabId: string): Promise<void> => {
     const tab = layout.tabs.find((t) => t.id === tabId);
     if (!tab) return;
-    const panels = countPanels(tab.root);
+    const tabPanels = collectPanels(tab.root);
+    const panels = tabPanels.length;
     const subs = runningSubprocessCount(tab.root);
+    const origin = destroyOrigin();
 
     // Closing the LAST Tab of a sub-workspace closes the whole sub-workspace
     // (FR-029): closeTab keeps the workspace non-empty, so it would otherwise
     // no-op. Destroy the sub-workspace instead (terminating its live terminals).
     if (subWin !== null && layout.tabs.length <= 1) {
+      // 082 FR-118 — unsaved work is asked about first, once, whatever the confirmation level.
+      if (!(await confirmDirtyDestroy(tabPanels, layout, origin, tab.title))) return;
       const ok = await confirm({
         title: 'Destroy sub-workspace',
-        message: `Destroy “${tab.title}”? It has ${panels} panel${panels === 1 ? '' : 's'}, ${subs} of which ${subs === 1 ? 'is' : 'are'} active.`,
+        message: `Destroy “${tab.title}”? It has ${panels} panel${panels === 1 ? '' : 's'}, ${subs} of which ${subs === 1 ? 'is' : 'are'} active. ${describeSessionEffect(tabPanels, origin)}`.trim(),
         warningMessage: `This is the last tab in “${subWin.name}” — destroying it destroys the sub-workspace (project-owned panels it mirrored are merely closed).`,
         confirmLabel: 'Destroy sub-workspace',
         cancelLabel: 'Cancel',
         danger: true,
       });
       if (!ok) return;
-      for (const p of collectPanels(tab.root)) {
-        if (panelHasLiveTerminal(p.id)) void window.throng?.terminal?.kill?.(p.id);
-        // 044 — the sub-workspace's own previews end with it; a synced project preview keeps its run.
-        releasePreviewView(p, { inSubWorkspace: true, layoutProjectId: layout.projectId });
-        // 044 FR-110 — and the sub-workspace's own panels' histories; a synced project panel keeps its one.
-        if (p.originProjectId === layout.projectId) purgePanelHistory(p);
-      }
-      // 057 FR-007 (#541) — the sub-workspace's own panels end with it, and so do their marks.
-      panelsDestroyed(collectPanels(tab.root).filter((p) => p.originProjectId === layout.projectId).map((p) => p.id));
+      destroyPanels(tabPanels, origin);
       await destroySubWorkspace(services.subWorkspaces, subWin.id);
       return;
     }
 
+    // 082 FR-118, FR-121 — the dirty prompt comes before every destroy confirmation, at every level.
+    if (!(await confirmDirtyDestroy(tabPanels, layout, origin, tab.title))) return;
     const plan = planConfirmations('tab', settings.confirmations);
-    if (plan.dialogs > 0) {
+    const warningMessage = subWorkspaceWarning(tabPanels);
+    if (plan.dialogs > 0 || warningMessage !== undefined) {
       const ok = await confirm({
         title: 'Destroy Tab',
-        message: `Destroy “${tab.title}”? It has ${panels} panel${panels === 1 ? '' : 's'}, ${subs} of which ${subs === 1 ? 'is' : 'are'} active.`,
+        message: `Destroy “${tab.title}”? It has ${panels} panel${panels === 1 ? '' : 's'}, ${subs} of which ${subs === 1 ? 'is' : 'are'} active. ${describeSessionEffect(tabPanels, origin)}`.trim(),
+        ...(warningMessage !== undefined ? { warningMessage } : {}),
         confirmLabel: 'Destroy Tab',
         cancelLabel: 'Cancel',
         danger: true,
@@ -1664,20 +1639,25 @@ export function TabGroup(): ReactElement {
       });
       if (!sure) return;
     }
-    releaseTabEditors(tab);
+    destroyPanels(tabPanels, origin);
     ws.closeTab(tabId);
   };
   destroyTabRef.current = (id) => void confirmCloseTab(id);
 
   const confirmCloseOthers = async (tabId: string): Promise<void> => {
     const others = layout.tabs.filter((t) => t.id !== tabId);
-    const panels = others.reduce((n, t) => n + countPanels(t.root), 0);
+    const otherPanels = others.flatMap((t) => collectPanels(t.root));
+    const panels = otherPanels.length;
     const subs = others.reduce((n, t) => n + runningSubprocessCount(t.root), 0);
+    const origin = destroyOrigin();
+    if (!(await confirmDirtyDestroy(otherPanels, layout, origin, `${others.length} other tab${others.length === 1 ? '' : 's'}`))) return;
     const plan = planConfirmations('tab', settings.confirmations);
-    if (plan.dialogs > 0) {
+    const warningMessage = subWorkspaceWarning(otherPanels);
+    if (plan.dialogs > 0 || warningMessage !== undefined) {
       const ok = await confirm({
         title: 'Destroy other tabs',
-        message: `Destroy ${others.length} other tab${others.length === 1 ? '' : 's'}? ${panels} panel${panels === 1 ? '' : 's'} across them, ${subs} active.`,
+        message: `Destroy ${others.length} other tab${others.length === 1 ? '' : 's'}? ${panels} panel${panels === 1 ? '' : 's'} across them, ${subs} active. ${describeSessionEffect(otherPanels, origin)}`.trim(),
+        ...(warningMessage !== undefined ? { warningMessage } : {}),
         confirmLabel: 'Destroy tabs',
         cancelLabel: 'Cancel',
         danger: true,
@@ -1694,7 +1674,7 @@ export function TabGroup(): ReactElement {
       });
       if (!sure) return;
     }
-    for (const t of others) releaseTabEditors(t);
+    destroyPanels(otherPanels, origin);
     ws.closeOtherTabs(tabId);
   };
 

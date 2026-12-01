@@ -150,4 +150,10 @@ export interface ResetDocumentMsg {
    * that window's pill, title and banner go on naming the file that was replaced.
    */
   filePath?: string;
+  /**
+   * The indentation the document's own lines use, read once by the authority (082 FR-103). A view adopts it
+   * and never infers its own from the text it happened to receive. `null`: the lines show none. Absent: a
+   * sender that predates it.
+   */
+  indent?: import('./indent-infer.js').InferredIndent;
 }

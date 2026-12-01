@@ -39,6 +39,11 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useKeybindings } from '../config/config-store.js';
+import { openHelp } from '../help/help-opener.js';
+import { isHelpKey } from '../help/use-help-key.js';
+import { expandFrom, installTriggerRecorder, takeRecentTrigger } from './expand-from.js';
+import { HelpLink } from './help-link.js';
 import { dialogHost } from './dialog-host.js';
 import { useFocusTrap } from './focus-trap.js';
 import { IconButton } from './icon-button.js';
@@ -58,6 +63,21 @@ export interface ModalProps {
   ariaLabel?: string;
   /** Esc, the ✕ or a press on the scrim. */
   onDismiss(): void;
+  /**
+   * `false` for a modal the user can only leave through its own action (082 FR-014b, the external programs dialog):
+   * no ✕, and Esc and a press on the scrim do nothing. Default `true`.
+   */
+  dismissable?: boolean;
+  /**
+   * Draw the ✕ although `dismissable` is false (082 FR-174, the external programs dialog): the ✕ calls `onDismiss`, while
+   * Esc and a press on the scrim still do nothing.
+   */
+  closeButton?: boolean;
+  /**
+   * The control the modal expands from (082 FR-176). Absent, the control the user pressed just now; `null`, none, and the
+   * modal appears as it always did. Reduced motion skips the expansion either way.
+   */
+  origin?: DOMRect | null;
   /** The ✕'s hover title. Default `Close`. */
   closeTitle?: string;
   /** The ✕'s test id. Default `<testId>-close`. */
@@ -79,6 +99,11 @@ export interface ModalProps {
   onKeyDown?(event: ReactKeyboardEvent<HTMLDivElement>): void;
   onKeyDownCapture?(event: ReactKeyboardEvent<HTMLDivElement>): void;
   onBlurCapture?(event: ReactFocusEvent<HTMLDivElement>): void;
+  /**
+   * The guide section this modal is about (082 FR-162): a (?) at the header's right, before the ✕, opens it, and so does
+   * F1, or whatever is bound to `help.open`, anywhere in the modal. Absent for a modal with no section, which draws no (?).
+   */
+  help?: { url: string; label: string };
   /** The box element, for a caller that must reach it (CodeMirror focus, a measure). */
   boxRef?(el: HTMLDivElement | null): void;
   children: ReactNode;
@@ -104,6 +129,9 @@ export function Modal({
   title,
   ariaLabel,
   onDismiss,
+  dismissable = true,
+  closeButton = false,
+  origin,
   closeTitle = 'Close',
   closeTestId,
   testId,
@@ -114,11 +142,26 @@ export function Modal({
   onKeyDown,
   onKeyDownCapture,
   onBlurCapture,
+  help,
   boxRef,
   children,
 }: ModalProps): ReactElement {
+  const keybindings = useKeybindings();
+  // Read through a ref: a rebind while the modal is open must still count.
+  const liveBindings = useRef(keybindings);
+  liveBindings.current = keybindings;
   const titleId = useId();
   const box = useRef<HTMLDivElement | null>(null);
+  // Read during the first render, before anything else can take the press: a modal opened by a click has its origin in the
+  // recorder; one opened by nothing has none.
+  const expandOrigin = useRef<DOMRect | null | undefined>(undefined);
+  if (expandOrigin.current === undefined) {
+    installTriggerRecorder();
+    expandOrigin.current = origin !== undefined ? origin : takeRecentTrigger();
+  }
+  useLayoutEffect(() => {
+    if (box.current) expandFrom(box.current, expandOrigin.current);
+  }, []);
 
   // What held focus when the modal opened, read during the first render: an `autoFocus` field inside has already
   // taken it by the time any effect runs (the picker's original reason).
@@ -174,11 +217,17 @@ export function Modal({
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     onKeyDown?.(event);
     if (event.defaultPrevented) return;
+    // 082 FR-162 — F1 opens the section the (?) opens, and the modal stays.
+    if (help && isHelpKey(event.nativeEvent, liveBindings.current)) {
+      event.preventDefault();
+      openHelp(help.url);
+      return;
+    }
     if (event.key === 'Escape') {
       // Stopped as well: Esc is also the find bar's and Focus Mode's key, and one keystroke has one effect.
       event.preventDefault();
       event.stopPropagation();
-      latestDismiss.current();
+      if (dismissable) latestDismiss.current();
       return;
     }
     trap.onKeyDown(event);
@@ -205,7 +254,7 @@ export function Modal({
         if (event.target !== event.currentTarget) return;
         event.stopPropagation();
         event.preventDefault();
-        latestDismiss.current();
+        if (dismissable) latestDismiss.current();
       }}
       // A right-click inside a modal is the modal's: the menus of whatever drew it (a grid, a panel) must not open.
       onContextMenu={(event) => {
@@ -241,13 +290,16 @@ export function Modal({
           ) : (
             <span className="throng-modal__title" aria-hidden="true" />
           )}
-          <IconButton
-            token="dismiss"
-            className="icon-button throng-modal__close"
-            title={closeTitle}
-            testId={closeTestId ?? `${testId}-close`}
-            onClick={() => latestDismiss.current()}
-          />
+          {help ? <HelpLink url={help.url} label={help.label} testId={`${testId}-help`} full className="icon-button throng-modal__help" /> : null}
+          {(dismissable || closeButton) && (
+            <IconButton
+              token="dismiss"
+              className="icon-button throng-modal__close"
+              title={closeTitle}
+              testId={closeTestId ?? `${testId}-close`}
+              onClick={() => latestDismiss.current()}
+            />
+          )}
         </div>
         <div className={`throng-modal__body${className ? ` ${className}` : ''}`}>{children}</div>
       </div>

@@ -24,6 +24,8 @@ export interface PreviewPanelHandles {
   navigateHistory(target: { index: number; filePath: string }): void;
   /** 047 US4 (research R7) — open this panel's Go to Heading pop-down (`preview.goToHeading`). */
   openHeadingOutline(): void;
+  /** 082 FR-184 — where the reader is in the file shown, for main to store on the history entry an open is about to leave. */
+  placeLeft(): unknown;
   /** 075 FR-064 — open Print Preview for this panel (`preview.print`). `false` when it cannot print. */
   print(): boolean;
 }
@@ -52,6 +54,11 @@ export function navigatePreviewHistory(panelId: string, target: { index: number;
   if (!handles) return false;
   handles.navigateHistory(target);
   return true;
+}
+
+/** The place a mounted preview's reader is at, or `undefined` when the panel is not mounted here (FR-184). */
+export function previewPlaceLeft(panelId: string): unknown {
+  return registry.get(panelId)?.placeLeft();
 }
 
 /** `focus` with a fragment (FR-090c). `false` when the panel is not mounted in this window yet. */

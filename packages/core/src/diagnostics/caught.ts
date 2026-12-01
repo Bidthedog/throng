@@ -55,14 +55,49 @@ export function logCaught(where: string, error: unknown): void {
   if (stack) console.debug(`${where}: stack: ${stack}`);
 }
 
+/** How many distinct (scope, subject) keys `logExpected` remembers before it stops recording new ones. */
+export const EXPECTED_LOG_KEY_CAP = 1000;
+
+const seenExpected = new Set<string>();
+let droppedExpected = 0;
+
+/**
+ * The subject an expected failure names: the first quoted path or target in its message
+ * (`ENOENT … stat '/a/b'`), else the whole message. Two failures about the same subject are one condition.
+ */
+function subjectOf(tail: string, reason: string): string {
+  const quoted = /'([^']+)'/.exec(tail) ?? /"([^"]+)"/.exec(tail);
+  return quoted?.[1] ?? (tail === '' ? reason : tail);
+}
+
+/** Forget what `logExpected` has logged (a test seam, and the start of a fresh run). */
+export function resetExpectedLog(): void {
+  seenExpected.clear();
+  droppedExpected = 0;
+}
+
+/** How many repeats `logExpected` has dropped this run; counted, never printed (082 FR-165). */
+export function droppedExpectedCount(): number {
+  return droppedExpected;
+}
+
 /**
  * A failure the code anticipates (a window closing mid-send, a remembered folder since deleted):
  * written at debug, with the reason it is expected. The reason is required — it is what separates an
  * expected failure from a silent one.
+ *
+ * Once per run for each scope and subject (082 FR-165): a repeat of the same condition about the same
+ * path is dropped. The set is bounded; past the cap new keys are no longer recorded, and each is logged.
  */
 export function logExpected(where: string, reason: string, error?: unknown): void {
   if (reason.trim() === '') throw new Error(`logExpected(${where}): a stated reason is required`);
   const tail = error === undefined ? '' : `: ${describeError(error)}`;
+  const key = `${where}\u0000${subjectOf(tail, reason)}`;
+  if (seenExpected.has(key)) {
+    droppedExpected += 1;
+    return;
+  }
+  if (seenExpected.size < EXPECTED_LOG_KEY_CAP) seenExpected.add(key);
   console.debug(`${where}: expected — ${reason}${tail}`);
 }
 

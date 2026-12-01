@@ -147,7 +147,12 @@ export class PosixPtyHost<R extends PosixProcRow> implements IPtyHost {
   }
 
   rosterEntries(): PtyRosterEntry[] {
-    return [...this.sessions.keys()].map((pid) => ({ handlePid: pid, osPid: pid, conhostPid: null }));
+    return [...this.sessions].map(([pid, s]) => ({
+      handlePid: pid,
+      osPid: pid,
+      conhostPid: null,
+      ...(s.shellStartedAt !== undefined ? { osStartedAt: s.shellStartedAt } : {}),
+    }));
   }
 
   /** A POSIX system has no console host. The agent asks every host, so the answer is a stated absence (FR-008). */

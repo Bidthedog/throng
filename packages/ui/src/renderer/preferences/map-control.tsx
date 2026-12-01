@@ -63,14 +63,14 @@ export function validateKey(
 ): string | null {
   const trimmed = key.trim();
   if (trimmed.length === 0) {
-    return descriptor.keyKind === 'language' ? 'Choose a language.' : 'A key is required.';
+    return descriptor.keyKind === 'language' ? 'No language is chosen. Choose one.' : 'The key is empty. Enter one.';
   }
   if (existing.includes(trimmed)) {
     const shown = descriptor.keyKind === 'language' ? languageName(trimmed) : trimmed;
     return `“${shown}” is already mapped.`;
   }
   if (descriptor.key.endsWith('ByExtension') && !/^\.[A-Za-z0-9_+-]+$/.test(trimmed)) {
-    return 'An extension must start with a dot, e.g. “.foo”.';
+    return `“${trimmed}” does not start with a dot. Start an extension with one, e.g. “.foo”.`;
   }
   return null;
 }

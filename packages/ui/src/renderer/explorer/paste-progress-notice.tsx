@@ -22,7 +22,7 @@ import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { formatGrouped, formatSubject, type TransferProgress } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
 import { useNotify, type NoticeInput } from '../common/notification.js';
-import { pasteFailureNotice } from './paste-failure-notice.js';
+import { pasteFailureNotice, pasteUndoSkippedNotice } from './paste-failure-notice.js';
 
 /** The card stays until the run ends (`sticky`, 068 FR-021e): the toast duration must not take a live Cancel away. */
 const PERSISTENT = { toast: true, panel: false } as const;
@@ -86,6 +86,9 @@ function ProgressBar({
 function earlier(n: number): string {
   return `Waiting for ${formatGrouped(n)} earlier paste${n === 1 ? '' : 's'}`;
 }
+
+/** What the log says of a running paste: the target folder is the notice's subject, which the writer tokenises (082 FR-151). */
+export const PASTE_PROGRESS_LOG_MESSAGE = 'Pasting';
 
 export function PasteProgressNotice(): ReactElement | null {
   const { notify, update, dismiss } = useNotify();
@@ -162,6 +165,8 @@ export function PasteProgressNotice(): ReactElement | null {
         // Cancel is the card's only action while the run is live (FR-019): a Dismiss would take the
         // progress and the Cancel with it, and the failure report with it at the end.
         dismissible: false,
+        // The log leaves the target folder out; the subject field already carries it as a token (082 FR-151).
+        logMessage: PASTE_PROGRESS_LOG_MESSAGE,
         ...content(p),
       });
     };
@@ -194,7 +199,8 @@ export function PasteProgressNotice(): ReactElement | null {
       const run = runs.get(result.jobId);
       runs.delete(result.jobId);
 
-      const failure = pasteFailureNotice(result, run?.total);
+      // One condition, one notice: a failure report says more, so it carries the card when there is one.
+      const failure = pasteFailureNotice(result, run?.total) ?? pasteUndoSkippedNotice(result);
       if (run?.noticeId) {
         // The SAME card: progress becomes the report, or goes away when there is nothing to report.
         if (failure) {
@@ -202,6 +208,8 @@ export function PasteProgressNotice(): ReactElement | null {
             ...failure,
             body: undefined,
             controls: undefined,
+            // The report is logged in its own words, not as a progress line.
+            logMessage: undefined,
             // The failure uses the user's own setting for an error again, not the live-run override.
             display: undefined,
             // …and the report leaves with the duration like any toast (the panel keeps it under `panel`).

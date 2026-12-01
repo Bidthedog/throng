@@ -11,12 +11,15 @@
  */
 import { CSV_LONG_CELL_THRESHOLD } from '../../csv/cell-text.js';
 import type { PreviewProviderDescriptor } from '../provider.js';
+import { rememberViewSetting } from './media-settings.js';
 
 
 
 export const csvProvider: PreviewProviderDescriptor = {
   id: 'csv',
   displayName: 'CSV',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'csv-and-spreadsheets' },
   previewIcon: 'previewCsv',
   // 073 FR-043a — Ctrl+G and the menus' Go to open the grid's Go to Row dialog.
   goTo: 'row',
@@ -96,5 +99,6 @@ export const csvProvider: PreviewProviderDescriptor = {
       control: 'toggle',
       default: false,
     },
+    rememberViewSetting('CSV'),
   ],
 };

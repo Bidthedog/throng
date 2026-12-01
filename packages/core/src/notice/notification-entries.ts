@@ -32,7 +32,9 @@ export type NotificationActionDescriptor =
   | { kind: 'openFile'; projectId: string; relPath: string; label: string }
   | { kind: 'openPreferences'; section: string; label: string }
   /** 069: opens the user's icon sets folder in the OS file manager (the backup notice's action). */
-  | { kind: 'openIconSetsFolder'; label: string };
+  | { kind: 'openIconSetsFolder'; label: string }
+  /** 082 FR-014y: a program notice's cog, kept so the persistent entry opens the program dialog (or the setting) too. */
+  | { kind: 'openProgram'; programId: string; settingKey?: string; label: string };
 
 export interface NotificationAffected {
   panelId?: string;
@@ -322,6 +324,9 @@ function parseAction(raw: unknown): NotificationActionDescriptor | undefined {
   }
   if (raw.kind === 'openPreferences' && typeof raw.section === 'string') return { kind: 'openPreferences', section: raw.section, label };
   if (raw.kind === 'openIconSetsFolder') return { kind: 'openIconSetsFolder', label };
+  if (raw.kind === 'openProgram' && typeof raw.programId === 'string') {
+    return { kind: 'openProgram', programId: raw.programId, ...(typeof raw.settingKey === 'string' ? { settingKey: raw.settingKey } : {}), label };
+  }
   return undefined;
 }
 

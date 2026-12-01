@@ -15,6 +15,7 @@
  */
 import type { FlavourOption, MenuSection } from '@throng/core';
 import type { MenuAction } from '../workspace/context-menu.js';
+import type { ProgramSurface } from '../external-programs/program-surfaces.js';
 import { previewOpenInRows, type PreviewOpenInFacts } from '../preview/preview-open-in.js';
 
 export interface OpenInTarget {
@@ -43,6 +44,25 @@ export interface OpenInOps {
   readonly openInTerminal?: (absPath: string, flavour: FlavourOption) => void;
   /** Find in Files scoped to the target, with replace shown when `replace` is true. Absent draws no Search. */
   readonly findInFiles?: (absPath: string, replace: boolean) => void;
+  /**
+   * 082 FR-014b1: why a row's program cannot start, or `null`. A row with a reason is drawn disabled, says why in its
+   * title, and is followed by a row that opens the setting.
+   */
+  readonly programReason?: (surface: ProgramSurface) => string | null;
+  /** Opens Preferences at the external programs setting. */
+  readonly showProgramSetting?: () => void;
+}
+
+/** The row that takes the user to the setting, drawn under a row its program disabled. */
+function settingRow(ops: OpenInOps, group: string): MenuAction[] {
+  const show = ops.showProgramSetting;
+  if (show === undefined) return [];
+  return [{ label: 'Show setting\u2026', icon: 'settings', section: 'navigate', group, onClick: show }];
+}
+
+/** `row` drawn disabled for want of its program, with the reason as its hover text. */
+function unavailableRow(row: MenuAction, reason: string): MenuAction {
+  return { ...disabledRow(row), title: reason };
 }
 
 /** A row drawn disabled: no handler, and a disabled ▸ parent that opens nothing. */
@@ -57,22 +77,21 @@ export function openInRows(target: OpenInTarget, ops: OpenInOps): MenuAction[] {
   const live = (rows: readonly MenuAction[]): MenuAction[] => (pending ? rows.map(disabledRow) : [...rows]);
 
   // OS File Explorer needs no answer from main: enabled in every state (045 FR-170a, row 4).
-  const rows: MenuAction[] = [
-    { label: 'OS File Explorer', icon: 'folderOpen', section: 'navigate', group: 'os', onClick: () => ops.osExplorer(absPath) },
-  ];
+  const explorerRow: MenuAction = { label: 'OS File Explorer', icon: 'folderOpen', section: 'navigate', group: 'os', onClick: () => ops.osExplorer(absPath) };
+  const explorerReason = ops.programReason?.({ kind: 'osExplorer' }) ?? null;
+  const rows: MenuAction[] =
+    explorerReason === null ? [explorerRow] : [unavailableRow(explorerRow, explorerReason), ...settingRow(ops, 'os')];
   const osDefaultProgram = ops.osDefaultProgram;
   if (isFile && osDefaultProgram !== undefined) {
-    rows.push(
-      ...live([
-        {
-          label: 'Open in OS Default Program',
-          icon: 'openInDefaultProgram',
-          section: 'navigate',
-          group: 'os',
-          onClick: () => osDefaultProgram(absPath),
-        },
-      ]),
-    );
+    const defaultRow: MenuAction = {
+      label: 'Open in OS Default Program',
+      icon: 'openInDefaultProgram',
+      section: 'navigate',
+      group: 'os',
+      onClick: () => osDefaultProgram(absPath),
+    };
+    const reason = ops.programReason?.({ kind: 'osDefaultProgram' }) ?? null;
+    rows.push(...(reason === null ? live([defaultRow]) : [unavailableRow(defaultRow, reason), ...settingRow(ops, 'os')]));
   }
   if (!inProject) return rows;
 
@@ -96,12 +115,19 @@ export function openInRows(target: OpenInTarget, ops: OpenInOps): MenuAction[] {
     group: 'terminal',
     disabled: !canOpenTerminal,
     submenu: canOpenTerminal
-      ? flavours.map((flavour) => ({
-          label: flavour.label,
-          icon: 'terminal',
-          section: 'navigate' as const,
-          onClick: () => openInTerminal(absPath, flavour),
-        }))
+      ? [
+          ...flavours.map((flavour): MenuAction => {
+            const row: MenuAction = {
+              label: flavour.label,
+              icon: 'terminal',
+              section: 'navigate',
+              onClick: () => openInTerminal(absPath, flavour),
+            };
+            const reason = ops.programReason?.({ kind: 'flavour', id: flavour.value }) ?? null;
+            return reason === null ? row : unavailableRow(row, reason);
+          }),
+          ...(flavours.some((f) => ops.programReason?.({ kind: 'flavour', id: f.value }) != null) ? settingRow(ops, 'setting') : []),
+        ]
       : undefined,
   });
 

@@ -31,6 +31,8 @@ export type PreviewValues = Record<string, never>;
 
 export const previewPanelType: PanelTypeDescriptor<PreviewValues> = {
   id: PREVIEW_KIND,
+  // 082 FR-164, FR-180: a preview whose provider declares no page of its own opens the top of the Previews page.
+  help: { page: 'previews' },
   label: 'Preview',
   icon: 'preview',
   offered: false,

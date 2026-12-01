@@ -7,9 +7,9 @@
  * the old one no longer sees the change, and identity beyond the mode bits (owner, ACLs, xattrs, a
  * creation time on some filesystems) is the new file's, not the old one's.
  */
-import { access, chmod, constants, lstat, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, constants, lstat, open, realpath, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { logCaught, logExpected } from '@throng/core';
+import { logCaught, logExpected, type IProtectionCopy } from '@throng/core';
 
 /**
  * Rename failures that are worth retrying (issue #75).
@@ -75,58 +75,182 @@ export async function replaceTarget(path: string): Promise<string> {
   return info?.isSymbolicLink() ? realpath(path) : path;
 }
 
-/**
- * A replaced file keeps the permissions it had (062 FR-023), and a read-only one is refused: on Windows the rename fails,
- * but a POSIX rename replaces it without asking (FR-018's "the user's file is untouched"). Windows has no bits to carry.
- */
-export async function keepMode(existing: string, staged: string): Promise<void> {
-  if (process.platform === 'win32') return;
-  const info = await stat(existing).catch((e: unknown) => {
-    if (isAbsent(e)) logExpected('atomic-replace: read write target mode', 'a file written for the first time has no mode to keep', e);
-    else logCaught('atomic-replace: read write target mode', e);
-    return null;
-  });
-  if (info === null) return;
-  await access(existing, constants.W_OK);
-  await chmod(staged, info.mode & 0o7777);
-}
-
 /** Folder refusals that leave an in-place write as the only way to save a writable file in it. */
 const STAGING_REFUSED_CODES = new Set(['EACCES', 'EPERM']);
 
 let stageSeq = 0;
 
+/** The steps of a save, in the order they ran, for a test to read (082 FR-090, FR-091). */
+export type SaveStep = 'create' | 'protect' | 'write' | 'sync' | 'rename' | 'syncDir' | 'inPlace';
+
+/**
+ * The failure a save into a folder raises on every platform: the errno a POSIX rename gives, so the failure cause and its
+ * notice ("is a folder, not a file") are the same wherever the save ran.
+ */
+function folderTargetError(target: string): NodeJS.ErrnoException {
+  const error: NodeJS.ErrnoException = new Error(`EISDIR: illegal operation on a directory, rename '${target}'`);
+  error.code = 'EISDIR';
+  error.syscall = 'rename';
+  error.path = target;
+  return error;
+}
+
+/** Whether `target` exists. Throws for a folder, and (off Windows) for a file this account may not write. */
+async function refuseReadOnly(target: string): Promise<boolean> {
+  const info = await stat(target).catch((e: unknown) => {
+    if (isAbsent(e)) logExpected('atomic-replace: inspect write target', 'a file written for the first time does not exist yet', e);
+    else logCaught('atomic-replace: inspect write target', e);
+    return null;
+  });
+  if (info === null) return false;
+  // A folder is refused before anything else touches it: capturing its protection, staging a copy and falling back to an
+  // in-place write each fail differently per platform, and the in-place write is the one fallback a folder must never reach.
+  if (info.isDirectory()) throw folderTargetError(target);
+  // A read-only file is refused: on Windows the rename fails, but a POSIX rename replaces it without asking (FR-018).
+  if (process.platform !== 'win32') await access(target, constants.W_OK);
+  return true;
+}
+
+/**
+ * Create `tmp`, give it the target's protection before it holds a byte, write `data`, and make it durable.
+ * False (with `tmp` removed) when the platform cannot reproduce the target's protection on a new file.
+ */
+async function stageProtected(
+  protection: IProtectionCopy,
+  target: string,
+  tmp: string,
+  data: Uint8Array,
+  observe?: (step: SaveStep) => void,
+): Promise<boolean> {
+  const existed = await refuseReadOnly(target);
+  const captured = existed ? await protection.capture(target) : null;
+  // Nothing captured from a file that exists (a platform with no protection to copy): the replacement still takes the
+  // file's permission bits, so a 0755 script is not saved as 0600.
+  const originalMode = existed && process.platform !== 'win32' ? (await stat(target)).mode & 0o7777 : null;
+  // Owner-only from the first instant: nobody else can read what is written before the real protection is on (FR-090).
+  const handle = await open(tmp, 'wx', existed ? 0o600 : 0o666);
+  observe?.('create');
+  try {
+    if (captured !== null && captured !== undefined) {
+      const reproduced = await protection.applyTo(tmp, captured);
+      observe?.('protect');
+      if (!reproduced) {
+        await handle.close();
+        await removeStaged(tmp);
+        return false;
+      }
+    }
+    await handle.writeFile(data);
+    observe?.('write');
+    if ((captured === null || captured === undefined) && originalMode !== null) await handle.chmod(originalMode);
+    await handle.sync();
+    observe?.('sync');
+  } catch (err) {
+    await handle.close().catch((e: unknown) => logCaught('atomic-replace: close staged temp', e));
+    await removeStaged(tmp);
+    throw err;
+  }
+  await handle.close();
+  return true;
+}
+
+/** Write into the file where it is, under the protection it has: the way to save when a copy cannot carry it. */
+export async function writeInPlace(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
+  const handle = await open(target, 'r+');
+  try {
+    await handle.write(data, 0, data.length, 0);
+    await handle.truncate(data.length);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  observe?.('inPlace');
+}
+
+/** Make a rename durable: the folder holds the new name only once the folder itself is synced (POSIX; Windows has no such call). */
+export async function syncFolder(dir: string): Promise<void> {
+  if (process.platform === 'win32') return;
+  try {
+    const handle = await open(dir, 'r');
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  } catch (e) {
+    logExpected('atomic-replace: sync folder', 'a filesystem that cannot sync a folder keeps the rename as durable as it makes it', e);
+  }
+}
+
+/**
+ * Stage `data` in `tmp` beside `target`, protected and synced, ready to rename over it. False when the target's
+ * protection cannot be reproduced; the caller then uses {@link writeInPlace}. For callers that commit several files
+ * together (the config store's multi-file write).
+ */
+export async function stageFile(protection: IProtectionCopy, target: string, tmp: string, data: Uint8Array): Promise<boolean> {
+  try {
+    return await stageProtected(protection, target, tmp, data);
+  } catch (err) {
+    await removeStaged(tmp);
+    const code = (err as NodeJS.ErrnoException).code ?? '';
+    // A writable file in a folder that takes no new files cannot be staged; the caller writes it where it is.
+    if (STAGING_REFUSED_CODES.has(code) && (await stat(target).then(() => true, () => false))) {
+      logExpected('atomic-replace: stage temp', 'the folder refuses new files; the writable file is written in place', err);
+      return false;
+    }
+    throw err;
+  }
+}
+
 /**
  * Write `data` to `path` all-or-nothing (#706): staged in a hidden temp sibling of the real target (a symlink is
- * followed, so the link survives and its target is replaced), given the target's mode, then renamed over it with the
- * transient-lock retry. On any failure the temp is removed and the target is untouched.
+ * followed, so the link survives and its target is replaced), then renamed over it with the transient-lock retry. On
+ * any failure the temp is removed and the target is untouched.
  *
- * One fallback: a writable file in a folder the user cannot create files in cannot be staged at all. Writing it in
- * place, as every save did before #706, is the only way it can be saved; it is not atomic, and only that case takes it.
+ * The temp is owner-only when it is created and takes the target's protection (permission bits, group, ACL) before
+ * the first byte is written, so no account the file refuses can read the new content at any moment of the save
+ * (082 FR-090, FR-090a). The content is synced before the rename, and the folder after it, so a crash leaves the old
+ * file or the new one and never an empty one (FR-091). When the protection cannot be reproduced on a new file, the
+ * content is written into the existing file instead.
+ *
+ * One more fallback: a writable file in a folder the user cannot create files in cannot be staged at all, and is
+ * written in place too. It is not atomic, and only that case takes it.
  */
-export async function writeFileAtomic(path: string, data: Uint8Array): Promise<void> {
+export async function writeFileAtomic(
+  protection: IProtectionCopy,
+  path: string,
+  data: Uint8Array,
+  observe?: (step: SaveStep) => void,
+): Promise<void> {
   const target = await replaceTarget(path);
   stageSeq += 1;
   const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.${stageSeq}.tmp`);
+  let staged: boolean;
   try {
-    await writeFile(tmp, data, { flag: 'wx' });
+    staged = await stageProtected(protection, target, tmp, data, observe);
   } catch (err) {
     await removeStaged(tmp);
     const code = (err as NodeJS.ErrnoException).code ?? '';
     if (STAGING_REFUSED_CODES.has(code) && (await stat(target).then(() => true, () => false))) {
       logExpected('atomic-replace: stage temp', 'the folder refuses new files; the writable file is written in place', err);
-      await writeFile(target, data);
+      await writeInPlace(target, data, observe);
       return;
     }
     throw err;
   }
+  if (!staged) {
+    await writeInPlace(target, data, observe);
+    return;
+  }
   try {
-    await keepMode(target, tmp);
     await renameWithRetry(tmp, target);
+    observe?.('rename');
   } catch (err) {
     await removeStaged(tmp);
     throw err;
   }
+  await syncFolder(dirname(target));
+  observe?.('syncDir');
 }
 
 async function removeStaged(tmp: string): Promise<void> {

@@ -12,6 +12,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  powerMonitor,
   protocol,
   screen,
   session,
@@ -30,6 +31,8 @@ import {
   logExpected,
   parseKeybindings,
   hostTraits,
+  programDisabledReason,
+  programPlatformOf,
   parseSettingsGuarded,
   // 033 FR-069a — the index is keyed by root, the daemon keys projects by id; this is what makes
   // the two line up (no two projects may share a root, so the map is total).
@@ -57,6 +60,8 @@ import {
   providersTurnedOff,
   validateIconSetName,
   websiteRootFor,
+  DeferredProgramResolver,
+  resolveIpcAddress,
 } from '@throng/core';
 import type {
   DifferentCopyNotice,
@@ -66,7 +71,9 @@ import type {
   IFileManagerRegistration,
   IFileAccessInfo,
   IOsPropertiesDialog,
-  IExecutableExtensions,
+  ExecutableRule,
+  IHostLocality,
+  IExecutableProbe,
   IFileSystem,
   IgnoreOracle,
   IForegroundHandoff,
@@ -77,7 +84,7 @@ import type {
   IRefusedUriSchemes,
   IShellIntegration,
 } from '@throng/core';
-import { createUiContainer, uiDefaultPipeName, UI_TYPES } from './composition-root.js';
+import { bindExternalPrograms, createUiContainer, legacyPipeName, uiDefaultPipeName, UI_TYPES } from './composition-root.js';
 import {
   DIFFERENT_COPY_NOTICE_CHANNEL,
   DIFFERENT_COPY_READY_CHANNEL,
@@ -89,18 +96,25 @@ import { createInstalledVersionMonitor } from './installed-version-monitor.js';
 import { restartIntoInstalledCopy } from './restart-installed-copy.js';
 import { appIcon, APP_ICON_PNG } from './app-icon.js';
 import { startOsDrag } from './os-drag.js';
+import { makeRealFileKey } from './real-file-key.js';
 import { registerLinkUriIpc, registerOpenExternalIpc } from './external-url.js';
 import { notifySettingsSubscribers, type SettingsSubscriber } from './settings-subscribers.js';
 import { createInAppMoveCallbacks } from './in-app-moves.js';
 import { ShippedDefaultsService } from './shipped-defaults-service.js';
 import { broadcastToWindows, senderWebContentsId } from './broadcast.js';
 import {
+  readConfigOnce,
   readConfigPayload,
+  settingsToAdopt,
   startConfigWatcher,
   type ConfigPayload,
   type ConfigWatchPolicy,
 } from './config-watcher.js';
-import { registerConfigWriteIpc, registerConfigManagementIpc } from './config-write-ipc.js';
+import { registerConfigWriteIpc, registerConfigManagementIpc, writeConfigPatch } from './config-write-ipc.js';
+import { writeOrKeepInMemory } from './external-programs-service.js';
+import { registerExternalProgramsIpc } from './external-programs-ipc.js';
+import { fileRememberedViews } from './remembered-views-store.js';
+import { fileSeenRecord } from './external-programs-seen.js';
 import { FileConfigStore } from './config-store.js';
 import { openLogsFolder } from './open-logs.js';
 import { FontCache } from './font-cache.js';
@@ -127,19 +141,24 @@ import { openInEditorOrPreview } from './open-document-check.js';
 // the app-modal `setEnabled(false)` calls that 021 FR-042 superseded (#263). The LAYERING those
 // calls were accidentally providing is now handled app-level inside `preferences-window.ts`.
 import { openPreferences, isPreferencesTab, releasePreferencesForShutdown, type PreferencesWindowDeps } from './preferences-window.js';
+import { routeProgramDialogToPreferences } from './program-dialog-route.js';
 import { buildAppMenu } from './app-menu.js';
 import { appMenuRebuilder } from './app-menu-template.js';
 import { monitorWindowChrome, routeMonitorMinimise, secondaryWindowChrome } from './window-chrome.js';
 import { openAbout, type AboutWindowDeps } from './about-window.js';
+import { opensDialogsInWindow } from './in-window-dialogs.js';
+import { createDialogRouter } from './in-window-route.js';
 import { createInstanceGuard } from './instance-guard.js';
+import { DaemonPeerGate, endpointPresence } from './daemon-peer-gate.js';
 import { readUiSettings } from './ui-settings.js';
 import { installCrashHandlers, startUiDiagnostics, watchWindowHealth } from './diagnostics.js';
 import { forwardRendererConsole, registerDiagnosticsLogIpc } from './diagnostics-ipc.js';
 import { testPanelThrowEnabled } from './test-panel-throw-seam.js';
+import { linkPromptDisabledByHarness } from './link-prompt-seam.js';
 import { HELP_SCHEME } from './help-protocol.js';
 import { closeHelpWindow, coverHelpGuide, openHelpWindow, type HelpWindowDeps } from './help-window.js';
 import { withExternalLinkPrompt } from './external-link-prompt.js';
-import { askToOpenLink, focusLinkPrompt, registerLinkPromptIpc, type LinkPromptDeps } from './link-prompt.js';
+import { CONSENT_KINDS, askConsent, askToOpenLink, focusLinkPrompt, registerLinkPromptIpc, type LinkPromptDeps } from './link-prompt.js';
 import { registerNoticeLogIpc } from './notice-log.js';
 import { registerRendererDebugLogIpc } from './renderer-debug-log.js';
 import {
@@ -148,7 +167,7 @@ import {
   configRootFor,
   instanceDatabasePath,
 } from './instance-paths.js';
-import { checkoutOfDaemonEntry, ensureDaemon, pingDaemon, resolveDaemonNodeExe } from './daemon-lifecycle.js';
+import { checkoutOfDaemonEntry, createProgramsPush, ensureDaemon, pingDaemon, pushExternalPrograms, resolveDaemonNodeExe } from './daemon-lifecycle.js';
 import { fork, spawn } from 'node:child_process';
 import { watchChild } from '@throng/platform-node';
 import { isDevToolsToggle } from './devtools-toggle.js';
@@ -166,6 +185,7 @@ import { retargetThemesIconSet } from './icon-set-themes.js';
 import { DaemonRpcError, type DaemonClient } from './daemon-client.js';
 import { ElectronDisplayInfo } from './electron-display-info.js';
 import { loadWindowState, saveWindowState } from './window-state.js';
+import { wireSessionEnd } from './session-end.js';
 import { registerGhostIpc, setGhostTheme, disposeGhost } from './ghost-window.js';
 import { revealWhenPainted } from './reveal-when-painted.js';
 import { loadFirstDocument } from './first-load.js';
@@ -173,7 +193,7 @@ import { WindowManager } from './window-manager.js';
 import { pickFolder } from './pick-folder.js';
 import { FileLinkResolver } from './file-link-resolver.js';
 import { registerLinkIpc } from './link-ipc.js';
-import { openSubWorkspace } from './subworkspace-open.js';
+import { openSubWorkspace, type OpenSubWorkspaceOutcome } from './subworkspace-open.js';
 import { NodeFileWatcher } from './node-file-watcher.js';
 import { SharedFileWatcher } from './shared-file-watcher.js';
 import { projectWatchLeavesOut, withSearchNeeds } from './project-watch-exclusion.js';
@@ -187,6 +207,8 @@ import { FormHistoryService } from './form-history-service.js';
 import { NotificationStore } from './notification-store.js';
 import { createNotificationsEvents, registerNotificationsIpc } from './notifications-ipc.js';
 import { PropertiesService } from './properties-service.js';
+import { PropertiesListeners } from './properties-listeners.js';
+import { onWillQuit } from './exit-flush.js';
 import { OpenFolderQueue } from './open-folder-queue.js';
 import { TransferService } from './transfer-service.js';
 import { createTransferPush, registerTransferIpc } from './transfer-ipc.js';
@@ -425,7 +447,7 @@ function initialWindowOptions(
       y: saved.y,
       width: Math.max(saved.width, MIN_WIDTH),
       height: Math.max(saved.height, MIN_HEIGHT),
-    });
+    }, { minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT });
     return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
   }
   // First run (no saved geometry): centre on the PRIMARY display so the window is
@@ -682,7 +704,8 @@ installNavigationGuards(app);
  * 062: the platform comes first, because everything below reads a path, a pipe or a folder through it.
  * An unsupported platform throws here, with its name, rather than running on another platform's rules (FR-050).
  */
-const platform = startPlatform();
+const programs = new DeferredProgramResolver();
+const platform = startPlatform(process.platform, programs);
 const startupRefusal = platform.startupRefusal();
 if (startupRefusal !== null) {
   // FR-019. Normally the preflight says this first: Electron itself aborts as root before any of this runs.
@@ -916,6 +939,7 @@ ipcMain.on(INSTALLED_VERSION_RESTART_CHANNEL, () => {
       return child;
     },
     log: (line) => diagnostics.log.warn(line),
+    programs: (id) => programs.resolve(id),
   });
 });
 app.on('browser-window-focus', () => installedVersionMonitor.check());
@@ -929,7 +953,7 @@ function bringMainWindowForward(): void {
   // Recover a window the user "lost" — e.g. left on a now-disconnected monitor: move it onto a
   // visible display before focusing, so a second launch un-hides it rather than silently doing nothing.
   // The same raise an attention notification's click uses (057, window-raise.ts).
-  raiseWindow(existing, new ElectronDisplayInfo(() => screen.getAllDisplays()));
+  raiseWindow(existing, new ElectronDisplayInfo(() => screen.getAllDisplays()), { minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT });
 }
 
 /*
@@ -986,6 +1010,8 @@ app.on(
 );
 
 const instanceGuard = createInstanceGuard({
+  // 082 FR-026, FR-027: the lock endpoint is owner-only, and a holder that is not this account's is sent nothing.
+  security: platform.endpointSecurity(),
   lockName: instanceLockName(instanceUiSettings.pipeName),
   // The portable build's execPath is a per-launch temp folder; this names the user's copy (review A3).
   self: { execPath: copyExecPath(process.execPath, process.env), version: startupVersion },
@@ -1020,10 +1046,11 @@ if (instanceRole === 'yields-to-legacy') {
     await dialog.showMessageBox({
       type: 'info',
       title: 'throng',
-      message: launchFolder ? `throng could not open ${launchFolder}.` : 'throng is already running as administrator.',
+      message: launchFolder ? `throng could not open ${launchFolder}.` : 'throng could not reach its own background component.',
+      // 082 FR-029: the condition is that the running throng could not be reached, not a claim about who runs it.
       detail: launchFolder
-        ? 'throng is already running as administrator. Open the folder from that window, or close it and try again.'
-        : 'Switch to that window, or close it to open throng from here.',
+        ? 'throng could not reach the copy that is already running. Open the folder from that window, or close it and try again.'
+        : 'Switch to the running throng window, or close it to open throng from here.',
       buttons: ['OK'],
     });
     app.quit();
@@ -1037,7 +1064,7 @@ if (isPrimaryInstance)
   // and set below, once its dependencies (the resolved paths + main window) exist.
   Menu.setApplicationMenu(null);
 
-  const container = createUiContainer(instanceUiSettings);
+  const container = createUiContainer(instanceUiSettings, programs);
   const settings = container.get<IUiSettings>(UI_TYPES.UiSettings);
   const daemonClient = container.get<DaemonClient>(UI_TYPES.DaemonClient);
 
@@ -1074,7 +1101,20 @@ if (isPrimaryInstance)
    * default log level and rotation, and its diagnostics landing somewhere other than beside the UI's.
    * Nothing reported any of it. One function, so the two can never differ again.
    */
+  const peerGate = container.get<DaemonPeerGate>(UI_TYPES.DaemonPeerGate);
+  // 082 FR-029: one notice, at once, that throng could not reach its own background component.
+  peerGate.setOnRefused(() => broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:daemon:unreachable', null));
+  // 082 FR-029: the state lives here; a window that opens after the refusal asks for it when it subscribes.
+  ipcMain.handle('throng:daemon:unreachableNow', () => peerGate.isRefused());
+  // T244: the previous release named its endpoint from the user name; a daemon still on it is retired once, if it is ours.
+  const legacyName = legacyPipeName(isDevInstance);
+  const legacyEndpoint =
+    legacyName === null
+      ? undefined
+      : { pipeName: legacyName, gate: new DaemonPeerGate(platform.endpointSecurity(), () => resolveIpcAddress(legacyName), endpointPresence(process.platform)) };
   const daemonOptions = (): Parameters<typeof ensureDaemon>[0] => ({
+    peerGate,
+    ...(legacyEndpoint ? { legacyEndpoint } : {}),
     pipeName: settings.pipeName,
     daemonEntry: resolveFromHere('../../../daemon/dist/main.js'),
     pingTimeoutMs: settings.pingTimeoutMs,
@@ -1227,6 +1267,84 @@ if (isPrimaryInstance)
   // config watcher below.
   const initialPayload = await readConfigPayload(configStore, () => iconSetService.list());
   let currentSettings = initialPayload.settings;
+  /**
+   * Main's own root-keyed view of the daemon's projects (033 FR-069a, plan D3).
+   *
+   * ONE reader, not two: `registerEditorIpc`'s `listProjects` closure used to make its own
+   * `projects.list` call and discard `hiddenPaths` from the result, so the field was already one
+   * line away from where it was needed. Both go through here now (Principle VIII).
+   *
+   * Keyed by the index's own normalised root form. That is legitimate rather than convenient: hidden
+   * paths are keyed by project ID and the index by ROOT, and the two line up only because no two
+   * projects may share a root — the constraint that makes the id→root map total and unambiguous.
+   */
+  const projectsByRoot = new Map<
+    string,
+    // 060 #532 — `searchExcludeGlobs` rides the same list call: Find in Files reads it at scan time.
+    // 074 FR-072a — `htmlSafeSources`, the project's own safe HTML preview sources, rides the same call.
+    { id: string; rootFolder: string; hiddenPaths: string[]; searchExcludeGlobs: string[]; htmlSafeSources: string[] }
+  >();
+  // 082 FR-014: the external programs the user confirmed. Nothing starts a program before they have.
+  const launchDirectory = process.cwd();
+  const programSkips = () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) });
+  const externalPrograms = bindExternalPrograms(container, {
+    platform: programPlatformOf(hostTraits().os),
+    readSettings: () => currentSettings.externalPrograms,
+    // FR-043: a file that cannot be written (malformed, unreadable) must not trap the dialog; the choices live in memory.
+    writeSettings: writeOrKeepInMemory(
+      async (next) => {
+        const outcome = await writeConfigPatch(configStore, { kind: 'settings' }, [{ path: ['externalPrograms'], value: next }]);
+        return outcome.ok ? { ok: true as const } : { ok: false as const, error: String(outcome.error) };
+      },
+      (next) => {
+        currentSettings = { ...currentSettings, externalPrograms: next };
+      },
+      (message) => logCaught('main: external programs', new Error(message)),
+    ),
+    detection: platform.programDetection(),
+    skip: () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) }),
+    exists: (p) => existsSync(p),
+    existsAsync: (p) => statAsync(p).then((s) => s.isFile() || s.isDirectory(), () => false),
+    // 082 FR-014l: whether the dialog was seen, kept beside the app's other state, not in the settings.
+    seen: fileSeenRecord(join(app.getPath('userData'), 'external-programs-seen.json')),
+    onProblem: () => broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:externalPrograms:changed', null),
+    onCleared: () => broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:externalPrograms:changed', null),
+  }, programSkips);
+  const sendProgramsToDaemon = (): void => {
+    void pushExternalPrograms((m, p) => daemonClient.call(m, p), externalPrograms.paths()).catch((error: unknown) =>
+      logCaught('main: send external programs', error),
+    );
+  };
+  // 082 FR-178: the view each preview type last had, per user, kept beside the app's other state, not in the settings.
+  const rememberedViews = fileRememberedViews(join(app.getPath('userData'), 'remembered-views.json'));
+  ipcMain.handle('throng:previewViews:get', () => rememberedViews.get());
+  ipcMain.handle('throng:previewViews:set', (_event, providerId: unknown, view: unknown) => rememberedViews.set(providerId, view));
+  registerExternalProgramsIpc({
+    handle: (channel, handler) => ipcMain.handle(channel, (event, ...args) => handler(event, ...args)),
+    service: externalPrograms,
+    sendToDaemon: sendProgramsToDaemon,
+    broadcastChanged: () => broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:externalPrograms:changed', null),
+    // FR-014ac: the dialog opened from inside throng is a modal of the Preferences window, not of the main window.
+    requestOpen: (programId) => routeProgramDialogToPreferences((settingKey) => dialogRouter.preferences('settings', settingKey), programId),
+    homeDirectory: () => app.getPath('home'),
+    browse: async (sender, startDirectory) => {
+      const owner = BrowserWindow.fromWebContents(sender as Electron.WebContents) ?? undefined;
+      const options: Electron.OpenDialogOptions = { properties: ['openFile'], defaultPath: startDirectory };
+      const result = await aboveThrong(BrowserWindow.getAllWindows(), () =>
+        owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options),
+      );
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
+  });
+  // The daemon starts nothing until it has the map: send it as soon as nothing is left to confirm.
+  // Only a success is remembered: a push that failed is logged and the next attach (or the next daemon connection) sends it
+  // again, so one refusal never poisons every later attach.
+  const programsPush = createProgramsPush({
+    whenConfirmed: () => externalPrograms.whenConfirmed(),
+    push: () => pushExternalPrograms((m, p) => daemonClient.call(m, p), externalPrograms.paths()),
+  });
+  const sendPrograms = programsPush.send;
+  void sendPrograms();
   // Set once the menu's handlers exist (below); the config broadcast calls it to move Settings…'s chord (070 FR-027).
   let installAppMenu: (keybindings: Keybindings) => void = () => {};
   // 044 Layer 4 (contracts/security-policy.md): installed here, before ANY window exists, so no
@@ -1330,11 +1448,17 @@ if (isPrimaryInstance)
   ipcMain.on('throng:formHistory:clearFlavour', (_event, flavourId: unknown) => logFormHistory(formHistory.clearFlavour(String(flavourId))));
   ipcMain.on('throng:formHistory:clearAll', () => logFormHistory(formHistory.clearAll()));
 
-  const broadcast = (payload: ConfigPayload): void => {
+  const broadcast = (payload: ConfigPayload, read: { settingsUnreadable: boolean }): void => {
     const previous = currentSettings;
     // 070 FR-027: Settings…'s chord follows a rebinding.
     installAppMenu(payload.keybindings);
-    currentSettings = payload.settings;
+    // 082 FR-014c: an unreadable settings file stands in as the defaults, which must not unconfirm the external programs.
+    currentSettings = settingsToAdopt(previous, payload.settings, read.settingsUnreadable);
+    if (JSON.stringify(previous.externalPrograms) !== JSON.stringify(currentSettings.externalPrograms)) {
+      sendProgramsToDaemon();
+      installAppMenu(payload.keybindings);
+      broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:externalPrograms:changed', null);
+    }
     if (currentSettings.terminals.formHistory.maxEntries < previous.terminals.formHistory.maxEntries) {
       logFormHistory(formHistory.applyLimit());
     }
@@ -1480,7 +1604,7 @@ if (isPrimaryInstance)
   // behind file-explorer reveal/open (FR-035) — built early because Preferences, About and the drag
   // ghost all need it below, well before FilesService (which also takes it) is built further down.
   // FR-038 / D4: built by the factory, so an elevated app reveals and opens as the interactive user.
-  const baseShellIntegration = createAppShellIntegration(shell);
+  const baseShellIntegration = createAppShellIntegration(shell, { programs });
   // 080 FR-063 — every external link, from every window and route, reaches the OS through `openExternal` on this
   // seam, so wrapping it here once makes each of them ask first while the setting is on. Every consumer below
   // takes the wrapped seam. The prompt is drawn inline in the window the link was followed in (FR-070).
@@ -1488,15 +1612,16 @@ if (isPrimaryInstance)
     getMainWindow: currentMainWindow,
     cover: coverHelpGuide,
     // Read at click time, by which point `preferencesDeps` below exists.
-    openPreferences: () => {
-      openPreferences('settings', preferencesDeps, 'confirmations.openExternalLink'); // 080 FR-064 — the row itself
+    openPreferences: (settingKey) => {
+      dialogRouter.preferences('settings', settingKey); // 080 FR-064 — the row itself
     },
   };
   registerLinkPromptIpc(ipcMain, linkPromptDeps);
   const shellIntegration = withExternalLinkPrompt(baseShellIntegration, {
     // `THRONG_E2E_LINK_PROMPT=off` is the E2E harness's seam (as `THRONG_E2E_CLIPBOARD` is): its link specs
-    // count the opens they make. A spec that tests the prompt leaves it unset.
-    enabled: () => currentSettings.confirmations.openExternalLink && process.env.THRONG_E2E_LINK_PROMPT !== 'off',
+    // count the opens they make; it also covers the open-in-OS and other-machine prompts. A spec that tests the
+    // prompt leaves it unset.
+    enabled: () => currentSettings.confirmations.openExternalLink && !linkPromptDisabledByHarness(process.env, app.isPackaged),
     ask: (url) => askToOpenLink(linkPromptDeps, url),
     focusPrompt: focusLinkPrompt,
     // The click on Open is the user's action now, so the foreground hand-on is made again for it (044 FR-119).
@@ -1515,7 +1640,8 @@ if (isPrimaryInstance)
       return verdict.ok ? verdict : { ok: false, reason: verdict.message };
     },
     onChanged: async () => {
-      broadcast(await readConfigPayload(configStore, () => iconSetService.list()));
+      const { payload, settingsUnreadable } = await readConfigOnce(configStore, () => iconSetService.list());
+      broadcast(payload, { settingsUnreadable });
     },
     retargetThemes: (from, to) => retargetThemesIconSet(configStore as FileConfigStore, from, to),
     beforeOpenFolder: yieldFloatingWindows,
@@ -1535,8 +1661,10 @@ if (isPrimaryInstance)
   };
   ipcMain.on('throng:preferences:open', (_event, tab: unknown, section?: unknown) => {
     // 068: `section` is a Settings group name to open and scroll to (the limit warning's link).
-    openPreferences(isPreferencesTab(tab) ? tab : 'settings', preferencesDeps, typeof section === 'string' ? section : undefined);
+    dialogRouter.preferences(isPreferencesTab(tab) ? tab : 'settings', typeof section === 'string' ? section : undefined);
   });
+  // 082 FR-169: the main window's Preferences panel takes the request main holds for it (it may mount after the push).
+  ipcMain.handle('throng:preferences:takePanelRequest', () => dialogRouter.takePreferencesRequest());
 
   // About throng (020, FR-003/FR-003a): the cog menu's "About throng" item opens the
   // shared app-modal About window. The product version + author are read from the ROOT
@@ -1604,6 +1732,23 @@ if (isPrimaryInstance)
     // 070 FR-026: About is close-only, so on macOS only its close light is live.
     chrome: () => secondaryWindowChrome(platform.windowChrome(), hostTraits().os, { maximise: false }),
   };
+  /*
+   * 082 FR-169, FR-170 — under native Wayland Preferences and About draw inside the main window (Electron 45.5.0 never
+   * sends xdg_toplevel.set_parent, so a separate window cannot be kept above throng). Decided once, from what Chromium
+   * was actually given; every caller reaches the dialogs through this router.
+   */
+  const dialogRouter = createDialogRouter({
+    inWindow: opensDialogsInWindow({
+      platform: process.platform,
+      env: process.env,
+      ozonePlatform: app.commandLine.getSwitchValue('ozone-platform'),
+      ozoneHint: app.commandLine.getSwitchValue('ozone-platform-hint'),
+      nativeWaylandSetting: configuredNativeWayland(),
+    }),
+    mainWindow: currentMainWindow,
+    openPreferencesWindow: (tab, section) => openPreferences(tab, preferencesDeps, section),
+    openAboutWindow: () => openAbout(aboutDeps),
+  });
   // 080 FR-048 — the one Help window: F1, the cog menu's Help and every (?) send a guide URL here.
   const helpDeps: HelpWindowDeps = {
     indexHtml: resolveFromHere('../renderer/index.html'),
@@ -1652,29 +1797,45 @@ if (isPrimaryInstance)
    * `app.settings`'s own chord, so it is rebuilt when the key bindings change (a rebinding moves it).
    */
   // Rebuilt only when what it shows changed, not on every config write (an open menu would close under the user).
-  const rebuildAppMenu = appMenuRebuilder(({ os, settingsChord, commandLine: canInstall }) =>
+  const rebuildAppMenu = appMenuRebuilder(({ os, settingsChord, commandLine: canInstall, commandLineReason }) =>
     Menu.setApplicationMenu(
       buildAppMenu(os, {
-        onAbout: () => openAbout(aboutDeps),
-        onSettings: () => openPreferences('settings', preferencesDeps),
+        onAbout: () => dialogRouter.about(),
+        onSettings: () => dialogRouter.preferences('settings'),
         ...(settingsChord === undefined ? {} : { settingsChord }),
         ...(canInstall
-          ? { commandLine: { onInstall: () => void commandLine.install(), onUninstall: () => void commandLine.uninstall() } }
+          ? {
+              commandLine: {
+                onInstall: () => void commandLine.install(),
+                onUninstall: () => void commandLine.uninstall(),
+                // 082 FR-014b1: osascript cannot start, so Install says why and offers the setting.
+                ...(commandLineReason == null ? {} : { unavailable: commandLineReason, onShowSetting: () => dialogRouter.preferences('settings', 'externalPrograms.paths') }),
+              },
+            }
           : {}),
       }),
     ),
   );
-  installAppMenu = (keybindings: Keybindings): void =>
+  const drawAppMenu = (keybindings: Keybindings, unavailable: ReturnType<typeof externalPrograms.unavailableNow>): void =>
     rebuildAppMenu({
       os: hostTraits().os,
       settingsChord: keybindings.bindings['app.settings']?.[0],
       commandLine: commandLineSeam.available,
+      commandLineReason: programDisabledReason(unavailable, 'osascript'),
     });
+  // Drawn at once from the last look, then again after looking afresh, so a helper removed at runtime shows its reason.
+  installAppMenu = (keybindings: Keybindings): void => {
+    drawAppMenu(keybindings, externalPrograms.unavailableNow());
+    void externalPrograms.unavailableAfterLooking().then(
+      (unavailable) => drawAppMenu(keybindings, unavailable),
+      (error: unknown) => logCaught('main: redraw the menu after looking for programs', error),
+    );
+  };
   installAppMenu(initialPayload.keybindings);
   // The DISCOVERABLE entry point (020, FR-003): the cog menu's "About throng" item.
   // throng draws its own title bar (`frame: false`), so the native application menu
   // above never renders on screen — the cog is where users actually reach About.
-  ipcMain.on('throng:about:open', () => openAbout(aboutDeps));
+  ipcMain.on('throng:about:open', () => dialogRouter.about());
   // #123 — a user must be able to REACH the diagnostics. They will not know the path, and telling
   // them one over a bug report is how "please send your logs" becomes an unanswered question. The
   // folder opens in the OS file manager; nothing is read, uploaded or displayed in throng (the
@@ -1847,20 +2008,22 @@ if (isPrimaryInstance)
     container.get<IFileAccessInfo>(UI_TYPES.FileAccessInfo),
     () => filesService.activeRoot(),
   );
+  // 082 FR-128 — the `destroyed` listener each open holds is dropped when its dialog closes.
+  const propertiesListeners = new PropertiesListeners(properties);
   ipcMain.handle('throng:properties:open', async (event, relPaths: unknown) => {
     const paths = Array.isArray(relPaths) ? relPaths.filter((p): p is string => typeof p === 'string') : [];
     const opened = await properties.open(paths, (requestId, tally) => {
       if (!event.sender.isDestroyed()) event.sender.send('throng:properties:tally', { requestId, tally });
     });
     // A window that goes away cannot send its close.
-    event.sender.once('destroyed', () => properties.close(opened.requestId));
+    propertiesListeners.track(event.sender, opened.requestId);
     return opened;
   });
-  ipcMain.on('throng:properties:close', (_event, requestId: unknown) => properties.close(String(requestId)));
+  ipcMain.on('throng:properties:close', (_event, requestId: unknown) => propertiesListeners.release(String(requestId)));
   ipcMain.handle('throng:properties:showOs', (_event, absPath: unknown) => properties.showOsProperties(String(absPath)));
-  ipcMain.on('throng:files:startOsDrag', (event, relPaths: unknown) => {
-    if (!Array.isArray(relPaths) || !relPaths.every((p) => typeof p === 'string')) return;
-    startOsDrag(relPaths as string[], filesService.activeRoot(), (files) =>
+  ipcMain.handle('throng:files:startOsDrag', (event, relPaths: unknown) => {
+    if (!Array.isArray(relPaths) || !relPaths.every((p) => typeof p === 'string')) return { started: false };
+    return startOsDrag(relPaths as string[], filesService.activeRoot(), (files) =>
       event.sender.startDrag({
         file: files[0]!,
         files,
@@ -1894,23 +2057,6 @@ if (isPrimaryInstance)
    * project" for was therefore absent from the tree and offered by Quick Open — two mechanisms, two
    * answers, which is exactly what FR-006 forbids.
    */
-  /**
-   * Main's own root-keyed view of the daemon's projects (033 FR-069a, plan D3).
-   *
-   * ONE reader, not two: `registerEditorIpc`'s `listProjects` closure used to make its own
-   * `projects.list` call and discard `hiddenPaths` from the result, so the field was already one
-   * line away from where it was needed. Both go through here now (Principle VIII).
-   *
-   * Keyed by the index's own normalised root form. That is legitimate rather than convenient: hidden
-   * paths are keyed by project ID and the index by ROOT, and the two line up only because no two
-   * projects may share a root — the constraint that makes the id→root map total and unambiguous.
-   */
-  const projectsByRoot = new Map<
-    string,
-    // 060 #532 — `searchExcludeGlobs` rides the same list call: Find in Files reads it at scan time.
-    // 074 FR-072a — `htmlSafeSources`, the project's own safe HTML preview sources, rides the same call.
-    { id: string; rootFolder: string; hiddenPaths: string[]; searchExcludeGlobs: string[]; htmlSafeSources: string[] }
-  >();
   let attentionOnProjectsListed: ((projectIds: ReadonlySet<string>) => void) | null = null;
   const sameHidden = (a: readonly string[], b: readonly string[]): boolean =>
     a.length === b.length && a.every((v, i) => v === b[i]);
@@ -1999,7 +2145,7 @@ if (isPrimaryInstance)
    * above, the shell integration, the preview registry and the live settings are all in this scope
    * already, and nothing inside the resolver reaches for any of them itself. That is 043's recorded
    * continuation, unchanged and unwidened — the container owns the SEAMS (`FileSystem`,
-   * `PathForms`, `ExecutableExtensions`), and this file owns the graph built from them.
+   * `PathForms`, `ExecutableRule`, `ExecutableProbe`), and this file owns the graph built from them.
    *
    * `projectRootFor` is the whole of I2. The renderer names a project ID — `Panel.originProjectId`,
    * which it legitimately owns — and this closure turns it into a root from MAIN's own daemon-fed
@@ -2011,7 +2157,8 @@ if (isPrimaryInstance)
   const fileLinkResolver = new FileLinkResolver({
     fs: fileSystem,
     pathForms: container.get<IPathForms>(UI_TYPES.PathForms),
-    executables: container.get<IExecutableExtensions>(UI_TYPES.ExecutableExtensions),
+    executableRule: container.get<ExecutableRule>(UI_TYPES.ExecutableRule),
+    executableProbe: container.get<IExecutableProbe>(UI_TYPES.ExecutableProbe),
     projectRootFor: (originProjectId) =>
       originProjectId === undefined
         ? null
@@ -2021,9 +2168,19 @@ if (isPrimaryInstance)
     // FR-120 / SC-008: read per check, so a changed timeout applies to the next one with no restart.
     readLinkSettings: () => currentSettings.editor.links,
     volumes: platform.volumeRoots(),
+    hostLocality: container.get<IHostLocality>(UI_TYPES.HostLocality),
   });
   fileLinkResolver.setShell(shellIntegration);
-  registerLinkIpc(ipcMain, fileLinkResolver);
+  registerLinkIpc(ipcMain, fileLinkResolver, {
+    consent: {
+      enabled: () => currentSettings.confirmations.openFileInOs && !linkPromptDisabledByHarness(process.env, app.isPackaged),
+      ask: (item) => askConsent(linkPromptDeps, CONSENT_KINDS.openInOs, item),
+    },
+    remote: {
+      enabled: () => currentSettings.confirmations.openExternalLink && !linkPromptDisabledByHarness(process.env, app.isPackaged),
+      ask: (item) => askConsent(linkPromptDeps, CONSENT_KINDS.externalLink, item),
+    },
+  });
   /*
    * FR-069c's other half: an `explorer.excludeGlobs` change must reach the INDEX, not only the tree.
    *
@@ -2066,6 +2223,7 @@ if (isPrimaryInstance)
    * refuse to open, at the editor's limit, rather than declaring a second notion of searchable
    * (FR-045e).
    */
+  let editorCoordinatorRef: EditorCoordinator | null = null; // set once the coordinator exists, further down
   const fileSearch = new FileSearchService(
     fileSystem,
     // 060 #532 (FR-025) — Find in Files' OWN lists, never the File Explorer's excluded globs or its
@@ -2075,6 +2233,11 @@ if (isPrimaryInstance)
     () => currentSettings.editor.maxOpenFileBytes,
     pushFileSearchUpdate,
     () => currentSettings.editor.fallbackEncoding,
+    // 082 FR-141 — a file an editor holds open is scanned as its document reads, unsaved changes included.
+    (absPath) => {
+      const held = editorCoordinatorRef?.isOpen(absPath) ? editorCoordinatorRef.documentFor(absPath) : null;
+      return held === null || held === undefined ? null : (editorCoordinatorRef?.getContent(held.panelId)?.text ?? null);
+    },
   );
   // 062 FR-051 — an open run with its global exclusion list off keeps the folders it scans watched.
   searchNeedsWatched = (absRoot, relPath) => fileSearch.needsWatched(absRoot, relPath);
@@ -2223,6 +2386,11 @@ if (isPrimaryInstance)
   });
   const editorCoordinator = new EditorCoordinator(editorService, editorRecovery, {
     recoveryDebounceMs: 400,
+    autoSaveEnabled: () => currentSettings.editor.autoSave,
+    // 082: a network path is its own key, so a dropped share never blocks UI main on realpath.
+    fileKey: makeRealFileKey({ volumes: platform.volumeRoots() }),
+    // The linked-ancestor walk asks nothing of a network volume (082 FR-099, Principle XII).
+    volumes: platform.volumeRoots(),
     documentLifecycle: previewLifecycle,
     history: historyService,
     // FR-027c. Read at write time, from the LIVE settings — turning it off must take effect on the
@@ -2299,6 +2467,7 @@ if (isPrimaryInstance)
       win.webContents.send('throng:editor:focus', { panelId });
     },
   });
+  editorCoordinatorRef = editorCoordinator;
   /*
    * 044 — the one authority for open previews (data-model §10), beside the coordinator it observes.
    *
@@ -2705,6 +2874,10 @@ if (isPrimaryInstance)
   const outputRoutes = new TerminalOutputRoutes();
   registerTerminalIpc({
     outputRoutes,
+    whenProgramsConfirmed: sendPrograms,
+    programs,
+    reportCustomProblem: (p) => externalPrograms.reportCustom(p),
+    clearCustomProblem: (id) => externalPrograms.clearCustom(id),
     daemonClient,
     shellDetection: shellDetectionService,
     attachTimeoutMs: settings.attachTimeoutMs,
@@ -2734,6 +2907,7 @@ if (isPrimaryInstance)
     replaceForeignOnRestart = false;
     const res = await ensureDaemon({ ...daemonOptions(), replaceForeign });
     noteDaemonResult(res);
+    sendProgramsToDaemon();
     if (res.foreign) return false; // still someone else's: nothing of ours is serving
     return res.spawned || (await pingDaemon(settings.pipeName, settings.pingTimeoutMs));
   });
@@ -2781,7 +2955,7 @@ if (isPrimaryInstance)
       broadcast: (channel, payload) => broadcastToWindows(BrowserWindow.getAllWindows(), channel, payload),
       raise: (windowId) => {
         const win = attentionWindowOf(windowId);
-        if (win) raiseWindow(win, new ElectronDisplayInfo(() => screen.getAllDisplays()));
+        if (win) raiseWindow(win, new ElectronDisplayInfo(() => screen.getAllDisplays()), { minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT });
       },
       requestBadgeImage: (windowId, req) =>
         new Promise<string | null>((resolve) => {
@@ -2893,6 +3067,8 @@ if (isPrimaryInstance)
   });
   app.on('browser-window-created', (_event, win) => {
     const id = win.webContents.id;
+    // 082 FR-109 — edits still inside the auto-save debounce are written by main: the window's page cannot wait for it.
+    win.on('close', () => void editorCoordinator.flushAutoSaveFor(String(id)));
     win.on('closed', () => attentionService.onWindowClosed(id));
     // Window focus is main's to judge: a minimised window's renderer stops reporting (rAF pauses), so
     // its last report would keep a panel "attended" for ever.
@@ -2911,8 +3087,13 @@ if (isPrimaryInstance)
   });
   const daemonEvents = new DaemonEvents(settings.pipeName, daemonSupervisor, {
     onSignal: (signal) => attentionService.onSignal(signal),
-    onConnected: () => void attentionService.onDaemonConnected(),
-  }, outputRoutes);
+    onConnected: () => {
+      void attentionService.onDaemonConnected();
+      // A daemon that has just come up (or come back) holds no map: send it again.
+      programsPush.reset();
+      void sendPrograms();
+    },
+  }, outputRoutes, peerGate, externalPrograms);
   daemonEvents.start();
   /*
    * 057 FR-091 — a mark raised in the last 250 ms is still waiting out the sync debounce when the
@@ -2930,14 +3111,14 @@ if (isPrimaryInstance)
     attentionService.dispose();
   };
   app.on('will-quit', (event) => {
-    if (!attentionService.hasPendingSync()) {
-      stopAttention();
-      return;
-    }
-    event.preventDefault();
-    void Promise.race([attentionService.flush(), new Promise<void>((r) => setTimeout(r, 1000))]).finally(() => {
-      stopAttention();
-      app.exit(0);
+    // 082 FR-110 — an edit typed inside the recovery debounce is written before the process goes, on every
+    // quit path (the close flow flushes too; this covers the ones that skip it).
+    onWillQuit(event, {
+      attention: attentionService,
+      recovery: editorCoordinator,
+      stop: stopAttention,
+      exit: (code) => app.exit(code),
+      timeoutMs: 1000,
     });
   });
 
@@ -3175,6 +3356,8 @@ if (isPrimaryInstance)
    * this shutdown; null everywhere else, where the window close runs it as it always has.
    */
   const macLifecycle = hostTraits().os === 'macos' ? createMacLifecycle() : null;
+  /** Set when the system ends the session (082 FR-111); a macOS quit that follows is then let through. */
+  let sessionEnd: { ending: () => boolean } | null = null;
   /** A shutdown that will not finish: the app keeps running (and, on macOS, a later quit starts afresh). */
   const shutdownCancelled = (): void => {
     activeShutdown = null;
@@ -3323,6 +3506,8 @@ if (isPrimaryInstance)
       broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:appClose:cancelled', null);
       return;
     }
+    // 082 FR-110 — the last edits reach their recovery snapshots before the window, and the app, go.
+    await editorCoordinator.flushRecovery();
     driver.pointOfNoReturn();
     allowClose = true;
     // 070 FR-028 / #86: drained, so Preferences must not veto the close that ends the app — on macOS
@@ -3350,6 +3535,8 @@ if (isPrimaryInstance)
     app.on('before-quit', (e) => {
       // A main window already destroyed (the E2E harness's teardown, a crash) has no shutdown left to show: let it go.
       if (mainWindow.isDestroyed()) return;
+      // The system is ending the session (082 FR-112): this quit is neither held nor asked about; the save-on-quit runs.
+      if (sessionEnd?.ending()) return;
       const decision = macLifecycle.onBeforeQuit();
       if (decision === 'allow') return;
       e.preventDefault();
@@ -3394,6 +3581,23 @@ if (isPrimaryInstance)
     activeShutdown = driver;
     void finishShutdown(driver, [drainStep], 0);
   };
+
+  /*
+   * 082 FR-111, FR-112 — the operating system ending the session (log out, shut down): geometry first, then the
+   * same save-on-quit as the system quit above, without a prompt, on each platform's own route.
+   */
+  sessionEnd = wireSessionEnd({
+    os: hostTraits().os,
+    window: mainWindow,
+    powerMonitor,
+    saveGeometry: () => {
+      if (!mainWindow.isDestroyed()) saveWindowState(statePath, { ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() });
+    },
+    saveOnQuit: () => {
+      if (allowClose || mainWindow.isDestroyed() || systemQuit === 'running') return;
+      closeForSystemQuit();
+    },
+  });
 
   mainWindow.on('close', (e) => {
     if (allowClose) return;
@@ -3482,10 +3686,13 @@ if (isPrimaryInstance)
   // Lazy reopen (FR-013): the renderer asks to open a sub-workspace by id. If a
   // window is already open for it, raise + focus it; otherwise restore its saved
   // bounds (clamped onto a visible display, FR-017a / Constitution XI) and open it.
+  // 082 FR-124 — the opens still on their way to a window, so a second one made meanwhile finds the first.
+  const subWorkspaceOpens = new Map<string, Promise<OpenSubWorkspaceOutcome>>();
   ipcMain.on('throng:subworkspace:open', (_event, id: unknown) => {
     if (typeof id !== 'string' || id.length === 0) return;
     void (async () => {
       const outcome = await openSubWorkspace<BrowserWindow>(id, {
+        inFlight: subWorkspaceOpens,
         getChild: (childId) => windowManager.getChild(childId) as BrowserWindow | undefined,
 
         /*
@@ -3505,7 +3712,7 @@ if (isPrimaryInstance)
               y: saved.y,
               width: Math.max(saved.width, MIN_WIDTH),
               height: Math.max(saved.height, MIN_HEIGHT),
-            });
+            }, { minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT });
           } catch (error) {
             logCaught('main: load sub-workspace bounds', error);
             return undefined;
