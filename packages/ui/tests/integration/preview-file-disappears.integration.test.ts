@@ -11,12 +11,13 @@ import { EditorCoordinator } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { PreviewService } from '../../src/main/preview-service.js';
 import { lateListener, liveSettings, recordingPush, recordingWindows, until } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * #696 (044 FR-026, US2 scenario 6; 052: a move outside throng reads as a delete) — a previewed file that disappears
  * shows "the file no longer exists" in its panel, whatever kind of preview it is and however it went.
  */
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 let root: string;

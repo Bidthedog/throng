@@ -19,13 +19,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { writeConfigPatch, writeConfigDoc } from '../../src/main/config-write-ipc.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const tempDirs: string[] = [];
 
 function freshStore(): { store: FileConfigStore; root: string } {
   const root = mkdtempSync(join(tmpdir(), 'throng-patch-contract-'));
   tempDirs.push(root);
-  return { store: new FileConfigStore(root), root };
+  return { store: new FileConfigStore(root, NOTHING_TO_PROTECT), root };
 }
 
 /** Seed `settings.json` with exact text (including deliberately broken text). */

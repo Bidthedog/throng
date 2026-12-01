@@ -76,8 +76,10 @@ test('a sub-workspace window opens a dropped file from outside every project, an
       // A project's file is refused here too, and what the editor holds is untouched.
       await child.getByTestId(`os-drop-error-${inProject}-dismiss`).click();
       await expect(child.getByTestId(`os-drop-error-${inProject}`)).toHaveCount(0);
+      // One `os-drop-rejected` notice for the drop, naming the file (082 FR-130).
       await dropPath(child, 'p', inProject);
-      await expect(child.getByTestId(`os-drop-error-${inProject}`)).toBeVisible();
+      await expect(child.getByTestId('os-drop-rejected')).toBeVisible();
+      await expect(child.getByTestId('os-drop-rejected')).toContainText('inside.txt');
       await expect(child.getByTestId('editor-p')).toContainText('FIRST-FROM-OUTSIDE');
       await expect(child.getByTestId('editor-p')).not.toContainText('INSIDE-A-PROJECT');
 

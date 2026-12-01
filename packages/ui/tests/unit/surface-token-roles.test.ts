@@ -162,8 +162,11 @@ describe('the surface token split (FR-001 / SC-001)', () => {
     // `.resource-monitor` (055 FR-050) is the Resource Monitor's dialog card, on the same `.modal-overlay`.
     // `.preview-grid-width` (T10) is the grid's number prompt, a dialog card over its panel's own scrim.
     // `.throng-modal` (#732) is THE dialog box every modal is drawn in, panel or app scope.
+    // `.program-reason-card` (082 FR-014t) IS a notice card: the same card as `.notice` — its surface, border, radius and type —
+    // drawn inline where a feature is off instead of floating, so it takes the notice role's token.
+    // `.external-programs__group` (082 FR-014g) is a card inside the program dialog: a tenth of its own colour mixed into the card surface.
     const DIALOG_CARDS =
-      /^\.(modal|notice|capture-modal|colour-picker|picker|find-bar|app-closing__card|terminal-panel__starting|about-root|resource-monitor|preview-grid-width|throng-modal)$|^\.app-close-table th$/;
+      /^\.(modal|notice|program-reason-card|external-programs__group|capture-modal|colour-picker|picker|find-bar|app-closing__card|terminal-panel__starting|about-root|resource-monitor|preview-grid-width|throng-modal)$|^\.app-close-table th$/;
     // 055 R15 (FR-092, FR-094) — the Resource Monitor window's body IS a pane (`.resource-monitor`), and
     // these read its token only to sit ON it: the sticky column header must hide the rows scrolling under
     // it, and the heat scale's bars and key blend their colour into the pane behind them.

@@ -120,7 +120,7 @@ describe('the capture interval’s minimum and note (055 FR-004, T098, R11)', ()
     // minimum rather than the typed value: here the minimum is already stored, so nothing is written.
     const field = screen.getByTestId(`control-${KEY}`);
     fireEvent.change(field, { target: { value: '5000' } });
-    expect(await screen.findByTestId(`control-${KEY}-invalid`)).toHaveTextContent(`must be between ${formatGrouped(30_000)} and `);
+    expect(await screen.findByTestId(`control-${KEY}-invalid`)).toHaveTextContent(`is out of range: enter a value between ${formatGrouped(30_000)} and `);
     fireEvent.blur(field);
     await waitFor(() => expect(field).toHaveValue(formatGrouped(30_000)));
     expect(writes).not.toHaveBeenCalled();

@@ -6,8 +6,9 @@
  */
 import { connect, type Socket } from 'node:net';
 import process from 'node:process';
-import { resolveIpcAddress } from '@throng/core';
-import { selectPlatform } from '@throng/platform';
+import { resolveIpcAddress, type IExternalProgramResolver } from '@throng/core';
+import { detectedPrograms } from '@throng/core/testing';
+import { selectPlatform, type PlatformServices } from '@throng/platform';
 import { IpcServer } from '../../src/ipc-server.js';
 import { RpcRouter } from '../../src/rpc-router.js';
 import { TerminalEvents } from '../../src/terminal-events.js';
@@ -34,12 +35,21 @@ export interface TerminalDaemon {
   stop(): Promise<void>;
 }
 
+/**
+ * The programs this machine has, confirmed as a user's settings confirm them (082 FR-014). Without them the pty host
+ * starts no `taskkill` or `powershell`, so no terminal could be ended or its process tree read.
+ */
+export const PROGRAMS: IExternalProgramResolver = detectedPrograms(selectPlatform(process.platform).programDetection());
+
+/** This platform's services, built with {@link PROGRAMS}. */
+export const testPlatform = (): PlatformServices => selectPlatform(process.platform, PROGRAMS);
+
 let counter = 0;
 
 export async function startTerminalDaemon(opts: { elevated?: boolean } = {}): Promise<TerminalDaemon> {
   counter += 1;
   const pipeName = `\\\\.\\pipe\\throng-term-${process.pid}-${counter}`;
-  const platform = selectPlatform(process.platform);
+  const platform = testPlatform();
   const events = new TerminalEvents();
   const lockManager = new TerminalLockManager(platform.directoryLock());
   const elevation = { isElevated: () => opts.elevated === true };

@@ -7,6 +7,7 @@ import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { EditorService, type LoadRequest } from '../../src/main/editor-service.js';
 import { EditorCoordinator } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 018 / US9 — the drop/open decision against a REAL filesystem (FR-057…FR-066, SC-011/SC-012).
@@ -21,7 +22,7 @@ import { EditorRecovery } from '../../src/main/editor-recovery.js';
  * questions and must give the same answers.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let project: string;
 let outside: string;

@@ -26,7 +26,18 @@ const AFFECTED: readonly AffectedPanel[] = [
 
 const write = vi.fn(async (_entry: { text: string; mode: string }) => {});
 
+/*
+ * The card is a toast, and a toast leaves after `toastDurationMs` (068 FR-021, 3 s by default). On a loaded hosted Mac
+ * it left between the wait that saw `notice-body` and the line that read it (pipeline 46753882892, macOS xcode-27: a
+ * 3.9 s test, `body` null). This test compares what the card SAYS with what Copy copies, not how long the card stays,
+ * so it runs with a lifetime no run reaches, through the `?toastMs=` seam `os-drop-refusal.test.ts` uses too.
+ */
+const NO_EXPIRY = '?toastMs=600000';
+let pageSearch = '';
+
 beforeEach(() => {
+  pageSearch = window.location.search;
+  window.history.replaceState(null, '', NO_EXPIRY);
   write.mockClear();
   (window as unknown as { throng: unknown }).throng = {
     notices: { log: () => {} },
@@ -37,6 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete (window as unknown as { throng?: unknown }).throng;
+  window.history.replaceState(null, '', pageSearch || window.location.pathname);
 });
 
 interface Probe {

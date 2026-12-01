@@ -180,7 +180,7 @@ describe('every process entry starts its platform first', () => {
   ];
 
   it.each(entries)('%s', (_name, file) => {
-    expect(readFileSync(file, 'utf8')).toMatch(/\bstartPlatform\(\)/);
+    expect(readFileSync(file, 'utf8')).toMatch(/\bstartPlatform\(/);
   });
 
   it('renderer entries configure from what preload exposes', () => {

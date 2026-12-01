@@ -20,8 +20,9 @@ import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { EditorService } from '../../src/main/editor-service.js';
 import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

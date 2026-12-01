@@ -102,4 +102,21 @@ describe('the Link menu offers no editor for a binary file (#719, 045 FR-170e)',
     const { settled } = await openMenu(`${ROOT}/notes.txt`);
     expect(openIn(settled)).toEqual(expect.arrayContaining(EDITOR_ROWS));
   });
+
+  /*
+   * The menu's question is an `ask`: main answers it and raises nothing. Asked as an open, a file an editor in a
+   * background tab holds raised that editor, the tab switch closed the menu, and the menu was gone as it appeared
+   * (019 FR-008's AC8; main's half is `editor-open-question.integration.test.ts`).
+   */
+  it('asks main without opening: the question is marked ask', async () => {
+    const asked: unknown[] = [];
+    bridge(fileLink(`${ROOT}/notes.txt`, 'none'), { action: 'focus', panelId: 'e1', windowId: '1' });
+    Reflect.set((window as unknown as { throng: { editor: object } }).throng.editor, 'openInto', (req: unknown) => {
+      asked.push(req);
+      return Promise.resolve({ action: 'focus', panelId: 'e1', windowId: '1' });
+    });
+    await openMenu(`${ROOT}/notes.txt`);
+    expect(asked).not.toHaveLength(0);
+    for (const req of asked) expect(req).toMatchObject({ absPath: `${ROOT}/notes.txt`, ask: true });
+  });
 });

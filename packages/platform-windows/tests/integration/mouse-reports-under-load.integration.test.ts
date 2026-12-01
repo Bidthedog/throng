@@ -7,7 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import koffi from 'koffi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMouseReportCoalescer, type PtyHandle } from '@throng/core';
-import { NodePtyHost } from '@throng/platform-windows';
+import { detectedPrograms } from '@throng/core/testing';
+import { NodePtyHost, WindowsProgramDetection } from '@throng/platform-windows';
 
 /**
  * REPRO (#544) — under CPU load, mouse reports reach a mouse-reporting program in a throng terminal split in two,
@@ -97,7 +98,8 @@ function processControl() {
   };
 }
 
-const host = new NodePtyHost();
+/** taskkill and PowerShell as this machine has them, confirmed as a user's settings confirm them (082 FR-014). */
+const host = new NodePtyHost(undefined, undefined, { programs: detectedPrograms(new WindowsProgramDetection()) });
 let running: PtyHandle | undefined;
 let dir: string | undefined;
 

@@ -5,7 +5,11 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PtyHandle } from '@throng/core';
-import { NodePtyHost } from '@throng/platform-windows';
+import { detectedPrograms } from '@throng/core/testing';
+import { NodePtyHost, WindowsProgramDetection } from '@throng/platform-windows';
+
+/** taskkill and PowerShell as this machine has them, confirmed as a user's settings confirm them (082 FR-014). */
+const PROGRAMS = detectedPrograms(new WindowsProgramDetection());
 
 /*
  * A terminal's running command is read from one snapshot of the WHOLE process table, so any process
@@ -36,7 +40,7 @@ describe('NodePtyHost — a process elsewhere with a control character in its co
       windowsHide: true,
     });
     cwd = mkdtempSync(join(tmpdir(), 'throng-pty-'));
-    host = new NodePtyHost();
+    host = new NodePtyHost(undefined, undefined, { programs: PROGRAMS });
     handle = host.start({ file: cmd, args: [], cwd, cols: 80, rows: 24 });
     host.write(handle, 'ping -n 40 127.0.0.1\r\n');
 

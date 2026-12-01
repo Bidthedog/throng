@@ -15,6 +15,7 @@ import {
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { editDocument } from './helpers/edit-document.js';
 import { watchStarted } from './helpers/watch-started.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * u4 (044 T043/T044) — the injected `DocumentLifecycleListener` `EditorCoordinator` gains for
@@ -71,7 +72,7 @@ function throwingListener(): DocumentLifecycleListener & { arm(): void; thrown: 
   };
 }
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

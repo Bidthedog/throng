@@ -44,6 +44,10 @@ describe('the undo entry (R10)', () => {
         { from: join(h.rootA, 'b.txt'), to: join(h.rootB, 'dest', 'b.txt') },
       ],
       replaced: [{ path: join(h.rootB, 'dest', 'a.txt'), trashedAt: 1000 }],
+      placed: [
+        expect.objectContaining({ to: join(h.rootB, 'dest', 'a.txt'), kind: 'file', hash: expect.any(String) }),
+        expect.objectContaining({ to: join(h.rootB, 'dest', 'b.txt'), kind: 'file', hash: expect.any(String) }),
+      ],
       projects: { source: 'A', target: 'B' },
       at: 1000,
     });

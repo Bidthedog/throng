@@ -9,6 +9,7 @@ import { EditorCoordinator } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { PreviewService } from '../../src/main/preview-service.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * T062 (047 US6, R12) — `resolveWikiTargets`: candidates in order (`+.md`, `+.markdown`, exact), rooted
@@ -23,7 +24,7 @@ import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWind
  * the names ... until then". It is expected to fail to even import until core lands that module.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 const VIEWER = 7;
 

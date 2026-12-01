@@ -4,7 +4,7 @@ import {
   restoreFromRecycleBin,
   type RecycleBinCandidate,
   type RecycleBinSession,
-} from '../../src/main/recycle-bin-restore.js';
+} from '../../src/recycle-bin-restore.js';
 
 /**
  * The Recycle Bin restore's CHOICE, with the bin's enumeration injected — the PowerShell that lists it

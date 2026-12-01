@@ -11,6 +11,7 @@ import type { ElectronApplication } from '@playwright/test';
 import { resolveIpcAddress } from '@throng/core';
 import { skipIfElevated } from './admin.js';
 import { APP_CLOSE_TIMEOUT_MS, TERMINAL_OUTPUT_TIMEOUT_MS, cleanupTemp, TEST_SHELL, requestAppClose } from './harness.js';
+import { seededConfigRoot } from './support/external-programs-seed.js';
 
 /**
  * Poll the persisted layout for `needle` rather than sleeping and hoping the autosave landed
@@ -96,7 +97,7 @@ test('a pre-existing terminal reattaches after restart and still warns on close'
     chromiumSandbox: true, args: [mainEntry, `--user-data-dir=${userData}`], env: {
       ...process.env,
       THRONG_PIPE_NAME: pipe,
-      THRONG_CONFIG_ROOT: cfg,
+      THRONG_CONFIG_ROOT: seededConfigRoot(cfg),
       THRONG_TEST_SHELL_HISTORY: 'off',
     } });
   const stubDialog = (app: ElectronApplication): Promise<void> =>

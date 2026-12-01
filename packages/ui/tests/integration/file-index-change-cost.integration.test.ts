@@ -27,6 +27,7 @@ import type { IFileSystem } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { NodeFileWatcher } from '../../src/main/node-file-watcher.js';
 import { ProjectFileIndexService, type FileIndexUpdate } from '../../src/main/project-file-index.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** Folders in the fixture project — enough that a whole-project re-list is unmistakable. */
 const FOLDERS = 40;
@@ -83,7 +84,7 @@ describe('#482 — a changed file costs work proportional to the change', () => 
     const churn = join(root, 'work', 'churn.txt');
     await writeFile(churn, 'start\n');
 
-    const { fs, calls } = counting(new NodeFileSystem(async () => {}));
+    const { fs, calls } = counting(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT));
     const sent: FileIndexUpdate[] = [];
     service = new ProjectFileIndexService(
       fs,
@@ -134,7 +135,7 @@ describe('#482 — the targeted rescan alone keeps the index current', () => {
   async function open(build: (root: string) => Promise<void>, globs: string[] = []): Promise<string> {
     root = await mkdtemp(join(tmpdir(), 'throng-482-rescan-'));
     await build(root);
-    const counted = counting(new NodeFileSystem(async () => {}));
+    const counted = counting(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT));
     calls = counted.calls;
     sent = [];
     service = new ProjectFileIndexService(

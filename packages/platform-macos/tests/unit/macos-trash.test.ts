@@ -46,6 +46,23 @@ describe('MacosTrash (070 FR-022, research R6)', () => {
     expect(moves[0]?.[0]).toBe('/Users/dev/.Trash/a.txt 1');
   });
 
+  it('says, without restoring, whether an item can come back (082 FR-083)', async () => {
+    const { trash, present, moves } = trashWith();
+    await trash.trash('/Users/dev/p/a.txt');
+    expect(await trash.canRestore('/Users/dev/p/a.txt', 1000)).toBe(true);
+    expect(await trash.canRestore('/Users/dev/p/never.txt', 1000)).toBe(false);
+    expect(moves).toEqual([]);
+    present.clear(); // the Trash was emptied
+    expect(await trash.canRestore('/Users/dev/p/a.txt', 1000)).toBe(false);
+  });
+
+  it('does not ask what stands at the original path: an undo clears it after the check', async () => {
+    const { trash, present } = trashWith();
+    await trash.trash('/Users/dev/p/a.txt');
+    present.add('/Users/dev/p/a.txt');
+    expect(await trash.canRestore('/Users/dev/p/a.txt', 1000)).toBe(true);
+  });
+
   it('refuses, with a reason, to restore what it never trashed', async () => {
     await expect(trashWith().trash.restore('/Users/dev/p/never.txt', Date.now())).rejects.toThrow(/no longer in the Trash/);
   });

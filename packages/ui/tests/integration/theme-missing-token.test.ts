@@ -6,6 +6,7 @@ import { buildShippedDefaults, toCssVariables, THRONG_THEME, type Theme } from '
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { readConfigPayload } from '../../src/main/config-watcher.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * #643 — a theme file missing a token draws that THEME's value for it, never another theme's
@@ -29,7 +30,7 @@ afterEach(() => {
 async function activeThemeWithout(themeName: string, token: string, file?: Theme): Promise<string> {
   const root = mkdtempSync(join(tmpdir(), 'throng-theme-missing-'));
   temps.push(root);
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   await new ShippedDefaultsService(store, SHIPPED).seed();
   const settingsPath = join(root, 'settings.json');
   const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
@@ -43,7 +44,7 @@ async function activeThemeWithout(themeName: string, token: string, file?: Theme
 }
 
 const painted = async (root: string, token: string): Promise<string | undefined> =>
-  toCssVariables((await readConfigPayload(new FileConfigStore(root))).theme)[`--throng-colour-${token}`];
+  toCssVariables((await readConfigPayload(new FileConfigStore(root, NOTHING_TO_PROTECT))).theme)[`--throng-colour-${token}`];
 
 describe('a built-in theme missing a token draws its own value for it (#643)', () => {
   it('English Garden without Code File Icons draws English Garden\'s colour, not throng\'s', async () => {

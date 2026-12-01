@@ -37,6 +37,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildShippedDefaults } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
+
+// These tests are about the rename, not about ACLs: a copier that reports nothing to protect lets the write stage.
+const NOTHING_TO_PROTECT = { capture: async () => null, applyTo: async () => true };
 import { readConfigOnce } from '../../src/main/config-watcher.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
 
@@ -92,7 +95,7 @@ describe('a reset racing the watcher’s bounds correction (032 FR-002a, 031 FR-
   it('Reset to Defaults lands last: a correction computed before it never overwrites it', async () => {
     const root = mkdtempSync(join(tmpdir(), 'throng-reset-writeback-'));
     tempDirs.push(root);
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const service = new ShippedDefaultsService(store, SHIPPED);
     expect((await service.seed()).ok).toBe(true);
     const settingsPath = store.pathOf({ kind: 'settings' });

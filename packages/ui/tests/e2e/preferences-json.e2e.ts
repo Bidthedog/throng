@@ -27,6 +27,15 @@ test.afterAll(async () => {
   await shared?.close();
   for (const dir of cfgRoots.splice(0)) cleanupTemp(dir);
 });
+/**
+ * The text a user types over the whole settings document: `doc` plus the `externalPrograms` section the file already
+ * holds. A document without it raises the program dialog again (082 FR-014b2), and the dialog holds every window inert,
+ * so a later test in this shared app could not reach the cog.
+ */
+function typedDocument(doc: Record<string, unknown>): string {
+  const programs = readSettings(cfgRoot)?.externalPrograms;
+  return JSON.stringify(programs === undefined ? doc : { ...doc, externalPrograms: programs });
+}
 function readSettings(cfgRoot: string): any {
   try {
     return JSON.parse(readFileSync(join(cfgRoot, 'settings.json'), 'utf8'));
@@ -328,7 +337,7 @@ test('closing the Preferences window applies the JSON buffer (FR-017)', { tag: [
        * `throng`. Reproduced 3/3 by holding the load's answer until after the typing; the component
        * guard is `preferences-json-tab.test.ts`, "offers no editor until the document has loaded".
        */
-      await setEditorText(prefs, 'settings', '{"appearance":{"theme":"Matrix"}}');
+      await setEditorText(prefs, 'settings', typedDocument({ appearance: { theme: 'Matrix' } }));
       expect(
         readSettings(cfgRoot)?.appearance?.theme,
         'nothing may be written while the user is still typing (FR-017)',
@@ -655,7 +664,7 @@ test('an untouched document survives Ctrl+Z (#264); an external change does not 
 
       // ── Overwrite With These Changes keeps the buffer and puts it on disk.
       // An unsaved edit of the user's…
-      await setEditorText(prefs, 'settings', '{"appearance":{"theme":"Mine"}}');
+      await setEditorText(prefs, 'settings', typedDocument({ appearance: { theme: 'Mine' } }));
       // …and someone else changes the file underneath it.
       writeSettingsAtomic(cfgRoot, { appearance: { theme: 'Theirs' } });
       await expect(prefs.getByTestId('json-external-change')).toBeVisible();

@@ -12,6 +12,7 @@ import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { EXTERNAL_DELETE_SETTLE_MS } from '../../src/main/external-delete-settle.js';
 import { PreviewService } from '../../src/main/preview-service.js';
 import { lateListener, liveSettings, recordingPush, recordingWindows, until } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 081 US2, FR-013 — a standalone Markdown preview waits the same settle window before it says its file is gone (#728).
@@ -20,7 +21,7 @@ import { lateListener, liveSettings, recordingPush, recordingWindows, until } fr
  * the gap as a delete and showed "the file no longer exists" over a file that was back a moment later.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

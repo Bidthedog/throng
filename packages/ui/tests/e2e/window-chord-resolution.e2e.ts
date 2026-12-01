@@ -499,6 +499,33 @@ test('from a focused real terminal, Ctrl+Shift+Alt+Numpad0, Ctrl+Shift+Alt+M and
 
   // ── Ctrl+Shift+Alt+M focuses the File Explorer (FR-016, FR-117). ───────────────────────────────
   const beforeFocus = (await inputWrites(win, pid)) ?? [];
+  /*
+   * The 2026-12-01 misses (macOS xcode-27 run 46741108564, macos-26 nightly 46552538506) left the terminal's log
+   * holding only the chord's modifiers and focus in its textarea, which cannot tell "the M keydown never arrived"
+   * from "it was dispatched and focus came back". These two logs can: every keydown the window saw for the press,
+   * with whether the dispatcher took it, and every focus move after it.
+   */
+  await win.evaluate(() => {
+    const w = window as unknown as { __t049Trace?: string[] };
+    const trace: string[] = [];
+    w.__t049Trace = trace;
+    const t0 = performance.now();
+    const at = (): string => `${Math.round(performance.now() - t0)}ms`;
+    const name = (el: EventTarget | null): string => {
+      const h = el as HTMLElement | null;
+      return h?.tagName === undefined ? String(h) : `${h.tagName}.${String(h.className).split(' ')[0]}[${h.getAttribute('data-testid') ?? ''}]`;
+    };
+    window.addEventListener('keydown', (e) => {
+      const line = `${at()} keydown ${e.key}|${e.code} m${e.metaKey ? 1 : 0}c${e.ctrlKey ? 1 : 0}a${e.altKey ? 1 : 0}s${e.shiftKey ? 1 : 0} on ${name(e.target)}`;
+      // Read once every listener has run: `defaultPrevented` is the dispatcher's mark that it resolved the chord.
+      setTimeout(() => trace.push(`${line} prevented=${e.defaultPrevented}`), 0);
+    }, true);
+    // Each release with its target, which is fixed when the release starts: one logged on the textarea AFTER a focusin
+    // elsewhere is a release whose dispatch moved focus (the macOS miss `terminal-keyup-keeps-moved-focus.test.ts` holds).
+    window.addEventListener('keyup', (e) => trace.push(`${at()} keyup ${e.key}|${e.code} on ${name(e.target)}`), true);
+    window.addEventListener('focusin', (e) => trace.push(`${at()} focusin ${name(e.target)}`), true);
+    window.addEventListener('focusout', (e) => trace.push(`${at()} focusout ${name(e.target)}`), true);
+  });
   await win.keyboard.press(chordFor('focus.explorer'));
   /*
    * A macOS flake (pipeline 45011164348, xcode-27): focus never reached the tree within the poll, and the file's
@@ -524,6 +551,7 @@ test('from a focused real terminal, Ctrl+Shift+Alt+Numpad0, Ctrl+Shift+Alt+M and
         tree: tree === null ? null : { w: rect?.width, h: rect?.height, roleTree: tree.querySelector('[role="tree"]') !== null, hidden: getComputedStyle(tree).visibility },
         paneRail: document.querySelector('[data-testid="pane-rail-right"]') !== null,
         keys: diag?.keys.slice(-4) ?? null,
+        trace: (window as unknown as { __t049Trace?: string[] }).__t049Trace ?? null,
       };
     }, pid);
     throw new Error(`${(error as Error).message}\nfocus state after Ctrl+Shift+Alt+M: ${JSON.stringify(state)}`, { cause: error });

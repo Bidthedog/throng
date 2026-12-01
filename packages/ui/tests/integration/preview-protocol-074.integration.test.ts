@@ -18,6 +18,7 @@ import {
 } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { createPreviewProtocolHandler, readPreviewSource, type PreviewRunRef } from '../../src/main/preview-protocol.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const capped: PreviewProviderDescriptor = {
   id: 'capped',
@@ -68,7 +69,7 @@ beforeAll(async () => {
   const fs = new NodeFileSystem(
     () => Promise.reject(new Error('unused')),
     () => Promise.reject(new Error('unused')),
-  );
+  undefined, undefined, NOTHING_TO_PROTECT);
   handler = createPreviewProtocolHandler({ fs, previews: { run: (id) => runs.get(id) }, settings: () => settings, registry });
 });
 

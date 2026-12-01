@@ -46,6 +46,7 @@ function subject(launch: DeElevatingLauncher['launch']) {
   const integration = new ElectronShellIntegration(shell, async () => 'file', {
     launcher: { isAvailable: () => true, launch },
     isElevated: () => true,
+    programs: { resolve: (id: string) => ({ kind: 'ok' as const, path: id }), searchSkips: () => ({ launchDir: '', projectRoots: [] }) },
   });
   return { integration, direct };
 }

@@ -11,14 +11,15 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_APP_SETTINGS } from '@throng/core';
+import { DEFAULT_APP_SETTINGS, textFingerprint } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { EditorService } from '../../src/main/editor-service.js';
 import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { CsvGridService, gridDocumentIdFor, type CsvGridRuns } from '../../src/main/csv-grid-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;
@@ -97,6 +98,20 @@ describe('a grid edit with no editor open', () => {
     expect(coord.isOpen(file)).toBe(false);
     expect(await coord.openInto(file)).toEqual({ action: 'open' });
     expect(flushed).toEqual([PREVIEW]);
+  });
+
+  // 082 FR-065 (T254) — the grid names the text it was showing; main applies the edit only to that text.
+  it('refuses an edit made against text the document no longer holds, and changes nothing', async () => {
+    await writeFile(file, 'a,b\n1,2\n');
+    const shown = textFingerprint('a,b\n1,2\n');
+    expect(await service.edit({ panelId: PREVIEW, filePath: file, operation: setB2('x'), textFingerprint: shown })).toEqual({ ok: true, dirty: true });
+    // The document is now `a,b\n1,x\n`; a second edit still naming the first reading is stale.
+    const stale = await service.edit({ panelId: PREVIEW, filePath: file, operation: setB2('y'), textFingerprint: shown });
+    expect(stale).toEqual({ ok: false, reason: 'stale' });
+    expect(coord.getContent(GRID_DOC)?.text).toBe('a,b\n1,x\n');
+    // One that names the current text goes through, and one that names none is as before.
+    expect(await service.edit({ panelId: PREVIEW, filePath: file, operation: setB2('z'), textFingerprint: textFingerprint('a,b\n1,x\n') })).toMatchObject({ ok: true });
+    expect(await service.edit({ panelId: PREVIEW, filePath: file, operation: setB2('w') })).toMatchObject({ ok: true });
   });
 
   it('undoes one grid action in one step, back to clean', async () => {

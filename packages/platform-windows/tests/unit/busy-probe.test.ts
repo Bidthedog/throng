@@ -29,11 +29,17 @@ vi.mock('../../src/off-loop-exec.js', () => ({
     (execFile as unknown as (...a: unknown[]) => unknown)(file, args, options, callback),
 }));
 
+/** A resolver that has confirmed every program (082 FR-014): the path is the program's own name, so the calls read as before. */
+const CONFIRMED = {
+  resolve: (id: string) => ({ kind: 'ok' as const, path: id }),
+  searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+};
+
 /** A fresh module per test: the shared snapshot is module state, and must not leak between tests. */
 async function newHost() {
   vi.resetModules();
   const { NodePtyHost } = await import('../../src/node-pty-host.js');
-  return new NodePtyHost();
+  return new NodePtyHost(undefined, undefined, { programs: CONFIRMED });
 }
 
 /** `pid,ppid` lines, the shape the pid snapshot asks PowerShell for. Shell 100 has child 200. */

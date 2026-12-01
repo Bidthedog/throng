@@ -11,6 +11,7 @@ import { PreviewService, type PreviewHistoryHooks } from '../../src/main/preview
 import { CsvGridService, gridDocumentIdFor } from '../../src/main/csv-grid-service.js';
 import { NavigationHistoryService } from '../../src/main/navigation-history-service.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 073 T035 — the CSV provider's Last Preview Panel reuse (FR-060; 047 FR-010 – FR-016), reported in
@@ -21,7 +22,7 @@ import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWind
  * document registry the grid writes into (`CsvGridService`), wired as `main.ts` wires them.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const REQUESTER = 3;
 
 let root: string;

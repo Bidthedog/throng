@@ -56,6 +56,8 @@ export interface EditorDoc {
   text: string;
   version: number;
   dirty?: boolean;
+  /** 082 FR-102 — the language an earlier view chose for the document; `getContent` hands it to a view that mounts. */
+  languageOverride?: string | null;
   absPath?: string | null;
   fileMissing?: boolean;
   unloadable?: boolean;
@@ -68,6 +70,8 @@ export interface EditorDoc {
   lineEnding?: string;
   /** 059 FR-068 — how the document was read: `getContent` says so, so a remount shows the notice. */
   readNotice?: { kind: 'suspect' | 'reopened'; readAs: string } | null;
+  /** 082 FR-103 — the indentation the authority read once from the document; a view adopts it. */
+  indent?: { style: 'tabs' } | { style: 'spaces'; width: number } | null;
 }
 
 export interface EditorHarness {
@@ -278,6 +282,7 @@ export function mountEditor(opts: {
           text: doc.text,
           version: doc.version,
           dirty: doc.dirty ?? false,
+          ...(doc.indent !== undefined ? { indent: doc.indent } : {}),
         },
       });
     }
@@ -397,6 +402,8 @@ export function mountEditor(opts: {
           fileMissing: current.fileMissing ?? false,
           unloadable: current.unloadable ?? false,
           replaced: current.replaced ?? false,
+          ...(current.indent !== undefined ? { indent: current.indent } : {}),
+          languageOverride: current.languageOverride ?? null,
           encoding: current.encoding ?? 'utf8',
           hasBom: current.hasBom ?? false,
           lineEnding: current.lineEnding ?? 'lf',

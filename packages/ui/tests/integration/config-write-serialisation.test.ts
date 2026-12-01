@@ -20,6 +20,7 @@ import { buildShippedDefaults, DEFAULT_APP_SETTINGS, DEFAULT_KEYBINDINGS } from 
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { writeConfigDoc, writeConfigPatch } from '../../src/main/config-write-ipc.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const tempDirs: string[] = [];
 
@@ -32,7 +33,7 @@ function fresh(seed: unknown): {
   tempDirs.push(root);
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, 'settings.json'), `${JSON.stringify(seed, null, 2)}\n`, 'utf8');
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   return { store, svc: new ShippedDefaultsService(store, buildShippedDefaults()), root };
 }
 
@@ -53,7 +54,7 @@ function freshKeybindings(): { store: FileConfigStore; svc: ShippedDefaultsServi
     `${JSON.stringify(DEFAULT_KEYBINDINGS, null, 2)}\n`,
     'utf8',
   );
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   return { store, svc: new ShippedDefaultsService(store, buildShippedDefaults()), root };
 }
 

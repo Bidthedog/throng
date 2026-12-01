@@ -15,6 +15,7 @@ import {
   shutdownApp,
   TEST_SHELL,
 } from './harness.js';
+import { seededConfigRoot } from './support/external-programs-seed.js';
 
 const WINDOWS = process.platform === 'win32';
 /** The shell these tests drive: Windows PowerShell (PSReadLine) on Windows, {@link TEST_SHELL} elsewhere. */
@@ -211,7 +212,7 @@ test('an OSC 52 sequence from inside the terminal writes to the system clipboard
       env: {
         ...process.env,
         THRONG_PIPE_NAME: pipe,
-        THRONG_CONFIG_ROOT: cfg,
+        THRONG_CONFIG_ROOT: seededConfigRoot(cfg),
         THRONG_TEST_SHELL_HISTORY: 'off',
       },
     });
@@ -352,7 +353,7 @@ test.describe('the two tests that need the in-process clipboard seam', () => {
       env: {
         ...process.env,
         THRONG_PIPE_NAME: pipe,
-        THRONG_CONFIG_ROOT: cfg,
+        THRONG_CONFIG_ROOT: seededConfigRoot(cfg),
         THRONG_E2E_CLIPBOARD: 'memory',
         // The same argument, one resource along: this file types into a REAL PowerShell, and
         // PSReadLine would write every one of those commands into the developer's own history

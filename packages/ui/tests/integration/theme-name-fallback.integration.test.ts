@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { THRONG_THEME } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { readConfigOnce } from '../../src/main/config-watcher.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * A settings-named theme that is not there (021 / #6).
@@ -58,7 +59,7 @@ describe('a settings-named theme that does not exist (#6)', () => {
     const root = freshRoot();
     writeSettings(root, { appearance: { theme: 'Ghost' } });
 
-    const { payload } = await readConfigOnce(new FileConfigStore(root));
+    const { payload } = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
 
     expect(payload.theme.name).toBe(THRONG_THEME.name);
     expect(payload.theme.colours.accent).toBe(THRONG_THEME.colours.accent);
@@ -68,7 +69,7 @@ describe('a settings-named theme that does not exist (#6)', () => {
     const root = freshRoot();
     writeSettings(root, { appearance: { theme: 'Ghost' } });
 
-    await readConfigOnce(new FileConfigStore(root));
+    await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
 
     expect(themeFiles(root), 'a stray Ghost.json is #6 itself').not.toContain('Ghost.json');
   });
@@ -82,7 +83,7 @@ describe('a settings-named theme that does not exist (#6)', () => {
     const root = freshRoot();
     writeSettings(root, { appearance: { theme: 'Ghost' } });
 
-    const { payload } = await readConfigOnce(new FileConfigStore(root));
+    const { payload } = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
 
     expect(payload.settings.appearance.theme).toBe('Ghost');
   });
@@ -99,7 +100,7 @@ describe('a settings-named theme that does not exist (#6)', () => {
     );
     writeSettings(root, { appearance: { theme: 'Daylight' } });
 
-    const { payload } = await readConfigOnce(new FileConfigStore(root));
+    const { payload } = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
 
     expect(payload.theme.name).toBe('Daylight');
     expect(payload.theme.colours.accent).toBe('#00ff41');
@@ -128,7 +129,7 @@ describe('a settings-named theme that does not exist (#6)', () => {
     );
     writeSettings(root, { appearance: { theme: '../off-tree' } });
 
-    const { payload } = await readConfigOnce(new FileConfigStore(root));
+    const { payload } = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
 
     expect(payload.theme.name, 'the traversal was refused before it became a path').toBe(
       THRONG_THEME.name,

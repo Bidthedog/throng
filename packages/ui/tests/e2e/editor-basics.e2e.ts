@@ -117,9 +117,10 @@ test('the File Explorer pane gates Ctrl+S (no-op) and highlights when active', {
       await expect(win.getByTestId('files-pane')).toHaveAttribute('data-active-pane', 'true');
       // The highlight border is an overlay pseudo-element rendered ABOVE the tree
       // row selection box (FR-071) — assert the ::after border + its stacking.
+      // 082 FR-172: the outline is drawn on the File Explorer PANEL (the pane also holds the Notifications panel, which has its own).
       // 046 FR-073: the outline is as thin as the pane's own default border (`.pane--explorer`'s
       // border-left), read from the live pane rather than spelled, and never the workspace panels' 2px.
-      const overlay = await win.getByTestId('files-pane').evaluate((el) => {
+      const overlay = await win.getByTestId('explorer-panel').evaluate((el) => {
         const s = getComputedStyle(el, '::after');
         const pane = el.closest('.pane--explorer');
         return {
@@ -129,7 +130,7 @@ test('the File Explorer pane gates Ctrl+S (no-op) and highlights when active', {
           pe: s.pointerEvents,
         };
       });
-      expect(overlay.paneBorder, 'files-pane is not inside .pane--explorer').not.toBeNull();
+      expect(overlay.paneBorder, 'explorer-panel is not inside .pane--explorer').not.toBeNull();
       expect(overlay.border, 'the highlight outline is as thin as the pane border').toBe(overlay.paneBorder);
       expect(Number(overlay.z), 'the highlight sits above the tree row selection').toBeGreaterThan(0);
       expect(overlay.pe, 'the highlight never intercepts clicks on the tree').toBe('none');

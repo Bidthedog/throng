@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   runDirectoryLockContract,
   runElevationContract,
+  detectedPrograms,
   runFontEnumerationContract,
   runPathFormsContract,
   runPlatformInfoContract,
@@ -13,6 +14,7 @@ import {
 } from '@throng/core/testing';
 import { MACOS_SHELL_SEARCH_DIRS, PosixDirectoryLock, PosixElevation, PosixPathForms, PosixShellDetection } from '@throng/platform-node';
 import { MacosFontEnumeration, MacosPlatformInfo } from '../../src/macos-simple-services.js';
+import { MacosProgramDetection } from '../../src/macos-program-detection.js';
 
 /**
  * Layer: contract. Each class meets the same shared suite as the Windows and Linux ones, against the real macOS
@@ -97,9 +99,9 @@ describe.skipIf(skipUnlessMacos('drives real macOS shells, folders and the syste
 });
 
 describe.skipIf(skipUnlessMacos('asks AppKit for its font families'))('macOS font enumeration (070 research R8)', () => {
-  runFontEnumerationContract('MacosFontEnumeration', () => new MacosFontEnumeration());
+  runFontEnumerationContract('MacosFontEnumeration', () => new MacosFontEnumeration(detectedPrograms(new MacosProgramDetection())));
 
   it('lists Menlo, which every supported macOS ships', async () => {
-    expect(await new MacosFontEnumeration().listInstalledFamilies()).toContain('Menlo');
+    expect(await new MacosFontEnumeration(detectedPrograms(new MacosProgramDetection())).listInstalledFamilies()).toContain('Menlo');
   });
 });

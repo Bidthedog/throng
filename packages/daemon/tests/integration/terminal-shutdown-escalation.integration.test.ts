@@ -12,7 +12,7 @@ import { TerminalService } from '../../src/terminal-service.js';
 import { TerminalEvents } from '../../src/terminal-events.js';
 import { TerminalLockManager } from '../../src/terminal-lock-manager.js';
 import { RpcRouter } from '../../src/rpc-router.js';
-import { CMD, waitFor } from './terminal-harness.js';
+import { CMD, PROGRAMS, waitFor } from './terminal-harness.js';
 
 /**
  * 051 FR-015 / FR-015a — shutdown leaves nothing behind even when an end FAILS: the failure is
@@ -97,7 +97,7 @@ describe.skipIf(skipUnlessWindows("the table, the shell and the console host are
     // Every process, not just this one's console hosts: a parent id outlives its process, so a shell given a reused pid
     // looks like the parent of whatever that pid once started. On a gate runner that was csrss.exe.
     const before = new Set(processTable().map((r) => r.pid));
-    const host = new RefusingHost();
+    const host = new RefusingHost(undefined, undefined, { programs: PROGRAMS });
     const events = new TerminalEvents();
     const output = new Map<string, string>();
     events.publishOutput = (panelId: string, _sessionId: number, data: string) =>

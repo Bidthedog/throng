@@ -43,7 +43,7 @@ describe('MacosFileAccessInfo (070 FR-023, research R11)', () => {
     const run: RunTool = async (file, args) => {
       const id = Number(args.at(-1));
       if (id === UNUSED_ID) return null;
-      return file.endsWith('/id') ? files.userName : `name: staff\npassword: *\ngid: ${id}\n`;
+      return file === 'id' ? files.userName : `name: staff\npassword: *\ngid: ${id}\n`;
     };
     await runFileAccessInfoContract({
       make: () => new MacosFileAccessInfo(run),

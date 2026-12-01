@@ -169,6 +169,7 @@ describe('CsvBody edits through main (FR-035 – FR-037)', () => {
         panelId: 'p1',
         filePath: FILE,
         operation: { kind: 'setCells', cells: [{ row: 0, col: 0, value: 'x' }] },
+        textFingerprint: expect.any(String),
       }),
     );
   });

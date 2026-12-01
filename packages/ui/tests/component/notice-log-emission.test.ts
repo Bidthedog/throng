@@ -64,6 +64,7 @@ interface LoggedRecord {
   affectedCount?: number;
   detail?: string;
   affectedDetails?: readonly { panel: string; detail: string }[];
+  joined?: readonly string[];
 }
 
 let logged: LoggedRecord[] = [];
@@ -308,11 +309,12 @@ describe('a notice that GROWS is a further event (FR-006a/FR-005c/FR-048a)', () 
     expect(growth.affectedCount).toBe(2);
     // It NAMES what joined rather than merely counting: a record saying "now 2" would leave a reader
     // unable to tell which panel the second one was.
-    expect(growth.message).toContain('Also affecting: Tab 1 — Docs.');
+    expect(growth.joined).toEqual(['Tab 1 — Docs']);
+    expect(growth.message, 'no name sits in the sentence (082 FR-150)').not.toContain('Docs');
     expect(growth.message, 'the growth re-announced a panel already reported').not.toContain('Shell');
     // …and the first record stands unaltered beside it. Growth appends; it does not rewrite.
     expect(logged[0]!.affectedCount).toBe(1);
-    expect(logged[0]!.message).not.toContain('Also affecting');
+    expect(logged[0]!.joined).toBeUndefined();
 
     // One notice on screen throughout — the growth joined it, it did not stack beside it.
     expect(cards()).toHaveLength(1);
@@ -344,7 +346,7 @@ describe('a notice that GROWS is a further event (FR-006a/FR-005c/FR-048a)', () 
      */
     expect(logged).toHaveLength(2);
     expect(logged[1]!.affectedCount).toBe(2);
-    expect(logged[1]!.message).toContain('Also affecting: Tab 1 — Docs.');
+    expect(logged[1]!.joined).toEqual(['Tab 1 — Docs']);
     expect(logged[0]!.affectedCount).toBe(1);
 
     // …and each record carries its OWN panel's raw error (FR-048a) — the growth record names only

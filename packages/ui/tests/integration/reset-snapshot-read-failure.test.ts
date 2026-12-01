@@ -32,6 +32,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildShippedDefaults } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
+
+// These tests are about the rename, not about ACLs: a copier that reports nothing to protect lets the write stage.
+const NOTHING_TO_PROTECT = { capture: async () => null, applyTo: async () => true };
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
 import { writeConfigPatch } from '../../src/main/config-write-ipc.js';
 
@@ -83,7 +86,7 @@ async function customisedRoot(): Promise<{
 }> {
   const root = mkdtempSync(join(tmpdir(), 'throng-reset-snapshot-'));
   tempDirs.push(root);
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   const service = new ShippedDefaultsService(store, SHIPPED);
   expect((await service.seed()).ok).toBe(true);
   const toggled = await writeConfigPatch(store, { kind: 'settings' }, [

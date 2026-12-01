@@ -104,7 +104,7 @@ describe('throng:links:* \u2014 what each handler forwards, and what it answers'
     const { service, seen } = fakeService();
     registerLinkIpc(ipc, service);
     await expect(ipc.handles.get('throng:links:reveal')!(event(1), REQUEST)).resolves.toEqual({ ok: true });
-    await expect(ipc.handles.get('throng:links:open')!(event(1), REQUEST)).resolves.toEqual({
+    await expect(ipc.handles.get('throng:links:open')!(event(1), { ...REQUEST, route: 'explicit' })).resolves.toEqual({
       ok: false,
       reason: 'gone',
       path: 'D:\\p\\a.txt',
@@ -362,7 +362,7 @@ describe('throng:links:* — T147: reason ‘unreachable’ passes through all f
     const ipc = fakeIpc();
     registerLinkIpc(ipc, unreachableService());
     for (const channel of ['throng:links:reveal', 'throng:links:open']) {
-      await expect(ipc.handles.get(channel)!(event(1), REQUEST), channel).resolves.toEqual({
+      await expect(ipc.handles.get(channel)!(event(1), { ...REQUEST, route: 'explicit' }), channel).resolves.toEqual({
         ok: false,
         reason: 'unreachable',
         path: '\\\\fileserver\\home\\a.txt',
@@ -418,7 +418,7 @@ describe('throng:links:* — T205 / I7: the whitelist admits wslFlavour: true an
     const { service, seen } = fakeService();
     registerLinkIpc(ipc, service);
     await ipc.handles.get('throng:links:reveal')!(event(1), { ...REQUEST, wslFlavour: true });
-    await ipc.handles.get('throng:links:open')!(event(1), { ...REQUEST, wslFlavour: true });
+    await ipc.handles.get('throng:links:open')!(event(1), { ...REQUEST, wslFlavour: true, route: 'explicit' });
     await ipc.handles.get('throng:links:follow')!(event(1), { ...REQUEST, wslFlavour: true });
     expect(seen.map((s) => s.request.wslFlavour)).toEqual([true, true, true]);
   });

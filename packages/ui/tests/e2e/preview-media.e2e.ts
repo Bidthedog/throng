@@ -25,7 +25,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { openApp, createProject, cleanupTemp, geom, HOST_OS, type OpenApp } from './harness.js';
+import { openApp, createProject, cleanupTemp, geom, HOST_OS, pressAction, type OpenApp } from './harness.js';
 
 /**
  * The app's primary modifier for input sent through Electron's own input path: macOS binds Cmd where the others bind
@@ -499,4 +499,98 @@ test('the hostile image, SVG (as a file, a fence and an embed), PDF and HTML fix
   );
   expect(flags, 'a hostile script ran in the renderer').toEqual([]);
   await expect(frame.locator('script, iframe, object, embed, base, meta[http-equiv="refresh"]')).toHaveCount(0);
+});
+
+/**
+ * 082 FR-178 — the last zoom and page layout set in a PDF preview are kept for the user, in a file in the app's state folder
+ * (not settings.json), and the next PDF that opens in a NEW preview starts there. A real app is the reason: that main wrote the
+ * file, and that a fresh panel reads it back through the preload bridge, are facts about two processes.
+ */
+test('a PDF zoomed and set to two pages leaves the next PDF preview opening at that zoom and layout (FR-178)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+  const { win, app } = shared!;
+  await closePreviews(win);
+
+  const first = await previewFromTree(win, 'pages-3.pdf');
+  await expect(win.getByTestId(`preview-pdf-${first}`).locator('canvas').first()).toBeVisible({ timeout: 20_000 });
+  await win.getByTestId(`pdf-zoom-actual-${first}`).click();
+  await win.getByTestId(`pdf-zoom-in-${first}`).click();
+  await win.getByTestId(`pdf-layout-two-${first}`).click();
+  await expect(win.getByTestId(`preview-status-readout-${first}`)).toContainText('125%');
+
+  // Main wrote it, outside settings.json.
+  const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'));
+  const file = join(userData, 'remembered-views.json');
+  await expect
+    .poll(() => {
+      try {
+        return JSON.parse(readFileSync(file, 'utf8')).pdf;
+      } catch {
+        return null;
+      }
+    }, { timeout: 10_000 })
+    .toEqual({ fit: false, scale: 1.25, layout: 'two' });
+
+  // Closed, and another PDF opens in a NEW preview: it starts there.
+  await closePreviews(win);
+  const next = await previewFromTree(win, 'pages-40.pdf');
+  expect(next).not.toBe(first);
+  await expect(win.getByTestId(`preview-pdf-${next}`).locator('canvas').first()).toBeVisible({ timeout: 20_000 });
+  await expect(win.getByTestId(`pdf-layout-two-${next}`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(win.getByTestId(`preview-status-readout-${next}`)).toContainText('125%');
+
+  // Put the app's remembered view back where the other tests expect it.
+  await win.getByTestId(`pdf-layout-single-${next}`).click();
+  await win.getByTestId(`pdf-fit-${next}`).click();
+});
+
+/**
+ * 082 FR-184 — a PDF preview's scroll belongs to a history entry for one file, never to the panel. Real layout is the reason: a
+ * PDF's pages have height only in a real window, so where the scroller sits after a file swap cannot be seen in jsdom.
+ */
+test('a PDF opens at its top whatever the last one left, Back and Forward bring each file\'s own place back, and the file already shown opens at its top again (FR-184)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+  const { win } = shared!;
+  await closePreviews(win);
+
+  const id = await previewFromTree(win, 'pages-40.pdf');
+  const scroller = win.getByTestId(`preview-pdf-${id}`);
+  await expect(scroller.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
+  const top = (): Promise<number> => scroller.evaluate((el) => el.scrollTop);
+  // Read 40 pages down.
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 2;
+  });
+  await expect.poll(top).toBeGreaterThan(500);
+  const left = await top();
+
+  // Another file, opened from the explorer into the same preview: at ITS top, not where this one was left.
+  await win.getByTestId('file-explorer-tree').getByText('pages-3.pdf', { exact: true }).click();
+  await expect(win.getByTestId(`preview-status-readout-${id}`)).toContainText('of 3', { timeout: 20_000 });
+  await expect.poll(top, { message: 'a new file opens at its top' }).toBe(0);
+
+  // Back and Forward by their chords, once the panel holds the keyboard again (an explorer click took it): Back returns to the
+  // long file at the place its entry recorded, Forward to the short one.
+  const step = async (action: 'navigate.back' | 'navigate.forward'): Promise<void> => {
+    await win.getByTestId(`panel-handle-${id}`).click();
+    await pressAction(win, action);
+  };
+  await step('navigate.back');
+  await expect(win.getByTestId(`preview-status-readout-${id}`)).toContainText('of 40', { timeout: 20_000 });
+  await expect.poll(top, { message: 'Back restores the place the entry recorded' }).toBeGreaterThan(left / 2);
+  await step('navigate.forward');
+  await expect(win.getByTestId(`preview-status-readout-${id}`)).toContainText('of 3', { timeout: 20_000 });
+  await step('navigate.back');
+  await expect(win.getByTestId(`preview-status-readout-${id}`)).toContainText('of 40', { timeout: 20_000 });
+
+  // The long file opened again from the explorer is a new open, not a return: at its top, not where it was left.
+  await win.getByTestId('file-explorer-tree').getByText('pages-40.pdf', { exact: true }).click();
+  await expect(win.getByTestId(`preview-status-readout-${id}`)).toContainText('of 40', { timeout: 20_000 });
+  await expect.poll(top, { message: 'a file opened again opens at its top' }).toBe(0);
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 2;
+  });
+  await expect.poll(top).toBeGreaterThan(left / 2);
+
+  // The same file opened again from the explorer opens as a new file: at its top.
+  await win.getByTestId('file-explorer-tree').getByText('pages-40.pdf', { exact: true }).click();
+  await expect.poll(top, { message: 'the file already shown, opened again, opens at its top' }).toBe(0);
 });

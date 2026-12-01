@@ -449,6 +449,15 @@ const ALLOWED: readonly Allowed[] = [
   ...allow(`${CORE_SRC}/preview/wiki-links.ts`, 'literal', ['.md', '.markdown'], 'the note extensions a `[[wikilink]]` target resolves to (047 FR-048) — Markdown syntax, not a provider selection'),
 
   /*
+   * 082 FR-067 — a task checkbox exists only in Markdown source (054 FR-022), and main's task toggle changes the
+   * source on the lines the Markdown parse draws as boxes. Main may not import a provider's renderer folder, so the
+   * parser is named here: the toggle is a Markdown-only feature the spec gives that document type, selects no provider
+   * and a new provider needs no edit.
+   */
+  ...allow(`${UI_SRC}/main/drawn-task-lines.ts`, 'identifier', ['MarkdownIt', 'md'], '082 FR-067 — the Markdown block parser the task toggle reads drawn task lines with; Markdown-only feature, no provider selection'),
+  ...allow(`${UI_SRC}/main/drawn-task-lines.ts`, 'literal', ['markdown-it'], '082 FR-067 — the package the Markdown preview itself parses with'),
+
+  /*
    * 080 FR-004a — the guide map is an index of the user guide: its Markdown page, the task headings that name
    * Markdown, and the ids each task teaches. It selects nothing; docs-currency.test.ts requires every preview
    * provider to appear in it, so a new provider is ADDED here as data, never branched on.

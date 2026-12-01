@@ -44,7 +44,7 @@ describe('nothing bypasses the external-link prompt (080 FR-063)', () => {
 
   it('wraps the app shell integration once, where main builds it', () => {
     const main = readFileSync(join(MAIN_DIR, 'main.ts'), 'utf8');
-    expect(main).toMatch(/const baseShellIntegration = createAppShellIntegration\(shell\);/);
+    expect(main).toMatch(/const baseShellIntegration = createAppShellIntegration\(shell, \{ programs \}\);/);
     expect(main).toMatch(/const shellIntegration = withExternalLinkPrompt\(baseShellIntegration,/);
     expect(main.match(/createAppShellIntegration\(/g)).toHaveLength(1);
   });

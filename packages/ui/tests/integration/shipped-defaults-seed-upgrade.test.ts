@@ -20,7 +20,7 @@ import {
 } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
-import { skipOnMacos } from '@throng/core/testing';
+import { skipOnMacos, NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** First-run seeding + additive upgrade (010, US6 / FR-015/015a). */
 const tempDirs: string[] = [];
@@ -39,7 +39,7 @@ const readJson = (p: string): unknown => JSON.parse(readFileSync(p, 'utf8'));
 describe('ShippedDefaultsService.seed (first run)', () => {
   it('writes settings + keybindings + all built-in themes + version marker, equal to the record', async () => {
     const root = freshRoot();
-    const service = new ShippedDefaultsService(new FileConfigStore(root), SHIPPED);
+    const service = new ShippedDefaultsService(new FileConfigStore(root, NOTHING_TO_PROTECT), SHIPPED);
     const res = await service.seed();
     expect(res.ok).toBe(true);
 
@@ -54,7 +54,7 @@ describe('ShippedDefaultsService.seed (first run)', () => {
 
   it('is non-destructive: preserves a document the user pre-placed (create-if-absent)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     // A partial config: only keybindings.json exists (mirrors the e2e harness).
     await store.write({ kind: 'keybindings' }, { version: 1, bindings: { 'zoom.in': ['F8'] } });
     const kbBefore = readFileSync(join(root, 'keybindings.json'), 'utf8');
@@ -71,7 +71,7 @@ describe('ShippedDefaultsService.seed (first run)', () => {
 describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value rewrites)', () => {
   it('adds a newly-shipped theme without touching existing values', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     // A "previous version" record that lacks the Ubuntu theme.
     const prevThemes = { ...SHIPPED.themes };
     delete (prevThemes as Record<string, Theme>).Ubuntu;
@@ -92,7 +92,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
 
   it('materialises a newly-added property into a built-in AND a custom theme, without changing existing values', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await new ShippedDefaultsService(store, SHIPPED).seed();
 
     // Simulate "the theme shape gained a new colour token" by STRIPPING an existing
@@ -120,7 +120,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
 
   it('is idempotent: a second upgrade changes nothing and records the version', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await new ShippedDefaultsService(store, SHIPPED).seed();
     const service = new ShippedDefaultsService(store, SHIPPED);
 
@@ -142,7 +142,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
 
   it('removes the glyph map, per-icon overrides and icon set choice from built-in and user themes, once (069 FR-017, FR-018, FR-020)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     // A configuration last upgraded before icon sets existed: it is the move to 34 that drops the set choice.
     await new ShippedDefaultsService(store, { ...SHIPPED, version: ICON_SET_UPGRADE_VERSION - 1 }).seed();
     const legacy = { icons: { save: 'S' }, iconOverrides: { save: 'X' }, iconPack: 'throng-svg' };
@@ -168,7 +168,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
 
   it('keeps a set the user chose after the icon set upgrade through every later upgrade (069 FR-014, FR-020)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await new ShippedDefaultsService(store, SHIPPED).seed();
     for (const name of ['Light', 'Mine']) {
       const base = name === 'Mine' ? { ...SHIPPED.themes.throng, name: 'Mine' } : readJson(join(root, 'themes', `${name}.json`));
@@ -196,7 +196,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
     /** A config root as an installation on shipped-defaults v4 would have left it. */
     function existingInstall(globs: string[]): { root: string; store: FileConfigStore } {
       const root = freshRoot();
-      const store = new FileConfigStore(root);
+      const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
       writeFileSync(
         join(root, 'settings.json'),
         `${JSON.stringify({ ...DEFAULT_APP_SETTINGS, explorer: { ...DEFAULT_APP_SETTINGS.explorer, excludeGlobs: globs } }, null, 2)}\n`,
@@ -256,7 +256,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
       // The rule `resetLeaf` established, and it binds harder here: this runs unattended at startup,
       // so guessing at a document it cannot read would replace choices the user can still repair.
       const root = freshRoot();
-      const store = new FileConfigStore(root);
+      const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
       writeFileSync(join(root, 'settings.json'), '{ not json', 'utf8');
       expect(await new ShippedDefaultsService(store, SHIPPED).upgrade()).toMatchObject({ ok: true });
       expect(readFileSync(join(root, 'settings.json'), 'utf8')).toBe('{ not json');
@@ -334,7 +334,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
     /** A config root as an installation on shipped-defaults v6 would have left it. */
     function v6Install(): { root: string; store: FileConfigStore } {
       const root = freshRoot();
-      const store = new FileConfigStore(root);
+      const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
       // The v6 SETTINGS document, not the live one: version 6 wrote `run` and 250, and an install
       // holding today's defaults is an install the guard has nothing to do to.
       writeFileSync(
@@ -438,7 +438,7 @@ describe('ShippedDefaultsService.upgrade (additive, plus the 043 guarded value r
 
     it('leaves the whole section alone when the user changed any one leaf of it', async () => {
       const root = freshRoot();
-      const store = new FileConfigStore(root);
+      const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
       // Built from the V6 section, so "the user changed one leaf" is a statement about the document
       // the guard is actually comparing against rather than about today's defaults.
       const mine = { ...V6_SEARCH_IN_FILES_SETTINGS, openTarget: 'new' };
@@ -486,7 +486,7 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
   /** A config root as an installation on shipped-defaults v11 would have left it. */
   function v11KeybindingsInstall(bindings: Record<string, string[]>): { root: string; store: FileConfigStore } {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     writeFileSync(
       join(root, 'keybindings.json'),
       `${JSON.stringify({ version: 11, bindings }, null, 2)}\n`,
@@ -541,7 +541,7 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
   /** A config root as an installation stamped 12, still on v11's chords for every guarded row. */
   function v12KeybindingsInstall(bindings: Record<string, string[]>): { root: string; store: FileConfigStore } {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     writeFileSync(
       join(root, 'keybindings.json'),
       `${JSON.stringify({ version: 12, bindings }, null, 2)}\n`,
@@ -615,7 +615,7 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
   /** A config root stamped 13, holding version 13's keybindings document (no `focus.workspace`). */
   function v13KeybindingsInstall(overrides: Record<string, string[]> = {}): { root: string; store: FileConfigStore } {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const bindings = { ...structuredClone(DEFAULT_KEYBINDINGS.bindings), ...V13_FIVE, ...overrides };
     delete (bindings as Record<string, string[]>)['focus.workspace'];
     writeFileSync(
@@ -692,7 +692,7 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
 describe('a theme setting follows its theme across a switch (069 FR-070)', () => {
   it('two themes that ship different Other File Icons colours paint them differently after startup', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     // What version 34 wrote: every theme as shipped, before fileIconOther existed.
     const v34Themes: Record<string, Theme> = {};
     for (const [name, theme] of Object.entries(SHIPPED.themes)) {
@@ -723,7 +723,7 @@ describe('upgrade to 44 (#750): every theme draws its tints as before', () => {
   /** A version-43 install: a built-in and a custom theme on disk, neither with a tint, the underline still opaque. */
   async function v43Install(): Promise<{ root: string; store: FileConfigStore }> {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await new ShippedDefaultsService(store, SHIPPED).seed();
     const strip = (theme: Theme, underline: string): Theme => {
       const colours = Object.fromEntries(Object.entries(theme.colours).filter(([k]) => !isTintToken(k)));

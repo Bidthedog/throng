@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { mkdtemp, readFile, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import { EditorService } from '../../src/main/editor-service.js';
 import { EditorCoordinator, type DocMeta, type EditorSyncMsg } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { disposeHarness, exists, makeHarness, put, snapshotTree, type Harness } from './helpers/transfer-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Name clashes are the user's decision (050 R3, FR-017 – FR-018f, SC-006 — T042).
@@ -283,7 +285,7 @@ describe('Replace onto an open editor (052 FR-010 – FR-013)', () => {
     recoveryDir = await mkdtemp(join(tmpdir(), 'throng-rec-'));
     relays = [];
     coordinator = new EditorCoordinator(
-      new EditorService(new NodeFileSystem(async () => {}), () => DEFAULT_APP_SETTINGS),
+      new EditorService(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT), () => DEFAULT_APP_SETTINGS),
       new EditorRecovery(recoveryDir),
       {
         relaySync: (_exclude, msg) => relays.push(msg),
@@ -397,8 +399,16 @@ describe('Replace onto an open editor (052 FR-010 – FR-013)', () => {
       this.subs.add(sub);
       return { dispose: () => this.subs.delete(sub) };
     }
+    /**
+     * A change to `path` as the OS reports it: to a watch on its folder, and under the real path to a watch on the real
+     * file's folder (082 FR-101). They differ where the temporary folder is reached through a link (macOS's /var).
+     */
     fire(path: string): void {
-      for (const s of [...this.subs]) if (s.dir === join(path, '..')) s.cb(path);
+      const real = realpathSync(path);
+      for (const s of [...this.subs]) {
+        if (s.dir === dirname(real)) s.cb(real);
+        else if (s.dir === dirname(path)) s.cb(path);
+      }
     }
   }
 

@@ -12,6 +12,7 @@ function setup(platform: NodeJS.Platform) {
     relaunch: vi.fn(),
     quit: vi.fn(),
     spawnDetached: vi.fn(() => started),
+    programs: (id: string) => ({ kind: 'ok' as const, path: id === 'sh' ? '/bin/sh' : id }),
     log: vi.fn(),
   } satisfies RestartDeps;
   return { deps, started, failSpawn: (error: Error) => fail?.(error) };
@@ -33,6 +34,17 @@ describe('Restart into the installed copy (063 FR-010, #610)', () => {
     failSpawn(new Error('ENOENT'));
     expect(deps.relaunch).toHaveBeenCalledWith(copy.launcher);
     expect(deps.log).toHaveBeenCalledWith(expect.stringContaining('ENOENT'));
+  });
+
+  it.each([
+    ['not set', { kind: 'notSet', id: 'sh' }],
+    ['missing', { kind: 'missing', id: 'sh', path: '/gone/sh' }],
+  ] as const)('starts no shell when sh is %s, and relaunches through Electron', (_name, resolution) => {
+    const { deps } = setup('linux');
+    restartIntoInstalledCopy(copy, { ...deps, programs: () => resolution });
+    expect(deps.spawnDetached).not.toHaveBeenCalled();
+    expect(deps.relaunch).toHaveBeenCalledWith(copy.launcher);
+    expect(deps.quit).toHaveBeenCalledTimes(1);
   });
 
   it('keeps Electron relaunch everywhere else', () => {

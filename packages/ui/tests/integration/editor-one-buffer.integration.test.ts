@@ -8,8 +8,9 @@ import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { EditorService } from '../../src/main/editor-service.js';
 import { EditorCoordinator, type DocMeta, type EditorSyncMsg } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 // A no-op lock: this test exercises the app-wide one-buffer registry, not the OS lock.
 
 let root: string;
@@ -86,6 +87,21 @@ describe('app-wide one-buffer registry (006, FR-011a)', () => {
     await coordinator.load(meta('p1', 'w1', b)); // same panel, new file
     expect(coordinator.isOpen(a)).toBe(false);
     expect(coordinator.isOpen(b)).toBe(true);
+  });
+});
+
+describe('a language override belongs to the document (082 FR-102)', () => {
+  it('is held on the coordinator and handed to a view that mounts after it was set, until it is cleared', async () => {
+    const file = join(root, 'lang.txt');
+    await writeFile(file, 'plain\n');
+    await coordinator.load(meta('p1', 'w1', file));
+    expect(coordinator.getContent('p1')).toMatchObject({ languageOverride: null });
+
+    coordinator.setLanguage('p1', 'python', 1);
+    expect(coordinator.getContent('p1')).toMatchObject({ languageOverride: 'python' });
+
+    coordinator.setLanguage('p1', null, 1);
+    expect(coordinator.getContent('p1')).toMatchObject({ languageOverride: null });
   });
 });
 
@@ -189,10 +205,11 @@ describe('Replace onto an open file — the clean case (FR-010, FR-011)', () => 
     expect(coordinator.getContent('pB')).toMatchObject({ text: 'unsaved moved\n', version: held.version, dirty: true });
     expect(coordinator.getContent('pA')).toBeNull();
     expect(await coordinator.openInto(b)).toEqual({ action: 'focus', panelId: 'pB', windowId: 'w1' });
+    // The reset also carries the document's inferred indentation now (082 T129: mirrored views adopt the authority's).
     expect(relays).toContainEqual({
       panelId: 'pB',
       linkedTo: null,
-      reset: { documentId: 'pB', text: 'unsaved moved\n', version: held.version, dirty: true, filePath: b },
+      reset: expect.objectContaining({ documentId: 'pB', text: 'unsaved moved\n', version: held.version, dirty: true, filePath: b }),
     });
     // Its undo history came with it.
     coordinator.undo('pB', 'view-pB');

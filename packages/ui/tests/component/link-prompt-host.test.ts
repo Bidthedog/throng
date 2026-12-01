@@ -12,14 +12,14 @@ import { LinkPromptHost } from '../../src/renderer/link-prompt/link-prompt-host.
 
 const URL = 'https://github.com/Bidthedog/throng/issues';
 let answer: ReturnType<typeof vi.fn>;
-let ask: ((request: { id: number; url: string }) => void) | undefined;
+let ask: ((request: { id: number; kind: unknown; item: string }) => void) | undefined;
 
 beforeEach(() => {
   answer = vi.fn();
   ask = undefined;
   Reflect.set(window, 'throng', {
     linkPrompt: {
-      onAsk: (cb: (request: { id: number; url: string }) => void) => {
+      onAsk: (cb: (request: { id: number; kind: unknown; item: string }) => void) => {
         ask = cb;
         return () => (ask = undefined);
       },
@@ -36,7 +36,7 @@ async function asked(id = 7): Promise<void> {
   render(createElement(LinkPromptHost));
   expect(screen.queryByTestId('link-prompt')).toBeNull();
   await waitFor(() => expect(ask).toBeDefined());
-  act(() => ask!({ id, url: URL }));
+  act(() => ask!({ id, kind: { id: 'externalLink', title: 'Open this link outside throng?', confirmLabel: 'Open', settingKey: 'confirmations.openExternalLink' }, item: URL }));
   await waitFor(() => expect(screen.getByTestId('link-prompt-url')).toHaveTextContent(URL));
 }
 

@@ -347,12 +347,16 @@ describe('an unbound action (FR-016)', () => {
 /** The keybindings documents handed to the bridge, newest last. */
 function recordWrites(): { docs: Array<{ version: unknown; bindings: Record<string, string[]> }> } {
   const docs: Array<{ version: unknown; bindings: Record<string, string[]> }> = [];
+  // The document main keeps: each per-action patch (082 FR-136) lands on it, and every landing is a snapshot.
+  const disk = { version: DEFAULT_KEYBINDINGS.version as unknown, bindings: structuredClone(DEFAULT_KEYBINDINGS.bindings) as Record<string, string[]> };
   Reflect.set(window, 'throng', {
     config: {
-      write: (id: { kind?: string }, json: string) => {
-        if (id?.kind === 'keybindings') docs.push(JSON.parse(json));
+      setBinding: (action: string, chords: string[]) => {
+        disk.bindings[action] = [...chords];
+        docs.push(structuredClone(disk));
         return Promise.resolve({ ok: true });
       },
+      write: () => Promise.resolve({ ok: true }),
       writePatch: () => Promise.resolve({ ok: true }),
     },
   });
@@ -404,14 +408,8 @@ describe('the tab hands the write path the map it built (FR-033)', () => {
     // iterate round 3 (FR-117).
     expect(lastMap(docs)?.['view.toggleProjects']).toEqual(['Ctrl+Shift+Alt+J', 'Ctrl+K']);
 
-    /*
-     * The document VERSION is carried through, so the write is not a downgrade (merged from its own
-     * test in the audit, component-2a — it was the same double-click, capture and write). Not in the
-     * E2E, and reachable only from here: the E2E read `bindings` out of the file and never looked at
-     * the rest of the document. The tab composes `{ version, bindings }` by hand, so dropping the
-     * version is a one-character change that no assertion on `bindings` can see.
-     */
-    expect(docs[docs.length - 1].version).toBe(DEFAULT_KEYBINDINGS.version);
+    // The document version is main's to carry now (082 FR-136): the tab sends one action's chords and no document,
+    // which `contract/config-set-binding.contract.test.ts` proves.
   });
 
   it('a bare single key binds, with no modifier required', async () => {
@@ -536,7 +534,8 @@ describe('Reassign moves a chord between two actions (FR-033/034)', () => {
     expect(await screen.findByTestId('capture-conflict')).toBeVisible();
     await user.click(screen.getByTestId('capture-reassign'));
 
-    await waitFor(() => expect(docs.length).toBeGreaterThan(0));
+    // One patch per action now (082 FR-136): both have landed once the old owner is empty.
+    await waitFor(() => expect(lastMap(docs)?.['view.toggleProjects']).toEqual([]));
     const map = lastMap(docs) ?? {};
     // Additive for the new owner: it keeps what it had.
     expect(map['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+K', 'Ctrl+Shift+Alt+J']);

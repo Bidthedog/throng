@@ -138,8 +138,10 @@ test('a Preferences change survives a project created in the main window (FR-001
       await win.getByTestId('project-save').click();
       await expect(win.locator('.project-item').filter({ hasText: 'Clobber' }).first()).toBeVisible();
 
-      // ── The project was created…
-      expect(readSettings(cfgRoot)?.newProject?.lastProjectFolder).toBeTruthy();
+      // ── The project was created… The folder is written after the project appears, and a save takes longer on Windows.
+      await expect
+        .poll(() => readSettings(cfgRoot)?.newProject?.lastProjectFolder, { timeout: 10_000 })
+        .toBeTruthy();
 
       // ── …and the user's preference is still what they chose. On master it has reverted to
       //    ticked, with nothing on screen to say so.

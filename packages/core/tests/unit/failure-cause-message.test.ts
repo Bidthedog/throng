@@ -255,7 +255,7 @@ describe('isTransportFailure — the daemon is unreachable, not the file missing
 
   it.each([
     ['A file or folder with this name already exists.', 'a spoken sentence from files-service'],
-    ['The project root cannot be renamed.', 'a validation refusal'],
+    ['That is the project folder itself, so it was not renamed.', 'a validation refusal'],
     ["EBUSY: resource busy or locked, rename 'C:\\p\\Held'", 'a REAL errno about a real file'],
     ['"Held" is open in another program.', 'an already-classified message'],
     ['', 'nothing at all'],

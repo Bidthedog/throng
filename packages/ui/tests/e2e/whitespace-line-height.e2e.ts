@@ -6,13 +6,22 @@
  *
  * One app, every shipped theme in turn through the hot-reloaded settings file, whitespace off then on for each.
  */
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { DEFAULT_THEMES } from '@throng/core';
 import { runApp, createProject, cleanupTemp } from './harness.js';
 import { writeSettingsAtomic } from './helpers/config-write.js';
+
+/** The folder the app last created a project in, as settings.json records it; `undefined` until it is written. */
+function readLastProjectFolder(cfg: string): unknown {
+  try {
+    return JSON.parse(readFileSync(join(cfg, 'settings.json'), 'utf8'))?.newProject?.lastProjectFolder;
+  } catch {
+    return undefined; // not written yet, or caught mid-replace: poll again
+  }
+}
 
 /** The height of each of the first six lines, which between them carry every kind of marker. */
 async function lineHeights(win: Page): Promise<number[]> {
@@ -36,6 +45,12 @@ test('View Whitespace keeps every line its height in every shipped theme (#683)'
     await runApp(
       async (_app, win) => {
         await createProject(win, 'Whitespace', root);
+        // Creating a project makes the app write `newProject.lastProjectFolder` into settings.json, a read-modify-write of
+        // its own. Wait for it to land: one still in flight when this test replaces the file writes the old document back
+        // over it, and the theme and the toggle are lost.
+        await expect
+          .poll(() => readLastProjectFolder(cfg), { timeout: 10_000, message: 'the app never wrote lastProjectFolder' })
+          .toBeTruthy();
         await win.getByTestId('file-explorer-tree').getByText('notes.txt', { exact: true }).dblclick();
         await expect(win.locator('.editor-panel .cm-line').first()).toBeVisible({ timeout: 15_000 });
         const markers = win.locator('.editor-panel .cm-ws-eol');

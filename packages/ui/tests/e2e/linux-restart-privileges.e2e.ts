@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, _electron as electron } from '@playwright/test';
 import { killAppSpawnedDaemon, shutdownApp } from './harness.js';
+import { seededConfigRoot } from './support/external-programs-seed.js';
 
 /**
  * #610 — after the installed-version notice's Restart, Ctrl+click opened nothing on Linux.
@@ -75,7 +76,7 @@ test('what the Restart action starts can still start a browser installed as a sn
     env: {
       ...(process.env as Record<string, string>),
       THRONG_TEST_SHELL_HISTORY: 'off',
-      THRONG_CONFIG_ROOT: info.outputPath('config'),
+      THRONG_CONFIG_ROOT: seededConfigRoot(info.outputPath('config')),
       THRONG_PIPE_NAME: pipeName,
       THRONG_E2E_CLIPBOARD: 'memory',
       THRONG_NO_ORPHAN_REAP: '1',
@@ -83,6 +84,11 @@ test('what the Restart action starts can still start a browser installed as a sn
   });
 
   try {
+    // The notice's Restart button exists only in a booted window. Main binds the confirmed programs (the `sh` the restart
+    // starts through) while it boots, so a restart asked before that finds no program set and takes Electron's own relaunch.
+    const win = await app.firstWindow();
+    await win.getByTestId('title-bar').waitFor();
+
     // The channel the notice's Restart button sends. The handler reads the layout above, so this is the real route.
     // Not awaited: the app it quits takes this call's reply with it.
     void app.evaluate(({ ipcMain }, channel) => void ipcMain.emit(channel, {}), RESTART_CHANNEL).catch(() => {});

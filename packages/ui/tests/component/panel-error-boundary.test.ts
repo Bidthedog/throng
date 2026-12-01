@@ -72,7 +72,10 @@ describe('PanelErrorBoundary (066 T025)', () => {
     expect(fatals).toHaveLength(1);
     const [, component, message] = fatals[0];
     expect(component).toBe('panel');
-    expect(message).toContain('Throng — Main — Build');
+    // 082 FR-152: the record names the panel by its internal id, never the tab or panel by name.
+    expect(message).toContain('panel bad');
+    expect(message).not.toContain('Main');
+    expect(message).not.toContain('Build');
     expect(message).toContain('render exploded');
   });
 

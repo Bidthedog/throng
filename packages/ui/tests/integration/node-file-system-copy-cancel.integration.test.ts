@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * `copyFileCancellable` — the seam that lets Cancel land INSIDE a large file (050 R5, T010).
@@ -35,7 +36,7 @@ describe('NodeFileSystem.copyFileCancellable (050 R5)', { tags: ['critical-path'
     const dest = join(dir, 'dest.bin');
     const bytes = payload(3);
     await writeFile(src, bytes);
-    await new NodeFileSystem(noTrash).copyFileCancellable(src, dest, new AbortController().signal);
+    await new NodeFileSystem(noTrash, undefined, undefined, undefined, NOTHING_TO_PROTECT).copyFileCancellable(src, dest, new AbortController().signal);
     expect((await readFile(dest)).equals(bytes)).toBe(true);
   });
 
@@ -50,7 +51,7 @@ describe('NodeFileSystem.copyFileCancellable (050 R5)', { tags: ['critical-path'
       const stream = createReadStream(path, { highWaterMark: 64 * 1024 });
       stream.once('data', () => controller.abort());
       return stream;
-    });
+    }, undefined, NOTHING_TO_PROTECT);
     const copying = fs.copyFileCancellable(src, dest, controller.signal);
     await expect(copying).rejects.toMatchObject({ name: 'AbortError' });
     expect(await fs.exists(dest)).toBe(false);
@@ -63,7 +64,7 @@ describe('NodeFileSystem.copyFileCancellable (050 R5)', { tags: ['critical-path'
     await writeFile(src, 'hello');
     const controller = new AbortController();
     controller.abort();
-    const fs = new NodeFileSystem(noTrash);
+    const fs = new NodeFileSystem(noTrash, undefined, undefined, undefined, NOTHING_TO_PROTECT);
     await expect(fs.copyFileCancellable(src, dest, controller.signal)).rejects.toMatchObject({
       name: 'AbortError',
     });

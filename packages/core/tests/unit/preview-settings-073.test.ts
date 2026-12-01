@@ -37,6 +37,7 @@ describe('the CSV provider (the CSV Preview Editor)', () => {
       wrapCells: false,
       lockFirstRow: false,
       lockFirstColumn: false,
+      rememberView: true,
     });
     expect(defaultOpenActionFor(SHIPPED_PREVIEW_PROVIDERS, shipped, 'D:/p/data.csv')).toBe('preview');
   });
@@ -55,6 +56,7 @@ describe('the CSV provider (the CSV Preview Editor)', () => {
       'editor.previews.providers.csv.wrapCells',
       'editor.previews.providers.csv.lockFirstRow',
       'editor.previews.providers.csv.lockFirstColumn',
+      'editor.previews.providers.csv.rememberView',
     ]);
   });
 });

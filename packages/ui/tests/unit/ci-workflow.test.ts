@@ -95,7 +95,7 @@ describe('the jobs (FR-002, FR-003, FR-005)', () => {
 
   it('component runs in two vitest shards', () => {
     expect(ci.jobs.component?.strategy?.matrix?.shard).toEqual([1, 2]);
-    expect(runs(ci.jobs.component as Job)).toMatch(/--shard=\$\{\{ matrix\.shard \}\}\/2/);
+    expect(runs(ci.jobs.component as Job)).toMatch(/--shard=\$MATRIX_SHARD\/2/);
   });
 
   it('integration runs only the tagged subset, selected by critical-path, and does not build the daemon (research R6)', () => {

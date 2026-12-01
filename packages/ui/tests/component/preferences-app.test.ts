@@ -8,8 +8,13 @@ import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_KEYBINDINGS,
   THRONG_THEME,
+  helpUrl,
+  keyBindingGroupHelpUrl,
+  settingGroupHelpUrl,
+  themeGroupHelpUrl,
 } from '@throng/core';
 import { PreferencesApp } from '../../src/renderer/preferences/preferences-app.js';
+import { effectiveHelpBase } from '../../src/renderer/help/help-opener.js';
 import { colourOf, openColourHex } from './helpers/colour-field.js';
 
 /**
@@ -123,6 +128,8 @@ function mount(
   // The names `listThemes` offers. One is enough for every test that only EDITS a theme; CHOOSING
   // one needs a second, because a dropdown with a single option cannot be selected away from.
   themeList: string[] = ['throng'],
+  // 082 T362: the setting the window was opened at.
+  initialSection?: string,
 ) {
   const written: Array<{ id: unknown; json: string }> = [];
   const patched: Array<{ id: unknown; changes: unknown }> = [];
@@ -224,7 +231,7 @@ function mount(
   });
 
   // ANTI-VACUITY CONTROL: swap `PreferencesApp` for `'div'` and every test here fails at `ready()`.
-  render(createElement(PreferencesApp, { initialTab }));
+  render(createElement(PreferencesApp, { initialTab, ...(initialSection !== undefined ? { initialSection } : {}) }));
   return { user: userEvent.setup({ delay: null }), written, patched };
 }
 
@@ -1046,5 +1053,217 @@ describe('choosing a theme activates it (select = activate, migrated from prefer
     const changes = patched.at(-1)!.changes as Array<{ path: string[]; value: unknown }>;
     expect(changes).toEqual([{ path: ['appearance', 'theme'], value: 'CustomOne' }]);
     expect(written, 'and it did not rewrite the whole settings document to do it').toEqual([]);
+  });
+});
+
+describe('each tab keeps its own scroll (014 FR-013, 082 T362)', () => {
+  it('opened at a setting, scrolled elsewhere, then another tab and back: the scroll is where the user left it', async () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scroll(this: Element, ...args: unknown[]): void {
+      scrollIntoView(this, ...args);
+    };
+    try {
+      const { user } = mount('settings', {}, {}, ['throng'], 'explorer.excludeGlobs');
+      await ready();
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+      expect(scrollIntoView.mock.calls[0]![0]).toBe(screen.getByTestId('setting-explorer.excludeGlobs'));
+
+      // The user scrolls somewhere else in Settings.
+      const panel = screen.getByTestId('prefs-panel-settings');
+      panel.scrollTop = 700;
+      fireEvent.scroll(panel);
+
+      await user.click(screen.getByTestId('prefs-tab-keybindings'));
+      await waitFor(() => expect(screen.getByTestId('prefs-panel-keybindings')).toBeInTheDocument());
+      await user.click(screen.getByTestId('prefs-tab-settings'));
+      await ready();
+
+      expect(scrollIntoView, 'the open-at target was consumed when the window opened').toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('prefs-panel-settings').scrollTop).toBe(700);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+});
+
+describe('F1 on a focused control opens that row\'s help (082 FR-175)', () => {
+  /** Focus the first control in the row, press F1, and return the URLs the guide was asked to open. */
+  async function f1On(rowTestId: string, linkTestId: string): Promise<{ opened: string[]; link: string | null }> {
+    const openHelp = vi.fn();
+    (window.throng as unknown as { openHelp: unknown }).openHelp = openHelp;
+    const row = await screen.findByTestId(rowTestId);
+    const control = row.querySelector<HTMLElement>('.settings-row__control input, .settings-row__control button, .settings-row__control select, .settings-row__control [tabindex]');
+    expect(control, 'the row has a control to focus').not.toBeNull();
+    act(() => control!.focus());
+    fireEvent.keyDown(control!, { key: 'F1', code: 'F1' });
+    return { opened: openHelp.mock.calls.map((c) => c[0] as string), link: screen.getByTestId(linkTestId).getAttribute('data-help-link-url') };
+  }
+
+  it('a setting control opens the section its (?) opens', async () => {
+    mount('settings', {}, {}, ['throng'], 'explorer.excludeGlobs');
+    await ready();
+    const { opened, link } = await f1On('setting-explorer.excludeGlobs', 'help-link-explorer.excludeGlobs');
+    expect(link).toMatch(/^[a-z-]+:\/\//);
+    expect(opened).toEqual([link]);
+  });
+
+  it('a key binding control opens the section its (?) opens', async () => {
+    mount('keybindings');
+    await ready('keybindings-tab');
+    const row = document.querySelector<HTMLElement>('[data-testid^="binding-"][data-testid$="-chord"]')!.closest('.settings-row') as HTMLElement;
+    const key = /^binding-(.*)-chord$/.exec(row.querySelector('[data-testid$="-chord"]')!.getAttribute('data-testid')!)![1]!;
+    const rowId = row.getAttribute('data-testid') ?? `binding-${key}`;
+    expect(rowId).toBeTruthy();
+    const openHelp = vi.fn();
+    (window.throng as unknown as { openHelp: unknown }).openHelp = openHelp;
+    const control = row.querySelector<HTMLElement>('.settings-row__control button, .settings-row__control input')!;
+    act(() => control.focus());
+    fireEvent.keyDown(control, { key: 'F1', code: 'F1' });
+    expect(openHelp).toHaveBeenCalledTimes(1);
+    expect(openHelp.mock.calls[0]![0]).toBe(screen.getByTestId(`help-link-binding-${key}`).getAttribute('data-help-link-url'));
+  });
+
+  it('a theme token control opens the section its (?) opens', async () => {
+    mount('themes');
+    await ready('themes-tab');
+    const { opened, link } = await f1On('theme-row-colours.accent', 'help-link-theme-colours.accent');
+    expect(opened).toEqual([link]);
+  });
+
+});
+
+/*
+ * 082 FR-181, FR-183 — F1 in the Preferences window of its own: the focused control's (?), then the hovered row's (?),
+ * then the Settings search field's section, then the top of the tab's page. The in-window panel's route is
+ * `preferences-panel-help-key.test.ts`, through the same `preferencesHelpUrl`.
+ */
+describe('F1 in Preferences with no row control focused (082 FR-181, FR-183)', () => {
+  const page = (slug: 'preferences' | 'themes-and-icons' | 'key-bindings'): string => helpUrl({ page: slug }, { base: effectiveHelpBase() });
+
+  function pressF1(on: Element = document.body): string[] {
+    const openHelp = vi.fn();
+    (window.throng as unknown as { openHelp: unknown }).openHelp = openHelp;
+    fireEvent.keyDown(on, { key: 'F1', code: 'F1' });
+    return openHelp.mock.calls.map((c) => c[0] as string);
+  }
+
+  const blur = (): void => act(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  it.each([
+    ['settings', 'settings-tab', 'preferences'],
+    ['themes', 'themes-tab', 'themes-and-icons'],
+    ['keybindings', 'keybindings-tab', 'key-bindings'],
+  ] as const)('the %s tab opens the top of its page', async (tab, testId, slug) => {
+    mount(tab);
+    await ready(testId);
+    blur();
+    expect(pressF1()).toEqual([page(slug)]);
+  });
+
+  it('with the Settings search field focused, opens the section on finding a setting', async () => {
+    mount('settings');
+    await ready();
+    const search = screen.getByTestId('settings-search');
+    act(() => search.focus());
+    expect(pressF1(search)).toEqual([helpUrl({ page: 'preferences', anchor: 'find-a-setting' }, { base: effectiveHelpBase() })]);
+  });
+
+  it.each([
+    ['settings', 'settings-tab', 'setting-explorer.excludeGlobs', 'help-link-explorer.excludeGlobs'],
+    ['themes', 'themes-tab', 'theme-row-colours.accent', 'help-link-theme-colours.accent'],
+  ] as const)('on the %s tab, opens the (?) of the row under the pointer, and the page again once it leaves', async (tab, testId, rowId, linkId) => {
+    mount(tab, {}, {}, ['throng'], tab === 'settings' ? 'explorer.excludeGlobs' : undefined);
+    await ready(testId);
+    blur();
+    const row = screen.getByTestId(rowId);
+    fireEvent.pointerOver(row.querySelector('.settings-row__label')!);
+    expect(pressF1()).toEqual([screen.getByTestId(linkId).getAttribute('data-help-link-url')]);
+    fireEvent.pointerLeave(screen.getByTestId(`prefs-panel-${tab}`));
+    expect(pressF1()).toEqual([page(tab === 'settings' ? 'preferences' : 'themes-and-icons')]);
+  });
+
+  it('on the Key Bindings tab, opens the (?) of the row under the pointer', async () => {
+    mount('keybindings');
+    await ready('keybindings-tab');
+    blur();
+    const row = document.querySelector<HTMLElement>('.keybinding-row[data-testid^="binding-"]')!;
+    const link = row.querySelector('[data-help-link-url]')!.getAttribute('data-help-link-url');
+    fireEvent.pointerOver(row);
+    expect(pressF1()).toEqual([link]);
+  });
+
+  /*
+   * 082 FR-185 — a section's title under the pointer opens its group's reference page. Preferences draws no outline
+   * navigation on any tab, so the heading is the only section title there is.
+   */
+  it.each([
+    ['settings', 'settings-tab', settingGroupHelpUrl],
+    ['themes', 'themes-tab', themeGroupHelpUrl],
+    ['keybindings', 'keybindings-tab', keyBindingGroupHelpUrl],
+  ] as const)('on the %s tab, a hovered group heading opens that group\'s page, and a focused control still wins', async (tab, testId, build) => {
+    mount(tab);
+    await ready(testId);
+    blur();
+    const headings = [...document.querySelectorAll<HTMLElement>('.settings-group__title[data-help-section]')];
+    expect(headings.length).toBeGreaterThan(1);
+    const heading = headings.find((h) => h.querySelector('.fold-heading__name')!.textContent !== 'Icons')!;
+    const group = heading.querySelector('.fold-heading__name')!.textContent!;
+    const expected = build(group, effectiveHelpBase());
+    expect(expected).toMatch(/\/reference\/[a-z-]+\/[a-z0-9-]+\/$/);
+    fireEvent.pointerOver(heading.querySelector('.fold-heading__name')!);
+    expect(pressF1()).toEqual([expected]);
+    fireEvent.pointerLeave(screen.getByTestId(`prefs-panel-${tab}`));
+    expect(pressF1()).toEqual([page(tab === 'settings' ? 'preferences' : tab === 'themes' ? 'themes-and-icons' : 'key-bindings')]);
+
+    // Focused control first: a control inside a row keeps its own (?) while a title is under the pointer.
+    fireEvent.pointerOver(heading);
+    const control = document.querySelector<HTMLElement>('.settings-row__control input, .settings-row__control button, .keybinding-row button, .keybinding-row input');
+    if (control) {
+      const own = control.closest('[data-testid]')!.querySelector('[data-help-link-url]')?.getAttribute('data-help-link-url');
+      act(() => control.focus());
+      if (own) expect(pressF1(control)).toEqual([own]);
+    }
+  });
+
+  it('a hovered Icons heading opens the Icons area page', async () => {
+    mount('themes');
+    await ready('themes-tab');
+    blur();
+    const icons = document.querySelector<HTMLElement>('[data-testid="settings-group-Icons"] .settings-group__title')!;
+    fireEvent.pointerOver(icons.querySelector('.fold-heading__name')!);
+    expect(pressF1()).toEqual([themeGroupHelpUrl('Icons', effectiveHelpBase())]);
+  });
+
+  it('a hovered row beats the focused search field', async () => {
+    mount('settings', {}, {}, ['throng'], 'explorer.excludeGlobs');
+    await ready();
+    const search = screen.getByTestId('settings-search');
+    act(() => search.focus());
+    fireEvent.pointerOver(screen.getByTestId('setting-explorer.excludeGlobs'));
+    expect(pressF1(search)).toEqual([screen.getByTestId('help-link-explorer.excludeGlobs').getAttribute('data-help-link-url')]);
+  });
+
+  it('a focused control keeps its own row, whatever row is under the pointer (FR-175 first)', async () => {
+    mount('settings', {}, {}, ['throng'], 'explorer.excludeGlobs');
+    await ready();
+    const control = screen.getByTestId('setting-explorer.excludeGlobs').querySelector<HTMLElement>('.settings-row__control input, .settings-row__control button')!;
+    act(() => control.focus());
+    const other = document.querySelector<HTMLElement>('.settings-row[data-testid^="setting-"]:not([data-testid="setting-explorer.excludeGlobs"]) [data-help-link-url]')!;
+    fireEvent.pointerOver(other);
+    expect(other.getAttribute('data-help-link-url')).not.toBe(screen.getByTestId('help-link-explorer.excludeGlobs').getAttribute('data-help-link-url'));
+    expect(pressF1(control)).toEqual([screen.getByTestId('help-link-explorer.excludeGlobs').getAttribute('data-help-link-url')]);
+  });
+});
+
+describe('every setting, theme and key-binding row is a row the hover highlight applies to (082 FR-182)', () => {
+  it.each([
+    ['settings', 'settings-tab', '[data-testid="setting-explorer.excludeGlobs"]'],
+    ['themes', 'themes-tab', '[data-testid="theme-row-colours.accent"]'],
+    ['keybindings', 'keybindings-tab', '.keybinding-row'],
+  ] as const)('a %s row carries .settings-row, the class preferences.css highlights on hover', async (tab, testId, selector) => {
+    mount(tab, {}, {}, ['throng'], tab === 'settings' ? 'explorer.excludeGlobs' : undefined);
+    await ready(testId);
+    expect(document.querySelector(selector)?.classList.contains('settings-row')).toBe(true);
   });
 });

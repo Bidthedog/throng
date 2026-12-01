@@ -340,13 +340,13 @@ describe('Insert Rows / Columns with a count (T8)', () => {
     fireEvent.click(item('Insert Rows Below…')!);
     const insertButton = screen.getByRole('button', { name: 'Insert' });
     typeCount('abc');
-    expect(prompt()!.textContent).toContain('Rows must be a whole number');
+    expect(prompt()!.textContent).toContain('Rows is not a whole number');
     expect(countField().getAttribute('aria-invalid')).toBe('true');
     expect(insertButton).toBeDisabled();
     typeCount('0');
-    expect(prompt()!.textContent).toContain('Rows must be between 1 and 10,000');
+    expect(prompt()!.textContent).toContain('Rows is out of range: enter a value between 1 and 10,000');
     typeCount('20000');
-    expect(prompt()!.textContent).toContain('Rows must be between 1 and 10,000');
+    expect(prompt()!.textContent).toContain('Rows is out of range: enter a value between 1 and 10,000');
     fireEvent.submit(prompt()!);
     expect(doc.gridEdit).not.toHaveBeenCalled();
     typeCount('2');

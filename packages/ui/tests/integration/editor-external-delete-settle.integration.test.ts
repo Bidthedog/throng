@@ -11,6 +11,7 @@ import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinat
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { EXTERNAL_DELETE_SETTLE_MS } from '../../src/main/external-delete-settle.js';
 import { watchStarted } from './helpers/watch-started.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 081 US2, FR-013 / FR-013a / FR-014 — an outside delete waits a settle window before it is reported (#728).
@@ -21,7 +22,7 @@ import { watchStarted } from './helpers/watch-started.js';
  * (contracts/settle-window.md) holds the report until the path has stayed gone for `EXTERNAL_DELETE_SETTLE_MS`.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

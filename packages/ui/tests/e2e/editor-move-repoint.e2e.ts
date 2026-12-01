@@ -310,6 +310,9 @@ test('AC8 — a move reaches the persisted layout of a panel in a BACKGROUND tab
         // The File Explorer is outside the tab group, so the move is a perfectly ordinary one.
         await cutPaste(win, 'note.txt', 'dest');
         await expectMovedOnDisk(oldPath, newPath);
+        // Still in the second tab: the menu's questions about note.txt raised nothing (`openInto` `ask`). Without
+        // this the test passed vacuously while a right-click switched back to the editor's tab before the move.
+        await expect(win.getByTestId(`editor-${pid}`)).toHaveCount(0);
         // The coordinator is the authority and knows where the document lives, mounted or not.
         expect(await docPath(win, pid)).toBe(normPath(newPath));
         await expectLayoutHasPath(dataDir, 'Mv8', newPath);

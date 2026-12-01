@@ -91,7 +91,8 @@ describe('the Settings tab draws the flavour settings (#67)', () => {
 });
 
 describe('custom flavours: an ordered table of records (#67)', () => {
-  const nu = { id: 'nu', label: 'Nushell', file: 'nu', args: [], defaultShellArguments: '' };
+  // 082 FR-014: a flavour's program is stored as an absolute path; a bare name is refused.
+  const nu = { id: 'nu', label: 'Nushell', file: '/usr/bin/nu', args: [], defaultShellArguments: '' };
   const fish = { id: 'fish', label: 'Fish', file: '/usr/bin/fish', args: ['-l'], defaultShellArguments: '' };
 
   it('adds a flavour in the modal and writes the list — an array, in order, the new one last — on Save', async () => {
@@ -99,14 +100,14 @@ describe('custom flavours: an ordered table of records (#67)', () => {
     await user.click(screen.getByTestId(`list-edit-${FLAVOURS}`));
     await user.type(screen.getByTestId(`flavour-new-id`), 'elvish');
     await user.click(screen.getByTestId(`flavour-add`));
-    await user.type(screen.getByTestId(`flavour-cell-elvish-file`), 'elvish');
+    await user.type(screen.getByTestId(`flavour-cell-elvish-file`), '/usr/bin/elvish');
     await user.click(screen.getByTestId(`list-editor-save-${FLAVOURS}`));
 
     expect(onCommit).toHaveBeenCalledTimes(1);
     const written = onCommit.mock.calls[0]![0] as Array<Record<string, unknown>>;
     expect(Array.isArray(written)).toBe(true);
     expect(written.map((f) => f.id)).toEqual(['nu', 'elvish']);
-    expect(written[1]).toMatchObject({ id: 'elvish', file: 'elvish' });
+    expect(written[1]).toMatchObject({ id: 'elvish', file: '/usr/bin/elvish' });
   });
 
   it('keeps the file’s order when a row in the middle is edited', async () => {
@@ -158,7 +159,7 @@ describe('custom flavours: an ordered table of records (#67)', () => {
     expect(screen.queryByTestId('flavour-row-error-nu'), 'the edit’s problem is drawn inline').toBeNull();
     expect(screen.getByTestId('flavour-row-error-broken')).toBeInTheDocument();
 
-    await user.type(file, 'nu');
+    await user.type(file, '/usr/bin/nu');
     expect(screen.queryByTestId('flavour-error'), 'the toast outlives the correction').toBeNull();
     expect(screen.queryByTestId('flavour-row-error-nu')).toBeNull();
   });

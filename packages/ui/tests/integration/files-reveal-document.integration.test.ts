@@ -26,6 +26,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const sends = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
 const invokes = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
@@ -81,7 +82,7 @@ async function revealDocument(absPath: string): Promise<unknown> {
 
 /** Wire the registrar, telling it which paths are open in some Panel somewhere. */
 function wire(openPaths: string[]): void {
-  const service = new FilesService(new NodeFileSystem(), shell);
+  const service = new FilesService(new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
   service.setOpenDocumentCheck((abs) =>
     openPaths.some((p) => p.toLowerCase() === abs.toLowerCase()),
   );
@@ -144,7 +145,7 @@ describe('#273 — a Panel reveals its own file, not the same relative path unde
 
   it('refuses when nothing has wired the open-document check — a confinement check must not fail open', async () => {
     const inB = file(projectB, 'notes.md');
-    const service = new FilesService(new NodeFileSystem(), shell);
+    const service = new FilesService(new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
     registerFilesIpc(service, watcher);
 
     const result = await revealDocument(inB);
@@ -188,7 +189,7 @@ describe('044 FR-033 — a path only a preview shows may be revealed', () => {
     const { openInEditorOrPreview } = await import('../../src/main/open-document-check.js');
     const { DEFAULT_APP_SETTINGS, SHIPPED_PREVIEW_PROVIDERS } = await import('@throng/core');
 
-    const nodeFs = new NodeFileSystem();
+    const nodeFs = new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT);
     const editorService = new EditorService(nodeFs, () => DEFAULT_APP_SETTINGS);
     const coordinator = new EditorCoordinator(editorService, new EditorRecovery(join(dataDir, 'recovery')), {
       relaySync: () => {},
@@ -219,7 +220,7 @@ describe('044 FR-033 — a path only a preview shows may be revealed', () => {
     // Nothing opened a document for it: the preview is the only thing showing it.
     expect(coordinator.isOpen(shown)).toBe(false);
 
-    const service = new FilesService(new NodeFileSystem(), shell);
+    const service = new FilesService(new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
     service.setOpenDocumentCheck(openInEditorOrPreview(coordinator, previews));
     registerFilesIpc(service, watcher);
     return { shown, nothing, dispose: () => previews.destroyed('v1') };

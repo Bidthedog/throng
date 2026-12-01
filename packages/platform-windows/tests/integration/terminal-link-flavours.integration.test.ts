@@ -15,7 +15,9 @@ import {
   tokenizeParams,
 } from '@throng/core';
 import type { PtyHandle } from '@throng/core';
+import { detectedPrograms } from '@throng/core/testing';
 import { NodePtyHost } from '../../src/node-pty-host.js';
+import { WindowsProgramDetection } from '../../src/windows-program-detection.js';
 import { WindowsProcessCwd } from '../../src/windows-process-cwd.js';
 import { WindowsShellDetection } from '../../src/windows-shell-detection.js';
 
@@ -110,7 +112,7 @@ function printHyperlinkCommand(id: string): string {
 
 /** Every OSC 9;9 directory report in `output`, in order. */
 function reportedDirectories(output: string): string[] {
-  const re = new RegExp(`${ESC}\\]9;9;([^${BEL}${ESC}]*)(?:${BEL}|${ESC}\\\\)`, 'g');
+  const re = new RegExp(`${ESC}\\]9;9;(?:@@throng-report-token@@;)?([^${BEL}${ESC}]*)(?:${BEL}|${ESC}\\\\)`, 'g');
   return [...output.matchAll(re)].map((m) => m[1]);
 }
 
@@ -129,7 +131,8 @@ async function until(what: string, check: () => boolean | Promise<boolean>, time
   throw new Error(`timed out after ${timeoutMs}ms waiting for ${what}`);
 }
 
-const host = new NodePtyHost();
+/** taskkill and PowerShell as this machine has them, confirmed as a user's settings confirm them (082 FR-014). */
+const host = new NodePtyHost(undefined, undefined, { programs: detectedPrograms(new WindowsProgramDetection()) });
 const detected = await new WindowsShellDetection().detectInstalledShells();
 const roots: string[] = [];
 

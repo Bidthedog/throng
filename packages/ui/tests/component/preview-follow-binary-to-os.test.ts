@@ -74,6 +74,23 @@ describe('a preview link to a binary file (FR-131)', () => {
     expect(p.links.open).not.toHaveBeenCalled();
   });
 
+  // 082 FR-001, FR-002, US1-AC1 (T290): an executable is shown and not run, whatever the setting, and before any prompt.
+  it.each([
+    ['on', on],
+    ['off', off],
+  ])('an executable, setting %s: shown in the file manager, the not-run notice, nothing run and no editor', async (_name, settings) => {
+    const p = await mountDoc(settings);
+    p.links.resolve.mockResolvedValue({ ok: true, link: { path: LOGO, kind: 'file', inProject: true, executable: true } });
+    p.links.reveal.mockResolvedValue({ ok: true });
+    p.preview.navigate.mockResolvedValue({ kind: 'openedInEditor' });
+    fireEvent.click(screen.getByText('Logo'), { ctrlKey: true });
+    await waitFor(() => expect(p.links.reveal).toHaveBeenCalledTimes(1));
+    expect(p.links.reveal.mock.calls[0]![0]).toMatchObject({ text: LOGO });
+    await waitFor(() => expect(document.body.textContent).toMatch(/not run|was not run|shown/i));
+    await settle();
+    expect(p.links.open).not.toHaveBeenCalled();
+  });
+
   it('on, but a file the editor can open: the editor, not the OS', async () => {
     const p = await mountDoc(on, { action: 'open' });
     p.preview.navigate.mockResolvedValue({ kind: 'openedInEditor' });

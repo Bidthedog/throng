@@ -19,6 +19,7 @@ import {
   parseKeybindings,
   type Theme,
 } from '@throng/core';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** Capture what `registerConfigManagementIpc` wires onto ipcMain, so we can invoke it. */
 const handlers = new Map<string, (...args: unknown[]) => unknown>();
@@ -43,7 +44,7 @@ function freshRoot(): string {
 
 /** Wire the real service to the real registrar over a fresh temp config root. */
 function wire(root: string): InstanceType<typeof FileConfigStore> {
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   const shippedDefaults = new ShippedDefaultsService(store, SHIPPED);
   registerConfigManagementIpc({
     store,

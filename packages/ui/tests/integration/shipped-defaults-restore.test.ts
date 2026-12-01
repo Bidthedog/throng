@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildShippedDefaults, reservedThemeNames, type Theme } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** Restore-all-themes (010, US2 / FR-008/012/012a). */
 const tempDirs: string[] = [];
@@ -20,7 +21,7 @@ afterEach(() => {
 const SHIPPED = buildShippedDefaults();
 
 function makeService(root: string): { store: FileConfigStore; service: ShippedDefaultsService } {
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   return { store, service: new ShippedDefaultsService(store, SHIPPED) };
 }
 

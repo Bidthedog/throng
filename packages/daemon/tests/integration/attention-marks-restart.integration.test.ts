@@ -39,8 +39,23 @@ afterEach(async () => {
     await container.get<TerminalService>(DAEMON_TYPES.TerminalService).shutdown();
     if (db.open) db.close();
   }
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  if (dir) removeScratch(dir);
 });
+
+/**
+ * Teardown only: the folder is scratch, not the subject. On Windows the ended terminal's shell can hold its working folder
+ * for a moment after the shutdown returns (EPERM, pipeline 46726437865), so a folder that will not go is left for the run
+ * folder's sweep (scripts/test-run-dir.mjs) with a warning, as the E2E harness's `cleanupTemp` does. Any other error fails.
+ */
+function removeScratch(target: string): void {
+  try {
+    rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? '';
+    if (!['EBUSY', 'EPERM', 'ENOTEMPTY'].includes(code)) throw error;
+    console.warn(`[cleanup] ${code} removing ${target}; left for the run folder's sweep`);
+  }
+}
 
 function boot(): { container: Container; db: ThrongDatabase; call: (method: string, params?: unknown) => Promise<any> } {
   const env = { ...process.env, THRONG_DATABASE_PATH: join(dir, 'throng.db'), THRONG_PIPE_NAME: `throng-692-${process.pid}-${live.length}` };
@@ -57,6 +72,8 @@ function boot(): { container: Container; db: ThrongDatabase; call: (method: stri
     if (reply.error) throw new Error(`${method}: ${reply.error.message}`);
     return reply.result;
   };
+  // 082 FR-015: a daemon starts no terminal until it has been told the confirmed program map; this test needs none.
+  void call('externalPrograms.configure', { paths: {} });
   return { container, db, call };
 }
 

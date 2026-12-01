@@ -99,11 +99,11 @@ describe('a grid copy or cut stopped at the cell bound (FR-024)', () => {
 
   it('the notice names the bound and both counts, digit-grouped', () => {
     expect(copyCappedMessage(1_000_000, 1_005_000, 1_000_000, 'copy')).toBe(
-      'A copy holds at most 1,000,000 cells, so only the first 1,000,000 of the 1,005,000 selected cells were copied.',
+      'The selection has 1,005,000 cells, more than the 1,000,000 a copy holds, so only the first 1,000,000 were copied.',
     );
     expect(copyCappedMessage(1_000_000, 1_005_000, 1_000_000, 'cut')).toMatch(/nothing was cut/);
     expect(copyCappedMessage(0, 1_000_001, 1_000_000, 'paste')).toBe(
-      'A paste sets at most 1,000,000 cells, and the clipboard holds 1,000,001, so nothing was pasted.',
+      'The clipboard holds 1,000,001 cells, more than the 1,000,000 a paste can set, so nothing was pasted.',
     );
   });
 

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildShippedDefaults } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 032 T020a / T010a — the MAIN PROCESS has the same defect, and nothing serialises it.
@@ -39,7 +40,7 @@ const tempDirs: string[] = [];
 function freshService(): { store: FileConfigStore; svc: ShippedDefaultsService; root: string } {
   const root = mkdtempSync(join(tmpdir(), 'throng-reset-integrity-'));
   tempDirs.push(root);
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   return { store, svc: new ShippedDefaultsService(store, buildShippedDefaults()), root };
 }
 afterEach(() => {

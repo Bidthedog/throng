@@ -18,6 +18,7 @@ import {
   recordingPush,
   recordingWindows,
 } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Adversarial review (main item 1, IMPORTANT) — a preview PARENTED to a document that could not read its
@@ -33,7 +34,7 @@ import {
  * (the test decides when the disk is looked at); the clock is fake.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

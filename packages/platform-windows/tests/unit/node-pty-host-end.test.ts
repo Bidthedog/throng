@@ -56,6 +56,12 @@ function fakePty() {
 }
 
 /** Which OS question an `execFile` call is asking. */
+/** A resolver that has confirmed every program (082 FR-014): the path is the program's own name, so the calls read as before. */
+const CONFIRMED = {
+  resolve: (id: string) => ({ kind: 'ok' as const, path: id }),
+  searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+};
+
 function kindOf(file: string, args: string[]): 'taskkill' | 'conhosts' | 'pidtable' | 'alive' | 'other' {
   if (file === 'taskkill') return 'taskkill';
   const script = args.join(' ');
@@ -96,7 +102,7 @@ async function newHost() {
   vi.resetModules();
   const { NodePtyHost } = await import('../../src/node-pty-host.js');
   const pty = fakePty();
-  const host = new NodePtyHost(undefined, undefined, { pty: pty.module as never });
+  const host = new NodePtyHost(undefined, undefined, { pty: pty.module as never, programs: CONFIRMED });
   const start = () => host.start({ file: 'cmd.exe', args: [], cwd: '.', cols: 80, rows: 24 });
   return { host, pty, start };
 }

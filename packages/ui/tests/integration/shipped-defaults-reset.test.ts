@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS, DEFAULT_KEYBINDINGS, buildShippedDefaults } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Single-item resets (010, US3/US4). The positive paths (one binding, one leaf, reset everything) are
@@ -23,7 +24,7 @@ afterEach(() => {
 
 const SHIPPED = buildShippedDefaults();
 function makeService(root: string): { store: FileConfigStore; service: ShippedDefaultsService } {
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   return { store, service: new ShippedDefaultsService(store, SHIPPED) };
 }
 

@@ -266,7 +266,8 @@ describe('cut-line takes a whole line, or exactly the selection (FR-016a)', () =
     cutLineCommand(LF)(v.view);
     await settle();
 
-    const edits = v.dispatched.slice(before);
+    // Bookkeeping transactions (the cut tracking its range, 082 FR-106) change no text and are not edits.
+    const edits = v.dispatched.slice(before).filter((tr) => tr.docChanged);
     expect(edits).toHaveLength(1);
     expect(edits[0].isUserEvent('delete.cut')).toBe(true);
     expect(edits[0].isUserEvent('delete.backward')).toBe(false);

@@ -175,7 +175,7 @@ describe('the readouts are display-only and never parsed back (FR-028)', () => {
     // - map-control.tsx — a number cell of a table setting, such as the per-language indent widths, which 077
     //   FR-008, FR-009 and FR-012 hold to the same typed-value check, step and clamp as the box (077 T030).
     // - csv-body.tsx — the CSV grid's "how many rows or columns" prompt, a number the user TYPED (2026-11-27 review
-    //   tweak T8), held to the same check so it reads "Rows must be a whole number" as Preferences would.
+    //   tweak T8), held to the same check so it reads "Rows is not a whole number" as Preferences would.
     const typedCallers = callersOf('checkTyped', sources).filter((f) => !f.endsWith('config/numeric-units.ts'));
     expect(
       typedCallers,

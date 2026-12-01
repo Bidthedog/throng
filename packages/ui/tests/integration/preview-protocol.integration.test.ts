@@ -15,6 +15,7 @@ import {
   type PreviewLookup,
   type PreviewRunRef,
 } from '../../src/main/preview-protocol.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * T048 — the `throng-preview:` protocol handler over a REAL temp tree and the real `NodeFileSystem`
@@ -119,7 +120,7 @@ beforeAll(async () => {
   const fs = new NodeFileSystem(
     () => Promise.reject(new Error('trash is not used by the protocol')),
     () => Promise.reject(new Error('restore is not used by the protocol')),
-  );
+  undefined, undefined, NOTHING_TO_PROTECT);
   // Settings are read through a getter on every request (the size cap is live, like the editor's).
   handler = createPreviewProtocolHandler({ fs, previews, settings: () => settings, registry });
 });
@@ -219,7 +220,7 @@ describe('throng-preview: an unexpected throw', () => {
       fs: new NodeFileSystem(
         () => Promise.reject(new Error('unused')),
         () => Promise.reject(new Error('unused')),
-      ),
+      undefined, undefined, NOTHING_TO_PROTECT),
       previews: {
         run: () => {
           throw new Error('lookup exploded');

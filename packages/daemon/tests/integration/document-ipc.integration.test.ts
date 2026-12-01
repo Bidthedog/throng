@@ -206,7 +206,7 @@ describe('document.* IPC', () => {
     await call('document.setState', { projectId, relPath: 'kept.rs', languageId: 'rust' });
     await call('document.setState', { projectId, relPath: 'gone.rs', languageId: 'go' });
 
-    const pruned = await call('document.pruneMissing', { projectId });
+    const pruned = await call('document.pruneMissing', { projectId, rootReachable: true });
     expect(pruned.result.pruned).toBe(1);
     expect((await call('document.getState', { projectId, relPath: 'kept.rs' })).result.state).not.toBeNull();
     expect((await call('document.getState', { projectId, relPath: 'gone.rs' })).result.state).toBeNull();

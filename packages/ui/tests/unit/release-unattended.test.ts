@@ -91,7 +91,7 @@ describe('the full pipeline comes first (072 FR-022, FR-024)', () => {
   });
 
   it('keeps no build or verification job of its own: the pipeline owns them', () => {
-    expect(Object.keys(release.jobs).sort()).toEqual(['deploy-repositories', 'on-master', 'pipeline', 'publish', 'sign-index']);
+    expect(Object.keys(release.jobs).sort()).toEqual(['deploy-repositories', 'index-build', 'on-master', 'pipeline', 'publish', 'sign-index']);
   });
 });
 

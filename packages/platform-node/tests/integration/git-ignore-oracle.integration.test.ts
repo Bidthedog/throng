@@ -78,6 +78,8 @@ function probe(): Probe {
   const gitArgs: (readonly string[])[] = [];
   const options: GitIgnoreOracleOptions = {
     log: (message) => lines.push(message),
+    // The tests start the git on this machine's PATH: they check the oracle's answers, not where git is found.
+    programs: (id) => ({ kind: 'ok', path: id === 'xcodeSelect' ? 'xcode-select' : id }),
     // The empty repository for a project outside any repository goes in the fixture, which afterAll removes.
     scratchParent: base,
     exec: (file, args, execOptions, callback) => {

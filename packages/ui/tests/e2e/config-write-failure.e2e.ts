@@ -169,10 +169,10 @@ async function openPrefs(
 
 /**
  * Make `settings.json` unwritable the only way Windows reliably allows: replace it with a NON-EMPTY
- * directory, so the atomic commit's rename fails with a real EPERM.
+ * directory, which the save refuses with EISDIR before it stages anything.
  *
- * The same technique `config-write-durability.test.ts` and `preferences-reset.e2e.ts` use — this is
- * a genuine failure of the real write path, not a stub that returns false.
+ * The same technique `config-store-retry-exhaustion.test.ts` and `preferences-reset.e2e.ts` use — this
+ * is a genuine failure of the real write path, not a stub that returns false.
  */
 function obstruct(path: string): string {
   const saved = readFileSync(path, 'utf8');
@@ -385,7 +385,7 @@ test('a failed settings write raises ONE notice, says why, and can be copied (#2
             },
             { timeout: 20_000, message: 'the failure never reached the diagnostics log' },
           )
-          .toMatch(/EPERM|operation not permitted|rename/i);
+          .toMatch(/EPERM|EISDIR|operation not permitted|rename/i);
       } finally {
         rmSync(settingsPath, { recursive: true, force: true });
         writeFileSync(settingsPath, saved, 'utf8');

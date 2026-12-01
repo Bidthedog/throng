@@ -45,7 +45,8 @@ async function mountWithRealGate(settings: Record<string, unknown> = {}): Promis
     },
     follow: () => Promise.resolve({ kind: 'revealed' }),
   } as unknown as LinkIpcService;
-  registerLinkIpc(ipc, service);
+  // This test is about the panel-id gate (I2). The consent prompt is off here; its own test is link-ipc-implicit-consent.
+  registerLinkIpc(ipc, service, { consent: { enabled: () => false, ask: async () => 'cancel' } });
   const open = handles.get('throng:links:open')!;
   m.links.open.mockImplementation((payload: unknown) => open({ sender: { id: 1 } }, payload));
   return opened;

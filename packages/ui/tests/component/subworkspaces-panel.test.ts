@@ -15,7 +15,7 @@
  * ignores the drop fails it; the delete test cancels first, so a delete that skips its confirmation
  * fails the first half and one that never deletes fails the second.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,6 +28,7 @@ import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
 import { ContextMenuProvider } from '../../src/renderer/context-menu-provider.js';
 import { SubworkspacesPanel } from '../../src/renderer/sidebar/subworkspaces-panel.js';
 import { drawnIcon, iconMarkup } from './helpers/icon-markup.js';
+import { getActivePane, setActivePane } from '../../src/renderer/workspace/active-pane.js';
 
 const sw = (id: string, name: string, colour = '#3fb950'): SubWorkspaceMetaDto => ({
   id,
@@ -404,5 +405,29 @@ describe('minimise and restore (068 FR-036)', () => {
     fireEvent.contextMenu(screen.getByTestId('subworkspaces-panel'));
     expect(await screen.findByTestId('menu-item-Restore')).toBeInTheDocument();
     expect(screen.queryByTestId('menu-item-Minimise')).toBeNull();
+  });
+});
+
+describe('the panel takes focus like Projects and the File Explorer (082 FR-172)', () => {
+  it('a press makes it the active pane and draws the highlight; focus elsewhere clears it', async () => {
+    setActivePane('workspace');
+    await mount(makeServer([sw('swA', 'Detached A')]));
+    const panel = screen.getByTestId('subworkspaces-panel');
+    expect(panel).not.toHaveClass('subworkspaces-panel--active');
+    fireEvent.pointerDown(panel);
+    expect(getActivePane()).toBe('subworkspaces');
+    await waitFor(() => expect(panel).toHaveClass('subworkspaces-panel--active'));
+    act(() => setActivePane('workspace'));
+    await waitFor(() => expect(panel).not.toHaveClass('subworkspaces-panel--active'));
+  });
+
+  it('keyboard focus arriving inside it does the same', async () => {
+    setActivePane('workspace');
+    await mount(makeServer([sw('swA', 'Detached A')]));
+    const panel = screen.getByTestId('subworkspaces-panel');
+    const inner = panel.querySelector('button') as HTMLElement;
+    act(() => inner.focus());
+    expect(getActivePane()).toBe('subworkspaces');
+    setActivePane('workspace');
   });
 });

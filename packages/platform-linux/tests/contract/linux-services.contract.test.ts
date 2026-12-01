@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  detectedPrograms,
   isLinuxHost,
   runDirectoryLockContract,
-  runExecutableExtensionsContract,
   runPlatformInfoContract,
   runProcessMetricsContract,
   runRefusedUriSchemesContract,
@@ -16,11 +16,11 @@ import {
 } from '@throng/core/testing';
 import {
   LinuxDirectoryLock,
-  LinuxExecutableExtensions,
   LinuxFontEnumeration,
   LinuxGpuUsage,
   LinuxOrphanProcesses,
   LinuxPlatformInfo,
+  LinuxProgramDetection,
   LinuxProcessCwd,
   LinuxProcessMetrics,
   LinuxRefusedUriSchemes,
@@ -123,18 +123,12 @@ describe.skipIf(skipUnlessLinux('these drive /proc and real Linux shells'))('Lin
     expect(new LinuxDirectoryLock().heldPids()).toEqual([]);
   });
 
-  it('executable extensions', () => {
-    runExecutableExtensionsContract(() => new LinuxExecutableExtensions());
-    expect(new LinuxExecutableExtensions().isExecutable('/p/run.SH')).toBe(true);
-    expect(new LinuxExecutableExtensions().isExecutable('/p/notes.md')).toBe(false);
-  });
-
   it('refused schemes', () => {
     runRefusedUriSchemesContract(() => new LinuxRefusedUriSchemes());
   });
 
   it('font enumeration answers with fontconfig\'s families, and an array whatever happens', async () => {
-    const families = await new LinuxFontEnumeration().listInstalledFamilies();
+    const families = await new LinuxFontEnumeration(detectedPrograms(new LinuxProgramDetection())).listInstalledFamilies();
     expect(Array.isArray(families)).toBe(true);
     expect(new Set(families).size).toBe(families.length);
   });

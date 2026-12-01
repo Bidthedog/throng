@@ -62,6 +62,11 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'common/modal.tsx (#732) — an app modal\'s scrim, fixed inset:0 over the window; the box is centred in it and clamped to it; nothing to flip away from',
   '.throng-modal-overlay--unhosted':
     'common/modal.tsx (#732) — a panel modal whose panel has no box to draw into, laid fixed over the window instead; centred and clamped as the app scope is',
+  // 082 FR-169 — the in-window Preferences panel (native Wayland). Dragged by its title bar, so there is no anchor to flip away from.
+  '.prefs-panel':
+    'preferences/panel-geometry.ts clampPosition (082 FR-169) — dragged by its title bar, clamped on both axes to the window on every move and on resize; panelSize shrinks it to fit; dragged, not anchored, so nothing to flip away from',
+  '.prefs-panel__title':
+    'preferences/preferences-panel.css (082 FR-169) — the panel\'s own title bar, absolutely placed inside .prefs-panel, which clamps it; it cannot leave the panel',
   '.print-preview__toast':
     'print-preview/print-toast.tsx (maintainer, 2026-11-22) — a field\'s validation message, bottom-centre of the Print Preview window; a max-width of the viewport clamps it, and it is anchored to nothing, so nothing to flip away from',
   '.modal-blocker':
@@ -99,10 +104,14 @@ const REGISTERED: Readonly<Record<string, string>> = {
   '.pane-collapse': 'chrome — a rail button pinned to its pane',
   '.resize-handle': 'chrome — a drag edge pinned to its pane',
   '.resize-handle--leading': 'chrome — the same drag edge, leading side',
-  '.pane-explorer__body--active': 'chrome — an active-pane highlight, not a surface',
+  '.explorer-panel--active': 'chrome — an active-pane highlight, not a surface',
   '.projects-panel--active':
-    'chrome — the SAME active-pane highlight one pane along (046 US2, T040), sharing the identical '
-    + '::after rule with .pane-explorer__body--active (panes.css)',
+    'chrome — the SAME active-pane highlight one panel along (046 US2, T040), sharing the identical '
+    + '::after rule with .explorer-panel--active (panes.css)',
+  '.subworkspaces-panel--active':
+    'chrome — the same active-panel highlight (082 FR-172), sharing the ::after rule with .explorer-panel--active (panes.css)',
+  '.notifications-panel--active':
+    'chrome — the same active-panel highlight (082 FR-172), sharing the ::after rule with .explorer-panel--active (panes.css)',
   '.terminal-panel__starting': 'chrome — a status overlay filling its own panel',
   '.panel-box__flash':
     'chrome — 047 FR-083\'s border flash (workspace/panel-flash.ts): inset:0 over its own panel, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',

@@ -1,4 +1,4 @@
-import { skipUnlessWindows } from '@throng/core/testing';
+import { skipUnlessWindows, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,7 +18,7 @@ import { EditorRecovery } from '../../src/main/editor-recovery.js';
  * does not — two states for one document, which constitution Principle XI forbids. So the authority
  * is the coordinator, and every Panel showing the document is told.
  */
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

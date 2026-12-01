@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { readConfigOnce, readConfigPayload } from '../../src/main/config-watcher.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 032 T004 — the probe for R2, the #260 hypothesis.
@@ -76,7 +77,7 @@ describe('a partially written settings.json is not mistaken for the defaults', {
       const root = freshRoot();
       writeFileSync(join(root, 'settings.json'), content, 'utf8');
 
-      const result = await readConfigOnce(new FileConfigStore(root));
+      const result = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
 
       /*
        * THE ASSERTION THAT MATTERS. The payload is DEFAULT_APP_SETTINGS either way; what changed is
@@ -96,7 +97,7 @@ describe('a partially written settings.json is not mistaken for the defaults', {
   it('DOES NOT report unreadable for a document that is merely absent', async () => {
     // A config root with no settings.json is the first-run case, not a failure. Retrying it would
     // delay every launch on a brand-new install to learn something that was never going to change.
-    const result = await readConfigOnce(new FileConfigStore(freshRoot()));
+    const result = await readConfigOnce(new FileConfigStore(freshRoot(), NOTHING_TO_PROTECT));
     expect(result.settingsUnreadable).toBe(false);
     expect(result.payload.settings.notifications.error).toEqual(DEFAULT_APP_SETTINGS.notifications.error);
   });
@@ -110,7 +111,7 @@ describe('a partially written settings.json is not mistaken for the defaults', {
       JSON.stringify({ version: 1, notifications: { error: { mode: 'toast' }, toastDurationMs: 999999 } }),
       'utf8',
     );
-    const result = await readConfigOnce(new FileConfigStore(root));
+    const result = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
     expect(result.settingsUnreadable).toBe(false);
   });
 
@@ -124,7 +125,7 @@ describe('a partially written settings.json is not mistaken for the defaults', {
       JSON.stringify({ version: 1, notifications: { error: { toast: false, panel: false } } }),
       'utf8',
     );
-    const payload = await readConfigPayload(new FileConfigStore(root));
+    const payload = await readConfigPayload(new FileConfigStore(root, NOTHING_TO_PROTECT));
     expect(payload.settings.notifications.error).toMatchObject({ toast: false, panel: false });
     /*
      * `generation` joined the set deliberately (#341, #333), and it is the ONE addition since 032

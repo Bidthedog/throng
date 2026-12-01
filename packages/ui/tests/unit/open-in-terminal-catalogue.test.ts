@@ -29,9 +29,11 @@ const DETECTION = {
 /** The labels the explorer's Open In → Terminal submenu shows for a settings.json holding `raw`. */
 async function menuLabels(raw: unknown): Promise<string[]> {
   const configStore = {
-    read: async (_key: unknown, _defaults: unknown, parse: (r: unknown) => unknown) => parse(raw),
+    // The built-ins start from the paths the user confirmed (082 FR-014): the detected ones, confirmed as shown.
+    read: async (_key: unknown, _defaults: unknown, parse: (r: unknown) => unknown) =>
+      parse({ externalPrograms: { paths: { 'shell:cmd': 'C:/Windows/System32/cmd.exe', 'shell:windows-powershell': 'C:/ps/powershell.exe' } }, ...(raw as object) }),
   } as unknown as IConfigStore;
-  const catalogue = await createShellDetectionService({ detection: DETECTION, configStore }).listFlavours();
+  const catalogue = await createShellDetectionService({ detection: DETECTION, configStore, platform: 'win32' }).listFlavours();
   // The mapping `useFlavours` applies to what `terminal.listFlavours` returns.
   const flavours: FlavourOption[] = catalogue.map((f) => ({
     value: f.id,

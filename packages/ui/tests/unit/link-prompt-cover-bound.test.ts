@@ -41,7 +41,7 @@ describe('a cover that does not settle never holds the link prompt back (FR-063)
     await vi.advanceTimersByTimeAsync(LINK_PROMPT_COVER_MS - 1);
     expect(win.sent).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1);
-    expect(win.sent).toEqual([['throng:linkPrompt:ask', { id: expect.any(Number), url: 'https://example.test/' }]]);
+    expect(win.sent).toEqual([['throng:linkPrompt:ask', { id: expect.any(Number), kind: expect.objectContaining({ id: 'externalLink' }), item: 'https://example.test/' }]]);
   });
 
   it('asks as soon as the cover lands, without waiting out the bound', async () => {

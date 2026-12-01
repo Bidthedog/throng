@@ -153,7 +153,7 @@ describe('refusedAsBinaryToOs (the reader both surfaces build)', () => {
   it('is true for a file main refuses as binary, with the preference on', async () => {
     const openInto = bridge({ action: 'refuse', reason: 'binary' });
     expect(await reader(true, 'project-2')(link())).toBe(true);
-    expect(openInto).toHaveBeenCalledWith({ absPath: BIN, ownerKind: 'project', ownerProjectId: 'project-2' });
+    expect(openInto).toHaveBeenCalledWith({ absPath: BIN, ownerKind: 'project', ownerProjectId: 'project-2', ask: true });
   });
 
   it('is false with the preference off, and does not even ask main', async () => {

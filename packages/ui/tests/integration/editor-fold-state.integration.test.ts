@@ -16,6 +16,7 @@ import {
   recordingPush,
   recordingWindows,
 } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * T038 (047) — one fold state per document, beside word wrap (research R3, data-model.md "FoldState").
@@ -27,7 +28,7 @@ import {
  * parented/standalone transitions this test is actually about are the real ones, not a stand-in.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

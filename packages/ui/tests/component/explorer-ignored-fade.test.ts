@@ -120,6 +120,35 @@ describe('entries git ignores are drawn faded (081 US8)', () => {
     );
   });
 
+  it('asks again when the external programs change, so enabling git fades the ignored rows without a reload (082 FR-014c)', async () => {
+    let gitSet = false;
+    const b = bridge((relPaths) => Promise.resolve({ ignored: gitSet ? relPaths.filter((p) => p === 'a.log') : [] }));
+    const changed = new Set<() => void>();
+    const externalPrograms = {
+      state: () => Promise.resolve({ unavailable: [] }),
+      onChanged: (cb: () => void) => {
+        changed.add(cb);
+        return () => changed.delete(cb);
+      },
+    };
+    const m = await mountExplorer(standardHost, { listing: LISTING(), extraBridge: { files: b.api, externalPrograms } });
+    await waitFor(() => expect(b.ignored).toHaveBeenCalled());
+    expect(fadedRows(m.tree)).toEqual([]);
+
+    gitSet = true;
+    act(() => {
+      for (const cb of [...changed]) cb();
+    });
+    await waitFor(() => expect(fadedRows(m.tree)).toEqual(['a.log']));
+
+    // …and the reverse: denying git stops the fading.
+    gitSet = false;
+    act(() => {
+      for (const cb of [...changed]) cb();
+    });
+    await waitFor(() => expect(fadedRows(m.tree)).toEqual([]));
+  });
+
   it('does not ask again for a watch report that changes nothing and names no .gitignore', async () => {
     const b = bridge(answerFrom(['a.log']));
     const m = await mountExplorer(standardHost, { listing: LISTING(), extraBridge: { files: b.api } });

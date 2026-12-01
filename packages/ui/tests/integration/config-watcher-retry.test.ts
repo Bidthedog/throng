@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { readConfigWithRetry, type ConfigWatchPolicy } from '../../src/main/config-watcher.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const FAST: ConfigWatchPolicy = { attempts: 3, intervalMs: 10 };
 const tempDirs: string[] = [];
@@ -40,7 +41,7 @@ afterEach(() => {
 describe('G6 — a broadcast is never derived from an unreadable read while a retry remains', () => {
   it('recovers the real value when the file becomes readable between attempts', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
 
     // Start corrupt — the state a half-written file is in for a few milliseconds.
     writeSettings(root, '{ "appearance": { "theme": "Matrix" ');
@@ -60,7 +61,7 @@ describe('G6 — a broadcast is never derived from an unreadable read while a re
 
   it('does not retry a readable document at all', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     writeSettings(root, JSON.stringify({ ...DEFAULT_APP_SETTINGS, appearance: { theme: 'Matrix' } }));
 
     // A slow policy that would be obvious if it were used: 3 attempts at 5 seconds. The read must
@@ -76,7 +77,7 @@ describe('G6 — a broadcast is never derived from an unreadable read while a re
     // Absent is not unreadable. Retrying would delay every first launch by the whole budget to
     // discover something that was never going to change.
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
 
     const started = Date.now();
     const result = await readConfigWithRetry(store, { attempts: 3, intervalMs: 5_000 });
@@ -89,7 +90,7 @@ describe('G6 — a broadcast is never derived from an unreadable read while a re
 describe('G7 — after the retries are spent, the last read is broadcast anyway', () => {
   it('reports unreadable and still hands back a usable payload', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     writeSettings(root, '{ this will never parse');
 
     const result = await readConfigWithRetry(store, FAST);
@@ -105,7 +106,7 @@ describe('G7 — after the retries are spent, the last read is broadcast anyway'
 
   it('spends the whole budget before giving up', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     writeSettings(root, 'not json at all');
 
     const started = Date.now();
@@ -124,7 +125,7 @@ describe('G7 — after the retries are spent, the last read is broadcast anyway'
     // `[1,2,3]` parses perfectly and is not settings. Without this it would sail through as a
     // successful read of an empty configuration.
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     writeSettings(root, '[1, 2, 3]');
 
     const result = await readConfigWithRetry(store, FAST);

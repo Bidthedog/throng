@@ -12,7 +12,8 @@ import {
   type DetectedShell,
   type PtyHandle,
 } from '@throng/core';
-import { NodePtyHost, WindowsShellDetection } from '@throng/platform-windows';
+import { detectedPrograms } from '@throng/core/testing';
+import { NodePtyHost, WindowsProgramDetection, WindowsShellDetection } from '@throng/platform-windows';
 
 /**
  * REPRO (#387) — a terminal that has `cd`-ed OUT of a folder still stops that folder being deleted.
@@ -43,8 +44,10 @@ import { NodePtyHost, WindowsShellDetection } from '@throng/platform-windows';
  * folder is the shell (or a launcher process standing in front of it).
  */
 
-// eslint-disable-next-line no-control-regex -- OSC 9;9 is a control sequence; matching it is the point.
-const OSC_CWD = /\x1b\]9;9;([^\x07]*)\x07/g;
+// 082 FR-008: the report carries this terminal's token ahead of the path (the placeholder here: no launch replaced it).
+const ESC = String.fromCharCode(27);
+const BEL = String.fromCharCode(7);
+const OSC_CWD = new RegExp(`${ESC}\\]9;9;(?:@@throng-report-token@@;)?([^${BEL}]*)${BEL}`, 'g');
 const norm = (p: string) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 
 const detected: DetectedShell[] = await new WindowsShellDetection().detectInstalledShells();
@@ -89,7 +92,8 @@ function tryDelete(dir: string): string | null {
   }
 }
 
-const host = new NodePtyHost();
+/** taskkill and PowerShell as this machine has them, confirmed as a user's settings confirm them (082 FR-014). */
+const host = new NodePtyHost(undefined, undefined, { programs: detectedPrograms(new WindowsProgramDetection()) });
 let running: PtyHandle | undefined;
 let base: string | undefined;
 

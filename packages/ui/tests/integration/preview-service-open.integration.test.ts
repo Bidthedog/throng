@@ -1,4 +1,4 @@
-import { skipUnlessWindows } from '@throng/core/testing';
+import { skipUnlessWindows, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,7 +38,7 @@ import {
  * document was loaded from as the string form of its webContents id, exactly as `main.ts` does.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 const MAIN = 1;
 const REQUESTER = 3;

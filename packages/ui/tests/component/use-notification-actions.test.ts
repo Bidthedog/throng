@@ -169,3 +169,17 @@ describe('open the icon sets folder (069 R7)', () => {
     expect(menu.find((item) => item.label === openFolderAction.label)?.icon).toBe('folderOpen');
   });
 });
+
+describe('a program notice entry cog (082 FR-014y)', () => {
+  it('opens the program dialog at the program, or Preferences at the setting for a custom flavour', () => {
+    const open = vi.fn(() => Promise.resolve());
+    const openPreferences = vi.fn();
+    Reflect.set(window, 'throng', { ...(window as unknown as { throng: object }).throng, externalPrograms: { open }, openPreferences });
+    const { result } = renderHook(() => useNotificationActions());
+    expect(result.current.targetExists({ kind: 'openProgram', programId: 'shell:bash', label: 'x' })).toBe(true);
+    act(() => result.current.runAction({ kind: 'openProgram', programId: 'shell:bash', label: 'x' }));
+    expect(open).toHaveBeenCalledWith('shell:bash');
+    act(() => result.current.runAction({ kind: 'openProgram', programId: 'flavour:mine', settingKey: 'terminals.flavours', label: 'x' }));
+    expect(openPreferences).toHaveBeenCalledWith('settings', 'terminals.flavours');
+  });
+});

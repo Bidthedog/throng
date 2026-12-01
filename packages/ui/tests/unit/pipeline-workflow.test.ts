@@ -199,7 +199,7 @@ describe('run name and permissions', () => {
 
 describe('what depends on what (Guarantees 3 and 4, R3)', () => {
   const RESULT = /needs\.([\w-]+)\.result/g;
-  const READABLE = ['plan', 'macos-runners', 'combinations', 'build-installer', 'build-linux', 'build-macos'];
+  const READABLE = ['plan', 'macos-runners', 'combinations', 'runtime-version', 'build-installer', 'build-linux', 'build-macos'];
 
   it('no job reads a test job result, except the verdict and the report', () => {
     for (const id of ids.filter((i) => !['verdict', 'report'].includes(i))) {
@@ -208,9 +208,9 @@ describe('what depends on what (Guarantees 3 and 4, R3)', () => {
     }
   });
 
-  it('packaging needs only the plan and the runner list', () => {
+  it('packaging needs only the plan, the runner list and the resolved runtime version', () => {
     for (const id of ['build-installer', 'build-linux', 'build-macos']) {
-      expect(needsOf(pipeline.jobs[id] as Job).filter((n) => !['plan', 'macos-runners'].includes(n)), id).toEqual([]);
+      expect(needsOf(pipeline.jobs[id] as Job).filter((n) => !['plan', 'macos-runners', 'runtime-version'].includes(n)), id).toEqual([]);
     }
   });
 
@@ -269,6 +269,18 @@ describe('artifacts that outlive a run are kept seven days (FR-014)', () => {
     const builds = uploads.filter((u) => /^throng-|-upgrade-fixture$|^release-body$/.test(u.name));
     expect(builds.length).toBeGreaterThanOrEqual(7);
     for (const u of builds) expect(u.days, `${u.id}: ${u.name}`).toBe(7);
+  });
+});
+
+describe('the macOS packaging survives a failed download', () => {
+  // electron-builder fetches its DMG and zip tools from GitHub's release downloads mid-build; one 500 failed the job.
+  it('retries every electron-builder run in build-macos, as the Electron download does', () => {
+    const packaging = (pipeline.jobs['build-macos']?.steps ?? []).filter((s) => /npm run package/.test(s.run ?? ''));
+    expect(packaging.length).toBe(2);
+    for (const step of packaging) {
+      expect(step.run, step.name).toMatch(/for delay in [\d ]+; do/);
+      expect(step.run, step.name).toMatch(/sleep "\$delay"/);
+    }
   });
 });
 

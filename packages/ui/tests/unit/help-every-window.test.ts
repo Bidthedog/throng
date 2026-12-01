@@ -31,7 +31,8 @@ describe('Help from every throng window (080 FR-010, FR-011)', () => {
 
   it.each(WINDOWS)('%s opens Help with F1 and reports a failed open', (file) => {
     const source = readFileSync(join(RENDERER, file), 'utf8');
-    expect(source, 'mounts useHelpKey()').toMatch(/\buseHelpKey\(\)/);
+    // FR-162: a window with a guide section passes it, so F1 and its (?) open the same place.
+    expect(source, 'mounts useHelpKey()').toMatch(/\buseHelpKey\(/);
     expect(source, 'renders <OpenExternalFailedNotice />').toMatch(/<OpenExternalFailedNotice\s*\/>/);
   });
 

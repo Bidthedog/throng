@@ -23,8 +23,9 @@ import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { ReplaceCommitService } from '../../src/main/replace-commit-service.js';
 import { TaskToggleService } from '../../src/main/task-toggle-service.js';
 import { TEXT_FIXTURES } from '../../../core/tests/fixtures/text-formats.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

@@ -358,6 +358,10 @@ test('a malformed settings.json opens the defaults-merged form, and shows its ra
   writeFileSync(join(ownCfgRoot, 'settings.json'), '{ "appearance": { "theme": "throng" }  <-- broken', 'utf8');
   await runOwnApp(
     async (app, win) => {
+      // A malformed file cannot carry the seed (082 FR-014b3), so the programs dialog opens: answer it first.
+      const confirmPrograms = win.getByTestId('external-programs-confirm');
+      await confirmPrograms.click();
+      await expect(confirmPrograms).toBeHidden();
       const prefs = await openSettings(app, win);
       // The form renders (defaults-merged) — a known control is present and shows a default.
       await expect(prefs.getByTestId('control-confirmations.destroyProject')).toBeVisible();

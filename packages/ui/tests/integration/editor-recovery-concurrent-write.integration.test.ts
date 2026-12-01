@@ -9,6 +9,7 @@ import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinat
 import { EditorService } from '../../src/main/editor-service.js';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { editDocument } from './helpers/edit-document.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Two snapshots of ONE document, overlapping (024 FR-042).
@@ -213,7 +214,7 @@ describe('a snapshot that cannot be written (#305)', () => {
     await writeFile(blocker, 'not a directory', 'utf8');
 
     const root = await mkdtemp(join(tmpdir(), 'throng-rec-swallow-'));
-    const fs = new NodeFileSystem(async () => {});
+    const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
     const coordinator = new EditorCoordinator(
       new EditorService(fs, () => DEFAULT_APP_SETTINGS),
       new EditorRecovery(join(blocker, 'recovery')), // uncreatable: ENOTDIR, every time

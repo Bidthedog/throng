@@ -6,7 +6,7 @@
  * and no IntersectionObserver, so the renderer is faked and the observer is a recorder the test fires.
  * The real engine (no script, no request from a hostile PDF) is FR-090's E2E, not this file's.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageLayoutControl, PreviewBodyProps } from '../../src/renderer/preview/provider-view.js';
@@ -27,6 +27,7 @@ import {
   setTerm,
 } from '../../src/renderer/search/search-store.js';
 import type { SearchCount } from '@throng/core';
+import { resetRememberedViewsForTest } from '../../src/renderer/preview/remembered-view-store.js';
 import { pdfView } from '../../src/renderer/preview/providers/pdf/view.js';
 import { PREVIEW_LOADING_CLASS } from '../../src/renderer/preview/loading-placeholder.js';
 import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
@@ -137,6 +138,8 @@ function mount(p: PreviewBodyProps, zoom = '1'): { host: HTMLElement; rerender: 
 const pages = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-pdf-page]')];
 
 beforeEach(() => {
+  // 082 FR-178: a panel's own view outlives its body, so tests that reuse a panel id start from a clean window.
+  resetRememberedViewsForTest();
   renders.length = 0;
   signals.length = 0;
   slowPages = new Set();
@@ -170,6 +173,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmount while the observer stub is still in place: a reload a test left in flight would otherwise mount its
+  // observer after the stub is gone (setup's own cleanup runs after this hook).
+  cleanup();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
 });

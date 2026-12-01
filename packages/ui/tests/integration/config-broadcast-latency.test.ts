@@ -26,6 +26,7 @@ import { DEFAULT_APP_SETTINGS } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { readConfigWithRetry } from '../../src/main/config-watcher.js';
 import { writeConfigPatch } from '../../src/main/config-write-ipc.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** FR-004's bound. */
 const FR004_BOUND_MS = 100;
@@ -49,7 +50,7 @@ describe('FR-004 / SC-008 — an accepted change is observable within the bound'
     // One sample can be lucky. Ten in a row catches a path that is fast when warm and slow on every
     // subsequent read — a cache that is not being invalidated, for instance.
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const timings: number[] = [];
 
     for (let i = 0; i < 10; i += 1) {

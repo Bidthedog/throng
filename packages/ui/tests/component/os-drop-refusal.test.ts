@@ -84,7 +84,7 @@ const OUTSIDE = 'C:/elsewhere/outside.txt';
 const OUT_OF_TREE_MESSAGE =
   'That file is outside this project. Editors can only open files within their project.';
 /** …and `:63`, for a folder. */
-const FOLDER_MESSAGE = 'A folder cannot be opened in an editor.';
+const FOLDER_MESSAGE = 'That is a folder, so it cannot be opened in an editor.';
 
 type Verdict =
   | { ok: true; absPath: string }

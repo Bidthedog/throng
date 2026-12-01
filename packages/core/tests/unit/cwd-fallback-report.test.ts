@@ -51,7 +51,7 @@ describe('fallbackToReport (029 FR-005b)', () => {
   it('reports a remembered directory that has GONE', () => {
     const cwd = resolveStartDirectory(ROOT, 'C:/proj/src', exists([]));
     expect(cwd).toBe(ROOT);
-    expect(fallbackToReport('C:/proj/src', cwd, exists([]))).toBe('C:/proj/src');
+    expect(fallbackToReport('C:/proj/src', cwd, exists([]), ROOT)).toBe('C:/proj/src');
   });
 
   it('says NOTHING when the remembered directory was honoured', () => {
@@ -59,12 +59,12 @@ describe('fallbackToReport (029 FR-005b)', () => {
     const cwd = resolveStartDirectory(ROOT, remembered, exists([remembered]));
     expect(cwd).toBe(remembered);
     // The overwhelmingly common case. A notice here would appear on every single terminal start.
-    expect(fallbackToReport(remembered, cwd, exists([remembered]))).toBeUndefined();
+    expect(fallbackToReport(remembered, cwd, exists([remembered]), ROOT)).toBeUndefined();
   });
 
   it('says NOTHING when nothing was remembered', () => {
     const cwd = resolveStartDirectory(ROOT, undefined, exists([]));
-    expect(fallbackToReport(undefined, cwd, exists([]))).toBeUndefined();
+    expect(fallbackToReport(undefined, cwd, exists([]), ROOT)).toBeUndefined();
   });
 
   it('says NOTHING when the directory still exists but ESCAPED the project', () => {
@@ -74,15 +74,14 @@ describe('fallbackToReport (029 FR-005b)', () => {
     const outside = 'C:/elsewhere/src';
     const cwd = resolveStartDirectory(ROOT, outside, exists([outside]));
     expect(cwd).toBe(ROOT);
-    expect(fallbackToReport(outside, cwd, exists([outside]))).toBeUndefined();
+    expect(fallbackToReport(outside, cwd, exists([outside]), ROOT)).toBeUndefined();
   });
 
-  it('DOES report a directory that both escaped and vanished', () => {
-    // Gone is gone. Containment is irrelevant once there is nothing to contain, and the user's
-    // remembered directory really has disappeared.
+  it('says NOTHING about a directory that escaped the project, whether or not it exists (082 FR-010)', () => {
+    // Containment is decided first, so an outside directory is never probed and never called vanished.
     const outside = 'C:/elsewhere/src';
     const cwd = resolveStartDirectory(ROOT, outside, exists([]));
-    expect(fallbackToReport(outside, cwd, exists([]))).toBe(outside);
+    expect(fallbackToReport(outside, cwd, exists([]), ROOT)).toBeUndefined();
   });
 
   it('is not fooled by a separator or case difference between the two paths', () => {
@@ -90,7 +89,7 @@ describe('fallbackToReport (029 FR-005b)', () => {
     // differently from the value passed in. A raw `!==` here would call an honoured directory a
     // fallback and report a folder that is sitting exactly where the user left it.
     const remembered = 'C:\\proj\\src';
-    expect(fallbackToReport(remembered, 'C:/proj/src', exists([remembered]))).toBeUndefined();
+    expect(fallbackToReport(remembered, 'C:/proj/src', exists([remembered]), ROOT)).toBeUndefined();
   });
 });
 
@@ -112,10 +111,10 @@ describe('fallbackToReport with a START DIRECTORY (033 FR-032/FR-034)', () => {
     const requested = requestedCwd(undefined, startDirectory);
     const cwd = resolveStartDirectory(ROOT, requested, exists([]));
     expect(cwd).toBe(ROOT);
-    expect(fallbackToReport(requested, cwd, exists([]))).toBe(startDirectory);
+    expect(fallbackToReport(requested, cwd, exists([]), ROOT)).toBe(startDirectory);
     // The defect this pins: reading `rememberedCwd` instead of the requested value says NOTHING,
     // and a silent substitution is what FR-034 forbids.
-    expect(fallbackToReport(undefined, cwd, exists([]))).toBeUndefined();
+    expect(fallbackToReport(undefined, cwd, exists([]), ROOT)).toBeUndefined();
   });
 
   it('reports the REMEMBERED directory, not the start directory, when both exist (033 FR-034)', () => {
@@ -129,8 +128,8 @@ describe('fallbackToReport with a START DIRECTORY (033 FR-032/FR-034)', () => {
     // Both gone: the report is about the directory that was actually asked for.
     const cwd = resolveStartDirectory(ROOT, requested, exists([]));
     expect(cwd).toBe(ROOT);
-    expect(fallbackToReport(requested, cwd, exists([]))).toBe(rememberedCwd);
-    expect(fallbackToReport(requested, cwd, exists([]))).not.toBe(startDirectory);
+    expect(fallbackToReport(requested, cwd, exists([]), ROOT)).toBe(rememberedCwd);
+    expect(fallbackToReport(requested, cwd, exists([]), ROOT)).not.toBe(startDirectory);
   });
 
   it('says NOTHING when the start directory was honoured', () => {
@@ -138,7 +137,7 @@ describe('fallbackToReport with a START DIRECTORY (033 FR-032/FR-034)', () => {
     const requested = requestedCwd(undefined, startDirectory);
     const cwd = resolveStartDirectory(ROOT, requested, exists([startDirectory]));
     expect(cwd).toBe(startDirectory);
-    expect(fallbackToReport(requested, cwd, exists([startDirectory]))).toBeUndefined();
+    expect(fallbackToReport(requested, cwd, exists([startDirectory]), ROOT)).toBeUndefined();
   });
 
   it('says NOTHING when the start directory ESCAPED the project but still exists (FR-032)', () => {
@@ -147,7 +146,7 @@ describe('fallbackToReport with a START DIRECTORY (033 FR-032/FR-034)', () => {
     const requested = requestedCwd(undefined, outside);
     const cwd = resolveStartDirectory(ROOT, requested, exists([outside]));
     expect(cwd).toBe(ROOT);
-    expect(fallbackToReport(requested, cwd, exists([outside]))).toBeUndefined();
+    expect(fallbackToReport(requested, cwd, exists([outside]), ROOT)).toBeUndefined();
   });
 
   it('says NOTHING when the start directory walked out with `..` (FR-032 containment)', () => {
@@ -157,6 +156,6 @@ describe('fallbackToReport with a START DIRECTORY (033 FR-032/FR-034)', () => {
     const requested = requestedCwd(undefined, escape);
     const cwd = resolveStartDirectory(ROOT, requested, exists([escape]));
     expect(cwd).toBe(ROOT);
-    expect(fallbackToReport(requested, cwd, exists([escape]))).toBeUndefined();
+    expect(fallbackToReport(requested, cwd, exists([escape]), ROOT)).toBeUndefined();
   });
 });

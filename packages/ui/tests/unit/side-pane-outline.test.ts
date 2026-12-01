@@ -53,13 +53,15 @@ function borderWidthPx(declaration: string | undefined): number | null {
 }
 
 describe("the side-pane active outline is as thin as the panes' default border (FR-073)", () => {
-  it('both .pane-explorer__body--active::after and .projects-panel--active::after draw a 1px border', () => {
+  it('every side-pane panel\'s active outline (File Explorer, Projects, Sub-workspaces, Notifications; 082 FR-172) draws a 1px border', () => {
     const parsed = rules(PANES_CSS);
     // Guard: the parse actually sees the shared rule, so the width check below is not vacuous.
     const rule = parsed.find(
       (r) =>
-        r.selectors.includes('.pane-explorer__body--active::after') &&
-        r.selectors.includes('.projects-panel--active::after'),
+        r.selectors.includes('.explorer-panel--active::after') &&
+        r.selectors.includes('.projects-panel--active::after') &&
+        r.selectors.includes('.subworkspaces-panel--active::after') &&
+        r.selectors.includes('.notifications-panel--active::after'),
     );
     expect(rule, 'the shared active-outline rule for both side panes').toBeDefined();
     expect(borderWidthPx(rule!.declarations.get('border'))).toBe(1);

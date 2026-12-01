@@ -11,7 +11,7 @@ import { TerminalService } from '../../src/terminal-service.js';
 import { TerminalEvents } from '../../src/terminal-events.js';
 import { TerminalLockManager } from '../../src/terminal-lock-manager.js';
 import { RpcRouter } from '../../src/rpc-router.js';
-import { CMD, waitFor } from './terminal-harness.js';
+import { CMD, PROGRAMS, waitFor } from './terminal-harness.js';
 
 /**
  * 051 FR-040 / FR-042 (#193) — command memory sees a command its shell started through a launcher
@@ -59,7 +59,7 @@ describe.skipIf(skipUnlessWindows('a launcher leaving a command on the same cons
     events.publishCommand = (_panelId: string, command: string | null) => void commands.push(command);
     events.addSink({ write: () => {} }); // something is listening, so the observation runs (025 FR-019f)
     service = new TerminalService(
-      new NodePtyHost(),
+      new NodePtyHost(undefined, undefined, { programs: PROGRAMS }),
       events,
       new TerminalLockManager({ acquire: async (p) => ({ path: p }), release: async () => {} }),
       { isElevated: () => false },
@@ -100,7 +100,7 @@ describe.skipIf(skipUnlessWindows('a launcher leaving a command on the same cons
     // outlived the terminal. The end now also ends what is attached to the console.
     const events = new TerminalEvents();
     service = new TerminalService(
-      new NodePtyHost(),
+      new NodePtyHost(undefined, undefined, { programs: PROGRAMS }),
       events,
       new TerminalLockManager({ acquire: async (p) => ({ path: p }), release: async () => {} }),
       { isElevated: () => false },

@@ -54,6 +54,7 @@ function deps(
     createWindow: () => created,
     registerChild: vi.fn(),
     watchBounds: vi.fn(),
+    inFlight: new Map(),
     ...over,
   };
 }

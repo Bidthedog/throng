@@ -11,6 +11,7 @@ import { PreviewService } from '../../src/main/preview-service.js';
 import { createInAppMoveCallbacks } from '../../src/main/in-app-moves.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
 import { disposeHarness, makeHarness, put, settle, type Harness } from './helpers/transfer-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * A preview a cross-project cut takes out of its project (050 FR-035, SC-012 — T094, R18).
@@ -58,7 +59,7 @@ beforeEach(async () => {
   push = recordingPush();
   watcher = manualWatcher();
   const settings = liveSettings();
-  const service = new EditorService(new NodeFileSystem(async () => {}), settings.get);
+  const service = new EditorService(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT), settings.get);
   const relay = lateListener();
   coord = new EditorCoordinator(service, new EditorRecovery(recoveryDir), {
     recoveryDebounceMs: 10_000,
@@ -74,7 +75,7 @@ beforeEach(async () => {
         return service.load(req);
       },
     },
-    fs: new NodeFileSystem(async () => {}),
+    fs: new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
     fileWatcher: watcher,
     settings: settings.get,
     registry: SHIPPED_PREVIEW_PROVIDERS,

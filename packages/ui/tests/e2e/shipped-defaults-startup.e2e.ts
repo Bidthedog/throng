@@ -58,12 +58,23 @@ test.afterEach(() => {
 
 /** Boot the real app against `root`; resolve once the shell has rendered (startup
  *  seed/upgrade has completed by the time the app closes). */
-async function boot(root: string): Promise<void> {
+async function boot(
+  root: string,
+  { inspect, answerDialog = false }: { inspect?: () => void; answerDialog?: boolean } = {},
+): Promise<void> {
   await runApp(
     async (_app, win) => {
       await win.getByTestId('throng-shell').waitFor({ state: 'visible' });
+      // The files the first run wrote, read before the programs dialog is answered (082 FR-014b3: this spec is the one
+      // that does not seed it, so what it reads is what the app wrote on its own).
+      inspect?.();
+      if (answerDialog) {
+        const confirm = win.getByTestId('external-programs-confirm');
+        await confirm.click();
+        await expect(confirm).toBeHidden();
+      }
     },
-    { env: { THRONG_CONFIG_ROOT: root } },
+    { env: { THRONG_CONFIG_ROOT: root }, seedExternalPrograms: false },
   );
 }
 
@@ -76,18 +87,24 @@ async function boot(root: string): Promise<void> {
 test('first run (empty config): seeds settings, keybindings, every built-in theme and the version marker from the record; a relaunch rewrites nothing', { tag: ['@core', '@prefs', '@reserve:window'] }, async () => {
   const root = makeRoot(); // empty → true first run
 
-  await boot(root);
-
-  // Settings + keybindings written byte-for-byte from the record.
-  expect(readFileSync(settingsPath(root), 'utf8')).toBe(serialize(SHIPPED.settings));
-  expect(readFileSync(keybindingsPath(root), 'utf8')).toBe(serialize(SHIPPED.keybindings));
-  // Version marker recorded.
-  expect(JSON.parse(readFileSync(markerPath(root), 'utf8'))).toEqual({ version: SHIPPED.version });
-  // Exactly the built-in theme set — nothing missing, nothing extra.
-  expect(themeFilesOnDisk(root)).toEqual(THEME_NAMES);
-  // Sampled theme files deep-equal the shipped values.
-  expect(JSON.parse(readFileSync(themePath(root, 'throng'), 'utf8'))).toEqual(SHIPPED.themes.throng);
-  expect(JSON.parse(readFileSync(themePath(root, A_BUILTIN), 'utf8'))).toEqual(SHIPPED.themes[A_BUILTIN]);
+  // The files are read while the programs dialog is still open (it is answered after), so they are what the first run
+  // wrote on its own. Answering the dialog then adds the confirmed programs to settings.json, which the relaunch
+  // check below starts from.
+  await boot(root, {
+    answerDialog: true,
+    inspect: () => {
+      // Settings + keybindings written byte-for-byte from the record.
+      expect(readFileSync(settingsPath(root), 'utf8')).toBe(serialize(SHIPPED.settings));
+      expect(readFileSync(keybindingsPath(root), 'utf8')).toBe(serialize(SHIPPED.keybindings));
+      // Version marker recorded.
+      expect(JSON.parse(readFileSync(markerPath(root), 'utf8'))).toEqual({ version: SHIPPED.version });
+      // Exactly the built-in theme set — nothing missing, nothing extra.
+      expect(themeFilesOnDisk(root)).toEqual(THEME_NAMES);
+      // Sampled theme files deep-equal the shipped values.
+      expect(JSON.parse(readFileSync(themePath(root, 'throng'), 'utf8'))).toEqual(SHIPPED.themes.throng);
+      expect(JSON.parse(readFileSync(themePath(root, A_BUILTIN), 'utf8'))).toEqual(SHIPPED.themes[A_BUILTIN]);
+    },
+  });
 
   /*
    * MERGED IN (test-suite audit, pass 1): "relaunch is idempotent: a second start rewrites no config file" was a

@@ -16,6 +16,7 @@ import {
   recordingWindows,
   until,
 } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * T058 (044) — a STANDALONE preview over a real `EditorService`, a real `NodeFileWatcher` and a temp
@@ -26,7 +27,7 @@ import {
  * owned by a panel. So every scenario below also asserts the coordinator saw nothing.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

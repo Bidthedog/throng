@@ -542,7 +542,10 @@ test('an open find bar keeps its query, its match count and its highlights, and 
       // …and focus is in the EDITOR, not back in the find bar (FR-072, G7, R10).
       await expect(win.getByTestId(`editor-${pid}`).locator('.cm-editor.cm-focused')).toBeVisible();
       await expect(win.getByTestId('find-input')).not.toBeFocused();
-      expect((await caretReadout(win, pid)).gutter).toBe('2');
+      // The readout is taken from where the caret is DRAWN, and the cursor layer redraws in a later measure cycle than
+      // the jump: read once, it can still stand on line 5, where the click put it (a hosted Mac caught exactly that). A jump
+      // that never happened still fails here, on 5.
+      await expect.poll(async () => (await caretReadout(win, pid)).gutter, { timeout: 5_000 }).toBe('2');
     });
   } finally {
     cleanupTemp(root);

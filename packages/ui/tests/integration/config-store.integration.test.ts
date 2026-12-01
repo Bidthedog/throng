@@ -14,7 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { afterEach, describe, it, expect } from 'vitest';
-import { runConfigStoreContract } from '@throng/core/testing';
+import { runConfigStoreContract, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { DEFAULT_NOTIFICATION_SETTINGS, type ConfigDocId } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { readConfigOnce } from '../../src/main/config-watcher.js';
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 runConfigStoreContract('FileConfigStore', async () => {
-  const store = new FileConfigStore(tempRoot());
+  const store = new FileConfigStore(tempRoot(), NOTHING_TO_PROTECT);
   return {
     store,
     async seedRaw(doc: ConfigDocId, raw: string) {
@@ -44,7 +44,7 @@ runConfigStoreContract('FileConfigStore', async () => {
 
 describe('FileConfigStore first-run + layout', { tags: ['critical-path'] }, () => {
   it('creates the defaults file on disk when it is absent', async () => {
-    const store = new FileConfigStore(tempRoot());
+    const store = new FileConfigStore(tempRoot(), NOTHING_TO_PROTECT);
     const doc: ConfigDocId = { kind: 'settings' };
     expect(existsSync(store.pathOf(doc))).toBe(false);
 
@@ -57,7 +57,7 @@ describe('FileConfigStore first-run + layout', { tags: ['critical-path'] }, () =
 
   it('leaves a malformed file intact for the user (no overwrite)', async () => {
     const root = tempRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const doc: ConfigDocId = { kind: 'settings' };
     mkdirSync(root, { recursive: true });
     writeFileSync(store.pathOf(doc), '{ broken', 'utf8');
@@ -68,7 +68,7 @@ describe('FileConfigStore first-run + layout', { tags: ['critical-path'] }, () =
 
   it('places settings/keybindings at the root and themes under themes/', () => {
     const root = tempRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     expect(store.pathOf({ kind: 'settings' })).toBe(join(root, 'settings.json'));
     expect(store.pathOf({ kind: 'keybindings' })).toBe(join(root, 'keybindings.json'));
     expect(store.pathOf({ kind: 'theme', name: 'throng' })).toBe(join(root, 'themes', 'throng.json'));
@@ -87,7 +87,7 @@ describe('FileConfigStore first-run + layout', { tags: ['critical-path'] }, () =
 describe('what startup reads from a config root', { tags: ['critical-path'] }, () => {
   it('a setting written through the write path is what a fresh store reads (FR-006)', async () => {
     const root = tempRoot();
-    const first = new FileConfigStore(root);
+    const first = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await readConfigOnce(first); // first run seeds the shipped documents, as a first launch does
     expect((await readConfigOnce(first)).payload.settings.notifications.error.panel).toBe(true);
 
@@ -96,7 +96,7 @@ describe('what startup reads from a config root', { tags: ['critical-path'] }, (
     ]);
 
     // A restart: a second store over the same root.
-    const { payload, settingsUnreadable } = await readConfigOnce(new FileConfigStore(root));
+    const { payload, settingsUnreadable } = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
     expect(settingsUnreadable).toBe(false);
     expect(payload.settings.notifications.error.panel).toBe(false);
   });
@@ -110,7 +110,7 @@ describe('what startup reads from a config root', { tags: ['critical-path'] }, (
       'utf8',
     );
 
-    const { payload, settingsUnreadable } = await readConfigOnce(new FileConfigStore(root));
+    const { payload, settingsUnreadable } = await readConfigOnce(new FileConfigStore(root, NOTHING_TO_PROTECT));
 
     // Not "could not be read" — the half a parse test cannot see: nothing downstream has reason to complain.
     expect(settingsUnreadable).toBe(false);

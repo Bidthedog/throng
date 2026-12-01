@@ -251,6 +251,30 @@ describe('T098 — the outcome is reported ONCE (FR-058)', () => {
     }
   });
 
+  it('082 FR-143: a file written in part is worded as changed in part, naming each refused row by its offsets', async () => {
+    stub.commit.mockResolvedValue({
+      committed: true,
+      outcome: {
+        changedInBuffer: [],
+        changedOnDisk: ['src/a.ts'],
+        refused: [
+          { relPath: 'src/a.ts', reason: 'matchGone', offsets: [{ from: 80, to: 86 }], partly: true },
+          { relPath: 'src/c.ts', reason: 'matchGone', offsets: [{ from: 12, to: 18 }], partly: false },
+        ],
+        failed: [],
+        applied: [],
+      },
+    });
+    const user = await ready();
+    await commitVia(user, 'fif-row-src/a.ts-6', 'Replace All');
+    const text = (await screen.findByTestId('fif-commit-outcome')).textContent ?? '';
+    expect(text).toContain('src/a.ts — partly changed: the match at 80 had gone');
+    expect(text).toContain('src/c.ts — not changed: the match at 12 had gone');
+    // The partly written file is not also reported as refused whole, or as changed whole.
+    expect(text).not.toContain('src/a.ts — not changed');
+    expect(text).not.toContain('src/a.ts — changed on disk');
+  });
+
   it('a file refused for its encoding is reported in core’s one wording (059 T039, FR-053)', async () => {
     stub.commit.mockResolvedValue({
       committed: true,

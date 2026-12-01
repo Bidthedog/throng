@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const sends = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
 const invokes = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
@@ -56,7 +57,7 @@ async function revealProjectRoot(projectId: unknown): Promise<unknown> {
 
 /** Wire the registrar with a resolver that knows projects A and B; the main window is on A. */
 function wire(roots: Record<string, string> = { A: projectA, B: projectB }): void {
-  const service = new FilesService(new NodeFileSystem(), shell);
+  const service = new FilesService(new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
   service.setProjectRootResolver(async (id) => roots[id] ?? null);
   registerFilesIpc(service, watcher);
   sends.get('throng:files:setRoot')?.(anyWindow, projectA);
@@ -112,7 +113,7 @@ describe('#681 — Open in OS Explorer on a project row opens THAT project’s r
   });
 
   it('refuses when nothing has wired the resolver — the lookup must not fail open', async () => {
-    const service = new FilesService(new NodeFileSystem(), shell);
+    const service = new FilesService(new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
     registerFilesIpc(service, watcher);
 
     expect(await revealProjectRoot('B')).toEqual({ error: 'Unknown project.' });

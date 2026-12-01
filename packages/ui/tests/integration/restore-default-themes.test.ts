@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ALL_DEFAULT_THEMES } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Restore-default-themes (007, FR-037/045). Seeding writes all bundled defaults;
@@ -21,7 +22,7 @@ afterEach(() => {
 
 describe('restoreDefaultThemes', () => {
   it('seeds every bundled default theme (throng + 14)', async () => {
-    const store = new FileConfigStore(freshRoot());
+    const store = new FileConfigStore(freshRoot(), NOTHING_TO_PROTECT);
     const names = await store.restoreDefaultThemes();
     for (const expected of Object.keys(ALL_DEFAULT_THEMES)) {
       expect(names, expected).toContain(expected);
@@ -30,7 +31,7 @@ describe('restoreDefaultThemes', () => {
 
   it('re-creates a deleted default identically and leaves user themes untouched', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await store.restoreDefaultThemes();
     // A user theme coexists.
     await store.write({ kind: 'theme', name: 'MyTheme' }, { name: 'MyTheme', colours: { accent: '#abc' }, fonts: { family: 'x', baseSizePx: 13, weights: { normal: 400, bold: 600 } } });
@@ -47,7 +48,7 @@ describe('restoreDefaultThemes', () => {
 
   it('does not overwrite an existing (possibly user-edited) default', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await store.restoreDefaultThemes();
     // Edit a default in place.
     await store.write({ kind: 'theme', name: 'Debian' }, { name: 'Debian', colours: { accent: '#ffffff' }, fonts: { family: 'x', baseSizePx: 13, weights: { normal: 400, bold: 600 } } });

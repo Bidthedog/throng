@@ -10,11 +10,14 @@ import {
   SETTINGS_METADATA,
   THEME_METADATA,
   helpUrl,
+  keyBindingGroupHelpUrl,
   keyBindingHelpUrl,
   parseHelpUrl,
   referenceSlug,
+  settingGroupHelpUrl,
   settingHelpUrl,
   startPageUrl,
+  themeGroupHelpUrl,
   themeTokenHelpUrl,
 } from '../../src/index.js';
 import type { GuideTask } from '../../src/index.js';
@@ -47,6 +50,11 @@ describe('help URLs', () => {
     );
   });
 
+  it('builds the top of a page from a target with no anchor, and refuses a page the map holds nothing on (082 FR-177)', () => {
+    expect(helpUrl({ page: 'terminals' }, { map: MAP })).toBe('https://throng-ide.com/guide/terminals/');
+    expect(() => helpUrl({ page: 'finding' }, { map: MAP.filter((t) => t.page !== 'finding') })).toThrow(/no guide page finding/);
+  });
+
   it('refuses a task the map does not hold', () => {
     expect(() => helpUrl({ page: 'terminals', anchor: 'nope' }, { map: MAP })).toThrow(/terminals#nope/);
   });
@@ -61,6 +69,14 @@ describe('help URLs', () => {
     for (const d of SETTINGS_METADATA) {
       expect(settingHelpUrl(d.key)).toBe(`${HELP_BASE_URL}reference/preferences/${referenceSlug(d.group)}/#${d.key}`);
     }
+  });
+
+  it("builds a group's page for each reference, the page its rows' entries sit on, and refuses an unknown group (082 FR-185)", () => {
+    expect(settingGroupHelpUrl('General')).toBe(`${HELP_BASE_URL}reference/preferences/general/`);
+    for (const d of SETTINGS_METADATA) expect(settingHelpUrl(d.key)).toMatch(new RegExp(`^${settingGroupHelpUrl(d.group)}#`));
+    for (const d of KEYBINDINGS_METADATA) expect(keyBindingHelpUrl(d.key)).toMatch(new RegExp(`^${keyBindingGroupHelpUrl(d.group)}#`));
+    for (const d of THEME_METADATA) expect(themeTokenHelpUrl(d.key)).toMatch(new RegExp(`^${themeGroupHelpUrl(d.group)}#`));
+    expect(() => settingGroupHelpUrl('No such group')).toThrow(/No such group/);
   });
 
   it('refuses a key that is not a setting', () => {

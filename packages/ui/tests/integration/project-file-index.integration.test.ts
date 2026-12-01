@@ -23,6 +23,7 @@ import {
   ProjectFileIndexService,
   type FileIndexUpdate,
 } from '../../src/main/project-file-index.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** SC-005: a create, a rename or a delete is reflected within two seconds. */
 const CURRENCY_BUDGET_MS = 2000;
@@ -128,7 +129,7 @@ class Harness {
     const harness = new Harness(root);
     harness.globs = [...(options?.globs ?? [])];
     harness.service = new ProjectFileIndexService(
-      new NodeFileSystem(async () => {}),
+      new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       options?.watcher ?? new NodeFileWatcher(150),
       () => harness.globs,
       (root) => harness.hidden.get(root) ?? [],

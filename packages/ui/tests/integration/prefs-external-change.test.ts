@@ -7,6 +7,7 @@ import { FileConfigStore } from '../../src/main/config-store.js';
 import { startConfigWatcher, type ConfigPayload } from '../../src/main/config-watcher.js';
 import { NodeFileWatcher } from '../../src/main/node-file-watcher.js';
 import { watchStarted } from './helpers/watch-started.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * FR-041 (external-change reflection, clean side): when a config file is edited
@@ -46,7 +47,7 @@ afterEach(() => {
 describe('preferences external-change reflection (FR-041 clean side)', () => {
   it('an external settings.json edit rebroadcasts the new value', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await store.write({ kind: 'settings' }, DEFAULT_APP_SETTINGS);
 
     const config: IConfigSettings = { configRoot: root, hotReloadDebounceMs: 20 };
@@ -69,7 +70,7 @@ describe('preferences external-change reflection (FR-041 clean side)', () => {
 
   it('an external theme-file edit rebroadcasts the new active theme content', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await store.write({ kind: 'settings' }, DEFAULT_APP_SETTINGS); // active theme = throng
     await store.write({ kind: 'theme', name: 'throng' }, THRONG_THEME);
 

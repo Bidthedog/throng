@@ -11,8 +11,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { textFileRewrite } from '../../src/main/text-file-rewrite.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const anywhere = { allowed: () => true, isOpen: () => false };
 const upper = (text: string) => ({ next: text.toUpperCase(), value: 'v' });
 

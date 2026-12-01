@@ -174,7 +174,7 @@ describe('Terminate all on close', () => {
   it('control: outside a close, the same exit still raises its notice', async () => {
     await mountWindow(false);
     act(() => captured.terminal!.onExit({ code: 1, unexpected: false }));
-    expect(getPanelExit(PANEL)?.message).toMatch(/Terminal exited \(code 1\)/);
+    expect(getPanelExit(PANEL)?.message).toMatch(/exited with code 1/);
   });
 });
 
@@ -194,7 +194,7 @@ describe('Cancel of the close (FR-039)', () => {
 
     expect(isAppTerminating()).toBe(false);
     act(() => captured.terminal!.onExit({ code: 1, unexpected: false }));
-    expect(getPanelExit(PANEL)?.message).toMatch(/Terminal exited \(code 1\)/);
+    expect(getPanelExit(PANEL)?.message).toMatch(/exited with code 1/);
   });
 
   it('a terminal the shutdown had already ended is reverted by the cancel, with no notice', async () => {
@@ -231,7 +231,7 @@ describe('Cancel of the close (FR-039)', () => {
     act(() => announceTerminating!());
     act(() => announceCancelled!());
     act(() => captured.terminal!.onExit({ code: 1, unexpected: false }));
-    expect(getPanelExit(PANEL)?.message).toMatch(/Terminal exited \(code 1\)/);
+    expect(getPanelExit(PANEL)?.message).toMatch(/exited with code 1/);
   });
 
   it('Terminate all that completes (no cancel) reverts nothing', async () => {

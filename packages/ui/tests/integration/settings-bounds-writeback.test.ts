@@ -27,6 +27,7 @@ import {
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { readConfigPayload } from '../../src/main/config-watcher.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const tempDirs: string[] = [];
 function freshRoot(): string {
@@ -70,7 +71,7 @@ interface Seeded {
 
 function seed(doc: unknown): Seeded {
   const root = freshRoot();
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   const path = store.pathOf({ kind: 'settings' });
   writeFileSync(path, FileConfigStore.serialize(doc), 'utf8');
   return { root, store, path };

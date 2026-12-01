@@ -7,6 +7,7 @@ import { FilesService } from '../../src/main/files-service.js';
 import { FileClipboardService } from '../../src/main/file-clipboard.js';
 import { createInAppMoveCallbacks } from '../../src/main/in-app-moves.js';
 import { put } from './helpers/transfer-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * The clipboard follows what throng does to its items (050 FR-009, FR-011 — T039).
@@ -25,7 +26,7 @@ beforeEach(async () => {
   await put(join(root, 'a.txt'), 'a');
   await put(join(root, 'docs', 'b.txt'), 'b');
   await put(join(root, 'dest', '.keep'), '');
-  files = new FilesService(new NodeFileSystem(async () => {}), {} as ConstructorParameters<typeof FilesService>[1]);
+  files = new FilesService(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT), {} as ConstructorParameters<typeof FilesService>[1]);
   files.setRoot(root);
   clipboard = new FileClipboardService(() => {});
   markedDeleted = [];

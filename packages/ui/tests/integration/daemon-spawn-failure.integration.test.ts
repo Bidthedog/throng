@@ -17,7 +17,8 @@ const dirs: string[] = [];
 const logs: DiagnosticLog[] = [];
 afterEach(() => {
   for (const log of logs.splice(0)) log.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // A file the exited daemon loaded can still be held on Windows for a moment (a scanner, the process tearing down).
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 let seq = 0;
