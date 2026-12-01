@@ -1026,6 +1026,7 @@ reading a list that quietly disagrees with the disk.
   been open a long time. A match whose position no longer holds MUST be re-resolved or refused, never
   written blind. Staleness marking (FR-045a) informs the user; this re-check is what protects the
   file, and it runs regardless of what the marking says.
+  *Superseded in part by 082 FR-141 (082, 2026-11-30) — only the panel's own commits explain a shift, and anything else is not re-resolved.*
 - **FR-054a**: A commit refused because its match could no longer be found MUST be reported as such,
   and MUST leave the rest of the commit's outcome unchanged. *(FR-058 governs how that report
   reaches the user.)*

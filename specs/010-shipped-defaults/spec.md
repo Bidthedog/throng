@@ -365,6 +365,7 @@ second run changes nothing.
   the base `throng` default theme. Adopting new shipped *values* on an existing theme is reserved to
   the user's explicit "Restore All Themes to Default"; an upgrade MUST NOT do it. Both operations MUST
   be idempotent.
+  *Superseded in part by 082 FR-140 (082, 2026-11-30) — the upgrade writes the value FR-139 derives for the hover link underline, not the base theme's.*
 - **FR-016**: A reset request naming a setting path or action **with no shipped default** MUST make no
   change and MUST report that no shipped default exists, rather than inventing or deleting a value.
 

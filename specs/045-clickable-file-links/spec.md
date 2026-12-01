@@ -1965,6 +1965,7 @@ from its target, in a terminal and an editor with the status bar shown and then 
   `@throng/core` MUST NOT name any of these extensions; it MUST ask the abstraction. A folder is never
   executable. The rule MUST be covered by a contract test, so any future platform implementation
   answers it.
+  *Superseded in part by 082 FR-003 and FR-004 (082, 2026-11-30) — the classification covers every file the OS runs on open, and an application bundle is a folder the OS launches, so "a folder is never executable" no longer holds for bundles.*
 
 #### Gestures
 
@@ -2284,6 +2285,7 @@ from its target, in a terminal and an editor with the status bar shown and then 
   the project, where FR-110 already sends every file. FR-039a's classification stays in force — its
   contract suite, and SC-010, which is driven from its reported set — but the click rule does not
   branch on it.
+  *Superseded in part by 082 FR-002 (082, 2026-11-30) — an executable the editor refuses as binary is revealed with a not-run notice, never opened as its text.*
 
 #### Network locations *(added 2026-09-18 — change request)*
 
@@ -2677,6 +2679,7 @@ found and is kept as written.*
   file to its default program or runs it.
   *Clarified 2026-09-19 (sixth analysis pass): row 2 carries row 3's exception too — a UNC file **in the
   project** (a project opened at `\\server\share\proj`) opens in throng (FR-160).*
+  *Superseded in part by 082 FR-004 (082, 2026-11-30) — a bundle is revealed, never opened as a folder.*
 - **FR-158**: A UNC path or on-device location **outside the project** MUST be handed to OS Explorer on
   its parent folder (or, for a location written with a trailing separator or an OSC 8 target the program
   declared a folder, on itself) **without an existence check** *(derived — not confirmed by the
@@ -2684,6 +2687,7 @@ found and is kept as written.*
   its own. The reveal policy is FR-035a's `throng:links:reveal`, re-resolving from the request, less its
   existence re-check for this case.
   *Superseded in part 2026-09-19 (planning, derived) by FR-158a.*
+  *Superseded in part by 082 FR-004 (082, 2026-11-30) — the parent reveal of a bundle selects it, and does not open it.*
 - **FR-158a** *(2026-09-19, planning — derived, not confirmed by the maintainer)*: to honour FR-157's
   "a folder opens in OS Explorer", a follow of a UNC or on-device location MAY make **one** file-or-folder
   check, bounded by FR-161 and made only at that moment (FR-155 permits checks at a follow). A folder
@@ -2691,6 +2695,7 @@ found and is kept as written.*
   or reach is handed to OS Explorer on its parent, and OS Explorer reports it — throng raises no notice
   of its own. Asking file-or-folder is not asking "is it broken?", which M1 ruled out; a trailing
   separator or an OSC 8 target ending in one still skips the check and opens as a folder.
+  *Superseded in part by 082 FR-005 (082, 2026-11-30) — for a location on another machine the follow-time check waits until the user chooses Open.*
 - **FR-159**: **The protocol allowlist** MUST be a setting (`editor.links.protocolAllowlist`, a list of
   scheme names, compared without case) with a descriptor under Editor · Links, rendered by the
   preferences editor and covered by the configuration-editor completeness test (Principle X). It ships
@@ -2731,6 +2736,7 @@ found and is kept as written.*
   Its label becomes **Link resolution timeout** and its description drops "existence"; its key, default,
   bounds, control and home are unchanged. The word "existence-check" survives in this spec's prose and in
   the key alone.*
+  *Superseded in part by 082 FR-006 (082, 2026-11-30) — drawing a menu contacts no other machine.*
 
 #### Paths with spaces, by grammar *(added 2026-09-19 — round four)*
 
@@ -2866,6 +2872,7 @@ found and is kept as written.*
   constitution conflict is resolved by v5.5.2. "Program" stands.*
   *Superseded in part 2026-09-19 (analysis, derived) by FR-170a: an unresolved link draws its applicable
   target items **disabled** rather than removing them (Principle VI).*
+  *Superseded in part by 082 FR-006 (082, 2026-11-30) — the check on menu open does not run for a location on another machine.*
 - **FR-171**: The Link menu MUST open on a right-click, or on `menu.open` (Shift+F10), over a link with
   **no text selected**; with text selected the panel's own context menu MUST open instead (024 FR-019d,
   FR-031). Away from a link, the panel's context menu is unchanged.
@@ -3032,6 +3039,7 @@ Each supersedes the named text only where it differs; that text is kept where it
   FR-157 keeps "unchanged in effect"; SC-005). Only an existing **file** in the project opens in throng.
   An in-project first reading that times out raises FR-124's "did not answer" notice, distinct from
   FR-160's "not found".
+  *Superseded in part by 082 FR-004 (082, 2026-11-30) — the folder row does not apply to an application bundle, which is revealed.*
 - **FR-159a** — *the protocol span's grammar*: a protocol link is `<scheme>:` followed by a run of
   non-whitespace characters; FR-005's trailing punctuation is trimmed from its end (`mailto:a@b.c.` →
   `mailto:a@b.c`); `//` after the colon is optional (`slack:open` and `slack://open` both qualify); a

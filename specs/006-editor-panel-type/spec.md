@@ -581,6 +581,7 @@ appears and the item is unchanged. Repeat for a folder.
   auto-create more than one editor. Additional Editor Panels exist only when the user **explicitly** creates
   them (via the Panel-Type form, **Open In → Editor Here → New**, or **Keep changes and open in a new
   editor**, FR-032).
+  *Superseded in part by 082 FR-129 (082, 2026-11-30) — a multi-file drop counts as an explicit request for further editor panels in a tab.*
 - **FR-011**: The system MUST track the **last active editor Panel** per tab. A click/Enter/Open-In-existing
   "open file" action MUST target that last active editor; if the tab has **no** editor Panel, the action
   MUST create the tab's dedicated Editor Panel and open the file into it.

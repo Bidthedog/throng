@@ -594,6 +594,7 @@ verified.*
   So they keep whole-document writes — but FR-001b, FR-001c and FR-002a bind their main-process
   writers, because those are data-loss paths regardless of which document they touch. Project layout,
   workspace state and the database are out of scope entirely; they have their own persistence path.
+  *Superseded in part by 082 FR-136 (082, 2026-11-30) — key bindings no longer keep whole-document writes.*
 - **One whole-document writer is retained deliberately**: the preferences **JSON tab**, where the
   user is editing the raw document by hand and last-write-wins is exactly what they mean. It is
   carved out of FR-001 in the requirement itself.

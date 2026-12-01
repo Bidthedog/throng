@@ -467,9 +467,11 @@ is a shipped requirement (004 FR-004) being broken.
 - **FR-018b**: **Replace** MUST dispose of the existing item by the replace setting (FR-018f) before the pasted one
   takes its place. With the default, it goes to the Recycle Bin and the paste's undo entry MUST restore it. A copy that replaced anything is therefore undoable: undo removes the
   pasted items and restores the replaced ones. *Narrows 024 FR-010's "no other operation is undoable".*
+  *Superseded in part by 082 FR-080 (082, 2026-11-30) — undo removals go to the Recycle Bin or Trash, never a permanent delete.*
 - **FR-018c**: A folder clashing with a folder MUST merge: non-clashing contents land, and each clashing item
   inside is asked about by FR-018. A copy pasted into the folder it came from is a duplicate, not a clash, and
   MUST take the non-clobbering name without a prompt; a cut pasted there MUST be a no-op.
+  *Superseded in part by 082 FR-095 (082, 2026-11-30) — a link is not a folder to merge into.*
 - **FR-018d**: A paste that ran with no clash MUST NOT show the prompt.
 - **FR-018f**: A new File Explorer setting MUST decide what Replace does with the item it overwrites: **Recycle Bin**
   (default) or **permanent**. It is independent of the delete setting (004 FR-018), and is shown in Preferences

@@ -115,12 +115,19 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Jump to the next panel that needs you | `focus.nextMarkedPanel`, Go to Next Marked Panel on a project |
 | Flag a panel as a reminder | Flag, how it clears |
 | Silence one terminal | The per-panel notifications toggle |
-| Read and act on notifications | Toasts, pausing on hover, sticky toasts, go to the panel, `focus.notice` |
-| Keep, order and clear the Notifications panel | Order, Dismiss, Dismiss all, Copy, limit warning, minimise |
 | Get notified outside throng | OS notifications, Windows taskbar badge |
 | Choose what each kind of notice does | Notifications settings per type |
 
-## 8. Files
+## 8. Notifications
+
+Superseded 082 FR-173: these two tasks moved out of § 7 so the Notifications panel has a page of its own, which F1 opens.
+
+| Task | Covers |
+|---|---|
+| Read and act on notifications | Toasts, pausing on hover, sticky toasts, go to the panel, `focus.notice` |
+| Keep, order and clear the Notifications panel | Order, Dismiss, Dismiss all, Copy, limit warning, minimise |
+
+## 9. File Explorer
 
 | Task | Covers |
 |---|---|
@@ -140,7 +147,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | When a file will not move, rename or delete | Locked and held-file notices, the project folder held open on Windows, macOS privacy prompts |
 | Recognise files at a glance | File icons, special folders, link badges, unsaved dots |
 
-## 9. Editing
+## 10. Editing
 
 | Task | Covers |
 |---|---|
@@ -162,7 +169,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Open the same file in two panels | One document, one undo history |
 | Print a file | Print Preview from the editor |
 
-## 10. Finding things
+## 11. Finding things
 
 | Task | Covers |
 |---|---|
@@ -173,7 +180,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Replace across files | Replace in Files, per file and per match, the warning before an irreversible replace |
 | Narrow a search | Folder scope, match options, global exclusions, Also exclude, per-project exclusions |
 
-## 11. Previews
+## 12. Previews
 
 | Task | Covers |
 |---|---|
@@ -185,7 +192,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Print a preview or save it as a PDF | Print Preview window and its options, paging, Save as PDF |
 | When a preview cannot show a file | Notice banner, Refresh, size limits, turning a preview type off |
 
-## 12. Markdown
+## 13. Markdown
 
 | Task | Covers |
 |---|---|
@@ -198,7 +205,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Add and size images | Embeds, sizes, remote images, framed pictures |
 | Show front matter | Front matter table |
 
-## 13. CSV files and spreadsheets
+## 14. CSV files and spreadsheets
 
 | Task | Covers |
 |---|---|
@@ -211,7 +218,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Fix a CSV that will not parse | Unbalanced-quotes notice, Open in Editor |
 | Read a spreadsheet | Read-only workbooks, sheets, formula values |
 
-## 14. Images, PDFs, SVG and HTML
+## 15. Images, PDFs, SVG and HTML
 
 | Task | Covers |
 |---|---|
@@ -221,7 +228,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Preview an HTML page | Sandbox, live update, links, Find, Copy |
 | Allow remote content in an HTML preview | Blocked-sources notice, Allow this source, per-project safe sources |
 
-## 15. Preferences
+## 16. Preferences
 
 | Task | Covers |
 |---|---|
@@ -234,7 +241,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Edit config files by hand | Where they live on each system, hot reload, out-of-range values, unreadable files |
 | What happens to your settings on upgrade | Shipped defaults never overwrite yours |
 
-## 16. Themes and icons
+## 17. Themes and icons
 
 | Task | Covers |
 |---|---|
@@ -243,7 +250,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Check a theme is readable | WCAG AA mark |
 | Choose and customise icons | Icon sets, new set, override one icon, reset, reload, backup notice |
 
-## 17. Key bindings
+## 18. Key bindings
 
 | Task | Covers |
 |---|---|
@@ -252,7 +259,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Use two-key chords | The waiting indicator, prefixes |
 | Know which keys always reach your shell | Reserved keys, macOS differences |
 
-## 18. Watching resources
+## 19. Watching resources
 
 | Task | Covers |
 |---|---|
@@ -262,13 +269,13 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | See which folders throng is holding | Held folders |
 | Read the figures | Liveness line, "-" and "~", help helpers, capture interval |
 
-## 19. Troubleshooting
+## 20. Troubleshooting
 
 | Task | Covers |
 |---|---|
 | The background service has stopped | Status-bar indicator and restart, notices |
 | A terminal will not start | Links to § Terminals › When a terminal will not start |
-| A file will not move, rename or delete | Links to § Files |
+| A file will not move, rename or delete | Links to § File Explorer |
 | Live updates stopped (Linux) | inotify limit advice |
 | throng says another copy is running | Single instance, different-copy notice |
 | throng says a newer version is installed | Restart notice, what it does to terminals |
@@ -276,7 +283,7 @@ Replaces `docs/quick-start.md` (FR-003a): the short tour a new user follows firs
 | Find the logs | Open Logs Folder, log detail setting |
 | Report a problem | Logs, version from About, the issue tracker |
 
-## 20. FAQ
+## 21. FAQ
 
 Short answers that link to the task that settles each one: is there auto-update (no; how upgrades
 arrive), are my files deleted when I remove a project (no), do terminals keep running when I close

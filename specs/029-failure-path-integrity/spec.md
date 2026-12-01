@@ -272,6 +272,7 @@ project. The message names the folder and says it is missing.
 - **FR-005b**: That fallback MUST NOT be silent. A user who left a shell deep in a subtree and finds
   one at the root, with no explanation, has been given a smaller version of the same complaint this
   feature exists to fix.
+  *Superseded in part by 082 FR-010 (082, 2026-11-30) — a remembered directory outside the project starts at the root unreported and unchecked; this notice stays for a vanished folder inside the project.*
 
 #### Reporting a stopped daemon
 

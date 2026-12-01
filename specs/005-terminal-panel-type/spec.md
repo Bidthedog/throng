@@ -627,6 +627,7 @@ sub-workspace closes after a highlighted warning.
   so a shell installed in a non-default/portable location is still detected. A shell that resolves by none
   of these means MUST NOT be listed (no false positives). This behaviour sits behind the `IShellDetection`
   abstraction (Principle II) and MUST be contract-tested.
+  *Superseded in part by 082 FR-014, FR-014a and FR-014b (082, 2026-11-30) — detection counts only absolute search-path entries outside the launch and project folders, and a detected shell runs once the user has confirmed its path, which is then a setting.*
 
 #### Run a terminal as administrator (batch 2)
 

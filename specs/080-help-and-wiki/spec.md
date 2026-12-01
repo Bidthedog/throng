@@ -758,6 +758,7 @@ checks. They fail and name the setting.
   else the main window, and closes with it; opening a file (`openPath`, reveal) is not an external link and is
   not asked about; the Preferences button opens Preferences at the Confirmations group.* *(That last clause is
   superseded by FR-064: the button reveals the setting itself.)*
+  *Superseded in part by 082 FR-005 (082, 2026-11-30) — opening a file on another machine counts as an external link and asks first.*
 - **FR-064**: Preferences MUST offer one standard reveal: opened at a target (a setting key, a key binding's
   action id, a theme setting key, or a group name) on its tab, it unfolds the target's group, subgroup and
   subsection and scrolls its row into view, in a new window or one already open. Every place throng sends the

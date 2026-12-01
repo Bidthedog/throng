@@ -533,6 +533,7 @@ earlier one.
   joined. The log is the record of what happened, and panels discovered after the first record are new
   facts; without this, silencing a severity would lose every panel found after the first. A notice
   suppressed as a duplicate, or suppressed by cause, writes nothing — nothing happened.
+  *Superseded in part by 082 FR-150 (082, 2026-11-30) — the record identifies panels by token and does not name them.*
 - **FR-007**: The log record MUST carry enough to identify the event without the screen — at minimum
   the severity, the notice's message and its subject where FR-018 gives it one.
 - **FR-008**: Choosing **Never display** for `error` or `warning` MUST ask the user to confirm,
