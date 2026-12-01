@@ -57,9 +57,10 @@ const ELEVATION_DECLINED = /needs administrator approval/i;
 // Machine helpers
 // ---------------------------------------------------------------------------------------------
 
-// The setup writes diagnostics here only when the file exists (packaging/installer.nsh); a path every
-// account can write, because a setup's own temp folder is not the driver's.
-const SETUP_LOG = 'C:\\Users\\Public\\throng-setup.log';
+// A verification build of the setup writes diagnostics here only when the file exists (packaging/installer.nsh): the
+// installing account's own temp folder, which the driver shares with the setup it starts (082 FR-023). A released
+// installer never writes it.
+const SETUP_LOG = join(process.env.TEMP ?? process.env.TMP ?? '', 'throng-setup.log');
 const psq = (s) => String(s).replace(/'/g, "''");
 
 function powershell(script, timeout = 60000) {
@@ -157,6 +158,13 @@ export async function runGroup(options) {
   const rec = createRecorder(options.group, version);
   const log = (m) => console.error(`[hand-test ${options.group}] ${new Date().toISOString()} ${m}`);
   const sharedDir = makeSharedDir();
+  // A setup run as the second account has TEMP set to this folder (verify-scope-steps.mjs), so its record is here, not in
+  // the driver's own temp folder; created now so the setup appends to it, and kept with the other logs below.
+  try {
+    writeFileSync(join(sharedDir, 'throng-setup.log'), '');
+  } catch {
+    /* diagnostics only */
+  }
   copyFileSync(join(here, 'daemon-probe.mjs'), join(sharedDir, 'daemon-probe.mjs'));
   const shots = [];
   const shot = (label) => {

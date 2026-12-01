@@ -163,6 +163,9 @@ try {
   const shell = process.env.ComSpec ?? 'cmd.exe';
   const mode = flag('--terminal');
   if (mode) {
+    // 082 FR-014b3: the probe is the app's stand-in, and the app tells its daemon which external programs are confirmed
+    // before any terminal attaches. The probe launches `ComSpec` by path, so it confirms nothing else.
+    await call('externalPrograms.configure', { paths: {} });
     const keep = mode === 'keep';
     const panelId = keep ? 'verify-keep' : 'verify-echo';
     const params = {

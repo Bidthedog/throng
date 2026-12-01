@@ -138,7 +138,9 @@ jobs:
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Component tests
-        run: npm run test:component -- --shard=${{ matrix.shard }}/2
+        env:
+          MATRIX_SHARD: ${{ matrix.shard }}
+        run: npm run test:component -- --shard=$MATRIX_SHARD/2
 
   # Contract tests spawn the REAL daemon (`node packages/daemon/dist/main.js`) and read its dist/BUILD_ID, so the daemon is
   # built first: on a clean checkout there is no dist/.

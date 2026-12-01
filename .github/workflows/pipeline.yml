@@ -220,6 +220,43 @@ jobs:
         with:
           token: ${{ github.token }}
 
+  # THE BUNDLED RUNTIME, resolved once (082 FR-076). Every packaging job installs exactly this Node, so each platform's
+  # artifacts carry the same version and it is the newest patch of the line, not whatever a runner image had cached.
+  # scripts/stage-runtime.mjs refuses to bundle any other. It fails when the newest version cannot be confirmed.
+  runtime-version:
+    name: Resolve the runtime version
+    needs: plan
+    if: needs.plan.outputs.stage_package == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    outputs:
+      node: ${{ steps.resolve.outputs.node }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: resolve
+        name: Find the newest patch of the supported line
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node scripts/resolve-runtime.mjs 24)
+          echo "node=$version" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$version" > runtime-version.txt
+      - name: Upload the version for the release body
+        uses: actions/upload-artifact@v6
+        with:
+          name: runtime-version
+          path: runtime-version.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Fail fast, cancel the run
+        if: (failure() || cancelled()) && needs.plan.outputs.fail_fast == 'true'
+        uses: ./.github/actions/fail-fast-cancel
+        with:
+          token: ${{ github.token }}
+
   # THE VERIFICATION MATRIX, derived (058 FR-028, FR-030): what to verify is a property of the declared artifact set, so it
   # is READ from `artifact-set.mjs list --combinations --json`, never written out here. It needs no build.
   combinations:
@@ -835,7 +872,7 @@ jobs:
   # (better-sqlite3, node-pty, koffi). Linux builds on ubuntu-22.04, the oldest supported glibc (063 FR-020).
   build-installer:
     name: Build the release artifacts
-    needs: plan
+    needs: [plan, runtime-version]
     if: needs.plan.outputs.stage_package == 'true' && needs.plan.outputs.p_windows == 'true'
     runs-on: windows-2022
     timeout-minutes: 30
@@ -844,11 +881,14 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.ver.outputs.version }}
+    env:
+      THRONG_RUNTIME_VERSION: ${{ needs.runtime-version.outputs.node }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ needs.runtime-version.outputs.node }}
+          check-latest: true
           cache: npm
       - name: Install dependencies
         run: npm ci
@@ -858,7 +898,12 @@ jobs:
         id: ver
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # 082 FR-023: the hand tests drive this build's setup, which a release also publishes. A released installer writes no
+      # diagnostic file, so the setup log is compiled in only for a run that asked for the hand tests, which a tag run
+      # never does (the called pipeline ignores dispatch inputs).
       - name: Package (build + stage runtime + electron-builder targets)
+        env:
+          THRONG_VERIFY_BUILD: ${{ needs.plan.outputs.hand_tests == 'true' && '1' || '' }}
         run: npm run package -- --publish never
       # 042 FR-013: the artifacts actually built must be exactly the declared set, in BOTH directions.
       - name: Reconcile the built artifacts against the declared set
@@ -921,18 +966,21 @@ jobs:
   # everything newer (FR-020); the bundled runtime is the build's own node, as on Windows.
   build-linux:
     name: Build the Linux packages
-    needs: plan
+    needs: [plan, runtime-version]
     if: needs.plan.outputs.stage_package == 'true' && needs.plan.outputs.p_linux == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:
       actions: write
       contents: read
+    env:
+      THRONG_RUNTIME_VERSION: ${{ needs.runtime-version.outputs.node }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ needs.runtime-version.outputs.node }}
+          check-latest: true
           cache: npm
       # electron-builder's rpm target drives rpmbuild.
       - name: Install rpmbuild
@@ -1006,25 +1054,39 @@ jobs:
   # refuse to run.
   build-macos:
     name: Build the macOS copies
-    needs: [plan, macos-runners]
+    needs: [plan, macos-runners, runtime-version]
     if: needs.plan.outputs.stage_package == 'true' && needs.plan.outputs.p_macos == 'true'
     runs-on: ${{ fromJSON(needs.macos-runners.outputs.runners).current }}
     timeout-minutes: 40
     permissions:
       actions: write
       contents: read
+    env:
+      THRONG_RUNTIME_VERSION: ${{ needs.runtime-version.outputs.node }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ needs.runtime-version.outputs.node }}
+          check-latest: true
           cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
+      # electron-builder downloads its DMG and zip tools from GitHub's release downloads mid-build, with no retry of its
+      # own: one 500 from them failed this job once. The same retry as the Electron download (install-electron).
       - name: Package (build + stage runtime + electron-builder targets, signed ad hoc)
-        run: npm run package -- --publish never
+        shell: bash
+        run: |
+          for delay in 15 30 60 0; do
+            npm run package -- --publish never && exit 0
+            [ "$delay" -gt 0 ] || break
+            echo "::warning::packaging failed; retrying in ${delay}s"
+            sleep "$delay"
+          done
+          echo "::error::packaging failed after 4 attempts"
+          exit 1
       - name: Reconcile the built copies against the declared set
         run: node scripts/artifact-set.mjs reconcile --platform darwin
       - name: Check every declared role is uploaded below
@@ -1060,7 +1122,14 @@ jobs:
         run: |
           set -euo pipefail
           npm version 0.9.0 --workspaces --include-workspace-root --no-git-tag-version
-          npm run package -- --publish never
+          packaged=false
+          for delay in 15 30 60 0; do
+            if npm run package -- --publish never; then packaged=true; break; fi
+            [ "$delay" -gt 0 ] || break
+            echo "::warning::packaging failed; retrying in ${delay}s"
+            sleep "$delay"
+          done
+          if [ "$packaged" != true ]; then echo "::error::packaging failed after 4 attempts"; exit 1; fi
           mkdir -p upgrade-fixture
           cp dist/installer/throng-0.9.0-mac-arm64.dmg upgrade-fixture/
       - name: Upload the older build
@@ -1091,6 +1160,8 @@ jobs:
     permissions:
       actions: write
       contents: read
+    env:
+      EXPECTED_VERSION: ${{ needs.build-installer.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -1113,19 +1184,24 @@ jobs:
       # 042 FR-012/FR-014: the artifact is resolved by ROLE, not by extension or position.
       - name: Verify ${{ matrix.id }}
         shell: bash
+        env:
+          MATRIX_ROLE: ${{ matrix.role }}
+          MATRIX_SCOPE: ${{ matrix.scope }}
+          MATRIX_ID: ${{ matrix.id }}
+          MATRIX_VERDICTFILE: ${{ matrix.verdictFile }}
         run: |
           set -euo pipefail
-          artifact=$(node scripts/artifact-set.mjs resolve "${{ matrix.role }}")
+          artifact=$(node scripts/artifact-set.mjs resolve "$MATRIX_ROLE")
           scope_args=()
-          if [ "${{ matrix.scope }}" != "-" ] && [ -n "${{ matrix.scope }}" ] && [ "${{ matrix.scope }}" != "null" ]; then
-            scope_args=(--scope "${{ matrix.scope }}")
+          if [ "$MATRIX_SCOPE" != "-" ] && [ -n "$MATRIX_SCOPE" ] && [ "$MATRIX_SCOPE" != "null" ]; then
+            scope_args=(--scope "$MATRIX_SCOPE")
           fi
-          echo "Verifying ${{ matrix.id }} — $artifact"
+          echo "Verifying $MATRIX_ID — $artifact"
           node scripts/verify-installer.mjs "$artifact" \
-            --role "${{ matrix.role }}" \
+            --role "$MATRIX_ROLE" \
             "${scope_args[@]}" \
-            --expected-version "${{ needs.build-installer.outputs.version }}" \
-            --verdict-out "${{ matrix.verdictFile }}"
+            --expected-version "$EXPECTED_VERSION" \
+            --verdict-out "$MATRIX_VERDICTFILE"
       - name: Upload the verdict
         if: always()
         uses: actions/upload-artifact@v6
@@ -1161,6 +1237,8 @@ jobs:
     permissions:
       actions: write
       contents: read
+    env:
+      EXPECTED_VERSION: ${{ needs.build-installer.outputs.version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -1183,7 +1261,7 @@ jobs:
           set -euo pipefail
           node scripts/verify-installer.mjs --coexistence \
             --dir dist/installer \
-            --expected-version "${{ needs.build-installer.outputs.version }}" \
+            --expected-version "$EXPECTED_VERSION" \
             --verdict-out verification-verdict-coexistence.json
       - name: Upload the verdict
         if: always()
@@ -1242,8 +1320,8 @@ jobs:
       # Only the harness runs from this checkout. Nothing here may stand in for what a package has to bring.
       - name: Install the harness (no native builds)
         run: npm ci --ignore-scripts
-      - name: Build @throng/core for the harness
-        run: npx tsc -b packages/core
+      - name: Build @throng/core and @throng/platform-node for the harness
+        run: npx tsc -b packages/core packages/platform-node
       - name: Download the package
         uses: actions/download-artifact@v7
         with:
@@ -1257,17 +1335,21 @@ jobs:
           path: upgrade-fixture
       - name: Verify ${{ matrix.id }}
         shell: bash
+        env:
+          MATRIX_ROLE: ${{ matrix.role }}
+          MATRIX_VERDICTFILE: ${{ matrix.verdictFile }}
+          MATRIX_CONTAINER: ${{ matrix.container }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
-          artifact=$(node scripts/artifact-set.mjs resolve "${{ matrix.role }}")
+          artifact=$(node scripts/artifact-set.mjs resolve "$MATRIX_ROLE")
           older=()
-          if [ "${{ matrix.role }}" = deb ]; then older=(--older upgrade-fixture/throng-0.9.0-amd64.deb); fi
-          if [ "${{ matrix.role }}" = rpm ]; then older=(--older upgrade-fixture/throng-0.9.0-x86_64.rpm); fi
+          if [ "$MATRIX_ROLE" = deb ]; then older=(--older upgrade-fixture/throng-0.9.0-amd64.deb); fi
+          if [ "$MATRIX_ROLE" = rpm ]; then older=(--older upgrade-fixture/throng-0.9.0-x86_64.rpm); fi
           command=(bash scripts/ci-linux-display.sh node scripts/verify-linux-package.mjs "$artifact"
-            --role "${{ matrix.role }}" --expected-version "$version"
-            --verdict-out "${{ matrix.verdictFile }}" "${older[@]}")
-          if [ -n "${{ matrix.container }}" ]; then
+            --role "$MATRIX_ROLE" --expected-version "$version"
+            --verdict-out "$MATRIX_VERDICTFILE" "${older[@]}")
+          if [ -n "$MATRIX_CONTAINER" ]; then
             chown -R verify .
             runuser -u verify -- env PATH="$PATH" HOME=/home/verify "${command[@]}"
           else
@@ -1341,15 +1423,18 @@ jobs:
           path: upgrade-fixture
       - name: Verify the route
         shell: bash
+        env:
+          MATRIX_ROLE: ${{ matrix.role }}
+          MATRIX_CONTAINER: ${{ matrix.container }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
-          current=$(node scripts/artifact-set.mjs resolve "${{ matrix.role }}")
+          current=$(node scripts/artifact-set.mjs resolve "$MATRIX_ROLE")
           older=upgrade-fixture/throng-0.9.0-amd64.deb
-          if [ "${{ matrix.role }}" = rpm ]; then older=upgrade-fixture/throng-0.9.0-x86_64.rpm; fi
-          command=(node scripts/verify-package-repo.mjs --role "${{ matrix.role }}" --older "$older" --older-version 0.9.0
+          if [ "$MATRIX_ROLE" = rpm ]; then older=upgrade-fixture/throng-0.9.0-x86_64.rpm; fi
+          command=(node scripts/verify-package-repo.mjs --role "$MATRIX_ROLE" --older "$older" --older-version 0.9.0
             --current "$current" --version "$version")
-          if [ -n "${{ matrix.container }}" ]; then "${command[@]}"; else sudo env "PATH=$PATH" "${command[@]}"; fi
+          if [ -n "$MATRIX_CONTAINER" ]; then "${command[@]}"; else sudo env "PATH=$PATH" "${command[@]}"; fi
       - name: Fail fast, cancel the run
         if: (failure() || cancelled()) && needs.plan.outputs.fail_fast == 'true'
         uses: ./.github/actions/fail-fast-cancel
@@ -1378,8 +1463,8 @@ jobs:
           node-version: 24
       - name: Install the harness (no native builds)
         run: npm ci --ignore-scripts
-      - name: Build @throng/core for the harness
-        run: npx tsc -b packages/core
+      - name: Build @throng/core and @throng/platform-node for the harness
+        run: npx tsc -b packages/core packages/platform-node
       - name: Download the copy
         uses: actions/download-artifact@v7
         with:
@@ -1438,14 +1523,16 @@ jobs:
   #   node scripts/verify-hand-tests.mjs --list     shows every step a run will claim
   hand-tests:
     name: Hand test ${{ matrix.group }}
-    needs: [plan, build-installer]
-    if: ${{ !cancelled() && needs.plan.outputs.hand_tests == 'true' && needs.build-installer.result == 'success' }}
+    needs: [plan, build-installer, runtime-version]
+    if: ${{ !cancelled() && needs.plan.outputs.hand_tests == 'true' && needs.build-installer.result == 'success' && needs.runtime-version.result == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 50
     permissions:
       actions: write
       contents: read
     env:
+      THRONG_RUNTIME_VERSION: ${{ needs.runtime-version.outputs.node }}
+      EXPECTED_VERSION: ${{ needs.build-installer.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     strategy:
       fail-fast: false
@@ -1455,7 +1542,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ needs.runtime-version.outputs.node }}
+          check-latest: true
           cache: npm
       - name: Install dependencies
         run: npm ci
@@ -1464,6 +1552,8 @@ jobs:
       - name: Build the older setup (MT-08)
         if: matrix.group == 'MT-08'
         shell: bash
+        env:
+          THRONG_VERIFY_BUILD: '1'
         run: |
           set -euo pipefail
           npm version 0.9.0 --workspaces --include-workspace-root --no-git-tag-version
@@ -1491,13 +1581,15 @@ jobs:
           ls older
       - name: Run ${{ matrix.group }}
         shell: bash
+        env:
+          MATRIX_GROUP: ${{ matrix.group }}
         run: |
           set -euo pipefail
           extra=()
-          if [ "${{ matrix.group }}" = "MT-06" ]; then extra=(--older-zip "$(ls older/*.zip | head -n 1)"); fi
-          if [ "${{ matrix.group }}" = "MT-08" ]; then extra=(--older-setup older/throng-setup-0.9.0.exe); fi
-          node scripts/verify-hand-tests.mjs --group "${{ matrix.group }}" \
-            --expected-version "${{ needs.build-installer.outputs.version }}" \
+          if [ "$MATRIX_GROUP" = "MT-06" ]; then extra=(--older-zip "$(ls older/*.zip | head -n 1)"); fi
+          if [ "$MATRIX_GROUP" = "MT-08" ]; then extra=(--older-setup older/throng-setup-0.9.0.exe); fi
+          node scripts/verify-hand-tests.mjs --group "$MATRIX_GROUP" \
+            --expected-version "$EXPECTED_VERSION" \
             --out-dir hand-test-evidence "${extra[@]}"
       - name: Upload the evidence
         if: always()
@@ -1594,7 +1686,7 @@ jobs:
   # verdict is the one a maintainer reads; it does not run when a build never happened.
   render-body:
     name: Render the release body
-    needs: [plan, combinations, build-installer, verify-installer, coexistence, build-linux, verify-linux, verify-repositories, build-macos, verify-macos]
+    needs: [plan, runtime-version, combinations, build-installer, verify-installer, coexistence, build-linux, verify-linux, verify-repositories, build-macos, verify-macos]
     if: ${{ !cancelled() && needs.combinations.result == 'success' && needs.build-installer.result == 'success' && needs.build-linux.result == 'success' && needs.build-macos.result == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 20
@@ -1649,15 +1741,24 @@ jobs:
         if: always()
         shell: bash
         run: node scripts/verification-summary.mjs verification-gaps.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Download the runtime version
+        uses: actions/download-artifact@v7
+        with:
+          name: runtime-version
+          path: .
       - name: Render the release body
         shell: bash
+        env:
+          PRODUCT_VERSION: ${{ needs.build-installer.outputs.version }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           node scripts/release-notes.mjs render \
-            --version "${{ needs.build-installer.outputs.version }}" \
+            --version "$PRODUCT_VERSION" \
             --artifacts "$(node scripts/artifact-set.mjs checksums)" \
             --gaps "$(cat verification-gaps.json)" \
-            --sha "${{ github.sha }}" \
+            --sha "$SOURCE_SHA" \
+            --runtime "$(cat runtime-version.txt)" \
             --out release-body-preview.md
           echo "--- release body preview ---"
           cat release-body-preview.md
@@ -1683,7 +1784,7 @@ jobs:
   # only on request.
   verdict:
     name: Pipeline verdict
-    needs: [plan, macos-runners, combinations, lint, vitest-windows, vitest-linux, vitest-macos, e2e-windows, e2e-linux, e2e-macos, macos-latency, admin, calibration, build-installer, build-linux, build-macos, verify-installer, coexistence, verify-linux, verify-repositories, verify-macos, hand-tests, stress, render-body]
+    needs: [plan, macos-runners, combinations, lint, vitest-windows, vitest-linux, vitest-macos, e2e-windows, e2e-linux, e2e-macos, macos-latency, admin, calibration, runtime-version, build-installer, build-linux, build-macos, verify-installer, coexistence, verify-linux, verify-repositories, verify-macos, hand-tests, stress, render-body]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -1714,7 +1815,7 @@ jobs:
           fi
           # A selection whose jobs all skipped proves nothing: at least one job that does the work must have succeeded. The
           # plan and the two matrix writers are infrastructure and do not count.
-          worked=$(jq -r 'to_entries[] | select(.key != "plan" and .key != "macos-runners" and .key != "combinations") | select(.value.result == "success") | .key' needs.json | paste -sd, -)
+          worked=$(jq -r 'to_entries[] | select(.key != "plan" and .key != "macos-runners" and .key != "combinations" and .key != "runtime-version") | select(.value.result == "success") | .key' needs.json | paste -sd, -)
           none=''
           if [ -z "$worked" ]; then none='no selected job succeeded'; fi
           result=success
@@ -1747,7 +1848,7 @@ jobs:
   # single open issue, and a later fully green full run closes it (FR-021, contracts/nightly-report.md).
   report:
     name: Nightly report
-    needs: [plan, macos-runners, combinations, lint, vitest-windows, vitest-linux, vitest-macos, e2e-windows, e2e-linux, e2e-macos, macos-latency, admin, calibration, build-installer, build-linux, build-macos, verify-installer, coexistence, verify-linux, verify-repositories, verify-macos, hand-tests, stress, render-body, verdict]
+    needs: [plan, macos-runners, combinations, lint, vitest-windows, vitest-linux, vitest-macos, e2e-windows, e2e-linux, e2e-macos, macos-latency, admin, calibration, runtime-version, build-installer, build-linux, build-macos, verify-installer, coexistence, verify-linux, verify-repositories, verify-macos, hand-tests, stress, render-body, verdict]
     if: always() && needs.plan.outputs.full == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -25,6 +25,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { buildCoexistenceVerdict, declareArtifactSet, resolveArtifact } from '@throng/core';
+import { seedConfigRoot } from './external-programs-seed.mjs';
 import { installLayout } from './verify-installer-args.mjs';
 import { runAsAccount, systemRunner, withSecondAccount } from './second-account.mjs';
 import { makeSharedDir, removeSharedDir, runCommand, withInstallerPolicyEnabled } from './verify-scope-steps.mjs';
@@ -90,6 +91,7 @@ async function opensWindow(exe, tag) {
   const profile = join(process.env.TEMP ?? homedir(), `throng-coexist-${tag}-${process.pid}`);
   let app;
   try {
+    seedConfigRoot(join(profile, 'config')); // 082 FR-014b3: the external-programs confirmation is answered
     app = await electron.launch({
       executablePath: exe,
       args: [`--user-data-dir=${profile}`],

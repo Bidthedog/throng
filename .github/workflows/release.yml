@@ -71,34 +71,22 @@ jobs:
       contents: read
       issues: write
 
-  # SIGN THE INDEXES (064 FR-006, FR-009). The only job that can read the private key, because the key is a `release`
-  # Environment secret. It runs before publish, which attaches the bundle it makes (#571), and it is on Linux so publish's
-  # Windows runner stays as it was. Signing changes no repository: only deploy-repositories does, and that needs publish.
-  # Nobody approves it (065 FR-001); it makes the on-master check before the key is read (065 FR-003).
-  sign-index:
-    name: Sign the repository indexes
+  # BUILD THE INDEXES, WITH NO SECRET (082 FR-073, FR-074). The unsigned indexes and the names of the files they list are made
+  # here, in a job that holds no secret and sits behind no Environment, so the one job that reads the signing key needs no
+  # install and runs no package code. The names leave as job outputs, checked again by the signing job.
+  index-build:
+    name: Build the repository indexes
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [on-master, pipeline]
-    # Every need named, with its own result: the implicit success() is false when ANY upstream job was skipped, and alpha16's
-    # first tag skipped all three publishing jobs behind a skipped E2E job.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.on-master.result == 'success' && needs.pipeline.result == 'success' }}
-    environment: release
     permissions:
       contents: read
+    outputs:
+      deb: ${{ steps.names.outputs.deb }}
+      rpm: ${{ steps.names.outputs.rpm }}
     steps:
       - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: Refuse a tag whose commit is not on master
-        shell: bash
-        run: |
-          set -euo pipefail
-          git fetch --quiet origin master
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on master. Tag the merged release commit."
-            exit 1
-          fi
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -118,7 +106,67 @@ jobs:
         with:
           name: throng-rpm
           path: dist/installer
-      - name: Build, sign and bundle the indexes
+      - name: Name the files to index and build the indexes
+        id: names
+        shell: bash
+        run: |
+          set -euo pipefail
+          deb=$(node scripts/artifact-set.mjs resolve deb)
+          rpm=$(node scripts/artifact-set.mjs resolve rpm)
+          node scripts/index-names.mjs --deb "$(basename "$deb")" --rpm "$(basename "$rpm")"
+          printf 'deb=%s\nrpm=%s\n' "$(basename "$deb")" "$(basename "$rpm")" >> "$GITHUB_OUTPUT"
+          version=$(node -p "require('./package.json').version")
+          node scripts/package-repo.mjs build --version "$version" --out repo-index --deb "$deb" --rpm "$rpm"
+      - name: Upload the unsigned indexes
+        uses: actions/upload-artifact@v6
+        with:
+          name: repo-index-unsigned
+          path: repo-index/
+          if-no-files-found: error
+          retention-days: 1
+
+  # SIGN THE INDEXES (064 FR-006, FR-009). The only job that can read the private key, because the key is a `release`
+  # Environment secret. It runs before publish, which attaches the bundle it makes (#571), and it is on Linux so publish's
+  # Windows runner stays as it was. Signing changes no repository: only deploy-repositories does, and that needs publish.
+  # Nobody approves it (065 FR-001); it makes the on-master check before the key is read (065 FR-003).
+  # It installs nothing and runs only Node built-ins and gpg (082 FR-073): the indexes arrive built, and the names of the
+  # files they list arrive as data from index-build and are checked here (FR-074).
+  sign-index:
+    name: Sign the repository indexes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [on-master, pipeline, index-build]
+    # Every need named, with its own result: the implicit success() is false when ANY upstream job was skipped, and alpha16's
+    # first tag skipped all three publishing jobs behind a skipped E2E job.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.on-master.result == 'success' && needs.pipeline.result == 'success' && needs.index-build.result == 'success' }}
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Refuse a tag whose commit is not on master
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin master
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on master. Tag the merged release commit."
+            exit 1
+          fi
+      - name: Check the names of the files indexed
+        shell: bash
+        env:
+          INDEXED_DEB: ${{ needs.index-build.outputs.deb }}
+          INDEXED_RPM: ${{ needs.index-build.outputs.rpm }}
+        run: node scripts/index-names.mjs --deb "$INDEXED_DEB" --rpm "$INDEXED_RPM"
+      - name: Download the unsigned indexes
+        uses: actions/download-artifact@v7
+        with:
+          name: repo-index-unsigned
+          path: repo-index
+      - name: Sign and bundle the indexes
         shell: bash
         env:
           REPO_SIGNING_KEY: ${{ secrets.REPO_SIGNING_KEY }}
@@ -133,9 +181,6 @@ jobs:
           export GNUPGHOME
           trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
           printf '%s\n' "$REPO_SIGNING_KEY" | gpg --batch --quiet --import
-          node scripts/package-repo.mjs build --version "$version" --out repo-index \
-            --deb "$(node scripts/artifact-set.mjs resolve deb)" \
-            --rpm "$(node scripts/artifact-set.mjs resolve rpm)"
           node scripts/package-repo.mjs sign --dir repo-index
           node scripts/package-repo.mjs bundle --dir repo-index --version "$version" --out repo-bundle
       # Its name does not start with `throng-`, so the jobs that collect the release's artifacts never see it.
@@ -151,9 +196,9 @@ jobs:
     name: Publish GitHub Release
     runs-on: windows-2022
     timeout-minutes: 20
-    needs: [on-master, pipeline, sign-index]
+    needs: [on-master, pipeline, index-build, sign-index]
     # The same condition as sign-index's, also naming the signing it needs.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.on-master.result == 'success' && needs.pipeline.result == 'success' && needs.sign-index.result == 'success' }}
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.on-master.result == 'success' && needs.pipeline.result == 'success' && needs.index-build.result == 'success' && needs.sign-index.result == 'success' }}
     environment: release
     permissions:
       contents: write
@@ -193,6 +238,12 @@ jobs:
           pattern: verdict-*
           merge-multiple: true
           path: .
+      # 082 FR-077: the Node version every artifact of this run bundles, named in the release body.
+      - name: Download the runtime version
+        uses: actions/download-artifact@v7
+        with:
+          name: runtime-version
+          path: .
       # 064 FR-006, #571: the signed bundle goes into the release as it is created. The repository has immutable releases
       # on, so nothing can be attached once the release is out.
       - name: Download the signed repository bundle
@@ -220,6 +271,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
@@ -231,7 +283,8 @@ jobs:
             --guide-links \
             --artifacts "$artifacts" \
             --gaps "$(cat verification-gaps.json)" \
-            --sha "${{ github.sha }}" \
+            --sha "$SOURCE_SHA" \
+            --runtime "$(cat runtime-version.txt)" \
             --out release-body.md
           # A SemVer prerelease suffix (1.0.0-alpha1, 1.0.0-rc.2) publishes as a GitHub PRERELEASE, so an alpha never
           # becomes the repository's "latest release" that the install docs point people at.

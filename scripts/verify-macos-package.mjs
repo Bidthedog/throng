@@ -17,6 +17,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { matchReleaseVersions } from '@throng/core';
 import { _electron as electron } from '@playwright/test';
 import { sha256OfFile } from './checksum.mjs';
+import { installedConfigRoot, seedConfigRoot } from './external-programs-seed.mjs';
 import { darwinProcessTable } from './process-table.mjs';
 import {
   coreJourney,
@@ -74,6 +75,14 @@ const LIBRARY = join(homedir(), 'Library');
 const PRISTINE = join(scratch, 'new', 'throng.app');
 /** How the app is reached: Launch Services starts `open -a` launches with launchd's environment, not this one. */
 const APP_ENV = { THRONG_PIPE_NAME: pipe, THRONG_LOG_DIR: logDir };
+/**
+ * The app's real settings folder (`~/Library/Application Support/throng/settings`), seeded so the external-programs
+ * confirmation is already answered (082 FR-014b3). It is not moved: the app must keep its settings where an installed
+ * copy does (FR-014). Seeded only after the translocation check, which needs a machine with no data folder yet.
+ */
+const configRoot = installedConfigRoot('darwin');
+/** Whether this run made the settings folder, so finish() removes only what the seed brought. */
+const configRootExisted = existsSync(configRoot);
 
 /** Run a command, say what it did, and answer with its result. */
 function run(file, argv, { quiet = false, env, timeout = 600_000 } = {}) {
@@ -223,7 +232,11 @@ function libraryEntries() {
   return found.sort();
 }
 
-const userDataIsThere = () => existsSync(join(LIBRARY, 'Application Support', 'throng'));
+/**
+ * The data folder holds a file only the app writes: the seed made the settings folder inside it, so the folder alone
+ * proves nothing. Every start writes `defaults-state.json` (the shipped-defaults marker) into the settings folder.
+ */
+const userDataIsThere = () => existsSync(join(configRoot, 'defaults-state.json'));
 const devDataIsAbsent = () => DEV_LIBRARY_ENTRIES.every((entry) => !existsSync(join(LIBRARY, entry)));
 
 /** The journey ran, in the installed copy's own folders and not dev mode's (FR-014). */
@@ -366,6 +379,10 @@ function finish() {
   // The window logs where a Mac keeps logs, not where THRONG_LOG_DIR points (only the daemon reads that).
   keepEvidence('app-logs', join(homedir(), 'Library', 'Logs', 'throng'));
   rmSync(scratch, { recursive: true, force: true });
+  // The seed wrote into the real settings folder. Kept as evidence, then removed if this run made it, so the machine is
+  // left as it was found. The residue scan has already run: a settings folder outliving an uninstall is correct.
+  keepEvidence('config', configRoot);
+  if (!configRootExisted) rmSync(configRoot, { recursive: true, force: true });
   process.exit(exitCode);
 }
 
@@ -410,6 +427,9 @@ async function main() {
 
   const translocationRefused = refusesTranslocated();
   await clearProcesses();
+  // 082 FR-014b3: a settings file that answers the external-programs confirmation, or the daemon refuses terminal.attach.
+  // After the translocation check, which proves a refused launch makes no data folder; the seed makes one.
+  log(`external programs seeded: ${JSON.stringify(seedConfigRoot(configRoot))}`);
   const before = snapshot(BUNDLE);
   let journey = false;
   await runStep(

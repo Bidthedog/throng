@@ -33,6 +33,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeF
 import { basename, dirname, join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { seedConfigRoot } from './external-programs-seed.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   buildArtifactVerdict,
@@ -144,6 +145,7 @@ async function launchInstalledApp(exe, extraEnv = {}) {
     // it expires it throws asynchronously — which once killed this harness outright, losing every
     // step it had already established. A verification step may fail; it may not take the process
     // down with it.
+    seedConfigRoot(join(probeUserDataDir, 'config')); // 082 FR-014b3: the external-programs confirmation is answered
     app = await electron.launch({
       executablePath: exe,
       args: [`--user-data-dir=${probeUserDataDir}`],
@@ -220,6 +222,38 @@ function throngPids(dir) {
   }
 }
 
+/**
+ * PIDs of throng.exe processes whose command line carries `token`. Matched on the command line, not the image path: the
+ * runner's TEMP is an 8.3 path (`RUNNER~1`), and a prefix test against an executable path can miss on the spelling.
+ */
+function throngPidsByCommandLine(token) {
+  try {
+    const out = execFileSync(
+      'powershell',
+      [
+        '-NoProfile',
+        '-Command',
+        `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'throng.exe' -and $_.CommandLine -and $_.CommandLine.Contains('${psq(token)}') } | ForEach-Object { $_.ProcessId }`,
+      ],
+      { encoding: 'utf8', timeout: 20000 },
+    );
+    return out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** The files the steps after the unpack read from the portable tree; absent from a torn copy. */
+function portableTreeGaps(root) {
+  return [
+    'throng.exe',
+    join('resources', 'runtime', 'node.exe'),
+    join('resources', 'runtime', 'RUNTIME_VERSION.json'),
+    join('resources', 'app', 'packages', 'daemon', 'dist', 'main.js'),
+    join('resources', 'app', 'packages', 'ui', 'dist', 'collector', 'resource-collector-entry.js'),
+  ].filter((rel) => !existsSync(join(root, rel)));
+}
+
 /** PIDs of node.exe processes running from under the install dir (the detached daemon). */
 function daemonPids(installDir) {
   try {
@@ -290,6 +324,7 @@ async function daemonReattaches(exe, installDir) {
     THRONG_CONFIG_ROOT: join(probeUserDataDir, 'config'),
     THRONG_DATABASE_PATH: join(probeUserDataDir, 'throng.db'),
   };
+  seedConfigRoot(join(probeUserDataDir, 'config')); // 082 FR-014b3
   const openWindow = async () => {
     const app = await electron.launch({
       executablePath: exe,
@@ -357,7 +392,8 @@ function snapshotTree(dir) {
       if (e.isDirectory()) walk(p);
       else {
         try {
-          acc.push(`${p}:${statSync(p).mtimeMs}`);
+          const s = statSync(p);
+          acc.push(`${p}:${s.size}:${s.mtimeMs}`);
         } catch {
           /* vanished mid-walk */
         }
@@ -455,6 +491,7 @@ async function unpackArtifact(kind, artifactPath) {
     // up long enough for its own unpack directory to be observable.
     let launcher;
     try {
+      seedConfigRoot(join(unpackUserDataDir, 'config')); // 082 FR-014b3
       launcher = spawn(artifactPath, [`--user-data-dir=${unpackUserDataDir}`], {
         detached: true,
         stdio: 'ignore',
@@ -481,6 +518,22 @@ async function unpackArtifact(kind, artifactPath) {
         if (isOwnScratch(entry)) continue;
         const candidate = join(tempRoot, entry);
         if (existsSync(join(candidate, 'throng.exe'))) {
+          // The extraction is finished once the launcher has STARTED the app: electron-builder's portable.nsi copies the
+          // whole tree into place and only then runs `ExecWait throng.exe`. That is the completion signal; the settle loop
+          // below cannot be one on its own. NSIS copies each file with its archived timestamp, so a listing holds still
+          // while one large file is still being written, and two equal listings two seconds apart once passed with
+          // `resources/runtime/node.exe` not yet there: the copy started, the launch exited 1 and the collector could not
+          // be spawned (run 46766858184, Verify portable). The app is found by the unpack profile in its command line.
+          const unpackToken = basename(unpackUserDataDir);
+          let started = false;
+          for (let wait = 0; wait < 60 && !started; wait++) {
+            started = throngPidsByCommandLine(unpackToken).length > 0;
+            if (!started) await delay(2000);
+          }
+          if (!started) {
+            console.error(`[verify-installer] portable: the launcher unpacked into ${candidate} but never started throng.exe within 120s`);
+            return null;
+          }
           // WAIT for the extraction to finish before copying anything. `throng.exe` appears early
           // and the rest of a ~135 MB, deliberately non-asar tree lands behind it, so copying on
           // first sight takes a PARTIAL tree — which then starts, attaches a debugger and hangs
@@ -508,6 +561,10 @@ async function unpackArtifact(kind, artifactPath) {
           rmSync(stable, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
           cpSync(candidate, stable, { recursive: true });
           portableUnpackDir = candidate;
+          const gaps = portableTreeGaps(stable);
+          if (gaps.length > 0) {
+            console.error(`[verify-installer] portable: the copied tree is incomplete, missing ${gaps.join(', ')}`);
+          }
 
           // Now stop the unpack launch, and CONFIRM it stopped. A survivor holds the
           // single-instance lock and every probe after it reports "no window".
