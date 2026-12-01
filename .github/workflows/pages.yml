@@ -49,8 +49,11 @@ jobs:
       # The guide is rendered with markdown-it, a workspace dependency; scripts stay off, so nothing native is built.
       - name: Install the build's dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      # The tag reaches the command as data (082 FR-078): never part of its text.
       - name: Assemble
-        run: node scripts/site.mjs assemble --out _site --version "${{ steps.release.outputs.tag }}"
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: node scripts/site.mjs assemble --out _site --version "$RELEASE_TAG"
       # The page's script and stylesheet are kept readable in site/; only the deployed copies are minified.
       # esbuild is pinned and fetched alone.
       - name: Minify the script and stylesheet

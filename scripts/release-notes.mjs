@@ -9,11 +9,11 @@
 // missing section is a refusal, because a fallback that produces a plausible body is exactly how an
 // unreviewed release ships.
 //
-//   node scripts/release-notes.mjs render --version <v> [--out <file>] [--artifacts <json>] [--gaps <json>] [--sha <commit>]
+//   node scripts/release-notes.mjs render --version <v> --runtime <node version> [--out <file>] [--artifacts <json>] [--gaps <json>] [--sha <commit>]
 //                                         [--guide-links]   refuse (exit 5) an Added or Changed entry with no guide link
 //
 // Exit codes: 0 rendered · 2 no section for that version (or no version given) · 3 the section is
-// empty · 4 unusable input · 5 an Added or Changed entry links no guide task (with --guide-links).
+// empty · 4 unusable input · 5 an Added or Changed entry links no guide task (with --guide-links) · 6 no --runtime.
 //
 // It deliberately does NOT hash anything. 020 FR-042a requires each checksum to be computed as the
 // LAST step that reads an artifact's bytes, and that step is `scripts/checksum.mjs` at publish
@@ -35,7 +35,7 @@ function flagValue(argv, name) {
  * @param {{argv: string[], changelog: string, artifacts: object[], commitSha: string}} input
  * @returns {{code: number, stdout: string, stderr: string}}
  */
-export function runReleaseNotes({ argv, changelog, artifacts, commitSha, gaps = [] }) {
+export function runReleaseNotes({ argv, changelog, artifacts, commitSha, runtimeVersion, gaps = [] }) {
   const [subcommand, ...rest] = argv;
 
   if (subcommand !== 'render') {
@@ -74,6 +74,17 @@ export function runReleaseNotes({ argv, changelog, artifacts, commitSha, gaps = 
     };
   }
 
+  // 082 FR-077 — every body names the Node.js version bundled into its artifacts, so a body without one is refused.
+  if (!runtimeVersion) {
+    return {
+      code: 6,
+      stdout: '',
+      stderr:
+        '[release-notes] render needs --runtime <node version>: every release body names the bundled runtime. ' +
+        'The pipeline resolves it once per run; locally, pass the version of the node that packaged the build.',
+    };
+  }
+
   // 080 FR-019 — the release being cut links each Added and Changed entry to the guide task that teaches it. Only the
   // release asks (--guide-links): the nightly pipeline previews the body of a version already published, written
   // before the rule.
@@ -94,7 +105,7 @@ export function runReleaseNotes({ argv, changelog, artifacts, commitSha, gaps = 
 
   return {
     code: 0,
-    stdout: composeReleaseBody({ notes: lookup.found, artifacts, commitSha, verificationGaps: gaps }),
+    stdout: composeReleaseBody({ notes: lookup.found, artifacts, commitSha, runtimeVersion, verificationGaps: gaps }),
     stderr: '',
   };
 }
@@ -133,7 +144,7 @@ function main() {
     }
   }
 
-  const { code, stdout, stderr } = runReleaseNotes({ argv, changelog, artifacts, commitSha, gaps });
+  const { code, stdout, stderr } = runReleaseNotes({ argv, changelog, artifacts, commitSha, runtimeVersion: flagValue(argv, '--runtime'), gaps });
   if (stderr) console.error(stderr);
 
   if (code === 0) {

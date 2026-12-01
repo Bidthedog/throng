@@ -33,9 +33,32 @@ function judge(what, runs) {
   return undefined;
 }
 
+/** GitHub's role id for a repository admin: the only actor the release-tag rule lets bypass it (082 FR-071). */
+const ADMIN_ROLE_ID = 5;
+const RULE_TYPES = ['creation', 'update', 'deletion'];
+const COVERS_RELEASE_TAGS = ['~ALL', 'refs/tags/*', 'refs/tags/**', 'refs/tags/v*', 'refs/tags/v**'];
+
+/** Whether `ruleset` is an active tag rule that covers every `v*` tag, locks all three acts and lets only the admin role bypass. */
+export function isReleaseTagRule(ruleset) {
+  if (ruleset.target !== 'tag' || ruleset.enforcement !== 'active') return false;
+  const ref = ruleset.conditions?.ref_name ?? {};
+  if (!(ref.include ?? []).some((pattern) => COVERS_RELEASE_TAGS.includes(pattern))) return false;
+  if ((ref.exclude ?? []).length > 0) return false;
+  const types = (ruleset.rules ?? []).map((rule) => rule.type);
+  if (!RULE_TYPES.every((type) => types.includes(type))) return false;
+  return (ruleset.bypass_actors ?? []).every((actor) => actor.actor_type === 'RepositoryRole' && actor.actor_id === ADMIN_ROLE_ID);
+}
+
 /** Every reason this release may not start; empty when it may. */
-export function evaluatePreflight({ requiredReviewers, tagPolicies, pipelineRuns, nightlyIssues }) {
+export function evaluatePreflight({ tagRulesets = [], requiredReviewers, tagPolicies, pipelineRuns, nightlyIssues }) {
   const findings = [];
+  if (!tagRulesets.some(isReleaseTagRule)) {
+    findings.push({
+      kind: 'ruleset',
+      message:
+        'no active tag ruleset restricts creating, updating and deleting every v* tag to the admin role (082 FR-071, FR-072); apply .github/rulesets/release-tags.json as the throng-release skill says',
+    });
+  }
   if (requiredReviewers !== 0) {
     findings.push({ kind: 'environment', message: `the release Environment has ${requiredReviewers} required reviewer rule(s); 065 FR-005 requires none` });
   }
@@ -69,7 +92,11 @@ function readFacts() {
   }
   const runs = (workflow) => ghJson(`repos/{owner}/{repo}/actions/workflows/${workflow}/runs?branch=master&per_page=30`).workflow_runs;
   const issues = ghJson('repos/{owner}/{repo}/issues?state=open&per_page=100');
+  const tagRulesets = ghJson('repos/{owner}/{repo}/rulesets?includes_parents=true&per_page=100')
+    .filter((rs) => rs.target === 'tag')
+    .map((rs) => ghJson(`repos/{owner}/{repo}/rulesets/${rs.id}`));
   return {
+    tagRulesets,
     requiredReviewers: environment.protection_rules.filter((r) => r.type === 'required_reviewers').length,
     tagPolicies: policies.map((p) => `${p.type}:${p.name}`),
     pipelineRuns: runs('pipeline.yml').map((run) =>

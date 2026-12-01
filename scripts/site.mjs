@@ -52,14 +52,24 @@ function layChannel(extracted, out, channel, version) {
   }
 }
 
+const VERSION_BODY = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?(?:\+[0-9A-Za-z.]+)?$/;
+
 /**
- * 080 FR-002b — the tag every deployment builds from: the newest published `v*` release, prereleases
- * included (every release before 1.0.0 is one). Never a fallback to master: with nothing published the
- * deployment fails and Pages keeps serving what it had.
+ * 082 FR-079: whether `tag` is a complete, well-formed version with nothing after it, prereleases included. The one form
+ * the site build accepts as its release.
+ */
+export function isReleaseTag(tag) {
+  return typeof tag === 'string' && tag.startsWith('v') && VERSION_BODY.test(tag.slice(1));
+}
+
+/**
+ * 080 FR-002b — the tag every deployment builds from: the newest published release, prereleases included (every
+ * release before 1.0.0 is one), whose tag {@link isReleaseTag} accepts. Never a fallback to master: with nothing
+ * published the deployment fails and Pages keeps serving what it had.
  */
 export function latestReleaseTag(releases) {
   const published = releases
-    .filter((r) => !r.draft && /^v\d+\.\d+\.\d+/.test(r.tag_name))
+    .filter((r) => !r.draft && isReleaseTag(r.tag_name))
     .sort((a, b) => compareSemver(b.tag_name.slice(1), a.tag_name.slice(1)));
   if (published.length === 0) throw new Error('no published release to build the site from');
   return published[0].tag_name;
@@ -77,6 +87,9 @@ export async function assembleSite({
   listReleases = listReleasesFromGitHub,
   fetchBundle = fetchBundleFromGitHub,
 }) {
+  if (version !== undefined && !VERSION_BODY.test(String(version).replace(/^v/, ''))) {
+    throw new Error('the version to stamp is not a complete, well-formed version');
+  }
   if (!existsSync(join(source, KEY_FILE))) {
     throw new Error(`${KEY_FILE} is missing from the site, and every install instruction downloads it`);
   }

@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { darwinRuntimeProblem } from './stage-runtime-lib.mjs';
+import { darwinRuntimeProblem, runtimeVersionProblem } from './stage-runtime-lib.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(repoRoot, 'packages', 'ui', 'build', 'resources', 'runtime');
@@ -30,6 +30,17 @@ if (!existsSync(source)) {
 // electron.exe as the daemon runtime with the wrong ABI. Run `npm run stage:runtime` under plain node.
 if (process.versions.electron) {
   console.error('[stage-runtime] refusing to stage: running under Electron, not plain Node. Run with node.');
+  process.exit(1);
+}
+// 082 FR-076: the pipeline resolves the newest patch once per run and every packaging job installs it. A runtime that is
+// not that version, or a CI run with no version to confirm, is refused.
+const versionProblem = runtimeVersionProblem({
+  actual: process.version,
+  expected: process.env.THRONG_RUNTIME_VERSION,
+  ci: process.env.CI === 'true',
+});
+if (versionProblem) {
+  console.error(`[stage-runtime] ${versionProblem}`);
   process.exit(1);
 }
 // A distribution's node is a small stub over its own libnode, so it would not run anywhere else (063 FR-002). The

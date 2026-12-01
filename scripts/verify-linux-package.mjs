@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { buildArtifactVerdict, combinationsOf, declareArtifactSet, matchReleaseVersions } from '@throng/core';
 import { _electron as electron } from '@playwright/test';
 import { sha256OfFile } from './checksum.mjs';
+import { installedConfigRoot, seedConfigRoot } from './external-programs-seed.mjs';
 import {
   coreJourney as journeyOn,
   createRpc,
@@ -76,6 +77,13 @@ const log = (message) => console.error(`[verify-linux] ${new Date().toISOString(
 const scratch = mkdtempSync(join(tmpdir(), 'throng-verify-'));
 const pipe = join(scratch, 'd.sock');
 const logDir = resolve('installer-logs');
+/**
+ * The app's real settings folder, seeded before any launch so the external-programs confirmation is already answered
+ * (082 FR-014b3). It is not moved: the app must keep its settings where an installed build does (FR-014).
+ */
+const configRoot = installedConfigRoot('linux');
+/** Whether this run made the settings folder, so finish() removes only what the seed brought. */
+const configRootExisted = existsSync(configRoot);
 mkdirSync(logDir, { recursive: true });
 
 /** Run a command, say what it did, and answer with its exit code. */
@@ -150,7 +158,7 @@ async function open(launcher) {
   const app = await electron.launch({
     executablePath: launcher,
     // No --user-data-dir: throng keeps its database beside it, and this machine is clean anyway. Only the socket is moved,
-    // so the daemon can be reached. Settings and data use their real folders (FR-014).
+    // so the daemon can be reached. Settings (seeded in place) and data use their real folders (FR-014).
     env: { ...process.env, THRONG_PIPE_NAME: pipe, THRONG_LOG_DIR: logDir },
     timeout: 60_000,
     chromiumSandbox: true,
@@ -268,7 +276,11 @@ async function processesEnd() {
   return false;
 }
 
-const USER_DATA = [join(homedir(), '.local/share/throng'), join(homedir(), '.config/throng')];
+/**
+ * The data folder, and a file only the app writes in the settings folder: the seed made the folder itself, so the
+ * folder alone proves nothing. Every start writes `defaults-state.json` (the shipped-defaults marker).
+ */
+const USER_DATA = [join(homedir(), '.local/share/throng'), join(configRoot, 'defaults-state.json')];
 function userDataIsThere() {
   const absent = USER_DATA.filter((path) => !existsSync(path));
   if (absent.length > 0) log(`user data: no ${absent.join(', ')}`);
@@ -543,6 +555,10 @@ function finish() {
 
   cpSync(scratch, join(logDir, 'scratch'), { recursive: true, filter: (source) => !source.endsWith('.sock') });
   rmSync(scratch, { recursive: true, force: true });
+  // The seed wrote into the real settings folder. Kept as evidence, then removed if this run made it, so the machine
+  // is left as it was found. The residue scan has already run: a settings folder outliving an uninstall is correct.
+  if (existsSync(configRoot)) cpSync(configRoot, join(logDir, 'config'), { recursive: true });
+  if (!configRootExisted) rmSync(configRoot, { recursive: true, force: true });
   process.exit(verdict.passed ? 0 : 1);
 }
 
@@ -562,6 +578,7 @@ process.on('unhandledRejection', crashed);
 async function main() {
   sha256 = await sha256OfFile(artifact);
   results['checksum-match'] = /^[a-f0-9]{64}$/i.test(sha256);
+  log(`external programs seeded: ${JSON.stringify(seedConfigRoot(configRoot))}`);
   try {
     if (isPackage) await verifyPackage(results);
     else await verifyArchive(results);

@@ -42,3 +42,18 @@ export function darwinRuntimeProblem({ source, arch, otoolText }) {
   }
   return null;
 }
+
+/**
+ * Why this node is not the version the run resolved (082 FR-076), or undefined when it is. On CI a run given no version to
+ * confirm is refused: an unconfirmed runtime is the case this check exists for. A local build has nothing to confirm.
+ *
+ * @param {{actual: string, expected: string | undefined, ci: boolean}} m `process.version`, the resolved version, whether on CI
+ */
+export function runtimeVersionProblem({ actual, expected, ci }) {
+  if (expected === undefined || expected === '') {
+    return ci ? 'refusing to stage: THRONG_RUNTIME_VERSION is not set, so the bundled runtime cannot be confirmed as the newest patch.' : undefined;
+  }
+  if (!/^\d+\.\d+\.\d+$/.test(expected)) return `refusing to stage: THRONG_RUNTIME_VERSION (${expected}) is not a plain version.`;
+  if (actual !== `v${expected}`) return `refusing to stage ${actual}: the run resolved ${expected} as the newest patch. Install exactly that version.`;
+  return undefined;
+}
