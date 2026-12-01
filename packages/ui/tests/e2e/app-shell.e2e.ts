@@ -6,6 +6,7 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 import { cleanupTemp, killAppSpawnedDaemon, shutdownApp } from './harness.js';
 import { expectWithinSla } from './helpers/sla.js';
+import { seededConfigRoot } from './support/external-programs-seed.js';
 
 /*
  * WHY THIS SPEC DOES NOT CALL `app.close()` DIRECTLY — #211.
@@ -90,7 +91,7 @@ async function launchApp(): Promise<ElectronApplication> {
     args: [mainEntry, `--user-data-dir=${userData}`],
     env: {
       ...process.env,
-      THRONG_CONFIG_ROOT: tmp('throng-cfg-'),
+      THRONG_CONFIG_ROOT: seededConfigRoot(tmp('throng-cfg-')),
       /*
        * ITS OWN PIPE — #192.
        *

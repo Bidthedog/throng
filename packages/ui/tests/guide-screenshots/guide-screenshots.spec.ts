@@ -314,6 +314,8 @@ test('guide screenshots', async () => {
       await win.getByTestId(`editor-${left}`).click();
       await win.waitForTimeout(800);
       await snap(win, 'attention', 'see-what-needs-you');
+      // 082 FR-173: the same moment shows the Notifications panel the bell raised.
+      await snap(win, 'notifications', 'keep-order-and-clear-the-notifications-panel');
     });
 
     await shot('sub-workspaces/panel-menu', async () => {

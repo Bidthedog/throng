@@ -48,7 +48,7 @@ describe('a Preferences box says what is wrong in a toast, not beside itself (07
     enter(input, '99');
 
     expect(screen.getAllByTestId(TOAST)).toHaveLength(1);
-    expect(screen.getByTestId(TOAST)).toHaveTextContent(`Font size must be between ${formatGrouped(6)} and ${formatGrouped(72)}`);
+    expect(screen.getByTestId(TOAST)).toHaveTextContent(`Font size is out of range: enter a value between ${formatGrouped(6)} and ${formatGrouped(72)}`);
     // Nothing is said inside the control: the outline is the whole of its invalid state.
     expect(box.textContent).not.toMatch(/must be|Up to|At least/);
     expect(box.contains(screen.getByTestId(TOAST))).toBe(false);
@@ -67,7 +67,7 @@ describe('a Preferences box says what is wrong in a toast, not beside itself (07
 
     expect(onCommit).not.toHaveBeenCalled();
     expect(screen.getAllByTestId(TOAST)).toHaveLength(1);
-    expect(screen.getByTestId(TOAST)).toHaveTextContent('Font size must be a whole number');
+    expect(screen.getByTestId(TOAST)).toHaveTextContent('Font size is not a whole number');
     // The entry is kept until corrected (040 FR-007), as before.
     expect(input.value).toBe('abc');
   });
@@ -75,11 +75,11 @@ describe('a Preferences box says what is wrong in a toast, not beside itself (07
   it('rewrites its card when the entry goes wrong another way, rather than raising a second', () => {
     const { input } = mount(fontSize, 13);
     enter(input, 'abc');
-    expect(screen.getByTestId(TOAST)).toHaveTextContent('must be a whole number');
+    expect(screen.getByTestId(TOAST)).toHaveTextContent('is not a whole number');
     fireEvent.change(input, { target: { value: '500' } });
 
     expect(screen.getAllByTestId(TOAST)).toHaveLength(1);
-    expect(screen.getByTestId(TOAST)).toHaveTextContent('must be between');
+    expect(screen.getByTestId(TOAST)).toHaveTextContent('is out of range: enter a value between');
   });
 
   it('takes the card down once the entry is put right, or Escape restores the stored value', () => {

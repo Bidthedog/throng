@@ -29,17 +29,20 @@
  * it. Instead the rename onto the held path fails with a genuine-shaped EPERM for its first few
  * attempts and then succeeds — the shape of a scanner letting go — which makes the ordering exact:
  * the toggle has landed, the reset is issued, the hold is in place for the reset's rename.
- * (`config-store-retry-exhaustion.test.ts` covers the PERMANENT case with a real directory.)
+ * The last case holds it for good: the PERMANENT case, which a folder in the file's place no longer reaches.
  *
  * The ordinary write is driven through the SAME hold as a control. Without it, a hold that broke
  * every write would make the reset assertions pass or fail for a reason unrelated to the reset path.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_SETTINGS, buildShippedDefaults } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
+
+// These tests are about the rename, not about ACLs: a copier that reports nothing to protect lets the write stage.
+const NOTHING_TO_PROTECT = { capture: async () => null, applyTo: async () => true };
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
 import { writeConfigPatch } from '../../src/main/config-write-ipc.js';
 
@@ -87,7 +90,7 @@ async function toggledRoot(): Promise<{
 }> {
   const root = mkdtempSync(join(tmpdir(), 'throng-reset-hold-'));
   tempDirs.push(root);
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   const service = new ShippedDefaultsService(store, SHIPPED);
   expect((await service.seed()).ok).toBe(true);
   // The toggle, through the same channel the Settings tab uses (032 FR-001).
@@ -158,5 +161,22 @@ describe('a momentary hold on settings.json (032 FR-009)', () => {
 
     expect(res).toEqual({ ok: true });
     expect(autoSaveOnDisk(settingsPath)).toBe(DEFAULT_APP_SETTINGS.editor.autoSave);
+  });
+
+  // FR-009's second half: once the retries are spent the write says so, within its budget, and leaves no staged file.
+  it('a hold that never lets go ends in a definite failure, inside the budget, with nothing left behind', async () => {
+    const { settingsPath, store } = await toggledRoot();
+    held.set(resolve(settingsPath), Number.POSITIVE_INFINITY);
+
+    const started = Date.now();
+    const res = await writeConfigPatch(store, { kind: 'settings' }, [{ path: ['editor', 'autoSave'], value: false }]);
+    const elapsed = Date.now() - started;
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.detail).toMatch(/EPERM/);
+    // The product's budget is 1000 ms; the ceiling catches an unbounded loop without policing machine load.
+    expect(elapsed, `the write took ${elapsed} ms to give up`).toBeLessThan(5_000);
+    expect(autoSaveOnDisk(settingsPath)).toBe(true);
+    expect(readdirSync(dirname(settingsPath)).filter((name) => name.includes('.tmp'))).toEqual([]);
   });
 });

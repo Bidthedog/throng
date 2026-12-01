@@ -1,4 +1,4 @@
-import { skipUnlessWindows } from '@throng/core/testing';
+import { skipUnlessWindows, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
@@ -65,7 +65,7 @@ describe('FilesService failure classification (029 FR-011)', () => {
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'throng-cause-'));
     svc = new FilesService(
-      new NodeFileSystem((p) => rm(p, { recursive: true, force: true })),
+      new NodeFileSystem((p) => rm(p, { recursive: true, force: true }), undefined, undefined, undefined, NOTHING_TO_PROTECT),
       new ElectronShellIntegration({
         showItemInFolder: () => {},
         openPath: async () => '',
@@ -130,7 +130,7 @@ describe('FilesService failure classification (029 FR-011)', () => {
      */
     const gone = await mkdtemp(join(tmpdir(), 'throng-gone-'));
     const svc2 = new FilesService(
-      new NodeFileSystem((p) => rm(p, { recursive: true, force: true })),
+      new NodeFileSystem((p) => rm(p, { recursive: true, force: true }), undefined, undefined, undefined, NOTHING_TO_PROTECT),
       new ElectronShellIntegration({
         showItemInFolder: () => {},
         openPath: async () => '',
@@ -171,7 +171,7 @@ describe('FilesService failure classification (029 FR-011)', () => {
    * before the rename, and the test would pass or fail for reasons of its own.
    */
   function serviceThrowing(error: unknown): FilesService {
-    const real = new NodeFileSystem((path) => rm(path, { recursive: true, force: true }));
+    const real = new NodeFileSystem((path) => rm(path, { recursive: true, force: true }), undefined, undefined, undefined, NOTHING_TO_PROTECT);
     const fs: IFileSystem = {
       list: (d) => real.list(d),
       mkdir: (path) => real.mkdir(path),

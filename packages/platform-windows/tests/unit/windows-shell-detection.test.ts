@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { NO_PROGRAMS } from '@throng/core';
 import { describe, it, expect } from 'vitest';
 import type { ShellResolver } from '@throng/core';
 import { WindowsShellDetection } from '@throng/platform-windows';
@@ -28,7 +29,7 @@ describe('WindowsShellDetection — FR-024 non-default Git installs', () => {
       disk: [path.join('E:\\git', 'bin\\bash.exe')], // only the registry-resolved exe exists
       registry: { 'HKLM\\SOFTWARE\\GitForWindows': 'E:\\git' },
     });
-    const shells = await new WindowsShellDetection(resolver).detectInstalledShells();
+    const shells = await new WindowsShellDetection(NO_PROGRAMS, resolver).detectInstalledShells();
     const git = shells.find((s) => s.id === 'git-bash');
     expect(git?.file).toBe(path.join('E:\\git', 'bin\\bash.exe'));
     // Nothing else resolves → no false positives.
@@ -38,12 +39,12 @@ describe('WindowsShellDetection — FR-024 non-default Git installs', () => {
   it('detects Git Bash present only on PATH', async () => {
     const onPathBash = 'D:\\tools\\git\\bin\\bash.exe';
     const resolver = fakeResolver({ disk: [onPathBash], path: { 'bash.exe': onPathBash } });
-    const shells = await new WindowsShellDetection(resolver).detectInstalledShells();
+    const shells = await new WindowsShellDetection(NO_PROGRAMS, resolver).detectInstalledShells();
     expect(shells.find((s) => s.id === 'git-bash')?.file).toBe(onPathBash);
   });
 
   it('lists nothing when no probe resolves (no false positives)', async () => {
-    const shells = await new WindowsShellDetection(fakeResolver({})).detectInstalledShells();
+    const shells = await new WindowsShellDetection(NO_PROGRAMS, fakeResolver({})).detectInstalledShells();
     expect(shells).toEqual([]);
   });
 });

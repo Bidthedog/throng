@@ -23,6 +23,7 @@ import { PanelFailureBanner } from '../../src/renderer/common/panel-failure-bann
 import { NotificationsPanel } from '../../src/renderer/notifications/notifications-panel.js';
 import type { NotificationsSnapshot } from '../../src/renderer/global.js';
 import { drawnIcon, iconMarkup } from './helpers/icon-markup.js';
+import { getActivePane, setActivePane } from '../../src/renderer/workspace/active-pane.js';
 
 let settingsPayload: Record<string, unknown> = { version: 1 };
 let snapshot: NotificationsSnapshot;
@@ -435,5 +436,29 @@ describe('inline surfaces stay inline (FR-034)', () => {
     });
     expect(api.add).not.toHaveBeenCalled();
     expect(screen.queryByTestId('notification-entry')).toBeNull();
+  });
+});
+
+describe('the panel takes focus like Projects and the File Explorer (082 FR-172)', () => {
+  it('a press makes it the active pane and draws the highlight; focus elsewhere clears it', async () => {
+    setActivePane('workspace');
+    await mount();
+    const panel = screen.getByTestId('notifications-panel');
+    expect(panel).not.toHaveClass('notifications-panel--active');
+    fireEvent.pointerDown(panel);
+    expect(getActivePane()).toBe('notifications');
+    await waitFor(() => expect(panel).toHaveClass('notifications-panel--active'));
+    act(() => setActivePane('workspace'));
+    await waitFor(() => expect(panel).not.toHaveClass('notifications-panel--active'));
+  });
+
+  it('keyboard focus arriving inside it does the same', async () => {
+    setActivePane('workspace');
+    await mount();
+    const panel = screen.getByTestId('notifications-panel');
+    const inner = panel.querySelector('button') as HTMLElement;
+    act(() => inner.focus());
+    expect(getActivePane()).toBe('notifications');
+    setActivePane('workspace');
   });
 });

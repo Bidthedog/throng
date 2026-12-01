@@ -93,6 +93,7 @@ function fakeEditors(open: Record<string, string>): BulkEditTarget {
         applied: checked.applied,
         applicable: checked.applicable,
         refused: checked.gone.length,
+        gone: checked.gone,
         after: Text.of(next.split('\n')),
         documentId: `panel:${req.absPath}`,
         /*

@@ -128,10 +128,7 @@ describe('noticeToText — every rendered part, in render order', () => {
       '  Shell',
       'Second',
       '  Scratch',
-      '',
-      'Details',
-      'Consol',
-    ]);
+    ]); // 082 FR-163: the heading already says the subject, so Details does not say it again
   });
 
   it('contributes nothing for the parts a notice does not have', () => {
@@ -201,7 +198,6 @@ describe('noticeToText — copied, and deliberately never rendered', () => {
       '  Notes',
       '',
       'Details',
-      'Consol',
       'Docs — C:\\work\\one.txt (io)',
       'Notes — C:\\work\\two.txt (binary)',
     ]);
@@ -249,7 +245,6 @@ describe('noticeToText — rows with no panel (050 FR-037)', () => {
       'notes\\todo.md',
       '',
       'Details',
-      'Consol',
       'notes\\todo.md — C:\\work\\notes\\todo.md (missing)',
     ]);
   });

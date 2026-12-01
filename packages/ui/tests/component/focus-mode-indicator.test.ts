@@ -17,6 +17,7 @@ import {
 } from '@throng/core';
 import { TerminalPanel } from '../../src/renderer/terminal/terminal-panel.js';
 import { ContextMenuProvider } from '../../src/renderer/context-menu-provider.js';
+import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
 import { TerminalStatusBar } from '../../src/renderer/terminal/terminal-status-bar.js';
 import { FOCUS_MODE_STRIP_CLASS } from '../../src/renderer/workspace/focus-mode-badge.js';
 import { StatusBar } from '../../src/renderer/statusbar/status-bar.js';
@@ -161,7 +162,7 @@ const readCss = (path: string): string => readFileSync(resolve(__dirname, path),
 const terminalPanelEl = () =>
   createElement(ContextMenuProvider, {
     key: 'term',
-    children: createElement(TerminalPanel, { panel: terminalPanel, tabId: 't1', projectRoot: 'C:/proj' }),
+    children: createElement(ConfirmProvider, null, createElement(TerminalPanel, { panel: terminalPanel, tabId: 't1', projectRoot: 'C:/proj' })),
   });
 
 describe('081 US10 — the terminal status bar in Focus Mode', () => {

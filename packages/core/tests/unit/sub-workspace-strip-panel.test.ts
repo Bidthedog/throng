@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   stripPanelFromSubWorkspaces,
+  stripPanelsFromSubWorkspaces,
   findPanelLocations,
   type SubWorkspace,
   type Panel,
@@ -44,6 +45,32 @@ describe('findPanelLocations (FR-026a — where else a panel lives)', () => {
     expect(findPanelLocations(list, 'p1').sort()).toEqual(['s1', 's2']);
     expect(findPanelLocations(list, 'p9')).toEqual(['s3']);
     expect(findPanelLocations(list, 'nope')).toEqual([]);
+  });
+});
+
+describe('stripPanelsFromSubWorkspaces (082 FR-114, FR-115, FR-123 — one pass for every destroyed panel)', () => {
+  it('strips several panels in one pass and reports each affected sub-workspace once', () => {
+    const list = [sub('s1', 'One', [rowSplit('p1', 'p2', 'p3')]), sub('s2', 'Two', [panel('p9')])];
+    const { list: next, deletedIds, affectedIds } = stripPanelsFromSubWorkspaces(list, ['p1', 'p2']);
+    expect(affectedIds).toEqual(['s1']);
+    expect(deletedIds).toEqual([]);
+    expect(next.find((s) => s.id === 's1')?.tabs[0]?.root).toMatchObject({ type: 'panel', id: 'p3' });
+    expect(next.find((s) => s.id === 's2')).toBe(list[1]);
+  });
+
+  it('deletes a sub-workspace whose last panels all go in the same pass', () => {
+    const list = [sub('s1', 'One', [rowSplit('p1', 'p2')])];
+    const { list: next, deletedIds, affectedIds } = stripPanelsFromSubWorkspaces(list, ['p1', 'p2']);
+    expect(deletedIds).toEqual(['s1']);
+    expect(affectedIds).toEqual(['s1']);
+    expect(next).toEqual([]);
+  });
+
+  it('touches nothing for panels no sub-workspace holds', () => {
+    const list = [sub('s1', 'One', [panel('p1')])];
+    const out = stripPanelsFromSubWorkspaces(list, ['zzz']);
+    expect(out.affectedIds).toEqual([]);
+    expect(out.list).toEqual(list);
   });
 });
 

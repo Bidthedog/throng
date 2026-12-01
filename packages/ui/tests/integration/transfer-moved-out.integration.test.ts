@@ -9,6 +9,7 @@ import { EditorCoordinator, type DocMeta, type EditorSyncMsg } from '../../src/m
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { editDocument } from './helpers/edit-document.js';
 import { disposeHarness, exists, makeHarness, put, type Harness } from './helpers/transfer-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * A panel a cross-project move takes out of its project (050 FR-035, FR-036, SC-012 — T092, R18).
@@ -72,7 +73,7 @@ beforeEach(async () => {
   synced = [];
   watched = new Map();
   coord = new EditorCoordinator(
-    new EditorService(new NodeFileSystem(async () => {}), () => DEFAULT_APP_SETTINGS),
+    new EditorService(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT), () => DEFAULT_APP_SETTINGS),
     new EditorRecovery(recoveryDir),
     {
       recoveryDebounceMs: 10,

@@ -10,6 +10,7 @@ import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { PreviewService, type PreviewHistoryHooks } from '../../src/main/preview-service.js';
 import { NavigationHistoryService } from '../../src/main/navigation-history-service.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * T032 (047 US2, R8) — `PreviewService.open`'s NEW standalone-branch reuse: `target.mode ===
@@ -21,7 +22,7 @@ import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWind
  * in `preview-service-open.integration.test.ts`. This file is only about the ONE branch that changed.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 const REQUESTER = 3;
 const OTHER_WINDOW = 9;
@@ -52,7 +53,15 @@ const open = (
   absPath: string,
   target?: { mode: 'lastActive' | 'new'; reusePanelId: string | null },
   from = REQUESTER,
-) => previews.open(from, { absPath, projectId: 'P', hasParentLocally: false, ...(target ? { target } : {}) });
+  leavingViewState?: unknown,
+) =>
+  previews.open(from, {
+    absPath,
+    projectId: 'P',
+    hasParentLocally: false,
+    ...(target ? { target } : {}),
+    ...(leavingViewState !== undefined ? { leavingViewState } : {}),
+  });
 
 async function attach(panelId: string, filePath: string, viewer = REQUESTER) {
   const res = await previews.attach(viewer, { panelId, projectId: 'P', filePath });
@@ -128,6 +137,26 @@ describe('open — target.mode "lastActive" reuses a live standalone run (047 US
     expect(previews.run('v1')?.filePath).toBe(b);
     // FR-103 — the move is a NEW history entry, not a step: `recordOpen`, not `moveTo`.
     expect(history.calls.some((c) => c[0] === 'recordOpen' && c[1] === 'v1' && c[2] === b)).toBe(true);
+  });
+
+  it('stores the place the reader is leaving on the entry it leaves, before the new one is recorded (082 FR-184)', async () => {
+    const a = await file('a.md');
+    const b = await file('b.md');
+    await attach('v1', a);
+
+    await open(b, { mode: 'lastActive', reusePanelId: 'v1' }, REQUESTER, { page: 3, offset: 0.5 });
+
+    const names = history.calls.map((c) => c[0]);
+    expect(history.calls.find((c) => c[0] === 'setCurrentViewState')).toEqual(['setCurrentViewState', 'v1', { page: 3, offset: 0.5 }]);
+    expect(names.indexOf('setCurrentViewState'), 'the place goes on the entry being left').toBeLessThan(names.lastIndexOf('recordOpen'));
+  });
+
+  it('an open that names no place leaves the entry as it was', async () => {
+    const a = await file('a.md');
+    const b = await file('b.md');
+    await attach('v1', a);
+    await open(b, { mode: 'lastActive', reusePanelId: 'v1' });
+    expect(history.calls.some((c) => c[0] === 'setCurrentViewState')).toBe(false);
   });
 
   it('an already-previewed target is FOCUSED first — reuse never runs (FR-013)', async () => {

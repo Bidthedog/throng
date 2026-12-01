@@ -25,6 +25,7 @@ function makeOpts(pipeName: string): {
   databasePath: string;
   readyTimeoutMs: number;
   pingTimeoutMs: number;
+  nodePath: string;
 } {
   const dir = mkdtempSync(join(tmpdir(), 'throng-life-'));
   dataDirs.push(dir);
@@ -34,6 +35,8 @@ function makeOpts(pipeName: string): {
     databasePath: join(dir, 'throng.db'),
     readyTimeoutMs: 15_000,
     pingTimeoutMs: 800,
+    // 082 FR-014: no bare `node` lookup; the daemon runs on the runtime running this test.
+    nodePath: process.execPath,
   };
 }
 

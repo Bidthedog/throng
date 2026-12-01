@@ -11,7 +11,7 @@ import { TerminalService } from '../../src/terminal-service.js';
 import { TerminalEvents } from '../../src/terminal-events.js';
 import { TerminalLockManager } from '../../src/terminal-lock-manager.js';
 import { RpcRouter } from '../../src/rpc-router.js';
-import { waitFor } from './terminal-harness.js';
+import { PROGRAMS, waitFor } from './terminal-harness.js';
 
 /**
  * Principle III (T134 / FR-015b / FR-018) — ending a terminal through `terminal.kill`, which is what destroying
@@ -65,7 +65,7 @@ const prPath = detected.filter((s) => s.id === DISCRIMINATING);
 const regressionRows = detected.filter((s) => s.id !== DISCRIMINATING);
 
 async function endReapsConhost(shell: DetectedShell): Promise<void> {
-  const host = new NodePtyHost();
+  const host = new NodePtyHost(undefined, undefined, { programs: PROGRAMS });
   service = new TerminalService(
     host,
     new TerminalEvents(),

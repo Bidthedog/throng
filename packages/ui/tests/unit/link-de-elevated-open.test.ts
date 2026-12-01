@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_SETTINGS, SHIPPED_PREVIEW_PROVIDERS } from '@throng/core';
-import { WindowsExecutableExtensions, WindowsPathForms } from '@throng/platform-windows';
+import { WindowsPathForms } from '@throng/platform-windows';
 import { FileLinkResolver } from '../../src/main/file-link-resolver.js';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import {
@@ -12,6 +12,7 @@ import {
   type ElectronShellLike,
   type DeElevatingLauncher,
 } from '../../src/main/electron-shell-integration.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 045 SI4 / FR-038 — **an elevated throng must not start an ordinary program elevated.**
@@ -44,6 +45,11 @@ function tree(): { file: string; folder: string } {
   writeFileSync(file, 'fixture\n', 'utf8');
   return { file, folder };
 }
+
+const CONFIRMED = {
+  resolve: (id: string) => ({ kind: 'ok' as const, path: `C:\\Windows\\System32\\${id}.exe` }),
+  searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -91,6 +97,7 @@ function subject(hostElevated: boolean) {
     shell: new ElectronShellIntegration(shell, undefined, {
       launcher,
       isElevated: () => hostElevated,
+      programs: CONFIRMED,
     }),
     direct,
     launched,
@@ -158,9 +165,11 @@ describe('T255 — Open Program on an executable goes through openWithDefaultPro
     const exe = join(dirname(file), 'tool.exe');
     writeFileSync(exe, 'MZ', 'utf8');
     const resolver = new FileLinkResolver({
-      fs: new NodeFileSystem(async () => {}),
+      fs: new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       pathForms: new WindowsPathForms(),
-      executables: new WindowsExecutableExtensions(),
+      executableRule: { platform: 'windows' },
+      executableProbe: { probe: async () => null },
+      hostLocality: { localIdentity: () => ({ hostNames: [], addresses: [], wslHosts: [] }), networkVolumes: () => [] },
       projectRootFor: () => dirname(file),
       // The fake clock jumps 2 s at a time with no real time passing: 600 s of it went by in about 2 ms, under a real
       // stat. The largest delay a timer takes (a larger one fires at once) lasts as long as any stat will.
@@ -175,7 +184,7 @@ describe('T255 — Open Program on an executable goes through openWithDefaultPro
       }),
     });
     resolver.setShell(shell);
-    const request = { text: 'tool.exe', kind: 'detectedPath' as const, panelId: 'p1', originProjectId: 'proj' };
+    const request = { text: 'tool.exe', kind: 'detectedPath' as const, panelId: 'p1', originProjectId: 'proj', route: 'explicit' as const };
 
     const resolved = await resolver.resolve(request);
     expect(resolved).toMatchObject({ ok: true, link: { path: exe, executable: true } });
@@ -230,6 +239,7 @@ describe('a NON-elevated host keeps today’s behaviour verbatim', () => {
     const integration = new ElectronShellIntegration(shell, undefined, {
       launcher,
       isElevated: () => true,
+      programs: CONFIRMED,
     });
     const { file } = tree();
     await settle(integration.revealInFileManager(file));

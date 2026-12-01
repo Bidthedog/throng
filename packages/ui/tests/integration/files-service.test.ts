@@ -6,6 +6,7 @@ import type { IFileSystem } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { ElectronShellIntegration } from '../../src/main/electron-shell-integration.js';
 import { FilesService, type MovePair } from '../../src/main/files-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 describe('FilesService mutations confined to the project root (004 T038/T046)', () => {
   let root: string;
@@ -15,7 +16,7 @@ describe('FilesService mutations confined to the project root (004 T038/T046)', 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'throng-svc-'));
     revealed = [];
-    const fs = new NodeFileSystem((p) => rm(p, { recursive: true, force: true }));
+    const fs = new NodeFileSystem((p) => rm(p, { recursive: true, force: true }), undefined, undefined, undefined, NOTHING_TO_PROTECT);
     const shell = new ElectronShellIntegration({
       showItemInFolder: (p) => revealed.push({ op: 'reveal', path: p }),
       openPath: async (p) => {
@@ -79,12 +80,15 @@ describe('FilesService mutations confined to the project root (004 T038/T046)', 
     const refusing = new FilesService(
       new NodeFileSystem(async () => {
         throw new Error('macOS would not move the item to the Trash: permission denied');
-      }),
+      }, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       new ElectronShellIntegration({ showItemInFolder: () => {}, openPath: async () => '', openExternal: async () => {} }),
     );
     refusing.setRoot(root);
     expect(await refusing.delete(['held.txt'], 'recycle')).toEqual({
       error: 'Could not delete 1 item (held.txt). macOS would not move the item to the Trash: permission denied',
+      // 082 FR-086: a failed delete also says which items went and which did not.
+      removed: [],
+      failed: ['held.txt'],
     });
   });
 
@@ -194,7 +198,7 @@ describe('FilesService announces the moves it actually performed (019 / #87)', (
     log = [];
     started = [];
     moved = [];
-    fs = new NodeFileSystem((p) => rm(p, { recursive: true, force: true }));
+    fs = new NodeFileSystem((p) => rm(p, { recursive: true, force: true }), undefined, undefined, undefined, NOTHING_TO_PROTECT);
     // Over the LOGGING fs: "the signal came before the move" is only a fact if both are on one
     // clock. The moves themselves are real — the spy delegates.
     svc = serviceOver(spyFs());

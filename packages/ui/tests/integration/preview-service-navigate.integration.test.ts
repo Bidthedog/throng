@@ -1,4 +1,4 @@
-import { skipUnlessWindows } from '@throng/core/testing';
+import { skipUnlessWindows, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -34,7 +34,7 @@ import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWind
  * OPEN it. Every scenario that shows a file with no editor asserts the coordinator saw nothing.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let outside: string;

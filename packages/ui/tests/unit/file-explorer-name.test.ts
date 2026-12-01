@@ -198,6 +198,7 @@ describe('FR-002/SC-001 — no shipped source or doc names the tree "Files & Fol
    * sites shipped exactly that shape in this codebase (CONTRIBUTING.md ×2, README.md, the
    * editor-coordinator watch/delete comment, and an integration test comment). A closing string
    * quote (`'File Explorer'`, `'File Explorer',`, `'File Explorer']`, …) is never followed by a
+   * A possessive is followed by a word, so a closing quote then ` }` (a guide-map entry) is not one.
    * space and a word character, so that is the regression this guards without re-flagging every
    * ordinary string literal spelling the pane's name.
    */
@@ -206,7 +207,7 @@ describe('FR-002/SC-001 — no shipped source or doc names the tree "Files & Fol
     for (const file of ALL_FILES) {
       const lines = readFileSync(file, 'utf8').split(/\r?\n/);
       lines.forEach((text, i) => {
-        if (/File Explorer' \S/.test(text) && !/File Explorer's\b/.test(text)) {
+        if (/File Explorer' [A-Za-z]/.test(text) && !/File Explorer's\b/.test(text)) {
           found.push({ file: file.slice(ROOT.length + 1).replace(/\\/g, '/'), line: i + 1, text: text.trim() });
         }
       });

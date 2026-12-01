@@ -2,7 +2,7 @@ import { describe } from 'vitest';
 import { mkdtemp, mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { runFileSystemContract, type FileSystemHarness } from '@throng/core/testing';
+import { runFileSystemContract, type FileSystemHarness, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 
 // `trash`/`restoreFromTrash` are injected. Here the OS recycle bin is SIMULATED by a real per-harness
@@ -27,7 +27,7 @@ const makeHarness = async (): Promise<FileSystemHarness> => {
       await rename(dest, originalPath);
       trashed.delete(originalPath);
     },
-  );
+  undefined, undefined, NOTHING_TO_PROTECT);
   const abs = (rel: string): string => join(root, rel);
   return {
     fs,

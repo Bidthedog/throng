@@ -4,7 +4,9 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { WindowsDeElevatedLauncher } from '@throng/platform-windows';
+import type { IExternalProgramResolver } from '@throng/core';
+import { detectedPrograms } from '@throng/core/testing';
+import { WindowsDeElevatedLauncher, WindowsProgramDetection } from '@throng/platform-windows';
 
 /**
  * Issue #94 / 019 FR-015 — **why nobody has ever known why the de-elevated launch fails.**
@@ -19,9 +21,9 @@ import { WindowsDeElevatedLauncher } from '@throng/platform-windows';
  * This pins the reporting seam: a shim that fails must be able to say WHY, while the launch
  * stays fire-and-forget in *lifetime* — only its **failure** becomes observable.
  *
- * NOTE ON THE FAKE SHIM: `launch` locates powershell under `process.env.SystemRoot`
- * (windows-de-elevated-launcher.ts:22-28), so pointing `SystemRoot` at a temp tree
- * substitutes the shim without adding a seam the production path doesn't have. The real
+ * NOTE ON THE FAKE SHIM: `launch` starts the powershell the user confirmed (082 FR-014),
+ * so a resolver that confirms a temp tree's powershell.exe substitutes the shim through the
+ * seam the production path already has. The real
  * shim's behaviour is elevation-dependent (`CreateProcessWithTokenW` needs a privilege a
  * medium session lacks), which is exactly the kind of environment-dependent proof this
  * feature exists to eliminate — so the shim is substituted, and its exit/stderr behaviour
@@ -53,6 +55,18 @@ function fakeSystemRoot(realExe: string): string {
   copyFileSync(realExe, join(dir, 'powershell.exe'));
   return root;
 }
+
+/** A resolver that confirms the fake tree's powershell.exe as the user's PowerShell. */
+function shimAt(root: string): IExternalProgramResolver {
+  const path = join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return {
+    resolve: (id) => (id === 'powershell' ? { kind: 'ok', path } : { kind: 'notSet', id }),
+    searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+  };
+}
+
+/** This machine's real PowerShell, confirmed. */
+const REAL_PROGRAMS = detectedPrograms(new WindowsProgramDetection());
 
 /**
  * The premise-check that keeps the "a zero exit reports nothing" case honest: run the fake
@@ -153,7 +167,7 @@ describe('WindowsDeElevatedLauncher — a failed de-elevated launch must be able
 
     process.env.SystemRoot = root;
     const reasons: string[] = [];
-    new WindowsDeElevatedLauncher().launch('C:\\Windows\\System32\\cmd.exe', ['/c', 'exit'], (reason) => {
+    new WindowsDeElevatedLauncher(shimAt(root)).launch('C:\\Windows\\System32\\cmd.exe', ['/c', 'exit'], (reason) => {
       reasons.push(reason);
     });
 
@@ -174,7 +188,7 @@ describe('WindowsDeElevatedLauncher — a failed de-elevated launch must be able
     // session with no shell it dies at "no shell window". Whichever it is, the shim knows,
     // and before FR-015 it had no way to say so.
     const reasons: string[] = [];
-    new WindowsDeElevatedLauncher().launch('C:\\throng-does-not-exist\\nope.exe', [], (reason) => {
+    new WindowsDeElevatedLauncher(REAL_PROGRAMS).launch('C:\\throng-does-not-exist\\nope.exe', [], (reason) => {
       reasons.push(reason);
     });
 
@@ -226,7 +240,7 @@ describe('WindowsDeElevatedLauncher — a failed de-elevated launch must be able
 
     const started = Date.now();
     // No `report` at all: the parameter is optional and the old 2-arg call still works.
-    const returned = new WindowsDeElevatedLauncher().launch('C:\\Windows\\System32\\cmd.exe', ['/c', 'exit']);
+    const returned = new WindowsDeElevatedLauncher(shimAt(root)).launch('C:\\Windows\\System32\\cmd.exe', ['/c', 'exit']);
     expect(returned, 'launch must still return void').toBeUndefined();
     /*
      * The ceiling discriminates against WAITING ON THE SHIM, and nothing finer.

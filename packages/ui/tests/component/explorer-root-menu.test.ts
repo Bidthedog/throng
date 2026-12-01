@@ -168,10 +168,15 @@ function fakeFiles(listing: Record<string, FileTreeEntry[]>) {
 }
 
 /** A fake daemon at the BRIDGE — see `file-tree.test.ts` for why the fake goes one layer lower. */
-function fakeServices(): Services {
+function fakeServices(calls: { method: string; params: Record<string, unknown> }[] = []): Services {
   const bridge: ThrongBridge = {
-    invoke<TResult>(method: string): Promise<TResult> {
+    invoke<TResult>(method: string, params?: unknown): Promise<TResult> {
+      calls.push({ method, params: (params ?? {}) as Record<string, unknown> });
       switch (method) {
+        case 'document.setState':
+          return Promise.resolve({ state: null } as TResult);
+        case 'fileopUndo.set':
+          return Promise.resolve({ ok: true } as TResult);
         case 'document.pruneMissing':
           return Promise.resolve({ pruned: 0 } as TResult);
         case 'fileopUndo.get':
@@ -203,7 +208,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'throng');
 });
 
-async function mount() {
+async function mount(calls: { method: string; params: Record<string, unknown> }[] = []) {
   const user = userEvent.setup({ delay: null });
   const listing = project();
   const { files, listed, notifyChange } = fakeFiles(listing);
@@ -216,7 +221,7 @@ async function mount() {
     editor: { isOpen: () => Promise.resolve(false) },
   });
 
-  const services = fakeServices();
+  const services = fakeServices(calls);
   const wrap = (children: ReactNode): ReactElement =>
     createElement(
       ServicesProvider,
@@ -503,6 +508,47 @@ describe('Delete asks first, and only a confirmed Delete reaches the filesystem 
 
     await waitFor(() => expect(files.delete).toHaveBeenCalledTimes(1));
     expect(files.delete.mock.calls[0]![0]).toEqual(['a.txt']);
+  });
+});
+
+describe('a delete that removed only some of its items (082 FR-086, FR-087)', () => {
+  it('records one undo entry for the items that went, and clears only their language overrides', async () => {
+    const calls: { method: string; params: Record<string, unknown> }[] = [];
+    const { user, tree, files } = await mount(calls);
+    files.delete.mockResolvedValueOnce({ error: 'Could not delete 1 item (sub).', removed: ['a.txt'], failed: ['sub'] } as never);
+
+    await user.click(within(tree).getByText('a.txt'));
+    await user.keyboard('{Control>}');
+    await user.click(within(tree).getByText('sub'));
+    await user.keyboard('{/Control}');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByTestId('confirm-dialog');
+    await user.click(screen.getByTestId('confirm-accept'));
+
+    await waitFor(() => expect(files.delete).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(calls.some((c) => c.method === 'fileopUndo.set')).toBe(true));
+    const saved = calls.find((c) => c.method === 'fileopUndo.set')!;
+    const stack = JSON.parse(String(saved.params.stackJson)) as { undo: { kind: string; items: { originalPath: string }[] }[] };
+    expect(stack.undo).toHaveLength(1);
+    expect(stack.undo[0]!.kind).toBe('delete');
+    expect(stack.undo[0]!.items.map((i) => i.originalPath)).toEqual(['C:/projects/newitems/a.txt']);
+    const cleared = calls.filter((c) => c.method === 'document.setState').map((c) => c.params.relPath);
+    expect(cleared).toEqual(['a.txt']);
+  });
+
+  it('records nothing when every item failed', async () => {
+    const calls: { method: string; params: Record<string, unknown> }[] = [];
+    const { user, tree, files } = await mount(calls);
+    files.delete.mockResolvedValueOnce({ error: 'Could not delete 1 item (a.txt).', removed: [], failed: ['a.txt'] } as never);
+
+    await user.click(within(tree).getByText('a.txt'));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByTestId('confirm-dialog');
+    await user.click(screen.getByTestId('confirm-accept'));
+
+    await waitFor(() => expect(files.delete).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.filter((c) => c.method === 'fileopUndo.set' || c.method === 'document.setState')).toEqual([]);
   });
 });
 

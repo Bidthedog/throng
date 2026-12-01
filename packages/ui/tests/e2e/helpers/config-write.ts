@@ -1,4 +1,4 @@
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
@@ -83,7 +83,28 @@ export function writeConfigAtomic(target: string, content: string): void {
  * which is the mistake one layer up from the one this file exists to prevent.
  */
 export function writeSettingsAtomic(cfgRoot: string, value: unknown): void {
-  writeConfigAtomic(join(cfgRoot, 'settings.json'), `${JSON.stringify(value, null, 2)}\n`);
+  writeConfigAtomic(join(cfgRoot, 'settings.json'), `${JSON.stringify(withExternalPrograms(cfgRoot, value), null, 2)}\n`);
+}
+
+/**
+ * 082 FR-014b2: a settings file with no `externalPrograms` raises the confirm dialog again at the next change, and the
+ * dialog holds the window inert. The harness seeds the section before launch; a later whole-file write keeps it unless
+ * the spec states its own.
+ */
+export function withExternalPrograms(cfgRoot: string, value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  if ('externalPrograms' in value) return value;
+  const file = join(cfgRoot, 'settings.json');
+  if (!existsSync(file)) return value;
+  try {
+    const current = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> | null;
+    if (current && typeof current === 'object' && 'externalPrograms' in current) {
+      return { ...(value as Record<string, unknown>), externalPrograms: current.externalPrograms };
+    }
+  } catch {
+    // An unreadable file has nothing to keep.
+  }
+  return value;
 }
 
 /**

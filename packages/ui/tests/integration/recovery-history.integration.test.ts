@@ -24,8 +24,9 @@ import { EditorService } from '../../src/main/editor-service.js';
 import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { editDocument } from './helpers/edit-document.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 let root: string;

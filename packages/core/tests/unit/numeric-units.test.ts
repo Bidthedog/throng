@@ -142,19 +142,19 @@ describe('typedProblem — what the toast says about a typed value', () => {
 
   it('names the setting and both hard bounds, in the stored unit, whichever bound was passed', () => {
     const scrollback = d({ ...size, label: 'Scrollback size' });
-    const expected = `Scrollback size must be between ${g(1024)} and ${g(2048 * MiB)} bytes`;
+    const expected = `Scrollback size is out of range: enter a value between ${g(1024)} and ${g(2048 * MiB)} bytes`;
     expect(typedProblem('999999999999', scrollback)).toBe(expected);
     expect(typedProblem('10', scrollback)).toBe(expected);
   });
 
   it('names the one bound a setting has', () => {
-    expect(typedProblem('-1', d({ label: 'Retries', control: 'number', min: 0 }))).toBe(`Retries must be at least ${g(0)}`);
-    expect(typedProblem('11', d({ label: 'Retries', control: 'number', max: 10 }))).toBe(`Retries must be at most ${g(10)}`);
+    expect(typedProblem('-1', d({ label: 'Retries', control: 'number', min: 0 }))).toBe(`Retries is too small: enter at least ${g(0)}`);
+    expect(typedProblem('11', d({ label: 'Retries', control: 'number', max: 10 }))).toBe(`Retries is too large: enter at most ${g(10)}`);
   });
 
   it('says a setting takes a whole number when the text is none', () => {
-    expect(typedProblem('abc', d({ ...fast, label: 'Hover delay' }))).toBe('Hover delay must be a whole number');
-    expect(typedProblem('1.5', d({ ...fast, label: 'Hover delay' }))).toBe('Hover delay must be a whole number');
+    expect(typedProblem('abc', d({ ...fast, label: 'Hover delay' }))).toBe('Hover delay is not a whole number');
+    expect(typedProblem('1.5', d({ ...fast, label: 'Hover delay' }))).toBe('Hover delay is not a whole number');
   });
 });
 

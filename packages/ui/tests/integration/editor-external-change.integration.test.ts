@@ -10,12 +10,13 @@ import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinat
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { editDocument } from './helpers/edit-document.js';
 import { watchStarted } from './helpers/watch-started.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 // FR-028 (replaces the removed dirty-file lock): soft external-change detection.
 // A CLEAN editor live-reloads the on-disk change; a DIRTY editor gets a one-shot
 // "changed on disk" notice; a vanished file routes through the delete path.
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 type Sync = { panelId: string; text?: string; dirty?: boolean; deleted?: boolean; externalChange?: boolean };
 
 let root: string;

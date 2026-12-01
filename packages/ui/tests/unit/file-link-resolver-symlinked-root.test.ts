@@ -8,7 +8,7 @@
  * Link menu offered no Open In row.
  */
 import { describe, expect, it } from 'vitest';
-import type { IExecutableExtensions, IFileSystem, LinkResolutionRequest } from '@throng/core';
+import type { IFileSystem, LinkResolutionRequest } from '@throng/core';
 import { SHIPPED_PREVIEW_PROVIDERS } from '@throng/core';
 import { skipUnlessLinux } from '@throng/core/testing';
 import { LinuxPathForms } from '@throng/platform-linux';
@@ -30,7 +30,9 @@ function resolverWith(root: string): FileLinkResolver {
   return new FileLinkResolver({
     fs,
     pathForms: new LinuxPathForms(),
-    executables: { isExecutable: () => false } as unknown as IExecutableExtensions,
+    executableRule: { platform: 'linux' },
+    executableProbe: { probe: async () => null },
+    hostLocality: { localIdentity: () => ({ hostNames: [], addresses: [], wslHosts: [] }), networkVolumes: () => [] },
     projectRootFor: () => root,
     previewRegistry: SHIPPED_PREVIEW_PROVIDERS,
     readPreviewSettings: () => ({ providers: {} }),

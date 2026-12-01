@@ -8,12 +8,13 @@ import { EditorService } from '../../src/main/editor-service.js';
 import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinator.js';
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { editDocument } from './helpers/edit-document.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 // FR-099: deleting a file open in an editor marks that editor dirty (keeping the
 // buffer) so a save re-creates it; getContent reports it file-missing so the tab
 // surfaces the error on (re-)selection.
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

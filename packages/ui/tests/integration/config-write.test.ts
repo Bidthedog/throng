@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS, THRONG_THEME, type IConfigSettings } from '@throng/core';
-import { watchStarted } from '@throng/core/testing';
+import { watchStarted, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { writeConfigDoc } from '../../src/main/config-write-ipc.js';
 import { readConfigPayload, startConfigWatcher, type ConfigPayload } from '../../src/main/config-watcher.js';
@@ -41,7 +41,7 @@ afterEach(() => {
 describe('config.write — writeConfigDoc', () => {
   it('writes settings atomically; the re-read payload reflects the change (FR-016/018)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await store.write({ kind: 'settings' }, DEFAULT_APP_SETTINGS);
 
     const next = { ...DEFAULT_APP_SETTINGS, appearance: { theme: 'matrix' } };
@@ -57,7 +57,7 @@ describe('config.write — writeConfigDoc', () => {
 
   it('the running config watcher rebroadcasts after a write (immediate-apply path)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await store.write({ kind: 'settings' }, DEFAULT_APP_SETTINGS);
 
     const config: IConfigSettings = { configRoot: root, hotReloadDebounceMs: 20 };
@@ -83,7 +83,7 @@ describe('config.write — writeConfigDoc', () => {
 
   it('rejects invalid JSON and leaves the file unchanged (FR-017)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     await store.write({ kind: 'settings' }, DEFAULT_APP_SETTINGS);
     const before = readFileSync(join(root, 'settings.json'), 'utf8');
 
@@ -94,7 +94,7 @@ describe('config.write — writeConfigDoc', () => {
 
   it('rejects a non-object JSON document (array/primitive) without writing (FR-017)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     expect((await writeConfigDoc(store, { kind: 'settings' }, '[1,2,3]')).ok).toBe(false);
     expect((await writeConfigDoc(store, { kind: 'settings' }, '42')).ok).toBe(false);
     expect(existsSync(join(root, 'settings.json'))).toBe(false);
@@ -102,7 +102,7 @@ describe('config.write — writeConfigDoc', () => {
 
   it('refuses a theme name that escapes the config roots, writing nothing outside (FR-042)', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const doc = JSON.stringify({ ...THRONG_THEME, name: 'evil' });
     for (const name of ['../../evil', '..\\..\\evil', 'C:/evil', '/etc/evil', 'a/b', '..', '.']) {
       const res = await writeConfigDoc(store, { kind: 'theme', name }, doc);
@@ -113,7 +113,7 @@ describe('config.write — writeConfigDoc', () => {
 
   it('writes a legitimate theme file under themes/', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const res = await writeConfigDoc(
       store,
       { kind: 'theme', name: 'mytheme' },

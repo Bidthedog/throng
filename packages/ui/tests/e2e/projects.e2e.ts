@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, _electron as electron } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { cleanupTemp, shutdownApp, DAEMON_READY_TIMEOUT_MS } from './harness.js';
+import { cleanupTemp, shutdownApp, DAEMON_READY_TIMEOUT_MS, stubFolderDialog } from './harness.js';
+import { seededConfigRoot } from './support/external-programs-seed.js';
 
 /**
  * ══ ONE APP FOR TWO OF THE FOUR (034 FR-045) ══
@@ -128,19 +129,22 @@ async function startHarness(): Promise<Harness> {
   return { daemon, dataDir, pipeName };
 }
 
-function launchApp(pipeName: string): Promise<ElectronApplication> {
+async function launchApp(pipeName: string): Promise<ElectronApplication> {
   const userData = tempDir('throng-ud-');
-  return electron.launch({
+  const app = await electron.launch({
     // 062 FR-003: Playwright adds --no-sandbox on Linux unless told not to.
     chromiumSandbox: true,
     args: [mainEntry, `--user-data-dir=${userData}`],
     env: {
       ...process.env,
       THRONG_PIPE_NAME: pipeName,
-      THRONG_CONFIG_ROOT: tempDir('throng-cfg-'),
+      THRONG_CONFIG_ROOT: seededConfigRoot(tempDir('throng-cfg-')),
       THRONG_TEST_SHELL_HISTORY: 'off',
     },
   });
+  // New project opens the OS folder picker on mount; never let it reach the desktop (the harness launcher does the same).
+  await stubFolderDialog(app);
+  return app;
 }
 
 async function createProject(win: Page, name: string, root: string, colour?: string): Promise<void> {

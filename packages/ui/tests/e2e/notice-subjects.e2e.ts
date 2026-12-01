@@ -225,8 +225,11 @@ test('a terminal failure names its flavour', { tag: ['@extended', '@failure', '@
     expect(await heading.innerText(), 'the exit notice does not name the flavour').toMatch(
       TEST_SHELL === 'cmd' ? /cmd|command prompt/i : /bash/i,
     );
-    // …and the panel it happened in, through the same formatter (FR-022).
-    await expect(heading).toContainText('SubjTerm');
+    // …and the panel it happened in, through the same formatter (FR-022): on the place line, once (082 FR-163 —
+    // the heading no longer repeats the place).
+    await expect(notice.locator('.notice__place')).toContainText('SubjTerm');
+    const noticeText = await notice.innerText();
+    expect(noticeText.split('SubjTerm').length - 1, `the project is named once: ${JSON.stringify(noticeText)}`).toBe(1);
   } finally {
     cleanupTemp(root);
   }

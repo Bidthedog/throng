@@ -22,6 +22,7 @@ import {
 } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const tempDirs: string[] = [];
 function freshRoot(): string {
@@ -35,7 +36,7 @@ afterEach(() => {
 
 const SHIPPED = buildShippedDefaults();
 function makeService(root: string): { store: FileConfigStore; service: ShippedDefaultsService } {
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   return { store, service: new ShippedDefaultsService(store, SHIPPED) };
 }
 
@@ -50,5 +51,31 @@ describe('ShippedDefaultsService.resetSettings', () => {
     expect(res.ok).toBe(true);
     const after = await store.read({ kind: 'settings' }, DEFAULT_APP_SETTINGS, parseAppSettings);
     expect(after).toEqual(SHIPPED.settings);
+  });
+});
+
+/*
+ * 082 T379 — the confirmed program paths and denials are confirmations, not preferences: no Reset scope that rewrites
+ * the settings document takes them away (the E2E `resets are idempotent` found `externalPrograms.paths` emptied).
+ */
+describe('a settings reset keeps the confirmed programs', () => {
+  const confirmed = {
+    ...SHIPPED.settings,
+    editor: { ...SHIPPED.settings.editor, autoSave: true },
+    externalPrograms: { paths: { git: '/usr/bin/git', sh: '/bin/sh' }, autoEmpty: ['git'], denied: ['fcList'] },
+  };
+
+  it.each(['resetSettings', 'resetEverything'] as const)('%s resets the preferences but not the paths or denials', async (method) => {
+    const { store, service } = makeService(freshRoot());
+    await store.write({ kind: 'settings' }, confirmed);
+
+    const res = await service[method]();
+
+    expect(res.ok).toBe(true);
+    const after = await store.read({ kind: 'settings' }, DEFAULT_APP_SETTINGS, parseAppSettings);
+    expect(after.editor.autoSave).toBe(SHIPPED.settings.editor.autoSave);
+    expect(after.externalPrograms.paths).toEqual({ git: '/usr/bin/git', sh: '/bin/sh' });
+    expect(after.externalPrograms.denied).toEqual(['fcList']);
+    expect(after.externalPrograms.autoEmpty).toEqual(SHIPPED.settings.externalPrograms.autoEmpty);
   });
 });

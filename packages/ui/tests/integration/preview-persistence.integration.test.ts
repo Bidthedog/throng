@@ -24,6 +24,7 @@ import { NavigationHistoryService } from '../../src/main/navigation-history-serv
 import { viewEndsPreview } from '../../src/renderer/preview/forget-preview-panel.js';
 import { SubWorkspaceWorkspaceClient } from '../../src/renderer/state/subworkspace-window-client.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 044 T143 — a layout holding a preview and an editor round-trips through a REAL `WorkspaceRepository`
@@ -42,7 +43,7 @@ import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWind
 
 const OWNER = 'alice';
 const HOST = sep as PathSeparator;
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let dataDir: string;
 let db: ThrongDatabase;

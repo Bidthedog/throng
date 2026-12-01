@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FileConfigStore } from '../../src/main/config-store.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Transactional multi-file write (010, FR-012/012a): all-or-nothing with rollback.
@@ -22,7 +23,7 @@ afterEach(() => {
 describe('FileConfigStore.writeFilesAtomic', () => {
   it('writes every file on success', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const a = join(root, 'a.json');
     const b = join(root, 'sub', 'b.json');
     const res = await store.writeFilesAtomic([
@@ -36,7 +37,7 @@ describe('FileConfigStore.writeFilesAtomic', () => {
 
   it('rolls back committed files and reports the failing path when one target is unwritable', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const a = join(root, 'a.json');
     const locked = join(root, 'locked.json');
     const c = join(root, 'c.json');
@@ -63,7 +64,7 @@ describe('FileConfigStore.writeFilesAtomic', () => {
 
   it('leaves everything untouched and deletes a file that did not exist before on rollback', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     const newFile = join(root, 'fresh.json'); // absent before
     const locked = join(root, 'locked.json');
     mkdirSync(locked);

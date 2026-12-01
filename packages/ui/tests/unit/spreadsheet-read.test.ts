@@ -7,7 +7,15 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
-import { cellDisplay, readWorkbook, WORKBOOK_READ_OPTIONS } from '../../src/renderer/preview/providers/spreadsheet/workbook-read.js';
+import { cellDisplay, readWorkbook, WORKBOOK_READ_OPTIONS, type WorkbookSheetRead } from '../../src/renderer/preview/providers/spreadsheet/workbook-read.js';
+
+/** A sparse sheet back as rows of text, for assertions that read as the grid reads. */
+function rowsOf(sheet: WorkbookSheetRead | undefined): string[][] {
+  if (sheet === undefined || 'overBound' in sheet) throw new Error('the sheet holds cells');
+  const rows: string[][] = [];
+  for (const [r, c, value] of sheet.cells) (rows[r] ??= [])[c] = value;
+  return Array.from(rows, (row) => Array.from(row ?? [], (v) => v ?? ''));
+}
 
 function fixture(bookType: XLSX.BookType): ArrayBuffer {
   const wb = XLSX.utils.book_new();
@@ -47,9 +55,9 @@ describe.each([
       ['Third', false],
     ]);
     const data = result.sheets[0]!;
-    expect(data.rows[0]).toEqual(['name', 'n']);
-    expect(data.rows[4]?.[1]).toBe('99');
-    expect(data.width).toBe(2);
+    expect(rowsOf(data)[0]).toEqual(['name', 'n']);
+    expect(rowsOf(data)[4]?.[1]).toBe('99');
+    expect(data && !('overBound' in data) ? data.colCount : -1).toBe(2);
   });
 });
 
@@ -103,7 +111,7 @@ describe('readWorkbook refusals', () => {
       const result = readWorkbook(bytes);
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect(result.sheets[0]?.rows[1]?.[0]).toBe('42');
+      expect(rowsOf(result.sheets[0])[1]?.[0]).toBe('42');
       expect(JSON.stringify(result)).not.toMatch(/Auto_Open|calc\.exe/);
     } finally {
       vi.unstubAllGlobals();
@@ -136,6 +144,6 @@ describe('a sheet whose used range runs far past its data', () => {
     const result = readWorkbook(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.sheets[0]?.rows).toEqual([['a', 'b'], ['c', 'd']]);
+    expect(rowsOf(result.sheets[0])).toEqual([['a', 'b'], ['c', 'd']]);
   });
 });

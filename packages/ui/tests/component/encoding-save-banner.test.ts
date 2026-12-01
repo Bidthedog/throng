@@ -4,7 +4,7 @@
  * One condition, one notice: an inline banner on the editor naming the encoding, the first unrepresentable
  * character and its line, with the one action that resolves it — Save as UTF-8. The refusal is the
  * DOCUMENT's state, so the authority owns it and relays it (`saveRefused`) to every view of the document; a
- * repeat refusal is relayed again and FLASHES the notice. The modal "Cannot save" dialog never speaks for
+ * repeat refusal is relayed again and FLASHES the notice. The modal "File not saved" dialog never speaks for
  * this reason.
  */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -74,7 +74,7 @@ describe('the save refusal for an unrepresentable character (059 FR-022)', () =>
     // What is wrong, not what the user may not do.
     expect(notice.textContent ?? '').not.toMatch(/cannot save|can't save|you cannot/i);
     // The modal is never this reason's surface.
-    expect(screen.queryByText('Cannot save')).toBeNull();
+    expect(screen.queryByText('File not saved')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -98,7 +98,7 @@ describe('the save refusal for an unrepresentable character (059 FR-022)', () =>
       expect(screen.getByTestId(`panel-failure-${PANEL}`).getAttribute('data-flash')).toBe('1'),
     );
     expect(banners()).toHaveLength(1);
-    expect(screen.queryByText('Cannot save')).toBeNull();
+    expect(screen.queryByText('File not saved')).toBeNull();
   });
 
   it('Save as UTF-8 changes the encoding to UTF-8 without a BOM, then saves by the ordinary route (FR-055)', async () => {

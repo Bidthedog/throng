@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LINK_ROOT_BACKOFF_MS,
   SHIPPED_PREVIEW_PROVIDERS,
-  type IExecutableExtensions,
   type IFileSystem,
   type IPathForms,
   type IShellIntegration,
@@ -78,10 +77,6 @@ const PATH_FORMS: IPathForms = {
   fromHomeForm: () => null,
 } as unknown as IPathForms;
 
-const EXECUTABLES: IExecutableExtensions = {
-  isExecutable: () => false,
-} as unknown as IExecutableExtensions;
-
 const PREVIEW_SETTINGS: PreviewSettings = {
   updateDelayMs: 300,
   maxWaitMs: 1000,
@@ -96,7 +91,14 @@ function makeResolver(over: { projectRoot?: string } = {}) {
   const deps = {
     fs: disk.fs,
     pathForms: PATH_FORMS,
-    executables: EXECUTABLES,
+    executableRule: { platform: 'linux' },
+    executableProbe: { probe: async () => null },
+    // These tests are about the bounded existence check, which a confirmed follow still runs (082 FR-005); the
+    // fixture names its shares as this computer so `resolve` reaches the check instead of the menu skip (FR-006).
+    hostLocality: {
+      localIdentity: () => ({ hostNames: ['fileserver', 'nas', 'archive', 'good'], addresses: [], wslHosts: [] }),
+      networkVolumes: () => [],
+    },
     projectRootFor: () => over.projectRoot ?? LOCAL.slice(0, -1),
     previewRegistry: SHIPPED_PREVIEW_PROVIDERS,
     readPreviewSettings: () => PREVIEW_SETTINGS,

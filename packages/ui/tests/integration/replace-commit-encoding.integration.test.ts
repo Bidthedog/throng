@@ -30,8 +30,9 @@ import { TaskToggleService } from '../../src/main/task-toggle-service.js';
 import { PreviewService } from '../../src/main/preview-service.js';
 import { lateListener, liveSettings, recordingPush, recordingWindows, until } from './helpers/preview-harness.js';
 import { BOM_UTF16LE, CP1252_SAMPLE, concat, utf16 } from '../../../core/tests/fixtures/text-formats.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const PANEL = 'fif-1';
 
 let root: string;

@@ -13,6 +13,7 @@ import {
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { writeConfigDoc } from '../../src/main/config-write-ipc.js';
 import { readConfigPayload } from '../../src/main/config-watcher.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Reset-all (007, FR-024): after editing settings + two theme files (across a
@@ -38,7 +39,7 @@ const matrixOnEntry: Theme = {
 describe('reset-all reverts the session snapshot', () => {
   it('restores settings + keybindings + edited themes and re-activates the on-entry theme', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
     // On-entry state (active theme = throng).
     await store.write({ kind: 'settings' }, DEFAULT_APP_SETTINGS);
     await store.write({ kind: 'keybindings' }, DEFAULT_KEYBINDINGS);

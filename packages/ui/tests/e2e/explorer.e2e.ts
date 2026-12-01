@@ -5,6 +5,7 @@
  * app via the shared harness.
  */
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -707,7 +708,15 @@ test('a click at the bottom of a two-scrollbar tree leaves the tree where it is 
       const top = await visiblePointOn(win, first);
       await win.mouse.click(top.x, top.y, { clickCount: 2, delay: 70 });
       await expect(opened(first)).toHaveClass(/tree-twisty--open/);
-      await opened(first).click();
+      // By coordinates, once the list has settled, like every gesture here: a locator click first scrolls the over-wide row
+      // into view, and react-window ignores pointer events for 150 ms after ANY scroll, so the click can land on the list's
+      // own container and toggle nothing (measured: the click's target had no class, twice in four runs).
+      await expect.poll(async () => (await scroller(win)).settled).toBe(true);
+      const twistyAt = await win.evaluate((rel) => {
+        const r = document.querySelector(`.tree-row[data-rel-path="${rel}"] .tree-twisty`)!.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, first);
+      await win.mouse.click(twistyAt.x, twistyAt.y);
       await expect(opened(first)).not.toHaveClass(/tree-twisty--open/);
 
       const last = bottomFolderName(BOTTOM_FOLDERS - 1);
@@ -739,6 +748,53 @@ test('a click at the bottom of a two-scrollbar tree leaves the tree where it is 
         /tree-twisty--open/,
         { timeout: 2000 },
       );
+    });
+  } finally {
+    cleanupTemp(root);
+  }
+});
+
+/**
+ * 082 FR-014b1, FR-014c: git is one of the external programs the user may deny or enable. While it is denied nothing fades;
+ * enabling it fades the entries it ignores in the open project at once, without a reload, and denying it again stops.
+ */
+test('enabling git fades the ignored entries without reloading the project (FR-014c)', { tag: ['@extended', '@explorer', '@reserve:window'] }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'throng-git-fade-'));
+  writeFileSync(join(root, '.gitignore'), '*.log\n');
+  writeFileSync(join(root, 'a.log'), 'x\n');
+  writeFileSync(join(root, 'b.txt'), 'x\n');
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  try {
+    await runApp(async (_app, win) => {
+      // What each program is stored as now, so only git changes.
+      const gitPath = await win.evaluate(async () => {
+        const api = (window as unknown as { throng: { externalPrograms: { state: () => Promise<{ all: { id: string; stored: string | null; detected: string | null }[] }> } } }).throng.externalPrograms;
+        const git = (await api.state()).all.find((p) => p.id === 'git');
+        return git?.stored || git?.detected || '';
+      });
+      expect(gitPath, 'git is installed on the machine running the tests').not.toBe('');
+      const set = (gitOn: boolean): Promise<void> =>
+        win.evaluate(async ([on, path]) => {
+          const api = (window as unknown as { throng: { externalPrograms: { state: () => Promise<{ all: { id: string; stored: string | null; detected: string | null }[] }>; confirm: (v: { paths: Record<string, string>; denied: string[] }) => Promise<void> } } }).throng.externalPrograms;
+          const state = await api.state();
+          const paths: Record<string, string> = {};
+          for (const p of state.all) paths[p.id] = p.stored ?? p.detected ?? '';
+          paths.git = on ? (path as string) : '';
+          await api.confirm({ paths, denied: [] });
+        }, [gitOn, gitPath] as const);
+
+      await set(false);
+      await createProject(win, 'GitFade', root);
+      const tree = win.getByTestId('file-explorer-tree');
+      await expect(tree.locator('.tree-row[data-rel-path="a.log"]')).toBeVisible({ timeout: 8000 });
+      await expect(tree.locator('.tree-row--ignored')).toHaveCount(0);
+
+      await set(true);
+      await expect(tree.locator('.tree-row--ignored[data-rel-path="a.log"]')).toBeVisible({ timeout: 8000 });
+      await expect(tree.locator('.tree-row--ignored[data-rel-path="b.txt"]')).toHaveCount(0);
+
+      await set(false);
+      await expect(tree.locator('.tree-row--ignored')).toHaveCount(0, { timeout: 8000 });
     });
   } finally {
     cleanupTemp(root);

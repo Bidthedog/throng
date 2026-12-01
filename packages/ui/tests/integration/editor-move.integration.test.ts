@@ -11,6 +11,7 @@ import { EditorCoordinator, type DocMeta, type EditorSyncMsg } from '../../src/m
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { editDocument } from './helpers/edit-document.js';
 import { watchStarted } from './helpers/watch-started.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * The COORDINATOR half of #87 (019, US1 · FR-002/FR-004/FR-005/FR-008 · contracts/move-signal.md §3).
@@ -27,7 +28,7 @@ import { watchStarted } from './helpers/watch-started.js';
  * EditorService over a real filesystem, a real folder watch, and a real recovery store.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

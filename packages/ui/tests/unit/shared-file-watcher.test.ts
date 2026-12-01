@@ -186,4 +186,16 @@ describe('SharedFileWatcher — a folder inside a watched one (#306)', () => {
     inner.opened[0]!.options?.onFailed?.('EPERM');
     expect(failed).toHaveBeenCalledWith('EPERM');
   });
+
+  it('opens a watch of its own for a folder reached through a link below the watched one', () => {
+    // A recursive watch does not follow a link, and macOS reports changes through one under the real path: a watch on
+    // `/` never told a project under `/var/folders/…` about a file created in it.
+    const inner = new FakeWatcher();
+    const links = new Set(['/w/link']);
+    const shared = new SharedFileWatcher(inner, () => true, (path) => links.has(path));
+    shared.watch('/w', vi.fn());
+    shared.watch('/w/link/proj', vi.fn());
+    shared.watch('/w/plain/proj', vi.fn());
+    expect(inner.opened.map((o) => o.dir)).toEqual(['/w', '/w/link/proj']);
+  });
 });

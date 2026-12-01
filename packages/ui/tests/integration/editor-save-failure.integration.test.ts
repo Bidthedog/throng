@@ -15,13 +15,15 @@
  * A real full disk needs a size-limited mount the test cannot create unprivileged. Instead
  * `writeFile` behaves as a full disk does: it really writes the first half of the bytes to the path
  * it was given, then rejects with a genuine-shaped ENOSPC. Whatever path the save chose to write
- * to is the one that ends up half-written.
+ * to is the one that ends up half-written. A save now writes through a file handle it opened (so the copy is
+ * owner-only and protected before its first byte, 082 FR-090), so the handle's writes fail the same way.
  */
 import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
+import { NodeProtectionCopy } from '@throng/platform-node';
 import { skipOnWindows } from '@throng/core/testing';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { EditorService } from '../../src/main/editor-service.js';
@@ -42,10 +44,33 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       syscall: 'write',
     });
   };
-  return { ...actual, writeFile, default: { ...actual, writeFile } };
+  // The same full disk, for a write through a handle the save opened itself.
+  const open = async (...args: Parameters<typeof actual.open>): ReturnType<typeof actual.open> => {
+    const handle = await actual.open(...args);
+    return new Proxy(handle, {
+      get(target, prop) {
+        if (prop === 'writeFile') {
+          return async (data: string | Uint8Array): Promise<void> => {
+            if (!disk.full) return target.writeFile(data);
+            const all = typeof data === 'string' ? Buffer.from(data) : Buffer.from(data);
+            await target.writeFile(all.subarray(0, Math.floor(all.length / 2)));
+            throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC', errno: -28, syscall: 'write' });
+          };
+        }
+        const value = Reflect.get(target, prop, target) as unknown;
+        return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+  };
+  return { ...actual, writeFile, open, default: { ...actual, writeFile, open } };
 });
 
-const fs = new NodeFileSystem(async () => {});
+// The ACL tools start from a confirmed path (082 FR-014): here, the ones on this machine's PATH.
+const protection = new NodeProtectionCopy({
+  resolve: (id: string) => ({ kind: 'ok' as const, path: id }),
+  searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, protection);
 const svc = new EditorService(fs, () => DEFAULT_APP_SETTINGS);
 
 const ORIGINAL = 'the content that was on disk before the save\n'.repeat(40);

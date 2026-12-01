@@ -219,6 +219,14 @@ describe('composeReleaseBody — the invariant footer (042 FR-007/FR-017)', () =
     expect(body).toContain(COMMIT);
   });
 
+  it('names the bundled runtime version beside the source revision (082 FR-077)', () => {
+    const notes = lookupReleaseNotes(CHANGELOG, '1.2.3').found!;
+    const withRuntime = composeReleaseBody({ notes, artifacts: ARTIFACTS, commitSha: COMMIT, runtimeVersion: '24.11.2' });
+    const last = withRuntime.split('\n').at(-1) ?? '';
+    expect(last).toContain(COMMIT);
+    expect(last).toContain('24.11.2');
+  });
+
   it('puts the footer last, and in order', () => {
     const warning = body.search(/unrecognised app|SmartScreen/i);
     const table = body.indexOf('SHA-256');

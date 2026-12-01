@@ -16,8 +16,9 @@ import { EditorCoordinator, type DocMeta } from '../../src/main/editor-coordinat
 import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { TaskToggleService } from '../../src/main/task-toggle-service.js';
 import { editDocument } from './helpers/edit-document.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let outside: string;

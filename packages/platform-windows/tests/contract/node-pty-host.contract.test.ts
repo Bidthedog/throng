@@ -4,8 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
-import { runPtyHostContract } from '@throng/core/testing';
-import { NodePtyHost } from '@throng/platform-windows';
+import { detectedPrograms, runPtyHostContract } from '@throng/core/testing';
+import { NodePtyHost, WindowsProgramDetection } from '@throng/platform-windows';
+
+/** taskkill and PowerShell as this machine has them, confirmed as a user's settings confirm them (082 FR-014). */
+const PROGRAMS = detectedPrograms(new WindowsProgramDetection());
 
 const cmd = process.env.ComSpec ?? 'cmd.exe';
 
@@ -35,7 +38,7 @@ describe('NodePtyHost', () => {
       const before = new Set(ownConhosts());
       try {
         await runPtyHostContract({
-          make: () => new NodePtyHost(),
+          make: () => new NodePtyHost(undefined, undefined, { programs: PROGRAMS }),
           cwd,
           interactiveShell: { file: cmd, args: [] },
           selfExitingShell: { file: cmd, args: ['/c', 'ver'] },

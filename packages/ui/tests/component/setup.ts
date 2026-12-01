@@ -9,7 +9,11 @@
  */
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { resetExpectedLog } from '@throng/core';
+
+// 082 FR-165: the once-per-run log dedupe is per process; each test starts with a clean record.
+beforeEach(() => resetExpectedLog());
 
 /**
  * Every `waitFor` and `findBy*` bound, above testing-library's 1 s. The hosted macOS runners run this layer up to seven

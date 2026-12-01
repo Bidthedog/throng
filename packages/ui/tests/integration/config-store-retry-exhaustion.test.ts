@@ -12,16 +12,17 @@
  *
  * ══ HOW THE FAILURE IS FORCED ══
  *
- * A DIRECTORY is placed where the file should be. `rename` over a directory fails with EPERM on
- * Windows and EISDIR/ENOTDIR elsewhere, and it fails PERMANENTLY — which is what makes the test
- * deterministic. Holding a real file handle would reproduce the transient case, but transiently, so
- * the assertion would depend on winning a race against the operating system.
+ * A DIRECTORY is placed where the file should be. The save refuses a folder before it stages anything,
+ * with EISDIR on every platform, and it fails PERMANENTLY — which is what makes the test deterministic.
+ * (A rename refused for good, past the retry budget, is `reset-transient-sharing.test.ts`'s last case.)
  */
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { NodeProtectionCopy } from '@throng/platform-node';
 import { FileConfigStore } from '../../src/main/config-store.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const tempDirs: string[] = [];
 
@@ -54,7 +55,12 @@ describe('FR-009 — a definite outcome once the retries are spent', () => {
   beforeAll(async () => {
     root = rootWithSettingsAsDirectory();
     tempDirs.pop(); // owned by this group (afterAll), not by the per-test afterEach
-    const store = new FileConfigStore(root);
+    // The ACL tools start from a confirmed path (082 FR-014); without one a write goes into the file where it is, and
+    // this suite is about the staged write whose rename is refused.
+    const store = new FileConfigStore(root, new NodeProtectionCopy({
+  resolve: (id: string) => ({ kind: 'ok' as const, path: id }),
+  searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+}));
 
     const keybindingsRoot = mkdtempSync(join(tmpdir(), 'throng-retry-exhaustion-kb-'));
     tempDirs.push(keybindingsRoot);
@@ -71,7 +77,7 @@ describe('FR-009 — a definite outcome once the retries are spent', () => {
     };
     [, keybindingsFailure] = await Promise.all([
       settingsSequence(),
-      new FileConfigStore(keybindingsRoot).write({ kind: 'keybindings' }, { version: 1, bindings: {} }),
+      new FileConfigStore(keybindingsRoot, NOTHING_TO_PROTECT).write({ kind: 'keybindings' }, { version: 1, bindings: {} }),
     ]);
   });
 
@@ -109,14 +115,15 @@ describe('FR-009 — a definite outcome once the retries are spent', () => {
     expect(error, 'no drive-letter path in the sentence').not.toMatch(/[A-Za-z]:\\/);
   });
 
-  it('keeps the errno and the real staging path in `detail` for the log and for Copy (FR-010c)', () => {
+  it('keeps the errno and the real path in `detail` for the log and for Copy (FR-010c)', () => {
     if (failed.ok) throw new Error('expected the write to fail');
 
     // What a bug report is reconstructed from. It simply is not the sentence.
     expect(failed.detail).toBeTruthy();
     expect(failed.detail).not.toBe(failed.error);
-    expect(failed.detail, 'the errno survives for whoever debugs the write').toMatch(process.platform === 'win32' ? /EPERM|EACCES|EBUSY/ : /EISDIR/);
-    expect(failed.detail, 'and so does the staging path').toContain('.tmp');
+    // The same errno on every platform: the folder is refused before Windows can answer EPERM for the rename.
+    expect(failed.detail, 'the errno survives for whoever debugs the write').toMatch(/EISDIR/);
+    expect(failed.detail, 'and so does the path').toContain('settings.json');
   });
 
   it('leaves no staging file behind when it gives up', () => {
@@ -131,7 +138,7 @@ describe('FR-009 — a definite outcome once the retries are spent', () => {
     // "preferences stopped saving" with nothing in the log.
     expect(failed.ok).toBe(false);
     // The product's budget is 1000 ms; a generous ceiling catches an unbounded loop without
-    // policing machine load. (EPERM on a directory is retried; other platforms fail at once.)
+    // policing machine load. (A folder is refused before the rename, so every platform fails at once.)
     expect(elapsed, `the write took ${elapsed} ms to give up`).toBeLessThan(5_000);
   });
 
@@ -155,7 +162,7 @@ describe('the same store writes normally when the target is a file', () => {
     const root = mkdtempSync(join(tmpdir(), 'throng-retry-exhaustion-ok-'));
     tempDirs.push(root);
     writeFileSync(join(root, 'settings.json'), '{}\n', 'utf8');
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
 
     expect(await store.write({ kind: 'settings' }, { appearance: { theme: 'Matrix' } })).toEqual({
       ok: true,

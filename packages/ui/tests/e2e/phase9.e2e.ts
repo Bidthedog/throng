@@ -9,6 +9,7 @@ import { tmpDir, registerTempCleanup } from './temp-file-helpers.js';
 registerTempCleanup();
 import type { ElectronApplication } from '@playwright/test';
 import { cleanupTemp, shutdownApp, DAEMON_READY_TIMEOUT_MS } from './harness.js';
+import { seededConfigRoot } from './support/external-programs-seed.js';
 
 const mainEntry = fileURLToPath(new URL('../../dist/main/main.js', import.meta.url));
 const daemonEntry = fileURLToPath(new URL('../../../daemon/dist/main.js', import.meta.url));
@@ -63,7 +64,7 @@ function launchApp(pipeName: string, userData: string): Promise<ElectronApplicat
     env: {
       ...process.env,
       THRONG_PIPE_NAME: pipeName,
-      THRONG_CONFIG_ROOT: tmpDir('throng-cfg-'),
+      THRONG_CONFIG_ROOT: seededConfigRoot(tmpDir('throng-cfg-')),
       THRONG_TEST_SHELL_HISTORY: 'off',
     },
   });
@@ -114,9 +115,20 @@ test('enforces a 600x560 minimum window size (FR-048) and restores window size a
       BrowserWindow.getAllWindows()[0].getMinimumSize(),
     );
     expect(min).toEqual([600, 560]);
-    await app.evaluate(async ({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0].setBounds({ x: 120, y: 90, width: 1100, height: 700 });
+    // A restored window keeps its title bar on a display (082 FR-126, superseding the older "any overlap is enough"),
+    // so the spot is chosen on the primary display instead of at fixed desktop coordinates, which a multi-monitor
+    // desktop may leave empty.
+    // The size is the one the display can hold, not a fixed 1100x700: a runner with a small display (1024 wide) places it
+    // back narrower (FR-126), and what is proved is that the geometry the user left is the one restored. Never below the
+    // FR-048 floor, which the window would clamp to: a macOS runner's work area is about 677 high, and 677 - 120 is 557.
+    const origin = await app.evaluate(async ({ screen }) => {
+      const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+      return { x, y, width: Math.max(600, Math.min(1100, width - 160)), height: Math.max(560, Math.min(700, height - 120)) };
     });
+    const at = { x: origin.x + 40, y: origin.y + 40 };
+    await app.evaluate(async ({ BrowserWindow }, geometry) => {
+      BrowserWindow.getAllWindows()[0].setBounds(geometry);
+    }, { ...at, width: origin.width, height: origin.height });
     await app.close();
     app = undefined;
 
@@ -126,10 +138,10 @@ test('enforces a 600x560 minimum window size (FR-048) and restores window size a
     const bounds = await app.evaluate(async ({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].getBounds(),
     );
-    expect(bounds.width).toBe(1100);
-    expect(bounds.height).toBe(700);
-    expect(bounds.x).toBe(120);
-    expect(bounds.y).toBe(90);
+    expect(bounds.width).toBe(origin.width);
+    expect(bounds.height).toBe(origin.height);
+    expect(bounds.x).toBe(at.x);
+    expect(bounds.y).toBe(at.y);
   } finally {
     if (app) await shutdownApp(app);
     await stopDaemon(h.daemon);

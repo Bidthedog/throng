@@ -9,7 +9,7 @@ import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ProjectService, type IUserContext } from '@throng/core';
 import { openDatabase, runMigrations, ProjectRepository, type ThrongDatabase } from '@throng/persistence';
-import { selectPlatform } from '@throng/platform';
+import { testPlatform } from './terminal-harness.js';
 import { IpcServer } from '../../src/ipc-server.js';
 import { RpcRouter } from '../../src/rpc-router.js';
 import { ProjectIpcService } from '../../src/project-service.js';
@@ -42,8 +42,8 @@ beforeEach(async () => {
     now: () => new Date().toISOString(),
   });
   const events = new TerminalEvents();
-  const lockManager = new TerminalLockManager(selectPlatform(process.platform).directoryLock());
-  terminalService = new TerminalService(selectPlatform(process.platform).ptyHost(), events, lockManager, {
+  const lockManager = new TerminalLockManager(testPlatform().directoryLock());
+  terminalService = new TerminalService(testPlatform().ptyHost(), events, lockManager, {
     isElevated: () => false,
   });
   const router = new RpcRouter();

@@ -7,7 +7,7 @@ import { runPathFormsContract, runTrashRestoreContract, skipUnlessLinux } from '
 import { LinuxPathForms, LinuxTrash, parseTrashInfo } from '@throng/platform-linux';
 
 /** Layer: contract. The trash is a layout on real disks, and the restore is a real rename out of it. */
-const UID = 1234;
+const UID = process.getuid?.() ?? 0;
 
 describe('parseTrashInfo (freedesktop trash spec)', () => {
   const info = (body: string): string => `[Trash Info]\n${body}\n`;
@@ -42,7 +42,7 @@ describe.skipIf(skipUnlessLinux('restores through POSIX renames'))('LinuxTrash.r
     writeFileSync(join(trashDir, 'files', name), content);
     writeFileSync(join(trashDir, 'info', `${name}.trashinfo`), `[Trash Info]\nPath=${encodeURI(original)}\nDeletionDate=${date}\n`);
   };
-  const subject = (): LinuxTrash => new LinuxTrash({ env: {}, home: () => home, uid: UID });
+  const subject = (): LinuxTrash => new LinuxTrash({ env: {}, home: () => home, uid: UID, mountOf: (dir) => Promise.resolve(dir) });
 
   beforeEach(() => {
     base = mkdtempSync(join(tmpdir(), 'throng-trash-'));

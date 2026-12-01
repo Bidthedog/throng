@@ -68,6 +68,7 @@ whenReallyElevated('@admin — a REALLY elevated process reads its own elevation
     const integration = new ElectronShellIntegration(shell, undefined, {
       launcher,
       isElevated: () => elevation.isElevated(),
+      programs: { resolve: (id) => ({ kind: 'ok', path: `C:\\Windows\\System32\\${id}.exe` }), searchSkips: () => ({ launchDir: '', projectRoots: [] }) },
     });
     const root = mkdtempSync(join(tmpdir(), 'throng-deelev-'));
     try {

@@ -111,14 +111,14 @@ describe('an inbound transfer from outside every project (067 FR-002, FR-008 to 
   it('refuses a cut of a project root, which would take the folder from under its project', async () => {
     await put(join(h.rootA, 'c.txt'), 'c');
     const r = await h.svc.inbound(1, [h.rootA], dest, 'cut').result;
-    expect(r.failures.map((f) => f.message)).toEqual(['The project root cannot be moved.']);
+    expect(r.failures.map((f) => f.message)).toEqual(['That is the project folder itself, so it was not moved.']);
     expect(await exists(join(h.rootA, 'c.txt'))).toBe(true);
     expect(await exists(join(dest, 'alpha'))).toBe(false);
   });
 
   it('refuses the target project\'s own root pasted into itself', async () => {
     const r = await h.svc.inbound(1, [h.rootB], dest, 'copy').result;
-    expect(r.failures.map((f) => f.message)).toEqual(['"beta" cannot be pasted into itself.']);
+    expect(r.failures.map((f) => f.message)).toEqual(['The destination is inside "beta", so it was not pasted.']);
     expect(await exists(join(dest, 'beta'))).toBe(false);
   });
 });

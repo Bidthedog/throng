@@ -333,7 +333,8 @@ async function monitorOsState(app: OpenApp['app']): Promise<{ onTop: boolean; bo
   });
 }
 
-test('the monitor is a window beside throng: the terminal takes typing while it is open, it is above throng, Minimise closes it, and it reopens where it was left', { tag: ['@extended', '@window', '@reserve:window'] }, async () => {
+// eslint-disable-next-line no-empty-pattern
+test('the monitor is a window beside throng: the terminal takes typing while it is open, it is above throng, Minimise closes it, and it reopens where it was left', { tag: ['@extended', '@window', '@reserve:window'] }, async ({}, testInfo) => {
   const { app, win } = h;
   test.setTimeout(120_000);
 
@@ -404,7 +405,13 @@ test('the monitor is a window beside throng: the terminal takes typing while it 
     return performance.timeOrigin + (paint?.startTime ?? performance.now());
   });
   expect(clickAt, 'the click on the status-bar resources reached throng’s window').toBeDefined();
-  expect(shownAt - clickAt!, 'SC-002: the monitor window was not shown within 1 s of the click').toBeLessThanOrEqual(1_000);
+  // A wall-clock budget: enforced on reference hardware, recorded elsewhere (helpers/sla.ts).
+  expectWithinSla(testInfo, {
+    what: 'the monitor window cold open, from the click to its first paint',
+    requirement: '055 SC-002',
+    elapsedMs: shownAt - clickAt!,
+    budgetMs: 1_000,
+  });
   await expect(reopenedPage.getByTestId('monitor-window')).toHaveAttribute('data-state', 'ready', { timeout: 15_000 });
   const reopened = await monitorOsState(app);
   expect(reopened?.bounds).toEqual(moved);

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FilesService, type MovePair } from '../../src/main/files-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 026 / #194 — a case-only rename is a rename, and must succeed.
@@ -41,7 +42,7 @@ describe('case-only rename (026 / #194)', { tags: ['critical-path'] }, () => {
     root = await mkdtemp(join(tmpdir(), 'throng-case-'));
     started = [];
     moved = [];
-    svc = new FilesService(new NodeFileSystem((p) => rm(p, { recursive: true, force: true })), shell);
+    svc = new FilesService(new NodeFileSystem((p) => rm(p, { recursive: true, force: true }), undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
     svc.onMoveStarted = (paths) => started.push([...paths]);
     svc.onMoved = (moves) => moved.push([...moves]);
     svc.setRoot(root);

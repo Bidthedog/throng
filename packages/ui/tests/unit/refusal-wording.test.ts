@@ -46,14 +46,14 @@ describe('the editor too-large refusal (077 T045, FR-014)', () => {
 
 describe('the preview task toggle (059 T039, review R2/R4)', () => {
   it('says a file-level refusal in core’s words', () => {
-    expect(taskNoticeMessage('utf32')).toBe(`The file was left unchanged. ${refusalMessage('utf32')}`);
-    expect(taskNoticeMessage('binary')).toBe(`The file was left unchanged. ${refusalMessage('binary')}`);
-    expect(taskNoticeMessage('not-decodable')).toBe(`The file was left unchanged. ${refusalMessage('not-decodable')}`);
+    expect(taskNoticeMessage('utf32')).toBe(`${refusalMessage('utf32')} The file was left unchanged.`);
+    expect(taskNoticeMessage('binary')).toBe(`${refusalMessage('binary')} The file was left unchanged.`);
+    expect(taskNoticeMessage('not-decodable')).toBe(`${refusalMessage('not-decodable')} The file was left unchanged.`);
   });
 
   it('names the encoding a not-decodable file was read as', () => {
     expect(taskNoticeMessage('not-decodable', 'windows1252')).toBe(
-      `The file was left unchanged. ${refusalMessage('not-decodable', 'windows1252')}`,
+      `${refusalMessage('not-decodable', 'windows1252')} The file was left unchanged.`,
     );
   });
 

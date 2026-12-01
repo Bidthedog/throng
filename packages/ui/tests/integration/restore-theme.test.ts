@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildShippedDefaults } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { ShippedDefaultsService } from '../../src/main/shipped-defaults-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Feature 014, FR-005/FR-005a — single-theme restore/recreate. A thin operation on top of
@@ -15,7 +16,7 @@ const tempDirs: string[] = [];
 function freshService(): { store: FileConfigStore; svc: ShippedDefaultsService; root: string } {
   const root = mkdtempSync(join(tmpdir(), 'throng-restore-theme-'));
   tempDirs.push(root);
-  const store = new FileConfigStore(root);
+  const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
   return { store, svc: new ShippedDefaultsService(store, buildShippedDefaults()), root };
 }
 afterEach(() => {

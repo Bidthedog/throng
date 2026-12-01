@@ -15,12 +15,12 @@ import {
   type PreviewSettings,
 } from '@throng/core';
 import {
-  WindowsExecutableExtensions,
   WindowsPathForms,
   WindowsShellDetection,
 } from '@throng/platform-windows';
 import { LinuxPathForms } from '@throng/platform-linux';
-import { skipUnlessWindows } from '@throng/core/testing';
+import { NodeExecutableProbe } from '@throng/platform-node';
+import { skipUnlessWindows, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FileLinkResolver } from '../../src/main/file-link-resolver.js';
 
@@ -80,9 +80,11 @@ function makeResolver(
     ...over.previewSettings,
   };
   return new FileLinkResolver({
-    fs: over.fs ?? new NodeFileSystem(async () => {}),
+    fs: over.fs ?? new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
     pathForms: over.pathForms ?? (WINDOWS ? new WindowsPathForms() : new LinuxPathForms()),
-    executables: new WindowsExecutableExtensions(),
+    executableRule: { platform: 'windows' },
+    executableProbe: new NodeExecutableProbe(),
+    hostLocality: { localIdentity: () => ({ hostNames: [], addresses: [], wslHosts: [] }), networkVolumes: () => [] },
     projectRootFor: (projectId) =>
       projectId === undefined ? null : (PROJECT_ROOTS.get(projectId) ?? null),
     previewRegistry: registry,
@@ -107,6 +109,8 @@ const link = (
     kind?: 'detectedPath' | 'fileHyperlink';
     /** 045 T207 — FR-151: set by a WSL terminal (settings-and-environment §7.1). */
     wslFlavour?: true;
+    /** 082 FR-005: the user said yes to a location on another machine. */
+    confirmed?: true;
   } = {},
 ) => ({
   text,
@@ -116,6 +120,7 @@ const link = (
   // `null` means "a panel with no owning project" explicitly; omitted means the fixture project.
   originProjectId: over.originProjectId === null ? undefined : (over.originProjectId ?? 'proj-1'),
   ...(over.wslFlavour ? { wslFlavour: true as const } : {}),
+  ...(over.confirmed ? { confirmed: true as const } : {}),
 });
 
 /**
@@ -133,7 +138,7 @@ const NOT_FOUND = {
 
 /** 045 T255 — the real disk, with every `stat` counted, so "no check" (FR-158d) is observable. */
 function countingFs(): { fs: IFileSystem; stats: string[] } {
-  const real = new NodeFileSystem(async () => {});
+  const real = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
   const stats: string[] = [];
   const fs = new Proxy(real, {
     get(target, prop, receiver) {
@@ -944,7 +949,7 @@ const follow = (resolver: FileLinkResolver, request: ReturnType<typeof link>): P
 
 /** A filesystem where every `stat` under one of `prefixes` hangs until `settle()` (an offline share). */
 function hangingFs(prefixes: readonly string[]): { fs: IFileSystem; stats: string[]; settle(): void } {
-  const real = new NodeFileSystem(async () => {});
+  const real = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
   const stats: string[] = [];
   const stuck: (() => void)[] = [];
   const fs = {
@@ -1136,7 +1141,9 @@ describe.skipIf(skipUnlessWindows('hangs a UNC share, the one kind of root a pat
     const resolver = makeResolver({ fs, timeoutMs: TIMEOUT_MS });
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
-    const running = follow(resolver, link(`${SHARE}dir\\notes.txt:42`));
+    // A share on another machine is asked about first (082 FR-005); the deadline governs the follow the user confirmed.
+    expect(await follow(resolver, link(`${SHARE}dir\\notes.txt:42`))).toMatchObject({ kind: 'needs-confirm', host: 'fileserver' });
+    const running = follow(resolver, link(`${SHARE}dir\\notes.txt:42`, { confirmed: true }));
     expect(await outcomeAfter(running, TIMEOUT_MS - 1)).toBe('pending');
     expect(await outcomeAfter(running, 1)).toEqual({ kind: 'revealed' });
     expect(calls.map((c) => c.replace(/\\+$/, ''))).toEqual([`folder:${SHARE}dir`]);

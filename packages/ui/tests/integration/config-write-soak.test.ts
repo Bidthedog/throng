@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { writeConfigPatch } from '../../src/main/config-write-ipc.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** 500 writes each, from two concurrent writers (SC-004). */
 const WRITES_PER_WRITER = 500;
@@ -37,7 +38,7 @@ describe('1,000 interleaved writes', { tags: ['regression'] }, () => {
     tempDirs.push(root);
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, 'settings.json'), JSON.stringify(DEFAULT_APP_SETTINGS), 'utf8');
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
 
     /*
      * REAL SETTINGS KEYS, not synthetic ones.

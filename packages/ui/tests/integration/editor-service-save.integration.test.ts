@@ -5,8 +5,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { DEFAULT_APP_SETTINGS, type AppSettings } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { EditorService } from '../../src/main/editor-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const BOM = new Uint8Array([0xef, 0xbb, 0xbf]);
 
 function bytes(...parts: (string | Uint8Array)[]): Uint8Array {

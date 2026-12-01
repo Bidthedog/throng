@@ -11,6 +11,7 @@ import { PreviewService } from '../../src/main/preview-service.js';
 import { createInAppMoveCallbacks, type InAppMoveDeps } from '../../src/main/in-app-moves.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
 import { disposeHarness, exists, makeHarness, put, settle, type Harness } from './helpers/transfer-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Undo of a cross-project move while the file is open in an editor AND a linked Markdown preview
@@ -61,7 +62,7 @@ beforeEach(async () => {
   broadcast = () => {};
   followed = [];
   const settings = liveSettings();
-  const service = new EditorService(new NodeFileSystem(async () => {}), settings.get);
+  const service = new EditorService(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT), settings.get);
   const relay = lateListener();
   coord = new EditorCoordinator(service, new EditorRecovery(recoveryDir), {
     recoveryDebounceMs: 10_000,
@@ -72,7 +73,7 @@ beforeEach(async () => {
   previews = new PreviewService({
     documents: coord,
     reader: { load: (req: LoadRequest) => service.load(req) },
-    fs: new NodeFileSystem(async () => {}),
+    fs: new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
     fileWatcher: manualWatcher(),
     settings: settings.get,
     registry: SHIPPED_PREVIEW_PROVIDERS,

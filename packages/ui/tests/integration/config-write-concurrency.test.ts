@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { writeConfigPatch } from '../../src/main/config-write-ipc.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const tempDirs: string[] = [];
 
@@ -25,7 +26,7 @@ function freshStore(seed: unknown): { store: FileConfigStore; root: string } {
   tempDirs.push(root);
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, 'settings.json'), `${JSON.stringify(seed, null, 2)}\n`, 'utf8');
-  return { store: new FileConfigStore(root), root };
+  return { store: new FileConfigStore(root, NOTHING_TO_PROTECT), root };
 }
 
 function readSettings(root: string): Record<string, unknown> {

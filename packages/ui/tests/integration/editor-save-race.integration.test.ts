@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { EditorService } from '../../src/main/editor-service.js';
 import { EditorCoordinator, type DocMeta, type EditorSyncMsg } from '../../src/main/editor-coordinator.js';
@@ -65,7 +66,7 @@ function meta(panelId: string, absPath: string): DocMeta {
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'throng-save-race-'));
   recoveryDir = await mkdtemp(join(tmpdir(), 'throng-save-race-rec-'));
-  fs = new HeldWriteFileSystem(async () => {});
+  fs = new HeldWriteFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
   synced = [];
   coord = new EditorCoordinator(new EditorService(fs, () => DEFAULT_APP_SETTINGS), new EditorRecovery(recoveryDir), {
     recoveryDebounceMs: 10,

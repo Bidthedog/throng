@@ -230,8 +230,14 @@ describe('LinkHint — re-clamped on a window resize (FR-165c)', () => {
       vi.stubGlobal('innerHeight', 300);
       fireEvent(window, new Event('resize'));
     });
-    expect(Number.parseFloat(el.style.left), 'clamped into the narrower viewport').toBeLessThanOrEqual(400);
-    expect(Number.parseFloat(el.style.top), 'clamped into the shorter viewport').toBeLessThanOrEqual(300);
+    // FR-165c under #757: measured against the new viewport, the hint is placed wholly inside it, or — its anchor now
+    // outside the viewport, as here — not shown. It never keeps the position from the old one.
+    const placedInside =
+      el.style.visibility === 'visible' &&
+      Number.parseFloat(el.style.left) <= 400 &&
+      Number.parseFloat(el.style.top) <= 300;
+    expect(placedInside || el.style.visibility === 'hidden', 're-placed inside the new viewport, or hidden').toBe(true);
+    expect(el.style.left, 'not the position measured against the old viewport').not.toBe('940px');
   });
 });
 

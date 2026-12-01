@@ -19,6 +19,16 @@ async function setWindowSize(app: ElectronApplication, w: number, h: number): Pr
   }, { w, h });
 }
 
+/**
+ * The tallest content height the display can give the window, at most `wanted`. A macOS runner's work area is about 677
+ * high, and there a 1040 request did not grow the grid at all (32 rows before and after). The margin leaves room for the
+ * frame.
+ */
+async function tallestHeight(app: ElectronApplication, wanted: number): Promise<number> {
+  const area = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea);
+  return Math.min(wanted, area.height - 40);
+}
+
 /** The number of rows xterm currently renders for the panel's terminal. */
 function xtermRows(win: Page, pid: string): Promise<number> {
   return win
@@ -58,7 +68,9 @@ test('enlarging a Terminal Panel keeps its scrollback (does not clear on resize)
       // Wait until the grid has actually grown (the resize propagated), THEN give the
       // async ConPTY repaint time to arrive — that repaint is what used to trigger the
       // erroneous clear. Asserting before it lands would race past the bug.
-      await setWindowSize(app, 1100, 1040);
+      const tall = await tallestHeight(app, 1040);
+      expect(tall, 'the display leaves room to grow the window past its 560 floor').toBeGreaterThan(600);
+      await setWindowSize(app, 1100, tall);
       await expect.poll(() => xtermRows(win, pid), { timeout: 10000 }).toBeGreaterThan(smallRows);
       // Wait for the panel to stop resizing, then for the async ConPTY repaint (the same shape as a
       // `cls`) to actually land and settle — that repaint is what used to trigger the erroneous

@@ -66,8 +66,8 @@ describe('the replaced notice (052 T020)', () => {
 
     await waitFor(() => expect(screen.getByTestId(`panel-failure-${PANEL}`).getAttribute('data-flash')).toBe('1'));
     expect(document.querySelectorAll('[data-testid^="panel-failure-"]')).toHaveLength(1);
-    // No second surface: neither the editor's "Cannot save" dialog nor another notice.
-    expect(screen.queryByText('Cannot save')).toBeNull();
+    // No second surface: neither the editor's "File not saved" dialog nor another notice.
+    expect(screen.queryByText('File not saved')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

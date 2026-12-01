@@ -4,6 +4,9 @@
  * pipeline for a person. Nothing runs release.yml on master any more (072 FR-010), so there is no master release run to
  * judge.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 import { evaluatePreflight, isFullPipeline } from '../../../../scripts/release-preflight.mjs';
 
@@ -17,7 +20,19 @@ const run = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** A ruleset as the API returns it, correct unless overridden (082 FR-071, FR-072). */
+const ruleset = (over: Record<string, unknown> = {}) => ({
+  name: 'Release tags',
+  target: 'tag',
+  enforcement: 'active',
+  conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } },
+  rules: [{ type: 'creation' }, { type: 'update' }, { type: 'deletion' }],
+  bypass_actors: [{ actor_type: 'RepositoryRole', actor_id: 5, bypass_mode: 'always' }],
+  ...over,
+});
+
 const green = () => ({
+  tagRulesets: [ruleset()] as Record<string, unknown>[],
   requiredReviewers: 0,
   tagPolicies: ['tag:v*'],
   pipelineRuns: [run()],
@@ -35,6 +50,37 @@ describe('the release preflight', () => {
     expect(kinds({ ...green(), requiredReviewers: 1 })).toEqual(['environment']);
     expect(kinds({ ...green(), tagPolicies: [] })).toEqual(['environment']);
     expect(kinds({ ...green(), tagPolicies: ['tag:v*', 'branch:master'] })).toEqual(['environment']);
+  });
+
+  it('refuses a missing release-tag rule', () => {
+    expect(kinds({ ...green(), tagRulesets: [] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), tagRulesets: [ruleset({ target: 'branch' })] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), tagRulesets: [ruleset({ enforcement: 'disabled' })] })).toEqual(['ruleset']);
+  });
+
+  it('refuses a rule that does not cover every release-version tag, or leaves one of the three acts open', () => {
+    const narrow = ruleset({ conditions: { ref_name: { include: ['refs/tags/v1.*'], exclude: [] } } });
+    expect(kinds({ ...green(), tagRulesets: [narrow] })).toEqual(['ruleset']);
+    const excluded = ruleset({ conditions: { ref_name: { include: ['refs/tags/v*'], exclude: ['refs/tags/v2*'] } } });
+    expect(kinds({ ...green(), tagRulesets: [excluded] })).toEqual(['ruleset']);
+    for (const missing of ['creation', 'update', 'deletion']) {
+      const open = ruleset({ rules: [{ type: 'creation' }, { type: 'update' }, { type: 'deletion' }].filter((r) => r.type !== missing) });
+      expect(kinds({ ...green(), tagRulesets: [open] }), missing).toEqual(['ruleset']);
+    }
+  });
+
+  it('accepts a rule over every tag, and refuses a bypass beyond the admin role', () => {
+    expect(kinds({ ...green(), tagRulesets: [ruleset({ conditions: { ref_name: { include: ['~ALL'], exclude: [] } } })] })).toEqual([]);
+    const write = ruleset({ bypass_actors: [{ actor_type: 'RepositoryRole', actor_id: 4, bypass_mode: 'always' }] });
+    expect(kinds({ ...green(), tagRulesets: [write] })).toEqual(['ruleset']);
+    const team = ruleset({ bypass_actors: [{ actor_type: 'Team', actor_id: 9, bypass_mode: 'always' }] });
+    expect(kinds({ ...green(), tagRulesets: [team] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), tagRulesets: [ruleset({ bypass_actors: [] })] })).toEqual([]);
+  });
+
+  it('accepts the ruleset the runbook applies', () => {
+    const recorded = JSON.parse(readFileSync(join(process.cwd(), '.github', 'rulesets', 'release-tags.json'), 'utf8')) as Record<string, unknown>;
+    expect(kinds({ ...green(), tagRulesets: [recorded] })).toEqual([]);
   });
 
   it('refuses a red latest full pipeline', () => {

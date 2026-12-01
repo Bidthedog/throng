@@ -12,7 +12,8 @@ import {
   type DetectedShell,
   type PtyHandle,
 } from '@throng/core';
-import { NodePtyHost, WindowsShellDetection } from '@throng/platform-windows';
+import { detectedPrograms } from '@throng/core/testing';
+import { NodePtyHost, WindowsProgramDetection, WindowsShellDetection } from '@throng/platform-windows';
 
 /**
  * REPRO (051 MT-04 step 5) — a remembered command does not run again in cmd when it starts with a quoted program
@@ -49,7 +50,8 @@ async function waitFor(predicate: () => boolean, timeoutMs: number): Promise<boo
   return false;
 }
 
-const host = new NodePtyHost();
+/** taskkill and PowerShell as this machine has them, confirmed as a user's settings confirm them (082 FR-014). */
+const host = new NodePtyHost(undefined, undefined, { programs: detectedPrograms(new WindowsProgramDetection()) });
 let running: PtyHandle | undefined;
 let base: string | undefined;
 

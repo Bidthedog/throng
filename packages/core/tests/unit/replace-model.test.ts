@@ -171,7 +171,7 @@ describe('verifyEdits — which of the caller’s edits were written (#378)', ()
   it('names the caller’s offsets, not the re-resolved ones', () => {
     // The row still says `(8,11)`; the write lands at `(11,14)`. A caller marking its row committed
     // needs the first, and a caller building the ChangeSet needs the second.
-    const checked = verifyEdits('bazqux bar foo', 'foo', NO_MODES, [{ from: 8, to: 11 }], 'bazqux');
+    const checked = verifyEdits('bazqux bar foo', 'foo', NO_MODES, [{ from: 8, to: 11 }], 'bazqux', [{ from: 0, delta: 3 }]);
     expect(checked.applicable).toEqual([{ from: 11, to: 14 }]);
     expect(checked.applied).toEqual([{ from: 8, to: 11 }]);
   });
@@ -226,18 +226,12 @@ describe('verifyEdits — which of the caller’s edits were written (#378)', ()
  * FR-054 permits either answer: "MUST be re-resolved or refused, never written blind." Only refusal
  * was implemented; this is the re-resolution half.
  *
- * ══ THE LADDER, AND WHY IT CANNOT WRITE SOMEWHERE THE USER DID NOT MEAN ══
+ * ══ 082 FR-141: ONLY THE PANEL'S OWN COMMITS EXPLAIN A MOVE ══
  *
- * A previous commit of THIS operation moves a later match by exactly `|replacement| - |term|` per
- * replacement made before it, so the only offsets this operation can have shifted a match to are
- * `from + k·(|replacement| - |term|)` for a whole number of previous replacements `k`. Nothing else
- * on the line is a candidate, and "the nearest match" is never asked for.
- *
- * The rungs are then required to be UNAMBIGUOUS: if two of them hold a live match, the edit is
- * refused. That is what stops the case the reviewer found — term `ab`, replacement `zzabzz`, file
- * `abab` — where a stale offset can land on text the previous replacement itself inserted.
+ * The panel hands over a ledger of its own earlier commits (`ownCommits`), and a row resolves to its scanned position
+ * plus their length changes. Anything the ledger does not explain is refused: `replace-reresolve.test.ts`.
  */
-describe('verifyEdits — FR-054: a match this commit ITSELF moved is re-resolved', () => {
+describe('verifyEdits — FR-054, FR-141: a match the panel’s own commits moved is re-resolved', () => {
   it('re-resolves the second row after the first has been committed (FR-050)', () => {
     const scanned = scan('foo bar foo', 'foo');
     expect(scanned).toEqual([
@@ -246,7 +240,7 @@ describe('verifyEdits — FR-054: a match this commit ITSELF moved is re-resolve
     ]);
     // Row 1 committed: the file is now this, and row 2 still carries `(8,11)`.
     const now = 'bazqux bar foo';
-    const checked = verifyEdits(now, 'foo', NO_MODES, [scanned[1] as Match], 'bazqux');
+    const checked = verifyEdits(now, 'foo', NO_MODES, [scanned[1] as Match], 'bazqux', [{ from: 0, delta: 3 }]);
     expect(checked.gone).toEqual([]);
     expect(checked.applicable).toEqual([{ from: 11, to: 14 }]);
     expect(applyReplacements(now, checked.applicable as Match[], 'bazqux')).toBe(
@@ -259,7 +253,7 @@ describe('verifyEdits — FR-054: a match this commit ITSELF moved is re-resolve
     // written and is genuinely gone; the other two have simply moved.
     const scanned = scan('foo bar foo baz foo', 'foo');
     const now = 'bazqux bar foo baz foo';
-    const checked = verifyEdits(now, 'foo', NO_MODES, scanned, 'bazqux');
+    const checked = verifyEdits(now, 'foo', NO_MODES, scanned, 'bazqux', [{ from: 0, delta: 3 }]);
     expect(checked.applicable).toEqual([
       { from: 11, to: 14 },
       { from: 19, to: 22 },
@@ -273,7 +267,7 @@ describe('verifyEdits — FR-054: a match this commit ITSELF moved is re-resolve
   it('re-resolves backwards when the replacement is SHORTER, including a deletion', () => {
     const scanned = scan('foo bar foo', 'foo');
     // Row 1 deleted (FR-046a): everything after it moved back by the term's own length.
-    const checked = verifyEdits(' bar foo', 'foo', NO_MODES, [scanned[1] as Match], '');
+    const checked = verifyEdits(' bar foo', 'foo', NO_MODES, [scanned[1] as Match], '', [{ from: 0, delta: -3 }]);
     expect(checked.applicable).toEqual([{ from: 5, to: 8 }]);
     expect(applyReplacements(' bar foo', checked.applicable as Match[], '')).toBe(' bar ');
   });
@@ -286,21 +280,8 @@ describe('verifyEdits — FR-054: a match this commit ITSELF moved is re-resolve
      * at all, because a rung is an offset this operation's own arithmetic can produce and nothing
      * else. "The nearest match" would have picked the wrong one.
      */
-    const checked = verifyEdits('zzabzzXab', 'ab', NO_MODES, [{ from: 3, to: 5 }], 'zzabzz');
+    const checked = verifyEdits('zzabzzXab', 'ab', NO_MODES, [{ from: 3, to: 5 }], 'zzabzz', [{ from: 0, delta: 4 }]);
     expect(checked.applicable).toEqual([{ from: 7, to: 9 }]);
-  });
-
-  it('refuses when two rungs both hold a match — ambiguity is never resolved by guessing', () => {
-    /*
-     * The uniqueness rule, which is what keeps the ladder from writing somewhere the user did not
-     * mean. `ab` → `zzabzz` shifts by 4 per replacement, and from a scanned offset of 1 both the
-     * first rung (5) and the second (9) hold a live match. There is no way to tell how many
-     * replacements happened, so there is no way to tell which of the two the row named. The row is
-     * refused and stays listed for a re-run — the rest of the commit is unaffected (FR-054a).
-     */
-    const checked = verifyEdits('XXXXXabXXab', 'ab', NO_MODES, [{ from: 1, to: 3 }], 'zzabzz');
-    expect(checked.applicable).toEqual([]);
-    expect(checked.gone).toEqual([{ from: 1, to: 3 }]);
   });
 
   it('the scanned offset still holding a match is written, and is never re-resolved away', () => {
@@ -332,21 +313,13 @@ describe('verifyEdits — FR-054: a match this commit ITSELF moved is re-resolve
     expect(checked.gone).toEqual([]);
   });
 
-  it('does not re-resolve to a rung that is not a match', () => {
-    // `foo` → `bazqux` shifts by 3, and 3 characters along from the scanned offset is `ar `, not a
-    // match. Nothing on the ladder holds, so the row is refused rather than moved to the far match.
-    const checked = verifyEdits('xxx bar foo', 'foo', NO_MODES, [{ from: 0, to: 3 }], 'bazqux');
-    expect(checked.applicable).toEqual([]);
-    expect(checked.gone).toEqual([{ from: 0, to: 3 }]);
-  });
-
   it('never writes two replacements where two rows re-resolve to one match', () => {
     // Rows at 0 and 8 can both reach 11 only if the ladder allows it; whether they do or not, the
     // result must name each live position once.
     const checked = verifyEdits('bazqux bar foo', 'foo', NO_MODES, [
       { from: 8, to: 11 },
       { from: 8, to: 11 },
-    ], 'bazqux');
+    ], 'bazqux', [{ from: 0, delta: 3 }]);
     expect(checked.applicable).toEqual([{ from: 11, to: 14 }]);
   });
 
@@ -355,9 +328,9 @@ describe('verifyEdits — FR-054: a match this commit ITSELF moved is re-resolve
     // arithmetic points straight at it.
     const edit: Match[] = [{ from: 8, to: 11 }];
     expect(
-      verifyEdits('bazqux bar FOO', 'foo', CASE_SENSITIVE, edit, 'bazqux').applicable,
+      verifyEdits('bazqux bar FOO', 'foo', CASE_SENSITIVE, edit, 'bazqux', [{ from: 0, delta: 3 }]).applicable,
     ).toEqual([]);
-    expect(verifyEdits('bazqux bar FOO', 'foo', NO_MODES, edit, 'bazqux').applicable).toEqual([
+    expect(verifyEdits('bazqux bar FOO', 'foo', NO_MODES, edit, 'bazqux', [{ from: 0, delta: 3 }]).applicable).toEqual([
       { from: 11, to: 14 },
     ]);
   });

@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 const linksDir = fileURLToPath(new URL('../../src/links', import.meta.url));
 
 /**
- * Extensions core must never name: it asks `IExecutableExtensions` instead (FR-039a).
+ * Extensions core must never name: it asks `executable.ts` instead (082 FR-003a).
  *
  * Matched with a trailing boundary rather than as a bare substring, because `.exe` is also the
  * start of `.exec` and of `.executable` — and a guard that fires on those teaches the next author
@@ -114,10 +114,11 @@ async function collect(dir: string): Promise<string[]> {
  *
  * `known-extensions.ts` — FR-178b: `KNOWN_FILE_EXTENSIONS` names `exe`, `ps1`, `bat` … as a syntactic
  * hint for where a path ENDS in the space rule (FR-173e), not as a classification of what the OS would
- * execute; executability is still decided only behind `IExecutableExtensions` (FR-039a).
+ * execute; executability is still decided only in `executable.ts` (082 FR-003a).
  */
 const EXTENSION_EXEMPT: Readonly<Record<string, string>> = {
   'known-extensions.ts': 'FR-178b — a hint for where a path ends, not an executability rule',
+  'executable.ts': '082 FR-003a — the one fixed table behind the executable classification',
 };
 
 function violationsIn(code: string, options: { extensionsExempt?: boolean } = {}): string[] {
@@ -209,8 +210,8 @@ describe('core/src/links names no operating system (FR-026, FR-039a)', () => {
   });
 
   it('FR-178b: the exemption is named, narrow, and load-bearing', async () => {
-    // Exactly one exempt file, and it exists.
-    expect(Object.keys(EXTENSION_EXEMPT)).toEqual(['known-extensions.ts']);
+    // Two exempt files (known-extensions.ts, and executable.ts under 082 FR-003a), and each exists.
+    expect(Object.keys(EXTENSION_EXEMPT)).toEqual(['known-extensions.ts', 'executable.ts']);
     const code = stripComments(await readFile(`${linksDir}/known-extensions.ts`, 'utf8'));
     // Without the exemption the guard DOES see the list — so the exemption is what lets it pass,
     // not a gap in the guard.

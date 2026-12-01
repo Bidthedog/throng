@@ -42,11 +42,13 @@ import { ChangeSet } from '@codemirror/state';
 import {
   DEFAULT_APP_SETTINGS,
   NO_MODES,
+  textFingerprint,
   encode,
   type AppSettings,
   type Match,
 } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
+import { FileSearchService } from '../../src/main/file-search-service.js';
 import { EditorService } from '../../src/main/editor-service.js';
 import {
   EditorCoordinator,
@@ -60,8 +62,9 @@ import {
   type CommitOutcome,
   type CommitResult,
 } from '../../src/main/replace-commit-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const TERM = 'needle';
 /**
  * WHICH panel is committing (043 FR-083c).
@@ -399,7 +402,7 @@ describe('T087 — every match is re-verified immediately before its write (FR-0
     });
     const outcome = outcomeOf(result);
 
-    expect(outcome.refused).toEqual([{ relPath: 'two.txt', reason: 'matchGone' }]);
+    expect(outcome.refused).toMatchObject([{ relPath: 'two.txt', reason: 'matchGone' }]);
     // The rest of the commit is unaffected: the second match was written.
     expect(outcome.changedInBuffer).toEqual(['two.txt']);
     expect(coordinator.getContent('p-two')?.text).toBe('gone!! one\nthread two\n');
@@ -424,7 +427,7 @@ describe('T087 — every match is re-verified immediately before its write (FR-0
       }),
     );
 
-    expect(outcome.refused).toEqual([{ relPath: 'edited.txt', reason: 'matchGone' }]);
+    expect(outcome.refused).toMatchObject([{ relPath: 'edited.txt', reason: 'matchGone' }]);
     expect(outcome.changedOnDisk).toEqual(['edited.txt']);
     expect(await diskText('edited.txt')).toBe('gone!! one\nthread two\n');
   });
@@ -446,7 +449,7 @@ describe('T087 — every match is re-verified immediately before its write (FR-0
       }),
     );
 
-    expect(outcome.refused).toEqual([{ relPath: 'vanished.txt', reason: 'matchGone' }]);
+    expect(outcome.refused).toMatchObject([{ relPath: 'vanished.txt', reason: 'matchGone' }]);
     expect(outcome.changedOnDisk).toEqual([]);
     expect(await diskText('vanished.txt')).toBe('nothing here\n');
   });
@@ -862,7 +865,7 @@ describe('T098 — a partially-failing commit reports everything, once (FR-058)'
 
     expect(outcome.changedInBuffer).toEqual(['active.txt']);
     expect(outcome.changedOnDisk).toEqual(['closed.txt']);
-    expect(outcome.refused).toEqual([{ relPath: 'gone.txt', reason: 'matchGone' }]);
+    expect(outcome.refused).toMatchObject([{ relPath: 'gone.txt', reason: 'matchGone' }]);
     expect(outcome.failed).toEqual([{ relPath: 'never-existed.txt', reason: 'missing' }]);
   });
 
@@ -1092,6 +1095,123 @@ describe('a SECOND commit in a file this operation already committed (FR-050, FR
     expect(coordinator.getContent('p-twice')?.text).toBe('bazqux bar bazqux\n');
   });
 
+  it('082 FR-141: a fresh search starts an empty ledger, so a row the user’s own edit moved is refused', async () => {
+    // Replace in the file (scan 1), search again (scan 2: its offsets already reflect that commit), then the user edits
+    // the file so scan 2's row no longer holds. The first commit's shift must not carry it onto the match it now sits at.
+    await writeFile(join(root, 'fresh.txt'), 'foo bar foo\n');
+    const request = (scan: number, edits: Match[]): Parameters<typeof commits.commit>[0] => ({
+      panelId: PANEL,
+      projectRoot: root,
+      term: 'foo',
+      modes: NO_MODES,
+      replacement: 'bazqux',
+      scan,
+      targets: [{ relPath: 'fresh.txt', edits }],
+      confirmedIrreversible: true,
+    });
+    outcomeOf(await commits.commit(request(1, [{ from: 0, to: 3 }])));
+    expect(await diskText('fresh.txt')).toBe('bazqux bar foo\n');
+    // Scan 2 found the remaining `foo` at 11..14; then the user put three characters before it.
+    await writeFile(join(root, 'fresh.txt'), 'bazqux bar abcfoo\n');
+    const second = outcomeOf(await commits.commit(request(2, [{ from: 11, to: 14 }])));
+    expect(second.refused).toMatchObject([{ relPath: 'fresh.txt', reason: 'matchGone' }]);
+    expect(await diskText('fresh.txt')).toBe('bazqux bar abcfoo\n');
+  });
+
+  it('082 FR-143: a refused row is reported by its offsets, and a file written in part says so', async () => {
+    await writeFile(join(root, 'partly.txt'), 'foo bar foo\n');
+    const request = (edits: Match[]): Parameters<typeof commits.commit>[0] => ({
+      panelId: PANEL,
+      projectRoot: root,
+      term: 'foo',
+      modes: NO_MODES,
+      replacement: 'baz',
+      targets: [{ relPath: 'partly.txt', edits }],
+      confirmedIrreversible: true,
+    });
+    // Row 1 holds; row 2's offsets name text that is not `foo`.
+    const partly = outcomeOf(await commits.commit(request([{ from: 0, to: 3 }, { from: 5, to: 8 }])));
+    expect(partly.changedOnDisk).toEqual(['partly.txt']);
+    expect(partly.refused).toEqual([{ relPath: 'partly.txt', reason: 'matchGone', offsets: [{ from: 5, to: 8 }], partly: true }]);
+
+    // Nothing written at all: refused whole.
+    await writeFile(join(root, 'whole.txt'), 'xx foo\n');
+    const whole = outcomeOf(
+      await commits.commit({ ...request([{ from: 0, to: 3 }]), targets: [{ relPath: 'whole.txt', edits: [{ from: 0, to: 3 }] }] }),
+    );
+    expect(whole.refused).toEqual([{ relPath: 'whole.txt', reason: 'matchGone', offsets: [{ from: 0, to: 3 }], partly: false }]);
+  });
+
+  it('082 FR-141 (T271): rows of a file whose text changed since the scan are refused, though their positions still hold a match', async () => {
+    const scanned = 'foo bar foo\n';
+    await writeFile(join(root, 'edited-since.txt'), scanned);
+    const fingerprint = textFingerprint(scanned);
+    const request = (edits: Match[]): Parameters<typeof commits.commit>[0] => ({
+      panelId: PANEL,
+      projectRoot: root,
+      term: 'foo',
+      modes: NO_MODES,
+      replacement: 'baz',
+      scan: 7,
+      targets: [{ relPath: 'edited-since.txt', edits, fingerprint }],
+      confirmedIrreversible: true,
+    });
+    // Another program put another `foo ` in front: the row at 0..3 now holds a DIFFERENT occurrence than the one it named.
+    await writeFile(join(root, 'edited-since.txt'), `foo ${scanned}`);
+    const outcome = outcomeOf(await commits.commit(request([{ from: 0, to: 3 }])));
+    expect(outcome.refused).toMatchObject([{ relPath: 'edited-since.txt', reason: 'matchGone', partly: false }]);
+    expect(await diskText('edited-since.txt')).toBe(`foo ${scanned}`);
+
+    // The panel's own commits explain a change: replace one row, then the next, both naming the scan's fingerprint.
+    await writeFile(join(root, 'own.txt'), scanned);
+    const own = (edits: Match[]): Parameters<typeof commits.commit>[0] => ({
+      ...request(edits),
+      targets: [{ relPath: 'own.txt', edits, fingerprint }],
+    });
+    outcomeOf(await commits.commit(own([{ from: 0, to: 3 }])));
+    const second = outcomeOf(await commits.commit(own([{ from: 8, to: 11 }])));
+    expect(second.refused).toEqual([]);
+    expect(await diskText('own.txt')).toBe('baz bar baz\n');
+  });
+
+  // 082 FR-141 review fix: a file open in an editor is scanned as the DOCUMENT reads, so its rows commit while the buffer
+  // holds unsaved work, and the fingerprint they carry is the document's.
+  it('commits the rows of a file open with unsaved changes, scanned from the document (FR-141, 043 FR-053c)', async () => {
+    await coordinator.load(meta('p-dirty', 'tab-active', join(root, 'dirty.txt')));
+    userEditsDirtyBuffer();
+    const doc = coordinator.getContent('p-dirty')!;
+    expect(doc.text).not.toBe(DIRTY_ON_DISK);
+    const rows: { relPath: string; line: number; from: number; to: number; fileFingerprint?: string }[] = [];
+    const search = new FileSearchService(
+      fs,
+      () => [],
+      () => [],
+      () => 10 * 1024 * 1024,
+      (_id, payload) => rows.push(...((payload as { rows?: typeof rows }).rows ?? [])),
+      undefined,
+      (absPath) => (coordinator.isOpen(absPath) ? (coordinator.getContent(coordinator.documentFor(absPath)!.panelId)?.text ?? null) : null),
+    );
+    await search.start(1, { panelId: PANEL, projectRoot: root, scopeSubPath: 'dirty.txt', term: TERM, modes: NO_MODES });
+    for (let i = 0; i < 100 && rows.length === 0; i += 1) await new Promise((r) => setTimeout(r, 20));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.fileFingerprint).toBe(textFingerprint(doc.text));
+    const outcome = outcomeOf(
+      await commits.commit({
+        panelId: PANEL,
+        projectRoot: root,
+        term: TERM,
+        modes: NO_MODES,
+        replacement: 'thread',
+        targets: [{ relPath: 'dirty.txt', edits: rows.map((r) => ({ from: r.from, to: r.to })), fingerprint: rows[0]!.fileFingerprint! }],
+        confirmedIrreversible: true,
+      }),
+    );
+    expect(outcome.refused).toEqual([]);
+    expect(outcome.changedInBuffer).toEqual(['dirty.txt']);
+    expect(coordinator.getContent('p-dirty')!.text).toContain('thread in a dirty buffer');
+    search.dispose();
+  });
+
   it('still refuses a match something ELSE moved', async () => {
     // Re-resolution is about a shift THIS operation caused. A length-preserving replacement cannot
     // have moved anything, so a match at a different offset is somebody else's edit, and writing at
@@ -1108,7 +1228,7 @@ describe('a SECOND commit in a file this operation already committed (FR-050, FR
         confirmedIrreversible: true,
       }),
     );
-    expect(outcome.refused).toEqual([{ relPath: 'moved.txt', reason: 'matchGone' }]);
+    expect(outcome.refused).toMatchObject([{ relPath: 'moved.txt', reason: 'matchGone' }]);
     expect(await diskText('moved.txt')).toBe('xx needle\n');
   });
 });
@@ -1175,7 +1295,7 @@ describe('#378 — the commit reports the edits it wrote, not just the files', (
       }),
     );
     expect(outcome.changedInBuffer).toEqual(['partial.txt']);
-    expect(outcome.refused).toEqual([{ relPath: 'partial.txt', reason: 'matchGone' }]);
+    expect(outcome.refused).toMatchObject([{ relPath: 'partial.txt', reason: 'matchGone' }]);
     expect(offsetsOf(outcome)).toEqual([{ relPath: 'partial.txt', edits: [{ from: 0, to: 3 }] }]);
   });
 
@@ -1400,7 +1520,7 @@ describe('T214 — a clean document is saved by the commit; a dirty one is not (
       }),
     );
 
-    expect(outcome.refused).toEqual([{ relPath: 'gone-open.txt', reason: 'matchGone' }]);
+    expect(outcome.refused).toMatchObject([{ relPath: 'gone-open.txt', reason: 'matchGone' }]);
     expect(outcome.changedInBuffer).toEqual([]);
     expect(coordinator.getContent('p-gone')?.dirty).toBe(false);
     expect(relayed.filter((m) => m.panelId === 'p-gone' && m.dirty === false)).toEqual([]);

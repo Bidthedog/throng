@@ -18,6 +18,7 @@ import { PreviewService } from '../../src/main/preview-service.js';
 import { createInAppMoveCallbacks, type InAppMoveCallbacks } from '../../src/main/in-app-moves.js';
 import type { MovePair } from '../../src/main/files-service.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Review of fix batch B, I-1 (IMPORTANT) — an in-app move onto a path that already has a preview keeps the
@@ -33,7 +34,7 @@ import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWind
  * it (`HistoryMirrorSync`, `PreviewPathSync`) — then checks what would be persisted.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

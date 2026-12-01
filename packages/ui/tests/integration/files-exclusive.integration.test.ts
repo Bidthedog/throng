@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FilesService, type MovePair } from '../../src/main/files-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * `FilesService.exclusive` is THE file-operation queue (050 R2, FR-019e).
@@ -38,7 +39,7 @@ beforeEach(async () => {
   await mkdir(join(root, 'dest'));
   await writeFile(join(root, 'a.txt'), 'A');
   await writeFile(join(root, 'b.txt'), 'B');
-  svc = new FilesService(new NodeFileSystem(async () => {}), shell);
+  svc = new FilesService(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
   svc.setRoot(root);
 });
 afterEach(async () => {

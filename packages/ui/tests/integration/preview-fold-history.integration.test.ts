@@ -10,6 +10,7 @@ import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { PreviewService } from '../../src/main/preview-service.js';
 import { NavigationHistoryService } from '../../src/main/navigation-history-service.js';
 import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * T047 (047 US3, R3, FR-041d) — the per-history-entry fold snapshot: `Map<panelId, Map<entryIndex,
@@ -20,7 +21,7 @@ import { lateListener, liveSettings, manualWatcher, recordingPush, recordingWind
  * the snapshot is purged wholesale with the panel, never pruned per entry.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 const VIEWER = 7;
 

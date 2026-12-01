@@ -87,6 +87,8 @@ describe('findOrphans', () => {
   it('reaps multiple orphans in one pass', () => {
     const c = proc({ pid: 300, ppid: 999, createdMs: 700, name: 'conhost.exe', commandLine: 'conhost --headless' });
     const a = agent(200, 998, 600);
-    expect(findOrphans([a, c], 1).sort()).toEqual([200, 300]);
+    // A terminal host is throng's when it holds a shell throng recorded starting (082 FR-019).
+    const shell = proc({ pid: 301, ppid: 300, createdMs: 710, name: 'pwsh.exe', commandLine: 'pwsh.exe' });
+    expect(findOrphans([a, c, shell], 1, [{ pid: 301, at: 720 }]).sort()).toEqual([200, 300]);
   });
 });

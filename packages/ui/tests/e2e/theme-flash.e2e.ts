@@ -22,13 +22,14 @@
  * a Chromium compositing artefact of `color-scheme`, so pinning `color-scheme` (and the native backing)
  * to the theme is the exact, deterministic invariant whose violation IS the bug.
  */
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { NEW_WINDOW_TIMEOUT_MS, runApp, reloadWindow, cleanupTemp} from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
+import { writeSettingsAtomic } from './helpers/config-write.js';
 
 const LIGHT_APP_BG = '#f5f6f8'; // the bundled "Light" theme's appBg (default-themes/index.ts)
 
@@ -161,7 +162,7 @@ async function openChildWindow(
  */
 async function activateTheme(win: Page, cfgRoot: string, name: string): Promise<void> {
   mkdirSync(join(cfgRoot, 'themes'), { recursive: true });
-  writeFileSync(join(cfgRoot, 'settings.json'), JSON.stringify({ appearance: { theme: name } }, null, 2));
+  writeSettingsAtomic(cfgRoot, { appearance: { theme: name } });
   await reloadWindow(win);
   await win.waitForSelector('.throng-shell', { timeout: 8000 });
   await expect.poll(() => win.evaluate(() => document.documentElement.dataset.theme)).toBe(name);

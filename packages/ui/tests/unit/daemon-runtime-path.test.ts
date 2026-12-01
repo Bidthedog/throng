@@ -2,7 +2,7 @@ import { configureHostTraits, hostTraits, linuxHostTraits } from '@throng/core';
 import { skipUnlessWindows } from '@throng/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { resolveDaemonNodeExe } from '../../src/main/daemon-lifecycle.js';
+import { MissingRuntimeError, resolveDaemonNodeExe } from '../../src/main/daemon-lifecycle.js';
 
 /**
  * 020 FR-009 — a packaged install spawns the daemon with its BUNDLED host-Node runtime, not a
@@ -43,8 +43,17 @@ describe('resolveDaemonNodeExe (020 FR-009)', () => {
     expect(resolved).toBe('C:\\hostnode\\node.exe');
   });
 
-  it('falls through to PATH `node` when packaged but the bundled runtime is missing', () => {
-    const resolved = resolveDaemonNodeExe(undefined, 'C:\\res', () => false, {});
-    expect(resolved).toBe('node');
+  // 082 FR-014: a bare `node` is looked up in the folder throng was launched from, which another account's files can
+  // fill. With no bundled runtime and no host node that launched the app, there is no runtime: nothing is started.
+  it('names no runtime when packaged but the bundled runtime is missing, never a bare node', () => {
+    expect(resolveDaemonNodeExe(undefined, 'C:\\res', () => false, {})).toBeNull();
+  });
+
+  it('names no runtime when nothing says where node is, never a bare node', () => {
+    expect(resolveDaemonNodeExe(undefined, undefined, () => true, {})).toBeNull();
+  });
+
+  it('says what is missing when asked to start without a runtime', () => {
+    expect(new MissingRuntimeError().message).toMatch(/runtime/i);
   });
 });

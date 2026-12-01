@@ -11,7 +11,7 @@ describe('the NSIS setup (067)', () => {
   it('writes both verbs at the install scope, with the quoted path form', () => {
     expect(nsis).toContain('throngRegisterVerb "Software\\Classes\\Directory\\shell\\throng.OpenProject"');
     expect(nsis).toContain('throngRegisterVerb "Software\\Classes\\Directory\\Background\\shell\\throng.OpenProject"');
-    expect(nsis).toContain('WriteRegStr SHELL_CONTEXT "${key}\\command" "" \'"$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "%V"\'');
+    expect(nsis).toContain('WriteRegStr SHELL_CONTEXT "${key}\\command" "" \'"$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "%V\\."\'');
   });
 
   it('offers both options on a page, ticked unless unticked, and takes both when silent', () => {

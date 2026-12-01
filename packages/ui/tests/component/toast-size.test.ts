@@ -128,7 +128,8 @@ describe('the toast width (FR-076)', () => {
   });
 
   it('is what the stylesheet\'s width rule reads; its own fallback is the shipped 520', () => {
-    expect(rule(theme, '.notices')).toMatch(/--throng-notice-width:\s*min\(520px,\s*50vw\)/);
+    // 082 FR-014aa shares the card geometry on `:root, .notices`; the width stays on the column's own rule.
+    expect(theme).toMatch(/\n\.notices \{[^}]*--throng-notice-width:\s*min\(520px,\s*50vw\)/);
     expect(theme).toMatch(/width:\s*var\(--throng-notice-width\)/);
   });
 });

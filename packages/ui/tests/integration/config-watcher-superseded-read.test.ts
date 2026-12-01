@@ -15,6 +15,7 @@ import {
   startConfigWatcher,
   type ConfigPayload,
 } from '../../src/main/config-watcher.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * #341 / #333 — a watcher read that a write overtook must never be broadcast.
@@ -112,7 +113,7 @@ function editedKeybindings(): string {
 describe('a read the write path overtook (#341, #333)', () => {
   it('is recognised as superseded', async () => {
     const root = freshRoot();
-    const store = new FileConfigStore(root);
+    const store = new FileConfigStore(root, NOTHING_TO_PROTECT);
 
     const { payload } = await readConfigOnce(store);
     expect(isSupersededPayload(store, payload)).toBe(false);
@@ -131,7 +132,7 @@ describe('a read the write path overtook (#341, #333)', () => {
 
   it('is not broadcast, so the renderer is never told the file says something it stopped saying', async () => {
     const root = freshRoot();
-    const store = new GatedStore(root);
+    const store = new GatedStore(root, NOTHING_TO_PROTECT);
     const { watcher, fire } = fakeWatcher();
     const sent: ConfigPayload[] = [];
 

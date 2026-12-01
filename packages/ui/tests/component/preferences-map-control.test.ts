@@ -105,7 +105,7 @@ describe('validateKey, directly (it is exported and pure)', () => {
   // The rules, without a render at all. Worth having beside the rendered cases: when one of these
   // fails and the rendered ones pass, the fault is in the control rather than in the rule.
   it('requires a key', () => {
-    expect(validateKey('   ', [], byExtension)).toMatch(/required/i);
+    expect(validateKey('   ', [], byExtension)).toMatch(/is empty/i);
   });
 
   it('rejects a duplicate by name', () => {
@@ -219,7 +219,7 @@ describe('a number cell in the per-language indent table (077 FR-008, FR-009, FR
     await user.clear(box);
     await user.type(box, '20');
     expect(box).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByTestId(`${cell}-invalid`)).toHaveTextContent('must be between 1 and 16');
+    expect(screen.getByTestId(`${cell}-invalid`)).toHaveTextContent('is out of range: enter a value between 1 and 16');
     await user.keyboard('{Enter}');
     expect(lastWidth(onCommit)).toBe(16);
     expect(screen.queryByTestId(`${cell}-invalid`)).toBeNull();
@@ -233,7 +233,7 @@ describe('a number cell in the per-language indent table (077 FR-008, FR-009, FR
     await user.keyboard('{Enter}');
     expect(onCommit).not.toHaveBeenCalled();
     expect(box).toHaveValue('2.5');
-    expect(screen.getByTestId(`${cell}-invalid`)).toHaveTextContent('must be a whole number');
+    expect(screen.getByTestId(`${cell}-invalid`)).toHaveTextContent('is not a whole number');
     // Escape puts the stored value back and clears the toast.
     await user.keyboard('{Escape}');
     expect(box).toHaveValue('4');

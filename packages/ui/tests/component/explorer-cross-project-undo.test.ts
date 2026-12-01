@@ -264,6 +264,25 @@ describe('undo and redo from either side (050 T062, FR-020)', () => {
     expect(m.daemon.stack('project-a').redo).toHaveLength(0);
   });
 
+  it('a refusal that no retry can clear takes the entry off both stacks and off the redo list (082 FR-083a)', async () => {
+    // Layer: component — the renderer owns the stack, and the refusal's `dropped` flag is the only input.
+    const seed = seedDoubles();
+    seedBoth(seed);
+    const m = await mountExplorer(standardHost, { ...B, reuse: seed });
+    m.transfer.api.applyUndo.mockResolvedValue({
+      error: '"x.ts" changed after the paste, so the paste can no longer be undone.',
+      refusal: { reason: 'changed', item: 'x.ts', dropped: true },
+    } as never);
+
+    await stacksLoaded(m);
+    pressUndo();
+    await waitFor(() => expect(m.daemon.stack('project-b').undo).toHaveLength(0));
+    expect(m.daemon.stack('project-b').redo).toHaveLength(0);
+    await waitFor(() => expect(m.daemon.stack('project-a').undo).toHaveLength(0));
+    expect(m.daemon.stack('project-a').redo).toHaveLength(0);
+    expect(screen.getByTestId('explorer-error').className).toContain('notice--error');
+  });
+
   it('the explorer error notice is dismissed by its own control, at once, and a repeat refusal raises it again', async () => {
     // Moved down from error-dismiss.e2e.ts "File Explorer error": the dismiss control is
     // `${testId}-dismiss` on the shared notice (notification.tsx), and recurrence needs the store's

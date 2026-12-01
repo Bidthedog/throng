@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { describeError, logAt, logCaught, logExpected, logFatal } from '@throng/core';
+import { describeError, logAt, logCaught, logExpected, logFatal, resetExpectedLog } from '@throng/core';
 
 /**
  * 066 FR-009 / FR-009a — every caught error is logged, through one of three calls whose names say what the
@@ -12,6 +12,7 @@ let debug: ReturnType<typeof vi.spyOn>;
 let error: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  resetExpectedLog();
   warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
   error = vi.spyOn(console, 'error').mockImplementation(() => undefined);

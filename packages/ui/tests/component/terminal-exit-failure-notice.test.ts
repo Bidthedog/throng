@@ -85,7 +85,7 @@ describe('#555 — the exit notice says why throng ended the terminal', () => {
 
     const exit = getPanelExit(PANEL);
     expect(exit?.message, 'the code alone says nothing; the notice must say the agent never started').toMatch(
-      /Terminal exited \(code 1\): the de-elevated terminal agent never started/,
+      /exited with code 1: the de-elevated terminal agent never started/,
     );
     expect(exit?.message, 'the raw launcher text is demoted to Copy, never rendered (029 FR-018)').not.toMatch(/1314/);
     expect(exit?.detail).toBe('CreateProcessWithTokenW failed: 1314');
@@ -96,7 +96,7 @@ describe('#555 — the exit notice says why throng ended the terminal', () => {
     act(() => captured.terminal!.onExit({ code: 2, unexpected: true }));
 
     const exit = getPanelExit(PANEL);
-    expect(exit?.message).toMatch(/^Terminal exited \(code 2\)( — |$)/);
+    expect(exit?.message).toMatch(/exited with code 2\.$/);
     expect(exit?.detail).toBeUndefined();
   });
 });

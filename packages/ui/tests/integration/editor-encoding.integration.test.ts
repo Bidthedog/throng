@@ -8,7 +8,7 @@
  * of a behaviour that only this path can get wrong — a save that writes a view's ending, a reload that
  * forgets a chosen encoding, a refused save that writes something anyway.
  */
-import { watchStarted } from '@throng/core/testing';
+import { watchStarted, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,7 @@ import {
   utf16,
 } from '../../../core/tests/fixtures/text-formats.js';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

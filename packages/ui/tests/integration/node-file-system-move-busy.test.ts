@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** Source path → renames still to refuse, and the code to refuse them with. */
 const held = vi.hoisted(() => new Map<string, { remaining: number; code: string }>());
@@ -65,7 +66,7 @@ afterEach(() => {
 describe('NodeFileSystem — a move or rename of a briefly held item', () => {
   it.each(['EBUSY', 'EPERM', 'EACCES'])('moves a folder whose first renames are refused with %s', async (code) => {
     held.set(resolve(root, 'movable'), { remaining: 3, code });
-    const to = await new NodeFileSystem().move(join(root, 'movable'), join(root, 'box'));
+    const to = await new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT).move(join(root, 'movable'), join(root, 'box'));
     expect(to).toBe(join(root, 'box', 'movable'));
     expect(existsSync(join(root, 'box', 'movable', 'child.txt'))).toBe(true);
     expect(existsSync(join(root, 'movable'))).toBe(false);
@@ -73,13 +74,13 @@ describe('NodeFileSystem — a move or rename of a briefly held item', () => {
 
   it('renames a folder whose first renames are refused with EBUSY', async () => {
     held.set(resolve(root, 'movable'), { remaining: 3, code: 'EBUSY' });
-    await new NodeFileSystem().rename(join(root, 'movable'), 'renamed');
+    await new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT).rename(join(root, 'movable'), 'renamed');
     expect(existsSync(join(root, 'renamed', 'child.txt'))).toBe(true);
   });
 
   it('still fails a hold that outlasts the retry, and leaves the folder where it was', async () => {
     held.set(resolve(root, 'movable'), { remaining: Number.POSITIVE_INFINITY, code: 'EBUSY' });
-    await expect(new NodeFileSystem().move(join(root, 'movable'), join(root, 'box'))).rejects.toMatchObject({ code: 'EBUSY' });
+    await expect(new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT).move(join(root, 'movable'), join(root, 'box'))).rejects.toMatchObject({ code: 'EBUSY' });
     expect(existsSync(join(root, 'movable', 'child.txt'))).toBe(true);
   });
 });

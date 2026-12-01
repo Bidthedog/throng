@@ -49,6 +49,7 @@ import {
   applyFileSearchUpdate,
   type FileSearchResults,
 } from '../../src/renderer/find-in-files/find-in-files-store.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const TERM = 'needle';
 const WINDOW = 1;
@@ -83,7 +84,7 @@ class ObservedFs implements IFileSystem {
 
   readonly failReads = new Set<string>();
 
-  private readonly inner = new NodeFileSystem(async () => {});
+  private readonly inner = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
   list(dir: string): Promise<DirEntry[]> {
     this.listed.push(dir);
@@ -877,7 +878,7 @@ describe('clearing a panel (043 T247, FR-091a)', () => {
 describe('a scope typed in a different case from the disk (043 T263)', () => {
   async function caseInsensitive(root: string): Promise<boolean> {
     await seed(root, { 'probe/x.txt': 'x' });
-    return new NodeFileSystem(async () => {}).exists(join(root, 'PROBE', 'x.txt'));
+    return new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT).exists(join(root, 'PROBE', 'x.txt'));
   }
 
   it('marks an edited file stale when the scope was typed SRC over src/', async () => {

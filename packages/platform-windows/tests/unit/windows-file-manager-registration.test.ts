@@ -27,8 +27,8 @@ describe('WindowsFileManagerRegistration (067 FR-030, FR-034)', () => {
     const reg = fakeRegistry();
     const svc = new WindowsFileManagerRegistration(reg, EXE, true);
     expect(await svc.setEnabled(true)).toEqual({ state: 'on' });
-    expect(reg.keys.get(`HKCU\\${FOLDER_KEY}\\command`)).toBe(`"${EXE}" "%V"`);
-    expect(reg.keys.get(`HKCU\\${BACKGROUND_KEY}\\command`)).toBe(`"${EXE}" "%V"`);
+    expect(reg.keys.get(`HKCU\\${FOLDER_KEY}\\command`)).toBe(`"${EXE}" "%V\\."`);
+    expect(reg.keys.get(`HKCU\\${BACKGROUND_KEY}\\command`)).toBe(`"${EXE}" "%V\\."`);
     expect(reg.keys.get(`HKCU\\${FOLDER_KEY}`)).toBe('Open as throng project');
   });
 

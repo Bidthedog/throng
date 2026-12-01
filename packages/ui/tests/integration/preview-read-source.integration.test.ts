@@ -13,8 +13,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS, maxFileBytesFor, SHIPPED_PREVIEW_PROVIDERS, type AppSettings } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { createPreviewProtocolHandler, readPreviewSource } from '../../src/main/preview-protocol.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 let root: string;
 let outside: string;
 let run: { projectRoot: string; filePath: string; providerId: string } | undefined;

@@ -11,6 +11,7 @@ import { EXTERNAL_DELETE_SETTLE_MS } from '../../src/main/external-delete-settle
 import { NavigationHistoryService } from '../../src/main/navigation-history-service.js';
 import { manualWatcher } from './helpers/preview-harness.js';
 import { editDocument } from './helpers/edit-document.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * 044 T138 — an editor's history is recorded INSIDE `EditorCoordinator.load`, over a real coordinator,
@@ -28,7 +29,7 @@ import { editDocument } from './helpers/edit-document.js';
  * And the one path change that is the coordinator's own: Save As re-points the editor's current entry.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

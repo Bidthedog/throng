@@ -16,6 +16,7 @@ import type {
 import { NodeFileSystem } from '../../../src/main/node-file-system.js';
 import { FilesService, type MovePair } from '../../../src/main/files-service.js';
 import { TransferService, type TransferDeps } from '../../../src/main/transfer-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /** Delegates every call; subclass and override the one a test needs to bend. */
 export class FsDecorator implements IFileSystem {
@@ -53,6 +54,12 @@ export class FsDecorator implements IFileSystem {
   restoreFromTrash(p: string, at: number): Promise<void> {
     return this.inner.restoreFromTrash(p, at);
   }
+  keepTimes(s: string, d: string): Promise<void> {
+    return this.inner.keepTimes?.(s, d) ?? Promise.resolve();
+  }
+  canRestoreFromTrash(p: string, at: number): Promise<boolean> {
+    return this.inner.canRestoreFromTrash?.(p, at) ?? Promise.resolve(true);
+  }
   exists(p: string): Promise<boolean> {
     return this.inner.exists(p);
   }
@@ -77,6 +84,8 @@ export class FsDecorator implements IFileSystem {
 export class FakeBin {
   readonly trashed: { path: string; at: number; binPath: string }[] = [];
   private seq = 0;
+  /** The bin's own clock: each trash advances it, and the service reads it, so a time recorded after a trash names that trash. */
+  clock = Date.now();
   constructor(private readonly binDir: string) {}
 
   trash = async (path: string): Promise<void> => {
@@ -84,11 +93,18 @@ export class FakeBin {
     const binPath = join(this.binDir, `${++this.seq}`);
     const { rename } = await import('node:fs/promises');
     await rename(path, binPath);
-    this.trashed.push({ path, at: Date.now(), binPath });
+    this.trashed.push({ path, at: (this.clock += 10), binPath });
   };
 
-  restore = async (originalPath: string): Promise<void> => {
-    const hit = [...this.trashed].reverse().find((t) => t.path === originalPath);
+  canRestore = (originalPath: string): Promise<boolean> =>
+    Promise.resolve(this.trashed.some((t) => t.path === originalPath));
+
+  /** The real bins' rule: the closest deletion at or before `deletedAt`, the earliest of equal times, else the newest. */
+  restore = async (originalPath: string, deletedAt = Number.POSITIVE_INFINITY): Promise<void> => {
+    const same = this.trashed.filter((t) => t.path === originalPath);
+    const before = same.filter((t) => t.at <= deletedAt);
+    const latest = Math.max(...before.map((t) => t.at));
+    const hit = before.find((t) => t.at === latest) ?? same[same.length - 1];
     if (!hit) throw new Error(`"${originalPath}" is not in the Recycle Bin.`);
     const { rename } = await import('node:fs/promises');
     await rename(hit.binPath, originalPath);
@@ -131,7 +147,7 @@ export async function makeHarness(opts: HarnessOptions = {}): Promise<Harness> {
   const outside = join(base, 'outside');
   for (const d of [rootA, rootB, outside]) await mkdir(d);
   const bin = new FakeBin(join(base, '.bin'));
-  const real = new NodeFileSystem(bin.trash, (p) => bin.restore(p));
+  const real = new NodeFileSystem(bin.trash, (p, at) => bin.restore(p, at), undefined, (p) => bin.canRestore(p), NOTHING_TO_PROTECT);
   const fs = opts.wrapFs ? opts.wrapFs(real) : real;
   const files = new FilesService(fs, {} as ConstructorParameters<typeof FilesService>[1]);
   files.setRoot(rootB);
@@ -168,6 +184,7 @@ export async function makeHarness(opts: HarnessOptions = {}): Promise<Harness> {
         return opts.answer ? opts.answer(q) : { choice: 'cancel' };
       },
     },
+    now: () => bin.clock,
     ...opts.deps,
   });
   return h as Harness;

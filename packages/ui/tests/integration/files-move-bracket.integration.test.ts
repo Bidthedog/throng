@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { IFileSystem } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FilesService, type MovePair } from '../../src/main/files-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * The move BRACKET is a bracket — one that opens must close, and it must close over the move that
@@ -87,7 +88,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'a.txt'), 'A');
   await writeFile(join(root, 'b.txt'), 'B');
   await writeFile(join(root, 'other.txt'), 'OTHER');
-  fs = new GatedFs(new NodeFileSystem(async () => {}));
+  fs = new GatedFs(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT));
   svc = new FilesService(fs, shell);
   svc.setRoot(root);
   events = [];

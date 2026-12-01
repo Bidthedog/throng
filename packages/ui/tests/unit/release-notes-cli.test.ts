@@ -43,7 +43,7 @@ const CHANGELOG = `# Changelog
 ### Fixed
 `;
 
-const BASE = { changelog: CHANGELOG, artifacts: ARTIFACTS, commitSha: 'c'.repeat(40) };
+const BASE = { changelog: CHANGELOG, artifacts: ARTIFACTS, commitSha: 'c'.repeat(40), runtimeVersion: '24.11.2' };
 
 describe('release-notes render (042 FR-002)', () => {
   it('exits 0 and writes a body carrying the notes and the footer', () => {
@@ -52,6 +52,17 @@ describe('release-notes render (042 FR-002)', () => {
     expect(r.stdout).toContain('A real fix.');
     expect(r.stdout).toContain('SHA-256');
     expect(r.stdout).toContain('throng-setup-1.2.3.exe');
+  });
+
+  it('names the bundled runtime in the body, and refuses to render without one (082 FR-077)', () => {
+    const named = runReleaseNotes({ argv: ['render', '--version', '1.2.3'], ...BASE });
+    expect(named.stdout).toContain('24.11.2');
+    for (const runtimeVersion of [undefined, '']) {
+      const r = runReleaseNotes({ argv: ['render', '--version', '1.2.3'], ...BASE, runtimeVersion });
+      expect(r.code).toBe(6);
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toContain('--runtime');
+    }
   });
 
   it('exits 2 when there is no section for the version, naming the version it looked for', () => {

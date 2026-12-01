@@ -19,12 +19,12 @@ function serviceOver(root: string, names: string[]) {
 
 describe.skipIf(process.platform === 'win32')('renaming under Windows path rules', () => {
   it.each([
-    ['a<b.txt', 'characters'],
-    ['what?.txt', 'characters'],
-    ['report.', 'end with'],
+    ['a<b.txt', 'character'],
+    ['what?.txt', 'character'],
+    ['report.', 'ends with'],
     ['CON', 'reserves'],
     ['nul.txt', 'reserves'],
-    ['..', 'Invalid name'],
+    ['..', 'is not a valid name'],
   ])('refuses %j, naming why, and renames nothing', async (name, reason) => {
     const { files, rename } = serviceOver('C:/proj', ['a.txt']);
     const result = await withHostTraits('windows', () => files.rename('a.txt', name));

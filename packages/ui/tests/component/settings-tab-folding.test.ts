@@ -101,6 +101,14 @@ beforeEach(() => {
  * US1 — fold away the sections I am not working in
  * ────────────────────────────────────────────────────────────────────────── */
 
+describe('the order of the categories (082 FR-168)', () => {
+  it('puts General first wherever the registry declares it, and keeps the rest in declaration order', () => {
+    mount([...NESTED, at('editor.maxOpenFileBytes', 'General')]);
+    const groups = [...document.querySelectorAll('.settings-group')].map((el) => el.getAttribute('data-testid'));
+    expect(groups).toEqual(['settings-group-General', EDITOR, TERMINALS]);
+  });
+});
+
 describe('clicking a heading folds and unfolds it (FR-001, FR-003)', () => {
   it('hides every row and subsection under a section and leaves the heading, then restores them in order', () => {
     mount(NESTED);

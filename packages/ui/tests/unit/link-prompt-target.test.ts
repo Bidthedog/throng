@@ -55,7 +55,7 @@ describe('which window the link prompt asks (FR-070)', () => {
   it('falls back to the main window when nothing has focus', async () => {
     void askToOpenLink(deps(), 'https://example.test/');
     await Promise.resolve();
-    expect(main.sent).toEqual([['throng:linkPrompt:ask', { id: expect.any(Number), url: 'https://example.test/' }]]);
+    expect(main.sent).toEqual([['throng:linkPrompt:ask', { id: expect.any(Number), kind: expect.objectContaining({ id: 'externalLink' }), item: 'https://example.test/' }]]);
   });
 
   it('forgets the named window once the call returns', async () => {

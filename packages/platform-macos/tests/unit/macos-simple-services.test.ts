@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { runExecutableExtensionsContract, runPlatformInfoContract, runRefusedUriSchemesContract } from '@throng/core/testing';
+import { runPlatformInfoContract, runRefusedUriSchemesContract } from '@throng/core/testing';
 import {
-  MacosExecutableExtensions,
   MacosFileManagerRegistration,
   MacosOsPropertiesDialog,
   MacosPlatformInfo,
@@ -14,16 +13,6 @@ describe('macOS simple services (070 FR-013, FR-023, FR-024, research R11, R13)'
     runPlatformInfoContract(() => new MacosPlatformInfo());
     expect(new MacosPlatformInfo().osName()).toBe('macos');
     expect(new MacosPlatformInfo().pathSeparator()).toBe('/');
-  });
-
-  it('executable extensions pass the shared contract and include what Finder would run', () => {
-    runExecutableExtensionsContract(() => new MacosExecutableExtensions());
-    const ext = new MacosExecutableExtensions();
-    for (const file of ['Tool.app', 'run.command', 'Install.pkg', 'Bundle.mpkg', 'Flow.workflow', 'x.terminal', 'y.tool']) {
-      expect(ext.isExecutable(`/Users/dev/${file}`)).toBe(true);
-    }
-    expect(ext.isExecutable('/Users/dev/Tool.app/')).toBe(false);
-    expect(ext.isExecutable('/Users/dev/notes.md')).toBe(false);
   });
 
   it('refused URI schemes pass the shared contract and include the ones that configure or install', () => {

@@ -127,7 +127,7 @@ describe('a refused save says so (006 FR-078, migrated from editor-feedback.e2e.
 
     expect(saved, 'the save reports failure to its caller').toBe(false);
     await waitFor(() => expect(noticeEl(), 'FR-078: a refused save is not a silent no-op').toBeTruthy());
-    expect(noticeText()).toContain('Cannot save');
+    expect(noticeText()).toContain('File not saved');
     expect(noticeText(), 'and it says WHY — the project boundary').toContain('project');
   });
 
@@ -153,7 +153,7 @@ describe('a refused save says so (006 FR-078, migrated from editor-feedback.e2e.
 
     await waitFor(() => expect(noticeEl()).toBeTruthy());
     expect(noticeText()).toContain('sub-workspace');
-    expect(noticeText()).toContain('OUTSIDE');
+    expect(noticeText()).toContain('outside your projects');
   });
 
   it('raises no notice at all when the save succeeds', async () => {

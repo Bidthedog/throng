@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '@throng/core';
-import { watchStarted } from '@throng/core/testing';
+import { watchStarted, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { NodeFileWatcher } from '../../src/main/node-file-watcher.js';
 import { EditorService } from '../../src/main/editor-service.js';
@@ -25,7 +25,7 @@ import { editDocument } from './helpers/edit-document.js';
  * overwriting real unsaved edits, which is worse than the bug.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

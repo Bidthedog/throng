@@ -452,10 +452,12 @@ test('a reset that cannot be written says so, and says nothing changed (FR-006a,
       const saved = readFileSync(settingsPath, 'utf8');
       const posix = process.platform !== 'win32';
       if (posix) {
-        // POSIX: a read-only config folder fails the staged write while settings.json stays readable. Replacing the
-        // file, as Windows must, lets the config watcher find it unreadable and fall back to defaults (032 FR-008
-        // G7) before the click on a slow runner, which disables the very reset under test (hosted macOS).
-        chmodSync(ownCfgRoot, 0o555);
+        // POSIX: a read-only settings.json fails the save (it refuses a file the account may not write) while the file
+        // stays readable. A read-only FOLDER no longer does: a writable file in a folder that takes no new files is
+        // written in place (082 FR-090a). Replacing the file, as Windows must, lets the config watcher find it
+        // unreadable and fall back to defaults (032 FR-008 G7) before the click on a slow runner, which disables the
+        // very reset under test (hosted macOS).
+        chmodSync(settingsPath, 0o444);
       } else {
         // Windows honours no read-only folder: replace settings.json with a NON-EMPTY directory, so the atomic
         // commit's rename fails and feature 010 rolls back.
@@ -478,7 +480,7 @@ test('a reset that cannot be written says so, and says nothing changed (FR-006a,
       } finally {
         // Put the folder and file back so teardown is clean.
         if (posix) {
-          chmodSync(ownCfgRoot, 0o755);
+          chmodSync(settingsPath, 0o644);
         } else {
           rmSync(settingsPath, { recursive: true, force: true });
           writeFileSync(settingsPath, saved, 'utf8');
@@ -575,7 +577,14 @@ test('resets are idempotent (SC-003, SC-008)', { tag: ['@extended', '@prefs', '@
       const prefs = await openPrefs(app, win, 'settings');
       await expect(prefs.getByTestId('settings-tab')).toBeVisible();
 
-      // Reset All Preferences on a pristine config: a successful no-op that changes nothing.
+      // Reset All Preferences on a pristine config: a successful no-op that changes nothing. The harness seeds only the
+      // confirmed programs (082 FR-014b3), so the file is brought to the shipped values first, and the programs must come
+      // through that reset too: they are confirmations, not preferences (082 T379).
+      const seeded = readSettings(cfgRoot)?.externalPrograms;
+      await prefs.getByTestId('prefs-reset-preferences').click();
+      await confirmReset(prefs);
+      await expect.poll(() => readSettings(cfgRoot)?.appearance?.theme, { timeout: FILE_OP_TIMEOUT_MS }).toBeDefined();
+      expect(readSettings(cfgRoot)?.externalPrograms, 'a reset keeps the confirmed programs').toEqual(seeded);
       const before = JSON.stringify(readSettings(cfgRoot));
       await prefs.getByTestId('prefs-reset-preferences').click();
       await confirmReset(prefs);

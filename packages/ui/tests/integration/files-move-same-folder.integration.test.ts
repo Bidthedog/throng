@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FilesService } from '../../src/main/files-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 // FR-080: dropping a file onto its OWN current folder is a no-op with NO
 // "already exists" error; a drop into a DIFFERENT folder still collision-errors.
@@ -23,7 +24,7 @@ beforeEach(async () => {
   await mkdir(join(root, 'sub'));
   await writeFile(join(root, 'sub', 'a.txt'), 'A');
   await writeFile(join(root, 'b.txt'), 'B'); // a collision target at the root
-  svc = new FilesService(new NodeFileSystem(async () => {}), shell);
+  svc = new FilesService(new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT), shell);
   svc.setRoot(root);
 });
 afterEach(async () => {

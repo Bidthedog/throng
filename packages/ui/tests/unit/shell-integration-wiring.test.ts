@@ -136,6 +136,11 @@ function recordingShell(): ElectronShellLike & { calls: string[] } {
 const FILE = 'C:\\Users\\dev\\notes\\a.txt';
 const FOLDER = 'C:\\Users\\dev\\notes';
 
+const CONFIRMED = {
+  resolve: (id: string) => ({ kind: 'ok' as const, path: `C:\\Windows\\System32\\${id}.exe` }),
+  searchSkips: () => ({ launchDir: '', projectRoots: [] }),
+};
+
 beforeEach(() => {
   platform.launches.length = 0;
   platform.elevated = true;
@@ -158,7 +163,7 @@ async function settle<T>(action: Promise<T>): Promise<T> {
 describe.skipIf(skipUnlessWindows('routes through the Windows de-elevated launcher, which only Windows selects'))('T217 / SI5 — behavioural: the app\u2019s integration, as the composition builds it', () => {
   it('with NO overrides and an elevated host, all three actions go through the de-elevating launcher', async () => {
     const shell = recordingShell();
-    const integration = factory()(shell, { statKind: async (p) => (p === FOLDER ? 'folder' : 'file') });
+    const integration = factory()(shell, { statKind: async (p) => (p === FOLDER ? 'folder' : 'file'), programs: CONFIRMED });
 
     await settle(integration.revealInFileManager(FILE));
     await settle(integration.openFolder(FOLDER));
@@ -179,6 +184,7 @@ describe.skipIf(skipUnlessWindows('routes through the Windows de-elevated launch
       statKind: async () => 'file',
       launcher: { isAvailable: () => true, launch: (file) => void launched.push(file) },
       isElevated: () => true,
+      programs: CONFIRMED,
     });
 
     await settle(integration.revealInFileManager(FILE));
@@ -235,7 +241,7 @@ describe.skipIf(skipUnlessWindows('routes through the Windows de-elevated launch
 
   it('ANTI-VACUITY: the same elevated host WITHOUT the marker still de-elevates', async () => {
     const shell = recordingShell();
-    const integration = factory()(shell, { statKind: async () => 'file' }, {});
+    const integration = factory()(shell, { statKind: async () => 'file', programs: CONFIRMED }, {});
 
     await settle(integration.revealInFileManager(FILE));
 

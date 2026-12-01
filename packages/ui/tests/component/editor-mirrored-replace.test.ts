@@ -34,11 +34,12 @@ import { removePanelLanguage } from '../../src/renderer/editor/editor-language.j
 import { MovedPathSync } from '../../src/renderer/editor/moved-path-sync.js';
 import { mountEditor, type EditorHarness } from './helpers/mount-editor.js';
 import { mountWorkspace, type MountedWorkspace } from './helpers/mount-workspace.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const PANEL = 'p-ed';
 const A_TEXT = 'alpha body\n';
 const B_TEXT = 'beta body\n';
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

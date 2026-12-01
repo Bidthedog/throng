@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runVolumeRootsContract } from '@throng/core/testing';
 import { MacosVolumeRoots, parseMountOutput } from '../../src/macos-volume-roots.js';
 
@@ -47,5 +47,29 @@ describe('MacosVolumeRoots (070 research R11)', () => {
     const roots = new MacosVolumeRoots(() => Promise.reject(new Error('mount failed')));
     await roots.refreshed();
     expect(roots.rootOf('/Volumes/share/x')).toBe('/');
+  });
+
+  it('reads nothing until it is first asked, so no read runs before the programs are confirmed (082 FR-005a, review P4)', () => {
+    const read = vi.fn(async () => MOUNT);
+    new MacosVolumeRoots(read);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('refreshes a stale table when the network mounts are asked for, not only when a root is (review P4)', async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn(async () => MOUNT);
+      const roots = new MacosVolumeRoots(read);
+      roots.networkMounts();
+      await roots.refreshed();
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(roots.networkMounts()).toContain('/Volumes/share');
+      vi.advanceTimersByTime(6000);
+      roots.networkMounts();
+      await roots.refreshed();
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

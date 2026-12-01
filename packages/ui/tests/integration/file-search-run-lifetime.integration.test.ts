@@ -35,6 +35,7 @@ import { afterEach, describe, it, expect } from 'vitest';
 import { NO_MODES, type DirEntry, type IFileSystem } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FileSearchService, type FileSearchUpdate } from '../../src/main/file-search-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 const TERM = 'needle';
 /** The SAME panel id in two windows — what a synced sub-workspace view actually is. */
@@ -57,7 +58,7 @@ async function waitFor<T>(what: string, probe: () => T | undefined, budgetMs = B
 class CountingFs implements IFileSystem {
   stats = 0;
 
-  private readonly inner = new NodeFileSystem(async () => {});
+  private readonly inner = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
   modifiedAt(path: string): Promise<{ mtimeMs: number; size: number }> {
     this.stats += 1;

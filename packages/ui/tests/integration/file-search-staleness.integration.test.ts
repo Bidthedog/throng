@@ -36,7 +36,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, it, expect } from 'vitest';
 import { Text } from '@codemirror/state';
 import { DEFAULT_APP_SETTINGS, DEFAULT_EXCLUDE_GLOBS, DEFAULT_SEARCH_EXCLUDE_GLOBS, NO_MODES, type Match } from '@throng/core';
-import { skipUnlessLinux } from '@throng/core/testing';
+import { skipUnlessLinux, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { SharedFileWatcher } from '../../src/main/shared-file-watcher.js';
 import { projectWatchExclusion } from '../../src/main/project-watch-exclusion.js';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
@@ -99,7 +99,7 @@ async function rig(files: Record<string, string>): Promise<Rig> {
   roots.push(root);
   await seed(root, files);
 
-  const fs = new NodeFileSystem(async () => {});
+  const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
   const sent: FileSearchUpdate[] = [];
   const service = new FileSearchService(
     fs,
@@ -324,7 +324,7 @@ describe('a commit does not mark its own file stale (FR-083c)', () => {
     expect(edits.length, `${relPath} holds no match to commit`).toBeGreaterThan(0);
 
     const commits = new ReplaceCommitService(
-      new NodeFileSystem(async () => {}),
+      new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       stub,
       () => structuredClone(DEFAULT_APP_SETTINGS),
       r.service,
@@ -416,6 +416,7 @@ describe('a commit does not mark its own file stale (FR-083c)', () => {
         applied: [...req.edits],
         applicable: [...req.edits],
         refused: 0,
+        gone: [],
         after: Text.of([`const a = cattle;\n`]),
         documentId: 'doc-a',
         // Clean before the edit, so FR-086 owes it a save.
@@ -429,7 +430,7 @@ describe('a commit does not mark its own file stale (FR-083c)', () => {
     };
 
     const commits = new ReplaceCommitService(
-      new NodeFileSystem(async () => {}),
+      new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       openStub,
       () => structuredClone(DEFAULT_APP_SETTINGS),
       r.service,
@@ -484,6 +485,7 @@ describe('a commit does not mark its own file stale (FR-083c)', () => {
         applied: [...req.edits],
         applicable: [...req.edits],
         refused: 0,
+        gone: [],
         after: Text.of([`const a = cattle;\n`]),
         documentId: 'doc-a',
         wasClean: true,
@@ -500,7 +502,7 @@ describe('a commit does not mark its own file stale (FR-083c)', () => {
     };
 
     const commits = new ReplaceCommitService(
-      new NodeFileSystem(async () => {}),
+      new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       openStub,
       () => structuredClone(DEFAULT_APP_SETTINGS),
       r.service,
@@ -545,6 +547,7 @@ describe('a commit does not mark its own file stale (FR-083c)', () => {
         applied: [...req.edits],
         applicable: [...req.edits],
         refused: 0,
+        gone: [],
         after: Text.of([`const a = cattle;\n`]),
         documentId: 'doc-a',
         wasClean: true,
@@ -559,7 +562,7 @@ describe('a commit does not mark its own file stale (FR-083c)', () => {
     };
 
     const commits = new ReplaceCommitService(
-      new NodeFileSystem(async () => {}),
+      new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       openStub,
       () => structuredClone(DEFAULT_APP_SETTINGS),
       r.service,
@@ -586,7 +589,7 @@ describe('no watcher is added (FR-045d)', () => {
     // someone else calls. Were the service watching, it would need a root, a disposal and a
     // failure path, and none of those exist on its surface.
     const service = new FileSearchService(
-      new NodeFileSystem(async () => {}),
+      new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       () => [],
       () => [],
       () => 1,
@@ -612,7 +615,7 @@ describe.skipIf(skipUnlessLinux('the per-directory watch is the strategy only Li
       const root = await mkdtemp(join(tmpdir(), 'throng-fif-ignored-'));
       roots.push(root);
       await seed(root, { 'node_modules/pkg/a.js': `const a = ${TERM};\n`, 'src/b.ts': `const b = ${TERM};\n` });
-      const fs = new NodeFileSystem(async () => {});
+      const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
       const sent: FileSearchUpdate[] = [];
       const service = new FileSearchService(
         fs,
@@ -691,7 +694,7 @@ describe('a run tells the project watch when its needs change (062 FR-051)', () 
     await seed(root, { 'node_modules/pkg/a.js': `const a = ${TERM};\n`, 'src/b.ts': `const b = ${TERM};\n` });
     const sent: FileSearchUpdate[] = [];
     const service = new FileSearchService(
-      new NodeFileSystem(async () => {}),
+      new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
       () => DEFAULT_SEARCH_EXCLUDE_GLOBS,
       () => [],
       () => 10 * 1024 * 1024,

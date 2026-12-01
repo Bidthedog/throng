@@ -64,6 +64,51 @@ describe('Last Active reuses the preview a File Explorer click placed (FR-015 wi
   });
 });
 
+describe('a Last Active reuse names the place it is leaving (082 FR-184)', () => {
+  it('the open request carries where the reader is in the shown file, so Back returns to it', async () => {
+    const m: MountedPreviewWindow = await mountMarkdownPreview('# T\n\nwords\n');
+    try {
+      await screen.findByText('words', {}, COLD);
+      let placed = 0;
+      m.preview.open.mockClear();
+      m.preview.open.mockImplementation(async (req: { target?: { reusePanelId: string | null } }) => {
+        const reuse = req.target?.reusePanelId ?? null;
+        if (reuse !== null) return { kind: 'navigated', panelId: reuse };
+        placed += 1;
+        return { kind: 'placeLocally', reservation: `r${placed}`, besidePanelId: null };
+      });
+      await act(async () => {
+        await openFromTree(m.ws(), 'D:/proj/a.md', 'lastActive', route());
+      });
+      await act(async () => {
+        await openFromTree(m.ws(), 'D:/proj/b.md', 'lastActive', route());
+      });
+      const requests = m.preview.open.mock.calls.map((c) => c[0] as { target: { reusePanelId: string | null }; leavingViewState?: unknown });
+      expect(requests[0]?.leavingViewState, 'a placement leaves nothing').toBeUndefined();
+      expect(requests[1]?.target.reusePanelId, 'the second open reuses the first').not.toBeNull();
+      expect(requests[1]?.leavingViewState, 'the place being left rides the request').toBeDefined();
+    } finally {
+      m.unmount();
+    }
+  });
+
+  it('an open that places a new panel names no place', async () => {
+    const m: MountedPreviewWindow = await mountMarkdownPreview('# T\n\nwords\n');
+    try {
+      await screen.findByText('words', {}, COLD);
+      m.preview.open.mockClear();
+      m.preview.open.mockImplementation(async () => ({ kind: 'placeLocally', reservation: 'r1', besidePanelId: null }));
+      await act(async () => {
+        await requestPreviewOpen({ absPath: OTHER_FILE, projectId: PROJECT, target: 'new' } as never);
+      });
+      const [request] = m.preview.open.mock.calls[0] as [{ leavingViewState?: unknown }];
+      expect(request.leavingViewState).toBeUndefined();
+    } finally {
+      m.unmount();
+    }
+  });
+});
+
 describe('the setting reaches main through the real PreviewCommands (047 US2)', () => {
   it("editor.previews.openTarget: 'lastActive' (the default) is sent when the caller names no override", async () => {
     const m: MountedPreviewWindow = await mountMarkdownPreview('# T\n\nwords\n');

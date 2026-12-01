@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FilesService } from '../../src/main/files-service.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 // Reported bug: Ctrl-selecting a MIX of files and folders then Delete only removes
 // the folders. Isolate the service-layer delete over a mixed selection.
@@ -28,7 +29,7 @@ beforeEach(async () => {
   // Fake "trash" so recycle mode is testable off-CI (records the trashed paths).
   const fs = new NodeFileSystem(async (p) => {
     trashed.push(p);
-  });
+  }, undefined, undefined, undefined, NOTHING_TO_PROTECT);
   svc = new FilesService(fs, shell);
   svc.setRoot(root);
 });

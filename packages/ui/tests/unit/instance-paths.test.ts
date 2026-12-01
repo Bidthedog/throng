@@ -194,7 +194,7 @@ describe('main.ts wires the dev redirection early enough', () => {
     // The lock and the daemon must be in the same namespace by construction, not by two calls that
     // happen to agree today. One resolution in main, one bound value in the container.
     expect(source.match(/uiDefaultPipeName\(/g) ?? []).toHaveLength(1);
-    expect(source).toMatch(/createUiContainer\(\s*instanceUiSettings\s*\)/);
+    expect(source).toMatch(/createUiContainer\(\s*instanceUiSettings\s*[,)]/);
     expect(source).toMatch(/instanceLockName\(\s*instanceUiSettings\.pipeName\s*\)/);
     const root = readFileSync(fileURLToPath(new URL('../../src/main/composition-root.ts', import.meta.url)), 'utf8');
     expect(root).not.toMatch(/readUiSettings\(/);

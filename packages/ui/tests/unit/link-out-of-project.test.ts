@@ -4,6 +4,8 @@ import { vi, beforeEach, describe, expect, it } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import {
   SHIPPED_PREVIEW_PROVIDERS,
+  WINDOWS_DEFAULT_COMMAND_EXTENSIONS,
+  WINDOWS_HIGH_RISK_EXTENSIONS,
   previewSettingsDefaults,
   type LinkResolution,
   type LinkResolutionRequest,
@@ -11,7 +13,6 @@ import {
   type PreviewSettings,
   type ResolvedLink,
 } from '@throng/core';
-import { WindowsExecutableExtensions } from '@throng/platform-windows';
 import {
   followLink,
   linkRouting,
@@ -270,9 +271,7 @@ describe('SC-007 — no gesture opens an out-of-project file in throng', () => {
  * explicit *Open in OS Default Program*.
  */
 describe('SC-013 — no gesture hands any file to the OS default program', () => {
-  const EXECUTABLES = new WindowsExecutableExtensions(() => ({
-    PATHEXT: '.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC',
-  })).executableExtensions();
+  const EXECUTABLES = [...new Set([...WINDOWS_DEFAULT_COMMAND_EXTENSIONS, ...WINDOWS_HIGH_RISK_EXTENSIONS])];
 
   /** Every fixture name, plus a file per reported executable extension. */
   const SUBJECTS = [...NAMES, ...EXECUTABLES.map((ext) => `bin/tool${ext}`)];

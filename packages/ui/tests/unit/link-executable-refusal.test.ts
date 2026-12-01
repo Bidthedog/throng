@@ -1,6 +1,8 @@
 import { vi, beforeEach, describe, expect, it } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import {
+  WINDOWS_DEFAULT_COMMAND_EXTENSIONS,
+  WINDOWS_HIGH_RISK_EXTENSIONS,
   createPreviewProviderRegistry,
   parsePreviewSettings,
   type LinkResolution,
@@ -9,7 +11,6 @@ import {
   type PreviewSettings,
   type ResolvedLink,
 } from '@throng/core';
-import { WindowsExecutableExtensions } from '@throng/platform-windows';
 import {
   followLink,
   linkRouting,
@@ -47,13 +48,11 @@ vi.stubGlobal('window', globalThis);
  * ══ THE SET COMES FROM THE PORT, NOT FROM THIS FILE ══
  *
  * SC-010 asks that *every* extension the classification considers executable be unreachable by a
- * click. The loops iterate `executableExtensions()` (EX6), so the criterion cannot drift from the
+ * click. The loops iterate the classification's own tables (`executable.ts`), so the criterion cannot drift from the
  * implementation it is about.
  */
 
-const EXECUTABLES = new WindowsExecutableExtensions(() => ({
-  PATHEXT: '.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC',
-})).executableExtensions();
+const EXECUTABLES = [...new Set([...WINDOWS_DEFAULT_COMMAND_EXTENSIONS, ...WINDOWS_HIGH_RISK_EXTENSIONS])];
 
 const REGISTRY = createPreviewProviderRegistry([
   { id: 'testMd', displayName: 'Test markdown', extensions: ['.md'], kind: 'text' },

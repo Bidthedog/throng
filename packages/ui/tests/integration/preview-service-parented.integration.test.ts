@@ -18,6 +18,7 @@ import {
   recordingPush,
   recordingWindows,
 } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * T057 (044) — `PreviewService` over a REAL `EditorCoordinator`: a preview is parented exactly while a
@@ -29,7 +30,7 @@ import {
  * flakes. The coordinator has no folder watch, so a write to an open file cannot race a live reload.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
 let root: string;
 let recoveryDir: string;

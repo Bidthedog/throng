@@ -1,4 +1,4 @@
-import { skipUnlessWindows } from '@throng/core/testing';
+import { skipUnlessWindows, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SHIPPED_PREVIEW_PROVIDERS, type PreviewSettings } from '@throng/core';
 import { LinuxPathForms } from '@throng/platform-linux';
-import { WindowsExecutableExtensions, WindowsPathForms } from '@throng/platform-windows';
+import { NodeExecutableProbe } from '@throng/platform-node';
+import { WindowsPathForms } from '@throng/platform-windows';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { FileLinkResolver } from '../../src/main/file-link-resolver.js';
 import { registerLinkIpc, type LinkIpcMain } from '../../src/main/link-ipc.js';
@@ -57,9 +58,11 @@ function wired() {
   };
   const revealed: string[] = [];
   const resolver = new FileLinkResolver({
-    fs: new NodeFileSystem(async () => {}),
+    fs: new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT),
     pathForms: process.platform === 'win32' ? new WindowsPathForms() : new LinuxPathForms(),
-    executables: new WindowsExecutableExtensions(),
+    executableRule: { platform: 'windows' },
+    executableProbe: new NodeExecutableProbe(),
+    hostLocality: { localIdentity: () => ({ hostNames: [], addresses: [], wslHosts: [] }), networkVolumes: () => [] },
     // I2: main's own answer. The renderer names a project ID it legitimately owns; the ROOT is
     // derived here, and there is no parameter by which a renderer could supply one.
     projectRootFor: (projectId) =>
@@ -219,6 +222,7 @@ describe('FR-035a \u2014 the third reveal policy, and what it deliberately does 
       text: 'C:\\Windows\\System32\\throng-no-such-thing.dll',
       kind: 'detectedPath',
       panelId: 'p1',
+      route: 'explicit',
       originProjectId: 'proj-1',
     });
     expect(answer).toMatchObject({ ok: false, reason: 'gone' });

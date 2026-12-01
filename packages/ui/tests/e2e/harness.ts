@@ -37,6 +37,7 @@ import { appLogTails, keepAppLogs, userDataDirOf } from './app-logs.js';
 import { resolveIpcAddress } from '@throng/core';
 import { shippedPresses, shippedTwoStroke } from '../shared/window-chords.js';
 import { startPlatform } from '@throng/platform';
+import { seedExternalPrograms } from './support/external-programs-seed.js';
 
 // 062: this process connects to the daemon as well, so it resolves IPC addresses by the same traits the app does.
 startPlatform();
@@ -320,6 +321,12 @@ export interface AppOptions {
   markdownOpensIn?: 'editor';
   /** 080 FR-063 — keep the external-link prompt the app would show; the harness turns it off otherwise. */
   externalLinkPrompt?: boolean;
+  /**
+   * 082 FR-014b3 — the harness seeds the external programs before every launch so the confirm dialog never opens.
+   * `false` leaves the config root as the spec made it, for a spec that proves what the app writes on a first run, then
+   * confirms the dialog itself (`external-programs-confirm`).
+   */
+  seedExternalPrograms?: boolean;
 }
 
 /** A running app, plus the teardown that `runApp` would otherwise have done for you. */
@@ -695,6 +702,8 @@ async function launchApp(opts: AppOptions): Promise<{
   const ownCfgRoot = opts.env?.THRONG_CONFIG_ROOT === undefined;
   const cfgRoot = opts.env?.THRONG_CONFIG_ROOT ?? mkdtempSync(join(tmpdir(), 'throng-cfg-'));
   if (opts.markdownOpensIn === 'editor') seedMarkdownOpensInEditor(cfgRoot);
+  // 082 FR-014b3 — every launch, `openApp()` and `runApp()` alike, starts with the external programs confirmed.
+  if (opts.seedExternalPrograms !== false) seedExternalPrograms(cfgRoot);
   let app: ElectronApplication | undefined;
   let endSuddenDeathWatch: () => void = () => {};
   try {

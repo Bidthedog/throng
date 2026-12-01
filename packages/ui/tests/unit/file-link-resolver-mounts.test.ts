@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { IExecutableExtensions, IFileSystem, LinkResolution, LinkResolutionRequest } from '@throng/core';
+import type { IFileSystem, LinkResolution, LinkResolutionRequest } from '@throng/core';
 import { SHIPPED_PREVIEW_PROVIDERS } from '@throng/core';
 import { skipUnlessLinux } from '@throng/core/testing';
 import { LinuxPathForms, LinuxVolumeRoots, parseMountInfo } from '@throng/platform-linux';
@@ -68,7 +68,9 @@ describe.skipIf(skipUnlessLinux('the resolver joins these as POSIX paths'))('a s
     const resolver = new FileLinkResolver({
       fs,
       pathForms: new LinuxPathForms(),
-      executables: { isExecutable: () => false } as unknown as IExecutableExtensions,
+      executableRule: { platform: 'linux' },
+      executableProbe: { probe: async () => null },
+      hostLocality: { localIdentity: () => ({ hostNames: [], addresses: [], wslHosts: [] }), networkVolumes: () => [] },
       projectRootFor: () => '/home/u/p',
       previewRegistry: SHIPPED_PREVIEW_PROVIDERS,
       readPreviewSettings: () => ({ providers: {} }),

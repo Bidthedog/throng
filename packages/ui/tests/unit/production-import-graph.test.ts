@@ -23,6 +23,8 @@ const ENTRIES = [
   'packages/ui/src/main/main.ts',
   'packages/ui/src/collector/resource-collector-entry.ts',
   'packages/daemon/src/main.ts',
+  // Loaded by `main.ts` with a dynamic import, after the output guard (082 FR-154), so the static walk starts here too.
+  'packages/daemon/src/daemon-main.ts',
   'packages/daemon/src/pty-agent-entry.ts',
 ];
 

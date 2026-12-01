@@ -10,6 +10,7 @@ import { EditorRecovery } from '../../src/main/editor-recovery.js';
 import { PreviewService } from '../../src/main/preview-service.js';
 import { editDocument } from './helpers/edit-document.js';
 import { FakeClock, lateListener, liveSettings, manualWatcher, recordingPush, recordingWindows } from './helpers/preview-harness.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 /**
  * Layer: integration — 074 FR-012 (defect, maintainer's MT-08 feedback 2026-11-20): "For a parented SVG or HTML
@@ -18,7 +19,7 @@ import { FakeClock, lateListener, liveSettings, manualWatcher, recordingPush, re
  * be drawn — and the preview recovers once the text is back under it.
  */
 
-const fs = new NodeFileSystem(async () => {});
+const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 const VIEWER = 7;
 const LIMIT = 100;
 

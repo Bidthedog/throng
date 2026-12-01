@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FilesService } from '../../src/main/files-service.js';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 
 let root: string;
 let service: FilesService;
@@ -16,7 +17,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'a.pdf'), 'x');
   shell.openWithDefaultProgram.mockClear();
   shell.openWithDefaultProgram.mockResolvedValue({ ok: true });
-  service = new FilesService(new NodeFileSystem(async () => {}, async () => {}), shell as never);
+  service = new FilesService(new NodeFileSystem(async () => {}, async () => {}, undefined, undefined, NOTHING_TO_PROTECT), shell as never);
   service.setRoot(root);
 });
 afterEach(async () => {

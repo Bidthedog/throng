@@ -2,7 +2,7 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { skipUnlessLinux } from '@throng/core/testing';
+import { skipUnlessLinux, NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { FileConfigStore } from '../../../ui/src/main/config-store.js';
 import { NodeFileSystem } from '../../../ui/src/main/node-file-system.js';
 
@@ -12,7 +12,7 @@ import { NodeFileSystem } from '../../../ui/src/main/node-file-system.js';
  */
 describe.skipIf(skipUnlessLinux('POSIX file modes, symlinks and byte names'))('files on a Linux filesystem (062 US3)', () => {
   let root: string;
-  const fs = new NodeFileSystem();
+  const fs = new NodeFileSystem(undefined, undefined, undefined, undefined, NOTHING_TO_PROTECT);
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'throng-linux-files-'));
@@ -42,7 +42,7 @@ describe.skipIf(skipUnlessLinux('POSIX file modes, symlinks and byte names'))('f
     chmodSync(real, 0o640);
     symlinkSync(real, link);
 
-    const outcome = await new FileConfigStore(config).write({ kind: 'settings' }, { version: 1 });
+    const outcome = await new FileConfigStore(config, NOTHING_TO_PROTECT).write({ kind: 'settings' }, { version: 1 });
     expect(outcome.ok).toBe(true);
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
     expect(readlinkSync(link)).toBe(real);
@@ -56,7 +56,7 @@ describe.skipIf(skipUnlessLinux('POSIX file modes, symlinks and byte names'))('f
     writeFileSync(real, '{}');
     chmodSync(real, 0o640);
     symlinkSync(real, link);
-    const result = await new FileConfigStore(root).writeFilesAtomic([{ path: link, content: '{"a":1}' }]);
+    const result = await new FileConfigStore(root, NOTHING_TO_PROTECT).writeFilesAtomic([{ path: link, content: '{"a":1}' }]);
     expect(result.ok).toBe(true);
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
     expect(readFileSync(real, 'utf8')).toBe('{"a":1}');
