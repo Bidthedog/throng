@@ -134,7 +134,14 @@ Copy and paste keep clear of the keys your shell uses, so moving text in and out
 
 1. Select text and right-click it, then choose **Copy**. **Ctrl+C** stays the interrupt key.
 2. Paste with your system's terminal paste chord. A middle click never pastes.
-3. Drag a file from the File Explorer into the terminal to type its path.
+3. Drag a file from the File Explorer into the terminal to type its path. The path reaches the shell as one
+   argument whatever the name holds, and a drop never runs a command.
+4. When the program in the terminal has not turned on bracketed paste, pasting text that holds a line break shows
+   the text first. Click **Paste** to send it, or **Cancel** (or press **Esc**) to send nothing. A paste with no
+   line break goes straight through, and a program with bracketed paste on gets the paste held until **Enter**.
+
+You can turn the prompt off in
+[Choose whether throng asks before pasting several lines](preferences.md#choose-whether-throng-asks-before-pasting-several-lines).
 
 ## Search what scrolled past
 
@@ -172,9 +179,13 @@ throng finds file paths and URLs in terminal output. Ctrl+click opens a file at 
 2. Hold **Ctrl** (macOS: **Cmd**) and click a path such as `src/foo.ts:42:7`, a URL or a hyperlink.
 3. A project file opens in throng at that line; a web address opens in your browser.
 4. For anywhere else it could open, right-click the link instead.
+5. A link to a place on another computer, such as a network share, shows a prompt naming the full address and its
+   host before throng contacts that computer. **Open** follows the link; **Cancel** or **Esc** leaves the computer
+   alone.
 
 > [!NOTE]
-> A click opens a link and never runs it.
+> A click opens a link and never runs it. A link to a program shows it in your file manager and puts a notice in
+> the panel saying throng did not run it.
 
 ## Clear and redraw
 

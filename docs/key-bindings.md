@@ -426,7 +426,7 @@ Open the user guide's start page in throng's Help window.
 
 **Default:** `F1` · **Scope:** Everywhere except a terminal
 
-Open the user guide in throng's Help window, at its start page: the guide that ships with this copy of throng, so it works offline. There is one Help window; F1 brings it forward if it is open. In a terminal, F1 goes to the program running there; the cog menu's **Help** still works.
+Open the user guide in throng's Help window at the section for what has focus (a side pane, a panel's type, a blank panel, a Mermaid diagram or a picture in a preview), or at its start page where nothing has one: the guide that ships with this copy of throng, so it works offline. There is one Help window; F1 brings it forward if it is open. In a terminal, F1 goes to the program running there; the cog menu's **Help** still works.
 
 ### Open Settings
 

@@ -10,6 +10,8 @@ you, and can tell you outside the window, so you can get on with something else.
 under [Attention](../../docs/preferences.md#attention), and how each notice is announced under
 [Notifications](../../docs/preferences.md#notifications).
 
+The toasts and the Notifications panel have a page of their own: [Notifications](notifications.md).
+
 ## See which panels need you
 
 **Panel headers, tabs, the Projects pane**
@@ -88,26 +90,6 @@ A chatty terminal can stop raising marks and notices on its own, while every oth
 
 1. Click **Terminal notifications** on the terminal's status bar (or turn it off in the panel header's menu).
 2. It greys out with a line through it. That terminal no longer raises marks or notices.
-
-## Read and act on notifications
-
-**The toasts in the corner of the window**
-
-A toast appears in the corner when something happens, and a click on it takes you to the panel it is about.
-
-1. Read the toast. It leaves after a few seconds, unless the pointer or focus is on it.
-2. Click it to go to its panel.
-3. Press **Ctrl+Shift+Alt+V** to move focus to the newest notice from the keyboard.
-
-## Keep, order and clear the Notifications panel
-
-**The Notifications panel at the bottom of the right pane**
-
-The Notifications panel keeps the notices you have not dismissed, across restarts, so you can catch up on what happened while you were away.
-
-1. Open the **Notifications** panel. Each notice names its project, tab and panel.
-2. Click **Copy** on one to copy its text.
-3. Dismiss them one by one, or click **Dismiss all**.
 
 ## Get notified outside throng
 

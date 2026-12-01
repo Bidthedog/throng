@@ -1,6 +1,6 @@
 ---
 title: Editing
-order: 8
+order: 9
 ---
 
 # Editing
@@ -144,6 +144,11 @@ The editor finds links and file paths in your text. Ctrl+click follows one to th
 3. Or put the caret on it and press **Ctrl+Enter**.
 4. Right-click a link for every other place it could open. For a file or folder, **Open In** lists the same places
    as the File Explorer's **Open In** for that file.
+4. A link to a place on another computer shows a prompt naming the full address and its host first. **Open**
+   follows it; **Cancel** or **Esc** leaves that computer alone.
+
+A link to a program never runs it. throng shows the program in your file manager and puts a notice in the panel
+saying it did not run it.
 
 ## Go back to where you were
 

@@ -1,6 +1,6 @@
 ---
 title: Preferences
-order: 14
+order: 15
 ---
 
 # Preferences
@@ -22,6 +22,13 @@ throng without blocking it, so you can watch a change land while you make it.
 ![The preferences window, on its Settings tab](images/preferences/change-a-setting.png)
 
 A notice about a setting can open Preferences at that setting for you.
+
+> [!NOTE]
+> On Linux under native Wayland, Preferences opens as a panel inside the main window, because a separate window
+> cannot be kept above throng there. Drag it by its title bar to anywhere in the window; press **Esc** or its **X**
+> to close it. It does not block the window behind it, and everything in it works as it does in the window. **About
+> throng** opens as a dialog in the main window in the same way, and blocks it until you close it. Sub-workspace
+> windows have no Preferences of their own.
 
 ## Find a setting
 
@@ -134,3 +141,122 @@ that leaves throng: terminals, editors, previews, About and the Help window.
 
 > [!NOTE]
 > The prompt is on until you turn it off. A file a link opens inside throng never asks.
+
+## Choose whether throng asks before opening a file
+
+**Cog menu › Settings › Confirmations › Ask before opening a file in the OS**
+
+When throng cannot show a file, it hands the file to your operating system, which runs the program you have set for
+that type. Before it does, throng names the file and asks. That covers a double-click or **Enter** in the File
+Explorer, Quick Open, a file dropped on a panel and a followed link to a file.
+
+1. Open a file throng cannot show. The prompt names it.
+2. Click **Open in the OS** to hand it over, or **Cancel** (or press **Esc**) to hand over nothing.
+3. To stop the prompt, click **Change in Preferences** on it, then turn off **Ask before opening a file in the
+   OS**.
+
+> [!NOTE]
+> **Open in OS Default Program** never asks, and a link to a program is shown in your file manager whatever this
+> setting says.
+
+## Choose whether throng asks before pasting several lines
+
+**Cog menu › Settings › Confirmations › Ask before a multi-line paste**
+
+A paste with a line break can run several commands at once. When the program in a terminal has not turned on
+bracketed paste, throng shows the text and asks before it sends it.
+
+1. Paste text that holds a line break into a terminal. The prompt shows the text, or its first lines and the line
+   count when it is long.
+2. Click **Paste** to send it, or **Cancel** (or press **Esc**) to send nothing.
+3. To stop the prompt, click **Change in Preferences** on it, then turn off **Ask before a multi-line paste**.
+
+> [!NOTE]
+> A program that has turned on bracketed paste gets the paste held until **Enter**, whatever this setting says.
+
+## Confirm the programs at first start
+
+**The dialog throng shows at start, then F1 inside it**
+
+throng starts a few programs on your behalf, and it asks you to confirm each one before it starts any. One dialog
+opens at start until you confirm it, and again after an upgrade adds a program. Press **F1** anywhere in it, or the
+key you bound to Open Help, to read this section; the dialog stays open.
+
+The dialog opens with "Thank you for choosing throng!" and asks you to confirm, change or deny each program. It
+lists the programs in groups: Terminals, Version control, Files and folders, Fonts and System. A group with nothing
+for your system does not appear. The groups flow into up to three columns and stack into fewer as the window
+narrows. Each entry shows the program, what throng uses it for, its path in a box wide enough to read in full, and
+one sentence beginning "Without it, " that names what stops working.
+
+1. Read the mark beside each entry. A green tick means the path names a program. An orange triangle means throng
+   found nothing, the path names nothing, or no path is set. A red stop circle means you denied it. Each mark also
+   has a text name for a screen reader, so colour is never the only signal.
+2. Edit the path in its box, or use the icon buttons beside it. Rest the pointer on one to see its name. **Browse**
+   picks the program from your files. **Clear** empties the path. **Restore the detected path** puts back the path
+   throng found after you cleared or changed it, and is unavailable when throng found nothing.
+3. To stop throng starting a program, click **Deny**. Its button then reads **Allow**; click it to give permission
+   back. Denying keeps the path, so allowing it again uses that same path.
+4. Click **Confirm** to store every entry as the dialog shows it. To leave without storing, click **I'll do this
+   later**, click the **X** beside the **(?)**, or press **Esc**. If you changed anything, throng asks first:
+   **Save** stores your changes and closes the dialog, **Discard** closes it and stores nothing, and **Keep editing**
+   takes you back to the rows as you left them. A click outside the dialog does nothing.
+
+Until you confirm, throng starts no program. Each feature that needs one reports that it is not set, and the dialog
+returns at every start. Only **Confirm** records the dialog as seen.
+
+A denied program is never detected, listed again or started. Every feature that needs it turns off, and throng
+explains why where you would use it; throng raises no notice for it. Where a feature is off because a program is not
+set, missing or denied, a card explains it, in the style of the app's other inline notices. Its cog button opens
+this dialog, and its dismiss button hides the card until the next start or until that program's value changes.
+
+To change a program later, open **Settings** › **External programs**. It is one entry that opens this dialog, and
+**Cancel**, the **X** and **Esc** close it without storing anything, after the same question if you changed a path or a denial. The entry's own **Reset** button shows the dialog at the
+next start, and its **Revert** button puts that back to what it was when you opened Preferences; neither changes a
+path or a denial. At the next start the dialog lists every program with the value you stored, including confirmed,
+cleared and denied ones, and throng does not look for any of them again.
+
+> [!NOTE]
+> A settings file that already holds a value for every program counts as confirmed, so a machine set up in
+> advance never shows the dialog.
+
+## Choose the programs throng starts
+
+**Cog menu › Settings › External programs**
+
+throng starts a few programs on your behalf: the shells in your terminals, and small system tools. It runs each
+from the exact path you confirmed, never by bare name and never from the folder you started throng in or from a
+project folder.
+
+1. The first time throng starts, you confirm each program in a dialog; see
+   [Confirm the programs at first start](#confirm-the-programs-at-first-start).
+2. To change a path later, open **Settings**, go to **External programs** and click its entry. The same dialog
+   opens, and you edit, browse, clear, restore, deny or allow from there.
+3. To stop throng using a program, deny it. To use it again, allow it.
+4. When an upgrade adds a program, throng asks about the new one only.
+
+A cleared path or a denied program turns off what needs that program. Where you would use it, throng explains why
+it is off and offers a cog button that opens the dialog. A path that no longer names a program raises one notice
+with a button that shows the dialog. A denied program raises no notice.
+
+These are the programs, what each is for and what stops working without it. Rows for another system do not
+appear on yours.
+
+| Program | Used for | Without it |
+|---|---|---|
+| `git` | Asking which files a project ignores. | The explorer does not dim ignored files. |
+| `xcode-select` (macOS) | Checking the command line developer tools before git runs. | The explorer does not dim ignored files. |
+| `reg` (Windows) | Finding installed shells such as Git Bash. | Shells outside the standard folders are not found. |
+| `powershell` (Windows) | Listing fonts, starting de-elevated terminals, restoring from the Recycle Bin. | Those three do not work. |
+| `taskkill` (Windows) | Ending a process tree. | Ending a terminal may leave child processes running. |
+| `explorer` (Windows) | Revealing items in File Explorer. | Reveal in File Explorer does not work. |
+| `rundll32` (Windows) | Opening a file the way the operating system opens it. | Open in OS Default Program does not work. |
+| `osascript` (macOS) | Installing the `throng` command and showing system prompts. | Installing the command does not work. |
+| `fc-list` (Linux) | Listing installed fonts. | The font picker lists no installed fonts. |
+| `getfacl`, `setfacl` (Linux) | Reading a file's access list and putting it back after a save. | Saves write into the existing file instead of replacing it. |
+| `ls` (macOS) | Reading a file's access entries so a save can keep them. | Saves write into the existing file instead of replacing it. |
+| `sh` (Linux) | Restarting throng from its update prompt. | Restarting after an update does not work. |
+| `mount`, `stat`, `id`, `dscacheutil` (macOS) | Listing volumes, reading file details and looking up owners. | Volumes, details and owner names are missing. |
+| Each shell: PowerShell, Command Prompt, Git Bash, Bash, Zsh, fish, Dash, Nushell and the rest | Running terminals of that kind. | Terminals of that kind cannot start. |
+
+throng bundles none of these. Each setting is described in the
+[External programs reference](../../docs/preferences.md#external-programs).

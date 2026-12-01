@@ -58,7 +58,8 @@ time you open it.
 2. Double-click its name to rename it, or click its swatch to recolour it.
 3. Drag its grip to reorder the list.
 
-Destroying a sub-workspace asks twice, because its panels go with it.
+Destroying a sub-workspace asks twice, because its panels go with it. If an editor in it holds unsaved changes,
+throng asks to save, discard or cancel first, once for the whole action.
 
 ## Know how windows behave
 

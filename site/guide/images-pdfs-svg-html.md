@@ -1,6 +1,6 @@
 ---
 title: Images, PDFs, SVG and HTML
-order: 13
+order: 14
 ---
 
 # Images, PDFs, SVG and HTML
@@ -64,6 +64,19 @@ picture keeps its own colour. They are also under **Cog › Themes › Main pane
 [Picture Transparency Marker](../../docs/theme-settings.md#colours.pictureHatch),
 [Picture Background](../../docs/theme-settings.md#colours.pictureBackground) and
 [Picture Transparency Marker Opacity](../../docs/theme-settings.md#sizes.pictureHatchOpacity).
+
+## Open new previews at your last zoom
+
+**Cog › Settings › Editor › Previews**
+
+When you zoom a preview, throng keeps that zoom for you. The next PDF, image, SVG, HTML or CSV preview you open starts there, so you set your reading size once. A PDF also keeps the page layout you chose, such as Two Pages, and a CSV preview keeps its Wrap and Lock choices.
+
+1. Open a PDF, image, SVG, HTML or CSV file in a preview.
+2. Zoom it, or for a PDF choose a page layout. throng keeps that view for the file type.
+3. Open another file of the same type in a new preview. It starts at the view you kept.
+4. To stop keeping views for a type, open [PDF: Remember the last view](../../docs/preferences.md#editor.previews.providers.pdf.rememberView) in Settings and turn it off. Each type has its own.
+
+A preview that is already open keeps the view it has, and zooming one never changes another. Pictures shown inside another preview, such as a Markdown preview, do not take part.
 
 ## Preview an HTML page
 

@@ -101,6 +101,6 @@ Each area of throng has a page of its own. These four cover what most people rea
 
 1. Read [Terminals](terminals.md) to choose shells, reuse commands and keep sessions running.
 2. Read [Knowing when something needs you](attention.md) to have terminals tell you when they finish.
-3. Read [Files](files.md) and [Editing](editing.md) for the File Explorer and the editor.
+3. Read [File Explorer](files.md) and [Editing](editing.md) for the File Explorer and the editor.
 4. Make throng yours in [Preferences](preferences.md), [Themes and icons](themes-and-icons.md) and
    [Key bindings](key-bindings.md).
