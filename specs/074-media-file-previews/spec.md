@@ -767,6 +767,7 @@ Files & Folders and Quick Open; toggle each provider off and on; change each siz
   the pages sharp at the new scale once the zoom has been still for the panels' resize settle (150 ms, 075
   SC-006): one sharp redraw per resize, not one per width. A page being redrawn MUST keep its old drawing until
   the new one is finished — never blank.
+  *Superseded in part by 082 FR-061 (082, 2026-11-30) — pages are not drawn sharp at a scale above the page pixel bound.*
 - **FR-065c**: *(2026-11-20.)* A page with nothing drawn yet MUST show the app's loading spinner, centred in its
   placeholder, from 150 ms after its paint starts (after scrolling settles, FR-065a) until it is drawn; a page
   drawn within 150 ms shows none, and a page already drawn shows none while it redraws (FR-065b). The spinner

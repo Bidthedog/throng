@@ -1,39 +1,25 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 8.4.0 → 8.5.0
-Bump rationale: MINOR. The maintainer, 2026-11-30 (#755): "HTML preview links do not show the same 'Ctrl+Click...'
-                message that markdown previews do when clicked without the Ctrl modifier. All links across the app
-                should act the same. This needs to be a constitution rule, and we should share the code that opens
-                links across terminals, editors, all preview types, throng, the about window, resource monitor,
-                sub-workspaces. They should all act the same, and respond to the same preference settings."
-                Principle VI's link rule becomes *Every link acts the same*: one shared implementation decides the
-                gesture, a plain click shows the plain-click hint everywhere, and every link honours the same
-                preferences.
+Version change: 9.0.0 → 9.1.0
+Bump rationale: MINOR. The maintainer, 2026-12-01: "All notification messages should address the user starting with
+                the problem, then - if appropriate - a solution", approved as a constitution rule with an audit of
+                every existing notice.
                 Argued against the project's own test:
-                - Not MAJOR: no guarantee is withdrawn or reversed. Ctrl+click still follows, a plain click still never
-                  navigates, Ctrl+Enter, the hover and the menu rules stand.
-                - MINOR, which decides it: new obligations within an existing rule. The HTML and PDF previews (no
-                  plain-click hint), the About window (followed on a plain click) and the preview's own external
-                  channel (outside `editor.links.protocolAllowlist`) complied with 8.4.0's wording or its known gap
-                  and fail 8.5.0.
-                - Not PATCH: it adds obligations.
-Modified principles: VI (One gesture follows a link, everywhere → Every link acts the same).
-Modified sections: none outside VI. Added sections: none. Removed sections: none.
-Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › Every link acts the same (renamed
-                from *One gesture follows a link, everywhere*; the About window's known gap closed, new gaps listed).
-Audit before the rule: every link surface surveyed on the #755 branch. Terminals, editors, the Markdown, HTML and PDF
-                previews, the About window and the limit warning now decide the gesture through links/link-gesture.ts
-                (or links/content-link.tsx, built on it); the plain-click hint is mounted once per window in every
-                window kind (common/window-popups.tsx). Known gaps are listed in the reference: the Help window's
-                guide, and main's legacy external channels left registered.
-Enforcement: packages/ui/tests/component/content-link.test.ts, html-preview.test.ts (*a link in the page takes the
-             shared link gesture*), preview-follow.test.ts, notification-limit-warning.test.ts.
+                - Not MAJOR: no guarantee is withdrawn.
+                - MINOR, which decides it: a new obligation. A notice that opens with a feature's purpose, or with
+                  what the user may not do, complied with 9.0.0 and fails 9.1.0.
+                - Not PATCH: it adds an obligation.
+Modified principles: none. Modified sections: Development Workflow & Quality Gates — Notice wording bullet added beside
+                Toast controls. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › Notice wording added.
+Audit before the rule: spec 082 FR-014w already applies it to program messages. Every other notice is audited and
+                rewritten on spec 082's branch (T339).
+Enforcement: review; T339 records the audit. No mechanical check judges wording.
 Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
            ✅ .specify/extensions.yml — no constitution hooks.
-Artifacts: ✅ specs/045-clickable-file-links/spec.md FR-169c records the shared gesture on the same branch.
-Deferred: ⚠ the Help window's guide links and main's unused `throng:preview:openExternal` / About channel, tracked
-          in the reference's known gaps.
+Artifacts: ✅ specs/082-v1-review-fixes/plan.md, research.md — version citations now "8.6.0 to 9.1.0".
+Deferred: T339 (the audit and rewrite).
 -->
 
 # throng Constitution
@@ -152,7 +138,9 @@ each terminal is what makes reattachment reliable rather than guesswork.
 throng MUST host real, installed terminals natively rather than emulating a single shell.
 
 - throng MUST support any installed terminal shell (e.g. PowerShell 5, PowerShell 7, MINGW64/Git
-  Bash, CMD) and MUST auto-detect installed shells where the platform permits.
+  Bash, CMD) and MUST auto-detect installed shells where the platform permits. A detected shell is
+  a proposal: it runs only from a path the user confirmed (Principle X, **External programs are the
+  user's to confirm**).
 - A newly spawned terminal's working directory MUST be set to the active project's root folder.
 - Running terminals within a project MUST be clearly listed and switchable.
 
@@ -449,9 +437,20 @@ the `throng-config-preferences` skill (`references/constitution-configuration.md
   MUST state that setting's **current value**, read when the text is shown, in the unit its
   Preferences control displays, digit-grouped — never the shipped default, a constant copied from
   the code, or an estimate. An end-state requirement; known gaps are tracked in the reference.
+- **External programs are the user's to confirm.** Every external program throng starts, helper
+  programs and shells alike, MUST run from an absolute path stored as a setting, which throng
+  detected and the user confirmed in the program dialog, and which the user can change at any
+  time. throng MUST NOT bundle a helper program, start one by bare name, start one the user has not
+  confirmed or has denied, or change a stored path itself; it MUST check the path before every
+  start, and a missing or invalid one MUST raise a notice that links to its setting. Every external
+  program MUST have an entry in the program catalogue, with its group, its purpose and what fails
+  without it, added in the same change that first starts it, so the program dialog lists it; the
+  user guide MUST describe it in that same change. An end-state requirement; known gaps are tracked
+  in the reference.
 
-Rationale: injected configuration keeps behaviour portable and testable, and text that copies a
-setting's value goes wrong the moment the user changes it.
+Rationale: injected configuration keeps behaviour portable and testable, text that copies a
+setting's value goes wrong the moment the user changes it, and a program throng runs on the
+user's behalf is one the user has seen and chosen.
 
 ### XI. Dockable Workspace: Panes, Tabs & Panels
 
@@ -638,6 +637,9 @@ Rationale: an installed build has no console, so the log is the only thing a use
     as its default action, drawn in the theme's Confirm (or Destroy) button type.
   - **Toast controls.** Every button a notice offers MUST sit in the card's single control group at
     its top-right, never in the notice's content.
+  - **Notice wording.** Every notice, toast, card or banner that reports a problem MUST open with
+    the problem, addressed to the user, then say what it stops, then, where one exists, what to do.
+    It MUST NOT open with what a feature is for, or with what the user may not do.
   - **Setting toggles.** An icon control whose pressed state *is* an on/off setting MUST read its
     state at a glance and never invert it, titled **"<setting>: enabled"** or **"<setting>:
     disabled"**.
@@ -661,4 +663,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 8.5.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-30
+**Version**: 9.1.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-01

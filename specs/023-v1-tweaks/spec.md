@@ -271,6 +271,7 @@ The terminal panel header reflects the **live window title** the terminal report
 **US5 — "Open in OS Explorer" submenu ordering (#158)**
 
 - **FR-019**: In the Files & Folders context menu, "Open in OS Explorer" MUST be the **first** item of the "Open In" submenu. This submenu is present for **every row kind**; where editor "Open In" targets exist (files) they appear **beneath** it, and where they do not (folders / target-less files) the submenu contains **only** "Open in OS Explorer".
+  *Superseded in part by 082 FR-004 (082, 2026-11-30) — for an application bundle, Open in OS Explorer reveals it and does not launch it.*
 - **FR-020**: The action MUST be unchanged — invoking it still reveals the target in the OS file explorer.
 - **FR-021**: The previous top-level "Open in OS File Explorer" row is **relocated into** the "Open In" submenu as its first item; no other item's presence or relative order changes (editor targets keep their order beneath it).
 
@@ -279,6 +280,7 @@ The terminal panel header reflects the **live window title** the terminal report
 - **FR-022**: The editor panel title context menu MUST offer two actions for a panel backed by an on-disk file: **"Reveal File"** (reveal in the in-app Files & Folders view) and **"Open in OS Explorer"** (reveal in the OS file manager).
 - **FR-023**: **"Reveal File"** MUST reveal the file in throng's own explorer tree — expand its ancestors and select/scroll to it — with **no** OS window; it applies when the file belongs to a project loaded in the explorer.
 - **FR-024**: **"Open in OS Explorer"** MUST open the host OS file manager at the file's folder, the file selected where the OS supports it, **through the platform-abstraction seam** — no hard-coded Windows call in shared code (Principle II).
+  *Superseded in part by 082 FR-004 (082, 2026-11-30) — for an application bundle, the item reveals it and does not launch it.*
 - **FR-024a**: Both actions MUST be unavailable when the panel has no on-disk file (e.g. an unsaved buffer).
 
 **US7 — default file-open target preference (#141)**

@@ -12,6 +12,167 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 8.8.0 → 9.0.0
+Bump rationale: MAJOR. The maintainer's hand tests of spec 082 (#694, MT-06, 2026-11-30 to 2026-12-01) reshaped the
+                program dialog that 8.7.0 made non-dismissable, and on 2026-12-01 the maintainer asked for a rule that
+                every program throng adds reaches that dialog.
+                Argued against the project's own test:
+                - MAJOR, which decides it: a guarantee is withdrawn. 8.7.0 held that the dialog cannot be dismissed
+                  and that Confirm is its only action; 9.0.0 lets the user put it off ("I'll do this later", Esc),
+                  storing nothing. A dialog that complied with 8.8.0 fails 9.0.0, and the reverse.
+                - What still holds: throng starts no program the user has not confirmed; the dialog returns at every
+                  start until Confirm; seeded settings still count as confirmed; no shipped bypass.
+                - Also MINOR in kind: new obligations. A program started without a catalogue entry (group, purpose,
+                  what fails without it) or without its user-guide entry complied with 8.8.0 and fails 9.0.0; a
+                  denied program must keep its path and never start.
+Modified principles: X. Externalised Configuration — the "External programs are the user's to confirm" rule: confirmed
+                "in the program dialog" (was "at first start"); never starts a program not confirmed or denied;
+                catalogue and user-guide clause added.
+Modified sections: none beyond the rule. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-config-preferences/references/constitution-configuration.md › Principle X —
+                external programs are the user's to confirm: Confirmation rewritten (deferral, deny, restore, groups);
+                Denied bullet added; Ownership points at the dialog; Catalogue bullet added.
+Audit before the rule: every program throng starts has a catalogue entry and a guide entry (guide-external-programs
+                test). No guard yet proves that every id the resolver is asked for is a catalogue id: an id outside
+                the catalogue would read as "not set" forever, with no place to set it.
+Enforcement: packages/ui/tests/unit/external-program-guard.test.ts (every start goes through the resolver);
+                packages/ui/tests/unit/guide-external-programs.test.ts (every catalogue entry is in the guide);
+                spec 082 T334 adds the catalogue-membership guard.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ specs/082-v1-review-fixes/plan.md, research.md — version citations now "8.6.0 to 9.0.0".
+           ✅ specs/082-v1-review-fixes/spec.md FR-014m to FR-014u carry the dialog detail.
+Deferred: T334 (catalogue-membership guard).
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 8.7.0 → 8.8.0
+Bump rationale: MINOR. The maintainer's fourth 2026-11-30 clarification of spec 082 (#694) settled how automated
+                runs and pre-configured machines pass the non-dismissable program-path dialog: a settings file that
+                already holds a path, or an explicit empty path, for every external program counts as confirmed and
+                the dialog does not appear; the shipped app has no other way past it.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn; seeding settings was already a way to state the paths.
+                - MINOR, which decides it: a new obligation. A shipped switch, flag or environment variable that
+                  skips the dialog complied with 8.7.0 and fails 8.8.0.
+                - Not PATCH: it adds an obligation.
+Modified principles: none in the constitution text. The rule's binding detail changed.
+Modified sections: none. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-config-preferences/references/constitution-configuration.md › Principle X —
+                external programs are the user's to confirm: Seeded settings bullet added.
+Audit before the rule: no dialog and no bypass exist yet; the 8.6.0 known-violations list stands unchanged. Spec 082
+                FR-014b3 carries the same rule. The E2E harness will need to seed program paths before each launch.
+Enforcement: none yet; spec 082 FR-018 is the planned guard.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ specs/082-v1-review-fixes/spec.md (Clarifications 2026-11-30, FR-014b3).
+Deferred: none beyond 8.6.0's.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 8.6.0 → 8.7.0
+Bump rationale: MINOR. The maintainer's third 2026-11-30 clarification of spec 082 (#694) settled the first-start
+                program-path dialog that 8.6.0 introduced: it cannot be dismissed, only confirmed, and Confirm stores
+                every path as shown; an empty path is not set, and the features that rely on it are disabled; later
+                starts detect only programs with no stored path (or none found at confirmation, or added by a newer
+                release) and ask about those alone.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn; 8.6.0's confirmation, ownership and guard rules stand.
+                - MINOR, which decides it: new obligations within Principle X's rule. A dismissable dialog, or one
+                  that never asks about a program found later, complied with 8.6.0 and fails 8.7.0.
+                - Not PATCH: it adds obligations.
+Modified principles: none in the constitution text. The rule's binding detail changed.
+Modified sections: none. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-config-preferences/references/constitution-configuration.md › Principle X —
+                external programs are the user's to confirm: Confirmation bullet rewritten, Later finds bullet added.
+Audit before the rule: no dialog exists yet; the 8.6.0 known-violations list stands unchanged. Spec 082 FR-014b,
+                FR-014b1 and FR-014b2 carry the same rule.
+Enforcement: none yet; spec 082 FR-018 is the planned guard.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ specs/082-v1-review-fixes/spec.md (Clarifications 2026-11-30, FR-014b to FR-014b2).
+Deferred: none beyond 8.6.0's.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 8.5.0 → 8.6.0
+Bump rationale: MINOR. The maintainer's 2026-11-30 clarification of spec 082 (issue #694) made a constitutional rule:
+                every external program throng starts, helper programs and shells alike, runs from an absolute path
+                that throng detected, the user confirmed at first start, and Preferences stores; the user can change
+                it at any time; throng bundles no helper and never maintains the paths, but guards every call, and a
+                missing or invalid path raises a notice that links to its setting. Principle X gains the rule, and
+                Principle IV's shell auto-detection points at it.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn. Shells are still auto-detected (IV); detection now proposes
+                  a path rather than deciding it.
+                - MINOR, which decides it: a new obligation within existing principles. Code that starts a helper
+                  by bare name, or a detected shell the user never confirmed, complied with 8.5.0 and fails 8.6.0.
+                - Not PATCH: it adds an obligation.
+Modified principles: IV (auto-detection bullet: detected shells are proposed for confirmation, per X); X (External
+                programs are the user's to confirm: added).
+Modified sections: none outside IV and X. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-config-preferences/references/constitution-configuration.md › Principle X —
+                external programs are the user's to confirm (known gaps included) (new section).
+Audit before the rule: every launch site in shipped code was surveyed on 2026-11-30. The rule is an end-state
+                requirement under Incremental Delivery: no external program path is a confirmed setting today
+                except custom terminal flavours, and the reference lists every known violation. Spec 082 FR-014 to
+                FR-014e (#694) closes them before v1.0.0. throng's own binaries (daemon, PTY agent, collector, the
+                bundled runtime) and OS hand-off through the OS's own open action are outside the rule.
+Enforcement: none yet. Spec 082 FR-018's automated check is the planned guard.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ specs/082-v1-review-fixes/spec.md already carries the rule (FR-014 to FR-014e, Clarifications
+           2026-11-30) and supersedes 005 FR-024 for the use of a detected shell.
+Deferred: the guard test (spec 082 FR-018); fixing the listed violations (spec 082, #694).
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 8.4.0 → 8.5.0
+Bump rationale: MINOR. The maintainer, 2026-11-30 (#755): "HTML preview links do not show the same 'Ctrl+Click...'
+                message that markdown previews do when clicked without the Ctrl modifier. All links across the app
+                should act the same. This needs to be a constitution rule, and we should share the code that opens
+                links across terminals, editors, all preview types, throng, the about window, resource monitor,
+                sub-workspaces. They should all act the same, and respond to the same preference settings."
+                Principle VI's link rule becomes *Every link acts the same*: one shared implementation decides the
+                gesture, a plain click shows the plain-click hint everywhere, and every link honours the same
+                preferences.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn or reversed. Ctrl+click still follows, a plain click still never
+                  navigates, Ctrl+Enter, the hover and the menu rules stand.
+                - MINOR, which decides it: new obligations within an existing rule. The HTML and PDF previews (no
+                  plain-click hint), the About window (followed on a plain click) and the preview's own external
+                  channel (outside `editor.links.protocolAllowlist`) complied with 8.4.0's wording or its known gap
+                  and fail 8.5.0.
+                - Not PATCH: it adds obligations.
+Modified principles: VI (One gesture follows a link, everywhere → Every link acts the same).
+Modified sections: none outside VI. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › Every link acts the same (renamed
+                from *One gesture follows a link, everywhere*; the About window's known gap closed, new gaps listed).
+Audit before the rule: every link surface surveyed on the #755 branch. Terminals, editors, the Markdown, HTML and PDF
+                previews, the About window and the limit warning now decide the gesture through links/link-gesture.ts
+                (or links/content-link.tsx, built on it); the plain-click hint is mounted once per window in every
+                window kind (common/window-popups.tsx). Known gaps are listed in the reference: the Help window's
+                guide, and main's legacy external channels left registered.
+Enforcement: packages/ui/tests/component/content-link.test.ts, html-preview.test.ts (*a link in the page takes the
+             shared link gesture*), preview-follow.test.ts, notification-limit-warning.test.ts.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ specs/045-clickable-file-links/spec.md FR-169c records the shared gesture on the same branch.
+Deferred: ⚠ the Help window's guide links and main's unused `throng:preview:openExternal` / About channel, tracked
+          in the reference's known gaps.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 8.3.0 → 8.4.0
 Bump rationale: MINOR. The maintainer's v1 review of 2026-11-28 asked that every panel dialog (Go to Line, Go to
                 Heading, Go to Row, the counted inserts, Go to Page) and every app dialog (Quick Find and the rest)

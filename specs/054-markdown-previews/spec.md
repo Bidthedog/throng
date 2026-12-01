@@ -547,6 +547,7 @@ starting state; repeat with a diagram's Full Pane.
   source as a fenced `mermaid` block** when it is **Plain text**. The image is the diagram as currently
   themed, at its natural size, unaffected by its zoom or pan. Copying from a standalone Mermaid preview
   follows the same rule for the whole diagram.
+  *Superseded in part by 082 FR-062 (082, 2026-11-30) — a copy above the picture pixel bound is not made at natural size.*
 - **FR-049b**: A Markdown preview MUST **embed a Mermaid file** written as `![[diagram.mmd]]` or
   `![alt](diagram.mmd)` (also `.mermaid`): the file is drawn in place as an inline diagram, exactly as a
   `mermaid` block would be. The reference resolves like a local image's — relative to the document's

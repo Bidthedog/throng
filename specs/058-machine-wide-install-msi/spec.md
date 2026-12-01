@@ -526,6 +526,7 @@ publish gate refuses, naming what is missing.
   changed, attaches to a newer copy's background component instead of replacing it, because its own
   rule (#192) never retires a component it did not start from its own folder; the newer copy's
   terminals are left running.)*
+  *Superseded in part by 082 FR-028 (082, 2026-11-30) — replacing a background component applies only to one confirmed as the user's own.*
 - **FR-022**: Downgrade refusal (020 FR-016a) governs replacing a copy **in place** only. Installing an
   older version as a separate copy — another installer, another scope, or an archive extracted
   elsewhere — MUST be allowed.

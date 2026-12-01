@@ -513,6 +513,7 @@ icon sets folder in a plain text editor and follow it to override one icon.
 - **FR-071**: A theme whose file lacks a token MUST draw that theme's own value for it: a built-in's shipped
   value, and for a custom theme the base theme the upgrade fills it from — never another theme's (#643).
   The value the file does hold MUST stand.
+  *Superseded in part by 082 FR-139 (082, 2026-11-30) — a custom theme's hover link underline inherits from its own link colour, not the base theme.*
 
 **Upgrade**
 
