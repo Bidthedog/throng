@@ -16,7 +16,8 @@ plausible body is how an unreviewed release ships.
 ## Notes, then a fixed footer
 
 The body is always *notes, then a fixed footer* — the unrecognised-app warning, how to verify a
-download, one **SHA-256 row per artifact against its own filename**, and the source revision. New
+download, one **SHA-256 row per artifact against its own filename**, and the source revision with the bundled
+Node.js version beside it (`--runtime`, read from the `runtime-version` artifact the pipeline's resolve job uploads). New
 content goes above the footer, never in place of it, including when the body has to be shortened to
 fit: the notes are the half with a fallback, the footer is the half without.
 
@@ -28,7 +29,7 @@ release that genuinely has nothing user-visible in it publishes by saying so, in
 changelog cannot pass as an uneventful release.
 
 ```bash
-node scripts/release-notes.mjs render --version <v> --artifacts "$(node scripts/artifact-set.mjs checksums)"
+node scripts/release-notes.mjs render --version <v> --runtime <node version> --artifacts "$(node scripts/artifact-set.mjs checksums)"
 ```
 
 Its exit codes are listed in [`SKILL.md`](../SKILL.md) step 7. The source revision comes from

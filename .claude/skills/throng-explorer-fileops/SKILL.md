@@ -11,7 +11,7 @@ description: Load before working on the project file explorer and every filesyst
   `target`, `naming`, `exclude`, `path-rules`, `path-forms`, `open-intent`),
   `packages/core/src/fs/path-id.ts`, `packages/core/src/fileop-undo/undo-stack.ts`.
 - **Main process** — `files-service.ts`, `files-ipc.ts`, `node-file-system.ts`,
-  `node-file-watcher.ts`, `explorer-watcher.ts`, `recycle-bin-restore.ts`, `undo-service.ts`.
+  `node-file-watcher.ts`, `explorer-watcher.ts`, `undo-service.ts` (the Windows Recycle Bin restore is `packages/platform-windows/src/recycle-bin-restore.ts`).
 - **Renderer** — `renderer/explorer/` (`file-tree.tsx` on react-arborist, `tree-node.tsx`,
   `tree-icons.ts`, `tree-drag-store.ts`, `use-explorer-data.ts`, `explorer-commands.ts`,
   `explorer-keybindings.ts`, `context-menu-items.ts`, `error-boundary.tsx`).

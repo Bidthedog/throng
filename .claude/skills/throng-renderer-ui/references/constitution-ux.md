@@ -350,3 +350,12 @@ menu longer without making either easier to find.
   A change that adds or alters an action control MUST NOT be considered complete, and a PR MUST NOT be
   merged, while that control uses a text label outside the stated exception, or takes its icon or
   colours from anywhere but the theme.
+
+## Notice wording (v9.1.0)
+
+**Every notice, toast, card or banner that reports a problem opens with the problem, addressed to the user, then
+says what it stops, then, where one exists, what to do.** It never opens with what a feature is for, or with what
+the user may not do. "git is not set, so the explorer does not dim ignored files. Choose its path in the program
+settings." is the shape; "Asks which files a project ignores, so the explorer can dim them: git is not set." is
+not. The action a notice offers stays a control in its top-right group (Toast controls); the text names it only
+where no control carries it.

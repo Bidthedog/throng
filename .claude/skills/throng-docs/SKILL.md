@@ -29,6 +29,7 @@ other file mentions it in a clause and links there. The rules below are the main
 | `docs/architecture.md` | All architecture, per domain, with mermaid component and topology diagrams | User instructions |
 | `docs/testing.md` | High level: the layers, the commands, the gate, the two E2E lanes; points at the `throng-testing` skill and its references | The detail the skill's references hold |
 | `docs/releasing.md` | High level: what a release is; points at the `throng-release` skill and its references | The procedure |
+| `docs/threat-model.md` | Assets, attacker model, trust boundaries, entry points, and per surface the controls and the areas to review | Open or unfixed vulnerabilities (those go privately through `SECURITY.md`) |
 
 **New file?** Only when a topic has no home above, and it is added to `docs/README.md` and to this
 table in the same change.

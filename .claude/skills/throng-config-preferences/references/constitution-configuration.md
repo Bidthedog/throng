@@ -1,4 +1,4 @@
-# Themes, quoted settings, editor completeness and digit grouping — constitution detail
+# Themes, quoted settings, external programs, editor completeness and digit grouping — constitution detail
 
 Binding: constitution Principle X and Development Workflow & Quality Gates (`.specify/memory/constitution.md`, *X. Externalised Configuration; Development Workflow & Quality Gates*). The
 constitution keeps a one-line MUST for each rule below and points here for its detail, which was
@@ -46,6 +46,69 @@ reads the setting.
   that the file was too large (`packages/ui/src/main/preview-service.ts`, the editor loader's
   refusal); 077 T055 fixed it the same day. A newly found one is listed here, with its file, until
   it is fixed.
+
+## Principle X — external programs are the user's to confirm (known gaps included)
+
+**External programs are the user's to confirm.** A program throng runs for the user is one the
+user has seen and chosen. Added at v8.5.0, extended at v8.6.0 and v8.7.0 (2026-11-30, spec 082, #694) and reshaped at v9.0.0 (2026-12-01).
+
+- **Scope.** Every external program throng, its background component, its terminal hosts or its
+  in-app actions start: helper programs (version control, the OS's shell and registry tools, font
+  and process listers, privilege prompts) and shells (built-in flavours and custom ones). Outside
+  the rule: throng's own binaries (the background component, the terminal host, the resource
+  collector, the runtime throng ships), handing a file to the OS's own open action (Open in OS
+  Default Program, OS file-manager reveal), and installer actions, which run before Preferences
+  exist and use only the operating system's own tools by absolute path (spec 082 FR-017).
+- **Detection.** When a program has no stored path (see Later finds), throng detects one from the operating
+  system's own folders and absolute search-path entries, skipping relative entries, the folder
+  throng was launched from and every opened project folder. Detection never runs the program it
+  finds.
+- **Confirmation.** On the first start with no confirmed paths, including the first start after
+  an upgrade that introduces the rule, one dialog lists every program throng uses, in groups, with
+  the path it detected (or none), what throng uses it for and what fails without it. The user can
+  edit, clear or deny any program, or restore the path throng detected. Confirm stores every choice
+  as shown and records the dialog as seen. "I'll do this later" (or Esc) closes it and stores
+  nothing: throng starts no unconfirmed program, the features that need one say it is not set, and
+  the dialog returns at every start until the user confirms. The choices are the user's
+  responsibility.
+- **Not set.** A program whose stored path is empty is not set, and every feature that relies on
+  it is disabled while it stays so, saying so where the user would reach it, with a link to the
+  setting.
+- **Denied.** A denied program keeps its stored path, but throng never starts it, never offers it
+  again and raises no missing-program notice; every feature that relies on it is disabled, saying
+  so where the user would reach it, with a way to open the program dialog.
+- **Later finds.** On every later start throng detects only programs with no stored path, or
+  whose path is empty because nothing was found at confirmation, including a helper a newer
+  release adds. When it finds any, the same dialog lists only those. A path the user confirmed or
+  cleared is never listed again.
+- **Seeded settings.** A settings file that already holds a path, or an explicit empty path, for
+  every external program throng uses counts as confirmed, and the dialog does not appear. This is
+  how automated tests and pre-configured machines start. The shipped app has no other way past
+  the dialog: no switch, flag or environment variable.
+- **Ownership.** Each path is the user's to change at any time; Preferences opens the same
+  program dialog. throng never re-detects, repairs or replaces a stored path on its own, and never
+  starts a program by bare name. Detection may run to offer a path in the dialog; it stores nothing
+  the user did not choose.
+- **Guard.** Before every start throng checks that the stored path names an existing program.
+  When it does not, throng starts nothing in its place and raises one notice naming the program
+  and what will not work, with a button that shows its setting; the feature degrades as it does
+  when the program is absent.
+- **Catalogue.** Every external program throng starts has an entry in the program catalogue
+  (`packages/core/src/config/external-programs.ts`): its group, its purpose and the sentence that
+  completes "Without it, ...", added in the same change that first starts it, so the program dialog
+  lists it, and the user guide describes it in that same change. `external-program-guard.test.ts`
+  proves every start goes through the confirmed-path resolver; `guide-external-programs.test.ts`
+  proves every entry is in the guide.
+- **No bundling, documented use.** throng bundles no helper program. The user guide names each
+  external program, what throng uses it for, and what fails without it.
+- This is an **end-state requirement** under the Incremental Delivery rule, binding on new work
+  immediately. Known violations: **none open.** The audit of 2026-11-30 found every helper and detected shell
+  started by bare name or an unconfirmed path, and spec 082 FR-014 to FR-014e (#694) closed them: helpers and shells
+  now start through the confirmed-path resolver (`packages/core/src/config/external-programs.ts`); the Windows
+  elevation check asks the OS for the process token and starts no program, the Linux clock-tick read uses `/proc`,
+  the background component's bare-`node` fallback is gone, and the Windows installer's PATH edit starts the OS's own
+  PowerShell by absolute path. A program the background component or its terminal host finds not set or gone is
+  reported to UI main (`externalPrograms.problem`, 082 T227) and raises the same one notice as one UI main finds. A newly found one is listed here, with its file, until it is fixed.
 
 ## Quality gate — configuration editors stay in sync with all configurable options
 
