@@ -66,7 +66,7 @@ import { installEmbeds } from './embeds.js';
 import { installCallouts } from './callouts.js';
 import { installMath, mathFenceHtml, type MathRuleOptions } from './math.js';
 import { DIAGRAM_HEIGHT_ATTRIBUTE, parseDiagramHeight } from '../../diagram/diagram-host.js';
-import { logExpected } from '@throng/core';
+import { logExpected, taskItemText } from '@throng/core';
 import { escapeHtml } from '@throng/core';
 
 /**
@@ -424,7 +424,8 @@ function renderFrontMatter(raw: string, md: MarkdownItInstance, env: Env): strin
 /** Self-closing block tokens that still render an element worth anchoring. */
 const ANCHORED_LEAVES = new Set(['hr', 'fence', 'code_block', 'throng_math_block']);
 
-const TASK_MARKER = /^\[([ xX])\](?:\s|$)/;
+// 082 FR-067: the same whitespace core's locator reads (`[ \t]`), so a box the preview draws is one the toggle can find.
+const TASK_MARKER = /^\[([ xX])\](?:[ \t]|$)/;
 
 const ALIGNMENT = /^text-align:(left|center|right)$/;
 
@@ -438,6 +439,7 @@ const ALIGNMENT = /^text-align:(left|center|right)$/;
  */
 function taskLists(state: StateCore): void {
   const { tokens } = state;
+  let sourceLines: string[] | null = null;
   for (let i = 2; i < tokens.length; i += 1) {
     const inline = tokens[i];
     if (inline.type !== 'inline' || tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') {
@@ -447,6 +449,12 @@ function taskLists(state: StateCore): void {
     if (!marker) continue;
     const first = inline.children?.[0];
     if (!first || first.type !== 'text' || !first.content.startsWith(marker[0])) continue;
+    // 082 FR-067: a box is drawn only on an item whose own source line the toggle reads as a task (`- - [ ] x` is not one).
+    const itemAt = tokens[i - 2].map?.[0];
+    if (itemAt !== undefined) {
+      sourceLines ??= state.src.split(/\r\n|\n|\r/);
+      if (taskItemText(sourceLines[itemAt] ?? '') === null) continue;
+    }
 
     first.content = first.content.slice(marker[0].length);
     inline.content = inline.content.slice(marker[0].length);

@@ -100,12 +100,19 @@ export function startPageUrl(base: string = HELP_BASE_URL): string {
   return checked(base);
 }
 
-/** A task's section. Throws for a page and anchor the guide map does not hold. */
+/**
+ * A task's section, or with no anchor the top of its page (082 FR-177). Throws for a page and anchor the guide map
+ * does not hold, and for a page it holds no task on.
+ */
 export function helpUrl(
-  target: { page: GuidePageSlug; anchor: string },
+  target: { page: GuidePageSlug; anchor?: string },
   options: { base?: string; map?: readonly GuideTask[] } = {},
 ): string {
   const map = options.map ?? GUIDE_MAP;
+  if (target.anchor === undefined) {
+    if (!map.some((t) => t.page === target.page)) throw new Error(`no guide page ${target.page}`);
+    return `${checked(options.base ?? HELP_BASE_URL)}${pagePath(target.page)}`;
+  }
   if (!map.some((t) => t.page === target.page && t.anchor === target.anchor)) {
     throw new Error(`no guide task ${target.page}#${target.anchor}`);
   }
@@ -120,6 +127,30 @@ function referenceUrl(registry: MetadataRegistry, reference: string, what: strin
   const descriptor = registry.find((d) => d.key === key);
   if (descriptor === undefined) throw new Error(`no ${what} ${key}`);
   return `${checked(base)}${reference}${referenceSlug(descriptor.group)}/#${key}`;
+}
+
+/**
+ * A group's own page in a reference, at its top: the page its descriptors' entries sit on (FR-026), for F1 over a
+ * section title (082 FR-185). Throws, naming the group, when the registry holds no descriptor in it.
+ */
+function referenceGroupUrl(registry: MetadataRegistry, reference: string, what: string, group: string, base: string): string {
+  if (!registry.some((d) => d.group === group)) throw new Error(`no ${what} group ${group}`);
+  return `${checked(base)}${reference}${referenceSlug(group)}/`;
+}
+
+/** The preferences reference's page for a Settings group. Throws for a group the registry does not hold. */
+export function settingGroupHelpUrl(group: string, base: string = HELP_BASE_URL): string {
+  return referenceGroupUrl(SETTINGS_METADATA, PREFERENCES_REFERENCE, 'setting', group, base);
+}
+
+/** The key bindings reference's page for a group. Throws for a group the registry does not hold. */
+export function keyBindingGroupHelpUrl(group: string, base: string = HELP_BASE_URL): string {
+  return referenceGroupUrl(KEYBINDINGS_METADATA, KEY_BINDINGS_REFERENCE, 'key binding', group, base);
+}
+
+/** The theme settings reference's page for an area. Throws for a group the registry does not hold. */
+export function themeGroupHelpUrl(group: string, base: string = HELP_BASE_URL): string {
+  return referenceGroupUrl(THEME_METADATA, THEME_SETTINGS_REFERENCE, 'theme token', group, base);
 }
 
 /** A setting's entry in the preferences reference, on its group's page. Throws for an unknown key. */

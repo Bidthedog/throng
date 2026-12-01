@@ -1,4 +1,4 @@
-import type { InstalledCopy } from '@throng/core';
+import type { InstalledCopy, ProgramResolution } from '@throng/core';
 
 /**
  * 063 FR-010 — the installed-version notice's Restart: start the installed copy, once this one has gone.
@@ -30,11 +30,18 @@ export interface RestartDeps {
   quit(): void;
   spawnDetached(file: string, args: readonly string[]): StartedProcess;
   log(line: string): void;
+  /** Where a program is: the confirmed path (082 FR-014). */
+  programs(id: string): ProgramResolution;
 }
 
 export function restartIntoInstalledCopy(copy: InstalledCopy, deps: RestartDeps): void {
-  if (deps.platform === 'linux') {
-    const started = deps.spawnDetached('/bin/sh', ['-c', WAIT_THEN_START, 'throng-restart', String(deps.pid), copy.launcher]);
+  const sh = deps.platform === 'linux' ? deps.programs('sh') : null;
+  if (sh !== null && sh.kind !== 'ok') {
+    // The shell is not set or no longer exists: Electron's own relaunch, which starts no program.
+    deps.log(`restart: sh is ${sh.kind === 'missing' ? `missing (${sh.path})` : 'not set'}, using Electron's relaunch`);
+    deps.relaunch(copy.launcher);
+  } else if (sh !== null) {
+    const started = deps.spawnDetached(sh.path, ['-c', WAIT_THEN_START, 'throng-restart', String(deps.pid), copy.launcher]);
     // A restart with the flag still beats no restart at all, and the failure is left in the log.
     started.on('error', (error) => {
       deps.log(`restart: could not start the installed copy's launcher, using Electron's relaunch: ${error.message}`);

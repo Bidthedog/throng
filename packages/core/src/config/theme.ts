@@ -4,9 +4,10 @@
  * resolved tokens into CSS custom properties (`--throng-*`). No OS/DOM here.
  */
 import { readableTextOn } from './colour-math.js';
+import { isCssColour } from './css-colour.js';
 import { deriveFileIconColours } from './file-icon-colours.js';
 import { deriveCalloutColours } from './callout-colours.js';
-import { deriveTintColours } from './tint-colours.js';
+import { atFullStrength, deriveTintColours } from './tint-colours.js';
 
 export interface ThemeFonts {
   family: string;
@@ -575,7 +576,8 @@ export function resolveSplitColour(theme: Theme, token: string): string | undefi
   // application would render with no background at all — white text floating over the workspace.
   //
   // The Themes editor makes this one keystroke away: select the hex field, press Delete.
-  const set = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+  // 082 FR-064: and it must be a colour. A value that is not one is no value, and the token falls back as an unset one does.
+  const set = (v: unknown): v is string => isCssColour(v);
 
   const colours = theme.colours ?? {};
   const own = colours[token];
@@ -586,7 +588,9 @@ export function resolveSplitColour(theme: Theme, token: string): string | undefi
   let parent = TOKEN_PARENT[token];
   for (let hops = 0; parent !== undefined && hops < Object.keys(TOKEN_PARENT).length; hops += 1) {
     const inherited = colours[parent];
-    if (set(inherited)) return inherited;
+    // 082 FR-139 — the hover underline taken from the resting one (or the accent) is drawn at full strength: the resting
+    // underline is stored faded, and hover is the emphasised state.
+    if (set(inherited)) return token === 'linkUnderlineHover' ? (atFullStrength(inherited) ?? inherited) : inherited;
     parent = TOKEN_PARENT[parent];
   }
 
@@ -600,7 +604,9 @@ export function resolveSplitColour(theme: Theme, token: string): string | undefi
  */
 export function toCssVariables(theme: Theme): Record<string, string> {
   const vars: Record<string, string> = {};
-  const colours = { ...THRONG_THEME.colours, ...theme.colours };
+  // 082 FR-064: a value that is not a colour never reaches a window; the token keeps throng's default instead.
+  const own = Object.fromEntries(Object.entries(theme.colours ?? {}).filter(([, value]) => isCssColour(value)));
+  const colours = { ...THRONG_THEME.colours, ...own };
   for (const [token, value] of Object.entries(colours)) {
     vars[`--throng-colour-${token}`] = value;
   }
@@ -630,8 +636,7 @@ export function toCssVariables(theme: Theme): Record<string, string> {
   // Emptiness counts as unset, not as a colour: clearing the field in the Themes editor is exactly
   // how a user says "go back to inheriting", and the resolver already agrees (see resolveSplitColour).
   for (const token of OPTIONAL_THEME_COLOUR_TOKENS) {
-    const own = theme.colours?.[token];
-    if (typeof own !== 'string' || own.trim() === '') delete vars[`--throng-colour-${token}`];
+    if (!isCssColour(theme.colours?.[token])) delete vars[`--throng-colour-${token}`];
   }
   // 057 FR-136 — the number inside the attention circle, DERIVED from its fill by 046 FR-072a's
   // black-or-white rule rather than given a token of its own, so a user's own `attentionMark` gets a

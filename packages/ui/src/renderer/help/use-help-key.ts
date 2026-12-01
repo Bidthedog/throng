@@ -13,13 +13,29 @@ import { useEffect, useRef } from 'react';
 import { resolveAction, startPageUrl } from '@throng/core';
 import { resolveKeydown, windowProducedEvent } from '../config/chord-key.js';
 import { useKeybindings } from '../config/config-store.js';
+import { focusedHelpUrl } from '../common/help-link.js';
 import { effectiveHelpBase, openHelp } from './help-opener.js';
 
-export function useHelpKey(): void {
+/**
+ * Whether `e` is the user's live `help.open` chord. A dialog that opens its own section of the guide asks this and
+ * leaves the window's start-page route alone (082 FR-014k).
+ */
+export function isHelpKey(e: KeyboardEvent, keybindings: Parameters<typeof resolveAction>[0]): boolean {
+  return resolveKeydown(e, (ev) => resolveAction(keybindings, ev, 'explorer'), windowProducedEvent(e)) === 'help.open';
+}
+
+/**
+ * `section` is the guide URL F1 opens in a window that has a section of its own (082 FR-162: the same one its (?) opens);
+ * without it F1 opens the guide's start page. A function is asked at the key press, for a window whose section depends on
+ * what has focus or is under the pointer (Preferences, 082 FR-181, FR-183).
+ */
+export function useHelpKey(section?: string | (() => string | undefined)): void {
   const keybindings = useKeybindings();
   // Read through a ref so a rebind does not depend on the listener being re-subscribed in time.
   const live = useRef(keybindings);
   live.current = keybindings;
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -30,7 +46,9 @@ export function useHelpKey(): void {
       const action = resolveKeydown(e, (ev) => resolveAction(live.current, ev, 'explorer'), windowProducedEvent(e));
       if (action !== 'help.open') return;
       e.preventDefault();
-      openHelp(startPageUrl(effectiveHelpBase()));
+      // 082 FR-175: a Preferences control with a (?) of its own opens that (?)'s section.
+      const own = sectionRef.current;
+      openHelp(focusedHelpUrl(document.activeElement) ?? (typeof own === 'function' ? own() : own) ?? startPageUrl(effectiveHelpBase()));
     };
     // BUBBLE phase on purpose (the dispatcher is capture, to beat a terminal; these windows have none):
     // a consumer that stops the key on its way down, as the capture box does, is never overridden.

@@ -10,6 +10,9 @@ import {
 } from '@dnd-kit/core';
 import { formatGrouped, planConfirmations } from '@throng/core';
 import { useSubWorkspaces } from '../state/subworkspaces-store.js';
+import { useDetach } from '../workspace/detach-context.js';
+import { useWorkspaceOptional } from '../state/workspace-store.js';
+import { confirmDirtySubWorkspaceDelete, panelsOf, releaseSubWorkspacePanels } from '../workspace/destroy-panels.js';
 import { useErrorNotice } from '../common/notification.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { useAppSettings } from '../config/config-store.js';
@@ -19,6 +22,7 @@ import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
 import { ColourField } from '../common/colour-picker.js';
+import { setActivePane, useActivePane } from '../workspace/active-pane.js';
 
 const dragId = (id: string): string => `subws|${id}`;
 const parseDragId = (id: string): string | null => (id.startsWith('subws|') ? id.slice(6) : null);
@@ -67,6 +71,8 @@ export function SubworkspacesPanel({
   useErrorNotice(error, 'subworkspace-error', errorSubject ?? { kind: 'none' }, clearError, errorAction);
 
   const confirm = useConfirm();
+  const detach = useDetach();
+  const workspace = useWorkspaceOptional();
   const settings = useAppSettings();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   // 067 FR-124 — the sub-workspace this panel just made: Enter in its name box also opens it.
@@ -110,6 +116,16 @@ export function SubworkspacesPanel({
   };
 
   const destroy = async (id: string, name: string): Promise<void> => {
+    // 082 FR-118, FR-121 — unsaved work in the editors this sub-workspace owns is asked about first, once, at
+    // every confirmation level. Cancel, or a failed save, leaves the sub-workspace exactly as it was.
+    const full = detach?.subWorkspaces.find((s) => s.id === id);
+    const owned = full ? panelsOf(full.tabs.map((t) => t.root)).filter((p) => p.originProjectId === `subworkspace:${id}`) : [];
+    // The panels that stay: this window's layout, and every other sub-workspace's tabs (FR-119).
+    const surviving = [
+      workspace?.layout,
+      ...(detach?.subWorkspaces ?? []).filter((s) => s.id !== id).map((s) => ({ tabs: s.tabs }) as never),
+    ];
+    if (!(await confirmDirtySubWorkspaceDelete(owned, name, surviving))) return;
     // Configurable confirmation level (settings.confirmations.destroySubWorkspace,
     // default "double" → a summary then the wry "absolutely sure").
     const plan = planConfirmations('subWorkspace', settings.confirmations);
@@ -133,7 +149,10 @@ export function SubworkspacesPanel({
       });
       if (!sure) return;
     }
+    // The daemon ends the owned sessions with the delete, the window open or closed (FR-122); what the panels
+    // hold here and in main is released with it.
     await remove(id);
+    releaseSubWorkspacePanels(owned, id);
   };
 
   const trackReorder = (id: string) => (e: PointerEvent): void => {
@@ -198,10 +217,15 @@ export function SubworkspacesPanel({
     void reorder(others);
   };
 
+  const active = useActivePane() === 'subworkspaces';
+
   return (
     <div
-      className={`panel subworkspaces-panel${minimised ? ' panel--minimised' : ''}`}
+      className={`panel subworkspaces-panel${minimised ? ' panel--minimised' : ''}${active ? ' subworkspaces-panel--active' : ''}`}
       data-testid="subworkspaces-panel"
+      // 082 FR-172 — a focus target of its own, as the Projects panel above it is: the same highlight, by press and by focus.
+      onPointerDown={() => setActivePane('subworkspaces')}
+      onFocus={() => setActivePane('subworkspaces')}
       // 068 FR-036 — every panel action has a menu item: Minimise / Restore is also in the panel's menu.
       onContextMenu={(e) => {
         if (!contextMenu || !onToggleMinimise) return;

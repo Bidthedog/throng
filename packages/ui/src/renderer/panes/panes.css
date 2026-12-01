@@ -44,8 +44,10 @@
  * learned "an outlined pane is the one my keyboard acts on" from the File Explorer sees the same
  * cue here. No project-colour override — the Projects panel lists every project, not one.
  */
-.pane-explorer__body--active::after,
-.projects-panel--active::after {
+.explorer-panel--active::after,
+.projects-panel--active::after,
+.subworkspaces-panel--active::after,
+.notifications-panel--active::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -56,7 +58,10 @@
   z-index: 5;
 }
 
-.projects-panel {
+.projects-panel,
+.explorer-panel,
+.subworkspaces-panel,
+.notifications-panel {
   position: relative;
 }
 
@@ -65,7 +70,7 @@
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
-  padding: 12px;
+  padding: var(--throng-notice-padding);
   text-align: center;
   color: var(--throng-colour-textMuted);
   /* font from the paneText typography role (theme.css) */

@@ -42,7 +42,7 @@ export function registerRendererDebugLogIpc(
     } catch (error) {
       // An uncaught throw in an ipcMain listener would take main down. The log that failed cannot
       // record its own failure, so it goes to stderr (066 contract *The logger's own failures*).
-      reportOwnFailure('write a renderer debug line', error);
+      reportOwnFailure('write a renderer debug line', error, anonymiser);
     }
   });
 }

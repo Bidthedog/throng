@@ -110,13 +110,27 @@ export type NoticeContent = Omit<Notice, 'id'>;
  * PART, and the part list is what both the card and the clipboard are built from.
  */
 export function noticeHeading(
-  n: Pick<Notice, 'title' | 'action' | 'severity' | 'subject'>,
+  n: Pick<Notice, 'title' | 'action' | 'severity' | 'subject'> & Partial<Pick<Notice, 'origin' | 'place'>>,
 ): string | undefined {
   if (n.title) return n.title;
-  const subject = n.subject ? formatSubject(n.subject) : '';
+  // 082 FR-163: a notice that shows its place names it once, there. The heading then carries only the subject's own
+  // name (a terminal's shell, the panel in "Couldn't rename X"), never the Project — Tab — Panel the place states.
+  const placed = !!n.subject && noticePlaceText({ origin: n.origin, place: n.place, subject: n.subject }) !== '';
+  const subject = n.subject ? subjectOwnName(n.subject, placed) : '';
   if (subject) return n.action ? `Couldn't ${n.action} ${subject}` : subject;
   if (n.severity === 'error' && n.action) return `An error occurred when you tried to ${n.action}`;
   return undefined;
+}
+
+/** The subject as the heading names it: in full, or just its own name where the notice's place already says the rest. */
+function subjectOwnName(subject: NoticeSubject, placed: boolean): string {
+  if (!placed) return formatSubject(subject);
+  if (subject.kind === 'terminal') {
+    return formatSubject(subject, { project: subject.project, tab: subject.tab, panel: subject.panel });
+  }
+  if (subject.kind === 'panel') return formatSubject(subject, { project: subject.project, tab: subject.tab });
+  if (subject.kind === 'tab') return formatSubject(subject, { project: subject.project });
+  return formatSubject(subject);
 }
 
 /**
@@ -328,6 +342,23 @@ function copyBlocks(shown: readonly (string | undefined)[], hidden: readonly (st
 }
 
 /**
+ * What the subject adds under Details (082 FR-163): only what the shown lines do not already say. The place states the
+ * project, tab and panel, and a heading that is the subject says all of it, so neither is written a second time. A
+ * terminal's shell is the one part a place never carries, and stays unless the heading names it.
+ */
+function subjectDetail(n: NoticeContent, parts: readonly NoticePart[]): string | undefined {
+  const subject = n.subject;
+  if (!subject) return undefined;
+  const shown = parts.filter((p) => p.kind === 'heading' || p.kind === 'place').map(partText);
+  if (noticePlaceText(n) !== '') {
+    if (subject.kind !== 'terminal') return undefined;
+    return shown.some((t) => t.includes(subject.flavour)) ? undefined : subject.flavour;
+  }
+  const full = formatSubject(subject);
+  return shown.includes(full) ? undefined : full;
+}
+
+/**
  * A notice as PLAIN TEXT, for the clipboard (FR-048/FR-049, ordered by 050 FR-037).
  *
  * Every part the card renders, in render order; then the parts it never renders — the subject in
@@ -340,7 +371,7 @@ export function noticeToText(n: NoticeContent): string {
   return copyBlocks(
     parts.map(partText),
     [
-      n.subject ? formatSubject(n.subject) : undefined,
+      subjectDetail(n, parts),
       ...parts.flatMap((part) => (part.kind === 'affected' ? affectedDetailLines(part) : [])),
       n.copyDetail,
     ],

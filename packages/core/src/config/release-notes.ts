@@ -191,6 +191,8 @@ export interface ComposeReleaseBodyInput {
   artifacts: readonly ReleaseArtifact[];
   /** The exact source revision the artifacts were built from (020 FR-035). */
   commitSha: string;
+  /** The Node.js version bundled into every artifact, named beside the revision (082 FR-077). */
+  runtimeVersion?: string;
   /** Steps that could not be proven on the runner; each is listed by name above the table (058). */
   verificationGaps?: readonly UnprovenGap[];
   /** Overridable for tests; defaults to {@link RELEASE_BODY_MAX_LENGTH}. */
@@ -231,6 +233,7 @@ function renderNotes(notes: ReleaseNotes): string {
 function renderFooter(
   artifacts: readonly ReleaseArtifact[],
   commitSha: string,
+  runtimeVersion: string | undefined,
   gaps: readonly UnprovenGap[],
 ): string {
   // One row per FILE, whatever its scope count (058 FR-032), each saying who it is for (FR-033).
@@ -270,7 +273,7 @@ function renderFooter(
     '|---|---|---|---|',
     rows,
     '',
-    `Built from ${commitSha}.`,
+    `Built from ${commitSha}.${runtimeVersion ? ` Bundled runtime: Node.js ${runtimeVersion}.` : ''}`,
   ].join('\n');
 }
 
@@ -284,7 +287,7 @@ function renderFooter(
 export function composeReleaseBody(input: ComposeReleaseBodyInput): string {
   const { notes, artifacts, commitSha, maxLength = RELEASE_BODY_MAX_LENGTH } = input;
 
-  const footer = renderFooter(artifacts, commitSha, input.verificationGaps ?? []);
+  const footer = renderFooter(artifacts, commitSha, input.runtimeVersion, input.verificationGaps ?? []);
   const full = `${renderNotes(notes)}\n\n${footer}`;
   if (full.length <= maxLength) return full;
 

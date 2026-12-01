@@ -29,8 +29,14 @@
  * reader's own, or inside it. A reader joining or leaving re-asks the watch in place (`rescopeWatch`) rather than
  * opening a second one — so Quick Open's "show hidden" widens the project's one watch and narrowing it again costs
  * nothing (033 FR-069, #274), and an editor on a file inside `node_modules` is told when its file changes.
+ *
+ * **A watch above a linked folder does not cover what lies through it.** A recursive watch does not follow a link: it
+ * reports the link itself and nothing inside the folder it leads to, and macOS reports changes there under the real
+ * path. So a reader whose folder is reached through a link below the watch opens its own. (On macOS `/var` is a link;
+ * a watch on `/` had served every project under `/var/folders/…` and the tree heard none of its changes.)
  */
-import { statSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { lstatSync, statSync } from 'node:fs';
 import {
   logExpected,
   normaliseForCompare,
@@ -52,6 +58,16 @@ const folderExists = (dir: string): boolean => {
     return statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
   } catch (error) {
     logExpected('shared-file-watcher: probe', 'an unreadable folder is treated as absent until it can be read', error);
+    return false;
+  }
+};
+
+/** Is `path` a link? The default probe for the folders between a watch and a reader below it. Missing is not a link. */
+const folderIsLink = (path: string): boolean => {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+  } catch (error) {
+    logExpected('shared-file-watcher: link probe', 'an unreadable folder is read as no link; the reader is served as before', error);
     return false;
   }
 };
@@ -152,7 +168,16 @@ export class SharedFileWatcher implements IFileWatcher {
     private readonly inner: IFileWatcher,
     /** Whether a folder is there; injected so the rule for a reader whose folder went is testable. */
     private readonly exists: (dir: string) => boolean = folderExists,
+    private readonly isLink: (path: string) => boolean = folderIsLink,
   ) {}
+
+  /** Whether `dir`, or a folder between it and the watch keyed `coverKey` above it, is a link. */
+  private linkBetween(dir: string, coverKey: string): boolean {
+    for (let here = dir; normaliseForCompare(here) !== coverKey && dirname(here) !== here; here = dirname(here)) {
+      if (this.isLink(here)) return true;
+    }
+    return false;
+  }
 
   /** How many underlying watches are open — one per watched directory tree. */
   get openWatches(): number {
@@ -218,7 +243,8 @@ export class SharedFileWatcher implements IFileWatcher {
       shared.readers.add(reader);
       this.rescopeFor(shared, reader);
     } else {
-      const covering = this.coveringWatch(key);
+      const found = this.coveringWatch(key);
+      const covering = found && !this.linkBetween(dir, found.key) ? found : undefined;
       if (covering) {
         shared = covering;
         reader = { onChange, onFailed: options?.onFailed, below: key, dir, belowRel: key.slice(covering.key.length + 1), excluded };

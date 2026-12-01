@@ -167,6 +167,7 @@ export interface TerminalValues {
 
 export const terminalPanelType: PanelTypeDescriptor<TerminalValues> = {
   id: TERMINAL_KIND,
+  help: { page: 'terminals' }, // 082 FR-164, FR-180: the top of the page; only a FOCUSED terminal passes F1 through (080 FR-010)
   label: 'Terminal',
   icon: 'terminal',
   inputs: [

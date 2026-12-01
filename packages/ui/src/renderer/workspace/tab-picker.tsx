@@ -15,6 +15,7 @@ import { type ReactElement } from 'react';
 import { collectPanels, countPanels, truncateGraphemes, type Tab } from '@throng/core';
 import { TabMark } from '../attention/holder-marks.js';
 import { Picker, type PickerEntry } from '../common/picker.js';
+import { helpFor } from '../help/modal-help-sections.js';
 
 /**
  * Open the picker from outside the strip — the `tabs.openPicker` chord (T5, T7).
@@ -78,6 +79,7 @@ export function TabPicker({
   return (
     <Picker
       title="Go to tab"
+      help={helpFor('tabPicker', 'Go to tab')}
       /*
        * `tabpicker`, not `tab-picker`. Roughly twenty existing specs select tabs with
        * `[data-testid^="tab-"]`, and every id this control derives from its prefix would be caught

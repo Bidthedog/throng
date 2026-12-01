@@ -28,7 +28,58 @@ export interface CrossProject {
  * what it sent to the Recycle Bin to make room. A paste that replaced nothing records a plain `move`
  * (a cut) or nothing at all (a copy, FR-022).
  */
+/**
+ * What a paste put on disk for one copied item, written as the copy lands (082 FR-081). Undo compares each
+ * copy with this before it changes anything, so work added to a copy since the paste is never trashed.
+ * `to` is the absolute destination, as in `copied`. A folder is listed once and each of its entries has its
+ * own record, so a changed file deep inside shows too. A tree of more entries than the record may hold is one
+ * `tree` record with a count and a digest, so the entry stays far below the daemon's request line.
+ */
+export interface PlacedItem {
+  to: string;
+  kind: 'file' | 'folder' | 'link' | 'tree';
+  /** Trees only: how many entries the paste placed under `to`. */
+  count?: number;
+  /** Trees only: SHA-256 over every entry's relative path, kind, size and modified time. */
+  digest?: string;
+  /** Files only. */
+  size?: number;
+  mtimeMs?: number;
+  /** SHA-256 of a file of 1 MB or less. */
+  hash?: string;
+  /** Folders only: the names the paste placed directly inside. */
+  children?: string[];
+}
+
+/** Why an undo of a paste or drop changed nothing (082 FR-081 to FR-083a), and whether its entry left the stack. */
+export interface UndoRefusal {
+  reason: 'changed' | 'unrecoverable' | 'trashUnavailable';
+  /** The first item the refusal is about. */
+  item: string;
+  /** True when the entry was removed from the undo stack because no retry can succeed. */
+  dropped: boolean;
+}
+
+/**
+ * What an undo row says while the newest operation cannot be undone: the one reason, in the user's words.
+ * Keyed by the marker's reason (082 FR-081).
+ */
+export const NOT_UNDOABLE_REASONS: Readonly<Record<'tooLarge', string>> = {
+  tooLarge: 'This paste is too large to undo',
+};
+
+/** The marker at the top of the undo stack when the newest operation cannot be undone; null when it can be. */
+export function notUndoableTop(stack: FileOpUndoStack): Extract<FileOpUndoEntry, { kind: 'notUndoable' }> | null {
+  const top = stack.undo[stack.undo.length - 1];
+  return top !== undefined && top.kind === 'notUndoable' ? top : null;
+}
+
 export type FileOpUndoEntry =
+  /**
+   * An operation that happened and cannot be undone. It sits on the stack so Undo does not reach past it to an
+   * older operation the user did not mean; a newer operation recorded on top ends its hold (082 FR-081).
+   */
+  | { kind: 'notUndoable'; id?: string; reason: 'tooLarge'; at: number }
   | { kind: 'move'; id?: string; items: { from: string; to: string }[]; projects?: CrossProject; createdDirs?: string[]; at: number }
   | { kind: 'rename'; id?: string; from: string; to: string; at: number }
   | { kind: 'delete'; id?: string; items: { originalPath: string }[]; at: number }
@@ -44,6 +95,8 @@ export type FileOpUndoEntry =
       createdDirs?: string[];
       /** 067 FR-009: the sources lay outside every project, so only the destinations are confined on undo. */
       external?: boolean;
+      /** What the paste placed for each `copied` item; absent on an entry from before 082, which undo refuses. */
+      placed?: PlacedItem[];
       at: number;
     };
 
@@ -284,6 +337,17 @@ function isOptionalStrings(v: unknown): boolean {
   return v === undefined || (Array.isArray(v) && v.every((s) => typeof s === 'string'));
 }
 
+function isOptionalPlaced(v: unknown): boolean {
+  if (v === undefined) return true;
+  return (
+    Array.isArray(v) &&
+    v.every((it) => {
+      const p = it as { to?: unknown; kind?: unknown; children?: unknown };
+      return typeof p.to === 'string' && (p.kind === 'file' || p.kind === 'folder' || p.kind === 'link' || p.kind === 'tree') && isOptionalStrings(p.children);
+    })
+  );
+}
+
 function isEntry(e: unknown): e is FileOpUndoEntry {
   if (typeof e !== 'object' || e === null) return false;
   const x = e as Record<string, unknown>;
@@ -292,6 +356,7 @@ function isEntry(e: unknown): e is FileOpUndoEntry {
   if (!isOptionalStrings(x.createdDirs)) return false;
   // 050 — optional on every kind, but a present one must be well-formed.
   if (x.id !== undefined && typeof x.id !== 'string') return false;
+  if (x.kind === 'notUndoable') return x.reason === 'tooLarge';
   if (x.kind === 'rename') return typeof x.from === 'string' && typeof x.to === 'string';
   if (x.kind === 'move') return isPairs(x.items) && isOptionalProjects(x.projects);
   if (x.kind === 'paste') {
@@ -304,7 +369,8 @@ function isEntry(e: unknown): e is FileOpUndoEntry {
           typeof (r as { path?: unknown }).path === 'string' &&
           typeof (r as { trashedAt?: unknown }).trashedAt === 'number',
       ) &&
-      isOptionalProjects(x.projects)
+      isOptionalProjects(x.projects) &&
+      isOptionalPlaced(x.placed)
     );
   }
   if (x.kind === 'delete') {

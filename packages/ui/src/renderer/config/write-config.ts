@@ -193,6 +193,72 @@ export async function writeConfigPatch(
   }
 }
 
+type BindingListener = (action: string, chords: readonly string[]) => void;
+const bindingListeners = new Set<BindingListener>();
+
+/** Observe one action's chords being set (082 FR-136); the config store adopts it before the watcher's broadcast. */
+export function onBindingSet(listener: BindingListener): () => void {
+  bindingListeners.add(listener);
+  return () => bindingListeners.delete(listener);
+}
+
+/**
+ * Set ONE action's chords in the key-bindings document as it stands on disk (082 FR-136).
+ *
+ * The key-bindings counterpart of {@link writeConfigPatch}: the caller names the action it edited and nothing
+ * else, so the write cannot carry another action's stale chords back to disk. Serialised with every other write
+ * to the document.
+ */
+export async function setBinding(action: string, chords: readonly string[]): Promise<ConfigWriteResult> {
+  const id: ConfigDocId = { kind: 'keybindings' };
+  const set = window.throng?.config?.setBinding;
+  if (!set) {
+    const unavailable = { ok: false, error: 'bridge-unavailable' } as const;
+    publishFailure(id, unavailable.error);
+    return unavailable;
+  }
+  const key = docKey(id);
+  const previous = writeChains.get(key) ?? Promise.resolve();
+  const result = previous
+    .catch((error: unknown) => logCaught('write-config: an earlier queued write', error))
+    .then(() => set(action, chords))
+    .then((res) => {
+      if (res.ok) {
+        for (const listener of bindingListeners) listener(action, chords);
+      } else {
+        publishFailure(id, res.error, res.detail);
+      }
+      return res;
+    });
+  writeChains.set(key, result);
+  try {
+    return await result;
+  } finally {
+    if (writeChains.get(key) === result) writeChains.delete(key);
+  }
+}
+
+type ReloadListener = (payload: unknown) => void;
+const reloadListeners = new Set<ReloadListener>();
+
+/** Observe the configuration being re-read from main on request (082 FR-137). */
+export function onConfigReloaded(listener: ReloadListener): () => void {
+  reloadListeners.add(listener);
+  return () => reloadListeners.delete(listener);
+}
+
+/**
+ * Re-read the configuration from main now and hand it to every subscriber.
+ *
+ * A Reset runs in main and reaches the window by the watcher's broadcast, a moment later. A caller that must show
+ * the reset values before it accepts another edit awaits this instead of waiting for that broadcast.
+ */
+export async function reloadConfig(): Promise<void> {
+  const payload = await window.throng?.config?.get?.();
+  if (payload === undefined || payload === null) return;
+  for (const listener of reloadListeners) listener(payload);
+}
+
 /**
  * Every ARMED debounced write, keyed by document (019 FR-010, issue #86).
  *

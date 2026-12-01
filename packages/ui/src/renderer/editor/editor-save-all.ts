@@ -16,14 +16,24 @@ import {
 import { getEditorState } from './editor-state.js';
 import { getEditorActions } from './editor-actions.js';
 
+/** What Save All left unsaved, by the name the user knows each editor by (082 FR-108). */
+export interface SaveAllLeftover {
+  /** Editors it tried and could not save, with the cause main gave. */
+  failed: { name: string; reason: string }[];
+  /** Editors with no file yet, which Save All never prompts for. */
+  unpathed: string[];
+}
+
 export async function saveAllEditors(params: {
   layout: WorkspaceLayout | null;
   activeProjectId: string | null;
   /** True in a sub-workspace window (its editors are sub-workspace-owned). */
   isSubWorkspace?: boolean;
   scope: SaveAllScope;
+  /** Told once, after the save, when any editor in scope was left unsaved. */
+  report?: (leftover: SaveAllLeftover) => void;
 }): Promise<void> {
-  const { layout, activeProjectId, isSubWorkspace, scope } = params;
+  const { layout, activeProjectId, isSubWorkspace, scope, report } = params;
   if (!layout) return;
 
   const scopeEditors: ScopeEditor[] = [];
@@ -56,4 +66,21 @@ export async function saveAllEditors(params: {
     if (st?.movedOut || st?.replaced) continue;
     if (actions?.isDirty()) await actions.save();
   }
+
+  /*
+   * 082 FR-107, FR-108 — the editors this window holds no view of: a tab that is not showing, another window, a
+   * panel Focus Mode hides. Their documents live in main, which saves whatever in scope is still dirty and says what
+   * it could not save. Run after the views above, so a keystroke still in flight in one has reached main first.
+   */
+  // `globalThis.window`: the orchestration is also driven where no window exists (unit tests of the flows around it).
+  const result = await globalThis.window?.throng?.editor?.saveAll?.({
+    scope,
+    activeTabId: layout.activeTabId,
+    activeProjectId,
+  });
+  if (!result || !report) return;
+  const nameOf = (panelId: string): string => result.names?.[panelId] ?? 'an editor';
+  const failed = result.failed.map((f) => ({ name: nameOf(f.panelId), reason: f.reason }));
+  const unpathed = result.skippedUnpathed.map(nameOf);
+  if (failed.length > 0 || unpathed.length > 0) report({ failed, unpathed });
 }

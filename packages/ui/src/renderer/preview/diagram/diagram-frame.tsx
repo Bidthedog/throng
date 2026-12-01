@@ -80,6 +80,7 @@ import {
 import './diagram.css';
 import { logCaught } from '@throng/core';
 import { primaryModifierHeld } from '../../config/host-modifiers.js';
+import { panelOwnView, recordRememberedView, rememberedViewOf, setPanelOwnView } from '../remembered-view-store.js';
 
 export const DIAGRAM_MIN_SCALE = 0.1;
 /** B5 — how long a resize must pause before a diagram re-fits (the tables' `TABLE_RESIZE_DEBOUNCE_MS`). */
@@ -106,8 +107,22 @@ interface ViewState {
   y: number;
 }
 
+/**
+ * 082 FR-178, FR-179 — a frame that IS a preview panel's whole view (an Image or SVG preview) remembers its view for its type.
+ * Inline frames (a picture or diagram inside a Markdown preview) are never given this and never read or record one.
+ */
+export interface DiagramFrameRemember {
+  provider: 'image' | 'svg';
+  /** The type's "Remember the last view" setting. Off, the frame starts at its shipped view and records nothing. */
+  enabled: boolean;
+  /** The panel and file the view belongs to: a frame that remounts for the same file returns to its own view. */
+  key: string;
+}
+
 export interface DiagramFrameProps {
   svg: SVGSVGElement;
+  /** 082 FR-178 — set only by a standalone Image or SVG preview. */
+  remember?: DiagramFrameRemember;
   /** The preview panel the diagram is in — the maximise target's owner. */
   panelId: string;
   /** Unique within the panel: the diagram's ordinal (`diagram-0`) or the standalone diagram. */
@@ -188,8 +203,24 @@ export function DiagramFrame({
   scrolls = false,
   hatch = true,
   onScale,
+  remember,
 }: DiagramFrameProps): ReactElement {
-  const [view, setView] = useState<ViewState>(initialMode === 'actual' ? ACTUAL : initialMode === 'open' ? OPEN : FIT);
+  const memory = fillsPanel ? remember : undefined;
+  const [view, setView] = useState<ViewState>(() => {
+    const own = memory ? (panelOwnView(memory.key) ?? (memory.enabled ? rememberedViewOf(memory.provider) : undefined)) : undefined;
+    if (own?.fit === true) return FIT;
+    if (own?.scale !== undefined) return { mode: 'zoom', scale: own.scale, x: 0, y: 0 };
+    return initialMode === 'actual' ? ACTUAL : initialMode === 'open' ? OPEN : FIT;
+  });
+  // The view this frame opened in is not a change of the user's: only a later Fit or zoom is recorded.
+  const openedIn = useRef(view);
+  useEffect(() => {
+    if (!memory || view === openedIn.current || view.mode === 'open') return;
+    const next = view.mode === 'fit' ? { fit: true } : { fit: false, scale: view.scale };
+    setPanelOwnView(memory.key, next);
+    if (memory.enabled) recordRememberedView(memory.provider, next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a pan changes x and y only, never what is remembered
+  }, [view.mode, view.scale]);
   const viewRef = useRef(view);
   viewRef.current = view;
   // FR-031a — a scrolling frame opens centred: a picture larger than the panel shows its middle.

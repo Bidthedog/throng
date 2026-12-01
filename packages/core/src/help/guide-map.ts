@@ -19,6 +19,7 @@ export type GuidePageSlug =
   | 'terminals'
   | 'attention'
   | 'files'
+  | 'notifications'
   | 'editing'
   | 'finding'
   | 'previews'
@@ -69,7 +70,8 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
   { slug: 'sub-workspaces', title: 'More windows: sub-workspaces' },
   { slug: 'terminals', title: 'Terminals' },
   { slug: 'attention', title: 'Knowing when something needs you' },
-  { slug: 'files', title: 'Files' },
+  { slug: 'notifications', title: 'Notifications' },
+  { slug: 'files', title: 'File Explorer' },
   { slug: 'editing', title: 'Editing' },
   { slug: 'finding', title: 'Finding things' },
   { slug: 'previews', title: 'Previews' },
@@ -163,10 +165,10 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('attention', 'jump-to-the-next-panel-that-needs-you', 'Jump to the next panel that needs you', { commands: ['focus.nextMarkedPanel'] }),
   task('attention', 'flag-a-panel-as-a-reminder', 'Flag a panel as a reminder', { commands: ['panel.toggleFlag'] }),
   task('attention', 'silence-one-terminal', 'Silence one terminal', { commands: ['terminal.toggleNotifications'] }),
-  task('attention', 'read-and-act-on-notifications', 'Read and act on notifications', { commands: ['focus.notice'] }),
-  task('attention', 'keep-order-and-clear-the-notifications-panel', 'Keep, order and clear the Notifications panel'),
   task('attention', 'get-notified-outside-throng', 'Get notified outside throng'),
   task('attention', 'choose-what-each-kind-of-notice-does', 'Choose what each kind of notice does'),
+  task('notifications', 'read-and-act-on-notifications', 'Read and act on notifications', { commands: ['focus.notice'] }),
+  task('notifications', 'keep-order-and-clear-the-notifications-panel', 'Keep, order and clear the Notifications panel'),
   task('files', 'browse-your-projects-files', "Browse your project's files"),
   task('files', 'select-several-files', 'Select several files'),
   task('files', 'open-a-file', 'Open a file'),
@@ -232,6 +234,15 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('images-pdfs-svg-html', 'read-a-pdf', 'Read a PDF', { previewTypes: ['pdf'] }),
   task('images-pdfs-svg-html', 'view-an-svg', 'View an SVG', { previewTypes: ['svg'] }),
   task('images-pdfs-svg-html', 'change-the-background-behind-a-picture', 'Change the background behind a picture'),
+  task('images-pdfs-svg-html', 'open-new-previews-at-your-last-zoom', 'Open new previews at your last zoom', {
+    settings: [
+      'editor.previews.providers.pdf.rememberView',
+      'editor.previews.providers.image.rememberView',
+      'editor.previews.providers.svg.rememberView',
+      'editor.previews.providers.html.rememberView',
+      'editor.previews.providers.csv.rememberView',
+    ],
+  }),
   task('images-pdfs-svg-html', 'preview-an-html-page', 'Preview an HTML page', { previewTypes: ['html'] }),
   task('images-pdfs-svg-html', 'allow-remote-content-in-an-html-preview', 'Allow remote content in an HTML preview'),
   task('preferences', 'open-preferences', 'Open Preferences', { commands: ['app.settings'] }),
@@ -245,6 +256,16 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('preferences', 'what-happens-to-your-settings-on-upgrade', 'What happens to your settings on upgrade'),
   task('preferences', 'choose-whether-throng-asks-before-opening-a-link', 'Choose whether throng asks before opening a link', {
     settings: ['confirmations.openExternalLink'],
+  }),
+  task('preferences', 'choose-whether-throng-asks-before-opening-a-file', 'Choose whether throng asks before opening a file', {
+    settings: ['confirmations.openFileInOs'],
+  }),
+  task('preferences', 'choose-whether-throng-asks-before-pasting-several-lines', 'Choose whether throng asks before pasting several lines', {
+    settings: ['confirmations.multiLinePaste'],
+  }),
+  task('preferences', 'confirm-the-programs-at-first-start', 'Confirm the programs at first start'),
+  task('preferences', 'choose-the-programs-throng-starts', 'Choose the programs throng starts', {
+    settings: ['externalPrograms.paths'],
   }),
   task('themes-and-icons', 'choose-a-theme', 'Choose a theme'),
   task('themes-and-icons', 'make-your-own-theme', 'Make your own theme'),

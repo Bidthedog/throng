@@ -53,7 +53,7 @@ import {
   type CsvModel,
 } from '@throng/core/csv';
 import type { PreviewBodyProps } from '../../provider-view.js';
-import { previewPanelTypeLabel, SHIPPED_PREVIEW_PROVIDERS } from '@throng/core';
+import { previewPanelTypeLabel, SHIPPED_PREVIEW_PROVIDERS, textFingerprint } from '@throng/core';
 import { DataGrid, GRID_DEFAULT_COLUMN_WIDTH, GRID_MAX_COLUMN_WIDTH, GRID_MIN_COLUMN_WIDTH, type DataGridHandle, type GridMenuTarget } from '../../../grid/data-grid.js';
 import { rangeOf, type GridRange, type GridSelection } from '../../../grid/grid-selection.js';
 import { useCsvScrollSync } from './use-csv-scroll-sync.js';
@@ -73,6 +73,7 @@ import { usePreviewState } from '../../preview-store.js';
 import { registerEditorActions, unregisterEditorActions } from '../../../editor/editor-actions.js';
 import { removeEditorState, setEditorState } from '../../../editor/editor-state.js';
 import { useGridColumnWidths, useProjectIdForRoot } from './column-widths.js';
+import { WidthSteps, type WidthOp } from './width-steps.js';
 import { registerCsvGridCommands, unregisterCsvGridCommands } from '../../../grid/grid-commands.js';
 import type { CsvParseReply } from './csv-parse-handler.js';
 import { Spinner } from '../../../common/loading.js';
@@ -159,12 +160,27 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   const [fault, setFault] = useState<number | null>(null);
   const [widthPrompt, setWidthPrompt] = useState<{ col: number; value: string } | null>(null);
   const [insertPrompt, setInsertPrompt] = useState<{ kind: InsertManyKind; at: number; value: string } | null>(null);
-  const { widths, setWidth, resetWidth } = useGridColumnWidths(projectRoot, filePath);
+  const { widths, setWidth, resetWidth, replaceWidths } = useGridColumnWidths(projectRoot, filePath);
+  // 082 FR-066 — widths follow their columns through insert, delete, undo and redo.
+  const widthSteps = useRef(new WidthSteps());
+  const widthsNow = useRef(widths);
+  widthsNow.current = widths;
   // The project dot and the unload prompt count an unsaved document by its project (006 US8).
   const ownerProjectId = useProjectIdForRoot(projectRoot);
 
   const model = parsed?.model ?? null;
   const modelText = parsed?.text ?? '';
+  /*
+   * 082 FR-065 — the grid shows `modelText`, and an edit names a row and a column of THAT reading. While the file's
+   * newer text is still being parsed the two differ, and the same row and column can be another record in the file, so
+   * an edit made now is refused with one notice.
+   */
+  const gridIsCurrent = parsed !== null && parsed.text === text;
+  const [staleRefused, setStaleRefused] = useState(false);
+  // The notice goes once the text the grid shows changes: the edit can then be made again against it.
+  useEffect(() => {
+    setStaleRefused(false);
+  }, [modelText]);
   const malformedLine = model?.fault?.line ?? fault;
   // 073 FR-072 (T083) — the grid refused over a document it cannot parse without loss (FR-046) leaves a record, once
   // per file and line.
@@ -254,20 +270,41 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const shownText = useRef(modelText);
+  shownText.current = modelText;
+  const gridIsCurrentRef = useRef(gridIsCurrent);
+  gridIsCurrentRef.current = gridIsCurrent;
   /** Ask main to apply `operation`; resolves `true` when it did. */
   const send = useCallback(
     async (operation: CsvGridOperation): Promise<boolean> => {
       const gridEdit = window.throng?.preview?.gridEdit;
       if (gridEdit === undefined) return false;
+      if (!gridIsCurrentRef.current) {
+        setStaleRefused(true);
+        return false;
+      }
+      const widthOp: WidthOp | null =
+        operation.kind === 'insertColumn'
+          ? { kind: 'insert', at: operation.at, count: operation.count ?? 1 }
+          : operation.kind === 'deleteColumns'
+            ? { kind: 'delete', from: operation.from, count: operation.count }
+            : null;
+      const textBefore = textNow.current;
+      const widthsAfter = widthOp === null ? null : widthSteps.current.record(textBefore, widthOp, widthsNow.current);
       let answer: GridEditAnswer;
       try {
-        answer = await gridEdit({ panelId, filePath, operation });
+        // 082 FR-065: main applies the edit only to the text the grid is showing.
+        answer = await gridEdit({ panelId, filePath, operation, textFingerprint: textFingerprint(shownText.current) });
       } catch (error) {
+        if (widthOp !== null) widthSteps.current.discard(textBefore);
         logCaught('csv-body: grid edit', error);
         return false;
       }
+      if (widthOp !== null && !answer.ok) widthSteps.current.discard(textBefore);
+      if (widthsAfter !== null && answer.ok) replaceWidths(widthsAfter);
       if (!answer.ok) {
-        if (answer.reason === 'malformed') setFault(answer.line);
+        if (answer.reason === 'stale') setStaleRefused(true);
+        else if (answer.reason === 'malformed') setFault(answer.line);
         else logExpected('csv-body: grid edit', `main refused the edit (${answer.reason})`, new Error(answer.reason));
         return false;
       }
@@ -279,7 +316,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
       }
       return true;
     },
-    [panelId, filePath, save],
+    [panelId, filePath, save, replaceWidths],
   );
   useEffect(
     () => () => {
@@ -370,6 +407,11 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   const cutMark = useRef<{ before: string; after: string | null } | null>(null);
   const textNow = useRef(text);
   textNow.current = text;
+  // FR-066: the file's text coming back to one a column edit held (undo, redo) brings that edit's widths back with it.
+  useEffect(() => {
+    const restored = widthSteps.current.observe(text, widthsNow.current);
+    if (restored !== null) replaceWidths(restored);
+  }, [text, replaceWidths]);
   useEffect(() => {
     const mark = cutMark.current;
     if (mark === null) return;
@@ -728,6 +770,12 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
         syncMarkRow={markedRow}
       />
       {goTo.dialog}
+      {staleRefused ? (
+        // FR-065: one notice for however many edits were refused while the grid caught up.
+        <div className="preview-grid-notice" role="status" data-testid={`csv-stale-${panelId}`}>
+          <p>This file changed, and the grid is still catching up, so that edit was not applied. Make it again in a moment.</p>
+        </div>
+      ) : null}
       {cellDialog !== null ? (
         <CellDialog
           panelId={panelId}

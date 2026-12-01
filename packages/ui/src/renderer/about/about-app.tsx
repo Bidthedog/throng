@@ -51,9 +51,11 @@ interface AboutInfo {
 
 const AGPL_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
 
-function AboutShell(): ReactElement {
-  useHelpKey(); // 080 FR-010 — F1 opens the guide (this window mounts no window dispatcher)
-  const theme = useActiveTheme();
+/**
+ * What About shows, with its Close button: the same content in the window of its own and in the main window's modal
+ * (082 FR-170), so the two cannot drift apart.
+ */
+export function AboutContent({ onClose }: { onClose: () => void }): ReactElement {
   const [info, setInfo] = useState<AboutInfo>({
     version: '',
     author: '',
@@ -82,17 +84,13 @@ function AboutShell(): ReactElement {
     };
   }, []);
 
-  const closeWindow = (): void => window.throng?.window?.close?.();
-
   // The throng licence link points at the LICENSE in throng's own repo (falling back to the
   // canonical AGPL text if the repo URL is somehow absent). The repo base is shown separately.
   const throngLicenceUrl = info.repoUrl ? `${info.repoUrl}/blob/HEAD/LICENSE` : AGPL_URL;
   const repoDisplay = info.repoUrl.replace(/^https?:\/\//, '');
 
   return (
-    <ThemeProvider theme={theme}>
-      <div className="about-root" data-testid="about-window">
-        <TitleBar identity="About — throng" showCog={false} closeOnly />
+    <>
         <div className="about-body">
           <h1 className="about-product">throng</h1>
 
@@ -182,12 +180,24 @@ function AboutShell(): ReactElement {
               type="button"
               className="about-close"
               data-testid="about-close"
-              onClick={closeWindow}
+              onClick={onClose}
             >
               Close
             </button>
           </div>
         </div>
+    </>
+  );
+}
+
+function AboutShell(): ReactElement {
+  useHelpKey(); // 080 FR-010 — F1 opens the guide (this window mounts no window dispatcher)
+  const theme = useActiveTheme();
+  return (
+    <ThemeProvider theme={theme}>
+      <div className="about-root" data-testid="about-window">
+        <TitleBar identity="About — throng" showCog={false} closeOnly />
+        <AboutContent onClose={() => window.throng?.window?.close?.()} />
       </div>
     </ThemeProvider>
   );

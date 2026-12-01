@@ -104,6 +104,8 @@ export interface TransferResult {
   placed: string[];
   /** Built from the run's journal; null for a copy that replaced nothing and after a roll back. */
   undo: FileOpUndoEntry | null;
+  /** Why `undo` is null although the run changed something: its entry would be too large to keep (082 FR-081). */
+  undoSkipped?: 'tooLarge';
   failures: TransferFailure[];
   rollbackFailures: TransferFailure[];
   sourceProjectId: string;

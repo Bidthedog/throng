@@ -13,7 +13,7 @@ import {
   type DocumentSetStateResult,
 } from '@throng/ipc-contract';
 import type { DocumentState, DocumentStateRepository } from '@throng/persistence';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { logExpected, type IUserContext } from '@throng/core';
 import { RpcError, type RpcRouter } from './rpc-router.js';
@@ -127,10 +127,24 @@ export class DocumentIpcService {
     // opposite of a safe default — an unreachable network share must not cost the user their
     // settings.
     if (!root) return { pruned: 0 };
+    // "Reachable" is something this component checks itself, and the caller must have listed the root first
+    // (082 FR-032): a folder that is gone, or that holds nothing (an unmounted drive's mount point), says nothing
+    // about which files exist.
+    if (p.rootReachable !== true || !rootHoldsEntries(root)) return { pruned: 0 };
     const pruned = this.repo.pruneMissing(this.owner(), projectId, (relPath) =>
       existsSync(join(root, relPath)),
     );
     return { pruned };
+  }
+}
+
+/** Whether `root` is a folder that can be read and has at least one entry. */
+function rootHoldsEntries(root: string): boolean {
+  try {
+    return statSync(root).isDirectory() && readdirSync(root).length > 0;
+  } catch (error) {
+    logExpected('document-service: check project root', 'a root that cannot be read is treated as unreachable and nothing is pruned (082 FR-032)', error);
+    return false;
   }
 }
 

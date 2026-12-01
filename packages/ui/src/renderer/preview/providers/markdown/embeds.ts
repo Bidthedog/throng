@@ -13,10 +13,11 @@
  * href body is, `wikilinks.ts`).
  */
 import type { MarkdownIt as MarkdownItInstance, StateInline } from 'markdown-it';
-import { isImageEmbedRef, isMermaidEmbedRef, parseImageEmbedAlias, parseWikilink, relPathUnderRoot, wikiEmbedRef } from '@throng/core';
+import { MAX_EMBED_REF_LENGTH, isImageEmbedRef, isMermaidEmbedRef, parseImageEmbedAlias, parseWikilink, relPathUnderRoot, wikiEmbedRef } from '@throng/core';
 import { DIAGRAM_HEIGHT_ATTRIBUTE, DIAGRAM_PENDING_ATTRIBUTE, parseDiagramHeight } from '../../diagram/diagram-host.js';
 import { logCaught, logExpected } from '@throng/core';
 import { WIKI_HREF_ATTRIBUTE, WIKI_INDEX_ATTRIBUTE } from './wikilinks.js';
+import { closeAfter, headBefore } from './inline-close.js';
 import { assetUrl, BLOCKED_IMAGE_ATTRIBUTE } from './sanitise.js';
 
 /** The placeholder's attribute: the reference as written, URI-encoded. */
@@ -31,8 +32,16 @@ function embedRule(state: StateInline, silent: boolean): boolean {
   const start = state.pos;
   if (src.charCodeAt(start) !== BANG || src.charCodeAt(start + 1) !== OPEN || src.charCodeAt(start + 2) !== OPEN) return false;
   if (state.linkLevel > 0) return false;
-  const close = src.indexOf(']]', start + 3);
+  // FR-059: one search for the closer per inline run, and the reference is judged from its own head (a reference is
+  // at most `MAX_EMBED_REF_LENGTH` characters, with room for padding) before the whole inner text is read.
+  const close = closeAfter(state, start + 3);
   if (close === -1 || close > posMax) return false;
+  const head = headBefore(state, start + 3, close, MAX_EMBED_REF_LENGTH * 2);
+  if (head.cut) return false;
+  const headTarget = parseWikilink(head.text);
+  if (headTarget === null || headTarget.fragment !== null) return false;
+  const headRef = (headTarget.rooted ? '/' : '') + headTarget.path;
+  if (!isImageEmbedRef(headRef) && !isMermaidEmbedRef(headRef)) return false;
   const target = parseWikilink(src.slice(start + 3, close));
   if (target === null || target.fragment !== null) return false;
   const ref = (target.rooted ? '/' : '') + target.path;

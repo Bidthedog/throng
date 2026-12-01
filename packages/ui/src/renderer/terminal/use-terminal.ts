@@ -5,6 +5,7 @@ import {
   applyKittyCsi,
   applyDecPrivateMode,
   applicationReadingInput,
+  clampKeyboardHistory,
   createMouseReportingState,
   MOUSE_REPORTING_MODES,
   kittyKeyboardActive,
@@ -60,11 +61,13 @@ import { shouldDropScrollback, withScrollbackDrop } from './clear-detect.js';
 import { sliceReplay } from './replay-slices.js';
 import { subscribeTerminalOutput } from './output-router.js';
 import { isPasteChord } from './paste-chord.js';
+import { sendPaste, type PasteSource } from './send-paste.js';
 import { primaryModifierLabel } from '../config/host-modifiers.js';
 import { saveTerminalViewState, takeTerminalViewState } from './terminal-view-state.js';
 import { registerPanelStateCapture } from '../workspace/panel-state-capture.js';
-import { parseOsc52 } from './osc52.js';
+import { clipboardOsc, directoryOsc } from './replay-osc.js';
 import { reportTerminalCwd } from './cwd-store.js';
+import { acceptDirectoryReport } from './directory-report.js';
 import { setTerminalTitle, clearTerminalTitle } from './title-store.js';
 import { adoptTerminalSession, noteTerminalLineEntered, reportTerminalCommand } from './command-store.js';
 import { TerminalOutputGate } from './output-gate.js';
@@ -150,6 +153,8 @@ export interface TerminalApi {
    * it, FR-004b); this just routes them to the pty and restores focus.
    */
   write(text: string): void;
+  /** Whether the program has enabled bracketed paste right now, from the tracked mode state (082 FR-050). */
+  bracketedPaste(): boolean;
   /**
    * The link currently under the pointer — a web url, or a file link by grammar — or null (024 US7
    * FR-019d; 045 FR-042/FR-043). Read at right-click time so the context menu can offer the items
@@ -202,7 +207,7 @@ export interface UseTerminalOptions {
    * the configuration must survive, while a flavour that no longer resolves is a choice the user
    * must remake. A bare string could not tell those apart, which is #204.
    */
-  onError: (message: string, cause?: FailureCause) => void;
+  onError: (message: string, cause?: FailureCause, program?: { id: string; settingKey?: string }) => void;
   /**
    * Called when the attach exceeds its budget (008 FR-005). NON-fatal: the session may
    * still be launching, so the view shows a "still starting" state with a retry — it does
@@ -250,6 +255,15 @@ export interface UseTerminalOptions {
    * setting). True puts `wslFlavour: true` on every link request, so main skips Git's mount table.
    */
   linkWslFlavour?: () => boolean;
+  /** 082 FR-008: `terminals.shellIntegration`, as a reader. Absent means on. */
+  shellIntegrationOn?: () => boolean;
+  /**
+   * 082 FR-044: asks before a multi-line paste that is not bracketed (the paste prompt), as a reader because the prompt
+   * lives in the panel's component tree. Absent means no prompt surface: the paste is sent.
+   */
+  pasteAsk?: (text: string) => Promise<'confirm' | 'cancel' | 'busy'>;
+  /** 082 FR-046: `confirmations.multiLinePaste`, as a reader. Absent means on. */
+  askBeforeMultiLinePaste?: () => boolean;
   /**
    * 045 FR-033 – FR-036 — where a followed link is allowed to open. The panel supplies these
    * because they need the workspace, the preferences and the notice surface, none of which a hook
@@ -342,6 +356,11 @@ export function useTerminal(opts: UseTerminalOptions): void {
   // 045 — the link collaborators follow the same rule as the search ones above: read through refs,
   // so rebinding a preference or re-rendering the panel can never tear a running terminal down.
   const linkCwdRef = useRef(opts.linkBaseDirectory);
+  const pasteAskRef = useRef(opts.pasteAsk);
+  const directoryTokenRef = useRef<string | undefined>(undefined);
+  const flavourIdRef = useRef(flavourId);
+  const shellIntegrationRef = useRef(opts.shellIntegrationOn);
+  const askMultiLineRef = useRef(opts.askBeforeMultiLinePaste);
   const linkWslRef = useRef(opts.linkWslFlavour);
   const linkActionsRef = useRef(opts.linkActions);
   const detectLinksRef = useRef(opts.detectFileLinks);
@@ -359,6 +378,10 @@ export function useTerminal(opts: UseTerminalOptions): void {
   decorationsRef.current = opts.searchDecorations;
   onSearchCountRef.current = opts.onSearchCount;
   linkCwdRef.current = opts.linkBaseDirectory;
+  pasteAskRef.current = opts.pasteAsk;
+  flavourIdRef.current = flavourId;
+  shellIntegrationRef.current = opts.shellIntegrationOn;
+  askMultiLineRef.current = opts.askBeforeMultiLinePaste;
   linkWslRef.current = opts.linkWslFlavour;
   linkActionsRef.current = opts.linkActions;
   detectLinksRef.current = opts.detectFileLinks;
@@ -675,13 +698,22 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // the right-click menu (via the api handle), so a single paste gesture inserts the clipboard
     // exactly once. A failing paste is logged, not swallowed silently: a paste that fails invisibly
     // looks exactly like a paste of nothing, and the user retries and concludes the terminal is broken.
-    const pasteFromClipboard = async (): Promise<void> => {
+    const pasteFromClipboard = async (source: PasteSource): Promise<void> => {
       try {
         const entry = await window.throng?.clipboard?.paste();
-        const text = entry?.text ?? '';
-        if (text.length === 0) return;
-        await bridge.write(panelId, text);
-        term.focus();
+        // 082 FR-042 to FR-047: one function decides how the text goes in, for every route.
+        await sendPaste(
+          {
+            bracketedPaste: () => applicationReadingInput(kitty),
+            askBeforeMultiLine: () => askMultiLineRef.current?.() ?? true,
+            write: async (text) => void (await bridge.write(panelId, text)),
+            ask: (text) => pasteAskRef.current?.(text) ?? Promise.resolve('confirm' as const),
+            focus: () => term.focus(),
+            alive: () => !disposed,
+          },
+          entry?.text ?? '',
+          source,
+        );
       } catch (error) {
         console.error('[terminal] paste failed', error);
       }
@@ -693,11 +725,12 @@ export function useTerminal(opts: UseTerminalOptions): void {
       opts.apiRef.current = {
         getSelection: () => term.getSelection(),
         focus: () => term.focus(),
-        paste: () => void pasteFromClipboard(),
+        paste: () => void pasteFromClipboard('menu'),
         write: (text: string) => {
           void bridge.write(panelId, text);
           term.focus();
         },
+        bracketedPaste: () => applicationReadingInput(kitty),
         getHoveredLink: () => hoveredLink,
       };
       registerTerminalFocus(panelId, opts.apiRef.current);
@@ -832,7 +865,19 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // bindings and on whether a find bar is open, both of which change while this terminal
     // lives. A captured copy would keep reserving yesterday's chord and leak today's to the shell.
     term.attachCustomKeyEventHandler((e) => {
-      if (e.type !== 'keydown') return true; // keyup/keypress: nothing to reserve or re-encode
+      /*
+       * 046 FR-017, FR-117 — a release never pulls focus back. xterm's keyup handler calls `focus()` for every release
+       * but Shift, Ctrl and Alt, and a keyup's target is fixed when its dispatch starts: a capture-phase listener that
+       * moves focus mid-dispatch (the title layer's Cmd release flushing React, which runs the File Explorer's pending
+       * `focus.explorer`) still lets the release reach the textarea, which then took focus straight back. On macOS,
+       * where Cmd is keyCode 91, that sent Cmd+Shift+Opt+M's focus back to the terminal (pipeline 46753882892).
+       * False skips xterm's keyup work for a terminal that no longer holds focus; the next keypress resets its state.
+       */
+      if (e.type === 'keyup') {
+        const textarea = term.textarea;
+        return textarea === undefined || textarea.ownerDocument.activeElement === textarea;
+      }
+      if (e.type !== 'keydown') return true; // keypress: nothing to reserve or re-encode
       /*
        * The running program owns the keyboard when it negotiated enhanced reporting, when it is
        * READING INPUT ITSELF, or when it is painting the alternate screen (where there is no
@@ -914,7 +959,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
       // rebinds this chord to a throng action still wins.
       if (isPasteChord(e)) {
         e.preventDefault();
-        void pasteFromClipboard();
+        void pasteFromClipboard('chord');
         return false;
       }
       const chord = {
@@ -1387,19 +1432,26 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // reason this exists: its `Set-Location` never moves the process working directory, so the
     // daemon's external read can never see it and only the shell can say where it is. Windows
     // Terminal uses the same sequence, so a shell already emitting it works with no configuration.
-    term.parser.registerOscHandler(9, (payload) => {
-      const marker = '9;';
-      if (!payload.startsWith(marker)) return false; // some other OSC 9 (a notification) — not ours
-      const reported = payload.slice(marker.length).trim();
-      if (reported) reportTerminalCwd(panelId, reported);
-      return true;
-    });
-    term.parser.registerOscHandler(52, (payload) => {
-      const text = parseOsc52(payload);
-      if (text === null) return true; // handled: swallow reads/garbage (do not echo)
-      void bridge.writeClipboard?.(text);
-      return true;
-    });
+    // 082 FR-008, FR-009: only a flavour whose integration emits the report, with it on, moves the directory, and only
+    // to an absolute path this machine can open. Anything else a program prints is swallowed and remembered nowhere.
+    // 082 FR-055, FR-056: neither this nor the clipboard write below acts while the history is presented (`replayingTail`).
+    term.parser.registerOscHandler(
+      9,
+      directoryOsc({
+        replaying: () => replayingTail,
+        accept: (payload) =>
+          acceptDirectoryReport(payload, {
+            flavourId: flavourIdRef.current,
+            shellIntegration: shellIntegrationRef.current?.() ?? true,
+            token: directoryTokenRef.current,
+          }),
+        report: (directory) => reportTerminalCwd(panelId, directory),
+      }),
+    );
+    term.parser.registerOscHandler(
+      52,
+      clipboardOsc({ replaying: () => replayingTail, write: (text) => void bridge.writeClipboard?.(text) }),
+    );
 
     // A shell's very first output clears the screen (cmd/PowerShell emit ESC[2J at
     // launch). That is NOT stale scrollback to drop: the terminal is fresh, so a
@@ -1658,10 +1710,11 @@ export function useTerminal(opts: UseTerminalOptions): void {
             onStillStartingRef.current?.();
             return;
           }
-          onErrorRef.current(res.error.message, res.cause);
+          onErrorRef.current(res.error.message, res.cause, res.program);
           return;
         }
         attachedSession = res.sessionId;
+        directoryTokenRef.current = res.directoryToken;
         // 053 FR-003 — a title learned from an earlier session of this panel, whose exit no view heard, is not this one's.
         if (res.sessionId !== undefined) adoptTerminalSession(panelId, res.sessionId);
         onAttachedRef.current?.(res.cwdFallback); // a successful attach clears any "still starting" state
@@ -1714,7 +1767,8 @@ export function useTerminal(opts: UseTerminalOptions): void {
          * the span of the tail.
          */
         if (res.keyboard) {
-          kitty = res.keyboard;
+          // 082 FR-054: the history adopted holds no more than the bound, whatever the component sent.
+          kitty = clampKeyboardHistory(res.keyboard);
           rememberKitty();
         }
         /*

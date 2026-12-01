@@ -66,7 +66,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { primaryModifierHeld, primaryModifierKey } from '../config/host-modifiers.js';
-import { clampToViewport } from './clamp-to-viewport.js';
+import { placeHover } from './hover-placement.js';
 import { claimHoverPopup } from './hover-popup.js';
 import { installLinkHintDismissals, useLinkHint } from '../links/link-hint-store.js';
 
@@ -502,7 +502,7 @@ export function TitleTooltipHost(): ReactElement | null {
   const hint = useLinkHint();
   const held = useSyncExternalStore(subscribeHeld, heldSnapshot, heldSnapshot);
   const box = useRef<HTMLDivElement>(null);
-  const [placed, setPlaced] = useState<{ key: string; left: number; top: number } | null>(null);
+  const [placed, setPlaced] = useState<{ key: string; spot: { left: number; top: number } | null } | null>(null);
   /** Bumped by a `resize`, to re-place the popover against the new viewport (FR-165c). */
   const [viewportGeneration, setViewportGeneration] = useState(0);
 
@@ -536,12 +536,13 @@ export function TitleTooltipHost(): ReactElement | null {
   useLayoutEffect(() => {
     const el = box.current;
     if (view === null || el === null) return;
-    const pos = clampToViewport(
+    // #757: where it fits whole, or not shown at all (`spot` null).
+    const pos = placeHover(
       view.anchor,
       { width: el.offsetWidth, height: el.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
     );
-    setPlaced({ key, ...pos });
+    setPlaced({ key, spot: pos === null ? null : { left: pos.left, top: pos.top } });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything the placement reads
   }, [key]);
 
@@ -554,9 +555,11 @@ export function TitleTooltipHost(): ReactElement | null {
       role="tooltip"
       data-testid={view.kind === 'hint' ? 'link-hint' : 'title-tooltip'}
       style={
-        at
-          ? { left: `${at.left}px`, top: `${at.top}px`, visibility: 'visible' }
-          : { left: `${view.anchor.left}px`, top: `${view.anchor.bottom}px`, visibility: 'hidden' }
+        at?.spot
+          ? { left: `${at.spot.left}px`, top: `${at.spot.top}px`, width: 'max-content', visibility: 'visible' }
+          : // #757: measured at its natural size — at the origin, sized to its content — never at the anchor, where a box near
+            // the right edge shrink-to-fits to the room left of it and "fits" squashed.
+            { left: 0, top: 0, width: 'max-content', visibility: 'hidden' }
       }
     >
       {view.text}

@@ -243,7 +243,14 @@ export function registerEditorIpc(coordinator: EditorCoordinator, deps: EditorIp
     if (!r || typeof r.panelId !== 'string' || typeof r.on !== 'boolean') return;
     coordinator.setWordWrap(r.panelId, r.on);
   });
-  ipcMain.handle('throng:editor:wordWrap', (_event, req: unknown) => {
+  // 082 FR-102: the language override is DOCUMENT state too; the other windows' views hear it from here.
+  ipcMain.on('throng:editor:setLanguage', (event, req: unknown) => {
+    const r = req as { panelId?: unknown; languageId?: unknown } | null;
+    if (!r || typeof r.panelId !== 'string') return;
+    if (r.languageId !== null && typeof r.languageId !== 'string') return;
+    coordinator.setLanguage(r.panelId, r.languageId, event.sender.id);
+  });
+  ipcMain.handle('throng:editor:wordWrap',(_event, req: unknown) => {
     const r = req as { panelId?: unknown; seedDefault?: unknown } | null;
     if (!r || typeof r.panelId !== 'string') return true;
     return coordinator.wordWrapFor(r.panelId, r.seedDefault !== false);
@@ -407,7 +414,9 @@ export function registerEditorIpc(coordinator: EditorCoordinator, deps: EditorIp
           }
         : undefined,
     );
-    if (decision.action === 'focus') coordinator.focusExisting(decision.windowId, decision.panelId);
+    // An `ask` (a menu deciding its rows, #719) gets the answer and raises nothing: raising the holder switched
+    // the window to a background tab and closed the menu that asked (019 FR-008's AC8).
+    if (decision.action === 'focus' && raw.ask !== true) coordinator.focusExisting(decision.windowId, decision.panelId);
     return decision;
   });
 

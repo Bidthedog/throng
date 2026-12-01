@@ -14,6 +14,7 @@ export async function readFlavours(): Promise<readonly FlavourOption[]> {
     label: f.label,
     defaultShellArguments: f.defaultShellArguments,
     reportsDirectory: f.reportsDirectory !== false,
+    ...(f.unusable !== undefined ? { unusable: f.unusable } : {}),
   }));
 }
 

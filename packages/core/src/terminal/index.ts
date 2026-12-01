@@ -11,6 +11,7 @@ export { mergeFlavours, type TerminalFlavour } from './flavour.js';
 export {
   validateFlavourRecord,
   checkFlavourRecord,
+  NOT_ABSOLUTE_FILE_MESSAGE,
   type FlavourProblem,
 } from './flavour-record.js';
 export { BUILTIN_FLAVOUR_DEFAULT_SHELL_ARGUMENTS, resolveDefaultShellArguments } from './defaults.js';
@@ -24,6 +25,8 @@ export {
   resolveShellIntegration,
   resolveShellIntegrationEnv,
   BASH_PROMPT_COMMAND,
+  DIRECTORY_REPORT_TOKEN_PLACEHOLDER,
+  withDirectoryToken,
   BASH_ENTER_START_DIR,
   START_DIR_ENV,
   BUILTIN_SHELL_INTEGRATION_ENV,
@@ -39,7 +42,9 @@ export {
   shellHistoryOff,
 } from './shell-history.js';
 export type { ShellHistorySuppression } from './shell-history.js';
-export { quoteDropPath, formatDroppedPaths } from './drop-paths.js';
+export { quoteDropPath, formatDroppedPaths, dropInsertion, dropShellOf, formatDroppedPathsFor, type DropShell, type DropText } from './drop-paths.js';
+export { bracketedPasteOf } from './bracketed-paste.js';
+export { flavourAcceptsDirectoryReports, parseDirectoryReport } from './directory-report.js';
 export {
   resolveLaunchSpec,
   tokenizeParams,
@@ -61,6 +66,8 @@ export {
   KITTY_DISAMBIGUATE,
   WIN32_INPUT_MODE,
   BRACKETED_PASTE_MODE,
+  KITTY_KEYBOARD_STACK_MAX,
+  clampKeyboardHistory,
   createKittyKeyboardState,
   kittyKeyboardActive,
   win32InputActive,
@@ -106,6 +113,7 @@ export {
 export {
   resolveStartDirectory,
   fallbackToReport,
+  inRootSpelling,
   requestedStartDirectory,
 } from './start-directory.js';
 export { RetainedOutput } from './retained-output.js';

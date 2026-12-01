@@ -25,7 +25,14 @@ export interface AppMenuHandlers {
   /** `app.settings`'s first chord as a binding token, shown beside Settings…; undefined when unbound. */
   readonly settingsChord?: string;
   /** Install and Uninstall 'throng' command (FR-024a). Absent where the platform cannot install it. */
-  readonly commandLine?: { readonly onInstall: () => void; readonly onUninstall: () => void };
+  readonly commandLine?: {
+    readonly onInstall: () => void;
+    readonly onUninstall: () => void;
+    /** 082 FR-014b1: why Install cannot run (its program is not set or gone); the item is then disabled and says so. */
+    readonly unavailable?: string;
+    /** Opens Preferences at the external programs setting, offered beside a disabled Install. */
+    readonly onShowSetting?: () => void;
+  };
 }
 
 /** What the app menu shows that can change while throng runs. */
@@ -35,6 +42,8 @@ export interface AppMenuInputs {
   readonly settingsChord: string | undefined;
   /** Whether the platform can install the `throng` command (the Install and Uninstall items). */
   readonly commandLine: boolean;
+  /** Why the Install item is disabled, or null/absent when it works (082 FR-014b1). */
+  readonly commandLineReason?: string | null;
 }
 
 /**
@@ -46,7 +55,7 @@ export function appMenuRebuilder(install: (inputs: AppMenuInputs) => void): (inp
   let last: string | undefined;
   return (inputs) => {
     const key = JSON.stringify(
-      inputs.os === 'macos' ? [inputs.os, inputs.settingsChord ?? null, inputs.commandLine] : [inputs.os],
+      inputs.os === 'macos' ? [inputs.os, inputs.settingsChord ?? null, inputs.commandLine, inputs.commandLineReason ?? null] : [inputs.os],
     );
     if (key === last) return;
     last = key;
@@ -95,7 +104,12 @@ function macosAppMenu(h: AppMenuHandlers): MenuItemConstructorOptions {
   const accelerator = h.settingsChord === undefined ? undefined : tokenToAccelerator(h.settingsChord);
   const commandLine: MenuItemConstructorOptions[] = h.commandLine
     ? [
-        { label: "Install 'throng' command", click: () => h.commandLine?.onInstall() },
+        h.commandLine.unavailable === undefined
+          ? { label: "Install 'throng' command", click: () => h.commandLine?.onInstall() }
+          : { label: "Install 'throng' command", enabled: false, sublabel: h.commandLine.unavailable },
+        ...(h.commandLine.unavailable !== undefined && h.commandLine.onShowSetting !== undefined
+          ? [{ label: 'Show setting\u2026', click: () => h.commandLine?.onShowSetting?.() }]
+          : []),
         { label: "Uninstall 'throng' command", click: () => h.commandLine?.onUninstall() },
         SEPARATOR,
       ]

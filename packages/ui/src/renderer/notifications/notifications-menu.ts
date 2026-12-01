@@ -92,6 +92,7 @@ export function iconFor(action: NotificationActionDescriptor): IconKey {
     case 'openFile':
       return 'quickOpen';
     case 'openPreferences':
+    case 'openProgram':
       return 'settings';
     case 'openIconSetsFolder':
       return 'folderOpen';

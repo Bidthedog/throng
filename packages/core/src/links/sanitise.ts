@@ -80,11 +80,33 @@ const ENCODED_NUL = /%00/i;
  */
 const ENCODED_CONTROL = /%(?:[01][0-9A-F]|7F|[89][0-9A-F])/i;
 
+/**
+ * 082 FR-011 — characters that change how text DISPLAYS without being visible: direction overrides, embeddings and
+ * isolates, direction and joiner marks, the zero-width and byte-order marks, the soft hyphen (Unicode format
+ * characters, category Cf). A target carrying one is refused as a control character is, written or percent-encoded.
+ */
+const FORMAT_CHARACTER = /\p{Cf}/u;
+
+/** Whether `text` carries an invisible formatting character, raw or once percent-decoded. */
+export function hasFormatCharacter(text: string): boolean {
+  if (FORMAT_CHARACTER.test(text)) return true;
+  if (!text.includes('%')) return false;
+  // 082 FR-011: each run of well-formed escapes is decoded on its own, so a stray `%` (or an escape that is not valid
+  // UTF-8) elsewhere in the target cannot hide an encoded mark beside it.
+  // The bytes of a run are decoded without failing (an invalid byte becomes U+FFFD), so one bad byte hides no neighbour.
+  const decoder = new TextDecoder('utf-8', { fatal: false, ignoreBOM: true });
+  for (const run of text.matchAll(/(?:%[0-9A-Fa-f]{2})+/g)) {
+    const bytes = Uint8Array.from(run[0].slice(1).split('%'), (hex) => parseInt(hex, 16));
+    if (FORMAT_CHARACTER.test(decoder.decode(bytes))) return true;
+  }
+  return false;
+}
+
 export function sanitiseLinkTarget(raw: string): Sanitised {
   if (raw.includes(String.fromCharCode(0)) || ENCODED_NUL.test(raw)) return { ok: false, why: 'nul' };
   // Checked against the WHOLE raw text, before the quoted tail is cut, for the same reason the raw
   // control check below is: a crafted tail is not made safe by being dropped.
-  if (ENCODED_CONTROL.test(raw)) return { ok: false, why: 'control' };
+  if (ENCODED_CONTROL.test(raw) || hasFormatCharacter(raw)) return { ok: false, why: 'control' };
 
   const value = cutQuotedTail(raw.trim()).trim();
   if (value.length === 0) return { ok: false, why: 'malformed' };

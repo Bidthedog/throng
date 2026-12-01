@@ -11,6 +11,8 @@ import {
   type LineFormat,
   type SerialisedHistory,
   type SerialisedUndoEntry,
+  type InferredIndent,
+  inferIndent,
   logCaught,
 } from '@throng/core';
 import { UndoHistory, type UndoEntry } from './undo-service.js';
@@ -163,6 +165,22 @@ export class DocumentAuthority {
 
   get text(): string {
     return this.content.toString();
+  }
+
+  private indentRead = false;
+  private indentValue: InferredIndent = null;
+
+  /**
+   * What the document's own lines say about indentation, read once per loaded content and shared with every
+   * view (082 FR-103). A reset clears it; typing does not, because a file's style is a fact about the file as
+   * it was loaded. A view never infers its own from the text it happened to receive.
+   */
+  get inferredIndent(): InferredIndent {
+    if (!this.indentRead) {
+      this.indentValue = inferIndent(this.text);
+      this.indentRead = true;
+    }
+    return this.indentValue;
   }
 
   /** The content last written to disk — what a revert restores. `null` once the file is gone. */
@@ -423,6 +441,7 @@ export class DocumentAuthority {
    */
   reset(text: string, markClean = true, format?: LineFormat, encoding?: DocEncoding): void {
     this.content = Text.of(splitLines(text));
+    this.indentRead = false;
     if (format) this.format = format;
     if (encoding) this.enc = encoding;
     this.currentVersion += 1;

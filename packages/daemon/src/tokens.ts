@@ -17,4 +17,10 @@ export const DAEMON_TYPES = {
   TerminalEvents: Symbol.for('throng:TerminalEvents'),
   TerminalLockManager: Symbol.for('throng:TerminalLockManager'),
   TerminalService: Symbol.for('throng:TerminalService'),
+  // 082 FR-014: the confirmed external-program map the UI sends.
+  ExternalPrograms: Symbol.for('throng:ExternalProgramResolver'),
+  /** 082 FR-019: the shells this component started, read by the startup sweep. */
+  OwnedShells: Symbol.for('throng:OwnedShellLedger'),
+  /** 082 FR-026: owner-only endpoints. */
+  EndpointSecurity: Symbol.for('throng:IEndpointSecurity'),
 } as const;

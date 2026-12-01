@@ -920,7 +920,7 @@ export function FindInFilesPanel({
           targets: openInTargets,
           pick: (target) => {
             if (openInRow) {
-              requestOpenResult({ ...requestFromRow(openInRow), projectRoot: state.projectRoot, target });
+              requestOpenResult({ ...requestFromRow(openInRow, state.committed), projectRoot: state.projectRoot, target });
             } else if (headingFile !== null) {
               // 060 FR-041 — a heading is the file, not a match: it opens at its first line.
               requestOpenResult({ relPath: headingFile, from: 0, to: 0, line: 0, projectRoot: state.projectRoot, target });
@@ -930,7 +930,7 @@ export function FindInFilesPanel({
           preview: openInPreview,
           pickPreview: (previewTarget) => {
             if (openInRow) {
-              requestOpenResult({ ...requestFromRow(openInRow), projectRoot: state.projectRoot, previewTarget });
+              requestOpenResult({ ...requestFromRow(openInRow, state.committed), projectRoot: state.projectRoot, previewTarget });
             } else if (headingFile !== null) {
               requestOpenResult({ relPath: headingFile, from: 0, to: 0, projectRoot: state.projectRoot, previewTarget });
             }
@@ -1232,7 +1232,7 @@ export function FindInFilesPanel({
          */
         /* T236 — with THIS panel's root: in a sub-workspace window the window has none of its own. */
         onOpenRow={(row) =>
-          requestOpenResult({ ...requestFromRow(row), projectRoot: state.projectRoot })
+          requestOpenResult({ ...requestFromRow(row, state.committed), projectRoot: state.projectRoot })
         }
         /* FR-047 / FR-046a — `null` is replace put away; `''` is a deletion being previewed. */
         replacement={state.replaceEnabled ? state.replacement : null}

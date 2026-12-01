@@ -66,16 +66,22 @@ function tabOfPanel(ws: WorkspaceApi, panelId: string): string | undefined {
  * 048 FR-129 — `ownerProjectId` names the project the editor will belong to when that is not the
  * layout's own (a sub-workspace window opening a project's file), so main judges the file against that
  * project's root rather than the sub-workspace's synthetic id.
+ *
+ * `ask` takes the answer without acting on it: on `focus` main raises nothing. A caller that only wants to
+ * know (is it binary? which rows does a menu draw?) asks; only an open lets main raise the holder. A menu that
+ * raised it switched the window to a background tab, which closes the menu (019 FR-008's AC8).
  */
 export async function openDecisionFor(
   ws: WorkspaceApi,
   absPath: string,
   ownerProjectId?: string,
+  options: { readonly ask?: boolean } = {},
 ): Promise<OpenDecision | undefined> {
   return window.throng?.editor?.openInto({
     absPath,
     ownerKind: 'project',
     ownerProjectId: ownerProjectId ?? ws.layout?.projectId,
+    ...(options.ask === true ? { ask: true } : {}),
   });
 }
 
@@ -98,7 +104,7 @@ export async function editorRefusesAsBinary(
   if (binaryProviderClaims(registry, absPath)) return true;
   if (window.throng?.editor?.openInto === undefined) return false;
   try {
-    const decision = await openDecisionFor(ws, absPath, ownerProjectId);
+    const decision = await openDecisionFor(ws, absPath, ownerProjectId, { ask: true });
     return decision?.action === 'refuse' && decision.reason === 'binary';
   } catch (error) {
     logCaught('open-into-panel: ask whether the editor refuses a file as binary', error);

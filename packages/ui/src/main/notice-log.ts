@@ -144,6 +144,10 @@ export function noticeLogLines(record: NoticeLogRecord, anon?: NoticeAnonymiser)
   // subject is routinely a path or a project name with spaces in it.
   if (record.causeKey) fields.push(`cause=${quoted(names.cause(record.causeKey))}`);
   if (record.affectedCount !== undefined) fields.push(`affected=${record.affectedCount}`);
+  // The panels that joined, each name tokenised whole: one record, no name in clear (082 FR-150).
+  if (record.joined && record.joined.length > 0) {
+    fields.push(`joined=${quoted(record.joined.map((j) => names.subject(j)).join(', '))}`);
+  }
 
   const lines = [`${fields.join(' ')} | ${a(record.message)}`];
   // The raw system error (FR-034). For a silenced severity this is its ONLY route to the user —
@@ -206,6 +210,7 @@ function recordFrom(payload: unknown): NoticeLogRecord {
     projectId: optionalText(raw.projectId),
     detail: optionalText(raw.detail),
     affectedDetails: affectedDetailsOf(raw.affectedDetails),
+    joined: Array.isArray(raw.joined) ? raw.joined.filter((j): j is string => typeof j === 'string' && j !== '') : undefined,
   };
 }
 
@@ -226,7 +231,7 @@ export function registerNoticeLogIpc(sink: NoticeLogSink, ipc: NoticeLogIpc): vo
       // See above: the log is an observer, and an observer may not kill what it observes. The log
       // that failed cannot record its own failure, so it goes to stderr (066 contract *The logger's
       // own failures*).
-      reportOwnFailure('write a notice record', error);
+      reportOwnFailure('write a notice record', error, sink.anonymiser);
     }
   });
 }

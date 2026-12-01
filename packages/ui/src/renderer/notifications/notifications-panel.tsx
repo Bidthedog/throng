@@ -16,6 +16,7 @@ import { useConfirm } from '../confirm-dialog.js';
 import { useContextMenu } from '../context-menu-provider.js';
 import { buildEntryMenu, buildPanelMenu, iconFor, orderMenuItems } from './notifications-menu.js';
 import { PendingBadge } from './pending-badge.js';
+import { setActivePane, useActivePane } from '../workspace/active-pane.js';
 import { useProjectsOptional } from '../state/projects-store.js';
 import { useNotifications } from './use-notifications.js';
 import './notifications.css';
@@ -45,6 +46,7 @@ const RAISED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeS
 
 export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, runAction }: NotificationsPanelProps): ReactElement {
   const panel = useNotifications();
+  const active = useActivePane() === 'notifications';
   const confirm = useConfirm();
   const contextMenu = useContextMenu();
   const copy = useCopyToClipboard();
@@ -154,8 +156,11 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
 
   return (
     <div
-      className={`panel notifications-panel${minimised ? ' notifications-panel--minimised panel--minimised' : ''}`}
+      className={`panel notifications-panel${minimised ? ' notifications-panel--minimised panel--minimised' : ''}${active ? ' notifications-panel--active' : ''}`}
       data-testid="notifications-panel"
+      // 082 FR-172 — a focus target of its own, as the File Explorer panel above it is: the same highlight, by press and by focus.
+      onPointerDown={() => setActivePane('notifications')}
+      onFocus={() => setActivePane('notifications')}
       onContextMenu={(e) => {
         e.preventDefault();
         openPanelMenu(e.clientX, e.clientY);

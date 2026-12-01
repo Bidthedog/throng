@@ -59,6 +59,11 @@ export interface OpenSubWorkspaceDeps<TWin extends OpenableWindow> {
   registerChild(id: string, win: TWin): void;
   /** Begin persisting this window's bounds on move, resize and close. */
   watchBounds(id: string, win: TWin): void;
+  /**
+   * The opens still on their way to a window, by sub-workspace id (082 FR-124). The caller owns it, one per
+   * application, so a second open made before the first window exists finds the first and waits for it.
+   */
+  inFlight: Map<string, Promise<OpenSubWorkspaceOutcome>>;
 }
 
 /**
@@ -66,8 +71,35 @@ export interface OpenSubWorkspaceDeps<TWin extends OpenableWindow> {
  *
  * Never throws. Every failure is returned, because the caller is an IPC handler whose exceptions go
  * nowhere a user can see.
+ *
+ * At most one window per sub-workspace (082 FR-124): an open made while another for the same id has not yet produced
+ * its window waits for that one, then brings the window forward.
  */
 export async function openSubWorkspace<TWin extends OpenableWindow>(
+  id: string,
+  deps: OpenSubWorkspaceDeps<TWin>,
+): Promise<OpenSubWorkspaceOutcome> {
+  const pending = deps.inFlight.get(id);
+  if (pending) {
+    const first = await pending;
+    const win = deps.getChild(id);
+    if (first.kind === 'opened' && win && !win.isDestroyed()) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+      return { kind: 'focused' };
+    }
+    return first;
+  }
+  const opening = openOnce(id, deps);
+  deps.inFlight.set(id, opening);
+  try {
+    return await opening;
+  } finally {
+    if (deps.inFlight.get(id) === opening) deps.inFlight.delete(id);
+  }
+}
+
+async function openOnce<TWin extends OpenableWindow>(
   id: string,
   deps: OpenSubWorkspaceDeps<TWin>,
 ): Promise<OpenSubWorkspaceOutcome> {

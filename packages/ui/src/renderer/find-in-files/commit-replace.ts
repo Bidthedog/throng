@@ -41,11 +41,17 @@ import { logExpected } from '@throng/core';
 interface CommitTargetPayload {
   relPath: string;
   edits: { from: number; to: number }[];
+  /** 082 FR-141 — the file's text fingerprint at the scan, so main refuses rows once the text has changed. */
+  fingerprint?: string;
 }
 
 interface RefusedCommit {
   relPath: string;
   reason: 'matchGone';
+  /** 082 FR-143 — each refused row, by the offsets the panel sent. Absent from an older main. */
+  offsets?: { from: number; to: number }[];
+  /** 082 FR-143 — rows of the same file were written: it is changed in part. */
+  partly?: boolean;
 }
 
 interface FailedCommit {
@@ -189,6 +195,8 @@ export function targetsFor(
   return planCommit(rows, committed).targets;
 }
 
+const lineBreaks = (text: string): number => (text.match(/\r\n|\n|\r/g) ?? []).length;
+
 function planCommit(rows: readonly ResultRow[], committed: CommittedEdits): PlannedCommit {
   const byFile = new Map<string, CommitTargetPayload>();
   const sent = new Map<string, Map<number, ResultRow>>();
@@ -196,7 +204,7 @@ function planCommit(rows: readonly ResultRow[], committed: CommittedEdits): Plan
     const edit = rebase(committed, row);
     const held = byFile.get(row.relPath);
     if (held) held.edits.push(edit);
-    else byFile.set(row.relPath, { relPath: row.relPath, edits: [edit] });
+    else byFile.set(row.relPath, { relPath: row.relPath, edits: [edit], ...(row.fileFingerprint === undefined ? {} : { fingerprint: row.fileFingerprint }) });
     let index = sent.get(row.relPath);
     if (!index) sent.set(row.relPath, (index = new Map()));
     index.set(edit.from, row);
@@ -233,6 +241,8 @@ export async function commitReplace(
     replacement: request.replacement,
     targets,
     confirmedIrreversible: false,
+    // 082 FR-141: the scan these rows belong to, so main's ledger of this panel's commits is that scan's alone.
+    scan: getFindInFilesPanel(request.panelId)?.results.generation,
   };
 
   let result: CommitResult;
@@ -296,6 +306,7 @@ export async function commitReplace(
         // FR-083 — and the same sentence is the reason for this one. The row renders what LANDED,
         // so the text that landed is recorded beside the distance it moved.
         replacement: request.replacement,
+        lineShift: lineBreaks(request.replacement) - lineBreaks(row.snippet.matched),
         // FR-083b — main's re-derivation from the new file text, when the payload had room for it.
         ...(edit.snippet === undefined ? {} : { snippet: edit.snippet }),
       });
@@ -363,7 +374,7 @@ function failureNotice(error: unknown, display: SeverityNotificationSettings): N
     subject: { kind: 'none' },
     testId: COMMIT_NOTICE_TEST_ID,
     title: 'Replace in files',
-    message: 'Nothing was replaced — the replacement could not be carried out.',
+    message: 'The replacement could not be carried out, so nothing was replaced.',
     details: said.trim().length > 0 ? [said] : [],
     // The same card as a completed commit means the same display setting (FR-082). This one is not
     // one of the three outcomes — there is no outcome — but it is the same notice, and a commit that
@@ -410,8 +421,14 @@ function noticeFor(outcome: CommitOutcome, display: SeverityNotificationSettings
           : `${p} — changed in its editor, not saved`,
     );
   }
-  for (const p of outcome.changedOnDisk) details.push(`${p} — changed on disk`);
-  for (const r of outcome.refused) details.push(`${r.relPath} — not changed: the match had gone`);
+  // 082 FR-143: a file with some rows written and some refused is one line, worded as changed in part.
+  const partlyRefused = new Map(outcome.refused.filter((r) => r.partly === true).map((r) => [r.relPath, r]));
+  for (const p of outcome.changedOnDisk) if (!partlyRefused.has(p)) details.push(`${p} — changed on disk`);
+  for (const r of outcome.refused) {
+    const at = (r.offsets ?? []).map((o) => o.from);
+    const which = at.length === 0 ? 'the match had gone' : `the match${at.length > 1 ? 'es' : ''} at ${at.join(', ')} had gone`;
+    details.push(r.partly === true ? `${r.relPath} — partly changed: ${which}` : `${r.relPath} — not changed: ${which}`);
+  }
   for (const f of outcome.failed) {
     // 059 FR-053 — a file refused for what it IS (not text, UTF-32, not decodable) is said in core's one
     // sentence, the one the editor and the preview say; every other reason is a clause.

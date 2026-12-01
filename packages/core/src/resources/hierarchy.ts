@@ -20,6 +20,8 @@ export interface HierarchyTerminal {
   readonly projectId: string | null;
   readonly osPid: number | null;
   readonly conhostPid: number | null;
+  /** Epoch-ms start of the shell when its host could say; absent or 0 when unknown (082 FR-039). */
+  readonly osStartedAt?: number;
   /** Console-attached processes, each with its start time — a pid alone may have been reused. */
   readonly attached: readonly AttachedProcess[];
 }
@@ -47,6 +49,8 @@ export interface HierarchyRoster {
   readonly terminals: readonly HierarchyTerminal[];
   readonly locks: readonly { readonly path: string; readonly projectId: string; readonly pid: number | null; readonly panelIds: readonly string[] }[];
   readonly ui: readonly { readonly pid: number; readonly role: string; readonly label: string }[];
+  /** Set when the daemon could not be asked this tick: the roster is as of that time (FR-044). */
+  readonly daemonStaleSince?: number;
 }
 
 export interface HierarchyContext {
@@ -256,7 +260,20 @@ export function buildHierarchy(input: BuildHierarchyInput): BuildHierarchyResult
     const owner = ownersByPanel.get(t.panelId)!;
     const record = (r: ProcessReading) => lineage.set(processKey(r.pid, r.createTime), t.panelId);
     const kids: ResourceNode[] = [];
-    const shell = t.osPid === null ? undefined : byPid.get(t.osPid);
+    // 082 FR-039: the shell is the process the terminal started, not whatever now holds its number. A known start time
+    // must match; without one the roster's number is trusted only while the roster is fresh.
+    const found = t.osPid === null ? undefined : byPid.get(t.osPid);
+    const known = t.osStartedAt !== undefined && t.osStartedAt > 0;
+    const shell =
+      found === undefined
+        ? undefined
+        : known
+          ? isSameProcess(found, { pid: found.pid, startedAt: t.osStartedAt! })
+            ? found
+            : undefined
+          : roster.daemonStaleSince === undefined
+            ? found
+            : undefined;
     if (t.osPid === null) {
       kids.push(
         limitation(

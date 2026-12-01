@@ -26,6 +26,20 @@ export function transparencyHatchSetting(noun: string): ProviderSettingDeclarati
   };
 }
 
+/**
+ * 082 FR-178 — whether new previews of this type start from the view the user last gave one (its zoom, and for a PDF its page
+ * layout), remembered per user. `noun` names the files ("PDFs"). Ships on.
+ */
+export function rememberViewSetting(noun: string): ProviderSettingDeclaration {
+  return {
+    leaf: 'rememberView',
+    label: 'Remember the last view',
+    description: `Open new ${noun} previews at the zoom and view you last set in one.`,
+    control: 'toggle',
+    default: true,
+  };
+}
+
 /** `noun` names what is capped ("SVG files", "images"); `shipped` is in bytes and sits on a 5 MB stop. */
 export function maxFileBytesSetting(noun: string, shipped: number): ProviderSettingDeclaration {
   return {

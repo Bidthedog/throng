@@ -35,6 +35,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { DocumentSymbol } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { Modal } from '../common/modal.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import { flattenHeadings, visibleRows, type OutlineRow } from './heading-outline-model.js';
 import './heading-outline.css';
 
@@ -230,6 +231,7 @@ export function HeadingOutline({ panelId, open, headings, currentSlug, onJump, o
       ariaLabel="Go to heading"
       onDismiss={onClose}
       testId={`heading-outline-${panelId}`}
+      help={helpFor('headingOutline', 'Go to Heading')}
       className="heading-outline"
       onKeyDown={onRootKeyDown}
     >

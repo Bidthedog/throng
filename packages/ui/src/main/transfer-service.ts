@@ -15,7 +15,7 @@
  * The result (`placed`), the undo entry, the move bracket's close and roll back are all built from it,
  * never from the request: a half-finished job reports what it DID (FR-023, 019 FR-001).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { basename, dirname, join, relative } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import {
@@ -30,6 +30,7 @@ import {
   logExpected,
   newerOf,
   parseFileOpStack,
+  trashTerm,
   plannedMoves,
   validateFileOp,
   type FailureCause,
@@ -40,6 +41,8 @@ import {
   type ClipboardItem,
   type FileClipboard,
   type FileOpUndoEntry,
+  type PlacedItem,
+  type UndoRefusal,
   type Holder,
   type IFileSystem,
   type Landing,
@@ -100,7 +103,7 @@ export interface TransferDeps {
 
 type JournalOp =
   /** A copy this job created. `undoable: false` = left out of the undo entry. */
-  | { op: 'placed'; from: string; to: string; undoable: boolean }
+  | { op: 'placed'; from: string; to: string; undoable: boolean; items: PlacedItem[] }
   /** An item this job moved. */
   | { op: 'moved'; from: string; to: string; undoable: boolean }
   /** An existing item a Replace disposed of; `trashedAt` null = deleted permanently (FR-018f). */
@@ -149,6 +152,8 @@ interface Job {
   movedTop: Set<string>;
   sourceProjectId: string;
   targetProjectId: string;
+  /** The root the target was confined to when the job started: switching project mid-job changes nothing here. */
+  confineRoot?: string;
   /** 067: the sources come from outside every project. */
   external: boolean;
   /** Bytes the items to paste hold, summed once the plan is known (R14) — 0 until then. */
@@ -195,7 +200,13 @@ export const BYTES_TICK_MS = 100;
 
 export type ApplyUndoResult =
   | { ok: true; entry?: FileOpUndoEntry }
-  | { error: string; cause?: FailureCause };
+  | { error: string; cause?: FailureCause; refusal?: UndoRefusal };
+
+/** A step an undo or redo took, with the step that reverses it. */
+interface TakenStep {
+  item: string;
+  reverse: () => Promise<void>;
+}
 
 /** Every path an entry names — each must be inside some project root before it is applied. */
 function undoPaths(entry: FileOpUndoEntry): string[] {
@@ -212,7 +223,25 @@ function undoPaths(entry: FileOpUndoEntry): string[] {
       ];
     case 'delete':
       return entry.items.map((i) => i.originalPath);
+    case 'notUndoable':
+      return [];
   }
+}
+
+/** A file of this size or less is compared by content as well as by size and time (082 FR-081). */
+const HASH_MAX_BYTES = 1024 * 1024;
+
+/**
+ * The most characters an undo entry may take. The daemon refuses a request line over a million, and an entry is
+ * saved in more than one stack with the rest of a stack beside it, so one entry stays well under that.
+ */
+const UNDO_ENTRY_MAX_CHARS = 250_000;
+
+/** A pasted tree of more entries than this is recorded as a count and a digest, not entry by entry (082 FR-081). */
+const PLACED_DETAIL_MAX = 100;
+
+function hashOf(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
 }
 
 function errnoOf(e: unknown): string | undefined {
@@ -390,50 +419,71 @@ export class TransferService {
     const verdict = validateFileOp(valid, direction, (p) => present.get(p) ?? false);
     if (!verdict.ok) return { error: verdict.reason };
 
+    if (valid.kind === 'paste' && direction === 'undo') {
+      const refused = await this.checkPasteUndo(valid);
+      if (refused) return refused;
+    }
     const moves = plannedMoves(valid, direction);
     const moved: MovePair[] = [];
+    // Every step taken, with the step that reverses it: a failure part-way puts the world back (082 FR-084).
+    const taken: TakenStep[] = [];
     if (moves.length > 0) this.deps.files.beginMoveBracket(moves.map((m) => m.from));
     let current: string | undefined;
+    let trashing = false;
     // The folders the paste made to keep structure (R16): redo makes them again, parents first, before
     // anything lands in them; undo removes them last, children first, once empty.
     const createdDirs = valid.kind === 'rename' ? [] : (valid.createdDirs ?? []);
     const remakeDirs = async (): Promise<void> => {
       for (const d of createdDirs) {
         current = d;
-        if (!(await fs.exists(d))) await fs.mkdir(d);
+        if (!(await fs.exists(d))) {
+          await fs.mkdir(d);
+          taken.push({ item: d, reverse: async () => void (await this.removeIfEmpty(d)) });
+        }
       }
     };
     const removeDirs = async (): Promise<void> => {
       for (const d of [...createdDirs].reverse()) {
         current = d;
+        const was = await fs.exists(d);
         // One the user has put something in since stays, and the undo still succeeded (R16).
         await this.removeIfEmpty(d);
+        if (was && !(await fs.exists(d))) taken.push({ item: d, reverse: () => fs.mkdir(d) });
       }
+    };
+    const moveStep = async (m: MovePair): Promise<void> => {
+      current = m.from;
+      await this.moveBack(m.from, m.to);
+      moved.push(m);
+      taken.push({
+        item: m.to,
+        reverse: async () => {
+          await this.moveBack(m.to, m.from);
+          moved.splice(moved.indexOf(m), 1);
+        },
+      });
     };
     try {
       if (valid.kind !== 'paste') {
         if (direction === 'redo') await remakeDirs();
-        for (const m of moves) {
-          current = m.from;
-          await this.moveBack(m.from, m.to);
-          moved.push(m);
-        }
+        for (const m of moves) await moveStep(m);
         if (direction === 'undo') await removeDirs();
         return { ok: true };
       }
       if (direction === 'undo') {
-        for (const m of moves) {
-          current = m.from;
-          await this.moveBack(m.from, m.to);
-          moved.push(m);
-        }
+        for (const m of moves) await moveStep(m);
+        // A copy goes to the bin, never to a permanent delete (082 FR-080, FR-082).
         for (const c of valid.copied) {
           current = c.to;
-          await fs.delete(c.to);
+          trashing = true;
+          await fs.trash(c.to);
+          trashing = false;
+          taken.push({ item: c.to, reverse: () => fs.restoreFromTrash(c.to, this.now()) });
         }
         for (const r of valid.replaced) {
           current = r.path;
           await fs.restoreFromTrash(r.path, r.trashedAt);
+          taken.push({ item: r.path, reverse: () => fs.trash(r.path) });
         }
         await removeDirs();
         return { ok: true };
@@ -444,20 +494,30 @@ export class TransferService {
       for (const r of valid.replaced) {
         current = r.path;
         await fs.trash(r.path);
+        taken.push({ item: r.path, reverse: () => fs.restoreFromTrash(r.path, this.now()) });
         replaced.push({ path: r.path, trashedAt: this.now() });
       }
-      for (const m of moves) {
-        current = m.from;
-        await this.moveBack(m.from, m.to);
-        moved.push(m);
-      }
+      for (const m of moves) await moveStep(m);
+      const placed: PlacedItem[] = [];
       for (const c of valid.copied) {
         current = c.from;
-        await this.copyWalk(new AbortController().signal, c.from, c.to);
+        await this.copyOwn(new AbortController().signal, c.from, c.to);
+        taken.push({ item: c.to, reverse: () => fs.delete(c.to) });
+        placed.push(...(await this.snapshotPlaced(c.to)));
       }
-      return { ok: true, entry: { ...valid, replaced } };
+      return { ok: true, entry: { ...valid, replaced, ...(valid.copied.length > 0 ? { placed } : {}) } };
     } catch (e) {
       logCaught('transfer-service: undo', e);
+      const notBack = await this.putBack(taken);
+      if (notBack.length > 0) {
+        const names = notBack.map((n) => `"${n}"`).join(', ');
+        return { error: `The ${direction} stopped part-way and could not put back ${names}.` };
+      }
+      if (trashing && current) {
+        const item = basename(current);
+        const refusal: UndoRefusal = { reason: 'trashUnavailable', item, dropped: false };
+        return { error: `"${item}" could not be moved to the ${trashTerm()}, so nothing was undone.`, refusal };
+      }
       const holder = holdsTheAnswer(e) && current ? await this.deps.files.holderFor(current, windowId) : undefined;
       const envelope = failure(e, 'lock', holder);
       return envelope.cause ? { error: envelope.error, cause: envelope.cause } : { error: envelope.error };
@@ -467,6 +527,54 @@ export class TransferService {
     }
   }
 
+  /**
+   * An undo of a paste changes nothing unless every copy is still what the paste placed and every replaced
+   * item can still come back (082 FR-081, FR-083). Both refusals drop the entry, as no retry can succeed (FR-083a).
+   */
+  private async checkPasteUndo(entry: Extract<FileOpUndoEntry, { kind: 'paste' }>): Promise<ApplyUndoResult | null> {
+    const refuse = (reason: UndoRefusal['reason'], item: string, error: string): ApplyUndoResult => ({
+      error,
+      refusal: { reason, item, dropped: true },
+    });
+    if (entry.copied.length > 0) {
+      const legacy = entry.placed === undefined;
+      const changed = legacy ? { name: basename(entry.copied[0]!.to), gained: false } : await this.firstChanged(entry.placed ?? []);
+      if (changed !== null) {
+        const { name } = changed;
+        return refuse(
+          'changed',
+          name,
+          legacy
+            ? `"${name}" was pasted before throng kept a record of it, so the paste can no longer be undone.`
+            : changed.gained
+              ? `"${name}" gained an item after the paste, so the paste can no longer be undone.`
+              : `"${name}" changed after the paste, so the paste can no longer be undone.`,
+        );
+      }
+    }
+    const { fs } = this.deps;
+    for (const r of entry.replaced) {
+      if (fs.canRestoreFromTrash && !(await fs.canRestoreFromTrash(r.path, r.trashedAt))) {
+        const name = basename(r.path);
+        return refuse('unrecoverable', name, `"${name}" is no longer in the ${trashTerm()}, so the paste can no longer be undone.`);
+      }
+    }
+    return null;
+  }
+
+  /** Reverse every step taken, newest first. The names of the items that would not go back. */
+  private async putBack(taken: readonly TakenStep[]): Promise<string[]> {
+    const failed: string[] = [];
+    for (const step of [...taken].reverse()) {
+      try {
+        await step.reverse();
+      } catch (error) {
+        logCaught('transfer-service: put back an undo step', error);
+        failed.push(basename(step.item));
+      }
+    }
+    return failed;
+  }
   /**
    * Close the move bracket, isolated (FR-020, R27): what moved has moved, so a consumer that throws must
    * never turn a landed undo — or a landed paste — into a reported failure, which would leave the undo
@@ -726,14 +834,8 @@ export class TransferService {
         if (errnoOf(e) !== 'EXDEV') throw e;
       }
     }
-    try {
-      await this.copyWalk(new AbortController().signal, from, to);
-    } catch (e) {
-      await fs.delete(to).catch((error: unknown) => {
-        logCaught('transfer-service: remove partial put-back copy', error);
-      });
-      throw e;
-    }
+    await this.copyOwn(new AbortController().signal, from, to);
+    await this.keepTimes(from, to);
     await fs.delete(from);
   }
 
@@ -770,6 +872,7 @@ export class TransferService {
       return { error: 'The folder to paste into could not be found.' };
     }
     if (!isWithinRoot(activeReal, targetReal)) return { error: 'Target is outside the project root.' };
+    job.confineRoot = active;
     job.targetProjectId = roots.find((r) => isWithinRoot(r.real, targetReal))?.id ?? '';
     return { roots, targetReal };
   }
@@ -837,7 +940,7 @@ export class TransferService {
       if (root && !job.sourceProjectId) job.sourceProjectId = root.id;
       // A copy brought in from the OS leaves the project whole, and is judged like any other folder below.
       if (root && isWithinRoot(srcReal, root.real) && !(job.external && job.mode === 'copy')) {
-        this.failNamed(job, src, job.mode === 'cut' ? 'The project root cannot be moved.' : 'The project root cannot be pasted.');
+        this.failNamed(job, src, job.mode === 'cut' ? 'That is the project folder itself, so it was not moved.' : 'That is the project folder itself, so it was not pasted.');
         return;
       }
       const parentReal = await fs.realpath(dirname(src));
@@ -853,7 +956,7 @@ export class TransferService {
           return;
         }
         case 'into-own-descendant':
-          this.failNamed(job, src, `"${basename(src)}" cannot be pasted into itself.`);
+          this.failNamed(job, src, `The destination is inside "${basename(src)}", so it was not pasted.`);
           return;
         case 'ordinary': {
           created = await this.ensureDir(job, src, destDir);
@@ -928,9 +1031,11 @@ export class TransferService {
     for (const seg of relative(job.targetDir, destDir).split(/[\\/]+/).filter((s) => s !== '')) {
       cur = join(cur, seg);
       if (await fs.exists(cur)) {
-        if ((await fs.stat(cur)).kind === 'file') {
+        const there = await fs.stat(cur);
+        if (there.kind === 'file') {
           throw new Error(`"${basename(src)}" could not be placed: "${seg}" is a file, not a folder.`);
         }
+        if (there.isSymlink) await this.confineLanding(job, cur, src);
         continue;
       }
       await fs.mkdir(cur);
@@ -938,6 +1043,36 @@ export class TransferService {
       created.push(cur);
     }
     return created;
+  }
+
+  /**
+   * Confirm `dir` resolves inside the root the job was started against, through any link on the way. A landing folder not
+   * created yet is judged by its nearest existing ancestor. Throws, naming the item, when it resolves outside.
+   */
+  private async confineLanding(job: Job, dir: string, src: string): Promise<void> {
+    const { fs } = this.deps;
+    const root = job.confineRoot ?? null;
+    if (root === null) return;
+    const rootReal = await fs.realpath(root).catch((error: unknown) => {
+      logExpected('transfer-service: resolve active root', 'a root that cannot be resolved confines nothing here; the job check already ran', error);
+      return null;
+    });
+    if (rootReal === null) return;
+    let probe = dir;
+    let rest = '';
+    for (;;) {
+      try {
+        const real = join(await fs.realpath(probe), rest);
+        if (isWithinRoot(rootReal, real)) return;
+        throw new Error(`"${basename(src)}" ${NOT_IN_PROJECT}`);
+      } catch (error) {
+        if (error instanceof Error && error.message.endsWith(NOT_IN_PROJECT)) throw error;
+        const parent = dirname(probe);
+        if (parent === probe) throw new Error(`"${basename(src)}" ${NOT_IN_PROJECT}`, { cause: error });
+        rest = rest ? join(basename(probe), rest) : basename(probe);
+        probe = parent;
+      }
+    }
   }
 
   /** Remove folders made for an item that did not land, newest first, while they are empty. */
@@ -971,13 +1106,19 @@ export class TransferService {
   private async place(job: Job, src: string, destDir: string): Promise<{ landed: string | null; moved: boolean }> {
     const { fs } = this.deps;
     const dest = join(destDir, basename(src));
+    // Every place an item lands is confirmed, not only the folder the user pasted into (082 FR-094).
+    await this.confineLanding(job, destDir, src);
     if (!(await fs.exists(dest))) return { landed: dest, moved: await this.land(job, src, dest, true) };
 
-    const incoming = (await fs.stat(src)).kind;
-    const existing = (await fs.stat(dest)).kind;
-    if (clashKind(incoming, existing) === 'merge') return this.merge(job, src, dest);
+    // An incoming link is one item as well: what it points at is never merged from (082 FR-094).
+    const from = await fs.stat(src);
+    const incoming = from.isSymlink ? 'file' : from.kind;
+    const there = await fs.stat(dest);
+    const existing = there.kind;
+    // A link is one item: it is never merged into, and Replace disposes of the link itself (082 FR-095).
+    if (!there.isSymlink && clashKind(incoming, existing) === 'merge') return this.merge(job, src, dest);
 
-    switch (await this.decide(job, src, dest, incoming, existing)) {
+    switch (await this.decide(job, src, dest, incoming, existing, there.isSymlink)) {
       case 'skip':
         // Both items untouched; the source stays on the clipboard (FR-018a).
         return { landed: null, moved: false };
@@ -1029,9 +1170,10 @@ export class TransferService {
     dest: string,
     incoming: 'file' | 'folder',
     existing: 'file' | 'folder',
+    existingIsLink = false,
   ): Promise<ClashChoice> {
     if (job.decisionAll) return job.decisionAll;
-    const [existingSide, incomingSide] = await Promise.all([this.side(dest, existing), this.side(src, incoming)]);
+    const [existingSide, incomingSide] = await Promise.all([this.side(dest, existing, existingIsLink), this.side(src, incoming)]);
     const newer = newerOf(existingSide, incomingSide);
     const signal = job.controller.signal;
     // Cancel pressed on the progress notice while a question is open ends the wait too.
@@ -1065,8 +1207,10 @@ export class TransferService {
   }
 
   /** One side of the prompt: size and time for a file, item count for a folder (FR-018). */
-  private async side(path: string, kind: 'file' | 'folder'): Promise<Omit<ClashSide, 'newer'>> {
+  private async side(path: string, kind: 'file' | 'folder', isLink = false): Promise<Omit<ClashSide, 'newer'>> {
     const { fs } = this.deps;
+    // A link counts as one item: what it points at is not listed (082 FR-095).
+    if (kind === 'folder' && isLink) return { kind, itemCount: 1 };
     if (kind === 'folder') return { kind, itemCount: (await fs.list(path)).length };
     const { mtimeMs, size } = await fs.modifiedAt(path);
     return { kind, size, modifiedMs: mtimeMs };
@@ -1130,6 +1274,7 @@ export class TransferService {
   private async copyThenRemove(job: Job, src: string, dest: string, undoable: boolean): Promise<boolean> {
     const { fs } = this.deps;
     await this.copyTree(job, src, dest, false);
+    await this.keepTimes(src, dest);
     const aside = `${basename(src)}.throng-moving-${job.id}`;
     let asidePath: string;
     try {
@@ -1160,24 +1305,125 @@ export class TransferService {
    * so a failed or cancelled item never leaves half of itself behind.
    */
   private async copyTree(job: Job, src: string, dest: string, undoable: boolean): Promise<void> {
-    try {
-      await this.copyWalk(job.controller.signal, src, dest, job.kind === 'paste' ? job : undefined);
-    } catch (e) {
-      await this.deps.fs.delete(dest).catch((error: unknown) => {
-        logCaught('transfer-service: remove partial copy', error);
-      });
-      throw e;
-    }
-    job.journal.push({ op: 'placed', from: src, to: dest, undoable });
+    await this.copyOwn(job.controller.signal, src, dest, job.kind === 'paste' ? job : undefined);
+    const items = undoable ? await this.snapshotPlaced(dest) : [];
+    job.journal.push({ op: 'placed', from: src, to: dest, undoable, items });
   }
 
-  /** `job` given: a paste, whose bytes copied advance per chunk and per file (R23). */
-  private async copyWalk(signal: AbortSignal, src: string, dest: string, job?: Job): Promise<void> {
+  /** A copy that stands in for a move keeps the modified times of what it copied; a failure to set them is no failure of the move. */
+  private async keepTimes(src: string, dest: string): Promise<void> {
+    try {
+      await this.deps.fs.keepTimes?.(src, dest);
+    } catch (error) {
+      logCaught('transfer-service: keep modified times', error);
+    }
+  }
+
+  /** What a copy that just landed holds, so an undo can tell later work from the paste's own (082 FR-081). */
+  private async snapshotPlaced(path: string): Promise<PlacedItem[]> {
+    const tree = await this.treeDigest(path);
+    if (tree.count > PLACED_DETAIL_MAX) return [{ to: path, kind: 'tree', count: tree.count, digest: tree.digest }];
+    return this.snapshotDetail(path, []);
+  }
+
+  /** Every entry under `path` with its kind, size and modified time, folded into one digest; no file is read. */
+  private async treeDigest(path: string): Promise<{ count: number; digest: string }> {
+    const { fs } = this.deps;
+    const hash = createHash('sha256');
+    let count = 0;
+    const walk = async (at: string): Promise<void> => {
+      const { kind, isSymlink } = await fs.stat(at);
+      count += 1;
+      if (isSymlink || kind === 'file') {
+        const m = isSymlink ? { size: 0, mtimeMs: 0 } : await fs.modifiedAt(at);
+        hash.update(`${relative(path, at)}|${isSymlink ? 'link' : 'file'}|${m.size}|${m.mtimeMs}\n`);
+        return;
+      }
+      hash.update(`${relative(path, at)}|folder\n`);
+      const names = (await fs.list(at)).map((c) => c.name).sort();
+      for (const name of names) await walk(join(at, name));
+    };
+    await walk(path);
+    return { count, digest: hash.digest('hex') };
+  }
+
+  private async snapshotDetail(path: string, out: PlacedItem[]): Promise<PlacedItem[]> {
+    const { fs } = this.deps;
+    const { kind, isSymlink } = await fs.stat(path);
+    if (isSymlink) {
+      out.push({ to: path, kind: 'link' });
+      return out;
+    }
+    if (kind === 'file') {
+      const { size, mtimeMs } = await fs.modifiedAt(path);
+      const item: PlacedItem = { to: path, kind: 'file', size, mtimeMs };
+      if (size <= HASH_MAX_BYTES) item.hash = hashOf(await fs.readBytes(path));
+      out.push(item);
+      return out;
+    }
+    const names = (await fs.list(path)).map((c) => c.name);
+    out.push({ to: path, kind: 'folder', children: names });
+    for (const name of names) await this.snapshotDetail(join(path, name), out);
+    return out;
+  }
+
+  /** The first copy that is no longer what the paste placed: its name and the reason, or null when none changed. */
+  private async firstChanged(placed: readonly PlacedItem[]): Promise<{ name: string; gained: boolean } | null> {
+    const { fs } = this.deps;
+    for (const p of placed) {
+      if (!(await fs.exists(p.to))) continue;
+      const now = await fs.stat(p.to);
+      if (p.kind === 'link' ? !now.isSymlink : now.isSymlink || now.kind !== (p.kind === 'tree' ? 'folder' : p.kind)) return { name: basename(p.to), gained: false };
+      if (p.kind === 'tree') {
+        if ((await this.treeDigest(p.to)).digest !== p.digest) return { name: basename(p.to), gained: false };
+      } else if (p.kind === 'file') {
+        const m = await fs.modifiedAt(p.to);
+        if (m.size !== p.size || m.mtimeMs !== p.mtimeMs) return { name: basename(p.to), gained: false };
+        if (p.hash !== undefined && hashOf(await fs.readBytes(p.to)) !== p.hash) return { name: basename(p.to), gained: false };
+      } else if (p.kind === 'folder') {
+        const known = new Set(p.children ?? []);
+        const extra = (await fs.list(p.to)).find((c) => !known.has(c.name));
+        if (extra) return { name: basename(p.to), gained: true };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Copy `src` to `dest`; when it fails, remove exactly what this copy created, deepest first, and leave anything
+   * that was already there or that another program added meanwhile (082 FR-085).
+   */
+  private async copyOwn(signal: AbortSignal, src: string, dest: string, job?: Job): Promise<void> {
+    const created: { path: string; folder: boolean }[] = [];
+    try {
+      await this.copyWalk(signal, src, dest, job, created);
+    } catch (e) {
+      for (const c of [...created].reverse()) {
+        try {
+          if (c.folder) await this.removeIfEmpty(c.path);
+          else await this.deps.fs.delete(c.path);
+        } catch (error) {
+          logCaught('transfer-service: remove what a failed copy created', error);
+        }
+      }
+      throw e;
+    }
+  }
+
+  /** `job` given: a paste, whose bytes copied advance per chunk and per file (R23). `created` records each entry made. */
+  private async copyWalk(
+    signal: AbortSignal,
+    src: string,
+    dest: string,
+    job?: Job,
+    created?: { path: string; folder: boolean }[],
+  ): Promise<void> {
     const { fs } = this.deps;
     const { kind, isSymlink } = await fs.stat(src);
     if (isSymlink) {
       // A link is copied as a link — never followed out of its project (004 FR-037).
       await fs.copy(src, dirname(dest), basename(dest));
+      created?.push({ path: dest, folder: false });
       if (job) {
         job.filesDone++;
         this.tickBytes(job);
@@ -1187,6 +1433,7 @@ export class TransferService {
     if (kind === 'file') {
       if (!job) {
         await fs.copyFileCancellable(src, dest, signal);
+        created?.push({ path: dest, folder: false });
         return;
       }
       const before = job.bytesDone;
@@ -1194,6 +1441,7 @@ export class TransferService {
         job.bytesDone = before + copied;
         this.tickBytes(job);
       });
+      created?.push({ path: dest, folder: false });
       // The file is whole: count exactly what landed, whether or not the copy reported chunks.
       const size = await fs.modifiedAt(dest).then((m) => m.size, () => job.bytesDone - before);
       job.bytesDone = before + size;
@@ -1202,9 +1450,10 @@ export class TransferService {
       return;
     }
     await fs.mkdir(dest);
+    created?.push({ path: dest, folder: true });
     for (const child of await fs.list(src)) {
       signal.throwIfAborted();
-      await this.copyWalk(signal, join(src, child.name), join(dest, child.name), job);
+      await this.copyWalk(signal, join(src, child.name), join(dest, child.name), job, created);
     }
   }
 
@@ -1269,17 +1518,30 @@ export class TransferService {
     // The folders made to keep structure, parents first — the journal's order (R16).
     const dirs = job.journal.flatMap((o) => (o.op === 'createdDir' ? [o.path] : []));
     const createdDirs = dirs.length > 0 ? { createdDirs: dirs } : {};
+    // What each copy held when it landed, for the undo to compare against (082 FR-081).
+    const placedOf = (copied: readonly { to: string }[]): { placed?: PlacedItem[] } => {
+      if (copied.length === 0) return {};
+      const at = new Set(copied.map((c) => c.to));
+      return { placed: job.journal.flatMap((o) => (o.op === 'placed' && o.undoable && at.has(o.to) ? o.items : [])) };
+    };
     if (job.external) {
       const copied = job.mode === 'copy' ? pairs('placed') : [];
       if (moved.length === 0 && copied.length === 0 && replaced.length === 0) return null;
-      return { kind: 'paste', id: this.newId(), moved, copied, replaced, external: true, ...createdDirs, at: this.now() };
+      return { kind: 'paste', id: this.newId(), moved, copied, replaced, external: true, ...placedOf(copied), ...createdDirs, at: this.now() };
     }
     if (replaced.length > 0) {
       const copied = job.mode === 'copy' ? pairs('placed') : [];
-      return { kind: 'paste', id: this.newId(), moved, copied, replaced, ...cross, ...createdDirs, at: this.now() };
+      return { kind: 'paste', id: this.newId(), moved, copied, replaced, ...placedOf(copied), ...cross, ...createdDirs, at: this.now() };
     }
     if (job.mode !== 'cut' || moved.length === 0) return null;
     return { kind: 'move', id: this.newId(), items: moved, ...cross, ...createdDirs, at: this.now() };
+  }
+
+  /** The run's undo entry, or none and the reason when the entry would be too large to record. */
+  private undoOf(job: Job): { undo: FileOpUndoEntry | null; undoSkipped?: 'tooLarge' } {
+    const undo = this.buildUndo(job);
+    if (undo !== null && JSON.stringify(undo).length > UNDO_ENTRY_MAX_CHARS) return { undo: { kind: 'notUndoable', id: this.newId(), reason: 'tooLarge', at: this.now() }, undoSkipped: 'tooLarge' };
+    return { undo };
   }
 
   private resultOf(job: Job, failures: TransferFailure[]): TransferResult {
@@ -1288,7 +1550,7 @@ export class TransferService {
       kind: job.kind,
       outcome: 'completed',
       placed: [...job.placedTop],
-      undo: this.buildUndo(job),
+      ...this.undoOf(job),
       failures: [...failures],
       rollbackFailures: [],
       sourceProjectId: job.sourceProjectId,

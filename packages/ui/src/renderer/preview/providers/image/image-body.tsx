@@ -87,6 +87,7 @@ export function ImageBody(props: PreviewBodyProps): ReactElement {
       scrolls
       hatch={props.providerSettings.transparencyHatch !== false}
       onScale={setScale}
+      rememberAs="image"
     />
   );
 }

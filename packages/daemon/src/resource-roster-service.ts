@@ -37,7 +37,7 @@ export class ResourceRosterService {
 
   roster(): DaemonRoster {
     const running = this.terminals.rosterTerminals();
-    const entriesByHost = new Map<IPtyHost, Map<number, { osPid: number | null; conhostPid: number | null }>>();
+    const entriesByHost = new Map<IPtyHost, Map<number, { osPid: number | null; conhostPid: number | null; osStartedAt?: number }>>();
     const entryFor = (host: IPtyHost, handlePid: number) => {
       let byHandle = entriesByHost.get(host);
       if (byHandle === undefined) {
@@ -53,6 +53,7 @@ export class ResourceRosterService {
         projectId: t.projectId,
         osPid: e?.osPid ?? null,
         conhostPid: e?.conhostPid ?? null,
+        ...(e?.osStartedAt !== undefined && e.osStartedAt > 0 ? { osStartedAt: e.osStartedAt } : {}),
         attached: t.attached.map((a) => ({ pid: a.pid, startedAt: a.startedAt })),
         scrollbackChars: t.scrollbackChars,
       };

@@ -54,6 +54,33 @@ export function DaemonIndicator(): ReactElement | null {
   }, []);
 
   /*
+   * 082 FR-029 — throng could not confirm that the background component serving its channel is its own. Said at once, once
+   * (the same cause key supersedes a repeat), and never as "running as administrator": that is not what is known.
+   */
+  useEffect(() => {
+    const raise = (): void => {
+      notify({
+        severity: 'error',
+        subject: { kind: 'none' },
+        title: 'throng could not reach its own background component',
+        message: 'Nothing was sent to it. Close throng and start it again; if this keeps happening, it is not your own throng that is answering.',
+        testId: 'daemon-unreachable',
+        causeKey: 'daemon-unreachable:throng',
+      });
+    };
+    const off = window.throng?.daemon?.onUnreachable?.(raise);
+    // A window opened after the refusal never heard the broadcast: main holds the state and says it on subscribe.
+    let live = true;
+    void window.throng?.daemon?.unreachableNow?.().then((now) => {
+      if (live && now) raise();
+    });
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, [notify]);
+
+  /*
    * #533 — said ONCE per checkout, like the stopped notice. It reports; the indicator acts, for the
    * reason in this file's header.
    */

@@ -23,7 +23,6 @@ import { EditorInputs } from './editor-inputs.js';
 import {
   clearPanelExit,
   dismissPanelExit,
-  noticeSeverityForExit,
   useVisiblePanelExit,
 } from '../terminal/exit-store.js';
 import { markExplicitRetype } from '../terminal/explicit-retype.js';
@@ -31,6 +30,7 @@ import { useNotify } from '../common/notification.js';
 import { HelpLink } from '../common/help-link.js';
 import { effectiveHelpBase } from '../help/help-opener.js';
 import { terminalSubject, usePanelPlace } from '../common/panel-subject.js';
+import { panelExitNoticeInput } from '../terminal/panel-exit-notice.js';
 import { requestPanelFocusAfterRetype, usePanelFocusTarget } from '../workspace/panel-focus.js';
 import './panel-type.css';
 
@@ -231,15 +231,7 @@ export function PanelTypeForm({
   exitSubjectRef.current = terminalSubject(place, exitFlavour);
   useEffect(() => {
     if (!lastExit) return;
-    notify({
-      severity: noticeSeverityForExit(lastExit),
-      subject: exitSubjectRef.current,
-      message: lastExit.message,
-      ...(lastExit.detail ? { copyDetail: lastExit.detail } : {}),
-      testId: `panel-exit-${panelId}`,
-      testIds: { dismiss: `exit-dismiss-${panelId}` },
-      onDismiss: () => dismissPanelExit(panelId),
-    });
+    notify(panelExitNoticeInput(panelId, lastExit, exitSubjectRef.current, () => dismissPanelExit(panelId)));
   }, [lastExit, panelId, notify]);
 
   return (

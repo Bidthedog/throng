@@ -1,8 +1,9 @@
+import { homedir } from 'node:os';
 import { lstatSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path/posix';
 import process from 'node:process';
 import { logCaught, logExpected, macosHostTraits, type HostTraits } from '@throng/core';
-import { ensureOwnerOnlyDir } from '@throng/platform-node';
+import { PosixRuntimeDir } from '@throng/platform-node';
 import { PC_CASE_SENSITIVE, libSystem } from './libsystem.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -22,6 +23,20 @@ export function macosIpcDirectory(env: Env = process.env, uid: number | undefine
   // A `$TMPDIR` so deep that even the hashed name (`/` + 16 hex + `.sock`) would not fit 100 bytes: a test harness's own
   // run folder, or a login with an unusual one. The short per-user folder keeps every socket bindable.
   return Buffer.byteLength(dir) + HASHED_SOCKET_NAME_BYTES > MAX_SOCKET_ADDRESS_BYTES ? perUserTmp : dir;
+}
+
+/**
+ * Where the socket folder may be, best first (082 FR-031): the login temp folder's, a per-user folder under `/tmp`, then one
+ * under the user's own caches. Each stays short enough to bind a socket in.
+ */
+export function macosIpcDirectoryCandidates(
+  env: Env = process.env,
+  uid: number | undefined = process.getuid?.(),
+  home: string = homedir(),
+): string[] {
+  const fits = (dir: string): boolean => Buffer.byteLength(dir) + HASHED_SOCKET_NAME_BYTES <= MAX_SOCKET_ADDRESS_BYTES;
+  const candidates = [macosIpcDirectory(env, uid), join('/tmp', `throng-${uid ?? 'user'}`), join(home, 'Library', 'Caches', 'throng-run')];
+  return [...new Set(candidates.filter(fits))];
 }
 
 /** `resolveIpcAddress`'s cap and the length of its hashed fallback name, including the separating `/`. */
@@ -87,9 +102,14 @@ export function findCaseSensitiveRoots(probe: VolumeCaseProbe = realProbe): stri
   return roots;
 }
 
+/** The `RuntimeDir` seam on macOS (082 FR-031). */
+export class MacosRuntimeDir extends PosixRuntimeDir {
+  constructor(env: Env = process.env, uid: number | undefined = process.getuid?.(), home: string = homedir()) {
+    super(() => macosIpcDirectoryCandidates(env, uid, home), uid);
+  }
+}
+
 /** This process's traits, with the socket folder ready. Called once, at the composition root. */
 export function macosTraitsForThisProcess(env: Env = process.env, probe: VolumeCaseProbe = realProbe): HostTraits {
-  const dir = macosIpcDirectory(env);
-  ensureOwnerOnlyDir(dir);
-  return macosHostTraits(dir, findCaseSensitiveRoots(probe));
+  return macosHostTraits(new MacosRuntimeDir(env).ipcDirectory(), findCaseSensitiveRoots(probe));
 }

@@ -3,6 +3,7 @@ import { htmlSafeSourcesFrom, isExcluded, normaliseSafeSource, parseExcludeBox, 
 
 import { IconButton } from '../common/icon-button.js';
 import { Modal } from '../common/modal.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useProjects } from '../state/projects-store.js';
 import './project-settings.css';
@@ -210,6 +211,7 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
       closeTitle="Close project settings"
       closeTestId="project-settings-close"
       testId="project-settings-dialog"
+      help={helpFor('projectSettings', 'Project settings')}
       overlayTestId="project-settings-overlay"
       className="modal project-settings"
     >

@@ -25,6 +25,7 @@ import {
   type TaskToggleResponse,
   type CodePageId,
 } from '@throng/core';
+import { drawnTaskLines } from './drawn-task-lines.js';
 import { realRoots } from './real-roots.js';
 import { textFileRewrite } from './text-file-rewrite.js';
 
@@ -85,7 +86,7 @@ export class TaskToggleService {
       absPath,
       { allowed: confinement.allowed, isOpen: (p) => this.editors.isOpen(p), fallbackEncoding: this.fallbackEncoding() },
       (text) => {
-        const located = locateTaskToggle(text, req.line, req.expectChecked, req.itemText, req.occurrence);
+        const located = locateTaskToggle(text, req.line, req.expectChecked, req.itemText, req.occurrence, drawnTaskLines(text));
         return located.ok
           ? { next: applyTaskToggle(text, located), value: null }
           : { next: null, value: located.reason };
@@ -110,7 +111,7 @@ export class TaskToggleService {
       // MT-02 — a clean document is saved at once below, so the toggle never shows as unsaved anywhere.
       saveFollows: true,
       decide: (text) => {
-        const located = locateTaskToggle(text, req.line, req.expectChecked, req.itemText, req.occurrence);
+        const located = locateTaskToggle(text, req.line, req.expectChecked, req.itemText, req.occurrence, drawnTaskLines(text));
         if (!located.ok) return { refuse: located.reason };
         toggledLine = located.line;
         return { changes: [{ from: located.offset, to: located.offset + 1, insert: located.insert }] };
@@ -133,7 +134,7 @@ export class TaskToggleService {
     this.editors.applyExternalEdit<TaskToggleLocateRefusal>({
       absPath,
       decide: (text) => {
-        const back = locateTaskToggle(text, toggledLine, !req.expectChecked, req.itemText, req.occurrence);
+        const back = locateTaskToggle(text, toggledLine, !req.expectChecked, req.itemText, req.occurrence, drawnTaskLines(text));
         return back.ok
           ? { changes: [{ from: back.offset, to: back.offset + 1, insert: back.insert }] }
           : { refuse: back.reason };

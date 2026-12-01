@@ -11,7 +11,7 @@
  *
  * The list names `exe`, `msi`, `ps1`, `bat` and the like because people print paths to them, not
  * because anything here decides what the OS would run — executability is decided only behind
- * `IExecutableExtensions` (FR-039a). `links-no-os-names.test.ts` carries a named exemption for this
+ * `executable.ts` (082 FR-003a). `links-no-os-names.test.ts` carries a named exemption for this
  * file saying exactly that; every other file under `core/src/links/` stays under the full rule.
  *
  * ══ WHAT IS DELIBERATELY LEFT OUT ══

@@ -37,6 +37,13 @@ export async function runTrashRestoreContract(env: TrashRestoreContractEnv): Pro
   const subject = env.make();
 
   const path = env.trashed();
+  // A platform that can say whether the trash still holds an item, without restoring it, says it truthfully (082 FR-083).
+  if (subject.canRestore) {
+    assert(await subject.canRestore(path, Date.now()), 'canRestore must be true for an item the trash holds');
+    assert(!(await subject.canRestore(env.neverTrashed(), Date.now())), 'canRestore must be false for what is not in the trash');
+    // Occupancy is not asked: an undo checks the bin before it clears the place the restore needs.
+    assert(await subject.canRestore(env.occupied(), Date.now()), 'canRestore must be true while the trash holds the item, whatever stands at its place');
+  }
   await subject.restore(path, Date.now());
   assert(env.exists(path), 'restore must put the item back at its original path');
 

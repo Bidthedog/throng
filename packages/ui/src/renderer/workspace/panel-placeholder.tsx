@@ -479,6 +479,11 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       if (killsSession) purgePanelHistory(panel);
       // 057 FR-007 (#541) — and its mark, when the sub-workspace owned it.
       if (killsSession) panelsDestroyed([panel.id]);
+      // 082 FR-122, FR-123 — this return skips the per-kind cleanup below, so what the last panel held goes here:
+      // its editor (when the sub-workspace owned it), its find session and its Find in Files results.
+      if (panel.kind === 'editor' && killsSession) disposeEditor(panel.id);
+      destroyPanelSearch(panel.id);
+      destroyFindInFilesPanel(panel.id);
       await destroySubWorkspace(services.subWorkspaces, subWin.id);
       return;
     }
@@ -638,6 +643,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       .openInOsDefaultProgram({
         text: ownFilePath,
         kind: 'detectedPath',
+        route: 'explicit',
         panelId: panel.id,
         originProjectId: panel.originProjectId,
       })

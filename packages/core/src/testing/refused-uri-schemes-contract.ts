@@ -4,7 +4,7 @@ import type { IRefusedUriSchemes } from '../abstractions/refused-uri-schemes.js'
  * Reusable contract suite for any `IRefusedUriSchemes` implementation (045 FR-159,
  * `contracts/platform-ports.md` §7.1).
  *
- * Pure-throw, in the style of `executable-extensions-contract.ts`: imports nothing, throws
+ * Pure-throw, in the style of `platform-info-contract.ts`: imports nothing, throws
  * `IRefusedUriSchemes contract violation: …` on the first breach.
  *
  * It asserts the SHAPE of the answer — non-empty, lower-case scheme names with no colon, never a web

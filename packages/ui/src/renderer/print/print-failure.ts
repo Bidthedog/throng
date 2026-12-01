@@ -37,13 +37,23 @@ export class PrintTooLarge extends Error {
 /** The testId of the notice: one condition, one notice; a repeat flashes it. */
 export const PRINT_FAILED_TEST_ID = 'print-failed';
 
+/**
+ * The error the debug record of a failed Print… is made from. It carries the cause and not the document's name: the name
+ * is the notice's subject, which the log writer tokenises, and a record written only at debug must meet the same rule
+ * (082 FR-153).
+ */
+export function printLogError(_title: string, cause: string): Error {
+  return new Error(cause);
+}
+
 /** Report a failed Print… from a component; stable across renders, so it can sit in an effect's closure. */
 export function usePrintFailureNotice(): PrintFailed {
   const notifier = useNotifyOptional();
   const latest = useRef(notifier);
   latest.current = notifier;
   return useCallback((title: string, cause: string) => {
-    logExpected('print: open Print Preview', 'the document could not be printed; the user is told in a notice', new Error(`${title}: ${cause}`));
+    // The document's name is the notice's subject, which the log writer tokenises; it is not repeated in this line (082 FR-153).
+    logExpected('print: open Print Preview', 'the document could not be printed; the user is told in a notice', printLogError(title, cause));
     latest.current?.notify({
       severity: 'error',
       subject: { kind: 'file', name: title },

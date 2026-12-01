@@ -6,10 +6,13 @@ export {
   HELP_BASE_URL,
   decideHelpNavigation,
   helpUrl,
+  keyBindingGroupHelpUrl,
   keyBindingHelpUrl,
   parseHelpUrl,
+  settingGroupHelpUrl,
   settingHelpUrl,
   startPageUrl,
+  themeGroupHelpUrl,
   themeTokenHelpUrl,
   WEBSITE_ROOT,
   websiteRootFor,
@@ -17,3 +20,5 @@ export {
 } from './help-urls.js';
 export type { HelpNavigation } from './help-urls.js';
 export { referenceSlug } from './slug.js';
+export { helpTargetForFocus, SIDE_PANEL_HELP, BLANK_PANEL_HELP, SUBWORKSPACE_HELP } from './help-focus.js';
+export type { HelpFocus, HelpRegistries, HelpTarget, SidePanelId } from './help-focus.js';

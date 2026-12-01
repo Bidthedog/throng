@@ -46,13 +46,14 @@ import {
 } from '@throng/core';
 import { getEditorState } from '../editor/editor-state.js';
 import { setActivePane } from '../workspace/active-pane.js';
+import { requestPlaceReset } from './place-reset.js';
 import { requestPanelFocus } from '../workspace/panel-focus.js';
 import { requestPanelFlash } from '../workspace/panel-flash.js';
 import { ensurePanelVisible, restoreAll } from '../workspace/maximise-store.js';
 import { currentPanelTitle } from '../workspace/use-panel-display-names.js';
 import { setPreviewReservation } from './preview-reservations.js';
 import { findHeading } from './link-dom.js';
-import { revealPreviewFragment, setPendingReveal, type PreviewReveal } from './preview-panel-handles.js';
+import { previewPlaceLeft, revealPreviewFragment, setPendingReveal, type PreviewReveal } from './preview-panel-handles.js';
 import { candidateFor, recordLastActivePreview } from './last-active-preview.js';
 import { getPreviewState } from './preview-store.js';
 import { logExpected } from '@throng/core';
@@ -365,6 +366,8 @@ export async function openPreview({
     ...(intent.requesterPanelId !== undefined ? { requesterPanelId: intent.requesterPanelId } : {}),
     hasParentLocally: localParentFor(layoutBefore, intent.absPath) !== null,
     target: { mode, reusePanelId },
+    // 082 FR-184 — the place the reused preview is leaving, so Back returns the reader to it.
+    ...(reusePanelId !== null && previewPlaceLeft(reusePanelId) !== undefined ? { leavingViewState: previewPlaceLeft(reusePanelId) } : {}),
     // 047 FR-081 — main echoes it on the `focus`/`place` message this open may send.
     ...(intent.keepFocus === true ? { keepFocus: true as const } : {}),
   };
@@ -440,6 +443,8 @@ export async function openPreview({
       // `null` is a reservation only: the preview is already being placed. Nothing to look up (§1).
       if (answer.panelId !== null && ws.layout !== null) {
         shown(answer.panelId, focusLocalPanel(ws, ws.layout, answer.panelId, { keepFocus: intent.keepFocus === true }));
+        // 082 FR-184 — opening the file a preview already shows opens it as a new file: at its top (a match to reveal says where).
+        if (intent.reveal === undefined) requestPlaceReset(answer.panelId);
       }
       return { kind: 'focused', panelId: answer.panelId };
     }

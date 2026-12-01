@@ -68,7 +68,7 @@ export interface PreviewTextEstimate {
 export interface ResourceMonitorHostDeps {
   readonly collectorEntry: string;
   /** The bundled Node runtime the daemon also runs on (`resolveDaemonNodeExe`). */
-  readonly nodeExe: string;
+  readonly nodeExe: string | null;
   readonly fork: (entry: string, execPath: string) => CollectorChild;
   readonly daemonRoster: () => Promise<DaemonRoster>;
   /** UI main, every window's renderer and Electron's GPU/utility processes, by role. */
@@ -318,6 +318,11 @@ export class ResourceMonitorHost {
 
   private spawn(): void {
     this.tickBase = this.lastTick;
+    // 082 FR-014: no runtime to start it with (never a bare `node`): the monitor reports its collector unavailable.
+    if (this.deps.nodeExe === null) {
+      this.deps.log('error', 'resource collector not started: throng cannot find its own runtime');
+      return;
+    }
     const child = this.deps.fork(this.deps.collectorEntry, this.deps.nodeExe);
     this.child = child;
     child.on('message', (msg) => this.onMessage(child, msg as CollectorToMain));

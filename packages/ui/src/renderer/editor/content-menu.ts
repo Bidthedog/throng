@@ -345,7 +345,7 @@ function copyOrCut(args: ContentMenuArgs, remove: boolean): void {
   // A CUT removes the text only once the clipboard write has succeeded — see `cutThrough`. Deleting
   // first and hoping is how a failed clipboard write turns into text that is simply gone.
   if (remove && entry.changes.length > 0) {
-    cutThrough(view, entry);
+    cutThrough(view, entry, () => clipboardEntry(view, ENDINGS[args.lineEnding()]));
     return;
   }
 

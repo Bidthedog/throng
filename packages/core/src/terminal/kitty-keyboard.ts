@@ -182,9 +182,28 @@ export function kittySet(state: KittyKeyboardState, flags: number, mode = 1): Ki
   return { ...state, flags: next };
 }
 
-/** `CSI > <flags> u` — push the current flags and make `flags` current. */
+/**
+ * The most flag sets a terminal's keyboard-mode history holds (082 FR-052). The kitty protocol bounds its stack and says an
+ * implementation evicts the oldest entry when a push finds it full, so a program that pushes without popping costs a fixed
+ * amount of memory and a fixed time per push.
+ */
+export const KITTY_KEYBOARD_STACK_MAX = 32;
+
+/** `CSI > <flags> u` — push the current flags and make `flags` current. A full history loses its oldest entry. */
 export function kittyPush(state: KittyKeyboardState, flags: number): KittyKeyboardState {
-  return { ...state, flags: flags & 0xff, stack: [...state.stack, state.flags] };
+  const kept = state.stack.length >= KITTY_KEYBOARD_STACK_MAX ? state.stack.slice(state.stack.length - KITTY_KEYBOARD_STACK_MAX + 1) : state.stack;
+  return { ...state, flags: flags & 0xff, stack: [...kept, state.flags] };
+}
+
+/**
+ * `state` with a history within the bound (082 FR-054): the newest entries of an over-long one, and only values that are
+ * flag sets. For a history that arrives from elsewhere — the one a reattaching view adopts, the one remembered for a terminal.
+ */
+export function clampKeyboardHistory(state: KittyKeyboardState): KittyKeyboardState {
+  const valid = state.stack.every((flags) => Number.isInteger(flags) && flags >= 0 && flags <= 0xff);
+  if (state.stack.length <= KITTY_KEYBOARD_STACK_MAX && valid) return state;
+  const kept = (valid ? state.stack : state.stack.filter((flags) => Number.isInteger(flags) && flags >= 0 && flags <= 0xff)).slice(-KITTY_KEYBOARD_STACK_MAX);
+  return { ...state, stack: kept };
 }
 
 /** `CSI < <n> u` — pop `n` entries, restoring the flags beneath. Underflow resets to 0. */

@@ -61,6 +61,7 @@ import { navigateFocusedHistory } from '../navigation/navigate-history.js';
 import { focusPanel } from '../workspace/panel-focus.js';
 import { runTerminalToggle } from '../terminal/terminal-toggle-registry.js';
 import { runPanelFlagToggle } from '../workspace/panel-flag-registry.js';
+import { HELP_URL_ATTR, preferencesHelpUrl } from '../help/preferences-help.js';
 import { getActivePane, setActivePane } from '../workspace/active-pane.js';
 import { asKeyboardMenu } from '../workspace/keyboard-menu.js';
 import { requestTabPicker } from '../workspace/tab-picker.js';
@@ -72,7 +73,9 @@ import { openResourceMonitor } from '../resources/monitor-store.js';
 import { zoomFocusedDiagram, zoomPanelDiagram } from '../preview/diagram/diagram-zoom.js';
 import { useSidePaneActions, type SidePaneActions } from '../workspace/side-pane-actions.js';
 import { endSplitMode, getSplitModePanel, startSplitMode, subscribeSplitMode } from '../workspace/split-mode.js';
-import { logExpected, startPageUrl } from '@throng/core';
+import { helpTargetForFocus, helpUrl, logExpected, startPageUrl } from '@throng/core';
+import { helpFocusOf } from '../help/help-focus.js';
+import { parseWindowIdentity } from '../window-identity.js';
 import { effectiveHelpBase, openHelp } from '../help/help-opener.js';
 import { panelModalOpen, shortcutHeldByModal } from '../common/modal-store.js';
 
@@ -1008,9 +1011,32 @@ export function WindowDispatcher({
          * focused terminal never resolves it and F1 reaches its program). The start page opens in throng's Help
          * window (FR-048) through the one opener, in the main window and in every sub-workspace window alike.
          */
-        case 'help.open':
-          openHelp(startPageUrl(effectiveHelpBase()));
+        case 'help.open': {
+          // 082 FR-164: the guide at what has focus, through core's one resolver; anything else is the start page.
+          const layout = wsRef.current.layout;
+          // The in-window Preferences panel (082 FR-169) resolves its own target, as its window of its own does (FR-175,
+          // FR-181, FR-183). Any other surface that owns a guide section says which.
+          const active = document.activeElement;
+          const prefs = active?.closest?.('.prefs-root');
+          const own = prefs ? preferencesHelpUrl(active, prefs) : active?.closest?.(`[${HELP_URL_ATTR}]`)?.getAttribute(HELP_URL_ATTR);
+          if (own) {
+            openHelp(own);
+            break;
+          }
+          const target = helpTargetForFocus(
+            helpFocusOf({
+              subWorkspaceWindow: parseWindowIdentity(window.location.search).kind === 'subworkspace',
+              from: document.activeElement,
+              activePane: getActivePane(),
+              activePanelId: activePanelId(),
+              kindOf: (id) =>
+                layout?.tabs.flatMap((tab) => collectPanels(tab.root)).find((p) => p.id === id)?.kind,
+            }),
+          );
+          const base = effectiveHelpBase();
+          openHelp(target ? helpUrl(target, { base }) : startPageUrl(base));
           break;
+        }
         // 070 FR-027, FR-024a — the macOS app menu's commands, from the keyboard (Principle VI). Main runs each one
         // exactly as the menu item does, notices included.
         case 'app.settings':

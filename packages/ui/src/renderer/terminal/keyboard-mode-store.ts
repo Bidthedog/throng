@@ -1,4 +1,4 @@
-import type { KittyKeyboardState } from '@throng/core';
+import { clampKeyboardHistory, type KittyKeyboardState } from '@throng/core';
 
 /**
  * What each panel's running program has negotiated about the keyboard (028 follow-up), kept per
@@ -37,7 +37,8 @@ const modes = new Map<string, KittyKeyboardState>();
 
 /** Remember what this panel's program has negotiated. */
 export function saveKeyboardMode(panelId: string, state: KittyKeyboardState): void {
-  modes.set(panelId, state);
+  // 082 FR-054: what is remembered for a terminal holds no more history than the bound.
+  modes.set(panelId, clampKeyboardHistory(state));
 }
 
 /**

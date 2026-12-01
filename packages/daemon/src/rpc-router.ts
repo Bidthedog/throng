@@ -47,6 +47,16 @@ export class RpcRouter {
     this.handlers.set(method, handler);
   }
 
+  /** Runs `check` before the registered handler for `method`; a throw refuses the call. A no-op for an unknown method. */
+  guard(method: string, check: () => void): void {
+    const inner = this.handlers.get(method);
+    if (!inner) return;
+    this.handlers.set(method, (params) => {
+      check();
+      return inner(params);
+    });
+  }
+
   async handle(request: JsonRpcRequest): Promise<JsonRpcResponse> {
     const handler = this.handlers.get(request.method);
     if (!handler) {

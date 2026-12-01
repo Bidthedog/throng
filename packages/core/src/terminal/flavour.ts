@@ -5,6 +5,8 @@
  */
 import type { DetectedShell } from '../abstractions/shell-detection.js';
 import type { TerminalSettings } from '../config/app-settings.js';
+import { isAbsoluteProgramPath } from '../config/external-programs.js';
+import { NOT_ABSOLUTE_FILE_MESSAGE } from './flavour-record.js';
 import { resolveDefaultShellArguments } from './defaults.js';
 import {
   flavourReportsDirectory,
@@ -34,6 +36,8 @@ export interface TerminalFlavour {
   shellIntegrationEnv?: Record<string, string>;
   /** Whether this flavour can report its directory as configured — gates the Reopen control. */
   reportsDirectory: boolean;
+  /** Why this flavour cannot start (a file that is not an absolute path): listed disabled, with a link to its setting (082 FR-014). */
+  unusable?: string;
 }
 
 /**
@@ -57,6 +61,7 @@ export function mergeFlavours(
     shellIntegration: resolveShellIntegration(f.id, settings.shellIntegration),
     shellIntegrationEnv: resolveShellIntegrationEnv(f.id, settings.shellIntegration),
     reportsDirectory: flavourReportsDirectory(f.id, settings.shellIntegration),
+    ...(isAbsoluteProgramPath(f.file.trim()) ? {} : { unusable: NOT_ABSOLUTE_FILE_MESSAGE }),
   }));
   const builtins: TerminalFlavour[] = detected
     .filter((d) => !disabled.has(d.id))

@@ -107,7 +107,7 @@ export function registerTransferIpc(ipc: TransferIpcMain, deps: TransferIpcDeps)
     if (!isStringArray(srcRelPaths) || typeof targetRelDir !== 'string' || !isMode(mode)) {
       return { error: 'Invalid drop request.' };
     }
-    if (srcRelPaths.length === 0 || srcRelPaths.includes('')) return { error: 'The project root cannot be moved.' };
+    if (srcRelPaths.length === 0 || srcRelPaths.includes('')) return { error: 'That is the project folder itself, so it was not moved.' };
     const root = deps.activeRoot();
     if (!root) return NO_ROOT;
     return transfer.drop(

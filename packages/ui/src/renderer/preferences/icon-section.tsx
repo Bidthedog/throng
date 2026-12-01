@@ -23,6 +23,7 @@ import { useNotify } from '../common/notification.js';
 import { settleConfigWrites } from '../config/write-config.js';
 import { useConfirm } from '../confirm-dialog.js';
 import type { IconSetsResult } from '../global.js';
+import { groupHelpUrl } from '../help/preferences-help.js';
 import { FoldHeading } from './fold-heading.js';
 import { NameDialog } from './name-dialog.js';
 import { RowActions } from './row-actions.js';
@@ -284,6 +285,7 @@ export function IconSection({
         matches={filter ? visibleTokens.length + (showPackRow ? SETTING_ROWS : 0) : undefined}
         folded={folded}
         onToggle={onToggleFold}
+        helpUrl={groupHelpUrl('themes', 'Icons')}
       >
       {showPackRow ? (
         <div className="settings-row">

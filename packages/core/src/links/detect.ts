@@ -87,6 +87,9 @@ export interface DetectOptions {
   readonly namesKnownDirectory?: (text: string) => boolean;
 }
 
+/** The longest enclosure whose contents are read as a path: a path name is limited well below this on every system. */
+const MAX_ENCLOSED_CHARS = 4096;
+
 export function detectPathCandidates(
   line: string,
   claimed: readonly Span[],
@@ -101,6 +104,9 @@ export function detectPathCandidates(
   // included — is taken out of what rule 3 sees.
   const taken = new Uint8Array(line.length);
   for (const pair of enclosurePairs(line)) {
+    // 082 FR-145: an enclosure longer than any path is not read, so each costs a bounded amount and a line of nested
+    // brackets costs time in its length, not in its length times its depth.
+    if (pair.close - pair.open > MAX_ENCLOSED_CHARS) continue;
     if (anyTaken(taken, pair.open, pair.close + 1)) continue;
     const readings = enclosedReadings(line, pair.open + 1, pair.close, options);
     if (readings.length === 0) continue;
@@ -108,8 +114,11 @@ export function detectPathCandidates(
     taken.fill(1, pair.open, pair.close + 1);
   }
 
+  // 082 FR-145: the claimed ranges are sorted once and answered by binary search, so each token costs its own length plus
+  // a logarithm, not a pass over every range the web scanner found.
+  const claimedIndex = indexRanges(claimed);
   const blocked = (from: number, to: number): boolean =>
-    anyTaken(taken, from, to) || overlapsAny({ start: from, end: to }, claimed);
+    anyTaken(taken, from, to) || overlapsIndexed({ start: from, end: to }, claimedIndex);
 
   // Rules 1, 3 and 4: whitespace-separated tokens, left to right. A scan that crosses spaces consumes
   // the words it crossed, so they are not judged again.
@@ -141,7 +150,7 @@ export function detectPathCandidates(
   // D2: a span overlapping a range the web-link scanner already claimed yields nothing (FR-009).
   // Sorted by where they appear, and STABLY — the two readings of one span share a start, and the sort
   // must not undo the positioned-reading-first order `emitReadings` put them in (R7).
-  const kept = out.filter((c) => !overlapsAny({ start: c.start, end: c.end }, claimed));
+  const kept = out.filter((c) => !overlapsIndexed({ start: c.start, end: c.end }, claimedIndex));
   kept.sort((a, b) => a.start - b.start);
   return kept;
 }
@@ -211,7 +220,7 @@ const ANNOUNCED_RELATIVE = /^(?:\.{1,2}|~)[\\/]/;
  * A plausible extension: at least two characters, ASCII alphanumeric, and **starting with a
  * letter**. See the header — every clause of this is load-bearing against `prose.txt`.
  */
-const EXTENSION = /^[A-Za-z][A-Za-z0-9]{1,9}$/;
+const EXTENSION = /^[A-Za-z][A-Za-z0-9]{1,14}(?:-[A-Za-z0-9]{1,9})?$/;
 
 /**
  * D12 / FR-003g: `FileSystem::`, optionally after `Microsoft.PowerShell.Core\` — how PowerShell
@@ -460,12 +469,29 @@ function emitReadings(
 function trim(raw: string): { text: string; offset: number } {
   let from = 0;
   let to = raw.length;
+  // 082 FR-147: each bracket's count in [from, to), taken once and kept as the edges move, not recounted per step.
+  const openers = new Array<number>(OPENERS.length).fill(0);
+  const closers = new Array<number>(CLOSERS.length).fill(0);
+  for (let i = 0; i < raw.length; i += 1) {
+    const c = raw[i] as string;
+    const o = OPENERS.indexOf(c);
+    if (o >= 0) openers[o] = (openers[o] as number) + 1;
+    const k = CLOSERS.indexOf(c);
+    if (k >= 0) closers[k] = (closers[k] as number) + 1;
+  }
+  const leave = (c: string): void => {
+    const o = OPENERS.indexOf(c);
+    if (o >= 0) openers[o] = (openers[o] as number) - 1;
+    const k = CLOSERS.indexOf(c);
+    if (k >= 0) closers[k] = (closers[k] as number) - 1;
+  };
   let changed = true;
   while (changed && from < to) {
     changed = false;
 
     const last = raw[to - 1];
     if (TRAILING_PUNCTUATION.includes(last)) {
+      leave(last);
       to -= 1;
       changed = true;
       continue;
@@ -477,30 +503,28 @@ function trim(raw: string): { text: string; offset: number } {
 
     // An enclosing pair: both edges, and they match.
     if (openerAt >= 0 && openerAt === closerAt && to - from >= 2) {
+      leave(first);
+      leave(last);
       from += 1;
       to -= 1;
       changed = true;
       continue;
     }
     // A closer the token never opened.
-    if (closerAt >= 0 && count(raw, from, to, OPENERS[closerAt]) < count(raw, from, to, last)) {
+    if (closerAt >= 0 && (openers[closerAt] as number) < (closers[closerAt] as number)) {
+      leave(last);
       to -= 1;
       changed = true;
       continue;
     }
     // An opener the token never closes.
-    if (openerAt >= 0 && count(raw, from, to, CLOSERS[openerAt]) < count(raw, from, to, first)) {
+    if (openerAt >= 0 && (closers[openerAt] as number) < (openers[openerAt] as number)) {
+      leave(first);
       from += 1;
       changed = true;
     }
   }
   return { text: raw.slice(from, to), offset: from };
-}
-
-function count(s: string, from: number, to: number, ch: string): number {
-  let n = 0;
-  for (let i = from; i < to; i += 1) if (s[i] === ch) n += 1;
-  return n;
 }
 
 function splitPosition(
@@ -561,6 +585,31 @@ function anyTaken(taken: Uint8Array, from: number, to: number): boolean {
   return false;
 }
 
-function overlapsAny(span: Span, ranges: readonly Span[]): boolean {
-  return ranges.some((r) => span.start < r.end && r.start < span.end);
+/** Ranges ordered by start, with the furthest end reached up to each, so an overlap question is one binary search. */
+interface RangeIndex {
+  readonly starts: readonly number[];
+  readonly reach: readonly number[];
+}
+
+function indexRanges(ranges: readonly Span[]): RangeIndex {
+  const sorted = [...ranges].sort((a, b) => a.start - b.start);
+  const reach: number[] = [];
+  let furthest = -Infinity;
+  for (const r of sorted) {
+    furthest = Math.max(furthest, r.end);
+    reach.push(furthest);
+  }
+  return { starts: sorted.map((r) => r.start), reach };
+}
+
+function overlapsIndexed(span: Span, index: RangeIndex): boolean {
+  // The last range starting before the span ends; any overlap has a range at or before it reaching past the span's start.
+  let lo = 0;
+  let hi = index.starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (index.starts[mid]! < span.end) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo > 0 && index.reach[lo - 1]! > span.start;
 }

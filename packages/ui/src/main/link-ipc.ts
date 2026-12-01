@@ -41,6 +41,26 @@ export interface LinkIpcService {
   follow(request: LinkResolutionRequest): Promise<LinkFollowOutcome>;
 }
 
+/**
+ * 082 FR-001b: asking before a file is handed to the OS on an implicit route. `enabled` reads
+ * `confirmations.openFileInOs` per request; `ask` shows the consent prompt and resolves what the user chose.
+ */
+export interface LinkIpcConsent {
+  readonly enabled: () => boolean;
+  readonly ask: (item: string) => Promise<'open' | 'cancel'>;
+}
+
+/** 082 FR-005: asking before throng contacts another machine. `enabled` reads `confirmations.openExternalLink`. */
+export interface LinkIpcRemote {
+  readonly enabled: () => boolean;
+  readonly ask: (item: string) => Promise<'open' | 'cancel'>;
+}
+
+export interface LinkIpcOptions {
+  readonly consent?: LinkIpcConsent;
+  readonly remote?: LinkIpcRemote;
+}
+
 const KINDS = new Set(['detectedPath', 'fileHyperlink']);
 
 /**
@@ -75,7 +95,7 @@ function sanitise(payload: unknown): LinkResolutionRequest | null {
   };
 }
 
-export function registerLinkIpc(ipcMain: LinkIpcMain, service: LinkIpcService): void {
+export function registerLinkIpc(ipcMain: LinkIpcMain, service: LinkIpcService, options: LinkIpcOptions = {}): void {
   ipcMain.handle('throng:links:resolve', async (_event, payload): Promise<LinkResolution> => {
     const request = sanitise(payload);
     // A malformed request is a NON-LINK, not an error: the renderer asked whether something is a
@@ -98,7 +118,16 @@ export function registerLinkIpc(ipcMain: LinkIpcMain, service: LinkIpcService): 
     const request = sanitise(payload);
     if (request === null) return { kind: 'rejected' };
     try {
-      return await service.follow(request);
+      const outcome = await service.follow(request);
+      if (outcome.kind !== 'needs-confirm') return outcome;
+      // 082 FR-005: nothing was contacted. Ask first, then follow by the link's own class rule.
+      const remote = options.remote;
+      if (remote === undefined) return { kind: 'declined' };
+      if (remote.enabled()) {
+        const answer = await remote.ask(`${outcome.target} (host: ${outcome.host})`);
+        if (answer !== 'open') return { kind: 'declined' };
+      }
+      return await service.follow({ ...request, confirmed: true });
     } catch (error) {
       logCaught('link-ipc: follow', error);
       return { kind: 'failed', path: request.text, message: error instanceof Error ? error.message : String(error) };
@@ -107,11 +136,27 @@ export function registerLinkIpc(ipcMain: LinkIpcMain, service: LinkIpcService): 
 
   for (const [channel, act] of [
     ['throng:links:reveal', (r: LinkResolutionRequest) => service.revealInFileManager(r)],
-    ['throng:links:open', (r: LinkResolutionRequest) => service.openWithDefaultProgram(r)],
+    [
+      'throng:links:open',
+      async (r: LinkResolutionRequest): Promise<LinkActionOutcome> => {
+        // 082 FR-001a, FR-001b: only the explicit route hands a file over without asking. Every implicit route is
+        // asked about first (setting on), and is refused when there is no way to ask.
+        if (r.route !== 'explicit') {
+          const consent = options.consent;
+          if (consent === undefined) return { ok: false, reason: 'refused', path: r.text };
+          if (consent.enabled() && (await consent.ask(r.text)) !== 'open') return { ok: true };
+        }
+        return service.openWithDefaultProgram(r);
+      },
+    ],
   ] as const) {
     ipcMain.handle(channel, async (_event, payload): Promise<LinkActionOutcome> => {
-      const request = sanitise(payload);
-      if (request === null) return { ok: false, reason: 'refused', path: '' };
+      const parsed = sanitise(payload);
+      if (parsed === null) return { ok: false, reason: 'refused', path: '' };
+      // Only the explicit route is taken from the renderer; anything else is implicit and asked about (FR-001b).
+      // A confirmation is never taken from it: main alone sets `confirmed`, after the prompt (FR-005).
+      const explicit = channel === 'throng:links:open' && (payload as Record<string, unknown>).route === 'explicit';
+      const request: LinkResolutionRequest = channel === 'throng:links:open' ? { ...parsed, route: explicit ? 'explicit' : 'implicit' } : parsed;
       try {
         return await act(request);
       } catch (error) {

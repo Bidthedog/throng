@@ -39,7 +39,19 @@ export const UI_TYPES = {
    * closes that item rather than adding a third construction site for it.
    */
   PathForms: Symbol.for('throng:IPathForms'),
-  ExecutableExtensions: Symbol.for('throng:IExecutableExtensions'),
+  /** 082 FR-003: the executable classification's rule (read once at start-up) and the probe behind it. */
+  ExecutableRule: Symbol.for('throng:ExecutableRule'),
+  ExecutableProbe: Symbol.for('throng:IExecutableProbe'),
+  /** 082 FR-005a: this computer's names and the network drives and mounts a link's location is judged against. */
+  HostLocality: Symbol.for('throng:IHostLocality'),
+  /** 082 FR-014: where every external program is, handed to each service that starts one (Principle IX). */
+  ExternalPrograms: Symbol.for('throng:IExternalProgramResolver'),
+  /** 082 FR-014b: the service holding the confirmed program paths, bound once main has the settings it reads. */
+  ExternalProgramsService: Symbol.for('throng:ExternalProgramsService'),
+  /** 082 FR-027: the check that the background component's account is the current one, before anything is sent to it. */
+  DaemonPeerGate: Symbol.for('throng:DaemonPeerGate'),
+  /** 082 FR-026: owner-only endpoints. */
+  EndpointSecurity: Symbol.for('throng:IEndpointSecurity'),
   // 045 FR-159 (round four): the platform's half of the refused URI schemes, read by the two
   // `throng:linkUri:*` handlers (contracts platform-ports.md §7.1).
   RefusedUriSchemes: Symbol.for('throng:IRefusedUriSchemes'),

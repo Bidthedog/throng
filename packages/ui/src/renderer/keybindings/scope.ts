@@ -109,6 +109,11 @@ export function transientInputFocused(doc: Document = document): boolean {
   return el.isContentEditable;
 }
 
+/** Whether keyboard focus is inside a terminal's own surface (xterm's textarea and the host around it). */
+export function terminalHasFocus(doc: Document | undefined = typeof document === 'undefined' ? undefined : document): boolean {
+  return doc?.activeElement?.closest?.('.xterm, .terminal-panel-wrap') != null;
+}
+
 /**
  * Resolve an input event in the current scope, honouring the focus guard (FR-017f).
  *
@@ -125,6 +130,12 @@ export function resolveScoped(
 ): ActionId | null {
   const scope = currentScope(input);
   const action = resolveAction(kb, ev, scope);
+  /*
+   * 082 FR-164, 080 FR-010 — F1 belongs to the program in a FOCUSED terminal, and only to that. A terminal panel that is
+   * active while focus is on its title bar, header or toolbar has no program to pass the key to, so Help opens as it does
+   * over any other panel. Only help.open takes this way: every other command stays withheld in the terminal scope.
+   */
+  if (!action && scope === 'terminal' && resolveAction(kb, ev, 'explorer') === 'help.open' && !terminalHasFocus()) return 'help.open';
   if (!action) return null;
   const transient = opts.transientFocus ?? transientInputFocused();
   if (!transient || !isPanelScoped(action)) return action;
@@ -218,6 +229,9 @@ export function isPanelScoped(action: ActionId): boolean {
     // 031 FR-032a — the tab picker, for the same reason. It was named as a window command in the
     // comment above and never listed, so `Ctrl+Alt+T` was dead whenever a terminal held the focus.
     action === 'tabs.openPicker' ||
+    // 082 FR-164, FR-169 — Help opens the guide at what has focus, which includes a field: the in-window Preferences
+    // panel is full of them. F1 is no text-editing key, so a focused input has nothing of its own to protect from it.
+    action === 'help.open' ||
     // 067 FR-075 — Rename Tab is a window command too: it must reach the strip from a focused terminal (FR-076).
     action === 'tabs.rename' ||
     // 070 FR-024a, FR-027 — Settings… and the `throng` command are APPLICATION commands, which macOS reaches with

@@ -8,7 +8,22 @@
  *
  * Isolated in its own module so a component test can stand a fixed image in for it: jsdom has no canvas.
  */
+import { MAX_IMAGE_PIXELS } from '../blocks/picture.js';
 import { DIAGRAM_PNG_DATA_URI } from './diagram-host.js';
+
+/**
+ * 082 FR-062: the size a picture or diagram is drawn at for a copy. Its natural size where that fits the picture pixel
+ * bound; otherwise scaled down to fit inside it, keeping the aspect ratio, so a copy never allocates more than a picture
+ * is allowed to draw.
+ */
+export function rasterSize(width: number, height: number): { width: number; height: number } {
+  const w = Math.max(1, Math.ceil(width));
+  const h = Math.max(1, Math.ceil(height));
+  if (w * h <= MAX_IMAGE_PIXELS) return { width: w, height: h };
+  const fit = Math.sqrt(MAX_IMAGE_PIXELS / (w * h));
+  // Rounded down, so the product stays inside the bound.
+  return { width: Math.max(1, Math.floor(w * fit)), height: Math.max(1, Math.floor(h * fit)) };
+}
 
 function naturalSize(svg: SVGSVGElement): { width: number; height: number } {
   const box = (svg.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number);
@@ -41,7 +56,9 @@ async function decodeBlob(blob: Blob): Promise<ImageBitmap> {
     const image = new Image();
     image.src = url;
     await image.decode();
-    return await createImageBitmap(image);
+    // 082 FR-062: the bitmap is asked for at the bounded size, so no bitmap larger than the bound is ever allocated.
+    const size = rasterSize(image.naturalWidth || 300, image.naturalHeight || 150);
+    return await createImageBitmap(image, { resizeWidth: size.width, resizeHeight: size.height });
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -51,11 +68,12 @@ async function rasteriseBlob(doc: Document, blob: Blob): Promise<string> {
   const bitmap = await decodeBlob(blob);
   try {
     const canvas = doc.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
+    const size = rasterSize(bitmap.width, bitmap.height);
+    canvas.width = size.width;
+    canvas.height = size.height;
     const context = canvas.getContext('2d');
     if (context === null) throw new Error('No canvas to draw the picture on.');
-    context.drawImage(bitmap, 0, 0);
+    context.drawImage(bitmap, 0, 0, size.width, size.height);
     const png = canvas.toDataURL('image/png');
     if (!DIAGRAM_PNG_DATA_URI.test(png)) throw new Error('The picture could not be encoded.');
     return png;
@@ -68,9 +86,12 @@ export async function rasteriseSvg(svg: SVGSVGElement): Promise<string> {
   const doc = svg.ownerDocument;
   const source = rasterSources.get(svg);
   if (source !== undefined) return rasteriseBlob(doc, await source());
-  const { width, height } = naturalSize(svg);
+  const natural = naturalSize(svg);
+  // 082 FR-062: the image is loaded at the bounded size; the drawing scales to it through its view box.
+  const { width, height } = rasterSize(natural.width, natural.height);
   const copy = svg.cloneNode(true) as SVGSVGElement;
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  if (svg.getAttribute('viewBox') === null) copy.setAttribute('viewBox', `0 0 ${natural.width} ${natural.height}`);
   copy.setAttribute('width', String(width));
   copy.setAttribute('height', String(height));
   const markup = new XMLSerializer().serializeToString(copy);
@@ -83,8 +104,8 @@ export async function rasteriseSvg(svg: SVGSVGElement): Promise<string> {
       image.src = url;
     });
     const canvas = doc.createElement('canvas');
-    canvas.width = Math.ceil(width);
-    canvas.height = Math.ceil(height);
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext('2d');
     if (context === null) throw new Error('No canvas to draw the diagram on.');
     context.drawImage(image, 0, 0, width, height);

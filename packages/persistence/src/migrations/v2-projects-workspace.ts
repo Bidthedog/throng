@@ -12,7 +12,7 @@ export const MIGRATION_V2_VERSION = 2;
 
 export function applyMigrationV2(db: ThrongDatabase): void {
   db.exec(`
-    CREATE TABLE projects (
+    CREATE TABLE IF NOT EXISTS projects (
       id           TEXT PRIMARY KEY,
       owner_user   TEXT NOT NULL,
       name         TEXT NOT NULL,
@@ -22,9 +22,9 @@ export function applyMigrationV2(db: ThrongDatabase): void {
       created_at   TEXT NOT NULL,
       updated_at   TEXT NOT NULL
     );
-    CREATE INDEX idx_projects_owner ON projects(owner_user);
+    CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects(owner_user);
 
-    CREATE TABLE workspace_layout (
+    CREATE TABLE IF NOT EXISTS workspace_layout (
       owner_user     TEXT NOT NULL,
       project_id     TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
       schema_version INTEGER NOT NULL,
@@ -33,13 +33,13 @@ export function applyMigrationV2(db: ThrongDatabase): void {
       PRIMARY KEY (owner_user, project_id)
     );
 
-    CREATE TABLE sub_workspaces (
+    CREATE TABLE IF NOT EXISTS sub_workspaces (
       id           TEXT PRIMARY KEY,
       owner_user   TEXT NOT NULL,
       bounds_json  TEXT NOT NULL,
       content_json TEXT NOT NULL,
       updated_at   TEXT NOT NULL
     );
-    CREATE INDEX idx_subws_owner ON sub_workspaces(owner_user);
+    CREATE INDEX IF NOT EXISTS idx_subws_owner ON sub_workspaces(owner_user);
   `);
 }

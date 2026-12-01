@@ -35,6 +35,7 @@ import {
 import { ConfigProvider, useActiveTheme } from '../config/config-store.js';
 import { ThemeProvider } from '../theme/theme-provider.js';
 import { TitleBar } from '../title-bar/title-bar.js';
+import { helpFor } from '../help/modal-help-sections.js';
 import { HelpTip } from '../common/help-tip.js';
 import { NotificationProvider } from '../common/notification.js';
 import { LinkPromptHost } from '../link-prompt/link-prompt-host.js';
@@ -49,6 +50,9 @@ import { PrintToastHost, usePrintToast } from './print-toast.js';
 
 export { VALIDATE_IDLE_MS };
 import './print-preview.css';
+
+/** This window's guide section: its (?) and F1 open the same one (082 FR-162). */
+const HELP = helpFor('printPreviewWindow', 'Print Preview');
 
 /** How long a control must be still before the pages are laid out again. */
 export const RENDER_DEBOUNCE_MS = 300;
@@ -508,7 +512,7 @@ export function PrintPreview({ jobId, bridge = window.throng?.print }: PrintPrev
     <div className="print-preview" data-testid="print-preview" style={{ '--print-paper': PRINT_PALETTE.editorBg } as CSSProperties}>
       <PrintToastHost>
       {/* Maximise / Restore and Close (maintainer, 2026-11-22); it cannot minimise, as Preferences cannot. */}
-      <TitleBar identity={`Print Preview — ${job?.title ?? ''}`} showCog={false} showMinimise={false} />
+      <TitleBar identity={`Print Preview — ${job?.title ?? ''}`} showCog={false} showMinimise={false} help={HELP} />
       <div className="print-preview__main">
         <form className="print-preview__controls" onSubmit={(e) => e.preventDefault()} aria-label="Print settings">
           {settings === null || job === null ? (
@@ -819,7 +823,7 @@ export function PrintPreviewApp({ jobId }: { jobId: string }): ReactElement {
 
 function Themed({ jobId }: { jobId: string }): ReactElement {
   const theme = useActiveTheme();
-  useHelpKey(); // 080 FR-010 — F1 opens the guide (this window mounts no window dispatcher)
+  useHelpKey(HELP.url); // 080 FR-010, 082 FR-162 — F1 opens this window's guide section (no window dispatcher here)
   return (
     <ThemeProvider theme={theme}>
       <PrintPreview jobId={jobId} />

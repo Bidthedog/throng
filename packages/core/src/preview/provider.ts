@@ -12,6 +12,7 @@
  * Types only. No OS, no DOM.
  */
 import type { IconKey } from '../icons/icon-keys.js';
+import type { HelpTarget } from '../help/help-focus.js';
 import type { DefaultOpenAction } from './settings-types.js';
 import type { DisplayUnit, StoredUnit } from '../config/metadata.js';
 
@@ -52,6 +53,13 @@ export interface PreviewProviderDescriptor {
   /** Dot-prefixed, lower-case, e.g. `['.md', '.markdown']`. Matched case-insensitively. */
   extensions: readonly string[];
   kind: PreviewProviderKind;
+  /** 082 FR-164: the guide section F1 opens over a preview of this type. Required, so no provider ships without one. */
+  help: HelpTarget;
+  /**
+   * 082 FR-164: the section F1 opens over an inline element this provider owns inside a rendered page (Mermaid's
+   * diagram, Markdown's pictures), found by element so no surface names the provider.
+   */
+  inlineHelp?: Partial<Record<'diagram' | 'image', HelpTarget>>;
   settings?: readonly ProviderSettingDeclaration[];
   /** Names one of `settings` (a toggle) that permits https images. Read by main's request filter. */
   remoteImagesSetting?: string;

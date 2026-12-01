@@ -136,6 +136,9 @@ declare global {
         /** #533 — the other development checkout whose daemon serves this build, or null. */
         foreign?: () => Promise<{ checkout: string } | null>;
         onForeign?: (cb: (foreign: { checkout: string } | null) => void) => () => void;
+        onUnreachable?: (cb: () => void) => () => void;
+        /** 082 FR-029: whether main holds the could-not-reach state now, for a window that opened after it was raised. */
+        unreachableNow?: () => Promise<boolean>;
         /** #533 — replace that daemon with this build's (ends its terminals). */
         replaceForeign?: () => Promise<{ ok: boolean; error?: string }>;
       };
@@ -157,6 +160,10 @@ declare global {
       };
       // Cog → preferences (007, main window only) + the prefs window's tab-switch push.
       openPreferences?: (tab: 'settings' | 'keybindings' | 'themes', section?: string) => void;
+      /** 082 FR-169, FR-170: under native Wayland main asks the main window to draw Preferences / About itself. */
+      onPreferencesPanel?: (cb: (request: { tab: 'settings' | 'keybindings' | 'themes'; section?: string }) => void) => () => void;
+      takePreferencesPanelRequest?: () => Promise<{ tab: 'settings' | 'keybindings' | 'themes'; section?: string } | null>;
+      onAboutPanel?: (cb: () => void) => () => void;
       onPreferencesTab?: (
         cb: (tab: 'settings' | 'keybindings' | 'themes') => void,
       ) => () => void;
@@ -195,8 +202,42 @@ declare global {
       /** 080 FR-063 — the external-link prompt window's bridge. */
       /** 080 FR-070 — main asks this window to show the external-link prompt inline; it answers with the id. */
       linkPrompt?: {
-        onAsk: (cb: (request: { id: number; url: string }) => void) => () => void;
+        onAsk: (
+          cb: (request: {
+            id: number;
+            kind: { id: string; title: string; confirmLabel: string; settingKey: string };
+            item: string;
+          }) => void,
+        ) => () => void;
         answer: (id: number, reply: 'open' | 'cancel' | 'preferences') => void;
+      };
+      /** 082 FR-178 — the view each preview type last had, kept per user by main. */
+      previewViews?: {
+        get: () => Promise<import('@throng/core').RememberedViews>;
+        set: (providerId: string, view: import('@throng/core').RememberedView) => Promise<boolean>;
+      };
+      /** 082 — the external-programs state and its confirmation, answered by main. */
+      externalPrograms?: {
+        state: () => Promise<import('@throng/ipc-contract').ExternalProgramsState>;
+        /** Every shown path, `''` for not set, and the ids the user denied (FR-014q). */
+        confirm: (input: import('@throng/ipc-contract').ExternalProgramsConfirmInput) => Promise<void>;
+        /** "I'll do this later" and Esc: closes the dialog, stores nothing (FR-014m). */
+        later?: () => Promise<void>;
+        /** Asks the main window to show the dialog with every program (FR-014r). */
+        /** Shows the program dialog from any window; with `programId`, scrolled to and focused on that program's entry (FR-014y). */
+        open?: (programId?: string) => Promise<void>;
+        /** Main asks this window to show the dialog (FR-014r); returns the unsubscribe. */
+        onOpenRequested?: (cb: (request: { programId: string | null }) => void) => () => void;
+        /** The Preferences window takes the pending dialog request (FR-014ac): `{ programId }` once, or null. */
+        takeOpen?: () => Promise<{ programId: string | null } | null>;
+        browse?: (current: string) => Promise<string | null>;
+        /** Whether main finds a program at this absolute path (FR-014h); green needs `true`. */
+        names?: (path: string) => Promise<boolean>;
+        /** Shows the first-start dialog again at the next start; changes no setting (FR-014l). */
+        showAgainNextStart?: () => Promise<void>;
+        /** Puts the dialog's show-at-start flag to `show`, as Preferences' Reset (true) and Revert (what it was) do (FR-166). */
+        setShowAtStart?: (show: boolean) => Promise<void>;
+        onChanged: (cb: () => void) => () => void;
       };
       about?: {
         open: () => void;
@@ -353,6 +394,8 @@ declare global {
           id: ThrongConfigDocId,
           changes: readonly import('@throng/core').ConfigChange[],
         ) => Promise<ConfigWriteResult>;
+        /** 082 FR-136 — set one action's chords in the key-bindings document as it stands on disk. */
+        setBinding?: (action: string, chords: readonly string[]) => Promise<ConfigWriteResult>;
         readRaw?: (id: ThrongConfigDocId) => Promise<string>;
         listThemes?: () => Promise<string[]>;
         renameTheme?: (
@@ -535,7 +578,7 @@ declare global {
         /** 067 US2 — open the file with the OS default program (FR-015); one notice on failure. */
         openInDefaultProgram?: (relPath: string) => Promise<FilesOkOrError>;
         /** 067 FR-114 — hand the paths to the OS as a file drag (copy), mid-press, at the window edge. */
-        startOsDrag?: (relPaths: readonly string[]) => void;
+        startOsDrag?: (relPaths: readonly string[]) => Promise<{ started: boolean; outside?: string; unresolved?: string; refused?: 'root' | 'noProject' }>;
         /** 024 US3 (#85): does this path exist inside the project? The undo world-check. */
         exists?: (relPath: string) => Promise<boolean>;
         /** 024 US3 (#85): restore a trashed item to its original path. */
@@ -626,7 +669,7 @@ declare global {
         applyUndo: (
           entry: import('@throng/core').FileOpUndoEntry,
           direction: 'undo' | 'redo',
-        ) => Promise<{ ok: true; entry?: import('@throng/core').FileOpUndoEntry } | FilesFailure>;
+        ) => Promise<{ ok: true; entry?: import('@throng/core').FileOpUndoEntry } | (FilesFailure & { refusal?: import('@throng/core').UndoRefusal })>;
         /** Existence of absolute paths; `false` for any path outside every project root. */
         exists: (absPaths: readonly string[]) => Promise<boolean[]>;
         quitChoice: (choice: import('@throng/core').TransferQuitChoice) => void;
@@ -887,9 +930,11 @@ declare global {
           panelId: string;
           filePath: string;
           operation: import('@throng/core').CsvGridOperation;
+          /** 082 FR-065 — the fingerprint of the text the grid shows; main refuses an edit against any other. */
+          textFingerprint?: string;
         }) => Promise<
           | { ok: true; dirty: boolean }
-          | { ok: false; reason: 'changed' | 'invalid' | 'unavailable' }
+          | { ok: false; reason: 'changed' | 'invalid' | 'unavailable' | 'stale' }
           | { ok: false; reason: 'malformed'; line: number }
         >;
         gridUndo?: (panelId: string) => Promise<{ ok: boolean }>;
@@ -937,6 +982,8 @@ declare global {
         undo: (req: { panelId: string; viewId: string }) => void;
         redo: (req: { panelId: string; viewId: string }) => void;
         setWordWrap: (panelId: string, on: boolean) => void;
+        /** 082 FR-102 — tell the authority the document's language override changed (`null`: cleared). */
+        setLanguage: (panelId: string, languageId: string | null) => void;
         wordWrap: (panelId: string, seedDefault: boolean) => Promise<boolean>;
         /**
          * 047 R3 (contracts/preview-ipc-047.md §5) — fold state, beside word wrap. `panelId` names an
@@ -1023,6 +1070,10 @@ declare global {
             likely?: import('@throng/core').CodePageId | null;
             fallbackHelps?: boolean;
           } | null;
+          /** 082 FR-102 — the language override any view set on the document; a view that mounts adopts it. */
+          languageOverride?: string | null;
+          /** 082 FR-103 — the indentation the authority read once from the document; a view adopts it. */
+          indent?: import('@throng/core').InferredIndent;
         } | null>;
         /**
          * 052 R7 — re-link a restored linked panel to its owner's document. Resolves the owner's state (this
@@ -1053,6 +1104,8 @@ declare global {
           /** 041 — WHICH document, never the confinement rules themselves (018 US9). */
           ownerKind?: 'project' | 'subworkspace';
           ownerProjectId?: string;
+          /** Answer only: main raises nothing on `focus`. For a menu deciding its rows (#719), never an open. */
+          ask?: boolean;
         }) => Promise<
           | { action: 'focus'; panelId: string; windowId: string }
           | { action: 'open' }
@@ -1087,6 +1140,8 @@ declare global {
             reset?: import('@throng/core').ResetDocumentMsg;
             dirty?: boolean;
             deleted?: boolean;
+            /** 082 FR-102 — the document's language override changed in another view (`null`: detection again). */
+            language?: { languageId: string | null; from: string };
             /** 059 FR-034 — the document's format changed; render the indicators from these. */
             encoding?: import('@throng/core').EncodingId;
             hasBom?: boolean;
@@ -1230,6 +1285,8 @@ export interface EditorSaveAllResult {
   saved: string[];
   skippedUnpathed: string[];
   failed: { panelId: string; reason: string }[];
+  /** The name each reported editor goes by: its file, else "Untitled" (082 FR-108). */
+  names?: Record<string, string>;
 }
 
 /** Payload for the app-close warning: the running terminals + their labels (FR-015). */
@@ -1264,6 +1321,7 @@ export interface TerminalFlavourDto {
   defaultShellArguments: string;
   /** 025 follow-up: can this shell report its working directory as configured? */
   reportsDirectory?: boolean;
+  unusable?: string;
 }
 
 /** Result of `window.throng.terminal.attach`. */
@@ -1300,6 +1358,8 @@ export type TerminalAttachEnvelope =
        * still contains the sequences that produced it and would count every push a second time.
        */
       keyboard?: import('@throng/core').KittyKeyboardState;
+      /** The token this terminal's shell integration puts ahead of a directory report (082 FR-008). */
+      directoryToken?: string;
       /**
        * The DEC mouse-reporting modes the program has enabled (#290, the wheel). An alternate-screen
        * program is replayed nothing, so a rebuilt view learns from this alone that the program owns
@@ -1324,6 +1384,8 @@ export type TerminalAttachEnvelope =
        * reverts to the type-selection form exactly as it does today.
        */
       cause?: import('@throng/core').FailureCause;
+      /** 082 FR-014z: the program a refused start names (its cog opens the program dialog there). */
+      program?: { id: string; settingKey?: string };
     };
 
 /** One session row from `window.throng.terminal.list`. */

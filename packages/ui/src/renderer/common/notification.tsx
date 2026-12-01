@@ -25,6 +25,7 @@ import {
   mergeAffected,
   noticeLogRecord,
   logExpected,
+  type NoticeLogRecord,
   DEFAULT_NOTIFICATION_SETTINGS,
   type AffectedCasualty,
   type AffectedPanel,
@@ -173,6 +174,17 @@ export interface Notice {
    * breaking "not the headline". This is the demotion with nowhere to leak.
    */
   copyDetail?: string;
+  /**
+   * What the diagnostic log says INSTEAD of {@link message}, where the message names something the log must not carry
+   * (082 FR-151). The screen and Copy keep the message.
+   */
+  logMessage?: string;
+  /**
+   * The failed items of a multi-item report, each with its own reason, for the log (082 FR-151). Each name is tokenised
+   * whole by the writer. When present they take the place of {@link copyDetail} in the record; Copy still carries
+   * `copyDetail` with the real names.
+   */
+  logItems?: readonly { name: string; detail: string }[];
   /** Preserved verbatim from the surface being folded in (e.g. `project-error`). */
   testId?: string;
   /**
@@ -440,20 +452,60 @@ function sameDetails(a: readonly string[] | undefined, b: readonly string[] | un
 const NO_PANELS: readonly AffectedCasualty[] = [];
 
 /**
- * What a GROWTH record says (FR-006a).
+ * The record one notice files (030 FR-006, FR-007; 082 FR-149 to FR-153).
  *
- * The count alone would not do: "now 4" leaves a reader unable to say which panel the fourth was,
- * and for a silenced severity the log is the only place that question can be answered at all. The
- * panels are named in the workspace's own terms, tab included, because a log line has no group
- * heading above it to lean on.
+ * Pure, so the names it carries can be checked against a real anonymiser. A name never sits inside a sentence here:
+ * the panels that joined a notice travel in `joined`, each failed item of a report in its own entry, and the message
+ * a notice would rather not log in `logMessage`. The writer tokenises each of those fields whole.
+ *
+ * A GROWTH record (FR-006a) names only the panels that joined, tab included, because a log line has no group heading
+ * above it to lean on; its count is the whole list. One field cannot answer both "what is new?" and "how big is it now?".
  */
-function growthMessage(
-  message: string,
-  joined: readonly AffectedCasualty[],
-  project: string | undefined,
-): string {
-  const names = affectedNames(joined, project);
-  return names.length === 0 ? message : `${message} Also affecting: ${names.join(', ')}.`;
+export function recordOfNotice(
+  source: Pick<
+    Notice,
+    'severity' | 'message' | 'subject' | 'title' | 'action' | 'causeKey' | 'copyDetail' | 'logMessage' | 'logItems' | 'projectId'
+  >,
+  filed: {
+    message?: string;
+    pending?: number;
+    count?: number;
+    details?: readonly AffectedCasualty[];
+    joined?: readonly AffectedCasualty[];
+    project?: string | undefined;
+  } = {},
+): NoticeLogRecord {
+  const { project } = filed;
+  const items = (source.logItems ?? []).map((i) => ({ panel: i.name, detail: i.detail }));
+  const panels = filed.details && filed.details.length > 0 ? affectedDetails(filed.details, { project }) : [];
+  const withItems = [...panels, ...items];
+  const joined = filed.joined && filed.joined.length > 0 ? affectedNames(filed.joined, project) : [];
+  return noticeLogRecord({
+    severity: source.severity,
+    message: source.logMessage ?? filed.message ?? source.message,
+    // FR-007 — the record names the subject too. `noticeLogRecord` formats it with NO context: a log line has no
+    // heading to lean on, so it carries every part the notice had.
+    subject: source.subject ?? { kind: 'none' },
+    /*
+     * …AND WHAT WAS BEING ATTEMPTED (FR-007).
+     *
+     * The message states what went wrong; these two are the notice's heading, which states the event (FR-020).
+     * Sending only the message filed `severity=error | A fresh workspace was opened instead.` — accurate, and silent
+     * about the restore that failed.
+     */
+    title: source.title,
+    action: source.action,
+    causeKey: source.causeKey,
+    // FR-034: the raw system error, for a silenced severity its only route to the user. A report of several items
+    // logs each item's reason in its own entry instead (FR-151), so no item name leads a line of prose.
+    ...(items.length > 0 ? {} : { detail: source.copyDetail }),
+    // 068 FR-034a: how many entries are waiting unseen in the panel, and the project by INTERNAL id.
+    ...(filed.pending === undefined ? {} : { pending: filed.pending }),
+    ...(source.projectId ? { projectId: source.projectId } : {}),
+    ...(filed.count === undefined ? {} : { affectedCount: filed.count }),
+    ...(withItems.length > 0 ? { affectedDetails: withItems } : {}),
+    ...(joined.length > 0 ? { joined } : {}),
+  });
 }
 
 /**
@@ -993,37 +1045,16 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
         message: string;
         details: readonly AffectedCasualty[];
         count?: number;
+        joined?: readonly AffectedCasualty[];
       }): void => {
         window.throng?.notices?.log?.(
-          noticeLogRecord({
-            severity: input.severity,
+          recordOfNotice(input, {
             message: of.message,
-            // FR-007 — the record names the subject too. `noticeLogRecord` formats it with NO
-            // context: a log line has no heading to lean on, so it carries every part the notice had.
-            subject: input.subject,
-            /*
-             * …AND WHAT WAS BEING ATTEMPTED (FR-007).
-             *
-             * The message states what went wrong; these two are the notice's heading, which states
-             * the event (FR-020). Sending only the message filed `severity=error | A fresh workspace
-             * was opened instead.` — accurate, and silent about the restore that failed. "Enough to
-             * identify the event without the screen" is not met by the half of the notice that
-             * assumes the other half is above it.
-             */
-            title: input.title,
-            action: input.action,
-            causeKey: input.causeKey,
-            // FR-034: the raw system error. `Notice.copyDetail` is the source, `NoticeLogRecord.detail`
-            // is what crosses the bridge — the same string, re-derived by nobody. For a silenced
-            // severity there is no toast to copy from, so this is its only route to the user.
-            detail: input.copyDetail,
-            // 068 FR-034a: how many entries are waiting unseen in the panel, and the project by INTERNAL id.
             pending: pendingRef.current,
-            ...(input.projectId ? { projectId: input.projectId } : {}),
-            ...(of.count === undefined ? {} : { affectedCount: of.count }),
-            ...(of.details.length > 0
-              ? { affectedDetails: affectedDetails(of.details, { project }) }
-              : {}),
+            project,
+            details: of.details,
+            ...(of.count === undefined ? {} : { count: of.count }),
+            ...(of.joined ? { joined: of.joined } : {}),
           }),
         );
       };
@@ -1060,8 +1091,9 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
           // A MERGE IS AN EVENT TOO (FR-006a). Without this, a user who silenced the severity would
           // have the first batch of casualties in the log and every later one nowhere.
           fileRecord({
-            message: growthMessage(input.message, joined, project),
+            message: input.message,
             details: joined,
+            joined,
             count: merged.length,
           });
           publish(
@@ -1203,8 +1235,9 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
           shadow.unreported.includes(casualtyKey(c)),
         );
         fileRecord({
-          message: growthMessage(input.message, joined, project),
+          message: input.message,
           details: joined,
+          joined,
           count: shadow.total,
         });
       } else {
@@ -1314,19 +1347,7 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
 
       if (severityChanged) {
         // A new event — "pasting" became "failed" — so one record, exactly as a fresh raise files one.
-        window.throng?.notices?.log?.(
-          noticeLogRecord({
-            severity: next.severity,
-            message: next.message,
-            subject: next.subject ?? { kind: 'none' },
-            title: next.title,
-            action: next.action,
-            causeKey: next.causeKey,
-            detail: next.copyDetail,
-            pending: pendingRef.current,
-            ...(next.projectId ? { projectId: next.projectId } : {}),
-          }),
-        );
+        window.throng?.notices?.log?.(recordOfNotice(next, { pending: pendingRef.current }));
       }
 
       publish(live.current.map((n) => (n.id === id ? next : n)));

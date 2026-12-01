@@ -38,7 +38,6 @@ export type { ClipboardRichHarness } from './clipboard-contract.js';
 // 045 — the two ports clickable file links added (#394).
 export { runPathFormsContract } from './path-forms-contract.js';
 export type { PathFormsGitFixture } from './path-forms-contract.js';
-export { runExecutableExtensionsContract } from './executable-extensions-contract.js';
 export { runRefusedUriSchemesContract } from './refused-uri-schemes-contract.js';
 // 055 — the resource monitor's process seam.
 export { runProcessMetricsContract, type ProcessMetricsContractEnv } from './process-metrics-contract.js';
@@ -53,3 +52,9 @@ export { runFileAttributesContract, type FileAttributesContractEnv } from './fil
 export { runFileAccessInfoContract, type FileAccessInfoContractEnv } from './file-access-info-contract.js';
 export { runCommandLineInstallContract, type CommandLineInstallHarness } from './command-line-install-contract.js';
 export { RecordingPrintEngine, type PrintEngineCall } from './recording-print-engine.js';
+export { runProgramDetectionContract, type ProgramDetectionHarness } from './program-detection-contract.js';
+export { runRuntimeDirContract, type RuntimeDirHarness } from './runtime-dir-contract.js';
+export { NOTHING_TO_PROTECT } from './nothing-to-protect.js';
+export { runProtectionCopyContract, type ProtectionCopyContractEnv } from './protection-copy-contract.js';
+// 082 — a confirmed resolver for a platform class that starts a real program.
+export { detectedPrograms } from './detected-programs.js';

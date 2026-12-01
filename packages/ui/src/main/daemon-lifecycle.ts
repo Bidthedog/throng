@@ -5,7 +5,14 @@ import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, re
 import { connect, type Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
-import { HEALTH_PING_METHOD, type HealthPongResult, type JsonRpcResponse } from '@throng/ipc-contract';
+import { DaemonPeerGate, PeerNotConfirmedError } from './daemon-peer-gate.js';
+import {
+  EXTERNAL_PROGRAMS_CONFIGURE_METHOD,
+  HEALTH_PING_METHOD,
+  type ExternalProgramsConfigureResult,
+  type HealthPongResult,
+  type JsonRpcResponse,
+} from '@throng/ipc-contract';
 import { hostTraits, isPackagedEntry, shouldRespawnDaemonElevated } from '@throng/core';
 
 /**
@@ -24,13 +31,22 @@ export function resolveDaemonNodeExe(
   resourcesPath: string | undefined,
   fileExists: (path: string) => boolean,
   env: NodeJS.ProcessEnv,
-): string {
+): string | null {
   if (explicit) return explicit;
   if (resourcesPath) {
     const bundled = join(resourcesPath, 'runtime', hostTraits().os === 'windows' ? 'node.exe' : 'node');
     if (fileExists(bundled)) return bundled;
   }
-  return env.npm_node_execpath ?? 'node';
+  // 082 FR-014: never a bare `node`, which would be looked up in the folder throng was launched from.
+  return env.npm_node_execpath ?? null;
+}
+
+/** There is no runtime to start the background component with. The one notice names this. */
+export class MissingRuntimeError extends Error {
+  constructor() {
+    super('throng cannot find its own runtime for the background component, so it cannot start. Reinstall throng.');
+    this.name = 'MissingRuntimeError';
+  }
 }
 
 /**
@@ -44,6 +60,14 @@ export function resolveDaemonNodeExe(
 export interface EnsureDaemonOptions {
   /** Named pipe the daemon listens on / the UI connects to. */
   pipeName: string;
+  /** The check that the component serving the endpoint runs as this account (082 FR-027). Absent only in tests. */
+  peerGate?: DaemonPeerGate;
+  /**
+   * The endpoint the previous release used, named from the user name (082 FR-026, T244), with a gate that checks its address.
+   * Probed once at start: a daemon still on it that is confirmed as this account is retired, so the new name never runs a
+   * second daemon beside it.
+   */
+  legacyEndpoint?: { pipeName: string; gate: DaemonPeerGate };
   /** Absolute path to the daemon's built entry (`daemon/dist/main.js`). */
   daemonEntry: string;
   /**
@@ -314,11 +338,102 @@ export function checkoutOfDaemonEntry(entry: string): string {
   return match ? entry.slice(0, match.index) : entry;
 }
 
+/**
+ * Tells the background component which programs to use (082 FR-014, `externalPrograms.configure`). Called once the
+ * daemon answers, again after every daemon restart, and whenever a stored path changes. The component starts no shell
+ * and no helper until the first map arrives, so a failure here is returned to the caller to report, not swallowed.
+ */
+export async function pushExternalPrograms(
+  call: <T>(method: string, params: unknown) => Promise<T>,
+  paths: Readonly<Record<string, string | false>>,
+): Promise<void> {
+  await call<ExternalProgramsConfigureResult>(EXTERNAL_PROGRAMS_CONFIGURE_METHOD, { paths });
+}
+
+/**
+ * Sends the confirmed program map to the background component once it can be sent. Only a success is remembered: a push
+ * that fails is logged (and handed to `onFailure`, if given) and the next `send` tries again, so one refusal never poisons later attaches.
+ * `reset` forgets a success, for a background component that has just (re)connected and holds no map.
+ */
+export function createProgramsPush(deps: {
+  whenConfirmed: () => Promise<void>;
+  push: () => Promise<void>;
+  onFailure?: (error: unknown) => void;
+}): { send: () => Promise<void>; reset: () => void } {
+  let current: Promise<void> | null = null;
+  const send = (): Promise<void> =>
+    (current ??= deps
+      .whenConfirmed()
+      .then(deps.push)
+      .catch((error: unknown) => {
+        current = null;
+        logCaught('main: send the confirmed programs to the background component', error);
+        deps.onFailure?.(error);
+      }));
+  return { send, reset: () => void (current = null) };
+}
+
+/**
+ * Retires the previous release's daemon, still listening on the endpoint named from the user name (082 FR-026, T244). Only
+ * one the peer gate confirms as this account's is touched; an absent, refused or unconfirmed one is left alone. Retired the
+ * way a daemon of another build is: asked to stop by its pid, then waited for until the endpoint is free. Returns whether
+ * one was retired.
+ */
+export async function retireLegacyDaemon(
+  legacy: { pipeName: string; gate: Pick<DaemonPeerGate, 'check'> },
+  options: { pingTimeoutMs?: number; log?: (level: LogLevel, message: string) => void; kill?: (pid: number) => void; freeWaitMs?: number } = {},
+): Promise<boolean> {
+  const state = await legacy.gate.check();
+  if (state !== 'confirmed') return false;
+  const info = await daemonInfo(legacy.pipeName, options.pingTimeoutMs ?? 800);
+  if (info === null || typeof info.pid !== 'number') return false;
+  const log = options.log ?? consoleLog;
+  log('info', `retiring the previous release's daemon ${String(info.pid)} on its old endpoint`);
+  stopRequested.add(info.pid);
+  try {
+    (options.kill ?? ((pid: number) => process.kill(pid)))(info.pid);
+  } catch (error) {
+    stopRequested.delete(info.pid);
+    log('debug', `retiring the previous release's daemon: already gone: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const freeBy = Date.now() + (options.freeWaitMs ?? 5000);
+  while (Date.now() < freeBy && (await daemonInfo(legacy.pipeName, options.pingTimeoutMs ?? 800)) !== null) await sleep(100);
+  return true;
+}
+
+const probedLegacy = new WeakSet<object>();
+
+/** {@link retireLegacyDaemon}, once per endpoint object: `main.ts` makes one per process, so a later `ensureDaemon` asks nothing. */
+export async function retireLegacyDaemonOnce(
+  legacy: { pipeName: string; gate: Pick<DaemonPeerGate, 'check'> },
+  options: Parameters<typeof retireLegacyDaemon>[1] = {},
+): Promise<boolean> {
+  if (probedLegacy.has(legacy)) return false;
+  probedLegacy.add(legacy);
+  return retireLegacyDaemon(legacy, options);
+}
+
 export async function ensureDaemon(opts: EnsureDaemonOptions): Promise<EnsureDaemonResult> {
   const pingTimeout = opts.pingTimeoutMs ?? 800;
+  if (opts.legacyEndpoint && opts.legacyEndpoint.pipeName !== opts.pipeName) {
+    await retireLegacyDaemonOnce(opts.legacyEndpoint, { pingTimeoutMs: pingTimeout, ...(opts.log ? { log: opts.log } : {}) });
+  }
   const readyTimeout = opts.readyTimeoutMs ?? 15_000;
 
-  const info = await daemonInfo(opts.pipeName, pingTimeout);
+  /**
+   * Every question to the endpoint goes through the peer gate first (082 FR-027, FR-028): a component whose account is not
+   * confirmed as the current one is sent nothing, and nothing is ended on its word. Without a gate (a test) it is asked directly.
+   */
+  const ask = async (): Promise<HealthPongResult | null> => {
+    if (opts.peerGate) {
+      const state = await opts.peerGate.check();
+      if (state === 'refused' || state === 'unconfirmed') throw new PeerNotConfirmedError();
+      if (state === 'absent') return null;
+    }
+    return daemonInfo(opts.pipeName, pingTimeout);
+  };
+
+  const info = await ask();
   let restarted = false;
   if (info) {
     const onDisk = currentBuildId(opts.daemonEntry);
@@ -403,7 +518,7 @@ export async function ensureDaemon(opts: EnsureDaemonOptions): Promise<EnsureDae
       log('debug', `retiring daemon ${String(info.pid)}: already gone — ${error instanceof Error ? error.message : String(error)}`);
     }
     const freeBy = Date.now() + 5000;
-    while (Date.now() < freeBy && (await daemonInfo(opts.pipeName, pingTimeout))) {
+    while (Date.now() < freeBy && (await ask())) {
       await sleep(100);
     }
   }
@@ -418,30 +533,44 @@ export async function ensureDaemon(opts: EnsureDaemonOptions): Promise<EnsureDae
     existsSync,
     inheritedEnv,
   );
+  if (nodeExe === null) throw new MissingRuntimeError();
   // Pre-logger output goes to a real file (#123). The descriptor is INHERITED, so it stays valid
   // after this UI process exits and the detached daemon carries on — which is exactly the window in
   // which a daemon dies unobserved. Truncated per spawn (`w`), so it holds the current daemon's
   // startup and nothing else, and cannot grow across restarts; the daemon's own rotating log is
   // where its running narrative goes.
   const stdio = openDaemonStdio(opts.logDir);
-  const child = spawn(nodeExe, [opts.daemonEntry], {
-    detached: true,
-    stdio: stdio === null ? 'ignore' : ['ignore', stdio, stdio],
-    env: {
-      ...inheritedEnv,
-      THRONG_PIPE_NAME: opts.pipeName,
-      ...(opts.databasePath ? { THRONG_DATABASE_PATH: opts.databasePath } : {}),
-      ...(opts.logDir ? { THRONG_LOG_DIR: opts.logDir } : {}),
-      ...opts.env,
-    },
-  });
+  let child: ChildProcess;
+  try {
+    child = spawn(nodeExe, [opts.daemonEntry], {
+      detached: true,
+      stdio: stdio === null ? 'ignore' : ['ignore', stdio, stdio],
+      env: {
+        ...inheritedEnv,
+        THRONG_PIPE_NAME: opts.pipeName,
+        ...(opts.databasePath ? { THRONG_DATABASE_PATH: opts.databasePath } : {}),
+        ...(opts.logDir ? { THRONG_LOG_DIR: opts.logDir } : {}),
+        ...opts.env,
+      },
+    });
+  } finally {
+    // The daemon holds its own copy from the moment `spawn` returns. Ours would stay open for the life of this process, one
+    // per spawn, and on Windows it keeps the log folder from being removed.
+    if (stdio !== null) {
+      try {
+        closeSync(stdio);
+      } catch (error) {
+        logCaught('daemon-lifecycle: close our copy of daemon-startup.log', error);
+      }
+    }
+  }
   watchChild(child, daemonWatch(child, stdio === null ? undefined : opts.logDir, opts.log ?? consoleLog, opts.anonymise));
   child.unref();
 
   // Poll until it (or the race winner) is answering, bounded by readyTimeout.
   const deadline = Date.now() + readyTimeout;
   while (Date.now() < deadline) {
-    if (await pingDaemon(opts.pipeName, pingTimeout)) return { spawned: true, restarted, child };
+    if ((await ask()) !== null) return { spawned: true, restarted, child };
     await sleep(150);
   }
   throw new Error(`Daemon did not become ready on "${opts.pipeName}" within ${readyTimeout}ms`);

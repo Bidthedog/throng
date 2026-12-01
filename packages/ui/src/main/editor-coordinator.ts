@@ -22,9 +22,9 @@
  * Save-All across windows, crash recovery and the cross-window mirror are all served
  * from the authority's text, with no renderer round-trip for content.
  */
-import { logExpected, pathCompareKey } from '@throng/core';
+import { logExpected, pathCompareKey, type IVolumeRoots } from '@throng/core';
 import { existsSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import {
   createOpenRegistry,
   editorsInScope,
@@ -43,6 +43,7 @@ import {
   registerOpen,
   unregisterPanel,
   verifyEdits,
+  type OwnCommit,
   type CanonicalChangeMsg,
   type DispatchChangeMsg,
   type Disposable,
@@ -57,6 +58,7 @@ import {
   type OpenDecision,
   type PersistedHistory,
   type ResetDocumentMsg,
+  type InferredIndent,
   type SaveAllScope,
   type ScopeEditor,
   type SerialisedHistory,
@@ -66,6 +68,8 @@ import {
 import { ChangeSet, type Text } from '@codemirror/state';
 import { DocumentAuthority } from './document-authority.js';
 import { namesPath } from './shared-file-watcher.js';
+import { makeRealFileKey, type RealFileKey } from './real-file-key.js';
+import { linkedAncestorParents } from './linked-ancestors.js';
 import { EXTERNAL_DELETE_SETTLE_MS } from './external-delete-settle.js';
 import type { DropDecision } from '@throng/core';
 import type { EditorService, LoadResult, ReadNotice, SaveResult } from './editor-service.js';
@@ -83,6 +87,9 @@ import type { EditorRecovery, RecoveredDoc, RecoveredFormat, RecoverySnapshot } 
  * the change and drift out of step with its own document.
  */
 const BULK_EDIT_VIEW_ID = '__throng:bulk-edit__';
+
+/** A watch's exclusion that leaves out every folder under it: only the folder's own entries are reported. */
+const SHALLOW = (): boolean => true;
 
 /**
  * 073 research R1 — the id prefix of a GRID DOCUMENT: the document a CSV Preview Editor opens for its
@@ -200,6 +207,8 @@ export interface EditorLoadNavigation {
 /** The mutable per-document state UI main tracks. */
 interface CoordDoc {
   panelId: string;
+  /** 082 FR-102 — the language the user chose for the document (set by any view), shared by every view of it. */
+  languageOverride?: string | null;
   windowId: string;
   ownerKind: EditorOwnerKind;
   ownerProjectId?: string;
@@ -288,6 +297,8 @@ interface CoordDoc {
   replaced?: boolean;
   /** Watch on the doc's folder for external changes (soft detection, FR-028). */
   watch?: Disposable;
+  /** The spelling the watch (and the remembered file key) was set up for; `absPath` may have moved on by the time it is let go. */
+  watchedPath?: string;
   recoveryTimer?: ReturnType<typeof setTimeout>;
   /**
    * 081 FR-013 (contracts/settle-window.md) — the watched path failed to read and nothing has reported it yet. On
@@ -393,6 +404,11 @@ export interface EditorSyncMsg {
    */
   wordWrap?: boolean;
   /**
+   * 082 FR-102 — the document's language override changed in another view: the override's id, or `null` for
+   * detection again. `from` is the panel that chose it. Sent to every other window's views of the document.
+   */
+  language?: { languageId: string | null; from: string };
+  /**
    * 052 FR-011 (contracts/editor-replace.md) — set: this panel now shows the document of the panel named,
    * and rides with a `reset` carrying that document's state. `null`: the link ended — the owner moved away
    * from the shared path (the renderer loads its own `filePath`), or the owner closed and this panel is the
@@ -430,6 +446,15 @@ export interface EditorSyncMsg {
 export interface CoordinatorDeps {
   /** Debounce (ms) before an in-progress edit is flushed to its recovery temp. */
   recoveryDebounceMs?: number;
+  /** Is auto-save on (the live setting)? Read when a window closes with edits still inside the debounce (082 FR-109). */
+  autoSaveEnabled?: () => boolean;
+  /**
+   * The identity of a file for the open-document registry (082 FR-099). Absent, one that resolves links and
+   * remembers the answer; composition passes the platform's volumes so a share that does not answer is never asked.
+   */
+  fileKey?: RealFileKey;
+  /** What a volume is here, so a path on someone else's machine is never walked or resolved synchronously (045 FR-121). */
+  volumes?: IVolumeRoots;
   /**
    * Send a message to renderer windows.
    *
@@ -512,11 +537,16 @@ export class EditorCoordinator {
     return out;
   }
 
+  /** The identity of a file, asked once per path and never of a share that may not answer (082 FR-099). */
+  private readonly fileKey: RealFileKey;
+
   constructor(
     private readonly service: EditorService,
     private readonly recovery: EditorRecovery,
     private readonly deps: CoordinatorDeps,
-  ) {}
+  ) {
+    this.fileKey = deps.fileKey ?? makeRealFileKey();
+  }
 
   /** The document a panel shows: its own, or — for a linked panel — its owner's (052 FR-011). */
   private docFor(panelId: string): CoordDoc | undefined {
@@ -703,7 +733,7 @@ export class EditorCoordinator {
 
   /** Another panel's live document holding `absPath`'s claim, if any (052 R1). */
   private holderOf(absPath: string, panelId: string): CoordDoc | undefined {
-    const at = openOrFocus(this.registry, absPath);
+    const at = openOrFocus(this.registry, this.fileKey(absPath));
     return at.action === 'focus' && at.panelId !== panelId ? this.docs.get(at.panelId) : undefined;
   }
 
@@ -802,7 +832,7 @@ export class EditorCoordinator {
     doc.unloadable = !opts.readable;
     doc.neverRead = !opts.readable; // the stand-in: nothing FR-099 could keep (see `CoordDoc.neverRead`)
     this.docs.set(meta.panelId, doc);
-    registerOpen(this.registry, meta.absPath, { panelId: meta.panelId, windowId: meta.windowId });
+    registerOpen(this.registry, this.fileKey(meta.absPath), { panelId: meta.panelId, windowId: meta.windowId });
     this.watchDoc(doc); // soft external-change detection (FR-028)
     // A new document — every view of this panel adopts it, not just the one that asked. Opening a
     // file from the tree into a MIRRORED editor must change the file in both windows.
@@ -1053,7 +1083,7 @@ export class EditorCoordinator {
       // old one is free — a stale claim there would refuse a later Save-As onto it (`:480`).
       // Unregister-then-register is the pair `save()` already uses for Save-As (`:503-505`).
       unregisterPanel(this.registry, doc.panelId);
-      registerOpen(this.registry, newAbs, { panelId: doc.panelId, windowId: doc.windowId });
+      registerOpen(this.registry, this.fileKey(newAbs), { panelId: doc.panelId, windowId: doc.windowId });
       doc.absPath = newAbs;
       // The watch is on the doc's FOLDER (`:681-685`), so a cross-folder move MUST re-watch or
       // the document stops noticing external edits to the file it now points at.
@@ -1078,7 +1108,7 @@ export class EditorCoordinator {
      * left alone: its folder watch reloads it to the moved content (FR-011 with one panel).
      */
     for (const { to } of moves) {
-      const at = openOrFocus(this.registry, to);
+      const at = openOrFocus(this.registry, this.fileKey(to));
       if (at.action !== 'focus' || movingIds.has(at.panelId)) continue;
       const held = this.docs.get(at.panelId);
       if (held && !held.replaced && this.hasOwnWork(held)) this.markReplaced(held);
@@ -1095,9 +1125,9 @@ export class EditorCoordinator {
   private reclaimReplaced(candidate: (absPath: string) => boolean): void {
     for (const doc of this.docs.values()) {
       if (!doc.replaced || !doc.absPath || !candidate(doc.absPath)) continue;
-      if (openOrFocus(this.registry, doc.absPath).action === 'focus' || !existsSync(doc.absPath)) continue;
+      if (openOrFocus(this.registry, this.fileKey(doc.absPath)).action === 'focus' || !existsSync(doc.absPath)) continue;
       doc.replaced = false;
-      registerOpen(this.registry, doc.absPath, { panelId: doc.panelId, windowId: doc.windowId });
+      registerOpen(this.registry, this.fileKey(doc.absPath), { panelId: doc.panelId, windowId: doc.windowId });
       this.watchDoc(doc);
       this.relay({ panelId: doc.panelId, replaced: false });
       this.announcePath(doc);
@@ -1106,7 +1136,7 @@ export class EditorCoordinator {
 
   /** The document of ANOTHER panel claiming `absPath` that is not itself moving away in this batch. */
   private claimantOf(absPath: string, panelId: string, movingIds: ReadonlySet<string>): CoordDoc | undefined {
-    const at = openOrFocus(this.registry, absPath);
+    const at = openOrFocus(this.registry, this.fileKey(absPath));
     if (at.action !== 'focus' || at.panelId === panelId || movingIds.has(at.panelId)) return undefined;
     return this.docs.get(at.panelId);
   }
@@ -1210,7 +1240,7 @@ export class EditorCoordinator {
     await this.recovery.remove(panelId);
     // Asked after the await: the path may have been claimed, or released, while the temp was removed.
     if (this.docs.get(panelId) !== doc) return { ok: false, error: 'This document was closed.' };
-    const at = openOrFocus(this.registry, abs);
+    const at = openOrFocus(this.registry, this.fileKey(abs));
     const owner = at.action === 'focus' ? this.docs.get(at.panelId) : undefined;
     if (owner) {
       this.linkToOwner(doc, owner);
@@ -1260,7 +1290,7 @@ export class EditorCoordinator {
   private moveDetached(doc: CoordDoc, newAbs: string): void {
     const wasOut = doc.movedOut === true;
     const backInside = !leavesOwner(doc, newAbs);
-    const claimed = openOrFocus(this.registry, newAbs);
+    const claimed = openOrFocus(this.registry, this.fileKey(newAbs));
     const reclaim = backInside && (claimed.action !== 'focus' || claimed.panelId === doc.panelId);
     if (!wasOut) {
       unregisterPanel(this.registry, doc.panelId);
@@ -1269,7 +1299,7 @@ export class EditorCoordinator {
     doc.absPath = newAbs;
     if (reclaim) {
       doc.movedOut = false;
-      registerOpen(this.registry, newAbs, { panelId: doc.panelId, windowId: doc.windowId });
+      registerOpen(this.registry, this.fileKey(newAbs), { panelId: doc.panelId, windowId: doc.windowId });
       this.watchDoc(doc);
       this.relay({ panelId: doc.panelId, movedTo: newAbs, movedOut: false });
       this.announcePath(doc);
@@ -1350,7 +1380,7 @@ export class EditorCoordinator {
     }
     this.docs.set(meta.panelId, doc);
     if (meta.absPath) {
-      registerOpen(this.registry, meta.absPath, { panelId: meta.panelId, windowId: meta.windowId });
+      registerOpen(this.registry, this.fileKey(meta.absPath), { panelId: meta.panelId, windowId: meta.windowId });
       this.watchDoc(doc); // soft external-change detection (FR-028)
     }
     this.announceReplacement(doc, previous);
@@ -1396,7 +1426,7 @@ export class EditorCoordinator {
   }
 
   isOpen(absPath: string): boolean {
-    if (!isOpenAnywhere(this.registry, absPath)) return false;
+    if (!isOpenAnywhere(this.registry, this.fileKey(absPath))) return false;
     return this.editorDecision(absPath).action === 'focus';
   }
 
@@ -1405,7 +1435,7 @@ export class EditorCoordinator {
    * is the first editor linked to it, and with none the file opens in a new editor (which joins it).
    */
   private editorDecision(absPath: string): OpenDecision {
-    const decision = openOrFocus(this.registry, absPath);
+    const decision = openOrFocus(this.registry, this.fileKey(absPath));
     if (decision.action !== 'focus' || !isGridDocumentId(decision.panelId)) return decision;
     for (const [panelId, link] of this.links) {
       if (link.owner === decision.panelId) return { action: 'focus', panelId, windowId: link.windowId };
@@ -1421,7 +1451,7 @@ export class EditorCoordinator {
    * reads the file and never decides a refusal.
    */
   documentFor(absPath: string): { panelId: string; windowId: string } | null {
-    const at = openOrFocus(this.registry, absPath);
+    const at = openOrFocus(this.registry, this.fileKey(absPath));
     return at.action === 'focus' ? { panelId: at.panelId, windowId: at.windowId } : null;
   }
 
@@ -1514,6 +1544,10 @@ export class EditorCoordinator {
     term: string;
     modes: MatchModes;
     replacement: string;
+    /** 082 FR-141 — the panel's own earlier commits in the file; the only movement a row may follow. */
+    ownCommits?: readonly OwnCommit[];
+    /** 082 FR-141 — the fingerprint the document's text must have, else every row is refused. */
+    expectedFingerprint?: string;
     /*
      * `applied` names the caller's OWN edits rather than counting them (#378). A caller stepping
      * through one scan's rows rebases the rows it has not committed yet past the ones it has, and a
@@ -1526,6 +1560,8 @@ export class EditorCoordinator {
     applied: readonly Match[];
     applicable: readonly Match[];
     refused: number;
+    /** 082 FR-143 — the refused rows, at the offsets the caller gave. */
+    gone: readonly Match[];
     after: Text;
     /**
      * WHICH document this was — so the caller can address it by panel id (043 FR-086).
@@ -1552,7 +1588,7 @@ export class EditorCoordinator {
      */
     wasClean: boolean;
   } | null {
-    const at = openOrFocus(this.registry, req.absPath);
+    const at = openOrFocus(this.registry, this.fileKey(req.absPath));
     if (at.action !== 'focus') return null;
     const doc = this.docs.get(at.panelId);
     if (!doc) return null;
@@ -1568,12 +1604,15 @@ export class EditorCoordinator {
       req.modes,
       req.edits,
       req.replacement,
+      req.ownCommits,
+      req.expectedFingerprint,
     );
     if (checked.applicable.length === 0) {
       return {
         applied: [],
         applicable: [],
         refused: checked.gone.length,
+        gone: checked.gone,
         after: doc.authority.doc,
         documentId: doc.panelId,
         wasClean,
@@ -1600,6 +1639,7 @@ export class EditorCoordinator {
         applied: [],
         applicable: [],
         refused: checked.gone.length,
+        gone: checked.gone,
         after: doc.authority.doc,
         documentId: doc.panelId,
         wasClean,
@@ -1618,6 +1658,7 @@ export class EditorCoordinator {
       applied: checked.applied,
       applicable: checked.applicable,
       refused: checked.gone.length,
+        gone: checked.gone,
       after: doc.authority.doc,
       documentId: doc.panelId,
       wasClean,
@@ -1649,7 +1690,7 @@ export class EditorCoordinator {
     | { kind: 'applied'; documentId: string; wasClean: boolean }
     | { kind: 'refused'; reason: R | 'movedOut' }
     | null {
-    const at = openOrFocus(this.registry, req.absPath);
+    const at = openOrFocus(this.registry, this.fileKey(req.absPath));
     if (at.action !== 'focus') return null;
     const doc = this.docs.get(at.panelId);
     if (!doc) return null;
@@ -2054,7 +2095,26 @@ export class EditorCoordinator {
       dirty: doc.authority.dirty,
       // Which file this is — so a view that did not ask for the replacement can follow it (FR-110).
       ...(doc.absPath !== null ? { filePath: doc.absPath } : {}),
+      indent: doc.authority.inferredIndent,
     };
+  }
+
+  /**
+   * 082 FR-102 — a document's language override was set (`languageId`) or cleared (`null`) in one view.
+   * Every OTHER view of the document, in any window, applies it before it takes another keystroke; the
+   * effective indentation follows from the language. The sender applied it already, so it is left out
+   * (`senderId`, the web contents the request came from). Linked panels hear it under their own ids.
+   */
+  setLanguage(panelId: string, languageId: string | null, senderId: number): void {
+    const doc = this.docFor(panelId);
+    if (!doc) return;
+    doc.languageOverride = languageId;
+    const language = { languageId, from: panelId };
+    this.deps.relaySync(senderId, { panelId: doc.panelId, language });
+    for (const [linked, link] of this.links) {
+      if (link.owner === doc.panelId && linked !== panelId) this.deps.relaySync(senderId, { panelId: linked, language });
+    }
+    if (doc.panelId !== panelId) this.deps.relaySync(senderId, { panelId, language });
   }
 
   /**
@@ -2489,7 +2549,7 @@ export class EditorCoordinator {
     // one file (violates the app-wide one-buffer rule, FR-011a).
     // A moved-out document holds no claim (050 FR-035), so ANY claim on its target is another editor's.
     if (target !== doc.absPath || doc.movedOut || doc.replaced) {
-      const at = openOrFocus(this.registry, target);
+      const at = openOrFocus(this.registry, this.fileKey(target));
       if (at.action === 'focus' && at.panelId !== doc.panelId) {
         return { ok: false, reason: 'io', error: 'That file is already open in another editor.' };
       }
@@ -2529,7 +2589,7 @@ export class EditorCoordinator {
     const pathChanged = doc.absPath !== target;
     if (doc.absPath && pathChanged) unregisterPanel(this.registry, doc.panelId);
     doc.absPath = target;
-    registerOpen(this.registry, target, { panelId: doc.panelId, windowId: doc.windowId });
+    registerOpen(this.registry, this.fileKey(target), { panelId: doc.panelId, windowId: doc.windowId });
     // What we wrote IS what the file holds now — so the document is clean unless an edit landed during
     // the write, and an undo past this point re-dirties it for free (FR-026d).
     doc.authority.markSaved(written);
@@ -2613,7 +2673,7 @@ export class EditorCoordinator {
     if (!result.ok) {
       if (result.reason === 'unrepresentable') this.refuseSave(doc, result.unrepresentable);
       return result.reason === 'out-of-tree'
-        ? refused('This file can only be saved inside the project it moved to.')
+        ? refused('That location is outside the project this file moved to, so the file was not saved.')
         : result;
     }
     if (this.docs.get(doc.panelId) !== doc) return result;
@@ -2639,11 +2699,25 @@ export class EditorCoordinator {
     return result;
   }
 
+  /**
+   * A window is closing (082 FR-109): with auto-save on, write every dirty pathed document it holds now. Its renderer
+   * cannot be relied on to ask: the page dies before an answer could reach it. Main knows what is dirty and holds the text.
+   */
+  async flushAutoSaveFor(windowId: string): Promise<void> {
+    if (this.deps.autoSaveEnabled?.() !== true) return;
+    for (const doc of [...this.docs.values()]) {
+      if (doc.windowId !== windowId || doc.absPath === null || doc.movedOut || doc.replaced || !doc.authority.dirty) continue;
+      await this.save({ panelId: doc.panelId });
+    }
+  }
+
   /** Save-All by scope over UI-main's stored content (FR-023); skip+report unpathed. */
   async saveAll(scope: SaveAllScope, ctx: { activeTabId: string | null; activeProjectId: string | null }): Promise<{
     saved: string[];
     skippedUnpathed: string[];
     failed: { panelId: string; reason: string }[];
+    /** The name each reported editor goes by (082 FR-108): its file, else "Untitled". */
+    names: Record<string, string>;
   }> {
     const scopeEditors: ScopeEditor[] = [...this.docs.values()].map((d) => ({
       panelId: d.panelId,
@@ -2669,7 +2743,12 @@ export class EditorCoordinator {
       if (r.ok) saved.push(panelId);
       else failed.push({ panelId, reason: r.reason });
     }
-    return { saved, skippedUnpathed: unpathed, failed };
+    const names: Record<string, string> = {};
+    for (const panelId of [...unpathed, ...failed.map((f) => f.panelId)]) {
+      const path = this.docs.get(panelId)?.absPath;
+      names[panelId] = path ? basename(path) : 'Untitled';
+    }
+    return { saved, skippedUnpathed: unpathed, failed, names };
   }
 
   /** Tear down a document (Panel destroy/close): stop watching, unregister, clean temp. */
@@ -2729,7 +2808,7 @@ export class EditorCoordinator {
     this.docs.set(heir, doc);
     unregisterPanel(this.registry, from);
     if (doc.absPath && !doc.movedOut && !doc.replaced) {
-      registerOpen(this.registry, doc.absPath, { panelId: heir, windowId: doc.windowId });
+      registerOpen(this.registry, this.fileKey(doc.absPath), { panelId: heir, windowId: doc.windowId });
     }
     // The temp is keyed by panel id: the old one would be an orphan, and a dirty document needs one under
     // its new id, or a crash now would lose the work the hand-over just preserved.
@@ -2783,10 +2862,16 @@ export class EditorCoordinator {
     mixed: boolean;
     saveRefused: Unrepresentable | null;
     readNotice: ReadNotice | null;
+    /** 082 FR-103 — the document's indentation, read once by the authority; a view adopts it. */
+    indent: InferredIndent;
+    /** 082 FR-102 — the language the user chose for the document, or null; a view that mounts later adopts it. */
+    languageOverride: string | null;
   } | null {
     const doc = this.docFor(panelId);
     if (!doc) return null;
     return {
+      indent: doc.authority.inferredIndent,
+      languageOverride: doc.languageOverride ?? null,
       text: doc.authority.text,
       dirty: doc.authority.dirty,
       version: doc.authority.version,
@@ -2893,16 +2978,72 @@ export class EditorCoordinator {
     this.disposeWatch(doc);
     if (!doc.absPath || !this.deps.fileWatcher) return;
     const target = doc.absPath;
-    doc.watch = this.deps.fileWatcher.watch(dirname(target), (_path, batch) => {
+    // 082 FR-101 — watch the folder of the REAL file: a write through another spelling of it (a link, a
+    // linked folder) reports under the real path, so the document is matched by that identity.
+    const real = this.fileKey(target);
+    // The folder that holds the spelling the user opened may hold a link, which is retargeted there and not in the real
+    // file's folder: a change in it also drops what is remembered for the path (082 FR-099, FR-100).
+    this.fileKey.pin(target);
+    doc.watchedPath = target;
+    const onSpellingChange = (): void => {
+      this.fileKey.forget(target);
+      // A link that now leads somewhere else: the document follows the file the spelling names, which is
+      // read like any external change (reload if clean, warn if dirty), and is watched and claimed there (082 FR-099, FR-100).
+      if (this.docs.get(doc.panelId) !== doc || doc.absPath !== target || this.fileKey(target) === real) return;
+      unregisterPanel(this.registry, doc.panelId);
+      registerOpen(this.registry, this.fileKey(target), { panelId: doc.panelId, windowId: doc.windowId });
+      this.watchDoc(doc);
+      void this.onDiskChange(doc.panelId, target);
+    };
+    // Every folder where a link on the way to the file can be retargeted: the one that holds the spelling, and the parent
+    // of each linked folder above it. A change to the real file's folder alone would not show any of them.
+    const watcher = this.deps.fileWatcher;
+    const spellingWatches = new Map<string, Disposable>();
+    // Only the folder's own entries can be a link retargeted, so nothing under it is followed: the parent of a linked
+    // folder is often far above the project (the home folder, or `/` for macOS's `/var`).
+    const watchSpelling = (folder: string): void => {
+      if (!spellingWatches.has(folder)) spellingWatches.set(folder, watcher.watch(folder, onSpellingChange, { excluded: SHALLOW }));
+    };
+    /*
+     * The file's folder, in the spelling the user opened when it is the same folder as the real file's. A linked folder
+     * ABOVE it (macOS's `/var` -> `/private/var`) changes the spelling, not the folder, and every write in it reaches a
+     * watch under either spelling. The opened spelling is the one the project's own watch is on, so the document shares
+     * that watch and hears what the tree hears, as before links were resolved: a watch of its own on the real spelling
+     * sees the folder go while the project is closed and marks a clean document deleted (027 / #161). Only a file that
+     * is itself a link lives in another folder, and that folder is watched for writes through it (082 FR-101).
+     */
+    const sameFolder = this.fileKey(dirname(target)) === dirname(real);
+    const fileFolder = sameFolder ? dirname(target) : dirname(real);
+    if (!sameFolder) watchSpelling(dirname(target));
+    // The linked folders above are found without waiting: asynchronously, and not at all on a network volume.
+    void linkedAncestorParents(target, { volumes: this.deps.volumes }).then((folders) => {
+      if (doc.watchedPath !== target || this.docs.get(doc.panelId) !== doc || doc.watch === undefined) return;
+      for (const folder of folders) watchSpelling(folder);
+      // A link retargeted while the walk ran was not watched yet: look once now that it is.
+      onSpellingChange();
+    });
+    const realWatch = this.deps.fileWatcher.watch(fileFolder, (_path, batch) => {
+      // What this path resolves to may have changed with the folder: the next lookup asks again (082 FR-099, FR-100).
+      this.fileKey.forget(target);
       // #482 — the watch is recursive on the file's FOLDER, which for a file at a project's root is
       // the whole project. A report that names its paths and does not name this file is about
       // something else, and re-reading the document for it was a load per tick of unrelated churn.
-      if (batch?.complete && !namesPath(batch.paths, target)) return;
+      if (batch?.complete && !namesPath(batch.paths, real) && !namesPath(batch.paths, target)) return;
       void this.onDiskChange(doc.panelId, target);
     });
+    doc.watch = {
+      dispose: () => {
+        realWatch.dispose();
+        for (const w of spellingWatches.values()) w.dispose();
+        spellingWatches.clear();
+      },
+    };
   }
 
   private disposeWatch(doc: CoordDoc): void {
+    // Nothing is watching this path any more, so what is remembered about it could go stale unseen (082 FR-099, FR-100).
+    if (doc.watchedPath !== undefined) this.fileKey.release(doc.watchedPath);
+    doc.watchedPath = undefined;
     doc.watch?.dispose();
     doc.watch = undefined;
     this.clearDeleteSettle(doc);
@@ -3055,6 +3196,26 @@ export class EditorCoordinator {
        */
       console.error(`[editor-recovery] could not snapshot panel ${doc.panelId}:`, err);
     }
+  }
+
+  /**
+   * Write every snapshot the debounce is still waiting to write, now (082 FR-110). Every quit path awaits this
+   * before the process exits, so an edit typed in the last debounce window survives the quit.
+   */
+  hasPendingRecovery(): boolean {
+    for (const doc of this.docs.values()) if (doc.recoveryTimer !== undefined) return true;
+    return false;
+  }
+
+  async flushRecovery(): Promise<void> {
+    const pending: Promise<void>[] = [];
+    for (const doc of this.docs.values()) {
+      if (doc.recoveryTimer === undefined) continue;
+      clearTimeout(doc.recoveryTimer);
+      doc.recoveryTimer = undefined;
+      pending.push(this.snapshot(doc));
+    }
+    await Promise.all(pending);
   }
 
   private scheduleRecovery(doc: CoordDoc): void {

@@ -37,6 +37,8 @@ export interface DiagramFileBodyProps {
   hatch?: boolean;
   /** 074 (2026-11-20) — the scale the drawing is shown at, on every change: for the status bar's zoom readout. */
   onScale?: (scale: number) => void;
+  /** 082 FR-178 — this body's preview type, when it remembers its view (Image, SVG). */
+  rememberAs?: 'image' | 'svg';
 }
 
 export function DiagramFileBody({
@@ -49,6 +51,7 @@ export function DiagramFileBody({
   scrolls = false,
   hatch = true,
   onScale,
+  rememberAs,
 }: DiagramFileBodyProps): ReactElement {
   const { panelId, filePath, onDrawn, onBodyFailure, onViewStateCapture } = body;
   const theme = useActiveTheme();
@@ -101,6 +104,9 @@ export function DiagramFileBody({
             scrolls={scrolls}
             hatch={hatch}
             onScale={onScale}
+            {...(rememberAs
+              ? { remember: { provider: rememberAs, enabled: body.providerSettings.rememberView !== false, key: `${panelId}:${filePath}` } }
+              : {})}
           />
         ) : null}
       </div>

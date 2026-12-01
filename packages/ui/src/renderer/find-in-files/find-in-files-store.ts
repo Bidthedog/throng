@@ -408,6 +408,8 @@ export interface CommittedWrite {
   readonly shift: number;
   /** The text this write PUT THERE — never re-read from the replacement box (FR-083). */
   readonly replacement: string;
+  /** 082 FR-144 — the line breaks this write added (negative: removed), which moved every line after it. Absent: none. */
+  readonly lineShift?: number;
   /**
    * FR-083b — the line as it reads after the whole commit, derived by main from the new text.
    *
@@ -460,6 +462,15 @@ export function committedWrite(
  * A match at or after a committed one is what shifts. A committed match's own offset is never asked
  * — the panel excludes it from the rows it sends (FR-050).
  */
+/** How many lines the panel's own commits before `row` moved it (082 FR-144). */
+export function rebaseLine(committed: CommittedEdits, row: { relPath: string; from: number }): number {
+  const inFile = committed.get(row.relPath);
+  if (!inFile) return 0;
+  let lines = 0;
+  for (const [from, write] of inFile) if (from < row.from) lines += write.lineShift ?? 0;
+  return lines;
+}
+
 export function rebase(
   committed: CommittedEdits,
   row: { relPath: string; from: number; to: number },
@@ -734,6 +745,7 @@ export function markFindInFilesCommitted(
         inFile.get(edit.from) ?? {
           shift: edit.shift,
           replacement: edit.replacement,
+          ...(edit.lineShift === undefined ? {} : { lineShift: edit.lineShift }),
           ...(edit.snippet === undefined ? {} : { snippet: edit.snippet }),
         },
       );

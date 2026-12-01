@@ -66,7 +66,7 @@ export function resolveDrop(
   }
 
   if (candidate.isDirectory) {
-    return { ok: false, reason: 'folder', error: 'A folder cannot be opened in an editor.' };
+    return { ok: false, reason: 'folder', error: 'That is a folder, so it cannot be opened in an editor.' };
   }
 
   if (candidate.size > limits.maxOpenFileBytes) {

@@ -6,9 +6,20 @@
  * runtime; the OS detail stays behind the IShellIntegration abstraction.
  */
 import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename } from 'node:path';
 import process from 'node:process';
-import { logCaught, logExpected, shouldDeElevate, type IShellIntegration, type ShellActionResult } from '@throng/core';
+import {
+  hostTraits,
+  isApplicationBundle,
+  NO_PROGRAMS,
+  logCaught,
+  logExpected,
+  shouldDeElevate,
+  type ExecutableRule,
+  type IExternalProgramResolver,
+  type IShellIntegration,
+  type ShellActionResult,
+} from '@throng/core';
 import { selectPlatform } from '@throng/platform';
 
 /** The slice of Electron's `shell` this impl needs. */
@@ -60,6 +71,8 @@ export interface DeElevationOptions {
   readonly launcher?: DeElevatingLauncher;
   /** Injected so the ROUTING is provable without a real high-integrity process. */
   readonly isElevated?: () => boolean;
+  /** Where `explorer` and `rundll32` are (082 FR-014); absent, none is set and the de-elevated launch is refused. */
+  readonly programs?: IExternalProgramResolver;
 }
 
 async function statKindOnDisk(path: string): Promise<PathKind> {
@@ -82,10 +95,6 @@ function reasonOf(error: unknown, path: string): string {
   return words.includes(path) ? words : `${path}: ${words}`;
 }
 
-function system32(exe: string): string {
-  return join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', exe);
-}
-
 export class ElectronShellIntegration implements IShellIntegration {
   constructor(
     private readonly shell: ElectronShellLike,
@@ -95,12 +104,14 @@ export class ElectronShellIntegration implements IShellIntegration {
      */
     private readonly statKind: (path: string) => Promise<PathKind> = statKindOnDisk,
     private readonly deElevation: DeElevationOptions = {},
+    /** 082 FR-004: which folders the OS launches as programs. Absent, the host platform's rule. */
+    private readonly bundleRule: ExecutableRule = { platform: hostTraits().os === 'macos' ? 'macos' : 'linux' },
   ) {}
 
   async revealInFileManager(path: string): Promise<ShellActionResult> {
     // FR-035: a FILE is selected in its folder. `/select,<path>` is one argument, comma included —
     // that is explorer's own syntax and not a typo (see Open item O3 for the cases it strains).
-    const deElevated = this.deElevate(system32('explorer.exe'), [`/select,${path}`], path);
+    const deElevated = this.deElevate('explorer', [`/select,${path}`], path);
     if (deElevated !== null) return deElevated;
     try {
       this.shell.showItemInFolder(path);
@@ -113,7 +124,13 @@ export class ElectronShellIntegration implements IShellIntegration {
   }
 
   async openFolder(path: string): Promise<void> {
-    const deElevated = this.deElevate(system32('explorer.exe'), [path], path);
+    // 082 FR-004: opening an application bundle would launch it, so it is shown selected in its parent instead.
+    if (isApplicationBundle({ name: basename(path), isDirectory: true, mode: 0, header: new Uint8Array(0) }, this.bundleRule)) {
+      const revealed = await this.revealInFileManager(path);
+      if (!revealed.ok) throw new Error(revealed.osReason);
+      return;
+    }
+    const deElevated = this.deElevate('explorer', [path], path);
     if (deElevated !== null) {
       // Throwing is this method's only failure channel (`IShellIntegration.openFolder` resolves
       // `void`), and `FileLinkResolver.act` turns the thrown words into the one refused notice.
@@ -154,7 +171,7 @@ export class ElectronShellIntegration implements IShellIntegration {
     // FR-038. `rundll32 shell32.dll,ShellExec_RunDLL <path>` is the OS's own "open this the way a
     // double-click would" entry point, which is what `shell.openPath` does from inside the app —
     // except that this one runs as the interactive user rather than as the elevated host.
-    const deElevated = this.deElevate(system32('rundll32.exe'), ['shell32.dll,ShellExec_RunDLL', path], path);
+    const deElevated = this.deElevate('rundll32', ['shell32.dll,ShellExec_RunDLL', path], path);
     if (deElevated !== null) return deElevated;
     const error = await this.shell.openPath(path);
     if (error) return { ok: false, osReason: `${path} could not be opened: ${error}` };
@@ -184,13 +201,20 @@ export class ElectronShellIntegration implements IShellIntegration {
    * There is no success signal to wait for (the shim is fire-and-forget), so silence for
    * {@link DE_ELEVATED_LAUNCH_REPORT_MS} is what success looks like.
    */
-  private deElevate(file: string, args: string[], subject: string): Promise<ShellActionResult> | null {
+  private deElevate(program: 'explorer' | 'rundll32', args: string[], subject: string): Promise<ShellActionResult> | null {
     const launcher = this.deElevation.launcher;
     if (launcher === undefined) return null;
     const elevated = (this.deElevation.isElevated ?? (() => false))();
     // `runAsAdmin` is false: no link action has ever been asked to run elevated, and none may be.
     if (!shouldDeElevate(false, elevated)) return null;
     if (!launcher.isAvailable()) return null;
+    // 082 FR-018: the program is the one the user confirmed. Not set, or gone, starts nothing; the one notice is the
+    // resolver's, and the action fails as it does when the launch itself fails.
+    const resolved = (this.deElevation.programs ?? NO_PROGRAMS).resolve(program);
+    if (resolved.kind !== 'ok') {
+      return Promise.resolve({ ok: false, osReason: reasonOf(new Error(`${program} is not available`), subject) });
+    }
+    const file = resolved.path;
     return new Promise<ShellActionResult>((resolve) => {
       const timer = setTimeout(() => resolve({ ok: true }), DE_ELEVATED_LAUNCH_REPORT_MS);
       launcher.launch(file, args, (reason) => {
@@ -233,11 +257,12 @@ export function createAppShellIntegration(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): ElectronShellIntegration {
   let elevated: boolean | undefined;
-  const probe = overrides.isElevated ?? (() => selectPlatform(process.platform).elevation().isElevated());
+  const probe = overrides.isElevated ?? (() => selectPlatform(process.platform, overrides.programs).elevation().isElevated());
   const underHarness = env.THRONG_E2E_CLIPBOARD === 'memory';
   return new ElectronShellIntegration(shell, overrides.statKind ?? statKindOnDisk, {
-    launcher: overrides.launcher ?? (underHarness ? NO_DE_ELEVATED_LAUNCH : selectPlatform(process.platform).deElevatedLauncher()),
+    launcher: overrides.launcher ?? (underHarness ? NO_DE_ELEVATED_LAUNCH : selectPlatform(process.platform, overrides.programs).deElevatedLauncher()),
     isElevated: () => (elevated ??= probe()),
+    programs: overrides.programs,
   });
 }
 

@@ -204,6 +204,11 @@ export type PreviewPanelConfig = {
    * written before 054 — `previewProviderIdOf` derives it from the file, without writing it back.
    */
   providerId?: string;
+  /**
+   * 082 FR-178 — this panel has taken its first view (the remembered one for its type, when that setting was on). Written once;
+   * a panel without it is new, and the remembered view is never pushed into one that has it.
+   */
+  viewSeeded?: true;
 };
 
 /**

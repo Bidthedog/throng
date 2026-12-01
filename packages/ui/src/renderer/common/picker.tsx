@@ -61,6 +61,8 @@ export interface PickerEntry {
 export interface PickerProps {
   /** Names what is being chosen — the one piece of text a caller must supply. */
   title: string;
+  /** The guide section the (?) and F1 open (082 FR-162); absent, none. */
+  help?: { url: string; label: string };
   entries: readonly PickerEntry[];
   /**
    * The chosen entry, and the QUERY that was standing when it was chosen.
@@ -149,6 +151,7 @@ function Marked({ text, query }: { text: string; query: CompiledQuery }): ReactE
 
 export function Picker({
   title,
+  help,
   entries,
   onChoose,
   onDismiss,
@@ -270,7 +273,7 @@ export function Picker({
     // An APP modal (#732), and `transient`: the scrim is the window's shared one, painted by the overlay registry,
     // because a picker replacing another picker must not blink the scrim between them. Its focus trap, focus return
     // (T8 / FR-032e: back to where the user was) and dismissal on Escape, the ✕ or the scrim are the shared modal's.
-    <Modal scope="app" transient title={title} ariaLabel={title} onDismiss={onDismiss} testId={testId} className="picker" onKeyDown={onKeyDown}>
+    <Modal scope="app" transient title={title} ariaLabel={title} onDismiss={onDismiss} testId={testId} className="picker" onKeyDown={onKeyDown} {...(help ? { help } : {})}>
       {/* P7 — above the input, so it is also BEFORE it in the tab order and Shift+Tab reaches it
           (E5). Inside the card, so it is inside the focus trap and Tab cannot leave through it. */}
       {header}

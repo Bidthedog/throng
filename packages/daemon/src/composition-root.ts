@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import { Container } from 'inversify';
 import type {
   Anonymiser,
   IDaemonSettings,
+  IEndpointSecurity,
   IPersistenceSettings,
   IPlatformInfo,
   IProjectCategoryStore,
@@ -31,7 +32,7 @@ import {
   parseSettingsGuarded,
   type Tab,
 } from '@throng/core';
-import { NodeUserContext, startPlatform } from '@throng/platform';
+import { startPlatform, userContextFor } from '@throng/platform';
 import { STDERR_TAIL_CHARS, watchChild } from '@throng/platform-node';
 import {
   openDatabase,
@@ -58,6 +59,9 @@ import { FileOpUndoIpcService } from './fileop-undo-service.js';
 import { AttentionFlagIpcService } from './attention-flag-service.js';
 import { livePanelIds } from './live-panels.js';
 import { PanelNameIpcService } from './panel-name-service.js';
+import { ExternalProgramResolver, ExternalProgramsIpcService } from './external-program-resolver.js';
+import { ELEVATED_CLIENT_MARK } from './pty-agent-connection.js';
+import { createRecordingPtyHost, fileLedgerIo, OwnedShellLedger } from './owned-shell-ledger.js';
 import { TerminalEvents } from './terminal-events.js';
 import { TerminalLockManager } from './terminal-lock-manager.js';
 import { TerminalService } from './terminal-service.js';
@@ -167,18 +171,21 @@ export function createDaemonContainer(
   anonymity?: DaemonAnonymity,
 ): Container {
   const container = new Container({ defaultScope: 'Singleton' });
-  const platform = startPlatform();
+  // 082 FR-014, FR-015: every helper and shell this process starts is looked up here. Nothing starts before the UI has
+  // sent the confirmed map (`externalPrograms.configure`).
+  const externalPrograms = new ExternalProgramResolver((p) => existsSync(p));
+  const platform = startPlatform(process.platform, externalPrograms);
   const directories = platform.userDirectories();
 
   // OS abstractions (Principle II) — the only place that selects implementations. The user
   // context is resolved first so the per-user pipe default (below) can derive from its token.
   container.bind<IPlatformInfo>(DAEMON_TYPES.PlatformInfo).toConstantValue(platform.platformInfo());
-  const userContext = new NodeUserContext();
+  const userContext = userContextFor();
   container.bind<IUserContext>(DAEMON_TYPES.UserContext).toConstantValue(userContext);
 
   // Per-user default pipe (020 FR-013): derived from the injected user token so the daemon and
   // UI rendezvous on a per-user endpoint with no machine-wide collision. THRONG_PIPE_NAME overrides.
-  const daemonDefaultPipe = defaultPipeName(userContext.currentUser().userId);
+  const daemonDefaultPipe = defaultPipeName(userContext.currentUser().accountId ?? userContext.currentUser().userId);
   container
     .bind<IDaemonSettings>(DAEMON_TYPES.DaemonSettings)
     .toConstantValue(readDaemonSettings(env, daemonDefaultPipe));
@@ -253,8 +260,8 @@ export function createDaemonContainer(
   );
   // One elevation probe shared by the service (capabilities) and the routing.
   const elevation = platform.elevation();
-  // Probed NOW, while composing, rather than on the first terminal start: the probe is a synchronous
-  // `whoami`, allowed only before the service serves (051 FR-017), and the answer is cached after.
+  // Probed NOW, while composing, rather than on the first terminal start (051 FR-017); the answer is cached after. It
+  // asks the process token, so no program starts.
   elevation.isElevated();
   // Local host: spawns terminals at the daemon's own integrity (elevated when the
   // app was launched elevated). Admin ("run as admin") terminals use this.
@@ -264,8 +271,13 @@ export function createDaemonContainer(
   // ConPTY. The agent is launched de-elevated (shell-token CreateProcessWithTokenW)
   // when the daemon is elevated, else spawned normally (already medium).
   const agentEntry = fileURLToPath(new URL('./pty-agent-entry.js', import.meta.url));
+  // 082 FR-014, FR-015: every helper and shell this process starts is looked up here. Nothing starts before the UI has
+  // sent the confirmed map (`externalPrograms.configure`).
+  // The de-elevated launch runs PowerShell, which comes from the map, so it waits for it.
+  let agentLaunchHeld = false;
   const deElevatedLauncher = platform.deElevatedLauncher();
-  const agentPipe = `\\\\.\\pipe\\throng.ptyagent.${process.pid}.${randomUUID().slice(0, 8)}`;
+  // A host started for an elevated component is reachable by what runs elevated only (082 FR-030).
+  const agentPipe = `\\\\.\\pipe\\throng.ptyagent.${process.pid}.${randomUUID().slice(0, 8)}${elevation.isElevated() && deElevatedLauncher.isAvailable() ? ELEVATED_CLIENT_MARK : ''}`;
   // `report` arrives as a PARAMETER of this callback rather than closing over
   // `deElevatedPty`: the host's constructor invokes `launch` synchronously, before the
   // const is assigned — a closure reference would be a temporal dead zone.
@@ -281,17 +293,25 @@ export function createDaemonContainer(
   const agentLog: DaemonLog = log ?? logToConsole;
   const deElevatedPty: PtyAgentHost = new PtyAgentHost(
     agentPipe,
-    (pipe, report) => {
+    (pipe, report, secret) => {
       const agentArgs = [agentEntry, pipe, ...agentLogArgs];
       if (elevation.isElevated() && deElevatedLauncher.isAvailable()) {
+        if (!externalPrograms.isConfigured()) {
+          agentLaunchHeld = true; // launched by `onConfigure` below, once PowerShell's confirmed path is known
+          return;
+        }
+        // The de-elevated host cannot inherit a handle across the token boundary; its endpoint admits only elevated clients instead.
         deElevatedLauncher.launch(process.execPath, agentArgs, report);
       } else {
         // Already medium: a plain spawn. Its stderr is piped for the same reason the
         // de-elevated shim's is — a launch that fails must be able to say why (FR-015).
         const child = spawn(process.execPath, agentArgs, {
-          stdio: ['ignore', 'ignore', 'pipe'],
+          stdio: ['pipe', 'ignore', 'pipe'],
           windowsHide: true,
         });
+        // 082 FR-030: the secret goes down the host's stdin, never argv or the environment, and the pipe is then closed.
+        child.stdin?.on('error', () => undefined);
+        child.stdin?.end(`${secret}\n`);
         // 066 FR-005: the agent is long-lived — any exit the daemon did not ask for is recorded with its
         // stderr tail. Read at exit time, so `deElevatedPty` is assigned by then.
         watchChild(child, {
@@ -322,6 +342,17 @@ export function createDaemonContainer(
   // Test hook: force EVERY terminal through the agent so its plumbing is verifiable
   // at medium integrity (THRONG_FORCE_PTY_AGENT=1).
   const forceAgent = env.THRONG_FORCE_PTY_AGENT === '1';
+  // 082 FR-014d: a program the component or its terminal host could not start reaches UI main, which raises the one notice.
+  externalPrograms.onProblem((problem) => terminalEvents.publishProgramProblem(problem));
+  deElevatedPty.onProgramProblem((problem) => terminalEvents.publishProgramProblem(problem));
+  externalPrograms.onConfigure((paths) => {
+    deElevatedPty.setPrograms(paths);
+    // The de-elevated launch needs PowerShell from the map, so it waited for it (below): launch it now.
+    if (agentLaunchHeld) {
+      agentLaunchHeld = false;
+      deElevatedPty.launchHeldAgent();
+    }
+  });
   // Test seam (008 FR-005): delay a cold-start attach to exercise the "still starting"
   // retry. Zero in production (env unset).
   const attachColdStartDelayMs = numberFromEnv(env.THRONG_ATTACH_DELAY_MS, 0);
@@ -340,12 +371,17 @@ export function createDaemonContainer(
       return null;
     }
   };
+  // 082 FR-019: the shells this component starts are recorded, so the next start's sweep can tell its own terminal hosts
+  // from another application's.
+  const ownedShells = new OwnedShellLedger(fileLedgerIo(join(directories.dataDir(false), 'owned-shells.json')));
+  container.bind<OwnedShellLedger>(DAEMON_TYPES.OwnedShells).toConstantValue(ownedShells);
+  container.bind<IEndpointSecurity>(DAEMON_TYPES.EndpointSecurity).toConstantValue(platform.endpointSecurity());
   const terminalService = new TerminalService(
-    localPty,
+    createRecordingPtyHost(localPty, ownedShells),
     terminalEvents,
     lockManager,
     elevation,
-    deElevatedPty,
+    createRecordingPtyHost(deElevatedPty, ownedShells),
     forceAgent,
     attachColdStartDelayMs,
     platform.processCwd(), // 012: poll each terminal's shell cwd for the panel title
@@ -423,7 +459,7 @@ export function createDaemonContainer(
   // attention.flag* (057 round 12, FR-125 / FR-128) — the user's manual flags, which outlive the app.
   new AttentionFlagIpcService(attentionFlags, livePanels).register(router);
   new WorkspaceIpcService({ workspaceStore, projectStore, userContext }).register(router);
-  new SubWorkspaceIpcService({ store: subWorkspaceStore, workspaceStore, userContext }).register(router);
+  new SubWorkspaceIpcService({ store: subWorkspaceStore, workspaceStore, userContext, sessions: terminalService }).register(router);
   // document.* (016) — the per-document language override. Keyed by the FILE, so a panel opening
   // it later adopts the user's choice rather than re-detecting.
   new DocumentIpcService(
@@ -438,6 +474,10 @@ export function createDaemonContainer(
   // sub-workspace, and therefore the only one that can keep their names unique.
   new PanelNameIpcService({ projectStore, workspaceStore, userContext }).register(router);
   terminalService.register(router);
+  // externalPrograms.configure (082 FR-014): registered after the terminal methods, because it holds their attach until
+  // the UI has sent the confirmed map. The component starts no shell and no helper before then.
+  new ExternalProgramsIpcService(externalPrograms).register(router);
+  container.bind<ExternalProgramResolver>(DAEMON_TYPES.ExternalPrograms).toConstantValue(externalPrograms);
   // 055 R5 — the resource monitor's roster: a read of what the terminal layer already holds.
   new ResourceRosterService(terminalService, lockManager, () => deElevatedPty.agentPid()).register(router);
   container.bind<RpcRouter>(DAEMON_TYPES.RpcRouter).toConstantValue(router);

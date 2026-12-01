@@ -10,6 +10,7 @@ import {
   JSON_RPC_INVALID_PARAMS,
 } from '@throng/ipc-contract';
 import {
+  collectPanels,
   nextSubWorkspaceName,
   nextSubWorkspaceTabName,
   pickUnusedColour,
@@ -24,6 +25,8 @@ export interface SubWorkspaceIpcDeps {
   store: ISubWorkspaceStore;
   workspaceStore: Pick<IWorkspaceStore, 'saveSubWorkspace'>;
   userContext: IUserContext;
+  /** The terminal sessions a deleted sub-workspace owns end here (082 FR-122); returns the panel ids that had one. */
+  sessions?: { endPanels(panelIds: readonly string[]): string[] };
 }
 
 /** Where a sub-workspace made from the panel opens first; the window keeps its own bounds from then on. */
@@ -105,9 +108,17 @@ export class SubWorkspaceIpcService {
       return { ok: true } as const;
     });
 
+    // 082 FR-122: deleting a sub-workspace ends the sessions it owns (the Panels that carry its own id), with
+    // its window open or closed, and leaves the project's clones running. Ended before the record goes.
     router.register(SUBWORKSPACE_DELETE_METHOD, (params) => {
-      this.deps.store.delete(this.owner, requireId(params));
-      return { ok: true } as const;
+      const id = requireId(params);
+      const record = this.deps.store.get(this.owner, id);
+      const owned = record
+        ? record.tabs.flatMap((tab) => collectPanels(tab.root)).filter((p) => p.originProjectId === `subworkspace:${id}`).map((p) => p.id)
+        : [];
+      const ended = owned.length > 0 && this.deps.sessions ? this.deps.sessions.endPanels(owned) : [];
+      this.deps.store.delete(this.owner, id);
+      return { ok: true, ended } as const;
     });
 
     router.register(SUBWORKSPACE_REORDER_METHOD, (params) => {

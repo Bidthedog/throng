@@ -121,7 +121,7 @@ const CONSOLE_LEVELS: Readonly<Record<ConsoleMethod, LogLevel>> = {
 };
 
 /** Render a console argument the way a log file wants it: readable, never `[object Object]`. */
-function renderArg(arg: unknown): string {
+function renderArg(arg: unknown, anonymiser?: Pick<Anonymiser, 'apply'>): string {
   if (typeof arg === 'string') return arg;
   if (arg instanceof Error) return arg.stack ?? `${arg.name}: ${arg.message}`;
   try {
@@ -129,7 +129,7 @@ function renderArg(arg: unknown): string {
   } catch (error) {
     // Circular, or a getter that threw — the shape is not worth a crash. Said on stderr, not through
     // the console: this IS the console's renderer, and logging here would recurse.
-    reportOwnFailure('render a console argument', error);
+    reportOwnFailure('render a console argument', error, anonymiser);
     return String(arg);
   }
 }
@@ -139,13 +139,96 @@ function renderArg(arg: unknown): string {
  * each goes to stderr — `daemon-startup.log` for the daemon, the developer console for UI main. A
  * failing stderr is the one failure dropped without a trace.
  */
-export function reportOwnFailure(what: string, error: unknown): void {
+export function reportOwnFailure(what: string, error: unknown, anonymiser?: Pick<Anonymiser, 'apply'>): void {
   const detail = error instanceof Error ? error.message : String(error);
+  const report = `throng log: ${what}: ${detail}\n`;
+  // The report names paths (the file it could not roll over, both ends of a refused rename), so it is anonymised
+  // before it is written (082 FR-155). Where the anonymiser itself fails, the paths are withheld, never written raw.
+  let text = report;
+  if (anonymiser) {
+    try {
+      text = anonymiser.apply(report);
+    } catch (error) {
+      // Not reportOwnFailure: this IS its report, and it would recurse. The paths are withheld, and the reason goes to stderr.
+      text = 'throng log: a failure to write the log was withheld because it could not be anonymised\n';
+      process.stderr.write(`throng log: anonymiser failed: ${error instanceof Error ? error.name : 'error'}\n`);
+    }
+  }
   try {
-    process.stderr.write(`throng log: ${what}: ${detail}\n`);
+    process.stderr.write(text);
   } catch {
     // last-resort: stderr itself is gone, and there is nowhere left to say so (contract *The logger's own failures*).
   }
+}
+
+/** The most one write to a guarded stream may carry before it is cut instead of anonymised (082 FR-156). */
+export const OUTPUT_CHUNK_CAP_BYTES = 64 * 1024;
+
+export interface OutputGuardOptions {
+  /** Default {@link OUTPUT_CHUNK_CAP_BYTES}. */
+  maxChunkBytes?: number;
+  /** Told the size of each write that was cut, so the cut can be recorded in the log. */
+  onCut?: (bytes: number) => void;
+}
+
+/**
+ * Anonymise everything written to `stream`, as it is written (082 FR-154, FR-156).
+ *
+ * A detached background component's stdout and stderr are a file in the logs folder, written from the moment it
+ * starts and for as long as it runs, whether or not the window that started it is still open. A pipe to that window
+ * would end with the window; this works at the write instead. A write too large to anonymise is replaced by a line
+ * saying how many bytes were cut, and a write the anonymiser fails on is withheld: none of either reaches the file raw.
+ * Returns a function that puts the stream back.
+ */
+/** The part of a writable stream the output guard wraps; method syntax so `process.stdout` and `process.stderr` fit. */
+export interface GuardableStream {
+  write(chunk: string | Uint8Array, encoding?: BufferEncoding, cb?: (err?: Error | null) => void): boolean;
+}
+
+export function guardOutputStream(
+  stream: GuardableStream,
+  anonymise: (text: string) => string,
+  options: OutputGuardOptions = {},
+): () => void {
+  const max = options.maxChunkBytes ?? OUTPUT_CHUNK_CAP_BYTES;
+  const original = stream.write;
+  let reporting = false;
+  // The report goes through the same stream, so one failure is reported once rather than recursing through the guard.
+  const logOwnFailure = (what: string, error: unknown): void => {
+    if (reporting) return;
+    reporting = true;
+    try {
+      reportOwnFailure(what, error, { apply: anonymise });
+    } finally {
+      reporting = false;
+    }
+  };
+  stream.write = function guarded(chunk: string | Uint8Array, ...rest: unknown[]): boolean {
+    const encoding = typeof rest[0] === 'string' ? (rest[0] as BufferEncoding) : undefined;
+    const callback = rest.find((r): r is (e?: Error | null) => void => typeof r === 'function');
+    const bytes = typeof chunk === 'string' ? Buffer.byteLength(chunk, encoding) : chunk.byteLength;
+    let out: string;
+    if (bytes > max) {
+      out = `[truncated ${bytes} bytes]\n`;
+      try {
+        options.onCut?.(bytes);
+      } catch (error) {
+        logOwnFailure('record an over-long output write', error); // the cut stands
+      }
+    } else {
+      const text = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+      try {
+        out = anonymise(text);
+      } catch (error) {
+        logOwnFailure('anonymise an output write', error);
+        out = `[withheld ${bytes} bytes]\n`;
+      }
+    }
+    return original.call(stream, out, 'utf8', callback);
+  };
+  return () => {
+    stream.write = original;
+  };
 }
 
 /**
@@ -153,7 +236,7 @@ export function reportOwnFailure(what: string, error: unknown): void {
  * name is reused by whichever process owns it: always treated as live. A per-process name carries its
  * pid: live while that pid is. Anything else is not known to be held.
  */
-function heldByARunningProcess(name: string): boolean {
+function heldByARunningProcess(name: string, anonymiser?: Pick<Anonymiser, 'apply'>): boolean {
   if (FIXED_LOG_NAMES.includes(name)) return true;
   const pid = logFilePid(name);
   if (pid === undefined) return false;
@@ -163,7 +246,7 @@ function heldByARunningProcess(name: string): boolean {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'EPERM') return true; // running, as another user (a de-elevated agent)
-    if (code !== 'ESRCH') reportOwnFailure(`cannot probe pid ${pid}`, error);
+    if (code !== 'ESRCH') reportOwnFailure(`cannot probe pid ${pid}`, error, anonymiser);
     return false;
   }
 }
@@ -174,6 +257,8 @@ const REPEAT_WINDOW_MS = 60_000;
 const MB = 1024 * 1024;
 
 export function createFileLog(options: FileLogOptions): DiagnosticLog {
+  // The last-resort report passes through this log's own anonymiser, handed to each report (082 FR-155).
+  const logOwnFailure = (what: string, error: unknown): void => reportOwnFailure(what, error, options.anonymiser);
   const retention = normaliseRetention(options.retention);
   const now = options.now ?? Date.now;
   const path = join(options.dir, options.fileName);
@@ -184,7 +269,7 @@ export function createFileLog(options: FileLogOptions): DiagnosticLog {
     mkdirSync(options.dir, { recursive: true });
   } catch (error) {
     // An unwritable log directory must not stop the application — every write below no-ops.
-    reportOwnFailure(`cannot create ${options.dir}`, error);
+    logOwnFailure(`cannot create ${options.dir}`, error);
   }
 
   const rotateIfNeeded = (incomingBytes: number): void => {
@@ -192,9 +277,11 @@ export function createFileLog(options: FileLogOptions): DiagnosticLog {
       if (!existsSync(path)) return;
       if (!shouldRotate(statSync(path).size, incomingBytes, retention.maxFileBytes)) return;
       renameSync(path, join(options.dir, nextRotatedName(options.fileName, readdirSync(options.dir))));
+      // Every roll-over adds a closed file to the folder, so the cap is applied here, not only on a new day (082 FR-157).
+      applyRetention(now());
     } catch (error) {
       // Rotation is housekeeping; failing it must never cost us the record we are about to write.
-      reportOwnFailure(`cannot roll over ${path}`, error);
+      logOwnFailure(`cannot roll over ${path}`, error);
     }
   };
 
@@ -205,7 +292,7 @@ export function createFileLog(options: FileLogOptions): DiagnosticLog {
       appendFileSync(path, line);
     } catch (error) {
       // See the class note: a lost line beats a crashed application.
-      reportOwnFailure(`cannot write ${path}`, error);
+      logOwnFailure(`cannot write ${path}`, error);
     }
   };
 
@@ -224,7 +311,7 @@ export function createFileLog(options: FileLogOptions): DiagnosticLog {
         } catch (error) {
           // Another process's prune can delete a file between our readdir and this stat — that one is gone,
           // which is what retention wanted anyway; skip it rather than abandon the whole prune.
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') reportOwnFailure(`cannot stat ${name}`, error);
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') logOwnFailure(`cannot stat ${name}`, error);
         }
       }
     };
@@ -238,15 +325,24 @@ export function createFileLog(options: FileLogOptions): DiagnosticLog {
     const today = logDayOf(at);
     if (today === prunedDay) return;
     prunedDay = today;
+    applyRetention(at);
+  };
+
+  /** Retention's one run: the days kept and the folder cap, with the trim recorded. Not re-entered by its own record. */
+  let retaining = false;
+  const applyRetention = (at: number): void => {
+    if (retaining) return;
+    retaining = true;
+    const today = logDayOf(at);
     try {
-      const plan = retentionPlan(listLogFiles(), retention, today, heldByARunningProcess);
+      const plan = retentionPlan(listLogFiles(), retention, today, (name) => heldByARunningProcess(name, options.anonymiser));
       let removed = 0;
       for (const name of plan.delete) {
         try {
           rmSync(join(options.dir, name), { force: true });
           removed += 1;
         } catch (error) {
-          reportOwnFailure(`cannot delete ${name}`, error);
+          logOwnFailure(`cannot delete ${name}`, error);
         }
       }
       if (removed > 0) {
@@ -258,7 +354,9 @@ export function createFileLog(options: FileLogOptions): DiagnosticLog {
         );
       }
     } catch (error) {
-      reportOwnFailure(`cannot apply retention in ${options.dir}`, error);
+      logOwnFailure(`cannot apply retention in ${options.dir}`, error);
+    } finally {
+      retaining = false;
     }
   };
 
@@ -338,7 +436,7 @@ export function createFileLog(options: FileLogOptions): DiagnosticLog {
         const previous = console[method] as (...args: unknown[]) => void;
         original[method] = previous;
         console[method] = (...args: unknown[]): void => {
-          const text = args.map(renderArg).join(' ');
+          const text = args.map((arg) => renderArg(arg, options.anonymiser)).join(' ');
           // Console has no fatal method: `logFatal` marks its line, and the mark becomes the level.
           if (method === 'error' && text.startsWith(`${FATAL_CONSOLE_PREFIX} `)) {
             write('fatal', text.slice(FATAL_CONSOLE_PREFIX.length + 1));
@@ -381,7 +479,7 @@ export function writeCrashReport(
     return file;
   } catch (error) {
     // A crash we cannot record is not a reason to crash again — but it is a reason to say so.
-    reportOwnFailure(`cannot write crash report ${file}`, error);
+    reportOwnFailure(`cannot write crash report ${file}`, error, anonymiser);
     return null;
   }
 }

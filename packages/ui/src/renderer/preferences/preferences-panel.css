@@ -1,0 +1,68 @@
+/*
+ * 082 FR-169 — Preferences as a panel inside the main window (native Wayland). It floats above the window's content and
+ * below the app's modals and menus, and blocks nothing: there is no scrim and the window behind stays usable.
+ */
+.prefs-panel {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--throng-notice-radius, 6px);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+  overflow: hidden;
+  background: var(--bg);
+  outline: none;
+}
+
+/* The shell fills the panel; its window rules (`position: fixed; inset: 0`) become relative to the panel. */
+.prefs-panel .prefs-root {
+  position: absolute;
+  inset: 0;
+}
+
+.prefs-panel__title {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--title-bar-height);
+  z-index: 15;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--border);
+  /* Every window's title bar is this one rule (title-bar.css, 069 FR-060). */
+  background: var(
+    --throng-colour-titleBarSurface,
+    color-mix(in srgb, var(--throng-colour-appBg, var(--bg)) 90%, var(--throng-colour-text, var(--text)))
+  );
+  color: var(--text);
+  user-select: none;
+}
+
+.prefs-panel__drag {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.prefs-panel__drag:active {
+  cursor: grabbing;
+}
+
+.prefs-panel__identity {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prefs-panel__actions {
+  display: flex;
+  align-items: center;
+}

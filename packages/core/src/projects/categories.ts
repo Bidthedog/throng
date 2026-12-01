@@ -252,7 +252,7 @@ function requireNonDefault(
 ): ProjectCategory {
   const found = requireCategory(categories, id);
   if (found.isDefault) {
-    throw new ProjectCategoryError(`The default category cannot be ${verb}`, 'isDefault');
+    throw new ProjectCategoryError(`That is the default category, so it was not ${verb}`, 'isDefault');
   }
   return found;
 }

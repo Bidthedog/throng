@@ -78,16 +78,14 @@ export function terminalExitNotice(
   identity: TerminalIdentity = {},
   failure?: PtyExitFailureKind,
 ): string {
-  const where = [identity.projectName, identity.tabName, identity.panelName]
-    .map((part) => part?.trim())
-    .filter((part): part is string => !!part)
-    .join(' › ');
+  // 082 FR-163: the notice shows its place once, on its own line, so the message names neither project, tab nor panel.
+  // What happened leads (constitution 9.1.0): which shell, then the code where one was read.
   const flavour = identity.flavourLabel?.trim();
-  const suffix = [where, flavour ? `(${flavour})` : ''].filter((p) => p !== '').join(' ');
+  const subject = flavour ? flavour : 'Terminal';
+  const withCode = typeof code === 'number' ? ` with code ${code}` : '';
   // #555: when throng ended the terminal itself, the code alone says nothing — say why.
-  const why = failure === undefined ? '' : `: ${terminalExitFailureText(failure)}`;
-  const head = `Terminal exited (code ${code ?? '—'})${why}`;
-  return suffix === '' ? head : `${head} — ${suffix}`;
+  if (failure !== undefined) return `${subject} exited${withCode}: ${terminalExitFailureText(failure)}.`;
+  return `${subject} exited${withCode}.`;
 }
 
 /**

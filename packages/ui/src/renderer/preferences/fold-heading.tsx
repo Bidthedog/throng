@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode }
 import { formatGrouped } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
+import { HELP_SECTION_ATTR } from '../help/preferences-help.js';
 import type { FoldTab } from './preferences-folds.js';
 
 /** What marks a row as holding an invalid entry: an input's `aria-invalid`, or a problem row's own hook. */
@@ -55,6 +56,7 @@ export function FoldHeading({
   onToggle,
   headingId,
   titleClassName,
+  helpUrl,
   children,
 }: {
   /** 3 for a section, 4 for a subgroup, 5 for a nested subsection. */
@@ -72,6 +74,8 @@ export function FoldHeading({
   headingId?: string;
   /** The heading's existing class (`settings-group__title`, `settings-subgroup__title`). */
   titleClassName?: string;
+  /** What F1 opens while the pointer is over the heading: its group's help page (082 FR-185). */
+  helpUrl?: string;
   children: ReactNode;
 }): ReactElement {
   const ownId = useId();
@@ -144,7 +148,7 @@ export function FoldHeading({
 
   return (
     <>
-      <Heading className={titleClassName}>
+      <Heading className={titleClassName} {...(helpUrl === undefined ? {} : { [HELP_SECTION_ATTR]: helpUrl })}>
         <button
           type="button"
           className="fold-heading__button"

@@ -32,6 +32,7 @@ export type FindInFilesValues = Record<string, never>;
 
 export const findInFilesPanelType: PanelTypeDescriptor<FindInFilesValues> = {
   id: FIND_IN_FILES_KIND,
+  help: { page: 'finding', anchor: 'search-the-whole-project' }, // 082 FR-164: F1 over a search
   label: 'Find in Files',
   icon: 'findInFiles',
   // FR-017 — registered, so the header resolves; absent from the New Panel dialog.

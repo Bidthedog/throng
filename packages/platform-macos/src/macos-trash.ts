@@ -108,17 +108,32 @@ export class MacosTrash implements ITrashRestore {
     });
   }
 
-  async restore(originalPath: string, deletedAt: number): Promise<void> {
+  /** The item the Trash still holds for `originalPath` that `restore` would take, or null. */
+  private async find(originalPath: string, deletedAt: number): Promise<Trashed | null> {
     const candidates = this.trashed.get(originalPath) ?? [];
     const present: Trashed[] = [];
     for (const entry of candidates) if (await this.exists(entry.trashedPath)) present.push(entry);
-    if (present.length === 0) {
-      throw new Error(`"${basename(originalPath)}" is no longer in the Trash where throng put it. ${PUT_BACK_HINT}`);
-    }
+    if (present.length === 0) return null;
     // The closest at or before the deletion asked about, else the newest.
     const atOrBefore = present.filter((e) => e.deletedAt <= deletedAt).sort((a, b) => b.deletedAt - a.deletedAt);
     const newest = [...present].sort((a, b) => b.deletedAt - a.deletedAt);
-    const entry = atOrBefore[0] ?? newest[0]!;
+    return atOrBefore[0] ?? newest[0]!;
+  }
+
+  /**
+   * Whether the Trash still holds the item `restore` would take, asked without moving anything (082 FR-083). What
+   * stands at the original path is not asked: an undo checks the bin before it clears the place the restore needs.
+   */
+  async canRestore(originalPath: string, deletedAt: number): Promise<boolean> {
+    return (await this.find(originalPath, deletedAt)) !== null;
+  }
+
+  async restore(originalPath: string, deletedAt: number): Promise<void> {
+    const candidates = this.trashed.get(originalPath) ?? [];
+    const entry = await this.find(originalPath, deletedAt);
+    if (entry === null) {
+      throw new Error(`"${basename(originalPath)}" is no longer in the Trash where throng put it. ${PUT_BACK_HINT}`);
+    }
     if (await this.exists(originalPath)) {
       throw new Error(`"${originalPath}" already exists, so it cannot be restored over.`);
     }

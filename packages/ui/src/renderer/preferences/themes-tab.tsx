@@ -21,13 +21,14 @@ import {
   type IconKey,
   type Theme,
 } from '@throng/core';
-import { useActiveTheme, useAppSettings } from '../config/config-store.js';
+import { loadedThemeFromFile, toTheme, useActiveTheme, useAppSettings } from '../config/config-store.js';
 import { writeConfig, scheduleWrite, debounce } from '../config/write-config.js';
 import { createApplyClient } from './apply-client.js';
 import { ThemeTokenControl } from './pickers.js';
 import { foldKey, groupDescriptors, type DescriptorGroup } from './group-descriptors.js';
 import { useRevealRow, type RevealRequest } from './use-reveal-row.js';
 import { Subsection } from './subsection.js';
+import { groupHelpUrl } from '../help/preferences-help.js';
 import { FoldAllButtons, FoldHeading } from './fold-heading.js';
 import { useTabFolding } from './use-preference-folds.js';
 import { RowActions } from './row-actions.js';
@@ -368,6 +369,57 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
   };
 
   /**
+   * The active theme's content has reached this window (082 FR-134). Switching themes changes the active NAME
+   * first and the content a moment later; until both agree, `activeTheme` is the previous theme's document, and an
+   * edit built on it would write that document to the new theme's file.
+   */
+  // The active theme's FILE, as the window completes every theme it holds. "Loaded" is the window's document being that
+  // content: not its `name` field (a rename or a hand edit changes that, and two themes can share one), and not a count
+  // of broadcasts (T239, T296). Read again whenever the document the window holds changes.
+  const [fileDoc, setFileDoc] = useState<{ file: string; keys: string[] | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      let keys: string[] | null = null;
+      try {
+        const raw = await window.throng?.config?.readRaw?.({ kind: 'theme', name: activeName });
+        const parsedDoc: unknown = raw ? JSON.parse(raw) : null;
+        // A document that is not a theme at all cannot say what was loaded: judged by the name field instead.
+        if (raw && parsedDoc !== null && typeof parsedDoc === 'object' && 'colours' in parsedDoc) {
+          const parsed = parsedDoc;
+          // As main loads it (filled from the theme's own record), or as the window completes a document alone.
+          keys = [JSON.stringify(loadedThemeFromFile(activeName, parsed)), JSON.stringify(toTheme(parsed))];
+        }
+      } catch (error) {
+        logExpected('themes-tab: read the active theme file', 'an unreadable file is judged by its name field instead', error);
+      }
+      if (live) setFileDoc({ file: activeName, keys });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [activeName, activeTheme]);
+  const contentLoaded =
+    fileDoc !== null &&
+    fileDoc.file === activeName &&
+    (fileDoc.keys !== null ? fileDoc.keys.includes(JSON.stringify(activeTheme)) : activeTheme.name === activeName);
+  const contentLoadedRef = useRef(contentLoaded);
+  contentLoadedRef.current = contentLoaded;
+  const queuedEdits = useRef<Array<(theme: Theme) => Theme>>([]);
+
+  /** An edit to the active theme: applied to its own content, now, or queued until that content has loaded. */
+  const editTheme = (edit: (theme: Theme) => Theme): void => {
+    if (contentLoadedRef.current) applyTheme(edit(themeRef.current));
+    else queuedEdits.current.push(edit);
+  };
+
+  useEffect(() => {
+    if (!contentLoaded || queuedEdits.current.length === 0) return;
+    for (const edit of queuedEdits.current.splice(0)) applyTheme(edit(themeRef.current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applyTheme only reads refs and the write module
+  }, [contentLoaded, activeName]);
+
+  /**
    * Activate a theme by writing the ONE key that says which theme is active (032, FR-001).
    *
    * All four activation sites went through `applySettings.applyNow(activateTheme(settings, name))`,
@@ -387,7 +439,7 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
   };
 
   const commitToken = (key: string, value: unknown): void => {
-    applyTheme(setAtPath(themeRef.current, key, value) as Theme);
+    editTheme((theme) => setAtPath(theme, key, value) as Theme);
   };
 
   /**
@@ -408,7 +460,9 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
    */
   const shippedTheme: Theme | undefined = isBuiltIn ? SHIPPED.themes[targetName] : undefined;
   const entryThemes = useRef<Record<string, Theme>>({});
-  if (!Object.prototype.hasOwnProperty.call(entryThemes.current, activeName)) {
+  // 082 FR-132 — only a theme's OWN content is its baseline: while the active name has changed and its content
+  // has not yet arrived, `activeTheme` is another theme's document and must not be recorded under this name.
+  if (contentLoaded && !Object.prototype.hasOwnProperty.call(entryThemes.current, activeName)) {
     entryThemes.current[activeName] = activeTheme;
   }
   const entryTheme = entryThemes.current[activeName] ?? activeTheme;
@@ -432,10 +486,12 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
   };
 
   const setIconSet = (name: string | undefined): void => {
-    const next: Theme = { ...themeRef.current };
-    if (name) next.iconPack = name;
-    else delete next.iconPack;
-    applyTheme(next);
+    editTheme((theme) => {
+      const next: Theme = { ...theme };
+      if (name) next.iconPack = name;
+      else delete next.iconPack;
+      return next;
+    });
   };
 
   /**
@@ -510,7 +566,7 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
   const doRename = async (from: string, to: string): Promise<void> => {
     const res = await window.throng?.config?.renameTheme?.(from, to);
     if (res && !res.ok) {
-      setError(res.error === 'exists' ? 'A theme with that name already exists.' : 'Invalid name.');
+      setError(res.error === 'exists' ? 'A theme with that name already exists, so the theme was not renamed.' : 'That name is not valid, so the theme was not renamed.');
       return;
     }
     if (from === activeName) void applySettings.applyChange(ACTIVE_THEME_PATH, to); // follow the rename
@@ -717,6 +773,7 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
             testId={`settings-group-${group}`}
             name={group}
             titleClassName="settings-group__title"
+            helpUrl={groupHelpUrl('themes', group)}
             folded={folds.isFolded(foldKey(group))}
             onToggle={() => folds.toggle(foldKey(group))}
             {...countOf(foldKey(group))}
@@ -735,6 +792,7 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
                 key={subgroup}
                 testIdPrefix="themes-subgroup"
                 group={group}
+                helpUrl={groupHelpUrl('themes', group)}
                 subgroup={subgroup}
                 folded={folds.isFolded(foldKey(group, subgroup))}
                 onToggle={() => folds.toggle(foldKey(group, subgroup))}
@@ -747,6 +805,7 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
                     key={subsection}
                     testIdPrefix="themes-subsection"
                     group={group}
+                    helpUrl={groupHelpUrl('themes', group)}
                     subgroup={subgroup}
                     subsection={subsection}
                     level={5}

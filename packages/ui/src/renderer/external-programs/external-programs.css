@@ -1,0 +1,212 @@
+/*
+ * 082 FR-014f to FR-014j — the program dialog and the Preferences editor. Every colour is the theme's: the three state
+ * colours are its success, warning and danger tokens, and the controls are the shared themed ones (`field`,
+ * `section-heading`, the dialog button roles in theme.css).
+ */
+
+/* Wide enough for a full path at a 1280 pixel window; a narrower window takes the whole width it has. */
+.throng-modal:has(.external-programs__dialog) {
+  width: min(1180px, 96vw);
+  max-height: 90vh;
+}
+
+/* The shared `.modal` body is 420px wide (theme.css); here it takes the whole width of the dialog, or the groups below share
+   a 380px column and never flow into more than one (FR-014n). */
+.throng-modal:has(.external-programs__dialog) .throng-modal__body {
+  width: auto;
+  align-self: stretch;
+  /* The body itself never scrolls (FR-014n): the intro stays at the top and the buttons at the bottom right, and only the
+     program list between them scrolls. */
+  overflow: hidden;
+}
+
+.throng-modal:has(.external-programs__dialog) .modal__message,
+.throng-modal:has(.external-programs__dialog) .modal__buttons {
+  flex: 0 0 auto;
+}
+
+/* Room between the scrolling program list and the pinned buttons (maintainer, 2026-12-01). */
+.throng-modal:has(.external-programs__dialog) .modal__buttons {
+  margin-top: 16px;
+}
+
+.external-programs__dialog {
+  box-sizing: border-box;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* The one scrolling region: it takes the room between the intro and the buttons, and scrolls when the list is taller. */
+  overflow-y: auto;
+  padding: 0 16px 8px;
+}
+
+.external-programs__thanks,
+.external-programs__intro {
+  display: block;
+}
+
+.external-programs__thanks {
+  margin-bottom: 4px;
+  font-weight: var(--throng-font-weight-bold);
+}
+
+/* Column flow (FR-014n): up to three columns, each filled top to bottom before the next begins, never under 320px wide, so a
+   narrower window re-flows to two and then one, live. A group never splits across columns. */
+.external-programs__groups {
+  column-count: 3;
+  column-width: 320px;
+  column-gap: 24px;
+  column-rule: 1px solid var(--border);
+}
+
+/* A group may continue into the next column (so every column fills before the list scrolls); its header stays with its first
+   entry, and no entry splits (FR-014n, 2026-12-01). Block, not flex, so the browser can break between the entries. */
+.external-programs__group {
+  /* FR-014g — each group is a card in a colour of the theme of its own: a callout role or a file-icon category, five hues
+     apart, and never the success, warning or danger an entry's state is drawn in. The rule and a light tint carry it; the
+     text stays the theme's, on a surface only a tenth of the way to the colour. */
+  --group-colour: var(--throng-colour-calloutInfo);
+  display: block;
+  margin-bottom: 16px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--group-colour);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--group-colour) 10%, var(--throng-colour-surface));
+  /* A group that continues into the next column keeps its card look in each column. */
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.external-programs__group:nth-child(5n + 2) {
+  --group-colour: var(--throng-colour-calloutAccent);
+}
+
+.external-programs__group:nth-child(5n + 3) {
+  --group-colour: var(--throng-colour-fileIconMedia, var(--throng-colour-calloutNeutral));
+}
+
+.external-programs__group:nth-child(5n + 4) {
+  --group-colour: var(--throng-colour-fileIconData, var(--throng-colour-calloutQuestion));
+}
+
+.external-programs__group:nth-child(5n + 5) {
+  --group-colour: var(--throng-colour-calloutNeutral);
+}
+
+.external-programs__group-heading {
+  break-after: avoid;
+  margin-bottom: 8px;
+}
+
+.external-programs__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: block;
+  break-before: avoid;
+}
+
+.external-programs__list > .external-programs__entry + .external-programs__entry {
+  margin-top: 6px;
+}
+
+.external-programs__entry {
+  break-inside: avoid;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 4px;
+}
+
+.external-programs__entry[data-state='found'] {
+  border-left-color: var(--throng-colour-success);
+}
+
+.external-programs__entry[data-state='warning'] {
+  border-left-color: var(--throng-colour-warning);
+}
+
+.external-programs__entry[data-state='denied'] {
+  border-left-color: var(--throng-colour-danger);
+}
+
+.external-programs__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.external-programs__mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.external-programs__mark .icon,
+.external-programs__mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.external-programs__mark[data-state='found'],
+.external-programs__entry[data-state='found'] .external-programs__state-text {
+  color: var(--throng-colour-success);
+}
+
+.external-programs__mark[data-state='warning'],
+.external-programs__entry[data-state='warning'] .external-programs__state-text {
+  color: var(--throng-colour-warning);
+}
+
+.external-programs__mark[data-state='denied'],
+.external-programs__entry[data-state='denied'] .external-programs__state-text {
+  color: var(--throng-colour-danger);
+}
+
+.external-programs__purpose {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.external-programs__state-text {
+  flex: 0 0 auto;
+  font-size: 0.9em;
+  font-weight: var(--throng-font-weight-bold);
+}
+
+.external-programs__field {
+  display: flex;
+  gap: 6px;
+}
+
+.external-programs__path {
+  flex: 1;
+  min-width: 0;
+}
+
+.external-programs__path:disabled {
+  opacity: 0.6;
+}
+
+/* A denied program keeps its path in view, struck through: only throng's permission to start it is withdrawn. */
+.external-programs__entry[data-state='denied'] .external-programs__path {
+  text-decoration: line-through;
+}
+
+.external-programs__button:disabled {
+  opacity: 0.45;
+}
+
+.external-programs__error {
+  color: var(--throng-colour-errorText);
+}
+
+.external-programs__without {
+  opacity: 0.8;
+  font-size: 0.9em;
+}

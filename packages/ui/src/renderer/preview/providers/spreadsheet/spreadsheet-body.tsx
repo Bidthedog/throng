@@ -11,7 +11,7 @@
  * clear or insert.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { columnLabel, formatSetting, logCaught, logExpected, SETTINGS_METADATA, type FieldDescriptor, type PreviewCopyFormat } from '@throng/core';
+import { columnLabel, formatGrouped, formatSetting, logCaught, logExpected, SETTINGS_METADATA, type FieldDescriptor, type PreviewCopyFormat } from '@throng/core';
 import type { PreviewBodyProps } from '../../provider-view.js';
 import { DataGrid, GRID_DEFAULT_COLUMN_WIDTH, GRID_MAX_COLUMN_WIDTH, GRID_MIN_COLUMN_WIDTH, type DataGridHandle, type GridMenuTarget } from '../../../grid/data-grid.js';
 import { rangeOf, type GridRange } from '../../../grid/grid-selection.js';
@@ -26,7 +26,7 @@ import { useAppSettings, useKeybindings } from '../../../config/config-store.js'
 import { useContextMenu } from '../../../context-menu-provider.js';
 import { spreadsheetMenu } from './spreadsheet-menu.js';
 import { requestReadOnlyFlash } from '../../read-only-marker.js';
-import type { WorkbookRead, WorkbookRefusal, WorkbookSheet } from './workbook-read.js';
+import type { WorkbookRead, WorkbookRefusal, WorkbookSheetRead } from './workbook-read.js';
 import type { WorkbookParseReply } from './spreadsheet-handler.js';
 import { Spinner } from '../../../common/loading.js';
 import '../../../grid/grid.css';
@@ -62,7 +62,12 @@ function overLimitText(limit: unknown): string {
     : 'This workbook is over the preview size limit set in Preferences. Refresh to check it again.';
 }
 
-function parseOffThread(bytes: ArrayBuffer, id: number): Promise<WorkbookRead> {
+/**
+ * Parse in the worker. 082 FR-070: aborting `signal` terminates the worker at once, so a parse nobody is waiting for
+ * (the preview closed, or showed another file, or started a newer parse) uses no more CPU or memory; the promise then
+ * never settles, and the caller has already moved on.
+ */
+function parseOffThread(bytes: ArrayBuffer, id: number, signal: AbortSignal): Promise<WorkbookRead> {
   return new Promise((resolve) => {
     let worker: ReturnType<typeof createGridWorker>;
     try {
@@ -82,6 +87,11 @@ function parseOffThread(bytes: ArrayBuffer, id: number): Promise<WorkbookRead> {
       worker.terminate();
       resolve({ ok: false, reason: 'reader', detail: 'The spreadsheet reader stopped.' });
     };
+    if (signal.aborted) {
+      worker.terminate();
+      return;
+    }
+    signal.addEventListener('abort', () => worker.terminate(), { once: true });
     worker.postMessage({ id, bytes }, [bytes]);
   });
 }
@@ -135,6 +145,7 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
     if (source === '') return;
     const id = ++seq.current;
     let live = true;
+    const stop = new AbortController();
     // Absent, every read is refused (provider-view.ts), and the body shows its unreadable notice.
     void (readSourceRef.current?.() ?? Promise.resolve({ ok: false as const, status: 404 }))
       .then(async (answer) => {
@@ -147,7 +158,7 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
         }
         // A copy of exactly the file's bytes, owned here, so it can be transferred to the worker.
         const bytes = answer.bytes.slice().buffer;
-        const result = await parseOffThread(bytes, id);
+        const result = await parseOffThread(bytes, id, stop.signal);
         if (!live || seq.current !== id) return;
         if (!result.ok) logExpected('spreadsheet-body: parse the workbook', `the workbook was refused (${result.reason}): ${result.detail}`, new Error(result.reason));
         setLoaded({ state: 'read', read: result });
@@ -159,10 +170,12 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
       });
     return () => {
       live = false;
+      // FR-070: the parse this effect started goes with it.
+      stop.abort();
     };
   }, [panelId, source]);
 
-  const sheets: readonly WorkbookSheet[] = loaded.state === 'read' && loaded.read.ok ? loaded.read.sheets : [];
+  const sheets: readonly WorkbookSheetRead[] = loaded.state === 'read' && loaded.read.ok ? loaded.read.sheets : [];
   // FR-051, FR-058 — keep the chosen sheet while one of that name exists; else the first visible one.
   const sheet =
     sheets.find((s) => s.name === sheetName) ?? sheets.find((s) => !s.hidden) ?? sheets[0] ?? null;
@@ -174,15 +187,28 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
     if (loaded.state !== 'loading') onDrawnRef.current(filePath);
   }, [loaded, filePath]);
 
-  const bodyRows = useMemo(() => (sheet === null ? [] : firstRowHeader ? sheet.rows.slice(1) : sheet.rows), [sheet, firstRowHeader]);
-  const header = firstRowHeader && sheet !== null ? (sheet.rows[0] ?? null) : null;
-  const getCell = useCallback((row: number, col: number): string => bodyRows[row]?.[col] ?? '', [bodyRows]);
+  // FR-057: the sheet's cells are held sparse, in proportion to the cells it stores, and looked up by row and column.
+  const rowMap = useMemo(() => {
+    const rows = new Map<number, Map<number, string>>();
+    if (sheet === null || 'overBound' in sheet) return rows;
+    for (const [r, c, value] of sheet.cells) {
+      let row = rows.get(r);
+      if (row === undefined) rows.set(r, (row = new Map()));
+      row.set(c, value);
+    }
+    return rows;
+  }, [sheet]);
+  const sheetRows = sheet === null || 'overBound' in sheet ? 0 : sheet.rowCount;
+  const rowOffset = firstRowHeader ? 1 : 0;
+  const bodyRowCount = Math.max(0, sheetRows - rowOffset);
+  const headerRow = firstRowHeader && sheetRows > 0 ? (rowMap.get(0) ?? new Map<number, string>()) : null;
+  const getCell = useCallback((row: number, col: number): string => rowMap.get(row + rowOffset)?.get(col) ?? '', [rowMap, rowOffset]);
   const columnHeader = useCallback(
     (col: number): string => {
-      const label = header?.[col];
+      const label = headerRow?.get(col);
       return label === undefined || label === '' ? columnLabel(col) : label;
     },
-    [header],
+    [headerRow],
   );
 
   const sheetWidths = useMemo(() => (sheet === null ? {} : (widths[sheet.name] ?? {})), [sheet, widths]);
@@ -228,9 +254,9 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
       void copyGridRange(range, getCell, format, (copied, selected) => onCopyCapped?.(copied, selected, GRID_MAX_CELLS, 'copy')),
     [copyFormat, getCell, onCopyCapped],
   );
-  const colCount = sheet?.width ?? 0;
+  const colCount = sheet === null || 'overBound' in sheet ? 0 : sheet.colCount;
   // FR-043a — Ctrl+G and the menus' Go to Row… open the shared Go to dialog for rows.
-  const goTo = useGridGoTo(panelId, gridRef, bodyRows.length, registerGoTo);
+  const goTo = useGridGoTo(panelId, gridRef, bodyRowCount, registerGoTo);
   const onContextMenu = useCallback(
     (target: GridMenuTarget, point: { x: number; y: number }) => {
       const grid = gridRef.current;
@@ -259,10 +285,10 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
   // that row is the table's header, repeated on every page.
   const printRead = useRef<() => GridPrintSource>(() => ({ rowCount: 0, colCount: 0, cell: () => '', header: null, width: () => undefined }));
   printRead.current = () => ({
-    rowCount: bodyRows.length,
+    rowCount: bodyRowCount,
     colCount,
     cell: getCell,
-    header: header === null ? null : Array.from({ length: colCount }, (_, c) => header[c] ?? ''),
+    header: headerRow === null ? null : Array.from({ length: colCount }, (_, c) => headerRow.get(c) ?? ''),
     width: (col) => sheetWidths[col],
   });
   const [printRoot, printRootRef] = useState<HTMLDivElement | null>(null);
@@ -303,26 +329,35 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
 
   return (
     <div className="preview-grid-body preview-grid-body-sheets" data-testid={`spreadsheet-body-${panelId}`} ref={printRootRef}>
-      <DataGrid
-        key={sheet?.name ?? ''}
-        ref={gridRef}
-        testId={`spreadsheet-grid-${panelId}`}
-        rowCount={bodyRows.length}
-        colCount={colCount}
-        getCell={getCell}
-        columnHeader={columnHeader}
-        editable={false}
-        // FR-050b — an edit tried here flashes this panel's Read-only marker.
-        onEditAttempt={() => requestReadOnlyFlash(panelId)}
-        columnWidths={sheetWidths}
-        onColumnWidthChange={setWidth}
-        zoom={zoom}
-        onCopy={(_sel, range) => copy(range)}
-        onContextMenu={onContextMenu}
-        onScrollChange={(pos) => {
-          if (sheet !== null) scrolls.current.set(sheet.name, pos);
-        }}
-      />
+      {sheet !== null && 'overBound' in sheet ? (
+        // FR-057: a sheet past the bound is not drawn; one notice names the bound in place of the grid (044 FR-026).
+        <div className="preview-grid-notice" role="status" data-testid={`spreadsheet-bound-${panelId}`}>
+          <p>
+            {`This sheet holds ${formatGrouped(sheet.cellCount)} cells, more than the ${formatGrouped(sheet.cellMax)} the preview draws, so it is not shown.`}
+          </p>
+        </div>
+      ) : (
+        <DataGrid
+          key={sheet?.name ?? ''}
+          ref={gridRef}
+          testId={`spreadsheet-grid-${panelId}`}
+          rowCount={bodyRowCount}
+          colCount={colCount}
+          getCell={getCell}
+          columnHeader={columnHeader}
+          editable={false}
+          // FR-050b — an edit tried here flashes this panel's Read-only marker.
+          onEditAttempt={() => requestReadOnlyFlash(panelId)}
+          columnWidths={sheetWidths}
+          onColumnWidthChange={setWidth}
+          zoom={zoom}
+          onCopy={(_sel, range) => copy(range)}
+          onContextMenu={onContextMenu}
+          onScrollChange={(pos) => {
+            if (sheet !== null) scrolls.current.set(sheet.name, pos);
+          }}
+        />
+      )}
       {goTo.dialog}
       <div className="preview-grid-sheets" role="tablist" aria-label="Sheets">
         {sheets.map((s) => (

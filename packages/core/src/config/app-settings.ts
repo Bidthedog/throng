@@ -18,6 +18,7 @@ import {
   type NotificationSettings,
 } from '../notice/display-mode.js';
 // 044 — imports neither this module nor `settings-metadata.ts`, so no cycle (see its header).
+import { LEGACY_PROGRAM_IDS } from './external-programs.js';
 import { parsePreviewSettings, previewSettingsDefaults } from './preview-settings.js';
 import { SHIPPED_PREVIEW_PROVIDERS } from '../preview/providers/index.js';
 import type { PreviewSettings } from '../preview/settings-types.js';
@@ -548,6 +549,18 @@ export interface PaneState {
 export const DEFAULT_PROJECTS_MAX_WIDTH = 400;
 export const DEFAULT_EXPLORER_MAX_WIDTH = 700;
 
+/**
+ * 082 FR-014b to FR-014c. `paths` maps a program id to its absolute path (a key holding `""` is confirmed and not
+ * set; an absent key is unconfirmed). `autoEmpty` lists the ids stored empty only because nothing was found.
+ */
+export interface ExternalProgramsSettings {
+  /** A path, or `""` for confirmed and not set. A denial keeps the path (FR-014q): it is in `denied`. */
+  paths: Record<string, string>;
+  /** The ids of the programs the user denied (FR-014j, FR-014q): throng may not start them, whatever their path. */
+  denied: string[];
+  autoEmpty: string[];
+}
+
 export interface AppSettings {
   version: number;
   appearance: { theme: string };
@@ -562,11 +575,17 @@ export interface AppSettings {
     killProcesses: ConfirmLevel;
     /** 080 FR-063 — ask before any external link is handed to the OS. On by default. */
     openExternalLink: boolean;
+    /** 082 — ask before a file throng cannot open is handed to the OS. On by default. */
+    openFileInOs: boolean;
+    /** 082 FR-042 — ask before a multi-line paste into a program that has not turned on bracketed paste. */
+    multiLinePaste: boolean;
     // 046 FR-111 withdrew `unloadProject` (FR-034b): no Unload row asks anything, so the level had
     // nothing to govern. A saved value is an unmodelled key, dropped by the next write (019 FR-023).
   };
   /** Project behaviour (046). */
   projects: ProjectsSettings;
+  /** 082 FR-014 — the programs throng starts, by absolute path the user confirmed. */
+  externalPrograms: ExternalProgramsSettings;
   /** Per-pane config. Visibility is not stored here — it is a live per-window
    *  preference (Projects shown by default; File Explorer only inside a project). */
   panes: {
@@ -860,7 +879,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     destroySubWorkspace: 'double',
     killProcesses: 'double',
     openExternalLink: true,
+    openFileInOs: true,
+    multiLinePaste: true,
   },
+  externalPrograms: { paths: {}, autoEmpty: [], denied: [] },
   projects: { unloadTerminalAction: 'keepRunning', openFromOutside: 'switch', popoverDelayMs: 300, popoverEnabled: true },
   panes: {
     projects: { maxWidth: DEFAULT_PROJECTS_MAX_WIDTH },
@@ -1797,6 +1819,29 @@ function extensionMap(v: unknown, fallback: Record<string, string>): Record<stri
   return out;
 }
 
+/** Keeps a string value for every key, an empty one included: `""` is a confirmed "not set" (082 FR-014b1). */
+function externalProgramsSettings(v: unknown, fallback: ExternalProgramsSettings): ExternalProgramsSettings {
+  if (!isRecord(v)) return { paths: { ...fallback.paths }, autoEmpty: [...fallback.autoEmpty], denied: [...fallback.denied] };
+  const current = (id: string): string => LEGACY_PROGRAM_IDS[id] ?? id;
+  const paths: Record<string, string> = {};
+  const denied = new Set<string>(Array.isArray(v.denied) ? v.denied.filter((id): id is string => typeof id === 'string').map(current) : []);
+  if (isRecord(v.paths)) {
+    // An old key is read as the merged id first, so the merged key wins when both are there (FR-014v).
+    const legacyFirst = [...Object.entries(v.paths)].sort(([a], [b]) => Number(b in LEGACY_PROGRAM_IDS) - Number(a in LEGACY_PROGRAM_IDS));
+    for (const [key, value] of legacyFirst) {
+      const id = current(key);
+      if (typeof value === 'string') paths[id] = value;
+      // A `false` is what development builds stored before FR-014q: an empty path and a denial, with no notice.
+      else if (value === false) {
+        paths[id] = '';
+        denied.add(id);
+      }
+    }
+  }
+  const autoEmpty = Array.isArray(v.autoEmpty) ? [...new Set(v.autoEmpty.filter((id): id is string => typeof id === 'string').map(current))] : [];
+  return { paths, autoEmpty, denied: [...denied] };
+}
+
 function cloneIndentMap(m: Record<string, IndentProfile>): Record<string, IndentProfile> {
   return Object.fromEntries(Object.entries(m).map(([k, p]) => [k, { ...p }]));
 }
@@ -1851,7 +1896,12 @@ export function parseAppSettings(raw: unknown): AppSettings {
       killProcesses: confirmLevel(confirmations.killProcesses, d.confirmations.killProcesses),
       openExternalLink:
         typeof confirmations.openExternalLink === 'boolean' ? confirmations.openExternalLink : d.confirmations.openExternalLink,
+      openFileInOs:
+        typeof confirmations.openFileInOs === 'boolean' ? confirmations.openFileInOs : d.confirmations.openFileInOs,
+      multiLinePaste:
+        typeof confirmations.multiLinePaste === 'boolean' ? confirmations.multiLinePaste : d.confirmations.multiLinePaste,
     },
+    externalPrograms: externalProgramsSettings(raw.externalPrograms, d.externalPrograms),
     window: {
       nativeWayland:
         isRecord(raw.window) && typeof raw.window.nativeWayland === 'boolean' ? raw.window.nativeWayland : d.window.nativeWayland,
@@ -1908,6 +1958,7 @@ function structuredCloneSettings(s: AppSettings): AppSettings {
     version: s.version,
     appearance: { ...s.appearance },
     confirmations: { ...s.confirmations },
+    externalPrograms: { paths: { ...s.externalPrograms.paths }, autoEmpty: [...s.externalPrograms.autoEmpty], denied: [...s.externalPrograms.denied] },
     window: { ...s.window },
     projects: { ...s.projects },
     panes: {

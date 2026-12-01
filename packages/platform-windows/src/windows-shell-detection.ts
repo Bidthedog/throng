@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import type { DetectedShell, IShellDetection, ShellProbe, ShellResolver } from '@throng/core';
-import { logExpected, resolveShellFile } from '@throng/core';
+import { absoluteSearchDirs, logExpected, NO_PROGRAMS, resolveShellFile, type IExternalProgramResolver } from '@throng/core';
 import { logChildFailure } from '@throng/platform-node';
 
 /**
@@ -20,7 +20,7 @@ export class WindowsShellDetection implements IShellDetection {
   private cache: DetectedShell[] | null = null;
   private readonly resolver: ShellResolver;
 
-  constructor(resolver: ShellResolver = defaultResolver) {
+  constructor(programs: IExternalProgramResolver = NO_PROGRAMS, resolver: ShellResolver = createShellResolver(programs)) {
     this.resolver = resolver;
   }
 
@@ -147,19 +147,20 @@ export class WindowsShellDetection implements IShellDetection {
 }
 
 /** The real Windows resolver: fs existence, PATH lookup, `reg query`, and path.join. */
-const defaultResolver: ShellResolver = {
+const createShellResolver = (programs: IExternalProgramResolver): ShellResolver => ({
   exists: (absPath) => existsSync(absPath),
   onPath: (exe) => {
-    const dirs = (process.env.PATH ?? '').split(path.delimiter).filter((d) => d.length > 0);
+    // Absolute entries only, outside the launch folder and every open project (082 FR-014a).
+    const dirs = absoluteSearchDirs(process.env.PATH ?? process.env.Path ?? '', path.delimiter, programs.searchSkips());
     for (const dir of dirs) {
       const candidate = path.join(dir, exe);
       if (existsSync(candidate)) return candidate;
     }
     return null;
   },
-  readRegistry: (key) => readRegistryInstallPath(key),
+  readRegistry: (key) => readRegistryInstallPath(programs, key),
   join: (dir, sub) => path.join(dir, sub),
-};
+});
 
 /**
  * Read the `InstallPath` (default) value of a registry key via `reg query`. Returns
@@ -167,10 +168,13 @@ const defaultResolver: ShellResolver = {
  * Presence-only and side-effect-free; failures are swallowed (a missing key is the
  * normal "not installed via this key" case, not an error).
  */
-function readRegistryInstallPath(key: string): string | null {
+function readRegistryInstallPath(programs: IExternalProgramResolver, key: string): string | null {
+  // reg not set or missing: no registry hint, and the shell is found by the other probes or not at all.
+  const resolved = programs.resolve('reg');
+  if (resolved.kind !== 'ok') return null;
   for (const valueName of ['InstallPath', 'InstallLocation']) {
     try {
-      const out = execFileSync('reg', ['query', key, '/v', valueName], {
+      const out = execFileSync(resolved.path, ['query', key, '/v', valueName], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       });

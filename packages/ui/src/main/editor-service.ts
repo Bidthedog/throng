@@ -158,6 +158,10 @@ export class EditorService {
     try {
       const decision = await this.resolveEntry(req);
       if (!decision.ok) return decision;
+      // A pipe, socket or device is refused before any read: reading one can block or never end (082 FR-098).
+      if ((await this.fs.stat(decision.absPath)).special) {
+        return { ok: false, reason: 'binary', error: refusalMessage('binary') };
+      }
       const bytes = await this.fs.readBytes(decision.absPath);
       // One detection for every reader (059 FR-001). A refusal is a value, so it is reported, not
       // thrown — and never decoded around with replacement characters (FR-014, FR-020).
@@ -249,8 +253,8 @@ export class EditorService {
           reason: 'out-of-tree',
           error:
             confinement.kind === 'in-owner-tree'
-              ? 'Editors can only save within their project.'
-              : 'Sub-workspace editors can only save outside every project.',
+              ? 'That location is outside this editor’s project, so the file was not saved.'
+              : 'That location is inside a project, and this editor belongs to a sub-workspace, so the file was not saved.',
         };
       }
       const bytes = encode(req.text, {

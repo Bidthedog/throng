@@ -184,8 +184,54 @@ export async function writeConfigPatch(
   });
 }
 
+/** Channel the preload `config.setBinding` bridge invokes (082 FR-136). */
+export const CONFIG_SET_BINDING_CHANNEL = 'throng:config:setBinding';
+
+/**
+ * Set ONE action's chords in the key-bindings document as it stands on disk now (082 FR-136).
+ *
+ * The Key Bindings tab used to write the whole document from the copy it was rendering, so an edit made after a
+ * Reset (or any change made since the tab last refreshed) put the stale chords of every OTHER action back. Here
+ * the document is read inside the lock, one action is changed, and the rest is written back as it was found. An
+ * unreadable document is refused, never treated as empty. The JSON tab keeps its whole-document write.
+ */
+export async function writeBindingPatch(
+  store: IConfigStore,
+  action: unknown,
+  chords: unknown,
+): Promise<WriteResult> {
+  const id: ConfigDocId = { kind: 'keybindings' };
+  if (!isConfined(store, id)) return { ok: false, error: 'path-escape' };
+  if (typeof action !== 'string' || action.length === 0) return { ok: false, error: 'invalid-action' };
+  if (!Array.isArray(chords) || chords.some((c) => typeof c !== 'string')) return { ok: false, error: 'invalid-chords' };
+
+  return withDocumentLock(id, async () => {
+    const raw = await store.readRaw(id);
+    let base: Record<string, unknown> = {};
+    if (raw.trim().length > 0) {
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'read-failed' };
+        base = parsed as Record<string, unknown>;
+      } catch (err) {
+        logExpected('config-write-ipc: parse key bindings before patch', 'a hand-edited keybindings.json may be malformed; the edit is refused rather than overwrite it', err);
+        return { ok: false, error: 'read-failed' };
+      }
+    }
+    const held = base.bindings;
+    const bindings: Record<string, unknown> =
+      held !== null && typeof held === 'object' && !Array.isArray(held) ? { ...(held as Record<string, unknown>) } : {};
+    bindings[action] = chords;
+    return store.write(id, { ...base, bindings });
+  });
+}
+
 /** Wire the `config.write` + `config.writePatch` handlers onto `ipcMain` (called from main.ts). */
 export function registerConfigWriteIpc(store: IConfigStore): void {
+  ipcMain.handle(
+    CONFIG_SET_BINDING_CHANNEL,
+    (_event, action: unknown, chords: unknown): Promise<WriteResult> => writeBindingPatch(store, action, chords),
+  );
   ipcMain.handle(
     CONFIG_WRITE_CHANNEL,
     (_event, id: ConfigDocId, json: string): Promise<WriteResult> => writeConfigDoc(store, id, json),

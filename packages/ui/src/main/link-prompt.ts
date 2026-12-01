@@ -1,5 +1,6 @@
 /**
- * 080 FR-063, FR-070 — the prompt every external link shows before throng hands it to the OS, asked of the window
+ * 080 FR-063, FR-070; 082 FR-001b — the prompt every external link shows before throng hands it to the OS, and every other
+ * consent kind (`CONSENT_KINDS`), asked of the window
  * the link was followed in (the focused throng window, else the main window) and drawn INLINE there by its
  * renderer's `LinkPromptHost`, with the common confirm dialog. It blocks that window only; the rest of throng
  * stays usable.
@@ -17,8 +18,8 @@ import type { LinkPromptAnswer } from './external-link-prompt.js';
 
 export interface LinkPromptDeps {
   getMainWindow: () => BrowserWindow | null;
-  /** Change in Preferences: open Preferences at this setting (080 FR-064). */
-  openPreferences: () => void;
+  /** Change in Preferences: open Preferences at the asking kind’s setting (080 FR-064; 082 FR-001b). */
+  openPreferences: (settingKey: string) => void;
   /** Make `win` ready to show the dialog over all of it; resolves the undo. The Help window's covers its guide. */
   cover?: (win: BrowserWindow) => Promise<() => void>;
 }
@@ -26,8 +27,36 @@ export interface LinkPromptDeps {
 /** What the window's prompt sends back. */
 export type LinkPromptReply = LinkPromptAnswer | 'preferences';
 
+/**
+ * What a consent prompt asks (082 FR-001b, FR-005): the dialog’s title, the confirm button’s label and the setting
+ * Change in Preferences reveals. The external-link prompt is the `externalLink` kind; every other consent a main-side
+ * route needs is one more entry here, drawn by the same host.
+ */
+export interface ConsentKind {
+  id: string;
+  title: string;
+  confirmLabel: string;
+  settingKey: string;
+}
+
+export const CONSENT_KINDS = {
+  externalLink: {
+    id: 'externalLink',
+    title: 'Open this link outside throng?',
+    confirmLabel: 'Open',
+    settingKey: 'confirmations.openExternalLink',
+  },
+  openInOs: {
+    id: 'openInOs',
+    title: 'Open this file in the OS?',
+    confirmLabel: 'Open in the OS',
+    settingKey: 'confirmations.openFileInOs',
+  },
+} as const satisfies Record<string, ConsentKind>;
+
 interface Pending {
   id: number;
+  kind: ConsentKind;
   win: BrowserWindow;
   settle: (reply: LinkPromptReply) => void;
 }
@@ -46,7 +75,7 @@ export function registerLinkPromptIpc(ipc: LinkPromptIpcMain, deps: Pick<LinkPro
     const asked = pending;
     if (!asked || asked.win.isDestroyed() || event.sender !== asked.win.webContents || id !== asked.id) return;
     asked.settle(reply === 'open' ? 'open' : reply === 'preferences' ? 'preferences' : 'cancel');
-    if (reply === 'preferences') deps.openPreferences();
+    if (reply === 'preferences') deps.openPreferences(asked.kind.settingKey);
   });
 }
 
@@ -122,7 +151,12 @@ function boundedCover(cover: Promise<() => void>): Promise<() => void> {
 }
 
 /** Ask the window the link was followed in; resolves `'open'` or `'cancel'`. */
-export async function askToOpenLink(deps: LinkPromptDeps, url: string): Promise<LinkPromptAnswer> {
+export function askToOpenLink(deps: LinkPromptDeps, url: string): Promise<LinkPromptAnswer> {
+  return askConsent(deps, CONSENT_KINDS.externalLink, url);
+}
+
+/** Ask for the consent `kind` names about `item`; resolves `'open'` (confirmed) or `'cancel'`. */
+export async function askConsent(deps: LinkPromptDeps, kind: ConsentKind, item: string): Promise<LinkPromptAnswer> {
   // Read before the first await, while a caller's `openFromWindow` still names the window.
   const win = askingWindow(deps);
   // No window to ask is no one to say yes: the link does not open.
@@ -144,11 +178,11 @@ export async function askToOpenLink(deps: LinkPromptDeps, url: string): Promise<
       }
       resolve(answer);
     };
-    pending = { id, win, settle };
+    pending = { id, kind, win, settle };
     win.once('closed', gone);
     contents.once('did-start-navigation', gone);
     contents.once('render-process-gone', gone);
-    contents.send('throng:linkPrompt:ask', { id, url });
+    contents.send('throng:linkPrompt:ask', { id, kind, item });
   });
   uncover();
   return reply === 'open' ? 'open' : 'cancel';

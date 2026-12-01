@@ -175,6 +175,11 @@ export interface TerminalAttachParams {
    * comparison — inferring it from the key is exactly the bug that lost running programs.
    */
   explicit?: boolean;
+  /**
+   * The token the shell's integration is built to print ahead of a directory report (082 FR-008). Kept with the session when
+   * it is spawned and ignored when one is reused: the answer carries the session's own.
+   */
+  directoryToken?: string;
   cols: number;
   rows: number;
   /**
@@ -203,6 +208,8 @@ export interface TerminalAttachResult {
    * never one still ending from before (051 MT-01). Absent from a daemon older than this field.
    */
   sessionId?: number;
+  /** The token this session's shell prints ahead of a directory report: set at spawn, the same on every attach (082 FR-008). */
+  directoryToken?: string;
   /** Buffered scrollback to replay into the view on (re)attach. */
   scrollback: string;
   /** The session's output position when `scrollback` was taken (061 FR-011). */

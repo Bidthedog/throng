@@ -12,7 +12,8 @@ export {
 } from './platform/host-traits.js';
 export type { HostTraits, IpcTraits, PathTraits } from './platform/host-traits.js';
 export { WATCH_LIMIT_REASON, watchFailureMessage } from './failure/cause.js';
-export type { IOrphanProcesses, ITrashRestore, IUserDirectories, IVolumeRoots, OrphanCandidate } from './abstractions/platform-seams.js';
+export type { EndpointOptions, IEndpointSecurity, IRuntimeDir, IOrphanProcesses, IProtectionCopy, ITrashRestore, IUserDirectories, IVolumeRoots, ListeningServer, OrphanCandidate } from './abstractions/platform-seams.js';
+export { EndpointAbsentError, listenOwnerOnly } from './abstractions/platform-seams.js';
 // Public surface of the platform- and process-agnostic core (Principles II/VIII/X).
 // Contains zero OS, Electron, or process-specific calls (verified by the
 // structural guard test in tests/unit/no-os-imports.test.ts).
@@ -89,8 +90,9 @@ export type {
   DisplayBounds,
   DisplayDescriptor,
   WindowBounds,
+  WindowSizeLimits,
 } from './abstractions/display-info.js';
-export { createStaticDisplayInfo } from './display/static-display-info.js';
+export { createStaticDisplayInfo, WINDOW_TITLE_BAR_HEIGHT } from './display/static-display-info.js';
 export type {
   IPersistenceSettings,
   IDaemonSettings,
@@ -114,6 +116,7 @@ export * from './config/install-in-use.js';
 export { ELEVATION_DECLINED_TEXT, MACHINE_SCOPE_CONDITION, transformMsiProject } from './config/msi-project.js';
 export type { MsiProjectOptions } from './config/msi-project.js';
 export { TERMINAL_END_TIMEOUT_MS } from './config/terminal-limits.js';
+export * from './config/external-programs.js';
 export { compareVersions, isPlaceholderVersion, matchReleaseVersions } from './config/product-version.js';
 export type { ReleaseVersionSources, VersionMatchResult } from './config/product-version.js';
 export { evaluatePublishGate } from './config/publish-gate.js';
@@ -432,6 +435,8 @@ export type {
   FindInFilesTrigger,
   FindInFilesGrouping,
   FindInFilesShowResults,
+  // 082 FR-014b — the external programs' stored paths.
+  ExternalProgramsSettings,
 } from './config/app-settings.js';
 export {
   DEFAULT_APP_SETTINGS,
@@ -981,6 +986,9 @@ export {
   type TerminalFlavour,
   validateFlavourRecord,
   checkFlavourRecord,
+  NOT_ABSOLUTE_FILE_MESSAGE,
+  DIRECTORY_REPORT_TOKEN_PLACEHOLDER,
+  withDirectoryToken,
   type FlavourProblem,
   BUILTIN_FLAVOUR_DEFAULT_SHELL_ARGUMENTS,
   resolveDefaultShellArguments,
@@ -1036,10 +1044,19 @@ export {
   captureLogLine,
   resolveStartDirectory,
   fallbackToReport,
+  inRootSpelling,
   requestedStartDirectory,
   MAX_CAPTURABLE_COMMAND_LENGTH,
   quoteDropPath,
   formatDroppedPaths,
+  formatDroppedPathsFor,
+  dropInsertion,
+  dropShellOf,
+  bracketedPasteOf,
+  flavourAcceptsDirectoryReports,
+  parseDirectoryReport,
+  type DropShell,
+  type DropText,
   resolveLaunchSpec,
   tokenizeParams,
   type LaunchSpec,
@@ -1060,6 +1077,8 @@ export {
   KITTY_DISAMBIGUATE,
   WIN32_INPUT_MODE,
   BRACKETED_PASTE_MODE,
+  KITTY_KEYBOARD_STACK_MAX,
+  clampKeyboardHistory,
   createKittyKeyboardState,
   kittyKeyboardActive,
   win32InputActive,
@@ -1181,6 +1200,7 @@ export {
   recolourSubWorkspace,
   removePanelFromSubWorkspace,
   stripPanelFromSubWorkspaces,
+  stripPanelsFromSubWorkspaces,
   findPanelLocations,
   DEFAULT_SUBWORKSPACE_NAME,
   DEFAULT_SUBWORKSPACE_COLOUR,
@@ -1247,6 +1267,8 @@ export {
   serialise as serialiseFileOpStack,
   parse as parseFileOpStack,
   FILEOP_UNDO_BOUND,
+  NOT_UNDOABLE_REASONS,
+  notUndoableTop,
   // 050 FR-020 — one entry in two projects' stacks.
   removeById as removeFileOpById,
   pushUndoEntry as pushFileOpUndoEntry,
@@ -1255,6 +1277,8 @@ export {
   type CrossProject,
   type FileOpUndoEntry,
   type FileOpUndoStack,
+  type PlacedItem,
+  type UndoRefusal,
   type PlannedMove,
 } from './fileop-undo/undo-stack.js';
 // Durable diagnostics (#123) — levels, the record + crash-report format, and rotation/retention
@@ -1338,7 +1362,7 @@ export {
 // arithmetic between "where each write landed in the old text" and "what its line says now" is
 // identical on both commit paths, and belongs in neither of them.
 export { verifyEdits, applyReplacements, postCommitSnippets } from './search/replace-model.js';
-export type { EditVerification } from './search/replace-model.js';
+export type { EditVerification, OwnCommit } from './search/replace-model.js';
 // 043 FR-092b — what the Find in Files scope box's text means: root-relative, absolute-inside, or
 // FR-070's refusal. Pure, so the renderer reads it before a scan starts and main never sees raw text.
 export { readScopeInput } from './search/scope-input.js';
@@ -1381,9 +1405,19 @@ export type {
   PreviewProviderDescriptor,
   PreviewProviderRegistry,
 } from './preview/provider.js';
+export {
+  PAGE_LAYOUTS,
+  REMEMBERED_VIEW_FIELDS,
+  REMEMBERED_VIEW_PROVIDERS,
+  parseRememberedView,
+  parseRememberedViews,
+  remembersView,
+} from './preview/remembered-view.js';
+export type { RememberedPageLayout, RememberedView, RememberedViewProvider, RememberedViews } from './preview/remembered-view.js';
 export { canPrint, isFlowingDocument, previewGoToKind, previewIconOf, supportsScrollSync } from './preview/provider.js';
 export type { PreviewGoToKind } from './preview/provider.js';
 export { recordAtLine, recordStartLines } from './csv/record-lines.js';
+export { textFingerprint } from './csv/text-fingerprint.js';
 export type { PrintCapability } from './preview/provider.js';
 export type {
   PreviewCopyFormat,
@@ -1615,7 +1649,7 @@ export { isGotoInput, resolveGotoNumber } from './navigation/go-to-input.js';
 
 // 045 — clickable file links (#394 / #198). The grammar and every decision, pure and OS-free.
 // `core/src/links/**` names no operating system, extension or drive mapping; the OS facts arrive
-// through IPathForms and IExecutableExtensions, and `links-no-os-names.test.ts` fails the build on
+// through IPathForms and `executable.ts`, and `links-no-os-names.test.ts` fails the build on
 // one that leaks in.
 export type {
   Span,
@@ -1628,7 +1662,6 @@ export type {
   LinkFollowOutcome,
 } from './links/types.js';
 export type { IPathForms } from './abstractions/path-forms.js';
-export type { IExecutableExtensions } from './abstractions/executable-extensions.js';
 export type { IRefusedUriSchemes } from './abstractions/refused-uri-schemes.js';
 export { detectPathCandidates, detectPathSpans } from './links/detect.js';
 export type { DetectOptions } from './links/detect.js';
@@ -1669,6 +1702,18 @@ export { sanitiseLinkTarget } from './links/sanitise.js';
 export type { Sanitised } from './links/sanitise.js';
 export { resourceClass } from './links/resource-class.js';
 export type { ResourceClass } from './links/resource-class.js';
+export {
+  WINDOWS_DEFAULT_COMMAND_EXTENSIONS,
+  WINDOWS_HIGH_RISK_EXTENSIONS,
+  isApplicationBundle,
+  isExecutableItem,
+} from './links/executable.js';
+export type { ExecutableFacts, ExecutablePlatform, ExecutableRule } from './links/executable.js';
+export type { IExecutableProbe } from './abstractions/executable-probe.js';
+export { cssColourOr, isCssColour } from './config/css-colour.js';
+export { classifyLocality } from './links/host-locality.js';
+export type { HostLocalityFacts, LocalIdentity, Locality } from './links/host-locality.js';
+export type { IHostLocality } from './abstractions/host-locality.js';
 export { buildLinkMenu } from './links/menu.js';
 export type {
   LinkMenuApplicable,
@@ -1756,3 +1801,5 @@ export {
 export type { CalloutContrastResult } from './config/callout-colours.js';
 // 080 FR-004a, FR-009 — the user guide's map and help URLs.
 export * from './help/index.js';
+export * from './config/program-paths.js';
+export { firstProgramReason, newProblems, programDisabledReason, programNoticeMessage, terminalRefusalMessage } from './config/program-notice.js';

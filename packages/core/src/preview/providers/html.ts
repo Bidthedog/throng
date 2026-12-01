@@ -13,12 +13,14 @@
  * The core half only; the frame is the renderer's `ui/src/renderer/preview/providers/html/`. Pure data.
  */
 import type { PreviewProviderDescriptor } from '../provider.js';
-import { maxFileBytesSetting } from './media-settings.js';
+import { maxFileBytesSetting, rememberViewSetting } from './media-settings.js';
 import { SHIPPED_HTML_SAFE_SOURCES, safeSourceFault } from '../safe-sources.js';
 
 export const htmlProvider: PreviewProviderDescriptor = {
   id: 'html',
   displayName: 'HTML',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'images-pdfs-svg-html' },
   extensions: ['.html', '.htm'],
   kind: 'text',
   // 074 FR-103 — drawn as the preview icon with this type's mark.
@@ -31,6 +33,7 @@ export const htmlProvider: PreviewProviderDescriptor = {
   maxFileBytesSetting: 'maxFileBytes',
   settings: [
     maxFileBytesSetting('HTML files', 10 * 1024 * 1024),
+    rememberViewSetting('HTML'),
     // 074 FR-072a — the remote sources every project's HTML previews may load stylesheets, fonts and images from.
     {
       leaf: 'safeSources',

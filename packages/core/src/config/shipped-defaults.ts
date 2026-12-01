@@ -24,7 +24,7 @@ import {
 } from './keybindings.js';
 import { ALL_DEFAULT_THEMES } from './default-themes/index.js';
 import { THRONG_THEME, resolveSplitColour, type Theme } from './theme.js';
-import { deriveTintColours } from './tint-colours.js';
+import { atFullStrength, deriveTintColours } from './tint-colours.js';
 import { setAtPath } from './metadata.js';
 
 /**
@@ -1406,7 +1406,16 @@ export function themeFillSource(
   if (isReservedThemeName(name, shipped)) return shipped.themes[name]!;
   if (!own) return throngBase;
   // Resolved through the custom theme's own split chain (an unset `linkUnderline` follows its own `accent`).
-  return { ...throngBase, colours: { ...throngBase.colours, ...deriveTintColours((token) => resolveSplitColour(own, token)) } };
+  // 082 FR-139: the hover underline is the theme's own resting underline (else its accent, by the split chain) at full strength.
+  const hover = atFullStrength(resolveSplitColour(own, 'linkUnderline') ?? '');
+  return {
+    ...throngBase,
+    colours: {
+      ...throngBase.colours,
+      ...deriveTintColours((token) => resolveSplitColour(own, token)),
+      ...(hover === undefined ? {} : { linkUnderlineHover: hover }),
+    },
+  };
 }
 
 /**

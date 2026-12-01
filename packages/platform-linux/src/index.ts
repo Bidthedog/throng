@@ -5,7 +5,6 @@ export { LinuxProcessCwd } from './linux-process-cwd.js';
 export {
   LinuxDirectoryLock,
   LinuxElevation,
-  LinuxExecutableExtensions,
   LinuxFontEnumeration,
   LinuxPlatformInfo,
   LinuxRefusedUriSchemes,
@@ -14,7 +13,7 @@ export {
   startupRefusal,
 } from './linux-simple-services.js';
 export { LinuxPathForms } from './linux-path-forms.js';
-export { LinuxUserDirectories, ensureOwnerOnlyDir, ipcDirectory, linuxTraitsForThisProcess } from './linux-host.js';
+export { LinuxRuntimeDir, LinuxUserDirectories, ensureOwnerOnlyDir, ipcDirectory, linuxTraitsForThisProcess } from './linux-host.js';
 export { LinuxTrash, parseTrashInfo, type LinuxTrashDeps, type TrashEntry } from './linux-trash.js';
 export { LinuxProcessMetrics, LINUX_NETWORK_UNAVAILABLE } from './linux-process-metrics.js';
 export { LinuxGpuUsage, parseDrmFdinfo } from './linux-gpu.js';
@@ -27,3 +26,4 @@ export { LinuxFileManagerRegistration } from './linux-file-manager-registration.
 export { LinuxFileAttributes } from './linux-file-attributes.js';
 export { LinuxOsPropertiesDialog } from './linux-os-properties-dialog.js';
 export { LinuxFileAccessInfo } from './linux-file-access-info.js';
+export { LinuxProgramDetection } from './linux-program-detection.js';

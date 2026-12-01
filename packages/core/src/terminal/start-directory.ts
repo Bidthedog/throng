@@ -36,6 +36,32 @@ export function requestedStartDirectory(
 }
 
 /**
+ * A requested directory spelled through the project root's real path, respelled under the root as the user chose it
+ * (025 FR-030, 029 FR-005b, 082 FR-010).
+ *
+ * A shell reports the directory it is in by its real path: on macOS a project under `/var/folders/…` is reported as
+ * `/private/var/folders/…`, because `/var` is a link. That directory is inside the project, and the containment rule
+ * below compares spellings, so it is handed over in the root's own spelling first. Only the ROOT's real path is
+ * consulted (`realRoot`, which the caller resolves); the requested directory is never probed here, so a directory
+ * outside the project is still decided without touching the filesystem (082 FR-010).
+ *
+ * Returns `requested` unchanged when it is not under `realRoot`, when the two spellings agree, or when it is absent.
+ */
+export function inRootSpelling(
+  requested: string | undefined,
+  root: string,
+  realRoot: string | undefined,
+): string | undefined {
+  if (!requested || !realRoot || samePath(root, realRoot)) return requested;
+  if (isWithinOrEqual(requested, root) || !isWithinOrEqual(requested, realRoot)) return requested;
+  const realBase = realRoot.replace(/[\\/]+$/, '');
+  const rest = requested.slice(realBase.length).replace(/^[\\/]+/, '');
+  if (rest === '') return root;
+  const sep = /\\/.test(root) && !root.includes('/') ? '\\' : '/';
+  return `${root.replace(/[\\/]+$/, '')}${sep}${rest}`;
+}
+
+/**
  * Resolve the start directory for a terminal.
  *
  * Precedence: the Panel's remembered directory, when it is still usable, otherwise the project
@@ -83,10 +109,14 @@ export function fallbackToReport(
   rememberedCwd: string | undefined,
   resolvedCwd: string,
   directoryExists: (path: string) => boolean,
+  root: string,
 ): string | undefined {
   if (!rememberedCwd) return undefined; // nothing was remembered, so nothing was lost
   if (samePath(rememberedCwd, resolvedCwd)) return undefined; // it was honoured; no fallback happened
-  if (directoryExists(rememberedCwd)) return undefined; // still there ⇒ it escaped the project
+  // 082 FR-010: a directory outside the project is a boundary, not news. It is decided before anything touches the
+  // filesystem, so the path is never probed and never reported as vanished.
+  if (!isWithinOrEqual(rememberedCwd, root)) return undefined;
+  if (directoryExists(rememberedCwd)) return undefined; // still there, yet not used: nothing was lost
   return rememberedCwd;
 }
 

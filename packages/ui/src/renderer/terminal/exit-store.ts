@@ -18,6 +18,8 @@ export interface PanelExitInfo {
   unexpected?: boolean;
   /** The raw reason behind a failure throng ended the terminal with (#555) — Copy and the log only, never rendered. */
   detail?: string;
+  /** 082 FR-014z: a start refused for a program that cannot run — the notice is a warning with that program's cog. */
+  program?: { id: string; settingKey?: string };
 }
 
 /**
@@ -27,7 +29,9 @@ export interface PanelExitInfo {
  * `error` notice. A clean/requested exit is a courtesy `info` notice that
  * auto-dismisses. Never `success` (green): an exit is never a success.
  */
-export function noticeSeverityForExit(info: PanelExitInfo): 'error' | 'info' {
+export function noticeSeverityForExit(info: PanelExitInfo): 'error' | 'warning' | 'info' {
+  // A refused start for a program the user has not allowed is a condition to fix, not a crash (082 FR-014z).
+  if (info.program) return 'warning';
   return info.unexpected ? 'error' : 'info';
 }
 

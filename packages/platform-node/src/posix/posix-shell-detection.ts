@@ -1,8 +1,8 @@
 import { access, constants, readFile, realpath } from 'node:fs/promises';
 import { userInfo } from 'node:os';
-import { basename, delimiter, join } from 'node:path/posix';
+import { basename, delimiter, dirname, join } from 'node:path/posix';
 import process from 'node:process';
-import { logCaught, logExpected, type DetectedShell, type IShellDetection } from '@throng/core';
+import { absoluteSearchDirs, NO_PROGRAMS, logCaught, logExpected, type DetectedShell, type DetectionSkips, type IShellDetection } from '@throng/core';
 
 /** Interactive shells throng knows, by file name. `/etc/shells` also lists `rbash`, `git-shell` and `tmux`. */
 const KNOWN: readonly { readonly id: string; readonly label: string; readonly names: readonly string[] }[] = [
@@ -31,6 +31,8 @@ export interface PosixShellDetectionDeps {
   readonly passwdShell?: () => string | undefined;
   /** Folders searched after `PATH`, for shells a platform installs outside it. None by default. */
   readonly extraSearchDirs?: readonly string[];
+  /** The folders no shell is proposed from (082 FR-014a): the launch folder and the open projects. */
+  readonly skip?: () => DetectionSkips;
 }
 
 const isExecutable = (file: string): Promise<boolean> =>
@@ -50,18 +52,27 @@ export class PosixShellDetection implements IShellDetection {
   private readonly env: Readonly<Record<string, string | undefined>>;
   private readonly passwdShell: () => string | undefined;
   private readonly extraSearchDirs: readonly string[];
+  private readonly skip: () => DetectionSkips;
 
   constructor(deps: PosixShellDetectionDeps = {}) {
     this.readShellsFile = deps.readShellsFile ?? (() => readFile('/etc/shells', 'utf8'));
     this.env = deps.env ?? process.env;
     this.passwdShell = deps.passwdShell ?? (() => userInfo().shell ?? undefined);
     this.extraSearchDirs = deps.extraSearchDirs ?? [];
+    this.skip = deps.skip ?? (() => NO_PROGRAMS.searchSkips());
   }
 
   /** `PATH`'s folders, then the platform's extra ones not already on it. */
   searchDirs(): string[] {
-    const onPath = (this.env.PATH ?? '').split(delimiter).filter(Boolean);
+    // Absolute entries only, outside the launch folder and every open project: a shell found in either is one a
+    // stranger can plant (082 FR-014a).
+    const onPath = absoluteSearchDirs(this.env.PATH ?? '', delimiter, this.skip());
     return [...onPath, ...this.extraSearchDirs.filter((dir) => !onPath.includes(dir))];
+  }
+
+  /** Whether a shell's folder is one detection may use. */
+  private allowed(file: string): boolean {
+    return absoluteSearchDirs(dirname(file), delimiter, this.skip()).length === 1;
   }
 
   async detectInstalledShells(): Promise<DetectedShell[]> {
@@ -72,12 +83,12 @@ export class PosixShellDetection implements IShellDetection {
     const login = this.env.SHELL || this.passwdShell();
     // The first file for a shell wins, so the login shell's own file goes first: after `chsh -s /opt/homebrew/bin/bash`
     // the user's bash is Homebrew's, though /etc/shells lists `/bin/bash` above it.
-    const candidates = login?.startsWith('/') ? [login] : [];
+    const candidates = login?.startsWith('/') && this.allowed(login) ? [login] : [];
     candidates.push(
       ...listed
         .split(/\r?\n/)
         .map((line) => line.trim())
-        .filter((line) => line.startsWith('/')),
+        .filter((line) => line.startsWith('/') && this.allowed(line)),
     );
     for (const dir of this.searchDirs()) {
       for (const known of KNOWN) for (const name of known.names) candidates.push(join(dir, name));

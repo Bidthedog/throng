@@ -103,7 +103,7 @@ export class FileClipboardService {
     if (relPaths.length === 0) return { error: 'Nothing is selected.' };
     const items: ClipboardItem[] = [];
     for (const rel of relPaths) {
-      if (rel === '') return { error: 'The project root cannot be cut or copied.' };
+      if (rel === '') return { error: 'That is the project folder itself, so it was not cut or copied.' };
       const absPath = join(activeRoot, rel);
       if (!isWithinRoot(activeRoot, absPath) || sameFolder(activeRoot, absPath)) {
         return { error: 'Target is outside the project root.' };

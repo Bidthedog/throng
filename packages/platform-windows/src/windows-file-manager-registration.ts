@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { logExpected, type FileManagerRegistration, type IFileManagerRegistration } from '@throng/core';
+import { logExpected, requireProgram, type FileManagerRegistration, type IExternalProgramResolver, type IFileManagerRegistration } from '@throng/core';
 
 const run = promisify(execFile);
 const VERBS = ['Software\\Classes\\Directory\\shell\\throng.OpenProject', 'Software\\Classes\\Directory\\Background\\shell\\throng.OpenProject'];
@@ -36,7 +36,7 @@ export class WindowsFileManagerRegistration implements IFileManagerRegistration 
       const key = `HKCU\\${verb}`;
       if (on) {
         await this.registry.setDefault(key, LABEL);
-        await this.registry.setDefault(`${key}\\command`, `"${this.execPath}" "%V"`);
+        await this.registry.setDefault(`${key}\\command`, `"${this.execPath}" "%V\\."`);
       } else {
         // `reg delete` fails on a key that is already gone, which is the state being asked for.
         if (await this.registry.exists(key)) await this.registry.deleteTree(key);
@@ -46,11 +46,12 @@ export class WindowsFileManagerRegistration implements IFileManagerRegistration 
   }
 }
 
-/** {@link RegistryPort} through `reg.exe`. */
-export const REG_EXE: RegistryPort = {
+/** {@link RegistryPort} through `reg.exe`, started from the path the user confirmed (082 FR-014). */
+export const createRegExe = (programs: IExternalProgramResolver): RegistryPort => ({
   exists: async (key) => {
     try {
-      await run('reg', ['query', key]);
+      const resolved = requireProgram(programs, 'reg');
+      await run(resolved.path, ['query', key]);
       return true;
     } catch (error) {
       logExpected('windows-file-manager-registration: query a key', 'reg query fails when the key is absent, which is the answer', error);
@@ -58,9 +59,11 @@ export const REG_EXE: RegistryPort = {
     }
   },
   setDefault: async (key, value) => {
-    await run('reg', ['add', key, '/ve', '/d', value, '/f']);
+    const resolved = requireProgram(programs, 'reg');
+    await run(resolved.path, ['add', key, '/ve', '/d', value, '/f']);
   },
   deleteTree: async (key) => {
-    await run('reg', ['delete', key, '/f']);
+    const resolved = requireProgram(programs, 'reg');
+    await run(resolved.path, ['delete', key, '/f']);
   },
-};
+});

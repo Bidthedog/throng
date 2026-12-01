@@ -24,6 +24,8 @@ export const SPREADSHEET_SIZE_LIMIT_BYTES = { shipped: 25 * MB, min: 5 * MB, max
 export const spreadsheetProvider: PreviewProviderDescriptor = {
   id: 'spreadsheet',
   displayName: 'Spreadsheet',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'csv-and-spreadsheets' },
   previewIcon: 'previewSpreadsheet',
   // 073 FR-043a — Ctrl+G and the menus' Go to open the grid's Go to Row dialog.
   goTo: 'row',

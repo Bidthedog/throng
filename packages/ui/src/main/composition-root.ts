@@ -20,7 +20,9 @@ import type {
   IOsPropertiesDialog,
   IConfigSettings,
   IConfigStore,
-  IExecutableExtensions,
+  ExecutableRule,
+  IExecutableProbe,
+  IHostLocality,
   IFileSystem,
   IFileWatcher,
   IFontEnumeration,
@@ -34,16 +36,21 @@ import type {
 } from '@throng/core';
 import {
   buildShippedDefaults,
+  DeferredProgramResolver,
   defaultPipeName,
+  resolveIpcAddress,
+  type IEndpointSecurity,
   logCaught,
   NoForegroundHandoff,
   NoSystemNotifier,
   NoTaskbarBadge,
 } from '@throng/core';
-import { NodeUserContext, selectPlatform } from '@throng/platform';
+import { selectPlatform, userContextFor } from '@throng/platform';
 import { GitIgnoreOracle } from '@throng/platform-node';
+import { hostExecutableRule } from './executable-rule.js';
 import { NodeFileSystem } from './node-file-system.js';
-import { restoreFromRecycleBin } from './recycle-bin-restore.js';
+import { DaemonPeerGate, endpointPresence } from './daemon-peer-gate.js';
+import { ExternalProgramsService, type ExternalProgramsServiceDeps } from './external-programs-service.js';
 import { UI_TYPES } from './tokens.js';
 import { ElectronClipboard } from './electron-clipboard.js';
 import { isInstalledCopy } from './installed-copy.js';
@@ -90,6 +97,37 @@ function readConfigSettings(
   };
 }
 
+/** The endpoint name the previous release used (from the user name), when it differs from this release's (T244). */
+export function legacyPipeName(devMode: boolean): string | null {
+  const user = userContextFor().currentUser();
+  if (user.accountId === undefined) return null;
+  return instancePipeName(defaultPipeName(user.userId), devMode);
+}
+
+/** What the endpoint names derive from: the system's own account identity when it has one (082 FR-026). */
+function accountTokenOf(user: { userId: string; accountId?: string }): string {
+  return user.accountId ?? user.userId;
+}
+
+/**
+ * Builds the external programs service from the state only `main.ts` holds (the settings it reads and writes), binds it as
+ * `UI_TYPES.ExternalProgramsService`, and points the deferred resolver every service was handed at it (082 FR-014,
+ * Constitution IX). Called once, when those settings exist.
+ */
+export function bindExternalPrograms(
+  container: Container,
+  deps: ExternalProgramsServiceDeps,
+  searchSkips: () => { launchDir: string; projectRoots: readonly string[] },
+): ExternalProgramsService {
+  const service = new ExternalProgramsService(deps);
+  container.bind<ExternalProgramsService>(UI_TYPES.ExternalProgramsService).toConstantValue(service);
+  container.get<DeferredProgramResolver>(UI_TYPES.ExternalPrograms).attach({
+    resolve: (id) => service.resolve(id),
+    searchSkips,
+  });
+  return service;
+}
+
 /**
  * This instance's default daemon pipe — its NAMESPACE (058 contracts/instance-lock.md).
  *
@@ -102,7 +140,7 @@ export function uiDefaultPipeName(devMode: boolean): string {
   // behind the platform abstraction (Principle II); `defaultPipeName` (core) is pure. A dev instance
   // takes a suffixed endpoint so it can neither adopt nor RETIRE the installed app's daemon. Every
   // installed or extracted copy — portable included — shares the unsuffixed one (058 D6).
-  return instancePipeName(defaultPipeName(new NodeUserContext().currentUser().userId), devMode);
+  return instancePipeName(defaultPipeName(accountTokenOf(userContextFor().currentUser())), devMode);
 }
 
 /**
@@ -111,10 +149,21 @@ export function uiDefaultPipeName(devMode: boolean): string {
  *   the value rather than resolving it again here is what keeps the lock and the daemon in one
  *   namespace by construction (058 review A4).
  */
-export function createUiContainer(uiSettings: IUiSettings): Container {
+/**
+ * @param programs where each external program is (082 FR-014): handed to every service that starts one, and pointed at
+ *   the confirmed settings by `main.ts` once they are read. Bound as `UI_TYPES.ExternalPrograms`.
+ */
+export function createUiContainer(uiSettings: IUiSettings, programs: DeferredProgramResolver = new DeferredProgramResolver()): Container {
   const container = new Container({ defaultScope: 'Singleton' });
   // main.ts has already started the platform: its host traits are set before the first module reads a path.
-  const platform = selectPlatform(process.platform);
+  const platform = selectPlatform(process.platform, programs);
+  container.bind<DeferredProgramResolver>(UI_TYPES.ExternalPrograms).toConstantValue(programs);
+  // 082 FR-026, FR-027: every endpoint is made owner-only, and the component is confirmed as this account's before it is spoken to.
+  const endpointSecurity = platform.endpointSecurity();
+  container.bind<IEndpointSecurity>(UI_TYPES.EndpointSecurity).toConstantValue(endpointSecurity);
+  container
+    .bind<DaemonPeerGate>(UI_TYPES.DaemonPeerGate)
+    .toConstantValue(new DaemonPeerGate(endpointSecurity, () => resolveIpcAddress(uiSettings.pipeName), endpointPresence(process.platform)));
   // An unpackaged run is a DEV instance: its data lives beside — never inside — the installed
   // app's (see `instance-paths.ts`).
   const devMode = !app.isPackaged;
@@ -133,7 +182,7 @@ export function createUiContainer(uiSettings: IUiSettings): Container {
   container.bind<IClipboard>(UI_TYPES.Clipboard).toConstantValue(clipboardSeam);
   container.bind<IFileAttributes>(UI_TYPES.FileAttributes).toConstantValue(platform.fileAttributes());
   // 081 US8 — git answers which explorer entries it ignores, off the main loop (XII). Same on every OS.
-  container.bind<IgnoreOracle>(UI_TYPES.IgnoreOracle).toConstantValue(new GitIgnoreOracle());
+  container.bind<IgnoreOracle>(UI_TYPES.IgnoreOracle).toConstantValue(new GitIgnoreOracle({ programs }));
   container.bind<IOsPropertiesDialog>(UI_TYPES.OsPropertiesDialog).toConstantValue(platform.osPropertiesDialog());
   container.bind<IFileAccessInfo>(UI_TYPES.FileAccessInfo).toConstantValue(platform.fileAccessInfo());
   // 067 FR-034, FR-036: the OS registration is the state. A portable or archive copy registers nothing.
@@ -218,7 +267,7 @@ export function createUiContainer(uiSettings: IUiSettings): Container {
 
   const configSettings = readConfigSettings(devMode);
   container.bind<IConfigSettings>(UI_TYPES.ConfigSettings).toConstantValue(configSettings);
-  const configStore = new FileConfigStore(configSettings.configRoot);
+  const configStore = new FileConfigStore(configSettings.configRoot, platform.protectionCopy());
   container.bind<IConfigStore>(UI_TYPES.ConfigStore).toConstantValue(configStore);
   // 010: the authoritative shipped-defaults record (immutable/versioned, generated
   // from the core definitions) + the applier that seeds/upgrades/restores from it.
@@ -249,9 +298,9 @@ export function createUiContainer(uiSettings: IUiSettings): Container {
    * filesystem and the daemon is not involved in a link at all.
    */
   container.bind<IPathForms>(UI_TYPES.PathForms).toConstantValue(platform.pathForms());
-  container
-    .bind<IExecutableExtensions>(UI_TYPES.ExecutableExtensions)
-    .toConstantValue(platform.executableExtensions());
+  container.bind<ExecutableRule>(UI_TYPES.ExecutableRule).toConstantValue(hostExecutableRule());
+  container.bind<IExecutableProbe>(UI_TYPES.ExecutableProbe).toConstantValue(platform.executableProbe());
+  container.bind<IHostLocality>(UI_TYPES.HostLocality).toConstantValue(platform.hostLocality());
   // 045 FR-159 (round four): the schemes whose handlers on this platform no allowlist may reach.
   container
     .bind<IRefusedUriSchemes>(UI_TYPES.RefusedUriSchemes)
@@ -268,7 +317,7 @@ export function createUiContainer(uiSettings: IUiSettings): Container {
    * RESTORE is per-platform (062 FR-024): PowerShell `Shell.Application` on Windows, the freedesktop
    * trash on Linux.
    */
-  const trashRestore = platform.trashRestore((originalPath, deletedAt) => restoreFromRecycleBin(originalPath, deletedAt));
+  const trashRestore = platform.trashRestore();
   // 070 R6: macOS trashes through the platform, which records where the item went so undo can put it back.
   const trash = trashRestore.trash?.bind(trashRestore) ?? ((p: string) => shell.trashItem(p));
   container
@@ -277,6 +326,9 @@ export function createUiContainer(uiSettings: IUiSettings): Container {
       new NodeFileSystem(
         trash,
         (originalPath, deletedAt) => trashRestore.restore(originalPath, deletedAt),
+        undefined,
+        (p, at) => trashRestore.canRestore?.(p, at) ?? Promise.resolve(true),
+        platform.protectionCopy(),
       ),
     );
   return container;

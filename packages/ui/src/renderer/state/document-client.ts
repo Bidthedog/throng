@@ -71,8 +71,10 @@ export class DocumentClient {
    * standing between the user and their first file.
    */
   async pruneMissing(projectId: string): Promise<number> {
+    // Called only once the root has been listed, which is what `rootReachable` says (082 FR-032).
     const result = await this.bridge.invoke<DocumentPruneResult>('document.pruneMissing', {
       projectId,
+      rootReachable: true,
     });
     return result.pruned;
   }

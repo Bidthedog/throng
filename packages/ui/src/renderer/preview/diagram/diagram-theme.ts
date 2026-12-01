@@ -7,7 +7,7 @@
  * `key` identifies the set, so a body re-renders its diagrams exactly when the theme changes something a
  * diagram uses.
  */
-import { THRONG_THEME, type Theme } from '@throng/core';
+import { THRONG_THEME, cssColourOr, type Theme } from '@throng/core';
 
 export interface DiagramTheme {
   readonly background: string;
@@ -22,9 +22,19 @@ export interface DiagramTheme {
   readonly key: string;
 }
 
-/** `token` from the active theme, else the default theme's. */
+/**
+ * `token` from the active theme, else the default theme's. 082 FR-064: a value that is not a colour is the default's, so
+ * nothing but a colour reaches mermaid or the page's style.
+ */
 function colour(theme: Theme, token: string): string {
-  return theme.colours[token] ?? THRONG_THEME.colours[token] ?? '';
+  return cssColourOr(theme.colours[token], THRONG_THEME.colours[token] ?? '');
+}
+
+/** A font family list: names, commas, spaces and quotes only, so it cannot close a rule or open a function. */
+const FONT_FAMILY = /^[\w .,'"-]{1,200}$/;
+
+function fontFamily(theme: Theme): string {
+  return FONT_FAMILY.test(theme.fonts.family) ? theme.fonts.family : THRONG_THEME.fonts.family;
 }
 
 export function diagramThemeFrom(theme: Theme): DiagramTheme {
@@ -37,7 +47,7 @@ export function diagramThemeFrom(theme: Theme): DiagramTheme {
     border: colour(theme, 'border'),
     surface: colour(theme, 'surfaceActive'),
     selection: colour(theme, 'editorSelection'),
-    fontFamily: theme.fonts.family,
+    fontFamily: fontFamily(theme),
   };
   return { ...values, key: JSON.stringify(values) };
 }

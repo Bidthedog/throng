@@ -16,6 +16,7 @@ import { getEditorActions } from './editor-actions.js';
 import { saveAllEditors } from './editor-save-all.js';
 import { printEditorPanel } from './editor-print.js';
 import { usePrintFailureNotice } from '../print/print-failure.js';
+import { useSaveAllNotice } from './save-all-notice.js';
 import { EditorOpenListener } from './editor-open.js';
 import { UnsavedOpenDialog } from './unsaved-open-dialog.js';
 import { DirtyCloseDialog } from './dirty-close-dialog.js';
@@ -79,6 +80,7 @@ export function EditorChrome({ isSubWorkspace = false }: { isSubWorkspace?: bool
  */
 export function EditorKeybindings({ isSubWorkspace }: { isSubWorkspace: boolean }): null {
   const printFailed = usePrintFailureNotice(); // 075 FR-080
+  const saveAllLeft = useSaveAllNotice(); // 082 FR-108
   const keybindings = useKeybindings();
   const ws = useWorkspace();
   const { activeProject } = useProjects();
@@ -146,10 +148,11 @@ export function EditorKeybindings({ isSubWorkspace }: { isSubWorkspace: boolean 
         activeProjectId: proj?.id ?? null,
         isSubWorkspace: sub,
         scope: st.editor.saveAllScope,
+        report: saveAllLeft,
       });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [keybindings, printFailed]);
+  }, [keybindings, printFailed, saveAllLeft]);
   return null;
 }

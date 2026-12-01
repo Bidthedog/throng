@@ -1,5 +1,6 @@
-import { resolveIpcAddress } from '@throng/core';
+import { EndpointAbsentError, listenOwnerOnly, logCaught, resolveIpcAddress, type IEndpointSecurity } from '@throng/core';
 import { clearStaleSocket } from '@throng/platform-node';
+import { endpointPresence } from './daemon-peer-gate.js';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import {
   copyIdentity,
@@ -52,6 +53,11 @@ export interface InstanceGuardDeps {
   readonly reachTimeoutMs?: number;
   /** How long a launch carrying a folder waits between tries for a primary that is exiting (default 200 ms). */
   readonly legacyRetryMs?: number;
+  /**
+   * 082 FR-026, FR-027: makes the lock endpoint owner-only and confirms whoever holds it is this account before it is
+   * told anything. Absent only in tests.
+   */
+  readonly security?: IEndpointSecurity;
   /** Open a client connection to the lock pipe. Defaults to `net.connect`; injected by tests. */
   readonly connect?: (path: string) => InstanceSocket;
 }
@@ -136,13 +142,18 @@ export function createInstanceGuard(deps: InstanceGuardDeps): InstanceGuard {
         else reject(err);
       });
       const address = resolveIpcAddress(deps.lockName);
-      void clearStaleSocket(address).then(() =>
-        candidate.listen(address, () => {
-          candidate.on('error', (err) => deps.log(`instance guard: pipe error: ${String(err)}`));
-          server = candidate;
-          resolve('listening');
-        }),
-      );
+      const onListening = (): void => {
+        candidate.on('error', (err) => deps.log(`instance guard: pipe error: ${String(err)}`));
+        server = candidate;
+        resolve('listening');
+      };
+      void clearStaleSocket(address).then(() => {
+        if (deps.security === undefined) candidate.listen(address, onListening);
+        else listenOwnerOnly(deps.security, candidate, address, onListening);
+      }).catch((error: unknown) => {
+        logCaught('instance-guard: listen', error); // the start fails with this error; recorded where it arose
+        reject(error);
+      });
     });
   }
 
@@ -157,7 +168,31 @@ export function createInstanceGuard(deps: InstanceGuardDeps): InstanceGuard {
    *   is not overridden;
    * - `failed` — any other connect error.
    */
-  function deliver(): Promise<'told' | 'gone' | 'refused' | 'hung' | 'failed'> {
+  async function deliver(): Promise<'told' | 'gone' | 'refused' | 'hung' | 'failed'> {
+    // Nothing is sent to an instance whose account is not this one (082 FR-027). One that is not there is `gone`, as before.
+    const address = resolveIpcAddress(deps.lockName);
+    if (deps.security !== undefined && endpointPresence()(address)) {
+      let confirmed: boolean;
+      try {
+        confirmed = await deps.security.confirmPeerIsCurrentUser(address);
+      } catch (error) {
+        if (error instanceof EndpointAbsentError) {
+          deps.log('instance guard: the running instance exited before it could be told');
+          return 'gone';
+        }
+        // A busy endpoint, or a system that would not say who serves it: nothing is sent to an instance not confirmed.
+        logCaught('instance-guard: confirm the running instance', error);
+        return 'hung';
+      }
+      if (!confirmed) {
+        deps.log('instance guard: the running instance could not be confirmed as this account\u2019s; sending it nothing');
+        return 'refused';
+      }
+    }
+    return deliverTo();
+  }
+
+  function deliverTo(): Promise<'told' | 'gone' | 'refused' | 'hung' | 'failed'> {
     const timeoutMs = deps.reachTimeoutMs ?? DEFAULT_REACH_TIMEOUT_MS;
     const open = deps.connect ?? ((path: string): InstanceSocket => connect(resolveIpcAddress(path)));
     return new Promise((resolve) => {

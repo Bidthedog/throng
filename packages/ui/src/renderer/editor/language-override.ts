@@ -61,6 +61,9 @@ export async function setDocumentOverride(args: SetOverrideArgs): Promise<void> 
     setPanelLanguage(panelId, { languageId, source: 'override' });
     void applyLanguage(view, languageId, () => getEditorView(panelId) === view && isCurrent());
   }
+  // 082 FR-102 — the document's other views, in other windows, adopt it at once. Sent before the store write:
+  // they apply the id they are given, so a failed write still leaves every view agreeing.
+  window.throng?.editor?.setLanguage?.(panelId, languageId);
 
   if (!projectId || !relPath) return; // nothing to key the row against (see toRelPath)
   try {
@@ -103,6 +106,8 @@ export async function clearDocumentOverride(args: ClearOverrideArgs): Promise<vo
       return;
     }
   }
+  // 082 FR-102 — other windows' views go back to detection too (after the write: they re-read the store).
+  window.throng?.editor?.setLanguage?.(panelId, null);
   publishDocumentLanguageChange({ projectId, relPath, originPanelId: panelId, includeOrigin: true });
 }
 

@@ -42,6 +42,8 @@ export interface PtyRosterEntry {
   readonly handlePid: number;
   readonly osPid: number | null;
   readonly conhostPid: number | null;
+  /** Epoch-ms start of the shell on the clock process readings use, when the host knows it (082 FR-039). */
+  readonly osStartedAt?: number;
 }
 
 /**
@@ -153,6 +155,11 @@ export interface IPtyHost {
    * Resolves `undefined` when it cannot say, and never rejects. Optional: without it the wall clock is the floor.
    */
   shellStartedAt?(handle: PtyHandle): Promise<number | undefined>;
+  /**
+   * Calls `cb` with the shell's OS pid once it is known (082 FR-019). A host whose handle is not an OS pid (the agent's
+   * keys) says it here; one whose handle is the OS pid need not implement it. Returns a function that stops the call.
+   */
+  onShellStarted?(handle: PtyHandle, cb: (osPid: number) => void): () => void;
   /**
    * 051 FR-040/FR-041 — every process attached to each terminal's console, keyed by `handle.pid`,
    * for all the handles in ONE OS request. A terminal the OS could not answer for is absent from the

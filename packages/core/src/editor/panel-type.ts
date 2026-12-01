@@ -34,6 +34,7 @@ export type EditorValues = Record<string, never>;
 
 export const editorPanelType: PanelTypeDescriptor<EditorValues> = {
   id: EDITOR_KIND,
+  help: { page: 'editing' }, // 082 FR-177: F1 over an editor opens the top of the Editing page
   label: 'Editor Panel',
   icon: 'editorPanel',
   inputs: [],

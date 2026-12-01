@@ -1062,8 +1062,8 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       const overlap = projectRootWouldContainOpenEditor(draft.rootFolder, openFiles);
       if (overlap.blocked) {
         await confirm({
-          title: 'Cannot create project',
-          message: `A sub-workspace editor is editing a file inside this folder (${overlap.files.join(', ')}). Save and close it first.`,
+          title: 'Project not created',
+          message: `A sub-workspace editor is editing a file inside this folder (${overlap.files.join(', ')}), so it cannot become a project yet. Save and close that editor first.`,
           confirmLabel: 'OK',
           cancelLabel: 'OK',
         });

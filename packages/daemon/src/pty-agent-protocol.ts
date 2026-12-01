@@ -15,7 +15,11 @@ import type { ChildProcess, ProcessSurvivor } from '@throng/core';
 export type AgentCommand =
   // First frame: tells the agent which pid to watch so it can self-terminate (and
   // reap its terminals) if the daemon dies WITHOUT a clean pipe close (T134).
-  | { op: 'hello'; daemonPid: number }
+  // `secret`: the launch-time secret only the starting component holds (082 FR-030).
+  | { op: 'hello'; daemonPid: number; secret?: string }
+  // 082 FR-014/FR-015: the confirmed external-program paths, sent after `hello` and again on every change. The agent
+  // starts no helper (taskkill, powershell) from any other place.
+  | { op: 'programs'; paths: Record<string, string | false> }
   // `commandLine` is cmd's verbatim line (`resolveLaunchSpec`), passed through so the agent starts cmd exactly as the
   // direct host does: without it node-pty quotes each argument and escapes the command's own quotes past cmd.
   | { op: 'start'; key: number; file: string; args: string[]; commandLine?: string; cwd: string; cols: number; rows: number; env?: Record<string, string> }
@@ -37,6 +41,8 @@ export type AgentEvent =
   // 055 R5: `pid` is the agent's own, so the resource monitor can name it.
   | { ev: 'ready'; pid?: number }
   | { ev: 'started'; key: number; pid: number }
+  // 082 FR-014d: a helper program the host needed was not set or no longer there; the daemon tells UI main.
+  | { ev: 'programProblem'; id: string; kind: 'notSet' | 'missing'; path?: string }
   // 055 T101: the terminal's console host, once the agent has attributed it — after `started`, or never.
   | { ev: 'conhost'; key: number; pid: number }
   | { ev: 'error'; key: number; message: string }

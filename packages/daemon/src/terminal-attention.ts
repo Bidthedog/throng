@@ -74,6 +74,7 @@ interface Limiter {
 export const UNSEEN_OUTPUT_GAP_MS = 1000;
 
 interface Activity {
+  /** On the monotonic clock: only ever compared with another reading of it (082 FR-041). */
   lastAt: number;
   /** When the burst the quiet timer is armed for began. */
   burstStartedAt: number;
@@ -155,6 +156,8 @@ export class TerminalAttention {
     private readonly events: TerminalEvents,
     private readonly options: TerminalAttentionOptions = {},
     private readonly now: () => number = Date.now,
+    /** The clock intervals are measured on (082 FR-041): one the system time does not move. `now` is only for stamps. */
+    private readonly monotonic: () => number = () => performance.now(),
   ) {}
 
   /** #692 — the stored ledger has been read into memory (lazily: the daemon migrates its store after composing this). */
@@ -231,14 +234,15 @@ export class TerminalAttention {
     const c = this.config;
     if (!c.enabled || (!c.signals.unseenOutput && !c.signals.outputQuiet)) return;
     const now = this.now();
+    const tick = this.monotonic();
     const state = this.activity.get(subject.panelId);
     if (state === undefined) {
-      this.activity.set(subject.panelId, { lastAt: now, burstStartedAt: now, quietTimer: null });
+      this.activity.set(subject.panelId, { lastAt: tick, burstStartedAt: now, quietTimer: null });
     } else {
-      if (c.signals.unseenOutput && now - state.lastAt >= UNSEEN_OUTPUT_GAP_MS) {
+      if (c.signals.unseenOutput && tick - state.lastAt >= UNSEEN_OUTPUT_GAP_MS) {
         this.raise(subject, 'unseenOutput', 'attention', null);
       }
-      state.lastAt = now;
+      state.lastAt = tick;
     }
     const entry = this.activity.get(subject.panelId)!;
     if (c.signals.outputQuiet && entry.quietTimer === null) {
@@ -252,7 +256,7 @@ export class TerminalAttention {
       entry.quietTimer = null;
       const c = this.config;
       if (!c.enabled || !c.signals.outputQuiet || this.activity.get(subject.panelId) !== entry) return;
-      const remaining = c.quietMs - (this.now() - entry.lastAt);
+      const remaining = c.quietMs - (this.monotonic() - entry.lastAt);
       if (remaining > 0) {
         this.armQuiet(subject, entry, remaining);
         return;

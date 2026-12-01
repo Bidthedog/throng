@@ -9,7 +9,8 @@ import {
 } from 'react';
 import {
   effectiveActivePanelId,
-  formatDroppedPaths,
+  dropInsertion,
+  dropShellOf,
   isWslExecutable,
   firstBinding,
   resolveColour,
@@ -91,6 +92,7 @@ import {
 import { registerPanelFocus, unregisterPanelFocus } from '../workspace/panel-focus.js';
 import { clearPanelExit, setPanelExit } from './exit-store.js';
 import { useTerminal, type TerminalApi, type TerminalExit } from './use-terminal.js';
+import { useAskPaste } from './paste-prompt.js';
 import { useTerminalReconnect } from './use-terminal-reconnect.js';
 import { FindBar } from '../search/find-bar.js';
 import { PanelSkeleton, useDelayedFlag } from '../common/loading.js';
@@ -294,6 +296,9 @@ export function TerminalPanel({
    * the same reason. Only a user-defined flavour can be WSL: the built-in detection never offers one.
    */
   const userFlavourFile = terminalSettings.flavours.find((f) => f.id === config.flavourId)?.file;
+  // 082 FR-048: the quoting a drop takes follows the program the flavour runs, which for a user flavour is its file.
+  const dropFlavourKey = useRef('');
+  dropFlavourKey.current = userFlavourFile ? (userFlavourFile.split(/[\\/]/).pop() ?? '').replace(/\.exe$/i, '') : (config.flavourId ?? '');
   const linkFlavourRef = useRef({ shellIntegration: false, isWsl: false });
   linkFlavourRef.current = {
     shellIntegration: terminalSettings.shellIntegration,
@@ -510,10 +515,28 @@ export function TerminalPanel({
   // at the shell cursor, followed by a trailing space with the cursor left BEFORE it (the ESC[D
   // Left-arrow), and never submit the line (FR-004b). Reachable natively (real drag) and via the
   // throng:tree-drop CustomEvent (the e2e seam, mirroring throng:os-drop).
-  const insertDroppedPaths = useCallback((paths: string[]) => {
-    if (paths.length === 0) return;
-    apiRef.current?.write(`${formatDroppedPaths(paths)} [D`);
-  }, []);
+  const insertDroppedPaths = useCallback(
+    (paths: string[]) => {
+      if (paths.length === 0) return;
+      // 082 FR-048 to FR-051: each name reaches the shell as one literal argument in this flavour's own quoting, as one
+      // bracketed paste when the program has enabled it. A name no form can carry refuses the whole drop, with one notice.
+      const family = dropShellOf(dropFlavourKey.current);
+      const result = dropInsertion(paths, family, apiRef.current?.bracketedPaste() ?? false);
+      if (!result.ok) {
+        notify({
+          severity: 'error',
+          title: 'Can\u2019t insert into the terminal',
+          subject: panelSubject(place),
+          // eslint-disable-next-line no-control-regex -- the name is shown, never run: its control characters become visible
+          message: `\u201c${result.name.replace(/[\u0000-\u001f\u007f]/g, '\ufffd')}\u201d has a name that cannot be inserted into a terminal, so nothing was inserted.`,
+          testId: 'notice-terminal-drop-refused',
+        });
+        return;
+      }
+      apiRef.current?.write(result.text);
+    },
+    [notify, place],
+  );
   useEffect(() => {
     const onTreeDrop = (e: Event): void => {
       const detail = (e as CustomEvent<TreeDropDetail>).detail;
@@ -736,7 +759,7 @@ export function TerminalPanel({
   }, [panel.id, cwdNow, terminalConfig.rememberDirectory, ws]);
 
   const end = useCallback(
-    (message: string, code?: number | null, unexpected?: boolean, detail?: string) => {
+    (message: string, code?: number | null, unexpected?: boolean, detail?: string, program?: { id: string; settingKey?: string }) => {
       // A clean exit the user asked for says nothing worth a notice. Typing `exit` and being told
       // "Terminal exited (code 0)" reports back what you just did, and trains people to dismiss
       // notices without reading them — which is exactly when a real failure gets missed.
@@ -748,7 +771,7 @@ export function TerminalPanel({
       // the previous attempt gated on `unexpected`, which is set for a typed `exit` too, so it
       // never fired.
       if (!shouldSurfaceExit(code)) clearPanelExit(panel.id);
-      else setPanelExit(panel.id, { message, code, unexpected, ...(detail ? { detail } : {}) });
+      else setPanelExit(panel.id, { message, code, unexpected, ...(detail ? { detail } : {}), ...(program ? { program } : {}) });
       markTerminalStopped(panel.id);
 
       // 025 — the capture point. This runs for EVERY way a terminal ends (user close/kill,
@@ -916,7 +939,7 @@ export function TerminalPanel({
   clearWithMemoryRef.current = clearWithMemory;
 
   const onError = useCallback(
-    (message: string, cause?: FailureCause) => {
+    (message: string, cause?: FailureCause, program?: { id: string; settingKey?: string }) => {
       if (startFailurePreservesPanelType(cause ?? null)) {
         setStartFailure({ message: causeMessage(cause as FailureCause), cause: cause as FailureCause });
         /*
@@ -948,7 +971,7 @@ export function TerminalPanel({
         markTerminalStopped(panel.id);
         return;
       }
-      end(message, null, true);
+      end(message, null, true, undefined, program);
     },
     [end, panel.id, settleRetry],
   );
@@ -1024,6 +1047,7 @@ export function TerminalPanel({
     },
   });
 
+  const askPaste = useAskPaste();
   useTerminal({
     panelId: panel.id,
     projectId: panel.originProjectId,
@@ -1043,6 +1067,10 @@ export function TerminalPanel({
     fontFamily: font.family,
     fontSize: effectiveFontSize,
     macOptionIsMeta: appSettings.terminals.macOptionIsMeta,
+    // 082 FR-044, FR-046: the multi-line paste prompt, and the setting that turns it off.
+    pasteAsk: askPaste,
+    shellIntegrationOn: () => linkFlavourRef.current.shellIntegration,
+    askBeforeMultiLinePaste: () => appSettings.confirmations.multiLinePaste,
     meta,
     onExit,
     onError,

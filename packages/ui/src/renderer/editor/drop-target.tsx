@@ -73,6 +73,12 @@ export function useDropHandler(
    * path opens, exactly as before this parameter existed.
    */
   accepts?: (absPath: string) => boolean,
+  /**
+   * 082 FR-129, FR-130 — a drop of several files handled as ONE: every path is judged, the accepted ones come back
+   * together and in the order dropped, and the rejected ones share a single notice. Omitted: each path opens through
+   * `onOpen` as it is judged, each refusal with its own notice, as before.
+   */
+  onDropAll?: (absPaths: string[]) => void,
 ): (paths: readonly string[]) => Promise<void> {
   const { notify } = useNotify();
   const key = JSON.stringify(ctx);
@@ -85,6 +91,13 @@ export function useDropHandler(
       // from a drop that missed, and the user simply tries again, harder. Each refusal gets its OWN
       // notice: a drop of five files that rejects two must explain BOTH, so the id carries the path.
       // (De-duplication is by test id, so a shared id would show only the last refusal.)
+      const reject = (absPath: string, message: string): void => {
+        if (onDropAll) {
+          rejected.push({ absPath, message });
+          return;
+        }
+        refuse(absPath, message);
+      };
       const refuse = (absPath: string, message: string): void => {
         notify({
           severity: 'error',
@@ -98,6 +111,8 @@ export function useDropHandler(
         });
       };
 
+      const accepted: string[] = [];
+      const rejected: Array<{ absPath: string; message: string }> = [];
       for (const absPath of paths) {
         // Each path is judged, and refused, ON ITS OWN (FR-065). A folder among five files rejects the
         // folder — it does not throw away the other four, which the user plainly meant to open.
@@ -118,15 +133,15 @@ export function useDropHandler(
           logCaught('drop-target: resolve a dropped file', error);
           // FR-023: the heading names the file, so the sentence does not repeat its path — which is
           // also 029 FR-017's rule, since a raw absolute path was never the readable half anyway.
-          refuse(absPath, 'throng could not check whether it may be opened here.');
+          reject(absPath, 'throng could not check whether it may be opened here.');
           continue;
         }
         if (!decision) {
-          refuse(absPath, 'throng could not check whether it may be opened here.');
+          reject(absPath, 'throng could not check whether it may be opened here.');
           continue;
         }
         if (!decision.ok) {
-          refuse(absPath, decision.error);
+          reject(absPath, decision.error);
           continue;
         }
         // 047 US5 (T058, contracts/preview-ipc-047.md §4 step 2) — a RENDERER-side filter on top of
@@ -135,10 +150,25 @@ export function useDropHandler(
         // is optional so the editor's and the untyped panel's own callers, which pass none, are
         // unaffected: main's confinement decision remains the only gate for them.
         if (accepts !== undefined && !accepts(decision.absPath)) continue;
-        onOpen(decision.absPath);
+        if (onDropAll) accepted.push(decision.absPath);
+        else onOpen(decision.absPath);
+      }
+      if (onDropAll) {
+        // One notice for every file the drop could not open (FR-130), naming each, then the rest open.
+        if (rejected.length > 0) {
+          const messages = [...new Set(rejected.map((r) => r.message))];
+          notify({
+            severity: 'error',
+            subject: { kind: 'file', name: rejected.map((r) => leafOf(r.absPath)).join(', ') },
+            action: 'open',
+            message: messages.join(' '),
+            testId: 'os-drop-rejected',
+          });
+        }
+        if (accepted.length > 0) onDropAll(accepted);
       }
     },
-    [key, onOpen, notify, onBatchStart, accepts],
+    [key, onOpen, notify, onBatchStart, accepts, onDropAll],
   );
 }
 
@@ -154,6 +184,7 @@ export function PanelDropTarget({
   onOpen,
   onBatchStart,
   accepts,
+  onDropAll,
   children,
 }: {
   ctx: DropContext;
@@ -162,9 +193,11 @@ export function PanelDropTarget({
   onBatchStart?: () => void;
   /** 047 US5 (T058) — see {@link useDropHandler}. Omitted: every confinement-approved path opens. */
   accepts?: (absPath: string) => boolean;
+  /** 082 FR-129 — see {@link useDropHandler}. Set by the editor panel, whose drop of several files opens them all. */
+  onDropAll?: (absPaths: string[]) => void;
   children: ReactNode;
 }): ReactElement {
-  const handle = useDropHandler(ctx, onOpen, onBatchStart, accepts);
+  const handle = useDropHandler(ctx, onOpen, onBatchStart, accepts, onDropAll);
   const { notify } = useNotify();
   const [over, setOver] = useState(false);
   const panelId = ctx.panelId;

@@ -96,6 +96,11 @@ export interface PreviewOpenRequest {
    * `new` keeps it where it is and places a new panel. (Cancel sends nothing.) Absent on the first request.
    */
   unsavedChoice?: 'save' | 'discard' | 'new';
+  /**
+   * 082 FR-184 — where the reader is in the file a Last Active reuse is about to LEAVE, for main to store on that history entry,
+   * as a followed link's `leavingViewState` is. Without it, Back after an explorer open lands at the top of the file left.
+   */
+  leavingViewState?: unknown;
 }
 
 export type PreviewOpenResponse =

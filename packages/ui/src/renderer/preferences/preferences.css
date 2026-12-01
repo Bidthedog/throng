@@ -696,7 +696,9 @@
 
 
 
-:where(body:not([data-window-blurred])) .keybinding-row:hover {
+/* 082 FR-182: every setting, theme and key-binding row is a `.settings-row`, so all three highlight under the
+   pointer as the Key Bindings rows did when this rule named `.keybinding-row` alone. */
+:where(body:not([data-window-blurred])) .settings-row:hover {
   background: var(--throng-colour-hoverSurface);
 }
 

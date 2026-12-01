@@ -65,6 +65,11 @@ import { FocusModeBridge, useFocusModePanes } from './panes/focus-mode-panes.js'
 import { TitleBar } from './title-bar/title-bar.js';
 import { useConfigWriteFailureNotices } from './config/config-write-notices.js';
 import { railWidthPx } from './panes/rail-width.js';
+import { MAIN_WINDOW_HELP } from './help/modal-help-sections.js';
+import { ExternalProgramsHost } from './external-programs/external-programs-dialog.js';
+import { PreferencesPanelHost } from './preferences/preferences-panel-host.js';
+import { AboutPanelHost } from './about/about-panel-host.js';
+import { ProgramNotices } from './external-programs/program-notices.js';
 
 
 /** The middle (workspace) pane never shrinks below this; the side panes yield to
@@ -222,7 +227,7 @@ export function AppTitleBar(): ReactElement {
   const identity = windowTitle(
     `${[project, context].filter(Boolean).join(' · ')}${elevated ? ' [ADMIN]' : ''}`,
   );
-  return <TitleBar identity={identity} colour={activeProject?.colour} showCog />;
+  return <TitleBar identity={identity} colour={activeProject?.colour} showCog help={MAIN_WINDOW_HELP} />;
 }
 
 /**
@@ -512,6 +517,12 @@ export function App(): ReactElement {
 
   return (
     <ThemeProvider theme={activeTheme}>
+      {/* 082 FR-014b — before the workspace restores its terminals, so no program starts before the user confirms. */}
+      <ExternalProgramsHost />
+      <ProgramNotices />
+      {/* 082 FR-169, FR-170 — under native Wayland Preferences and About are drawn here, not in windows of their own. */}
+      <PreferencesPanelHost />
+      <AboutPanelHost />
       <WorkspaceProvider client={workspace} activeProjectId={activeProject?.id ?? null}>
         <DetachProvider>
         <SidePanesBridge onSync={setPaneSync} />

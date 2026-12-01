@@ -10,10 +10,10 @@
  * untouched on disk so the user can fix their edit; writes are atomic (temp file
  * + rename) and best-effort (a failure is logged, never thrown).
  */
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { isAbsent, keepMode, renameWithRetry, replaceTarget, withTransientRetry } from './atomic-file-replace.js';
-import { ALL_DEFAULT_THEMES, checkRename, type ConfigDocId, type ConfigReadOptions, type ConfigValidator, type IConfigStore, type ThemeRenameResult, type ValidatedConfig, type WriteOutcome, logCaught, logExpected } from '@throng/core';
+import { isAbsent, renameWithRetry, replaceTarget, stageFile, syncFolder, withTransientRetry, writeInPlace } from './atomic-file-replace.js';
+import { ALL_DEFAULT_THEMES, checkRename, type ConfigDocId, type ConfigReadOptions, type ConfigValidator, type IConfigStore, type ThemeRenameResult, type ValidatedConfig, type WriteOutcome, logCaught, logExpected, type IProtectionCopy } from '@throng/core';
 
 /** Result of a transactional multi-file write (010, FR-012/012a). */
 export type WriteAllResult = { ok: true } | { ok: false; failedPath: string; error: string };
@@ -45,20 +45,10 @@ interface FileSnapshot {
   existed: boolean;
   original?: Buffer;
   tmp: string;
-}
-
-/**
- * Replace `path` with a staged file. Through a symlink the temp is beside the link, and a rename cannot cross filesystems,
- * so the real file is rewritten in place: a symlinked settings file loses atomicity here, and keeps being a symlink.
- */
-async function renameOntoFile(staged: string, path: string): Promise<void> {
-  const target = await replaceTarget(path);
-  if (target === path) {
-    await renameWithRetry(staged, path);
-    return;
-  }
-  await writeFile(target, await readFile(staged));
-  await rm(staged, { force: true });
+  /** Where the file really stands: through a link, the staged copy is beside this and is renamed onto it (082 FR-091). */
+  real: string;
+  /** The file's protection could not be put on a copy, so it is written where it is (082 FR-090a). */
+  inPlace?: boolean;
 }
 
 export class FileConfigStore implements IConfigStore {
@@ -97,7 +87,11 @@ export class FileConfigStore implements IConfigStore {
    */
   private readonly writeChains = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly configRoot: string) {}
+  /** `protection` carries a replaced file's permissions and access list onto its copy (082 FR-090a). */
+  constructor(
+    private readonly configRoot: string,
+    private readonly protection: IProtectionCopy,
+  ) {}
 
   /** Run `op` after every write already queued for `path`, and queue it for the next one. */
   private chain<R>(path: string, op: () => Promise<R>): Promise<R> {
@@ -213,9 +207,15 @@ export class FileConfigStore implements IConfigStore {
       await mkdir(dirname(path), { recursive: true });
       const target = await replaceTarget(path);
       tmp = `${target}.${(this.writeSeq += 1)}.tmp`; // unique per write (no shared-tmp race)
-      await writeFile(tmp, FileConfigStore.serialize(value), 'utf8');
-      await keepMode(target, tmp);
-      await renameWithRetry(tmp, target); // atomic replace (libuv MoveFileEx w/ replace on Windows)
+      const bytes = Buffer.from(FileConfigStore.serialize(value), 'utf8');
+      // The copy takes the file's protection before it holds a byte, and is synced before it replaces the file (082 FR-090, FR-091).
+      if (await stageFile(this.protection, target, tmp, bytes)) {
+        await renameWithRetry(tmp, target); // atomic replace (libuv MoveFileEx w/ replace on Windows)
+        await syncFolder(dirname(target));
+      } else {
+        tmp = undefined;
+        await writeInPlace(target, bytes);
+      }
       this.commitGeneration += 1;
       return { ok: true };
     } catch (err) {
@@ -374,15 +374,15 @@ export class FileConfigStore implements IConfigStore {
         }
         existed = false; // absent before
       }
-      snaps.push({ path: f.path, content: f.content, existed, original, tmp: `${f.path}.${(this.writeSeq += 1)}.staging` });
+      const real = await replaceTarget(f.path);
+      snaps.push({ path: f.path, content: f.content, existed, original, real, tmp: `${real}.${(this.writeSeq += 1)}.staging` });
     }
 
     // Stage phase: any failure here means nothing on disk was replaced.
     for (const s of snaps) {
       try {
         await mkdir(dirname(s.path), { recursive: true });
-        await writeFile(s.tmp, s.content, 'utf8');
-        await keepMode(s.path, s.tmp);
+        s.inPlace = !(await stageFile(this.protection, s.real, s.tmp, Buffer.from(s.content, 'utf8')));
       } catch (err) {
         logCaught(`config-store: stage ${s.path}`, err);
         await this.cleanupTemps(snaps);
@@ -403,7 +403,8 @@ export class FileConfigStore implements IConfigStore {
     const committed: FileSnapshot[] = [];
     for (const s of snaps) {
       try {
-        await renameOntoFile(s.tmp, s.path);
+        if (s.inPlace) await writeInPlace(s.real, Buffer.from(s.content, 'utf8'));
+        else await renameWithRetry(s.tmp, s.real);
         this.commitGeneration += 1;
         committed.push(s);
       } catch (err) {
@@ -426,12 +427,11 @@ export class FileConfigStore implements IConfigStore {
     for (const s of committed) {
       try {
         if (s.existed && s.original !== undefined) {
-          const tmp = `${s.path}.${(this.writeSeq += 1)}.rollback`;
-          await writeFile(tmp, s.original);
-          await keepMode(s.path, tmp);
+          const tmp = `${s.real}.${(this.writeSeq += 1)}.rollback`;
           // Retried too: a rollback defeated by the same momentary hold would leave exactly the
           // half-applied mixture 010 FR-012 forbids.
-          await renameOntoFile(tmp, s.path);
+          if (await stageFile(this.protection, s.real, tmp, s.original)) await renameWithRetry(tmp, s.real);
+          else await writeInPlace(s.real, s.original);
         } else {
           await rm(s.path, { force: true });
         }

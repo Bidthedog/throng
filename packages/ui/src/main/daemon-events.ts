@@ -1,4 +1,5 @@
 import { logCaught, logExpected, resolveIpcAddress } from '@throng/core';
+import type { DaemonPeerGate } from './daemon-peer-gate.js';
 import { connect, type Socket } from 'node:net';
 import { BrowserWindow } from 'electron';
 import type { AttentionSignal } from '@throng/core';
@@ -12,6 +13,8 @@ import {
   TERMINAL_CWD_NOTIFICATION,
   TERMINAL_COMMAND_NOTIFICATION,
   TERMINAL_ATTENTION_NOTIFICATION,
+  EXTERNAL_PROGRAMS_PROBLEM_NOTIFICATION,
+  type ExternalProgramsProblemParams,
   type TerminalOutputNotification,
 } from '@throng/ipc-contract';
 
@@ -43,6 +46,10 @@ export class DaemonEvents {
     private readonly supervisor?: { onConnected(): void; onDisconnected(): void },
     private readonly attention?: { onSignal(signal: AttentionSignal): void; onConnected(): void },
     private readonly outputRoutes?: Pick<TerminalOutputRoutes, 'send' | 'viewsForSubscribe'>,
+    /** 082 FR-027: the events socket is opened only once the component's account is confirmed. */
+    private readonly gate?: Pick<DaemonPeerGate, 'check'>,
+    /** 082 FR-014d: where a program the background component could not start is reported. */
+    private readonly programs?: { reportRemote(problem: ExternalProgramsProblemParams): void },
   ) {}
 
   start(): void {
@@ -57,6 +64,20 @@ export class DaemonEvents {
   }
 
   private open(): void {
+    if (this.gate === undefined) return this.connectNow();
+    void this.gate.check().then((state) => {
+      if (this.stopped) return;
+      // A refused peer is sent nothing; the supervisor sees a disconnect and retries, so a later confirmation recovers.
+      if (state === 'refused' || state === 'unconfirmed') {
+        this.supervisor?.onDisconnected();
+        setTimeout(() => this.open(), 500);
+        return;
+      }
+      this.connectNow();
+    });
+  }
+
+  private connectNow(): void {
     const socket = connect(resolveIpcAddress(this.pipeName));
     this.socket = socket;
     let buffer = '';
@@ -109,6 +130,10 @@ export class DaemonEvents {
     }
     if (msg.method === TERMINAL_ATTENTION_NOTIFICATION) {
       if (msg.params && typeof msg.params === 'object') this.attention?.onSignal(msg.params as AttentionSignal);
+      return;
+    }
+    if (msg.method === EXTERNAL_PROGRAMS_PROBLEM_NOTIFICATION) {
+      if (msg.params && typeof msg.params === 'object') this.programs?.reportRemote(msg.params as ExternalProgramsProblemParams);
       return;
     }
     if (msg.method === TERMINAL_OUTPUT_NOTIFICATION) {

@@ -8,6 +8,8 @@ import {
 } from 'react';
 import {
   applyConfigPatch,
+  buildShippedDefaults,
+  completeTheme,
   DEFAULT_APP_SETTINGS,
   DEFAULT_KEYBINDINGS,
   guardedSettingsValidator,
@@ -16,10 +18,11 @@ import {
   THRONG_THEME,
   type AppSettings,
   type Keybindings,
+  type ShippedDefaults,
   type UserIconSetDto,
   type Theme,
 } from '@throng/core';
-import { onConfigPatched, onConfigWritten } from './write-config.js';
+import { onBindingSet, onConfigPatched, onConfigReloaded, onConfigWritten } from './write-config.js';
 import { logCaught } from '@throng/core';
 
 /**
@@ -68,10 +71,24 @@ function toIconSets(raw: unknown): readonly UserIconSetDto[] {
  * removed surfaces — so a theme authored before 021 gains the new model from its own palette rather
  * than inheriting throng's; the throng defaults then fill any token the theme still omits.
  */
-function toTheme(raw: unknown): Theme {
+export function toTheme(raw: unknown): Theme {
   if (!raw || typeof raw !== 'object') return THRONG_THEME;
   const migrated = migrateTheme(raw as Theme);
   return { ...THRONG_THEME, ...migrated } as Theme;
+}
+
+let shippedRecord: ShippedDefaults | undefined;
+
+/**
+ * Theme file `name`'s document exactly as this window holds it once main has loaded it: filled from that theme's own
+ * shipped record the way the config watcher fills what it broadcasts, then completed by {@link toTheme}. A file read
+ * by other means (the Preferences window comparing a file with what it holds) must go through this, or a built-in
+ * theme missing a token would never equal its own loaded copy.
+ */
+export function loadedThemeFromFile(name: string, raw: unknown): Theme {
+  if (!raw || typeof raw !== 'object') return toTheme(raw);
+  shippedRecord ??= buildShippedDefaults();
+  return toTheme({ ...THRONG_THEME, ...completeTheme(name, raw as Theme, shippedRecord) });
 }
 
 function toState(
@@ -162,11 +179,26 @@ export function ConfigProvider({ children }: { children: ReactNode }): ReactElem
       });
     });
 
+    // 082 FR-136 — one action's chords, adopted at once like a patch is.
+    const offBinding = onBindingSet((action, chords) => {
+      if (!active) return;
+      setState((prev) => ({
+        ...prev,
+        keybindings: { ...prev.keybindings, bindings: { ...prev.keybindings.bindings, [action]: [...chords] } },
+      }));
+    });
+    // 082 FR-137 — a re-read on request (after a Reset), so the window shows the reset values before an edit.
+    const offReload = onConfigReloaded((payload) => {
+      if (active) setState(toState(payload as Parameters<typeof toState>[0]));
+    });
+
     return () => {
       active = false;
       off?.();
       offWrite();
       offPatch();
+      offBinding();
+      offReload();
     };
   }, []);
 

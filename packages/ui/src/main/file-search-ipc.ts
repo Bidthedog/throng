@@ -81,6 +81,7 @@ function asCommitRequest(value: unknown): CommitRequest {
     const rawEdits = Array.isArray(t.edits) ? t.edits : [];
     return {
       relPath: asString(t.relPath),
+      ...(typeof t.fingerprint === 'string' ? { fingerprint: t.fingerprint } : {}),
       edits: rawEdits
         .map((e) => (e ?? {}) as Record<string, unknown>)
         .filter((e) => Number.isInteger(e.from) && Number.isInteger(e.to))
@@ -100,6 +101,7 @@ function asCommitRequest(value: unknown): CommitRequest {
     replacement: asString(payload.replacement),
     targets: targets.filter((t) => t.relPath.length > 0),
     confirmedIrreversible: payload.confirmedIrreversible === true,
+    ...(Number.isInteger(payload.scan) ? { scan: payload.scan as number } : {}),
   };
 }
 

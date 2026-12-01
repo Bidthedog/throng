@@ -8,10 +8,13 @@ import {
   logCaught,
   logExpected,
   passthroughDeElevator,
+  NO_PROGRAMS,
+  requireProgram,
   sanitizeSpawnEnv,
   shouldDeElevate,
   type IDeElevator,
   type IElevationState,
+  type IExternalProgramResolver,
   type ChildProcess,
   type IPtyHost,
   type ProcessSurvivor,
@@ -90,6 +93,8 @@ export interface NodePtyHostDeps {
   pty?: NodePtyModule;
   /** The limit for every OS request this host makes on its own behalf (051 FR-013a). */
   timeoutMs?: number;
+  /** Where `taskkill` and PowerShell are (082 FR-014); absent, none is set and nothing is started. */
+  programs?: IExternalProgramResolver;
 }
 
 /** Resolve `true` if `promise` settles within `ms`, `false` otherwise; never rejects. */
@@ -166,11 +171,14 @@ export class NodePtyHost implements IPtyHost {
    *   elevated daemon spawns every terminal elevated (the pre-mixed-mode behaviour).
    * @param deps node-pty and the request limit; production passes neither.
    */
+  private readonly programs: IExternalProgramResolver;
+
   constructor(
     private readonly elevation?: IElevationState,
     private readonly deElevator: IDeElevator = passthroughDeElevator,
     deps: NodePtyHostDeps = {},
   ) {
+    this.programs = deps.programs ?? NO_PROGRAMS;
     this.limitMs = deps.timeoutMs ?? TERMINAL_END_TIMEOUT_MS;
     if (deps.pty) {
       this.pty = deps.pty;
@@ -339,7 +347,7 @@ export class NodePtyHost implements IPtyHost {
   /** Attribute this process's not-yet-known console hosts to pending sessions (`assignConhosts`). */
   private async attributeConhosts(): Promise<void> {
     if (![...this.sessions.values()].some((s) => s.conhostPid === null)) return;
-    const hosts = await conhostChildren(process.pid, this.limitMs);
+    const hosts = await conhostChildren(this.programs, process.pid, this.limitMs);
     // Listed AFTER the read, so a terminal that spawned during it is pending too: every host in the
     // table then belongs to a listed session or to none, which is what `assignConhosts` relies on.
     const pending = [...this.sessions.values()].filter((s) => s.conhostPid === null);
@@ -384,8 +392,13 @@ export class NodePtyHost implements IPtyHost {
    */
   private taskkill(pid: number, tree: boolean, timeoutMs: number): Promise<void> {
     return new Promise((resolve, reject) => {
+      const resolved = this.programs.resolve('taskkill');
+      if (resolved.kind !== 'ok') {
+        reject(new Error(resolved.kind === 'missing' ? `taskkill no longer exists at ${resolved.path}` : 'taskkill is not set'));
+        return;
+      }
       execFileOffLoop(
-        'taskkill',
+        resolved.path,
         ['/PID', String(pid), ...(tree ? ['/T'] : []), '/F'],
         { windowsHide: true, timeout: Math.max(1, timeoutMs), encoding: 'utf8' },
         (error, _stdout, stderr) => {
@@ -476,7 +489,7 @@ export class NodePtyHost implements IPtyHost {
     if (!session) return { survivors: [] };
     let rows: ProcessTreeRow[] = [];
     try {
-      rows = [...(await readPidTable(timeoutMs)).values()].flat();
+      rows = [...(await readPidTable(this.programs, timeoutMs)).values()].flat();
     } catch (error) {
       console.warn(`[terminal] forced end of ${handle.pid}: the process table could not be read (${String(error)})`);
     }
@@ -495,7 +508,7 @@ export class NodePtyHost implements IPtyHost {
       },
       Date.now() + timeoutMs,
     ).catch((error: unknown) => logCaught('node-pty-host: forced end', error));
-    return { survivors: await aliveAmong(targets, timeoutMs) };
+    return { survivors: await aliveAmong(this.programs, targets, timeoutMs) };
   }
 
   /**
@@ -516,7 +529,7 @@ export class NodePtyHost implements IPtyHost {
       }),
     );
     this.sessions.clear();
-    const hosts = await conhostChildren(process.pid, this.limitMs);
+    const hosts = await conhostChildren(this.programs, process.pid, this.limitMs);
     await Promise.all(
       hosts.map(({ pid }) =>
         this.taskkill(pid, true, this.limitMs).catch((error: unknown) =>
@@ -552,7 +565,7 @@ export class NodePtyHost implements IPtyHost {
    * and Unload would end a running process on it.
    */
   probeChildPids(handle: PtyHandle): Promise<number[]> {
-    return pidTableSnapshot().then((byParent) => descendantsOf(byParent, handle.pid).map((row) => row.pid));
+    return pidTableSnapshot(this.programs).then((byParent) => descendantsOf(byParent, handle.pid).map((row) => row.pid));
   }
 
   /**
@@ -563,7 +576,7 @@ export class NodePtyHost implements IPtyHost {
    * rather than clearing it (FR-019e).
    */
   async listChildProcesses(handle: PtyHandle): Promise<ChildProcess[]> {
-    return descendantProcesses(handle.pid);
+    return descendantProcesses(this.programs, handle.pid);
   }
 
   /** 051 FR-040/FR-041 — one hidden helper run for every handle (`attached-processes.ts`). */
@@ -573,7 +586,7 @@ export class NodePtyHost implements IPtyHost {
       runAttachedHelper,
       async () => {
         const byPid = new Map<number, ChildProcess>();
-        for (const rows of (await processSnapshot(Date.now())).values()) for (const r of rows) byPid.set(r.pid, r);
+        for (const rows of (await processSnapshot(this.programs, Date.now())).values()) for (const r of rows) byPid.set(r.pid, r);
         return byPid;
       },
     );
@@ -647,15 +660,20 @@ function runAttachedHelper(shellPids: readonly number[]): Promise<string> {
  * this host starts, it is started on a worker thread (`off-loop-exec.ts`): a start is synchronous, measured at
  * 60-230 ms while terminals end, and on this loop it held every terminal's input and output.
  */
-function run(file: string, args: string[], timeoutMs: number): Promise<string> {
+function runPowerShell(programs: IExternalProgramResolver, args: string[], timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
+    const resolved = programs.resolve('powershell');
+    if (resolved.kind !== 'ok') {
+      reject(new Error(resolved.kind === 'missing' ? `powershell no longer exists at ${resolved.path}` : 'powershell is not set'));
+      return;
+    }
     execFileOffLoop(
-      file,
+      resolved.path,
       args,
       { encoding: 'utf8', timeout: Math.max(1, timeoutMs), windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (!error) return resolve(String(stdout));
-        logChildFailure(`node-pty-host: ${file}`, error, stderr);
+        logChildFailure('node-pty-host: powershell', error, stderr);
         reject(error);
       },
     );
@@ -668,12 +686,13 @@ function run(file: string, args: string[], timeoutMs: number): Promise<string> {
  * owns. A failed read is no hosts — attribution simply retries on the next pass.
  */
 async function conhostChildren(
+  programs: IExternalProgramResolver,
   parentPid: number,
   timeoutMs: number,
 ): Promise<Array<{ pid: number; createdAt: number }>> {
   try {
-    const out = await run(
-      'powershell.exe',
+    const out = await runPowerShell(
+      programs,
       [
         '-NoProfile',
         '-NonInteractive',
@@ -697,11 +716,11 @@ async function conhostChildren(
  * Which of `pids` is still running, with its image name (051 FR-015a's survivor report). An empty
  * answer on failure, with a warning: the caller has already done everything it can.
  */
-async function aliveAmong(pids: number[], timeoutMs: number): Promise<ProcessSurvivor[]> {
+async function aliveAmong(programs: IExternalProgramResolver, pids: number[], timeoutMs: number): Promise<ProcessSurvivor[]> {
   if (pids.length === 0) return [];
   try {
-    const out = await run(
-      'powershell.exe',
+    const out = await runPowerShell(
+      programs,
       [
         '-NoProfile',
         '-NonInteractive',
@@ -742,8 +761,8 @@ const PID_TABLE_ARGS = [
 const PID_TABLE_TIMEOUT_MS = TERMINAL_END_TIMEOUT_MS;
 
 /** One FRESH pid table, never shared — escalation must see the tree as it is now. */
-async function readPidTable(timeoutMs: number): Promise<Map<number, ProcessTreeRow[]>> {
-  return parsePidTable(await run('powershell.exe', PID_TABLE_ARGS, timeoutMs));
+async function readPidTable(programs: IExternalProgramResolver, timeoutMs: number): Promise<Map<number, ProcessTreeRow[]>> {
+  return parsePidTable(await runPowerShell(programs, PID_TABLE_ARGS, timeoutMs));
 }
 
 /**
@@ -780,13 +799,18 @@ const PID_TABLE_SHARE_MS = 250;
 let pidTableInFlight: Promise<Map<number, ProcessTreeRow[]>> | null = null;
 let pidTableSettledAt = 0;
 
-function pidTableSnapshot(): Promise<Map<number, ProcessTreeRow[]>> {
+function pidTableSnapshot(programs: IExternalProgramResolver): Promise<Map<number, ProcessTreeRow[]>> {
   const fresh = pidTableSettledAt === 0 || Date.now() - pidTableSettledAt < PID_TABLE_SHARE_MS;
   if (pidTableInFlight && fresh) return pidTableInFlight;
   pidTableSettledAt = 0;
   const snapshot = new Promise<string>((resolve, reject) => {
+    const resolved = programs.resolve('powershell');
+    if (resolved.kind !== 'ok') {
+      reject(new Error(resolved.kind === 'missing' ? `powershell no longer exists at ${resolved.path}` : 'powershell is not set'));
+      return;
+    }
     execFileOffLoop(
-      'powershell.exe',
+      resolved.path,
       PID_TABLE_ARGS,
       { encoding: 'utf8', timeout: PID_TABLE_TIMEOUT_MS, windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout, stderr) => {
@@ -834,10 +858,10 @@ let snapshotAt = 0;
 let snapshotInFlight: Promise<Map<number, ChildProcess[]>> | null = null;
 
 /** One process table, indexed by parent pid. Shared; callers must not mutate it. */
-async function processSnapshot(now: number): Promise<Map<number, ChildProcess[]>> {
+async function processSnapshot(programs: IExternalProgramResolver, now: number): Promise<Map<number, ChildProcess[]>> {
   if (snapshotInFlight && now - snapshotAt < SNAPSHOT_TTL_MS) return snapshotInFlight;
   snapshotAt = now;
-  snapshotInFlight = readProcessTable();
+  snapshotInFlight = readProcessTable(programs);
   return snapshotInFlight;
 }
 
@@ -850,12 +874,13 @@ async function processSnapshot(now: number): Promise<Map<number, ChildProcess[]>
  */
 const RAW_CONTROL_CHARS = new RegExp(`[${String.fromCharCode(0)}-${String.fromCharCode(0x1f)}]`, 'g');
 
-async function readProcessTable(): Promise<Map<number, ChildProcess[]>> {
+async function readProcessTable(programs: IExternalProgramResolver): Promise<Map<number, ChildProcess[]>> {
   let json: string;
   try {
+    const resolved = requireProgram(programs, 'powershell');
     json = await new Promise<string>((resolve, reject) =>
       execFileOffLoop(
-        'powershell.exe',
+        resolved.path,
         [
           '-NoProfile',
           '-NonInteractive',
@@ -917,11 +942,11 @@ export function parseProcessTable(json: string): Map<number, ChildProcess[]> {
 }
 
 /** All live descendants of `rootPid`, walked from the shared snapshot. */
-async function descendantProcesses(rootPid: number): Promise<ChildProcess[]> {
+async function descendantProcesses(programs: IExternalProgramResolver, rootPid: number): Promise<ChildProcess[]> {
   // FR-019e: for command memory's child list a failed read is `[]`, which leaves the last known value
   // in place. The attached path takes the rejection instead (FR-042, review finding 5).
   // Logged here as well as at the powershell run: a table that ran but did not parse is only seen here.
-  const byParent = await processSnapshot(Date.now()).catch((error: unknown) => {
+  const byParent = await processSnapshot(programs, Date.now()).catch((error: unknown) => {
     logCaught('node-pty-host: read process table for command memory', error);
     return new Map<number, ChildProcess[]>();
   });

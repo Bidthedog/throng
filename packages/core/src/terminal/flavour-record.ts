@@ -7,6 +7,7 @@
  * it keys the Flavour dropdown AND `terminals.defaultShellArguments`.
  */
 import type { TerminalFlavourConfig } from '../config/app-settings.js';
+import { isAbsoluteProgramPath } from '../config/external-programs.js';
 
 /** Which field a problem belongs to, and what to tell the user about it. */
 export interface FlavourProblem {
@@ -36,11 +37,20 @@ export function checkFlavourRecord(
   // C12 — an executable means NON-EMPTY, not present-on-this-machine. A settings file travels
   // between machines, and a flavour may name a path that is not installed here yet; launch already
   // reports "not available on this machine", which is the only place that can check it honestly.
-  if ((record.file ?? '').trim().length === 0) {
+  const file = (record.file ?? '').trim();
+  if (file.length === 0) {
     return { field: 'file', message: 'An executable is required — the flavour cannot start without one.' };
+  }
+  // 082 FR-014: a program starts from the path the user gave, never from a name looked up in the folder throng
+  // was launched from.
+  if (!isAbsoluteProgramPath(file)) {
+    return { field: 'file', message: NOT_ABSOLUTE_FILE_MESSAGE };
   }
   return null;
 }
+
+/** Why a flavour whose file is not an absolute path is refused, in the editor and at launch (082 FR-014). */
+export const NOT_ABSOLUTE_FILE_MESSAGE = 'Enter the absolute path to the executable. A bare name or a relative path is not accepted.';
 
 /**
  * What is wrong with this flavour row, as a MESSAGE — or `null` when nothing is.

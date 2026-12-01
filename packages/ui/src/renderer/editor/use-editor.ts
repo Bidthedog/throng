@@ -81,14 +81,17 @@ import {
   missingFileMessage,
   type LoadErrorEntry,
 } from './editor-missing-notice.js';
+import { clearEditorLoadFailed, markEditorLoadFailed } from './editor-load-failures.js';
 import { useReportPanelFailure, useReportSubjectFailure } from '../workspace/panel-failure-notice.js';
 import { buildFileChangedNotice } from './file-changed-notice.js';
 import { throngHighlighting } from './highlight-style.js';
 import {
+  applyLanguage,
   claimLanguage,
   functionHighlightCompartment,
   languageCompartment,
   removePanelLanguage,
+  setPanelLanguage,
   usePanelLanguage,
 } from './editor-language.js';
 import { markdownHeadingRecords } from './markdown-headings.js';
@@ -133,6 +136,7 @@ import {
   scheduleDocumentMetrics,
 } from './document-metrics-store.js';
 import { DocumentReplica } from './document-replica.js';
+import { clampSelectionJson } from './selection-clamp.js';
 import {
   columnBlockField,
   columnSelectDown,
@@ -1437,11 +1441,13 @@ export function useEditor(params: UseEditorParams): void {
 
   // Write the current content to `absPath` via UI main (confinement enforced there).
   // On refusal, surface a visible message and keep the buffer unsaved (FR-078/083).
-  const writeTo = async (absPath: string, isNewPath: boolean): Promise<boolean> => {
+  const writeTo = async (absPath: string, isNewPath: boolean, closing = false): Promise<boolean> => {
     // The authority writes the file, so everything this view has typed must have REACHED it first.
     // Saving with a keystroke still in flight would write the document as it was a moment ago —
     // silently, and to the user's file.
-    await replicaRef.current?.settled();
+    // A closing window cannot wait for the authority to acknowledge: the change was sent before this save on the same
+    // channel, so main handles it first.
+    if (!closing) await replicaRef.current?.settled();
     const meta = buildMeta();
     // 059 T016 — no `lineEnding`: the authority encodes with the document's own line format and encoding,
     // which it owns. The view's copy of them is for display and is never sent back as truth.
@@ -1526,7 +1532,7 @@ export function useEditor(params: UseEditorParams): void {
     return chosen ?? null;
   };
 
-  const save = async (): Promise<boolean> => {
+  const save = async (closing = false): Promise<boolean> => {
     // Save is unavailable while moved out (FR-036): the file belongs to another project now, and main
     // would refuse it. Save As is the way out, so nothing here is silent — the notice says why.
     if (movedOutRef.current) return false;
@@ -1538,11 +1544,27 @@ export function useEditor(params: UseEditorParams): void {
     }
     const cfg = configRef.current;
     // Pathed → save in place; new/unpathed → choose a location (name pre-filled).
-    return cfg.filePath ? writeTo(cfg.filePath, false) : chooseThenSave();
+    return cfg.filePath ? writeTo(cfg.filePath, false, closing) : chooseThenSave();
   };
 
   // Save As: always choose a new location, even for an already-pathed doc (FR-084).
   const saveAs = async (): Promise<boolean> => chooseThenSave();
+
+  /**
+   * The auto-save debounce has run out (082 FR-109). With the view showing, the view's own dirty flag decides; with
+   * the view gone (a tab switch, a move, Focus Mode, a closed window) there is no flag to read, so the authority is
+   * asked, and a document that is no longer dirty writes nothing.
+   */
+  const autoSaveNow = async (closing = false): Promise<void> => {
+    if (viewRef.current !== null && dirtyRef.current) {
+      await save(closing);
+      return;
+    }
+    // A closing window's page dies before a reply to this question could arrive; main writes its dirty documents itself.
+    if (closing) return;
+    const state = await win()?.editor?.getContent?.(panelId);
+    if (state?.dirty) await save(closing);
+  };
 
   /**
    * 059 FR-055 — Change Encoding: the document takes `encoding` and that choice's BOM, writing nothing.
@@ -1591,7 +1613,7 @@ export function useEditor(params: UseEditorParams): void {
     if (!result) return false;
     if (result.ok !== true) {
       if (result.reason === 'not-decodable') {
-        showEditorNotice({ title: 'Cannot reopen', message: refusalMessage('not-decodable', encoding) });
+        showEditorNotice({ title: 'File not reopened', message: refusalMessage('not-decodable', encoding) });
       }
       return false;
     }
@@ -1717,8 +1739,10 @@ export function useEditor(params: UseEditorParams): void {
    * edit would be pure cost. Critically, this only DECIDES what the next indent inserts; it never
    * rewrites a line (FR-018d).
    */
-  const reinferIndent = (text: string): void => {
-    inferredRef.current = inferIndent(text);
+  const reinferIndent = (text: string, authoritative?: InferredIndent): void => {
+    // 082 FR-103 — the authority read the document's indentation once; every view adopts that answer. Only a
+    // sender that carries none leaves this view to read the text it holds.
+    inferredRef.current = authoritative !== undefined ? authoritative : inferIndent(text);
     refreshIndent();
   };
 
@@ -1754,6 +1778,7 @@ export function useEditor(params: UseEditorParams): void {
       ...(opts?.navigation ? { navigation: opts.navigation } : {}),
     });
     if (loaded && loaded.ok === true) {
+      clearEditorLoadFailed(panelId);
       configRef.current = {
         filePath: absPath,
         encoding: loaded.encoding,
@@ -1791,6 +1816,7 @@ export function useEditor(params: UseEditorParams): void {
       // the OLD language. The file would open with its content and no highlighting.
       refreshLanguage();
     } else if (loaded && loaded.ok === false && opts?.navigation && isMissingReason(loaded.reason)) {
+      markEditorLoadFailed(panelId);
       /*
        * 044 FR-106d — a Back / Forward step onto a file that is gone or cannot be read. Main has MOVED the
        * position and replaced the document with an empty, unloadable one at that path (its reset reaches this
@@ -1816,6 +1842,7 @@ export function useEditor(params: UseEditorParams): void {
       republishCounts();
       refreshLanguage();
     } else if (loaded && loaded.ok === false) {
+      markEditorLoadFailed(panelId);
       // A deliberate open of a bad/missing file: warn immediately (single file).
       fileMissingRef.current = isMissingReason(loaded.reason);
       // 059 review R2 — a not-decodable refusal names the encoding it was read as.
@@ -2075,10 +2102,20 @@ export function useEditor(params: UseEditorParams): void {
 
       // Debounced auto-save (Phase C) — only when enabled and the doc is pathed.
       if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+      // One pending auto-save per panel: a timer a previous view of this panel left behind is replaced, not doubled.
+      const leftBehind = pendingAutoSaves.get(panelId);
+      if (leftBehind !== undefined) clearTimeout(leftBehind.timer);
       if (metaRef.current.settings.autoSave && configRef.current.filePath) {
-        autoSaveTimer.current = setTimeout(() => {
-          if (dirtyRef.current) void save();
+        const timer: ReturnType<typeof setTimeout> = setTimeout(() => {
+          autoSaveTimer.current = null;
+          if (pendingAutoSaves.get(panelId)?.timer === timer) pendingAutoSaves.delete(panelId);
+          void autoSaveNow();
         }, metaRef.current.settings.autoSaveDebounceMs);
+        autoSaveTimer.current = timer;
+        pendingAutoSaves.set(panelId, { timer, flush: () => void autoSaveNow(true) });
+        ensureUnloadFlush();
+      } else {
+        pendingAutoSaves.delete(panelId);
       }
     });
 
@@ -2154,7 +2191,8 @@ export function useEditor(params: UseEditorParams): void {
                 key: 'Mod-z',
                 preventDefault: true,
                 run: () => {
-                  win()?.editor?.undo({ panelId, viewId });
+                  // 082 FR-104 — after this view's pending keystrokes reach the authority, in press order.
+                  void replica.whenSettled(() => win()?.editor?.undo({ panelId, viewId }));
                   return true;
                 },
               },
@@ -2163,7 +2201,7 @@ export function useEditor(params: UseEditorParams): void {
                 mac: 'Mod-Shift-z',
                 preventDefault: true,
                 run: () => {
-                  win()?.editor?.redo({ panelId, viewId });
+                  void replica.whenSettled(() => win()?.editor?.redo({ panelId, viewId }));
                   return true;
                 },
               },
@@ -2171,7 +2209,7 @@ export function useEditor(params: UseEditorParams): void {
                 key: 'Mod-Shift-z',
                 preventDefault: true,
                 run: () => {
-                  win()?.editor?.redo({ panelId, viewId });
+                  void replica.whenSettled(() => win()?.editor?.redo({ panelId, viewId }));
                   return true;
                 },
               },
@@ -2543,9 +2581,34 @@ export function useEditor(params: UseEditorParams): void {
         changes: apply.changes,
         // An undo restores the cursor set from before the edit — but ONLY in the view that invoked
         // it. Elsewhere it would wrench the user's viewport to an edit they did not make (FR-026f).
+        // Clamped to the document it now has (082 FR-105): the recorded positions can lie past its end.
         ...(apply.selection
-          ? { selection: EditorSelection.fromJSON(apply.selection), scrollIntoView: true }
+          ? {
+              selection: EditorSelection.fromJSON(
+                clampSelectionJson(apply.selection, apply.changes.newLength),
+              ),
+              scrollIntoView: true,
+            }
           : {}),
+        annotations: fromAuthority.of(true),
+      });
+      publishState();
+      // 082 FR-105 — after an Undo or Redo with nothing of ours in flight, this view must show exactly the text
+      // the authority holds, which is what Save writes. Adopt the authority's text when they differ.
+      if (change.kind !== 'edit' && !replica.pending) void adoptAuthorityText(change.version);
+    };
+
+    /** Replace this view's text with the authority's when the two differ and nothing newer is in play. */
+    const adoptAuthorityText = async (version: number): Promise<void> => {
+      const state = await win()?.editor?.getContent?.(panelId);
+      const target = viewRef.current;
+      if (!state || !target || cancelled || replica.pending || state.version !== version) return;
+      if (replica.version !== version) return;
+      const shown = target.state.doc.toString();
+      if (shown === state.text) return;
+      target.dispatch({
+        changes: { from: 0, to: target.state.doc.length, insert: state.text },
+        selection: { anchor: Math.min(target.state.selection.main.head, state.text.length) },
         annotations: fromAuthority.of(true),
       });
       publishState();
@@ -2593,7 +2656,7 @@ export function useEditor(params: UseEditorParams): void {
         target.dispatch({ effects: EditorView.scrollIntoView(anchor, { y: 'start' }) });
       }
       publishState();
-      reinferIndent(reset.text); // a different document — read what IT does (FR-018a)
+      reinferIndent(reset.text, reset.indent); // a different document — read what IT does (FR-018a)
       refreshLanguage(); // …and re-highlight it
       /*
        * …and COUNT it, rather than leaving that to the dispatch above (040 FR-003).
@@ -2712,6 +2775,16 @@ export function useEditor(params: UseEditorParams): void {
       // 024 US1 (FR-001a): the document's wrap changed at the authority — possibly because a
       // Panel in ANOTHER window toggled it. One document, one answer, so this view follows.
       if (typeof msg.wordWrap === 'boolean') applyWordWrapFromSync(wrapDocKeyRef.current, msg.wordWrap);
+      // 082 FR-102 — another view set or cleared the document's language override. Adopt it now, and the
+      // indentation it decides with it, so this view's next keystroke already uses both.
+      if (msg.language !== undefined) {
+        const { languageId } = msg.language;
+        if (languageId === null) {
+          refreshLanguage();
+        } else {
+          adoptLanguageOverride(languageId);
+        }
+      }
       if (typeof msg.dirty === 'boolean') dirtyRef.current = msg.dirty;
       /*
        * 059 — the meta relay: the document's encoding, BOM, whether it was chosen, and its line format, as the
@@ -2761,7 +2834,16 @@ export function useEditor(params: UseEditorParams): void {
      * Adopt the authority's state as this replica's starting point, then replay whatever arrived
      * while we were asking for it — dropping anything already included in the version we were given.
      */
-    const initialise = (state: { text: string; version: number; dirty: boolean }): void => {
+    /** Take the language another view chose for this document (082 FR-102): its highlighting and its indentation. */
+    const adoptLanguageOverride = (languageId: string): void => {
+      const view = viewRef.current;
+      const fresh = claimLanguage(panelId);
+      setPanelLanguage(panelId, { languageId, source: 'override' });
+      refreshIndent();
+      if (view) void applyLanguage(view, languageId, () => viewRef.current === view && fresh());
+    };
+
+    const initialise = (state: { text: string; version: number; dirty: boolean; indent?: InferredIndent; languageOverride?: string | null }): void => {
       if (cancelled) return;
       replica.reset(state.version);
       dirtyRef.current = state.dirty;
@@ -2797,8 +2879,10 @@ export function useEditor(params: UseEditorParams): void {
       publishState();
       // 059 FR-030 — the indicators show on EVERY editor panel, an untitled one included.
       publishFormat();
-      reinferIndent(state.text); // what does THIS file already do? (FR-018a)
+      reinferIndent(state.text, state.indent); // what does the document already do? (FR-018a)
       refreshLanguage(); // the document's identity is now known — highlight it
+      // A language another view chose before this one mounted (a second window, a moved panel) is the document's too.
+      if (typeof state.languageOverride === 'string') adoptLanguageOverride(state.languageOverride);
       /*
        * …and COUNT it (040 FR-003, US1 AS1, and the spec's "empty document" Edge Case).
        *
@@ -3074,7 +3158,9 @@ export function useEditor(params: UseEditorParams): void {
       // 049: the view is gone, so its live capture goes with it (the saved entry above answers from here on).
       unregisterStateCapture();
       offSync?.();
-      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+      // 082 FR-109 — a pending auto-save is NOT cancelled with the view: hiding or moving an editor must not
+      // postpone or drop the write. It stays armed in `pendingAutoSaves` and fires on its own debounce;
+      // `disposeEditor` is what cancels it, because a destroyed panel's edit is the user's to keep or discard.
       unregisterPanelFocus(panelId);
       unregisterPanelSearch(panelId);
       // NB: the panel's LANGUAGE is not removed here (#295). A language the user picked is their
@@ -3101,8 +3187,36 @@ export function useEditor(params: UseEditorParams): void {
   }, [container, panelId]);
 }
 
+/**
+ * Auto-saves armed and not yet fired, by panel (082 FR-109). A view that goes away leaves its entry standing, so
+ * the write still happens one debounce after the last edit; only an explicit destroy ({@link disposeEditor}) cancels it.
+ */
+const pendingAutoSaves = new Map<string, { timer: ReturnType<typeof setTimeout>; flush: () => void }>();
+
+/**
+ * The window holding these edits is closing (082 FR-109): write each pending auto-save now, since the timer dies with
+ * the window and the debounce would never run out.
+ */
+function flushPendingAutoSaves(): void {
+  for (const [panelId, pending] of [...pendingAutoSaves]) {
+    clearTimeout(pending.timer);
+    pendingAutoSaves.delete(panelId);
+    pending.flush();
+  }
+}
+let unloadFlushRegistered = false;
+/** Listen for the window closing, once, the first time an auto-save is armed (not at import: some hosts have no window). */
+function ensureUnloadFlush(): void {
+  if (unloadFlushRegistered || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  unloadFlushRegistered = true;
+  window.addEventListener('beforeunload', flushPendingAutoSaves);
+}
+
 /** Remove the renderer-side editor state (called on explicit Panel destroy). */
 export function disposeEditor(panelId: string): void {
+  const pending = pendingAutoSaves.get(panelId);
+  if (pending !== undefined) clearTimeout(pending.timer);
+  pendingAutoSaves.delete(panelId);
   // Read the document key BEFORE the state goes: it is derived from this panel's `filePath`, and
   // `removeEditorState` is what takes that away.
   const docKey = wordWrapDocKey(getEditorState(panelId)?.filePath ?? null, panelId);
@@ -3167,10 +3281,10 @@ function reportSaveError(reason: string, ownerKind: 'project' | 'subworkspace'):
   const message =
     reason === 'out-of-tree'
       ? ownerKind === 'subworkspace'
-        ? 'This editor belongs to a sub-workspace, so it can only be saved OUTSIDE every open project. Choose a location outside your projects.'
-        : 'This editor belongs to a project, so it can only be saved INSIDE that project’s folder. Choose a location within the project.'
+        ? 'That location is inside an open project, and this editor belongs to a sub-workspace, so the file was not saved. Choose a location outside your projects.'
+        : 'That location is outside this editor’s project, so the file was not saved. Choose a location within the project.'
       : reason === 'no-location'
-        ? 'Choose where to save first.'
+        ? 'The file has no location yet, so it was not saved. Choose where to save it.'
         : 'Save failed — the file may be missing, locked, or read-only.';
-  showEditorNotice({ title: 'Cannot save', message });
+  showEditorNotice({ title: 'File not saved', message });
 }

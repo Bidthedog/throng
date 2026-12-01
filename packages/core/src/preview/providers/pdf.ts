@@ -9,11 +9,13 @@
  * Pure data — no OS, no DOM.
  */
 import type { PreviewProviderDescriptor } from '../provider.js';
-import { maxFileBytesSetting } from './media-settings.js';
+import { maxFileBytesSetting, rememberViewSetting } from './media-settings.js';
 
 export const pdfProvider: PreviewProviderDescriptor = {
   id: 'pdf',
   displayName: 'PDF',
+  // 082 FR-164, FR-180: the guide page F1 opens over this type's preview, at its top.
+  help: { page: 'images-pdfs-svg-html' },
   extensions: ['.pdf'],
   kind: 'binary',
   // 075 FR-075c (the maintainer, 2026-11-20) — the PDF's own pages, one per sheet of paper, each fitted whole.
@@ -26,5 +28,5 @@ export const pdfProvider: PreviewProviderDescriptor = {
   maxFileBytesSetting: 'maxFileBytes',
   // FR-062b — Ctrl+G and the menus' Go to… go to a page.
   goTo: 'page',
-  settings: [maxFileBytesSetting('PDFs', 100 * 1024 * 1024)],
+  settings: [maxFileBytesSetting('PDFs', 100 * 1024 * 1024), rememberViewSetting('PDF')],
 };

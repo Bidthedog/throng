@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { BlockRendererEntry } from '../blocks/block-renderers.js';
 import type { DiagramTheme } from './diagram-theme.js';
-import { DiagramFrame } from './diagram-frame.js';
+import { DiagramFrame, type DiagramFrameRemember } from './diagram-frame.js';
 import { Spinner } from '../../common/loading.js';
 import '../loading-placeholder.css';
 
@@ -44,6 +44,8 @@ export interface DiagramBlockProps {
   hatch?: boolean;
   /** 074 (2026-11-20) — the scale the drawing is shown at, on every change: for the status bar's zoom readout. */
   onScale?: (scale: number) => void;
+  /** Passed to `DiagramFrame` — 082 FR-178: a standalone Image or SVG preview remembers its view. */
+  remember?: DiagramFrameRemember;
 }
 
 export function DiagramBlock({
@@ -59,6 +61,7 @@ export function DiagramBlock({
   scrolls = false,
   hatch = true,
   onScale,
+  remember,
 }: DiagramBlockProps): ReactElement {
   // 074 — a picture is not a diagram: the entry names what it draws, for the notices.
   const noun = entry.noun ?? 'diagram';
@@ -116,6 +119,7 @@ export function DiagramBlock({
           scrolls={scrolls}
           hatch={hatch}
           onScale={onScale}
+          {...(remember ? { remember } : {})}
         />
       ) : null}
     </div>

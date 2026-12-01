@@ -10,7 +10,8 @@ import { EditorPanel } from '../editor/editor-panel.js';
 import { FindInFilesPanel } from '../find-in-files/find-in-files-panel.js';
 import { PanelDropTarget, type DropContext } from '../editor/drop-target.js';
 import { TreeDropTarget } from '../editor/tree-drop-target.js';
-import { openFileInPanel, previewEditorOpen } from '../editor/editor-open.js';
+import { openFileInPanel, openFileInTab, previewEditorOpen } from '../editor/editor-open.js';
+import { openDroppedFiles } from '../editor/open-dropped-files.js';
 import { findEditorPanelByPath } from '../editor/editor-state.js';
 import { collectPanels, FIND_IN_FILES_KIND, PREVIEW_KIND } from '@throng/core';
 import { openFileInEmptyPanel, previewProjectForDrop } from './open-dropped-file.js';
@@ -260,6 +261,15 @@ export function PanelBody({
           // THIS panel — the one the file was dropped on. A drop is a gesture at a PLACE, and routing it
           // to whichever editor happened to be active last ignores the only thing the gesture said.
           onOpen={(absPath) => void openFileInPanel(ws, tabId, panel.id, absPath)}
+          // 082 FR-129 — several files dropped together: the first here, each further one in a new editor of its own.
+          onDropAll={(absPaths) =>
+            void openDroppedFiles(absPaths, {
+              first: (absPath) => openFileInPanel(ws, tabId, panel.id, absPath),
+              further: async (absPath) => {
+                await openFileInTab(ws, tabId, absPath, 'new');
+              },
+            })
+          }
         >
           <EditorPanel
             panel={panel}

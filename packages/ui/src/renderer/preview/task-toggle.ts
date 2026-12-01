@@ -44,7 +44,10 @@ export function taskToggleFor(box: HTMLInputElement, source: string): TaskToggle
   // Core's grammar — the one main relocates by — so the fingerprint cannot drift from it.
   const itemText = taskItemText(sourceLine) ?? (box.parentElement?.textContent ?? '').trim();
   // FR-027 — which of several identical items this is, counted in the text the reader saw.
-  const occurrence = taskOccurrence(source, line, itemText);
+  // 082 FR-067: the drawn lines are the boxes the preview's own parse drew, read off the page.
+  const scope = box.closest('[data-testid^="preview-"]') ?? box.ownerDocument.body;
+  const drawnLines = new Set([...scope.querySelectorAll(`input[${TASK_LINE_ATTRIBUTE}]`)].map((b) => Number(b.getAttribute(TASK_LINE_ATTRIBUTE))));
+  const occurrence = taskOccurrence(source, line, itemText, drawnLines);
   return { line, expectChecked: box.defaultChecked, itemText, ...(occurrence !== undefined ? { occurrence } : {}) };
 }
 
@@ -69,9 +72,9 @@ export function taskNoticeMessage(reason: TaskToggleRefusal, encoding?: Encoding
       return 'The task is no longer where the preview shows it — the file changed. Try again once the preview updates.';
     default: {
       // 059 FR-053 — a file refused for what it IS: core's one sentence, the one every surface says.
-      if (isTextRefusal(reason)) return `The file was left unchanged. ${refusalMessage(reason, encoding)}`;
+      if (isTextRefusal(reason)) return `${refusalMessage(reason, encoding)} The file was left unchanged.`;
       const why = failureWording(reason, encoding);
-      return `The file was left unchanged: ${why}.`;
+      return `${why.charAt(0).toUpperCase()}${why.slice(1)}, so the file was left unchanged.`;
     }
   }
 }

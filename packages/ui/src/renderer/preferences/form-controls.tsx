@@ -12,6 +12,7 @@ import {
 import { FolderPicker } from '../common/folder-picker.js';
 import { IconButton } from '../common/icon-button.js';
 import { MapControl } from './map-control.js';
+import { ExternalProgramsSettingControl } from './external-programs-editor.js';
 import { ListSettingControl } from './list-editor.js';
 import { useFieldNotice } from './field-notice.js';
 import { logExpected, typedProblem } from '@throng/core';
@@ -98,6 +99,8 @@ export function SettingControl(props: SettingControlProps): ReactElement {
     // `terminals.flavours` does not crash, it renders as a TEXT FIELD full of "[object Object]".
     case 'map':
     case 'records':
+      // 082 FR-014c — the external programs have their own editor: a row per program on this platform, Browse, Clear.
+      if (props.descriptor.key === 'externalPrograms.paths') return <ExternalProgramsSettingControl />;
       return (
         <ListSettingControl
           descriptor={props.descriptor}
