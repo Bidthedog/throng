@@ -56,3 +56,34 @@ export function maxFileBytesSetting(noun: string, shipped: number): ProviderSett
     display: 'MB',
   };
 }
+
+/**
+ * 073 FR-013, FR-039a, FR-060b, FR-060d — a grid's three view defaults: wrap its cells, lock its first row, lock its first
+ * column. Each panel's status-bar toggle overrides its own. The CSV Preview Editor's, and the spreadsheet preview's (#772
+ * follow-up, 2026-12-02). All ship off.
+ */
+export function gridViewSettings(): ProviderSettingDeclaration[] {
+  return [
+    {
+      leaf: 'wrapCells',
+      label: 'Wrap cells',
+      description: 'Show every cell in full: line breaks kept, values wrapped, rows as tall as their tallest cell.',
+      control: 'toggle',
+      default: false,
+    },
+    {
+      leaf: 'lockFirstRow',
+      label: 'Lock first row',
+      description: 'Keep the first row in view however far you scroll down.',
+      control: 'toggle',
+      default: false,
+    },
+    {
+      leaf: 'lockFirstColumn',
+      label: 'Lock first column',
+      description: 'Keep the first column in view however far you scroll across.',
+      control: 'toggle',
+      default: false,
+    },
+  ];
+}

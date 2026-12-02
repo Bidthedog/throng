@@ -119,9 +119,10 @@ describe('the CSV Wrap cells setting (FR-013)', () => {
     expect(row).toMatchObject({ label: 'CSV: Wrap cells', control: 'toggle', subsection: 'CSV' });
   });
 
-  it('only the CSV provider offers the per-panel wrap toggle', () => {
+  it('the CSV and spreadsheet providers offer the per-panel wrap toggle (FR-050d), and no other', () => {
     expect(SHIPPED_PREVIEW_PROVIDERS.get('csv')?.wrapToggle).toBe(true);
-    expect(SHIPPED_PREVIEW_PROVIDERS.get('spreadsheet')?.wrapToggle).toBeUndefined();
+    expect(SHIPPED_PREVIEW_PROVIDERS.get('spreadsheet')?.wrapToggle).toBe(true);
+    expect(SHIPPED_PREVIEW_PROVIDERS.list().filter((p) => p.wrapToggle === true).map((p) => p.id).sort()).toEqual(['csv', 'spreadsheet']);
   });
 });
 
@@ -142,9 +143,10 @@ describe('the CSV lock settings (FR-060d)', () => {
     expect(rows.find((d) => d.key.endsWith('.csv.lockFirstColumn'))).toMatchObject({ label: 'CSV: Lock first column', control: 'toggle', subsection: 'CSV' });
   });
 
-  it('only the CSV provider offers the per-panel lock toggles', () => {
+  it('the CSV and spreadsheet providers offer the per-panel lock toggles (FR-050d), and no other', () => {
     expect(SHIPPED_PREVIEW_PROVIDERS.get('csv')?.lockToggles).toBe(true);
-    expect(SHIPPED_PREVIEW_PROVIDERS.get('spreadsheet')?.lockToggles).toBeUndefined();
+    expect(SHIPPED_PREVIEW_PROVIDERS.get('spreadsheet')?.lockToggles).toBe(true);
+    expect(SHIPPED_PREVIEW_PROVIDERS.list().filter((p) => p.lockToggles === true).map((p) => p.id).sort()).toEqual(['csv', 'spreadsheet']);
   });
 });
 

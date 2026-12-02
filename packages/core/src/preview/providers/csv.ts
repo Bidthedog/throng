@@ -11,7 +11,7 @@
  */
 import { CSV_LONG_CELL_THRESHOLD } from '../../csv/cell-text.js';
 import type { PreviewProviderDescriptor } from '../provider.js';
-import { rememberViewSetting } from './media-settings.js';
+import { gridViewSettings, rememberViewSetting } from './media-settings.js';
 
 
 
@@ -73,32 +73,8 @@ export const csvProvider: PreviewProviderDescriptor = {
       control: 'toggle',
       default: true,
     },
-    // FR-013, FR-060b — wrap cells.
-    {
-      leaf: 'wrapCells',
-      label: 'Wrap cells',
-      description:
-        'Show every cell in full: line breaks kept, values wrapped, rows as tall as their tallest cell.',
-      control: 'toggle',
-      default: false,
-    },
-    // FR-039a, FR-060d — lock the first row and first column.
-    {
-      leaf: 'lockFirstRow',
-      label: 'Lock first row',
-      description:
-        'Keep the first row in view however far you scroll down.',
-      control: 'toggle',
-      default: false,
-    },
-    {
-      leaf: 'lockFirstColumn',
-      label: 'Lock first column',
-      description:
-        'Keep the first column in view however far you scroll across.',
-      control: 'toggle',
-      default: false,
-    },
+    // FR-013, FR-060b — wrap cells; FR-039a, FR-060d — lock the first row and first column.
+    ...gridViewSettings(),
     rememberViewSetting('CSV'),
   ],
 };

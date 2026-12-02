@@ -89,7 +89,7 @@ describe('editorSettings parser (006, contracts/config-additions.md)', () => {
           mermaid: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive' },
           // 073 — the CSV Preview Editor ships Preview (Q2); the binary Spreadsheet provider its own two leaves.
           csv: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', editLongCellsInDialog: true, longCellThreshold: 50, multiLineCellsInDialog: true, wrapCells: false, lockFirstRow: false, lockFirstColumn: false, rememberView: true },
-          spreadsheet: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', firstRowHeader: false, maxPreviewBytes: 25 * 1024 * 1024 },
+          spreadsheet: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', firstRowHeader: false, maxPreviewBytes: 25 * 1024 * 1024, wrapCells: false, lockFirstRow: false, lockFirstColumn: false },
           // 074 FR-010, FR-011 — the four media providers, each shipping Throng Preview and its own size cap.
           image: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', maxFileBytes: 52428800, transparencyHatch: true, rememberView: true },
           svg: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', maxFileBytes: 10485760, transparencyHatch: true, rememberView: true },
@@ -350,7 +350,7 @@ describe('editorSettings parser (006, contracts/config-additions.md)', () => {
           mermaid: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive' },
           // 073 — the CSV Preview Editor ships Preview (Q2); the binary Spreadsheet provider its own two leaves.
           csv: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', editLongCellsInDialog: true, longCellThreshold: 50, multiLineCellsInDialog: true, wrapCells: false, lockFirstRow: false, lockFirstColumn: false, rememberView: true },
-          spreadsheet: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', firstRowHeader: false, maxPreviewBytes: 25 * 1024 * 1024 },
+          spreadsheet: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', firstRowHeader: false, maxPreviewBytes: 25 * 1024 * 1024, wrapCells: false, lockFirstRow: false, lockFirstColumn: false },
           // 074 FR-010, FR-011 — the four media providers, at their shipped values.
           image: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', maxFileBytes: 52428800, transparencyHatch: true, rememberView: true },
           svg: { enabled: true, defaultOpenAction: 'preview', openTarget: 'lastActive', maxFileBytes: 10485760, transparencyHatch: true, rememberView: true },

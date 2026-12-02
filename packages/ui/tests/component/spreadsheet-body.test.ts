@@ -244,6 +244,43 @@ describe('SpreadsheetBody', () => {
       expect(wrap).not.toHaveBeenCalled();
     });
 
+    // FR-050d (2026-12-02) — the panel's choice, else the setting, as the CSV Preview Editor draws them.
+    it('locks the first row and column and wraps by the panel’s choice, else the setting', async () => {
+      const view = mount('throng-preview://source/s1?rev=1', { lockFirstRowChoice: true, lockFirstColumnChoice: true });
+      await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+      expect(document.querySelector('.data-grid__row--locked')).not.toBeNull();
+      expect(document.querySelector('.data-grid__cell--locked-col')).not.toBeNull();
+      expect(document.querySelector('.data-grid__cell--wrap')).toBeNull();
+      view.rerender(
+        createElement(ContextMenuProvider, {
+          children: createElement(SpreadsheetBody, props('throng-preview://source/s1?rev=1', { providerSettings: { enabled: true, wrapCells: true } })),
+        }),
+      );
+      await waitFor(() => expect(document.querySelector('.data-grid__cell--wrap')).not.toBeNull());
+      expect(document.querySelector('.data-grid__row--locked')).toBeNull();
+    });
+
+    // #769 — as in the CSV Preview Editor: with whole columns selected, every menu sizes every one of them.
+    it('offers Auto Fit, Column Width… and Reset for every selected column, on a cell’s menu and the corner’s', async () => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        () => ({ font: '', measureText: (t: string) => ({ width: t.length * 8 }) }) as unknown as CanvasRenderingContext2D,
+      );
+      mount('throng-preview://source/s1?rev=1');
+      await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+      const width = (c: number): number => Number.parseFloat(colHead(c).style.width);
+      fireEvent.contextMenu(document.querySelector<HTMLElement>('[data-grid-cell][data-row="0"][data-col="0"]')!, { clientX: 5, clientY: 5 });
+      expect(screen.queryByTestId('menu-item-Auto Fit Column')).toBeNull();
+      fireEvent.keyDown(document.body);
+      fireEvent.contextMenu(document.querySelector<HTMLElement>('[data-grid-corner]')!, { clientX: 5, clientY: 5 });
+      fireEvent.click(screen.getByTestId('menu-item-Auto Fit Columns'));
+      // Two characters, 16 px, plus 14 px, clamped to the 40 px minimum.
+      expect([width(0), width(1)]).toEqual([40, 40]);
+      fireEvent.contextMenu(document.querySelector<HTMLElement>('[data-grid-cell][data-row="0"][data-col="1"]')!, { clientX: 5, clientY: 5 });
+      fireEvent.click(screen.getByTestId('menu-item-Reset Column Widths'));
+      expect(width(0)).toBe(width(1));
+      expect(width(0)).toBeGreaterThan(40);
+    });
+
     // FR-037g (convergence T104) — both grids: each Copy variant carries the copy icon, as the CSV grid's do.
     it('draws the copy icon on Copy as, Copy as Rich Text and Copy as Plain Text', async () => {
       mount('throng-preview://source/s1?rev=1');
@@ -291,8 +328,8 @@ describe('SpreadsheetBody', () => {
         // v1 review (#732): Print… is the panel's title menu's, so no grid menu draws it.
         ['cell', cellEl, ['Copy as', 'Select All', 'Go to Row…']],
         ['row header', () => rowHead(0), ['Copy as', 'Select All', 'Go to Row…']],
-        ['column header', () => colHead(0), ['Copy as', 'Column Width…', 'Reset Column Width']],
-        ['corner', corner, ['Copy as', 'Go to Row…']],
+        ['column header', () => colHead(0), ['Copy as', 'Auto Fit Column', 'Column Width…', 'Reset Column Width']],
+        ['corner', corner, ['Copy as', 'Go to Row…', 'Auto Fit Columns', 'Column Width…', 'Reset Column Widths']],
       ];
       for (const [name, target, expected] of menus) {
         fireEvent.contextMenu(target(), { clientX: 5, clientY: 5 });
@@ -401,21 +438,15 @@ describe('SpreadsheetBody', () => {
     expect(screen.queryByTestId('menu-item-Edit in Dialog…')).toBeNull();
   });
 
-  it('never wraps: a workbook has no Wrap, whatever a stray choice or setting says (FR-013)', async () => {
+  // FR-050d (2026-12-02) supersedes "a workbook has no Wrap": the panel's choice wraps it, a row as tall as its lines.
+  it('wraps by the panel’s choice: line breaks kept, the row as tall as its lines (FR-013, FR-050d)', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       () => ({ font: '', measureText: (t: string) => ({ width: t.length * 8 }) }) as unknown as CanvasRenderingContext2D,
     );
     bytes = book({ Data: [['h'], ['x\ny\nz']] });
     mount('throng-preview://source/s1?rev=1', { wrapChoice: true });
-    await waitFor(() => expect(cell(1, 0)).toBe('x\ny\nz'.replace(/\n/g, '⏎')));
-    expect(Number.parseFloat(document.querySelector<HTMLElement>('[role="rowheader"][data-row="1"]')!.style.height)).toBe(22);
-  });
-
-  it('never locks: a workbook has no lock, whatever a stray choice says (FR-039a)', async () => {
-    mount('throng-preview://source/s1?rev=1', { lockFirstRowChoice: true, lockFirstColumnChoice: true });
-    await waitFor(() => expect(cell(0, 0)).toBe('h1'));
-    expect(document.querySelector('.data-grid__row--locked')).toBeNull();
-    expect(document.querySelector('.data-grid__cell--locked-col')).toBeNull();
+    await waitFor(() => expect(cell(1, 0)).toBe('x\ny\nz'));
+    expect(Number.parseFloat(document.querySelector<HTMLElement>('[role="rowheader"][data-row="1"]')!.style.height)).toBe(66);
   });
 
   it('never opens a cell editor (read-only, FR-001)', async () => {
