@@ -129,6 +129,11 @@ export interface PreviewProviderDescriptor {
   /** 073 FR-050a — the provider's grid is read-only (a workbook): its status bar carries a permanent Read-only marker. */
   readOnly?: boolean;
   /**
+   * #772 — the provider shows a document's front matter under its own `showFrontMatter` setting, and its status bar and
+   * body menu carry a toggle that flips that setting for every preview of the type.
+   */
+  frontMatterToggle?: boolean;
+  /**
    * 073 FR-030 — text providers only: the preview EDITS its document (the CSV Preview Editor). Main shows
    * its edits at once rather than after the update delay, the chrome lets its body own paste, cut and
    * drop, and its run may open the file as a document of its own on the first edit (research R1).

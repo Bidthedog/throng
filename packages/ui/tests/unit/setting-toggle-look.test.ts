@@ -44,10 +44,10 @@ describe('every setting toggle on a status bar is drawn by the shared button', (
     });
   }
 
-  it('the preview bar draws its four toggles that way: cell dialog, Wrap, Lock first row, Lock first column', () => {
+  it('the preview bar draws its five toggles that way: cell dialog, Wrap, Lock first row, Lock first column, Show front matter (#772)', () => {
     const src = read('packages/ui/src/renderer/preview/preview-status-bar.tsx');
-    expect(src.match(/<SettingToggleButton/g)?.length).toBe(4);
-    for (const token of ['cellDialog', 'wrapCells', 'lockFirstRow', 'lockFirstColumn']) {
+    expect(src.match(/<SettingToggleButton/g)?.length).toBe(5);
+    for (const token of ['cellDialog', 'wrapCells', 'lockFirstRow', 'lockFirstColumn', 'frontMatter']) {
       expect(src).toMatch(new RegExp(`<SettingToggleButton\\s+token="${token}"`));
     }
   });

@@ -34,7 +34,7 @@ const EXPECTED_KEYS = [
   // 076 FR-002: the terminal status bar's three per-panel toggles.
   'rememberCommand', 'rememberDirectory', 'terminalNotifications',
   'cellDialog',
-  'insertRowAbove', 'insertRowBelow', 'insertColumnLeft', 'insertColumnRight', 'resetColumnWidth', 'goToRow', 'wrapCells', 'lockFirstRow', 'lockFirstColumn', 'readOnly',
+  'insertRowAbove', 'insertRowBelow', 'insertColumnLeft', 'insertColumnRight', 'resetColumnWidth', 'goToRow', 'wrapCells', 'lockFirstRow', 'lockFirstColumn', 'readOnly', 'frontMatter',
   // 075 FR-024 — one per canonical callout type.
   'calloutNote', 'calloutAbstract', 'calloutInfo', 'calloutTodo', 'calloutTip', 'calloutSuccess', 'calloutQuestion',
   'calloutWarning', 'calloutFailure', 'calloutDanger', 'calloutBug', 'calloutExample', 'calloutQuote',
@@ -66,9 +66,9 @@ describe('icon keys (069 FR-010 to FR-012)', () => {
   // #732 added `flag`, the Flag rows' icon, and `unflag`, the crossed-out flag on Unflag.
   // #748 added `pictureBackdrop`, the picture preview's backdrop button, then `colourPicker` and `eyedropper` for the
   // shared colour picker.
-  it('is the 201 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag) and three from #748 (the picture backdrop, the unset colour field and Pick from Screen)', () => {
+  it('is the 202 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag), three from #748 (the picture backdrop, the unset colour field and Pick from Screen) and one from #772 (Show front matter)', () => {
     expect([...ICON_KEYS]).toEqual(EXPECTED_KEYS);
-    expect(ICON_KEYS).toHaveLength(201);
+    expect(ICON_KEYS).toHaveLength(202);
     expect(ICON_KEYS).not.toContain('notifications');
   });
 

@@ -206,10 +206,12 @@ export const preview = (over: Partial<Parameters<typeof previewContentMenu>[0]>)
 export const toggle = { on: true, onToggle: noop };
 export const GRID_TOGGLES = { wrap: toggle, lockFirstRow: toggle, lockFirstColumn: toggle };
 export const gridSel: GridSelection = { active: { row: 0, col: 0 }, anchor: { row: 0, col: 0 } } as GridSelection;
+/** Every cell of the swept 5 × 5 file, as the corner leaves the selection (073 FR-008b). */
+const everyCell: GridSelection = { anchor: { row: 0, col: 0 }, active: { row: 4, col: 4 } } as GridSelection;
 export const csv = (target: CsvGridMenuArgs['target'], copied: CsvGridMenuArgs['copied']): MenuAction[] =>
   csvGridMenu({
     target,
-    sel: target.kind === 'row' ? { ...gridSel, rows: true } : gridSel,
+    sel: target.kind === 'row' ? { ...gridSel, rows: true } : target.kind === 'corner' ? everyCell : gridSel,
     range: { top: 0, bottom: 1, left: 0, right: 1 },
     rowCount: 5,
     colCount: 5,
@@ -222,7 +224,7 @@ export const csv = (target: CsvGridMenuArgs['target'], copied: CsvGridMenuArgs['
     actions: new Proxy({} as CsvGridMenuArgs['actions'], { get: () => noop }),
   });
 export const sheet = (target: CsvGridMenuArgs['target']): MenuAction[] =>
-  spreadsheetMenu({ target, keybindings: ALL_BOUND, copyFormat: 'rich', toggles: GRID_TOGGLES, actions: { copy: noop, selectAll: noop, goToRow: noop, columnWidth: noop, resetWidth: noop } });
+  spreadsheetMenu({ target, sel: target.kind === 'corner' ? everyCell : gridSel, rowCount: 5, colCount: 5, keybindings: ALL_BOUND, copyFormat: 'rich', toggles: GRID_TOGGLES, actions: { copy: noop, selectAll: noop, goToRow: noop, columnWidth: noop, resetWidth: noop, fitColumns: noop } });
 
 export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
   { name: 'Explorer file', build: () => explorer('file', 'src/app.ts') },
@@ -303,7 +305,7 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
         },
       }),
   },
-  { name: 'Preview body', build: () => preview({ fold: previewFold(false) }) },
+  { name: 'Preview body', build: () => preview({ fold: previewFold(false), frontMatter: { on: true, toggle: noop } }) },
   { name: 'Preview body', build: () => preview({ fold: previewFold(true) }) },
   {
     name: 'Preview body',

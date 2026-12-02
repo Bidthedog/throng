@@ -77,6 +77,11 @@ export interface PreviewStatusBarProps {
   /** 073 FR-039a — a provider whose grid locks its first row / column: whether each is on for THIS panel, and the toggle's click. */
   lockFirstRow?: { on: boolean; onToggle: () => void };
   lockFirstColumn?: { on: boolean; onToggle: () => void };
+  /**
+   * #772 — a provider that shows front matter: whether its Show front matter setting is on, and the toggle's click, which
+   * flips the setting for every preview of the type. Absent for every other provider.
+   */
+  frontMatter?: { on: boolean; onToggle: () => void };
   /** 073 FR-050a — a read-only grid (a workbook): the bar carries the permanent **Read-only** marker. */
   readOnly?: boolean;
   /** 074 R8 — the body's own readout (an image's size, a PDF's page); omitted, `null` or empty shows nothing. */
@@ -113,6 +118,8 @@ const WRAP_LABEL = 'Wrap cells';
 /** The two lock toggles' names (FR-039a). */
 const LOCK_ROW_LABEL = 'Lock first row';
 const LOCK_COLUMN_LABEL = 'Lock first column';
+/** #772 — the Show front matter toggle's name: the setting's own label (`markdownProvider`). */
+const FRONT_MATTER_LABEL = 'Show front matter';
 
 function PreviewStatusBarView({
   panelId,
@@ -127,6 +134,7 @@ function PreviewStatusBarView({
   wrap,
   lockFirstRow,
   lockFirstColumn,
+  frontMatter,
   readOnly = false,
   readout,
   metrics = null,
@@ -139,12 +147,52 @@ function PreviewStatusBarView({
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const rulerRef = useRef<HTMLDivElement | null>(null);
   const measured = useStripMeasure(barRef, controlsRef, rulerRef);
+  /*
+   * 073 FR-013, FR-039a — a grid's two lock switches and its Wrap switch: pressed while this panel locks its first row /
+   * column, or wraps its cells. Accelerators over every grid menu's checked *Lock First Row*, *Lock First Column* and
+   * *Wrap cell contents* rows (Principle VI). The CSV Preview Editor's, and a spreadsheet preview's (2026-12-02).
+   */
+  const gridViewToggles = (
+    <>
+      {lockFirstRow !== undefined ? (
+        <SettingToggleButton
+          token="lockFirstRow"
+          label={LOCK_ROW_LABEL}
+          on={lockFirstRow.on}
+          onToggle={lockFirstRow.onToggle}
+          testId={`preview-lock-row-${panelId}`}
+          className="editor-status-strip__preview"
+        />
+      ) : null}
+      {lockFirstColumn !== undefined ? (
+        <SettingToggleButton
+          token="lockFirstColumn"
+          label={LOCK_COLUMN_LABEL}
+          on={lockFirstColumn.on}
+          onToggle={lockFirstColumn.onToggle}
+          testId={`preview-lock-column-${panelId}`}
+          className="editor-status-strip__preview"
+        />
+      ) : null}
+      {wrap !== undefined ? (
+        <SettingToggleButton
+          token="wrapCells"
+          label={WRAP_LABEL}
+          on={wrap.on}
+          onToggle={wrap.onToggle}
+          testId={`preview-wrap-${panelId}`}
+          className="editor-status-strip__preview"
+        />
+      ) : null}
+    </>
+  );
   // 044 FR-015e — a binary provider's bar offers no editor route, and is not shown while it would carry nothing.
   // 074 FR-022, FR-062 — what it can carry is the body's readout (an image's size, a PDF's page).
   if (providerKind !== 'text') {
     const hasReadout = readout !== null && readout !== undefined && readout !== '';
+    const hasToggles = wrap !== undefined || lockFirstRow !== undefined || lockFirstColumn !== undefined;
     // 073 FR-050a — a read-only grid's bar always carries its marker, so it is drawn for it alone.
-    if (!hasReadout && !readOnly) return null;
+    if (!hasReadout && !readOnly && !hasToggles) return null;
     return (
       <div
         className={`editor-status-strip preview-status-bar${focusMode ? ` ${FOCUS_MODE_STRIP_CLASS}` : ''}`}
@@ -154,9 +202,10 @@ function PreviewStatusBarView({
         <div className="editor-status-strip__group editor-status-strip__group--readouts">
           {hasReadout ? <BodyReadout panelId={panelId} text={readout} /> : null}
         </div>
-        {readOnly ? (
-          <div className="editor-status-strip__group editor-status-strip__group--controls">
-            <ReadOnlyMarker panelId={panelId} />
+        {readOnly || hasToggles ? (
+          <div className="editor-status-strip__group editor-status-strip__group--controls" data-testid={`preview-status-controls-${panelId}`}>
+            {gridViewToggles}
+            {readOnly ? <ReadOnlyMarker panelId={panelId} /> : null}
           </div>
         ) : null}
       </div>
@@ -213,6 +262,18 @@ function PreviewStatusBarView({
         // Measured whole: the readouts get whatever the controls do not take, so width never hides a control.
         ref={controlsRef}
       >
+        {/* #772 — Show front matter, before the scroll-sync toggle: pressed while the type's setting shows it. An
+            accelerator over the body menu's checked *Show Front Matter* row (Principle VI). */}
+        {frontMatter !== undefined ? (
+          <SettingToggleButton
+            token="frontMatter"
+            label={FRONT_MATTER_LABEL}
+            on={frontMatter.on}
+            onToggle={frontMatter.onToggle}
+            testId={`preview-front-matter-${panelId}`}
+            className="editor-status-strip__preview"
+          />
+        ) : null}
         {/* FR-122c — the scroll-sync toggle, immediately before the route, on every flowing text preview. */}
         {showSyncScroll ? (
           <SyncScrollButton testId={`preview-sync-scroll-${panelId}`} on={syncScroll} onToggle={onToggleSyncScroll} />
@@ -229,40 +290,7 @@ function PreviewStatusBarView({
         {/* 073 FR-036b — the cell dialog's per-panel switch, at the trailing end: pressed while the dialog is on
             for this panel. Present only for a provider that declares one. An accelerator over the header
             menu's checked *Edit Long Cells in Dialog* item (Principle VI). */}
-        {/* 073 FR-013 — the grid's Wrap switch: pressed while this panel wraps its cells. An accelerator over the
-            header menu's checked *Wrap* item (Principle VI). */}
-        {/* 073 FR-039a — the grid's two lock switches, beside Wrap: pressed while the first row / column is locked for this
-            panel. Accelerators over the header menu's checked *Lock First Row* / *Lock First Column* items (Principle VI). */}
-        {lockFirstRow !== undefined ? (
-          <SettingToggleButton
-            token="lockFirstRow"
-            label={LOCK_ROW_LABEL}
-            on={lockFirstRow.on}
-            onToggle={lockFirstRow.onToggle}
-            testId={`preview-lock-row-${panelId}`}
-            className="editor-status-strip__preview"
-          />
-        ) : null}
-        {lockFirstColumn !== undefined ? (
-          <SettingToggleButton
-            token="lockFirstColumn"
-            label={LOCK_COLUMN_LABEL}
-            on={lockFirstColumn.on}
-            onToggle={lockFirstColumn.onToggle}
-            testId={`preview-lock-column-${panelId}`}
-            className="editor-status-strip__preview"
-          />
-        ) : null}
-        {wrap !== undefined ? (
-          <SettingToggleButton
-            token="wrapCells"
-            label={WRAP_LABEL}
-            on={wrap.on}
-            onToggle={wrap.onToggle}
-            testId={`preview-wrap-${panelId}`}
-            className="editor-status-strip__preview"
-          />
-        ) : null}
+        {gridViewToggles}
         {cellDialog !== undefined ? (
           <SettingToggleButton
             token="cellDialog"
@@ -299,9 +327,9 @@ const sameToggle = (a: Toggle, b: Toggle): boolean => a === b || (a !== undefine
  * that changes nothing the bar draws re-renders and re-measures nothing (073 T077).
  */
 export const PreviewStatusBar = memo(PreviewStatusBarView, (a, b) => {
-  const { cellDialog: ac, wrap: aw, lockFirstRow: ar, lockFirstColumn: al, readoutPrefs: ap, ...ra } = a;
-  const { cellDialog: bc, wrap: bw, lockFirstRow: br, lockFirstColumn: bl, readoutPrefs: bp, ...rb } = b;
-  if (!sameToggle(ac, bc) || !sameToggle(aw, bw) || !sameToggle(ar, br) || !sameToggle(al, bl)) return false;
+  const { cellDialog: ac, wrap: aw, lockFirstRow: ar, lockFirstColumn: al, frontMatter: af, readoutPrefs: ap, ...ra } = a;
+  const { cellDialog: bc, wrap: bw, lockFirstRow: br, lockFirstColumn: bl, frontMatter: bf, readoutPrefs: bp, ...rb } = b;
+  if (!sameToggle(ac, bc) || !sameToggle(aw, bw) || !sameToggle(ar, br) || !sameToggle(al, bl) || !sameToggle(af, bf)) return false;
   if (ap !== bp && (ap?.showCursorPosition !== bp?.showCursorPosition || ap?.showCounts !== bp?.showCounts)) return false;
   const keys = new Set([...Object.keys(ra), ...Object.keys(rb)] as (keyof typeof ra)[]);
   for (const key of keys) if (!Object.is(ra[key], rb[key])) return false;

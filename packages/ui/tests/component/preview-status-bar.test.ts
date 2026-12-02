@@ -194,6 +194,27 @@ describe('a binary provider’s preview has no status bar (FR-015e)', () => {
     expect(button(m.id)).toBeNull();
     expect(screen.queryByTestId(`preview-sync-scroll-${m.id}`)).toBeNull();
   });
+
+  // 073 FR-050d (2026-12-02) — a read-only grid's bar carries Wrap and both locks, before its Read-only marker.
+  it('draws a binary grid’s lock and Wrap toggles before its Read-only marker, each flipping the panel', async () => {
+    const gridRegistry = createPreviewProviderRegistry([
+      { id: 'testGrid', displayName: 'Test grid', extensions: ['.prvbin'], kind: 'binary', sourceMimeTypes: ['application/pdf'], readOnly: true, wrapToggle: true, lockToggles: true },
+    ]);
+    m = await mountMarkdownPreview('', BINARY_FILE, {
+      providers: { registry: gridRegistry, views: { testGrid: { id: 'testGrid', textSelection: false, load: () => Promise.resolve(FakeBody) } } },
+      providerId: 'testGrid',
+    });
+    await screen.findByTestId(`fake-body-${m.id}`);
+    const controls = screen.getByTestId(`preview-status-controls-${m.id}`);
+    const ids = [...controls.children].map((el) => el.getAttribute('data-testid'));
+    expect(ids.slice(0, 3)).toEqual([`preview-lock-row-${m.id}`, `preview-lock-column-${m.id}`, `preview-wrap-${m.id}`]);
+    expect(ids.length).toBe(4);
+    const wrap = screen.getByTestId(`preview-wrap-${m.id}`);
+    expect(wrap).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(wrap);
+    await waitFor(() => expect(screen.getByTestId(`preview-wrap-${m!.id}`)).toHaveAttribute('aria-pressed', 'true'));
+    expect(button(m.id)).toBeNull();
+  });
 });
 
 /*
@@ -294,4 +315,56 @@ describe('the scroll-sync toggle (FR-122c)', () => {
   });
 
   // MERGED: "G2 — goes with the whole bar, and comes back with it" is now asserted in "follows editor.showStatusBar, live".
+});
+
+describe('the Show front matter toggle (#772)', () => {
+  const FRONT_FILE = 'D:/proj/notes.prvfm';
+  const frontRegistry = createPreviewProviderRegistry([
+    { id: 'testText', displayName: 'Test text', extensions: ['.prvtxt'], kind: 'text' },
+    { id: 'testFront', displayName: 'Test front', extensions: ['.prvfm'], kind: 'text', frontMatterToggle: true },
+  ]);
+  const frontViews: Record<string, PreviewProviderView> = {
+    ...views,
+    testFront: { id: 'testFront', textSelection: true, load: () => Promise.resolve(FakeBody) },
+  };
+  const toggle = (id: string): HTMLElement | null => screen.queryByTestId(`preview-front-matter-${id}`);
+
+  async function mountFront(settings?: Record<string, unknown>): Promise<MountedPreviewWindow> {
+    m = await mountMarkdownPreview('hello', FRONT_FILE, { providers: { registry: frontRegistry, views: frontViews }, providerId: 'testFront', settings });
+    await screen.findByTestId(`fake-body-${m.id}`);
+    return m;
+  }
+
+  it('is drawn only for a provider that declares it, as the frontMatter icon, before the scroll-sync toggle', async () => {
+    const { id } = await mountFront();
+    const t = await screen.findByTestId(`preview-front-matter-${id}`);
+    expect(drawnIcon(t)).toBe(iconMarkup('frontMatter'));
+    expect(t.nextElementSibling).toBe(screen.getByTestId(`preview-sync-scroll-${id}`));
+    m?.unmount();
+    const other = await mountText();
+    expect(toggle(other.id)).toBeNull();
+  });
+
+  it('is pressed from the provider’s setting, live, and titled with the setting’s name and state', async () => {
+    const mounted = await mountFront();
+    const t = await screen.findByTestId(`preview-front-matter-${mounted.id}`);
+    expect(t).toHaveAttribute('aria-pressed', 'true');
+    expect(t).toHaveAccessibleName('Show front matter: enabled');
+    mounted.setSettings({ editor: { previews: { providers: { testFront: { enabled: true, showFrontMatter: false } } } } });
+    await waitFor(() => expect(toggle(mounted.id)).toHaveAttribute('aria-pressed', 'false'));
+    expect(toggle(mounted.id)).toHaveAttribute('title', 'Show front matter: disabled');
+  });
+
+  it('writes the provider’s showFrontMatter key, once, when clicked', async () => {
+    const { id } = await mountFront();
+    const t = await screen.findByTestId(`preview-front-matter-${id}`);
+    const writePatch = vi.fn((_id: unknown, _changes: unknown) => Promise.resolve({ ok: true }));
+    (window.throng as unknown as { config: Record<string, unknown> }).config.writePatch = writePatch;
+    fireEvent.click(t);
+    await waitFor(() => expect(writePatch).toHaveBeenCalledTimes(1));
+    expect(writePatch.mock.calls[0]).toEqual([
+      { kind: 'settings' },
+      [{ path: ['editor', 'previews', 'providers', 'testFront', 'showFrontMatter'], value: false }],
+    ]);
+  });
 });

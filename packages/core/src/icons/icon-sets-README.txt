@@ -277,6 +277,7 @@ wrapCells.svg - The icon on the CSV Preview Editor status bar toggle and the pan
 lockFirstRow.svg - The icon on the CSV Preview Editor status bar toggle and the panel menu item that locks the first row in place.
 lockFirstColumn.svg - The icon on the CSV Preview Editor status bar toggle and the panel menu item that locks the first column in place.
 readOnly.svg - The padlock on a spreadsheet preview's status bar that marks the workbook read-only, and flashes when an edit is tried.
+frontMatter.svg - The icon on a document preview’s status bar toggle and its menu item that show or hide every document’s front matter.
 calloutNote.svg - The icon at the start of a note callout’s title row in a document preview.
 calloutAbstract.svg - The icon at the start of an abstract callout’s title row in a document preview (also written summary or tldr).
 calloutInfo.svg - The icon at the start of an info callout’s title row in a document preview.

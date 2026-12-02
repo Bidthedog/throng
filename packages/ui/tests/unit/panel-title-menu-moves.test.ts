@@ -149,7 +149,7 @@ describe('every grid body menu carries Wrap, Lock First Row and Lock First Colum
       actions: new Proxy({} as CsvGridMenuArgs['actions'], { get: () => noop }),
     });
   const sheet = (target: CsvGridMenuArgs['target']): MenuAction[] =>
-    spreadsheetMenu({ target, keybindings: DEFAULT_KEYBINDINGS, toggles, actions: { copy: noop, selectAll: noop, goToRow: noop, columnWidth: noop, resetWidth: noop } });
+    spreadsheetMenu({ target, sel, rowCount: 3, colCount: 3, keybindings: DEFAULT_KEYBINDINGS, toggles, actions: { copy: noop, selectAll: noop, goToRow: noop, columnWidth: noop, resetWidth: noop, fitColumns: noop } });
   const TARGETS: CsvGridMenuArgs['target'][] = [{ kind: 'cell', row: 0, col: 0 }, { kind: 'row', row: 0 }, { kind: 'column', col: 0 }, { kind: 'corner' }];
   const MENUS = [
     ...TARGETS.map((t) => [`CSV ${t.kind}`, () => csv(t)] as const),
