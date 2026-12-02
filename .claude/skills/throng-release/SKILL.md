@@ -19,9 +19,15 @@ re-runs, `release-discard.mjs` — and every PR
 it opens and merges, the dependency PR and fix PRs included.
 
 So: never end a turn mid-release to report progress or ask. A one-line progress note, then the next
-step. The waits are long (a full `pipeline.yml` run, then `release.yml`, which runs the pipeline again
-before it publishes): one blocking watch each, and a
-`PushNotification` only for the final result or a stop.
+step. The long wait is the tag's `release.yml` run, which runs the full pipeline before it publishes: one
+blocking watch, and a `PushNotification` only for the final result or a stop.
+
+**The tag's run is the release's full pipeline. Nothing runs it before the tag.** The release PR merges on
+its own PR CI (`CI verdict`), exactly as any PR does: a PR never waits on a run it cannot see. The tag is
+then cut and watched. A tag stays disposable until its run has built, tested, verified **and published**:
+a run that fails before `publish` is fixed through an ordinary PR, the tag is deleted, and the same
+version is tagged again on the new master commit, as many times as it takes
+([re-cutting](#re-cutting-an-unpublished-tag)). Only a published release's tag is immutable.
 
 ### When to stop
 
@@ -64,10 +70,11 @@ How prerelease suffixes are compared and published: [references/versioning.md](r
 
 ```
 preflight → branch → dependency sweep (own commit) → CHANGELOG → version bump → docs and guide
-  → test-suite audit → local checks → commit → PR (CI verdict) → pipeline.yml (full) → merge → tag
+  → test-suite audit → local checks → commit → PR (CI verdict) → merge → tag
   → release.yml (on-master → full pipeline: every test, package, reconcile, verify every combination,
   coexistence, render body → sign → publish → repositories) → target milestone's description
-any failure → fix (own PR, merged) → back to the earliest step the fix invalidates
+a failure before the tag → fix (own PR, merged) → rebase the release branch → back to the earliest step it invalidates
+a tag run failing before publish → fix (own PR, merged) → delete the tag → tag the same version on master again
 ```
 
 Publication is refused unless all five conditions in
@@ -237,8 +244,8 @@ npm audit                      # again, on the tree that will ship
 ```
 
 **Then commit it on the release branch.** Run the local checks below and commit with **git-commit**
-(`chore(deps): Take patch and minor updates before <version>`). The release PR's checks and the full
-gate (step 9) prove it with everything else. A local check that fails is a
+(`chore(deps): Take patch and minor updates before <version>`). The release PR's checks and the tag's
+release run (step 11) prove it with everything else. A local check that fails is a
 [failure to fix](#12-fix-and-go-again): a defect the update exposes is fixed through its own PR as
 usual, while a package that will not hold is pinned back by an `overrides` entry inside the sweep
 commit and named in the release PR. A sweep with nothing to take (no advisory, nothing outdated within
@@ -261,7 +268,7 @@ architecture means deleting its exclude there, or the packaged daemon cannot ope
 
 **Prove it locally before committing, because native code moved.** Electron and `koffi` ship binaries the
 daemon loads under the bundled host-Node runtime, so a patch bump is not a no-op. The OS-heavy layers
-are proved by the release's full pipeline run (step 9), which runs on the tree this sweep leaves:
+are proved by the tag's release run (step 11), which runs the full pipeline on the tree this sweep leaves:
 
 ```sh
 npm run build && npm run typecheck && npm run lint
@@ -363,22 +370,10 @@ git push -u origin release/v<version>
 gh pr create --title "chore(release): <version>" --body-file <file>      # PR CI runs on every push
 ```
 
-Then **the full pipeline — every release, no exceptions** (065 FR-008). PR CI runs on the PR, but a
-full `pipeline.yml` run is what establishes done-ness:
-
-```sh
-gh workflow run pipeline.yml --ref release/v<version>
-gh run watch <run-id> --exit-status                              # one blocking watch
-gh run view <run-id> --json status,conclusion --jq '"\(.status)/\(.conclusion)"'
-```
-
-Take the verdict from `run view`. `gh run watch` detaches early and its exit code lies in both
-directions. If `status` is not `completed`, the watch gave up and the run is still going.
-
-Merge once that run is green and the PR's `CI verdict` passes on the head commit:
-`gh pr merge <n> --rebase` (merge commits are disabled). Any red is a [failure to fix](#fix-and-go-again).
-A change to the release branch after a green run needs another, unless the tree is unchanged
-(`git diff --stat <green-sha> HEAD` empty).
+Merge once the PR's `CI verdict` passes on the head commit: `gh pr merge <n> --rebase` (merge commits are
+disabled). A red `CI verdict` is a [failure to fix](#12-fix-and-go-again). **Dispatch no `pipeline.yml` run
+for the release branch**: the tag's `release.yml` run is the release's full pipeline (072 FR-022, which
+withdrew 065 FR-008's pre-tag gate), and a PR never waits on a run that is invisible to it.
 
 ## 10. Tag
 
@@ -396,8 +391,10 @@ Never force-push a tag, and never move one that has published. The tagged commit
 
 ### Re-cutting an unpublished tag
 
-A tag whose `release.yml` run failed **before `publish` created the release** was never released, so
-the version is still free (065 FR-011, 072 FR-031). What to do depends on the failure:
+**A tag is immutable only once its run has published.** A tag whose `release.yml` run failed **before
+`publish` created the release** was never released, so the version is still free (065 FR-011, 072 FR-031),
+and it is deleted and cut again on the fixed master commit as many times as it takes. No question, no
+new version. What to do depends on the failure:
 
 - **An infrastructure fault** — a runner lost, a dependency download failed: re-run the failed jobs of
   the same run on the same tag, `gh run rerun <run-id> --failed`. No re-tag.
@@ -407,8 +404,13 @@ the version is still free (065 FR-011, 072 FR-031). What to do depends on the fa
 node scripts/release-discard.mjs v<version> --dry-run   # the plan; exit 3 means it is published
 node scripts/release-discard.mjs v<version>             # deletes the tag and that attempt's installers
 git tag -d v<version>
-# fix through its own PR (step 12), then step 10 again, on the new master commit
+# fix through its own PR (step 12): ordinary PR CI, merged on its CI verdict
+# then step 10 again, on the new master commit, and step 11's watch
 ```
+
+The fix PR carries no version bump and no changelog section: the release commit is already on master. If
+the fix changes what a user sees, its own `## Unreleased` entry moves into the version's section in the
+same PR.
 
 `release-discard.mjs` keeps the test evidence and refuses a published release. If `publish` created the
 release, the version is spent: the fix goes into the next version. A failure in `deploy-repositories`
@@ -495,8 +497,8 @@ each verification step proves, and the four-outcome verdict model, is
 
 ## 12. Fix and go again
 
-**Any failure — a local check, `CI verdict`, a `pipeline.yml` run, a `release.yml` job — is diagnosed, fixed
-through its own PR, and the release resumes** (065 FR-009). Nothing is handed back unless a
+**Any failure — a local check, `CI verdict`, a `release.yml` job — is diagnosed, fixed through its own PR,
+and the release resumes** (065 FR-009). Nothing is handed back unless a
 [stop condition](#when-to-stop) holds.
 
 1. **Read the failure from its log**, not its summary: `gh run view <id> --log-failed`, captured to a
@@ -507,13 +509,15 @@ through its own PR, and the release resumes** (065 FR-009). Nothing is handed ba
    `gh run rerun <id> --failed`.
 3. **Fix it on its own branch** from `origin/master` (**branch-naming**; a bug gets **replicating-bugs**'
    failing test first, without waiting for confirmation — the release request is the go-ahead), PR it
-   as a non-draft, wait on its required checks, and `gh pr merge --squash` once green. Never fix it on
-   the release branch: the release commit carries only the release.
-4. **Resume from the earliest step the fix invalidates.** The release branch is always rebased on
-   `origin/master`, never merged with it: rebase it, re-run step 8's local checks, push with
+   as a non-draft, wait on its required checks, and `gh pr merge --squash` once green. Its PR CI is its
+   proof: a changed E2E spec runs there (072 FR-006a). Dispatch a stress run only to show a flake no
+   longer fails on demand. Never fix it on the release branch: the release commit carries only the
+   release.
+4. **Resume from the earliest step the fix invalidates.** Before the merge: rebase the release branch on
+   `origin/master` (never merge it), re-run step 8's local checks, push with
    `git push --force-with-lease origin release/v<version>` as a command of its own (nothing chained,
-   never a bare `--force`), and re-run the full pipeline (step 9). If a tag was already pushed,
-   [discard and re-cut it](#re-cutting-an-unpublished-tag).
+   never a bare `--force`), and merge on its `CI verdict`. After the tag: [discard and re-cut
+   it](#re-cutting-an-unpublished-tag) on the new master commit.
 5. **Count attempts per failure.** The third fix for the same symptom that still fails is a stop.
 
 Every fix PR and its link goes in the final report.
@@ -549,7 +553,7 @@ format, never by asking, and move no issue. Put any move it suggests in the fina
 that closes its milestone also runs that skill's *a milestone is about to be closed* sync first, as this
 skill stands in for `release-manager` in its table.
 
-Then say it plainly, in one report: the version, the release URL, the full pipeline run URL, the release run URL,
+Then say it plainly, in one report: the version, the release URL, the release run URL (and each discarded attempt's),
 the milestone's changed lines and any suggested issue moves,
 the fix PRs (links), what the sweep took and held back, majors deliberately deferred, majors taken to clear an
 advisory, any dev-only advisory accepted (with its failed attempt and a suggested corrective action),
@@ -598,7 +602,8 @@ gh workflow run pipeline.yml --ref <branch> -f stages=package,verify   # install
   tag may be re-cut ([how](#re-cutting-an-unpublished-tag)).
 - **Never ask mid-release.** Not for the version, a sign-off, a merge or a re-run. Only a
   [stop condition](#when-to-stop) ends a release before it publishes.
-- **Never skip the full pipeline** on a release commit, and never merge or tag on a red or stale one.
+- **Never dispatch a pre-merge full pipeline for the release branch**, and never merge on a red or stale
+  `CI verdict`. The tag's run is the full pipeline; it publishes only if every job in it passes.
 - **Never write release prose in the workflow or the release body.** It comes from `CHANGELOG.md` or
   it does not exist.
 - **Never publish without the full pipeline having passed in the same run.** Pull requests run only the

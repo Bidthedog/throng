@@ -9,7 +9,9 @@ at specs/046-side-panes-and-project-list/plan.md
 ## Verifying done-ness
 
 **A green full `pipeline.yml` run is the only thing that establishes work is done.** A green unit
-run, a passing spec, green PR CI or "the tests I changed pass" is progress, not done-ness.
+run, a passing spec, green PR CI or "the tests I changed pass" is progress, not done-ness. A release is
+the exception to dispatching one: its PR merges on `CI verdict`, and the tag's `release.yml` run is its
+full pipeline (`throng-release`).
 
 Three workflows, nothing else (spec 072; *The three pipelines* in `docs/testing.md`):
 
