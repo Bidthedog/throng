@@ -592,7 +592,8 @@ Markdown and Mermaid pattern, each setting working as labelled.
   showing a pointer cursor; a right-click on it selects every cell and opens the selection's menu. Both grids.
   *(Amended 2026-11-27, maintainer's v1 review: the corner's menu is its own. It offers what acts on every cell
   and on the file, and nothing that acts on the active cell, a row or a column: no Paste, Insert, Edit in
-  Dialog…, Column Width… or Select All.)*
+  Dialog…, Column Width… or Select All.)* *(Amended 2026-12-02, #769: every column is selected, so each grid's
+  corner menu offers the column sizing rows FR-011a names. Supersedes "no Column Width…" above.)*
 - **FR-009**: The grid's code, the CSV parser and the workbook library MUST load only when a grid is
   first needed; application startup MUST load none of it (as 054 FR-047 does for diagrams).
 - **FR-010**: Every library this feature adds MUST meet #10's bar: actively maintained, under a licence
@@ -605,6 +606,17 @@ Markdown and Mermaid pattern, each setting working as labelled.
   *Refined (convergence T100, 2026-11-21): "stored as FR-040 stores a width" applies to the CSV Preview Editor. A
   workbook preview is read-only and holds no document state, so its fitted and dragged widths last for the panel's
   life, per sheet, and a move to another workbook starts afresh (FR-051).*
+  *Amended 2026-12-02 (#768, #770, #769): the resize edge is centred on the column divider. A fitted column shows every
+  value in full, with no ellipsis, at any zoom and for a value holding a tab. While whole columns are selected (by their
+  letters, or every cell), a double-click on the resize edge of one of them fits every selected column, and a second
+  double-click while they all keep their fitted widths restores the widths before the fit. Both grids.*
+- **FR-011a** *(#769, 2026-12-02)*: In both grids, while one or more whole columns are selected, every grid
+  menu — a cell's, a row number's, a column letter's and the corner's — MUST offer **Auto Fit Column(s)**, **Column
+  Width…** and **Reset Column Width(s)** in View & state, each acting on every selected column (plural labels for
+  more than one). Column Width… asks once and gives every selected column that width. With no whole column selected, a
+  CSV cell's menu keeps its one Column Width… for the active cell's column (a spreadsheet cell's offers none), and a column
+  letter's menu offers all three for that column.
+  *(Where whole columns are selected, supersedes tasks.md T086, under which Column Width… sized the column right-clicked alone.)*
 - **FR-008c** *(Q27, 2026-11-19)*: Over a row number the pointer MUST be a right-pointing select arrow, over a
   column letter a down-pointing select arrow, and over the corner cell a diagonal select arrow; a column's
   resize edge keeps the resize pointer. Both grids. *(Refines FR-008b's pointer cursor.)*
@@ -912,6 +924,11 @@ Markdown and Mermaid pattern, each setting working as labelled.
   permanent **Read-only** marker: a padlock from the active icon set and the words, coloured from theme tokens,
   whose hover reads "Workbooks open read-only. Copy cells and paste them into a CSV to edit them." The bar is
   shown for it alone (044 FR-015e: it now carries something). No title suffix and no banner.
+- **FR-050d** *(maintainer, 2026-12-02)*: A spreadsheet preview MUST offer the CSV Preview Editor's **Wrap cells**,
+  **Lock first row** and **Lock first column** as FR-013 and FR-039a define them: setting toggles on its status bar
+  before the Read-only marker, checked rows on every grid menu, each on for the panel by its own choice, else by the
+  provider's setting of the same name (shipping off). With *First row is a header* on, the locked first row is the
+  first row below the header strip.
 - **FR-050b** *(maintainer's design, approved 2026-11-20)*: Any edit tried on a spreadsheet preview's grid —
   a printable key, Enter, F2 or a double-click on a cell, Delete, Backspace, Cut (Ctrl/Cmd+X), Paste
   (Ctrl/Cmd+V), Undo or Redo (Ctrl/Cmd+Z, Ctrl/Cmd+Y) — MUST edit nothing and MUST flash that marker, as a

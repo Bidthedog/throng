@@ -1142,6 +1142,9 @@ restart; Back again. Repeat in a preview by following links.
   sanitisation as everything else (FR-081). Front matter that is not valid YAML MUST render as a
   code block of its source, never as a notice.
   *Refined by FR-117 (Session 2026-09-15) — a Show front matter setting can hide the block.*
+  *Amended 2026-12-02 (#771): the block wraps its values within the preview's width and never scrolls sideways — a
+  nested value's YAML in its cell, and the whole code block drawn for front matter that is not valid YAML. A code
+  block in the document's body still scrolls.*
 - **FR-086**: Mermaid diagrams (a fenced block tagged `mermaid`) MUST render as ordinary fenced code,
   and math (`$…$`, `$$…$$`) MUST render as the literal text; neither is typeset in this feature.
 
@@ -1308,6 +1311,9 @@ restart; Back again. Repeat in a preview by following links.
 - **FR-117**: A **Show front matter** setting MUST exist on the Markdown provider, shipping **on**.
   While off, a document's front matter block (FR-085) MUST NOT be shown at all — neither as a table nor
   as Markdown — and the rest of the document renders as if it began after the block.
+  *Amended 2026-12-02 (#772): a Markdown preview's status bar carries a **Show front matter** setting toggle
+  (constitution, *Setting toggles*), and its body menu a checked **Show Front Matter** row in View & state. Both flip
+  this setting, so every Markdown preview follows.*
 - **FR-118**: Hovering a followable link in a preview, or focusing it with the keyboard (FR-096b),
   MUST show the link's full target — as FR-094's tooltip names it — at the **left of the preview's
   status bar**, and clear it when the pointer or focus leaves. It MUST appear only while the status bar
