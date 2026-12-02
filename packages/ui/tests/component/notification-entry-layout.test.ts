@@ -136,6 +136,16 @@ describe('the entry is four lines (FR-083)', () => {
     expect(line1.textContent).toContain('×3');
   });
 
+  it('draws the repeat count in a round pill after the ×, as the pending count is drawn', async () => {
+    snapshot = snap([placed('a')]);
+    await mount();
+    const count = cards()[0]!.querySelector('.notification-entry__count')!;
+    const pill = count.querySelector('.count-pill');
+    expect(pill, 'the repeat count is bare text, not a pill').not.toBeNull();
+    expect(pill!.textContent).toBe('3');
+    expect(count.textContent).toBe('×3');
+  });
+
   it('draws no title or place line for an entry without them', async () => {
     snapshot = snap([entry('a', { title: '' })]);
     await mount();

@@ -150,6 +150,9 @@
   color: var(--text-dim);
   font-size: 0.85em;
 }
+.notification-entry__count .count-pill {
+  margin-left: 2px;
+}
 
 .notification-entry__title,
 .notification-entry__message,
@@ -220,8 +223,10 @@
   min-width: 0;
 }
 
-/* The count (FR-059): a small pill in throng's highlight colour and its paired text colour, whatever the types it counts (FR-093). */
-.pending-badge {
+/* The count (FR-059): a small pill in throng's highlight colour and its paired text colour, whatever the types it counts
+   (FR-093). An entry's repeat count wears the same pill after its ×, so every count reads alike. */
+.pending-badge,
+.count-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
