@@ -125,6 +125,8 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'chrome — 054 FR-070\'s section layer (workspace/maximise-layer.tsx): inset over the tab body that holds it, clamped to it by construction; anchored to nothing, so nothing to flip away from',
   '.editor-pending-chord':
     'chrome — the two-stroke chord indication (046 FR-092), pinned to the bottom-right of its own editor and clamped to it by max-width; anchored to nothing, so nothing to flip away from',
+  '.data-grid__resize':
+    'chrome — a grid column\'s resize edge (073 FR-006, #768): a 7px strip centred on its header\'s divider, raised over the next column letter it overlaps. Clipped to the header strip (`overflow: clip`) and anchored to nothing, so nothing to flip away from',
   '.tab-strip':
     'chrome — the tab strip itself. Its z-index belongs to the ::before/::after OVERFLOW FADES (031/#225), which are decoration painted over the scrolling track and are `pointer-events: none`. Nothing opens out of it, so there is no edge to flip away from; the fades are clamped to the strip by construction',
   '.explorer-path-popover':

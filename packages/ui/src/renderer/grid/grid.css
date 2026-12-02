@@ -59,6 +59,9 @@
 .data-grid__header-cells {
   position: absolute;
   top: 0;
+  /* #768 — the last column's resize edge reaches past the strip; `clip` cuts it there without growing the scroll width,
+     and unlike `hidden` makes no scroll container, so the locked column's letter still sticks. */
+  overflow: clip;
 }
 
 .data-grid__colhead {
@@ -70,7 +73,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  /* Visible, so the resize edge can straddle the divider (#768); the label clips its own text. */
+  overflow: visible;
   background: var(--throng-colour-editorGutterBg);
   color: var(--throng-colour-textMuted);
   border-right: 1px solid var(--throng-colour-border);
@@ -94,12 +98,14 @@
   box-shadow: inset 0 -2px 0 var(--throng-colour-accent);
 }
 
-/* The drag handle on a header cell's right edge. */
+/* The drag handle, centred on the divider at a header cell's right edge (#768): three pixels either side of the 1px
+   border. It sits over the next letter's left edge, so it is raised above that sibling. */
 .data-grid__resize {
   position: absolute;
+  z-index: 1;
   top: 0;
-  right: 0;
-  width: 6px;
+  right: -4px;
+  width: 7px;
   height: 100%;
   cursor: col-resize;
 }
