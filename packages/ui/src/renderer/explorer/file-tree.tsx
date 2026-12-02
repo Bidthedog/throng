@@ -98,7 +98,7 @@ export interface FollowActiveFileOptions {
   followEditor: boolean;
   /** `explorer.autoRevealActivePreview`: follow the active preview's source (081 FR-060). */
   followPreview: boolean;
-  reveal: (relPath: string, opts: { focus: boolean }) => Promise<void>;
+  reveal: (relPath: string, opts: { focus: boolean; silent?: boolean }) => Promise<void>;
 }
 
 /*
@@ -149,7 +149,10 @@ export function useFollowActiveFile({
   }, [reveal]);
   useEffect(() => {
     if (!ready || !activeFileRel) return;
-    void revealRef.current(activeFileRel, { focus: false });
+    // #778 — SILENT: nobody asked for this listing. A preview or editor still showing a file whose folder went outside
+    // throng would otherwise raise "Couldn't list the contents of …" every time the user clicked that panel. The panel
+    // itself reports its missing file; the tree simply cannot show it.
+    void revealRef.current(activeFileRel, { focus: false, silent: true });
   }, [ready, activeFileRel]);
   return activeEditorRel;
 }

@@ -261,7 +261,7 @@ describe('the banner rows are there exactly while a banner is up (030 FR-042c)',
 describe('each banner row does its job on a preview', () => {
   it('Try again on a file notice calls preview.refresh (the banner’s own retry)', async () => {
     const { id } = await mountText();
-    pushNotice(2, { kind: 'deleted' });
+    pushNotice(2, { kind: 'unreadable' });
     await openHeaderMenu();
 
     fireEvent.click(item('Try again'));
@@ -271,9 +271,9 @@ describe('each banner row does its job on a preview', () => {
 
   it('Try again that finds the condition unchanged leaves the banner saying so', async () => {
     const { id } = await mountText();
-    pushNotice(2, { kind: 'deleted' });
+    pushNotice(2, { kind: 'unreadable' });
     m!.preview.refresh.mockImplementation(() =>
-      Promise.resolve({ update: update({ revision: 3, notice: { kind: 'deleted', repeat: true } }) }),
+      Promise.resolve({ update: update({ revision: 3, notice: { kind: 'unreadable', repeat: true } }) }),
     );
     await openHeaderMenu();
 

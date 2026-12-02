@@ -92,7 +92,7 @@ describe('Follow the active preview (081 FR-061)', () => {
 
     const reveal = follow({ followEditor: false, followPreview: true });
 
-    expect(reveal).toHaveBeenCalledWith('docs/readme.md', { focus: false });
+    expect(reveal).toHaveBeenCalledWith('docs/readme.md', { focus: false, silent: true });
   });
 
   it('follows the ACTIVE preview when two are open', () => {
@@ -109,7 +109,7 @@ describe('Follow the active preview (081 FR-061)', () => {
     const reveal = follow({ followEditor: false, followPreview: true });
 
     expect(reveal).toHaveBeenCalledTimes(1);
-    expect(reveal).toHaveBeenCalledWith('b.md', { focus: false });
+    expect(reveal).toHaveBeenCalledWith('b.md', { focus: false, silent: true });
   });
 });
 
@@ -147,7 +147,7 @@ describe('the two follow settings are independent (081 FR-063)', () => {
     preview('pv1', 'C:/proj/a.md');
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
 
-    expect(follow({ followEditor: false, followPreview: true })).toHaveBeenCalledWith('a.md', { focus: false });
+    expect(follow({ followEditor: false, followPreview: true })).toHaveBeenCalledWith('a.md', { focus: false, silent: true });
     expect(follow({ followEditor: true, followPreview: false })).not.toHaveBeenCalled();
   });
 
@@ -156,7 +156,7 @@ describe('the two follow settings are independent (081 FR-063)', () => {
     setEditorState('e1', { filePath: 'C:/proj/src/x.ts', displayName: 'x.ts' });
     layoutOf([{ id: 'e1', kind: 'editor' }], 'e1');
 
-    expect(follow({ followEditor: true, followPreview: false })).toHaveBeenCalledWith('src/x.ts', { focus: false });
+    expect(follow({ followEditor: true, followPreview: false })).toHaveBeenCalledWith('src/x.ts', { focus: false, silent: true });
     expect(follow({ followEditor: false, followPreview: true })).not.toHaveBeenCalled();
   });
 });

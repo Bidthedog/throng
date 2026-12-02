@@ -252,6 +252,21 @@ export function PreviewFileNotice({
       notified={false}
       onClose={onClose}
     />
+  ) : notice.kind === 'deleted' ? (
+    // #778 (044 FR-026 as amended 2026-12-02) — the document stays in place under this banner, which states the fact
+    // and offers Copy details alone: nothing to retry (the watch brings the file back by itself if it returns),
+    // nothing to dismiss (it goes when the condition does) and no save (a preview is read-only).
+    <PanelFailureBanner
+      key={notice.kind}
+      panelId={panelId}
+      headline={headline}
+      subject={subject}
+      {...(detail ? { detail } : {})}
+      flash={flash}
+      notified={false}
+      actions={[]}
+      copyable
+    />
   ) : (
     <PanelFailureBanner
       key={notice.kind}

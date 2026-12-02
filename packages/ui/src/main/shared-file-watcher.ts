@@ -73,12 +73,19 @@ const folderIsLink = (path: string): boolean => {
 };
 
 /**
- * True when a report's paths name `target` (#482). Compared in comparable form, since the watcher
- * spells paths as the disk does and a document keeps the spelling it was opened with.
+ * True when a report's paths name `target` (#482), or a folder `target` sits in (#778). Compared in comparable form,
+ * since the watcher spells paths as the disk does and a document keeps the spelling it was opened with.
+ *
+ * A folder counts because removing or renaming it takes the file with it, and that is all a report may say: a
+ * `git worktree remove` reported the folders it took, never the file inside, so a preview of that file never re-read
+ * and never said the file was gone.
  */
 export function namesPath(paths: readonly string[], target: string): boolean {
   const key = normaliseForCompare(target);
-  return paths.some((p) => normaliseForCompare(p) === key);
+  return paths.some((p) => {
+    const named = normaliseForCompare(p);
+    return named === key || (named !== '' && key.startsWith(`${named}/`));
+  });
 }
 
 interface Reader {

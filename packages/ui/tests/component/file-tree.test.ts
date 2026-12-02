@@ -90,6 +90,12 @@ import {
 } from '../../src/renderer/editor/editor-state.js';
 import type { FileTreeEntry } from '../../src/renderer/global.js';
 
+/** The active preview's source file, as `useActivePreviewFilePath` would report it; null unless a test sets it. */
+let activePreviewPath: string | null = null;
+vi.mock('../../src/renderer/preview/active-preview-file.js', () => ({
+  useActivePreviewFilePath: () => activePreviewPath,
+}));
+
 /* ────────────────────────────────────────────────────────────────────────── *
  * The stubbed viewport
  * ────────────────────────────────────────────────────────────────────────── */
@@ -971,6 +977,22 @@ describe('an empty project folder (migrated from explorer.e2e.ts:605)', () => {
     expect(rowLabels(tree)).toEqual(['demo']);
     expect(within(tree).getAllByRole('treeitem')).toHaveLength(1);
     expect(screen.queryByTestId('explorer-error')).toBeNull();
+  });
+});
+
+describe('following the active preview to a file whose folder is gone (#778)', () => {
+  afterEach(() => {
+    activePreviewPath = null;
+  });
+
+  it('raises no notice: the user asked for nothing, the tree simply cannot show it', async () => {
+    // A preview still holds `gone/SKILL.md`, and `gone` was removed outside throng, so every time the preview
+    // becomes active the tree's follow (081 FR-061) tries to list `gone` on the way to it.
+    activePreviewPath = `${ROOT_FOLDER}/gone/SKILL.md`;
+    const { listed } = await mount({ listing: { '': [entry('a.txt', 'file')] } });
+    await waitFor(() => expect(listed).toContain('gone'));
+    for (let tick = 0; tick < 10; tick += 1) await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(screen.queryByTestId('explorer-error'), 'a background follow reported a folder it could not list').toBeNull();
   });
 });
 

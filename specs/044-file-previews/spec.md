@@ -535,7 +535,9 @@ open in an editor.
    menu, **Then** Open In → Preview is shown disabled. *(FR-012)*
 6. **Given** a standalone preview, **When** the file is deleted on disk, **Then** the preview shows
    a single inline notice saying the file no longer exists, and nothing else. *(FR-026)* — *and the same
-   for a parented preview, or a file whose folder is renamed or removed outside throng (FR-026a, #696).*
+   for a parented preview, or a file whose folder is renamed or removed outside throng (FR-026a, #696).* —
+   *Amended 2026-12-02 (FR-026b, #778): the notice stands at the top of the body and the document stays in place
+   under it, read-only.*
 
 ---
 
@@ -970,6 +972,16 @@ restart; Back again. Repeat in a preview by following links.
     ruling in `contracts/preview-ipc.md` §3 that kept it following its editor's buffer: the editor keeps that
     buffer (006 FR-099), and the preview shows it again once the file exists. **Excepted**: the CSV Preview
     Editor (073), which is the editor of its file and keeps its buffer as an editor does.
+  - **FR-026b** *(Amended 2026-12-02, #778, maintainer; **supersedes FR-026a's unload** and its banner actions)*:
+    When the previewed file no longer exists, the preview **keeps the document it last showed in place**, readable
+    and scrolled where the reader was, under FR-026's banner "This file no longer exists." at the top of its body.
+    The preview is read-only as always and offers no save. The banner offers **Copy details** only: no Try again
+    (the watch shows the file again by itself if it returns), no Clear panel type and no dismiss; it stands while the
+    file is gone. The document is dropped only when the panel unloads it for its own reasons (a link, Back or
+    Forward, Last Active reuse, a drop); history keeps the entry as any other. A report that names a folder the file
+    sits in counts as naming the file (`git worktree remove` reports the folders it takes), and the File Explorer
+    following the active preview to a file whose folder is gone raises nothing (004 FR-010, 026 FR-021: a listing
+    nobody asked for).
 - **FR-027**: When a parented preview's file stops matching its provider (the parent saves it as a
   different type), the preview MUST show one inline notice saying the file type has no preview, with
   Close as its action. This **supersedes 030 FR-042** (Try again and Clear panel type on every banner)
