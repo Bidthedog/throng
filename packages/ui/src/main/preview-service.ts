@@ -243,6 +243,8 @@ interface PreviewRun {
   deleteSettle?: ReturnType<typeof setTimeout>;
   /** Bumped by every disk read and every change of source, so a stale read lands nowhere. */
   readSeq: number;
+  /** The newest disk read started for this run, so a Refresh overtaken by it can answer with what it read (FR-028). */
+  latestRead?: Promise<PreviewUpdate | null>;
   /** Bumped by every link navigation, so one overtaken by a later one while it read changes nothing. */
   navigateSeq: number;
   /**
@@ -889,7 +891,16 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
       if (current) run.lastSent = this.documentContent(run, current.text);
       return { update: this.emit(run, run.lastSent) };
     }
-    const update = await this.readAndApply(run, { force: true, repeat: true });
+    /*
+     * A watch read that starts while this one is out (the same write, seen by the watcher) supersedes it, and this
+     * read lands nowhere. Answer with what the newest read applied, not the run as it stood before either landed.
+     */
+    let read = this.readAndApply(run, { force: true, repeat: true });
+    let update = await read;
+    while (update === null && run.latestRead !== undefined && run.latestRead !== read) {
+      read = run.latestRead;
+      update = await read;
+    }
     return { update: update ?? this.snapshot(run) };
   }
 
@@ -2101,7 +2112,16 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
    * (a refresh, a change of source); `repeat` marks an unchanged notice as a repeat so it flashes
    * (FR-026). Returns the update sent, or `null` when the read was stale or changed nothing.
    */
-  private async readAndApply(
+  private readAndApply(
+    run: PreviewRun,
+    opts: { force: boolean; repeat: boolean; settled?: boolean },
+  ): Promise<PreviewUpdate | null> {
+    const read = this.readAndApplyOnce(run, opts);
+    run.latestRead = read;
+    return read;
+  }
+
+  private async readAndApplyOnce(
     run: PreviewRun,
     opts: { force: boolean; repeat: boolean; settled?: boolean },
   ): Promise<PreviewUpdate | null> {

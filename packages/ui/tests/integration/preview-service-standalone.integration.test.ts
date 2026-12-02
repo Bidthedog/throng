@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHIPPED_PREVIEW_PROVIDERS, type PreviewUpdate } from '@throng/core';
 import { NodeFileSystem } from '../../src/main/node-file-system.js';
 import { NodeFileWatcher } from '../../src/main/node-file-watcher.js';
@@ -33,6 +33,7 @@ let root: string;
 let recoveryDir: string;
 let push: ReturnType<typeof recordingPush>;
 let settings: ReturnType<typeof liveSettings>;
+let service: EditorService;
 let coord: EditorCoordinator;
 let previews: PreviewService;
 
@@ -62,7 +63,7 @@ beforeEach(async () => {
   push = recordingPush();
   settings = liveSettings();
   const relay = lateListener();
-  const service = new EditorService(fs, settings.get);
+  service = new EditorService(fs, settings.get);
   coord = new EditorCoordinator(service, new EditorRecovery(recoveryDir), {
     relaySync: () => {},
     persistUndoHistory: () => false,
@@ -84,6 +85,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const id of ['v1', 'v2']) previews.destroyed(id);
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   await rm(recoveryDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -121,6 +123,27 @@ describe('a standalone preview follows the disk (FR-023)', () => {
     const { update } = await previews.refresh('v1');
 
     expect(update).toMatchObject({ content: { kind: 'text', text: '# fresh\n' }, dirty: false });
+  });
+
+  /*
+   * On a slow disk (the macOS runner in nightly run 46788186544) the watch's read of the same write starts while
+   * Refresh's read is still out, and supersedes it. Refresh then answered with the run as it stood before either
+   * read landed, old text and old notice, instead of the file on disk.
+   */
+  it('refresh answers with the disk when the watch reads the same write while it is reading (FR-028)', async () => {
+    const a = join(root, 'a.md');
+    await writeFile(a, '# one\n');
+    await attach('v1', a);
+    const load = service.load.bind(service);
+    vi.spyOn(service, 'load').mockImplementation(async (req) => {
+      await new Promise((r) => setTimeout(r, 150)); // longer than the watcher's 20 ms debounce
+      return load(req);
+    });
+
+    await writeFile(a, '# fresh\n');
+    const { update } = await previews.refresh('v1');
+
+    expect(update).toMatchObject({ notice: null, content: { kind: 'text', text: '# fresh\n' } });
   });
 });
 
