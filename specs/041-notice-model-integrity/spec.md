@@ -270,6 +270,13 @@ with the keyboard. Escape returns focus where it started.
 - **FR-003d**: A notice MUST NOT be raised and then amended to name a different subject. A subject
   that changes after the user has read it is a second report wearing the first one's clothes, and it
   defeats FR-002's purpose — the notice is supposed to name the thing the user acted on, first time.
+- **FR-003e** *(added 2026-12-02, #774; narrows FR-003d)*: A removal that empties a folder before removing it
+  (`rm -rf`, `git worktree remove`) is reported per event as FR-003c requires, so an expanded descendant fails
+  while its parent survives and is rightly its own cause. When the parent then fails too, the parent's notice
+  MUST REPLACE the descendant's, toast and Notifications panel entry alike, rather than join it: one removal, one
+  notice, naming the folder that went (FR-002). This is not FR-003d's amendment: the earlier notice is not
+  re-worded, it is withdrawn by a new notice about a different folder, decided from that new event alone (no
+  wait, FR-003b). FR-005a still holds: the log keeps both records.
 - **FR-004**: No raw system error string MUST be rendered on any notice this feature touches. This is
   029 FR-016 and 030 FR-034 restored.
 - **FR-005**: The raw system error MUST remain reachable, unchanged from 029 FR-018: in the notice's
