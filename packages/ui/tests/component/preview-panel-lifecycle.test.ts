@@ -218,19 +218,20 @@ afterEach(() => {
 });
 
 /**
- * #696 (044 FR-026, US2 scenario 6) — a previewed file that disappears (deleted, or moved away outside throng, 052)
- * shows one inline notice, "the file no longer exists", and nothing else: the document it showed is unloaded, not
- * left on screen under the notice. When the file comes back, it shows again.
+ * #778 (044 FR-026 as amended 2026-12-02, superseding #696's unload) — a previewed file that disappears (deleted, or
+ * moved away outside throng, 052) keeps the document it showed IN PLACE under the "no longer exists" banner. The body
+ * is neither unloaded nor remounted: the reader keeps reading where they were, and the file coming back simply
+ * replaces what is shown.
  */
-describe('a previewed file that disappears (#696)', () => {
-  it('unloads the document and shows only the notice, then shows the file again when it returns', async () => {
+describe('a previewed file that disappears (#778)', () => {
+  it('keeps the document in place under the notice, then shows the file again when it returns', async () => {
     installBridge();
     renderPanel(fakeView(() => Promise.resolve(FakeBody)));
     expect((await screen.findByTestId('fake-body-p1', undefined, COLD)).textContent).toBe('# Heading');
 
     // What main sends when the watch finds the file gone: the notice, and content `null` ("unchanged").
     act(() => void applyPreviewUpdate(update({ revision: 2, content: null, notice: { kind: 'deleted' } })));
-    expect(screen.queryByTestId('fake-body-p1')).toBeNull();
+    expect(screen.getByTestId('fake-body-p1').textContent).toBe('# Heading');
     expect(screen.getByText(/no longer exists/i)).toBeTruthy();
 
     act(() => void applyPreviewUpdate(update({ revision: 3, content: { kind: 'text', text: '# Back' }, notice: null })));
@@ -238,32 +239,24 @@ describe('a previewed file that disappears (#696)', () => {
     expect(screen.queryByText(/no longer exists/i)).toBeNull();
   });
 
-  /*
-   * FR-024, FR-107 (US7 scenario 3; pipeline 44762998591, every platform) — the file coming back shows where the
-   * reader was. The place is kept as the body unloads; the update that brings the file back carries no place of its
-   * own, and must not wipe it, or the remounted body draws at the top.
-   */
-  it('remounts the body at the place the reader left when the file comes back', async () => {
+  it('never remounts the body across the delete and the return, so the reader stays where they were', async () => {
     installBridge();
-    const mounted: Array<{ place: unknown; policy: unknown }> = [];
-    function PlacedBody({ content, panelId, initialViewState, placePolicy, onViewStateCapture }: PreviewBodyProps): ReactElement {
-      onViewStateCapture(() => ({ line: 42, offsetRatio: 0.25 }));
+    let mounts = 0;
+    function CountingBody({ content, panelId }: PreviewBodyProps): ReactElement {
       useEffect(() => {
-        mounted.push({ place: initialViewState, policy: placePolicy });
-        // Mount-time props only, as a real body reads them.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        mounts += 1;
       }, []);
       return createElement('div', { 'data-testid': `fake-body-${panelId}` }, content.kind === 'text' ? content.text : '');
     }
-    renderPanel(fakeView(() => Promise.resolve(PlacedBody)));
+    renderPanel(fakeView(() => Promise.resolve(CountingBody)));
     await screen.findByTestId('fake-body-p1', undefined, COLD);
+    const before = mounts;
 
     act(() => void applyPreviewUpdate(update({ revision: 2, content: null, notice: { kind: 'deleted' } })));
-    expect(screen.queryByTestId('fake-body-p1')).toBeNull();
     act(() => void applyPreviewUpdate(update({ revision: 3, notice: null })));
-    await screen.findByTestId('fake-body-p1');
+    await waitFor(() => expect(screen.queryByText(/no longer exists/i)).toBeNull());
 
-    expect(mounted.at(-1)).toEqual({ place: { line: 42, offsetRatio: 0.25 }, policy: 'keep' });
+    expect(mounts, 'the body was remounted, which loses the reader’s place').toBe(before);
   });
 });
 

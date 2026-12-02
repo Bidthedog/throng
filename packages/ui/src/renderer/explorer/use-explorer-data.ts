@@ -145,7 +145,8 @@ export interface ExplorerApi {
    * automatic follow-the-editor reveal (#188) passes false, so it cannot pull the caret out of the
    * text the user is typing in (the #144 class of bug).
    */
-  revealInTree: (relPath: string, opts?: { focus?: boolean }) => Promise<void>;
+  /** `silent` marks a reveal nobody asked for (the follow-active one, #778): a folder it cannot list is not reported. */
+  revealInTree: (relPath: string, opts?: { focus?: boolean; silent?: boolean }) => Promise<void>;
   // Selection + operations (US3).
   selectedRelPaths: string[];
   primarySelected: TargetNode | null;
@@ -1424,16 +1425,18 @@ export function useExplorerData(
   // US6 (#137) — reveal a file IN THIS TREE: lazily load and open each ancestor (shallow → deep so
   // each level's children exist before the next opens), then select and scroll to the file.
   const revealInTree = useCallback(
-    async (relPath: string, opts?: { focus?: boolean }): Promise<void> => {
+    async (relPath: string, opts?: { focus?: boolean; silent?: boolean }): Promise<void> => {
       if (!treeRef.current || !relPath) return;
+      const silent = opts?.silent ?? false;
       const ancestors: string[] = [];
       for (let p = parentRel(relPath); p !== ''; p = parentRel(p)) ancestors.unshift(p);
       for (const dir of ancestors) {
-        await ensureLoaded(dir);
+        // A folder that cannot be listed ends the walk: nothing below it can be shown either.
+        if (!(await ensureLoaded(dir, silent))) return;
         treeRef.current?.open(dir);
       }
       const parent = parentRel(relPath);
-      if (parent) await ensureLoaded(parent);
+      if (parent) await ensureLoaded(parent, silent);
       const a = treeRef.current;
       if (!a || !a.get(relPath)) return;
       a.select(relPath, { focus: opts?.focus ?? true });

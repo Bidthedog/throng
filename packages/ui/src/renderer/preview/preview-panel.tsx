@@ -2635,7 +2635,13 @@ export function PreviewPanel({
           // reports the file back in the project (`pathChanged`, `movedOut: false`).
           (config?.filePath ?? mountFile.current)
         : null;
-  const bodyCovered = fileNotice !== null || movedOutTo !== null;
+  /*
+   * #778 (044 FR-026 as amended 2026-12-02) — a file that no longer exists leaves its document IN PLACE under the
+   * banner: read-only as a preview always is, readable, scrolled where the reader was. It is gone only when the panel
+   * unloads it for its own reasons (Back, Forward, another file). This supersedes #696's unload. Every other notice
+   * still covers the body, because there is nothing true to show under it.
+   */
+  const bodyCovered = (fileNotice !== null && fileNotice.kind !== 'deleted') || movedOutTo !== null;
   bodyCoveredRef.current = bodyCovered;
 
   /*
@@ -2652,39 +2658,6 @@ export function PreviewPanel({
     else host.removeAttribute('inert');
   }, [bodyCovered]);
 
-  /*
-   * #696 (044 FR-026 as amended 2026-11-20) — a file that no longer exists is UNLOADED, not only covered: the body
-   * goes, and with it everything it holds of the file (the rendered document, its images, a PDF document and its
-   * worker, a workbook, an HTML frame) and anything it draws outside the body (a diagram filling the middle
-   * section). Its place is kept FIRST, while the body is still drawn under the notice, so the file coming back
-   * shows where the reader was (FR-024) — the reason the body was only ever covered before.
-   */
-  const fileGone = fileNotice?.kind === 'deleted';
-  const [bodyUnloaded, setBodyUnloaded] = useState(false);
-  /*
-   * Where the reader was as the body unloaded, held HERE rather than in the store: the update that brings the file
-   * back is a new revision with no place of its own, and the store keeps no place across one (pipeline 44762998591:
-   * the body came back at the top, FR-107 US7 scenario 3). Kept for that file only — a different file loaded into the
-   * panel meanwhile starts where its own load says.
-   */
-  const unloadPlace = useRef<{ filePath: string; place: unknown; basis: PreviewContent | null } | null>(null);
-  useLayoutEffect(() => {
-    if (!fileGone) {
-      setBodyUnloaded(false);
-      return;
-    }
-    const place = placeLeft();
-    const current = getPreviewState(panelId);
-    if (place !== undefined && current !== undefined) {
-      unloadPlace.current = { filePath: current.filePath, place, basis: current.content };
-    }
-    setBodyUnloaded(true);
-  }, [fileGone, panelId, placeLeft]);
-  // The body is back (or never went): the place has been handed to it, once.
-  useEffect(() => {
-    if (!bodyUnloaded) unloadPlace.current = null;
-  }, [bodyUnloaded]);
-  const returning = !bodyUnloaded && unloadPlace.current !== null && unloadPlace.current.filePath === state?.filePath ? unloadPlace.current : null;
 
   /*
    * 047 US2 (FR-015, research R8) — this panel just became the reader's most recently active preview
@@ -2775,7 +2748,7 @@ export function PreviewPanel({
             onBlur={onHostBlur}
             {...middleDrag}
           >
-        {Body !== null && state?.content && !bodyUnloaded ? (
+        {Body !== null && state?.content ? (
           <Body
             key={bodyGeneration}
             panelId={panelId}
@@ -2789,15 +2762,15 @@ export function PreviewPanel({
             lockFirstColumnChoice={lockFirstColumnChoice}
             registerGoTo={registerGoTo}
             linkWording={linkWording}
-            initialViewState={returning !== null ? returning.place : state.viewState}
-            initialViewStateBasis={returning !== null ? returning.basis : state.viewStateBasis}
+            initialViewState={state.viewState}
+            initialViewStateBasis={state.viewStateBasis}
             navigationSeq={state.navigationSeq}
             syncLine={syncLine}
             syncEcho={syncEcho}
             onTopLineChange={onTopLineChange}
             onTopLineRead={onTopLineRead}
             syncMarkSource={syncMarkSrc}
-            placePolicy={returning !== null ? 'keep' : placePolicy}
+            placePolicy={placePolicy}
             onViewStateCapture={onViewStateCapture}
             onFollow={onFollow}
             onNotice={onNotice}

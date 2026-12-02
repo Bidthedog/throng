@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { Disposable, IFileWatcher, WatchBatch, WatchOptions } from '@throng/core';
-import { SharedFileWatcher } from '../../src/main/shared-file-watcher.js';
+import { SharedFileWatcher, namesPath } from '../../src/main/shared-file-watcher.js';
 
 class FakeWatcher implements IFileWatcher {
   readonly opened: Array<{
@@ -24,6 +24,25 @@ class FakeWatcher implements IFileWatcher {
     return this.opened.filter((o) => !o.disposed).length;
   }
 }
+
+describe('namesPath — does a watch report concern this file? (#482, #778)', () => {
+  const file = '/w/tree/.claude/skills/release/SKILL.md';
+
+  it('is true for the file itself, and false for a sibling', () => {
+    expect(namesPath(['/w/tree/.claude/skills/release/SKILL.md'], file)).toBe(true);
+    expect(namesPath(['/w/tree/.claude/skills/release/other.md'], file)).toBe(false);
+  });
+
+  it('is true for a folder the file sits in: removing or renaming that folder takes the file with it', () => {
+    // `git worktree remove` takes the whole tree; the report may name only a folder above the file.
+    expect(namesPath(['/w/tree/.claude'], file)).toBe(true);
+    expect(namesPath(['/w/tree'], file)).toBe(true);
+  });
+
+  it('is false for a folder that merely shares a prefix with one of the file’s folders', () => {
+    expect(namesPath(['/w/tree/.claude-old'], file)).toBe(false);
+  });
+});
 
 describe('SharedFileWatcher', () => {
   it('two readers of one root share one underlying watch, whatever the spelling', () => {

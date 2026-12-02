@@ -65,8 +65,7 @@ afterEach(() => {
 });
 
 /** What each FR-026 condition says: what is wrong, never the raw kind and never what the user may not do. */
-const FILE_NOTICES: { kind: 'unreadable' | 'deleted' | 'too-large' | 'not-text'; says: RegExp }[] = [
-  { kind: 'deleted', says: /no longer exists/i },
+const FILE_NOTICES: { kind: 'unreadable' | 'too-large' | 'not-text'; says: RegExp }[] = [
   { kind: 'unreadable', says: /could not be read/i },
   { kind: 'too-large', says: /too large/i },
   { kind: 'not-text', says: /not text/i },
@@ -232,7 +231,7 @@ describe('a repeat flashes the banner already shown (FR-026)', () => {
 describe('fix round 1 (item 4) — focusing a preview while its notice is up', () => {
   it('puts the keyboard on the banner’s first control, not on the covered body', async () => {
     await mountDoc();
-    pushNotice(2, { kind: 'deleted' });
+    pushNotice(2, { kind: 'unreadable' });
 
     act(() => {
       focusPanel(panel().id);
@@ -244,6 +243,15 @@ describe('fix round 1 (item 4) — focusing a preview while its notice is up', (
     expect(active?.getAttribute('title')).toBe('Try again');
   });
 
+  it('focuses the document under a deleted file’s banner, which stays readable (#778)', async () => {
+    await mountDoc();
+    pushNotice(2, { kind: 'deleted' });
+    act(() => {
+      focusPanel(panel().id);
+    });
+    expect(document.activeElement).toBe(body());
+  });
+
   it('still focuses the body when no notice is up', async () => {
     await mountDoc();
     act(() => {
@@ -253,40 +261,35 @@ describe('fix round 1 (item 4) — focusing a preview while its notice is up', (
   });
 });
 
-describe('a deleted file shows the notice and nothing else (US2 scenario 6)', () => {
-  it('the rendered document is not shown under the notice; it returns when the file does', async () => {
-    await mountDoc();
-    pushNotice(2, { kind: 'deleted' });
-
-    expect(banners()).toHaveLength(1);
-    expect(body()).not.toBeVisible();
-    // #696 — unloaded, not only covered: the rendered document is gone from the panel.
-    expect(screen.queryByText('Readme body.')).toBeNull();
-    expect(linkNotice()).toBeNull();
-    expect(screen.getByTestId(`preview-${panel().id}`).querySelectorAll('.panel-failure')).toHaveLength(1);
-
-    pushNotice(3, null, '# Readme\n\nBack again.\n');
-    await waitFor(() => expect(banners()).toHaveLength(0));
-    expect(body()).toBeVisible();
-    expect(await screen.findByText('Back again.')).toBeVisible();
-  });
-
-  it('fix round 1 (item 2) — the body is COVERED, not taken out of layout, so its scroll offset survives (FR-024)', async () => {
+describe('a deleted file keeps its document in place under the banner (044 FR-026 as amended, #778)', () => {
+  it('shows the banner above the document it last showed, read as before, and drops it when the file returns', async () => {
     await mountDoc();
     body().scrollTop = 120;
     pushNotice(2, { kind: 'deleted' });
 
-    // Out of layout (`hidden`, display:none) is what resets a scroll offset in Chromium; covered is not.
-    expect(body()).not.toHaveAttribute('hidden');
-    expect(body().style.visibility).toBe('hidden');
-    expect(body()).toHaveAttribute('inert');
+    expect(banners()).toHaveLength(1);
+    expect(banner().querySelector('.panel-failure__headline')?.textContent).toMatch(/no longer exists/i);
+    // The document stays: visible, readable, scrolled where the reader was.
+    expect(body()).toBeVisible();
+    expect(body()).not.toHaveAttribute('inert');
+    expect(screen.getByText('Readme body.')).toBeVisible();
     expect(body().scrollTop).toBe(120);
+    expect(linkNotice()).toBeNull();
 
     pushNotice(3, null, '# Readme\n\nBack again.\n');
     await waitFor(() => expect(banners()).toHaveLength(0));
-    expect(body()).not.toHaveAttribute('inert');
-    expect(body().style.visibility).toBe('');
-    expect(body().scrollTop).toBe(120);
+    expect(await screen.findByText('Back again.')).toBeVisible();
+  });
+
+  it('offers nothing to dismiss, retry or save: Copy details only', async () => {
+    await mountDoc();
+    pushNotice(2, { kind: 'deleted' });
+    const b = banner();
+    expect(within(b).getByTitle('Copy details')).toBeInTheDocument();
+    expect(within(b).queryByTitle('Try again')).toBeNull();
+    expect(within(b).queryByTitle('Close')).toBeNull();
+    expect(within(b).queryByTitle(/dismiss/i)).toBeNull();
+    expect(within(b).queryByRole('button', { name: /save/i })).toBeNull();
   });
 });
 
