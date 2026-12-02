@@ -993,11 +993,12 @@ export function MarkdownBody({
         // reader's scroll and pulled the editor up with it (hands-on report 2026-09-17).
         // Only the table a front matter block rendered — never the document's own first element, which is
         // what `firstElementChild` is when the block was empty (fix round 1, item 12).
+        // #771 — or the code block FR-085 draws for front matter YAML cannot read, which wraps as the table does.
         const first = fragment.firstElementChild;
         if (
           frontMatter &&
           splitFrontMatter(text).source !== null &&
-          first?.tagName === 'TABLE' &&
+          (first?.tagName === 'TABLE' || first?.tagName === 'PRE') &&
           first.getAttribute('data-source-line') === '0'
         ) {
           first.classList.add(FRONT_MATTER_CLASS);
