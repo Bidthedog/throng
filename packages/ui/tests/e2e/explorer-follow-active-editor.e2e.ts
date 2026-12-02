@@ -11,7 +11,7 @@
  * thing that would reintroduce it. So one test here barely checks the selection — it checks that a
  * keystroke typed after the reveal still lands where the caret was.
  */
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
@@ -325,8 +325,11 @@ test('off: the tree never moves on its own, and the setting re-applies with no r
         await expect(tree.getByText('deep.txt', { exact: true })).toBeVisible();
         await expect(tree.locator('.tree-row--selected')).toContainText('deep.txt');
 
-        // Turn it on by hand-editing settings.json: hot-reload, no restart (#108).
-        writeFileSync(settings, JSON.stringify({ explorer: { autoRevealActiveFile: true } }, null, 2));
+        // Turn it on by hand-editing settings.json: hot-reload, no restart (#108). The edit changes this one key and keeps
+        // the rest: dropping the external programs the harness seeded opens their confirm dialog over the window (082
+        // FR-014b3), and the click below lands on the dialog instead of the editor.
+        const edited = JSON.parse(readFileSync(settings, 'utf8')) as Record<string, unknown>;
+        writeFileSync(settings, JSON.stringify({ ...edited, explorer: { autoRevealActiveFile: true } }, null, 2));
         await focusEditor(win, pidA);
         await expect(tree.locator('.tree-row--selected')).toContainText('alpha.txt', {
           timeout: 8000,
