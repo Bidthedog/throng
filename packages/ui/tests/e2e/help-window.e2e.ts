@@ -1,3 +1,4 @@
+// Probe: a one-line change so PR CI's E2E (changed specs) job runs this file. Not for merging.
 import { test, expect } from '@playwright/test';
 import { openApp, type OpenApp } from './harness.js';
 
