@@ -14,7 +14,7 @@ the tables.)*
 | | Edit in Dialog… (FR-036a) |
 | Create | Insert ▸ (Row Above, Row Below, Column Left, Column Right · Rows Above…, Rows Below…, Columns Left…, Columns Right…) |
 | Navigate | Go to Row… |
-| View & state | Column Width… |
+| View & state | Column Width… (with whole columns selected: Auto Fit Column(s) · Column Width… · Reset Column Width(s), on every selected column, FR-011a) |
 | | Wrap ✓ · Lock First Row ✓ · Lock First Column ✓ |
 
 **Row header (gutter)**: Cut (removes the rows) · Copy · Copy as ▸ · Paste · Clear Cells · Delete Row(s) | Undo ·
@@ -26,8 +26,8 @@ the clipboard) | Go to Row… | Wrap · Lock First Row · Lock First Column. No 
 Insert ▸ (Column Left, Column Right · Columns Left…, Columns Right… · Copied Columns Left/Right) | Column Width… ·
 Reset Column Width | Wrap · Lock First Row · Lock First Column. No Select Column (FR-037h).
 
-**Select-all corner** (FR-008b): Cut · Copy · Copy as ▸ · Clear Cells | Undo · Redo | Go to Row… | Wrap · Lock First
-Row · Lock First Column. Nothing that acts on the active cell, a row or a column.
+**Select-all corner** (FR-008b): Cut · Copy · Copy as ▸ · Clear Cells | Undo · Redo | Go to Row… | Auto Fit Columns · Column Width… · Reset Column Widths (#769) | Wrap · Lock First
+Row · Lock First Column. Nothing that acts on the active cell or a row; the column sizing acts on every column (FR-011a).
 
 *(Amended 2026-11-28, v1 review, #732: Save, Save As…, Open in Editor and Print… left every grid menu for the panel title menu, which draws Save and Save As… in Content for a CSV Preview Editor (FR-035a). Wrap, Lock First Row and Lock First Column left the title menu for every grid menu, as checked rows in View & state (FR-013, FR-039a). The title menu no longer offers Go to Row….)*
 
@@ -42,7 +42,7 @@ applies; Esc or Cancel closes. Other panels stay usable (FR-006, amended 2026-11
 Copy as ▸ · Select All · Go to Row…; column header with Copy · Copy as ▸ · Column Width… · Reset Column
 Width; the corner with Copy · Copy as ▸ · Go to Row…; every one then Wrap · Lock First Row · Lock First Column
 where the provider has them. Nothing that edits, not even disabled. Its values are drawn in the theme's muted text
-colour. *(Amended 2026-11-28, v1 review, #732: Print… left these menus for the panel title menu.)*
+colour. *(Amended 2026-11-28, v1 review, #732: Print… left these menus for the panel title menu.)* *(Amended 2026-12-02: the column header adds Auto Fit Column; with whole columns selected every menu carries Auto Fit Column(s) · Column Width… · Reset Column Width(s), FR-011a; the provider now has Wrap and both locks, FR-050d.)*
 
 Copy follows `editor.previews.copyFormat` (044 FR-035b); the two named variants copy in their format
 whatever it says (the constitution's *a preference picks the default; the menu offers every variant*).
@@ -95,7 +95,7 @@ column letter and row number.
 
 | Gesture | Where | Effect |
 |---|---|---|
-| Double-click | column header or its resize edge | Fit the column to its widest value; again restores the width before the fit (FR-011) |
+| Double-click | column header or its resize edge | Fit the column to its widest value; again restores the width before the fit (FR-011). On the resize edge of a selected column, fit every selected column (#769) |
 | Double-click | row header | Expand the row to show its values in full; again collapses it (FR-012) |
 | Double-click | cell (CSV Preview Editor) | Open the in-cell editor with all its text selected (FR-043) |
 
