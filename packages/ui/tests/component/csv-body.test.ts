@@ -407,11 +407,13 @@ describe('CsvBody menus and paste target (FR-037e, FR-037f, FR-006a)', () => {
     );
   const corner = (): HTMLElement => document.querySelector<HTMLElement>('[data-grid-corner]')!;
 
-  it('the corner menu offers only what acts on every cell (T13)', () => {
+  it('the corner menu offers only what acts on every cell (T13), its columns’ sizing included (#769)', () => {
     mount('a,b\n1,2\n', { onOpenInEditor: () => {}, providerSettings: { enabled: true, editLongCellsInDialog: true, longCellThreshold: 1 } });
     fireEvent.contextMenu(corner(), { clientX: 5, clientY: 5 });
-    expect(topLevel()).toEqual(expect.arrayContaining(['Cut', 'Copy as', 'Clear Cells', 'Undo', 'Redo', 'Go to Row…']));
-    for (const absent of ['Copy', 'Paste', 'Select All', 'Insert', 'Edit in Dialog…', 'Column Width…', 'Save', 'Save As…', 'Open in Editor', 'Print…']) {
+    expect(topLevel()).toEqual(
+      expect.arrayContaining(['Cut', 'Copy as', 'Clear Cells', 'Undo', 'Redo', 'Go to Row…', 'Auto Fit Columns', 'Column Width…', 'Reset Column Widths']),
+    );
+    for (const absent of ['Copy', 'Paste', 'Select All', 'Insert', 'Edit in Dialog…', 'Save', 'Save As…', 'Open in Editor', 'Print…']) {
       expect(screen.queryByTestId(`menu-item-${absent}`), absent).toBeNull();
     }
   });
@@ -444,7 +446,7 @@ describe('CsvBody menus and paste target (FR-037e, FR-037f, FR-006a)', () => {
     expect(items[undo + 1]).toBe('Redo');
   });
 
-  it('Column Width… on a column header sizes the column right-clicked, not the active one (FR-006, T086)', () => {
+  it('Column Width… on a column header sizes every selected column, and no other (FR-006, #769)', () => {
     mount('a,b,c,d\n1,2,3,4\n');
     // Select B to D: D is the active column. Right-clicking C keeps that selection.
     fireEvent.mouseDown(colHead(1), { button: 0 });
@@ -456,8 +458,33 @@ describe('CsvBody menus and paste target (FR-037e, FR-037f, FR-006a)', () => {
     const input = screen.getByRole('spinbutton');
     fireEvent.change(input, { target: { value: '250' } });
     fireEvent.submit(input.closest('form')!);
-    expect(colWidth(2)).toBe(250);
-    expect(colWidth(3)).toBe(120);
+    expect([0, 1, 2, 3].map(colWidth)).toEqual([120, 250, 250, 250]);
+  });
+
+  it('Auto Fit Columns and Reset Column Widths on a cell’s menu act on every selected column (#769)', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      () => ({ font: '', measureText: (t: string) => ({ width: t.length * 8 }) }) as unknown as CanvasRenderingContext2D,
+    );
+    mount('a,b,c\n1,2,3\n');
+    fireEvent.mouseDown(colHead(0), { button: 0 });
+    fireEvent.mouseUp(window);
+    fireEvent.mouseDown(colHead(1), { button: 0, shiftKey: true });
+    fireEvent.mouseUp(window);
+    fireEvent.contextMenu(cellAt(0, 1), { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByTestId('menu-item-Auto Fit Columns'));
+    // One character, 8 px, plus the cell's 13 px and 1 px of slack, clamped to the 40 px minimum.
+    expect([0, 1, 2].map(colWidth)).toEqual([40, 40, 120]);
+    fireEvent.contextMenu(cellAt(0, 0), { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByTestId('menu-item-Reset Column Widths'));
+    expect([0, 1, 2].map(colWidth)).toEqual([120, 120, 120]);
+  });
+
+  it('a cell’s menu with no whole column selected offers Column Width… alone (#769)', () => {
+    mount('a,b\n1,2\n');
+    fireEvent.contextMenu(cellAt(0, 0), { clientX: 5, clientY: 5 });
+    expect(screen.getByTestId('menu-item-Column Width…')).toBeDefined();
+    expect(screen.queryByTestId('menu-item-Auto Fit Column')).toBeNull();
+    expect(screen.queryByTestId('menu-item-Reset Column Width')).toBeNull();
   });
 
   it('Reset Column Width on a column header puts the column back to the default width', () => {

@@ -7,11 +7,40 @@
  * - **Wrap**, **Lock First Row** and **Lock First Column** are checked toggles on every grid menu (cell, row, column,
  *   corner), moved from the panel's title menu by the v1 review (#732, amending 073 FR-013 and FR-039a): they change
  *   how the body shows its cells.
+ * - **Auto Fit Column(s)**, **Column Width…** and **Reset Column Width(s)** size the columns a menu acts on: every
+ *   selected column while whole columns are selected, on every menu (#769, 073 FR-011a).
  */
 import type { PreviewCopyFormat } from '@throng/core';
 import { copyAsSubmenu } from '../common/copy-as-menu.js';
 import type { MenuAction } from '../workspace/context-menu.js';
 import type { GridViewToggles } from '../preview/provider-view.js';
+import { selectedColumns, type GridSelection } from './grid-selection.js';
+
+/** What the column sizing rows run, each on every column it is given. */
+export interface GridColumnSizingActions {
+  /** Fit each column to its widest value (FR-011). */
+  fitColumns(cols: readonly number[]): void;
+  /** Ask for one width and give it to every column. */
+  columnWidth(cols: readonly number[]): void;
+  resetWidth(cols: readonly number[]): void;
+}
+
+/** The three column sizing rows for `cols`, in View & state; plural labels for more than one column. */
+export function gridColumnSizingRows(cols: readonly number[], a: GridColumnSizingActions): MenuAction[] {
+  const several = cols.length > 1;
+  return [
+    { label: several ? 'Auto Fit Columns' : 'Auto Fit Column', section: 'viewState', onClick: () => a.fitColumns(cols) },
+    // FR-006 (T086) — no icon, as the cell's own Column Width… has none.
+    { label: 'Column Width…', section: 'viewState', onClick: () => a.columnWidth(cols) },
+    { label: several ? 'Reset Column Widths' : 'Reset Column Width', icon: 'resetColumnWidth', section: 'viewState', onClick: () => a.resetWidth(cols) },
+  ];
+}
+
+/** The whole columns `sel` spans, as indexes, or none while it spans no whole column (#769). */
+export function selectedColumnList(sel: GridSelection, rowCount: number, colCount: number): number[] {
+  const span = selectedColumns(sel, rowCount, colCount);
+  return span === null ? [] : Array.from({ length: span.right - span.left + 1 }, (_, i) => span.left + i);
+}
 
 /** What the grid shows beside Clear Cells: the Delete key, which the grid handles itself. */
 export const CLEAR_CELLS_SHORTCUT = 'Del';

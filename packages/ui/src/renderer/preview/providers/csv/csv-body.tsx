@@ -158,7 +158,8 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   const { openMenu } = useContextMenu();
   const gridRef = useRef<DataGridHandle | null>(null);
   const [fault, setFault] = useState<number | null>(null);
-  const [widthPrompt, setWidthPrompt] = useState<{ col: number; value: string } | null>(null);
+  // #769 — Column Width… asks once and gives the width to every column in `cols`.
+  const [widthPrompt, setWidthPrompt] = useState<{ cols: readonly number[]; value: string } | null>(null);
   const [insertPrompt, setInsertPrompt] = useState<{ kind: InsertManyKind; at: number; value: string } | null>(null);
   const { widths, setWidth, resetWidth, replaceWidths } = useGridColumnWidths(projectRoot, filePath);
   // 082 FR-066 — widths follow their columns through insert, delete, undo and redo.
@@ -657,8 +658,9 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
           goToRow: goTo.open,
           deleteRows,
           deleteColumns,
-          columnWidth: (col) => setWidthPrompt({ col, value: String(widths[col] ?? GRID_DEFAULT_COLUMN_WIDTH) }),
-          resetWidth,
+          columnWidth: (cols) => setWidthPrompt({ cols, value: String(widths[cols[0] ?? 0] ?? GRID_DEFAULT_COLUMN_WIDTH) }),
+          resetWidth: (cols) => cols.forEach(resetWidth),
+          fitColumns: (cols) => grid.fitColumns(cols),
           openCellDialog,
         },
       });
@@ -690,7 +692,10 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   const submitWidth = (): void => {
     if (widthPrompt === null) return;
     const n = Number(widthPrompt.value);
-    if (Number.isFinite(n)) setWidth(widthPrompt.col, Math.min(GRID_MAX_COLUMN_WIDTH, Math.max(GRID_MIN_COLUMN_WIDTH, Math.round(n))));
+    if (Number.isFinite(n)) {
+      const width = Math.min(GRID_MAX_COLUMN_WIDTH, Math.max(GRID_MIN_COLUMN_WIDTH, Math.round(n)));
+      for (const col of widthPrompt.cols) setWidth(col, width);
+    }
     setWidthPrompt(null);
     gridRef.current?.focus();
   };
@@ -796,7 +801,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
           max={GRID_MAX_COLUMN_WIDTH}
           value={widthPrompt.value}
           submitLabel="Set Width"
-          onChange={(value) => setWidthPrompt({ col: widthPrompt.col, value })}
+          onChange={(value) => setWidthPrompt({ cols: widthPrompt.cols, value })}
           onSubmit={submitWidth}
           onCancel={() => setWidthPrompt(null)}
         />

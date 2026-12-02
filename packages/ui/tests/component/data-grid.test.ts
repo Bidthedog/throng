@@ -625,8 +625,8 @@ describe('DataGrid double-click edit (FR-043)', () => {
 
 describe('DataGrid column fit (FR-011)', () => {
   const wide = (r: number, c: number): string => (r === 30 && c === 1 ? 'x'.repeat(30) : `r${r}c${c}`);
-  // 30 chars x 8 px + 13 px of cell padding, over every row though row 30 is not drawn.
-  const FITTED = 253;
+  // 30 chars x 8 px + 13 px of cell padding + 1 px of slack (#770), over every row though row 30 is not drawn.
+  const FITTED = 254;
   const head = (g: ReturnType<typeof setup>, col: number): HTMLElement =>
     g.root.querySelector<HTMLElement>(`[role="columnheader"][data-col="${col}"]`)!;
   const edge = (g: ReturnType<typeof setup>, col: number): HTMLElement =>
@@ -658,7 +658,7 @@ describe('DataGrid column fit (FR-011)', () => {
     stubCanvas();
     const g = setup({ getCell: () => '', columnHeader: (c) => (c === 0 ? 'y'.repeat(40) : '') });
     fireEvent.doubleClick(head(g, 0));
-    expect(g.onColumnWidthChange).toHaveBeenLastCalledWith(0, 40 * 8 + 13);
+    expect(g.onColumnWidthChange).toHaveBeenLastCalledWith(0, 40 * 8 + 13 + 1);
     fireEvent.doubleClick(head(g, 1));
     expect(g.onColumnWidthChange).toHaveBeenLastCalledWith(1, 40);
   });
@@ -683,6 +683,60 @@ describe('DataGrid column fit (FR-011)', () => {
     g.rerender({ getCell: wide, columnWidths: { 1: 300 } });
     fireEvent.doubleClick(head(g, 1));
     expect(g.onColumnWidthChange).toHaveBeenLastCalledWith(1, FITTED);
+  });
+
+  describe('several columns at once (#769)', () => {
+    // Column 1 is 30 chars at its widest, column 2 is 20: 254 and 174 px fitted.
+    const two = (r: number, c: number): string => (r === 30 && c === 1 ? 'x'.repeat(30) : r === 3 && c === 2 ? 'y'.repeat(20) : `r${r}`);
+    const selectColumns = (g: ReturnType<typeof setup>, from: number, to: number): void => {
+      click(head(g, from));
+      fireEvent.mouseDown(head(g, to), { button: 0, clientX: 10, shiftKey: true });
+      fireEvent.mouseUp(window);
+    };
+
+    it('a double-click on a selected column’s edge fits every selected column, and again restores them', () => {
+      stubCanvas();
+      const g = setup({ getCell: two, columnWidths: { 1: 100, 2: 100 } });
+      selectColumns(g, 1, 2);
+      fireEvent.doubleClick(edge(g, 2));
+      expect(g.onColumnWidthChange.mock.calls).toEqual([
+        [1, FITTED],
+        [2, 174],
+      ]);
+      g.rerender({ getCell: two, columnWidths: { 1: FITTED, 2: 174 } });
+      g.onColumnWidthChange.mockClear();
+      fireEvent.doubleClick(edge(g, 1));
+      expect(g.onColumnWidthChange.mock.calls).toEqual([
+        [1, 100],
+        [2, 100],
+      ]);
+    });
+
+    it('with every cell selected, a double-click on any edge fits every column', () => {
+      stubCanvas();
+      const g = setup({ getCell: two, colCount: 3 });
+      fireEvent.keyDown(g.root, { key: 'a', ctrlKey: true });
+      fireEvent.doubleClick(edge(g, 0));
+      expect(g.onColumnWidthChange.mock.calls.map(([col]) => col)).toEqual([0, 1, 2]);
+    });
+
+    it('an edge outside the selected columns fits its own column alone', () => {
+      stubCanvas();
+      const g = setup({ getCell: two });
+      selectColumns(g, 1, 2);
+      fireEvent.doubleClick(edge(g, 4));
+      expect(g.onColumnWidthChange).toHaveBeenCalledExactlyOnceWith(4, 40);
+    });
+
+    it('the handle’s fitColumns fits the columns it is given', () => {
+      stubCanvas();
+      const g = setup({ getCell: two });
+      g.ref.current!.fitColumns([1, 2]);
+      expect(g.onColumnWidthChange.mock.calls).toEqual([
+        [1, FITTED],
+        [2, 174],
+      ]);
+    });
   });
 
   it('fits a 100,000-row column with one text measurement per row and no DOM (SC-004)', () => {
