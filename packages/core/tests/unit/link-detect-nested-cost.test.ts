@@ -15,6 +15,10 @@ import { detectPathCandidates } from '../../src/links/detect.js';
  * (PR #709's ready run, 0.536 ms nested against 0.252 ms flat) where this machine reads 1.25 to 1.27 every time
  * interleaved and 1.13 to 1.34 back to back. The defect this guards read 7.7.
  *
+ * Interleaving did not bring CI under 2: 1.0.0-beta4's release PR read 2.25 (1.312 ms nested against 0.583 ms flat).
+ * The ratio is the runner's CPU, not noise, so the bound is 3: above every runner's reading, and the defect still
+ * fails it by more than half.
+ *
  * Each pass runs scans until the clock has moved SAMPLE_MS, never a fixed count: Windows reports thread CPU time in
  * ~15.6 ms ticks, so a fixed 40 flat scans (about 1 ms of work) read as 0 ms there and the ratio as Infinity
  * (pipeline 44889368543). Measured over at least 200 ms, a tick is under 8% of one pass.
@@ -55,7 +59,7 @@ function msPerScan(): { nested: number; flat: number } {
 }
 
 describe('path detection on a line of nested brackets (045 FR-188f, Principle XII)', () => {
-  it('finds no path in a JSON document, and costs no more than twice the same characters without brackets', () => {
+  it('finds no path in a JSON document, and costs no more than three times the same characters without brackets', () => {
     expect(NESTED.length).toBeGreaterThan(1500);
     expect(detectPathCandidates(NESTED, [])).toEqual([]);
     onePass(NESTED); // warm the JIT
@@ -63,6 +67,6 @@ describe('path detection on a line of nested brackets (045 FR-188f, Principle XI
     const { nested, flat } = msPerScan();
     // A zero would make the ratio Infinity (or NaN), whatever the scan cost: the clock, not the code.
     expect(flat, 'the flat scan measured as no time at all').toBeGreaterThan(0);
-    expect(nested / flat, `nested ${nested.toFixed(3)} ms, flat ${flat.toFixed(3)} ms per scan`).toBeLessThanOrEqual(2);
+    expect(nested / flat, `nested ${nested.toFixed(3)} ms, flat ${flat.toFixed(3)} ms per scan`).toBeLessThanOrEqual(3);
   });
 });
