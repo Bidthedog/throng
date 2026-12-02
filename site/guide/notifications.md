@@ -25,8 +25,8 @@ A toast appears in the corner when something happens, and a click on it takes yo
 
 The Notifications panel keeps the notices you have not dismissed, across restarts, so you can catch up on what happened while you were away.
 
-1. Open the **Notifications** panel. Each notice names its project, tab and panel.
-2. Click **Copy** on one to copy its text.
+1. Open the **Notifications** panel. Each notice names its project, and the tab and panel or the pane it came from.
+2. Click **Copy** on one to copy its text, headed by the date and time it was raised.
 3. Dismiss them one by one, or click **Dismiss all**.
 
 ![The Notifications panel under the File Explorer](images/notifications/keep-order-and-clear-the-notifications-panel.png)

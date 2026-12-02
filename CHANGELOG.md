@@ -38,8 +38,16 @@ What changed in each release of throng, written for someone deciding whether to 
 - A Markdown preview's status bar and menu carry a Show front matter toggle, which shows or hides the front matter
   in every Markdown preview. ([guide](https://throng-ide.com/guide/markdown/#show-front-matter), [#772](https://github.com/Bidthedog/throng/issues/772))
 
+### Changed
+
+- Copying a notification copies the date and time it was raised above its text, from a toast or the Notifications
+  panel. ([guide](https://throng-ide.com/guide/notifications/#keep-order-and-clear-the-notifications-panel), [#776](https://github.com/Bidthedog/throng/issues/776))
+
 ### Fixed
 
+- A File Explorer notice names its project and the File Explorer, so you can tell where it came from. ([#775](https://github.com/Bidthedog/throng/issues/775))
+- Removing an expanded folder outside throng, such as a git worktree, raises one notice for the folder rather than
+  one for each expanded folder inside it. ([#774](https://github.com/Bidthedog/throng/issues/774))
 - A CSV column's resize handle sits centred on the column divider, not inside the column to its left. ([#768](https://github.com/Bidthedog/throng/issues/768))
 - Fitting a CSV column to its content no longer leaves values cut short with an ellipsis, at any zoom and for values
   holding tabs. ([#770](https://github.com/Bidthedog/throng/issues/770))
