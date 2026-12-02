@@ -543,6 +543,9 @@
     "readOnly": {
       "lucide": "lock"
     },
+    "frontMatter": {
+      "throng": "A page whose top band holds a key and value row above its text: the document's front matter"
+    },
     "calloutNote": {
       "lucide": "notebook-pen"
     },

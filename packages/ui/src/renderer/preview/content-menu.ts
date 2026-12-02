@@ -9,7 +9,7 @@
  * |------------|---------------------------------------------------------------------|----------------------------------------|
  * | Content    | Copy · Copy as ▸ (Rich Text · Plain Text) · Select All              | the provider draws selectable text (Select All: a flowing document or a page, FR-085a) |
  * | Navigate   | Find…, Go to Heading… / Go to Page…                                 | text to find; somewhere to go (FR-062b) |
- * | View & state | the page layouts, Outlining ▸                                     | a paged body; a Markdown document      |
+ * | View & state | the page layouts, Outlining ▸, Show Front Matter ✓                | a paged body; a Markdown document      |
  *
  * v1 review (#732): Split, Open in Editor, Copy Path ▸, Print… and Synchronise Scrolling are about the panel or its
  * file, so the TITLE menu holds them (`workspace/panel-header-menu.ts`) and this menu no longer does. An inline
@@ -106,6 +106,11 @@ export interface PreviewContentMenuArgs {
   diagram?: { inFocus: boolean; copyImage: () => void; toggleFocus: () => void; focusChord?: string; picture?: boolean } | null;
   /** 074 FR-062c — a paged body's layout: one checked row per layout. Omitted or `null` draws none. */
   pageLayout?: { value: PageLayout; set: (layout: PageLayout) => void } | null;
+  /**
+   * #772 — a provider that shows front matter: one checked *Show Front Matter* row, the menu route to the status bar's
+   * toggle. Omitted or `null` draws none.
+   */
+  frontMatter?: { on: boolean; toggle: () => void } | null;
 }
 
 /** 074 FR-062c — the layout rows, in the order the PDF toolbar draws them. */
@@ -220,6 +225,17 @@ export function previewContentMenu(args: PreviewContentMenuArgs): MenuAction[] {
   // 054 FR-010 supersedes the placement above: the rows are ONE Outlining submenu, built by the builder the
   // editor's menu uses too, so the two menus cannot drift (R3).
   if (fold) items.push({ ...outliningSubmenu(fold), ...lockedOut });
+
+  if (args.frontMatter) {
+    const frontMatter = args.frontMatter;
+    items.push({
+      label: 'Show Front Matter',
+      icon: 'frontMatter',
+      checked: frontMatter.on,
+      section: 'viewState',
+      onClick: () => frontMatter.toggle(),
+    });
+  }
 
   return items;
 }

@@ -396,3 +396,14 @@ describe('Synchronise Scrolling is not on the body menu (FR-122b, v1 review #732
     expect(items.find((i) => i.testId === 'menu-item-Synchronise Scrolling')).toBeUndefined();
   });
 });
+
+describe('previewContentMenu — Show Front Matter (#772)', () => {
+  it('draws one checked row in View & state that runs the toggle, and none without `frontMatter`', () => {
+    const toggle = vi.fn();
+    const row = previewContentMenu({ ...baseArgs(), frontMatter: { on: false, toggle } }).find((m) => m.label === 'Show Front Matter');
+    expect(row).toMatchObject({ checked: false, section: 'viewState', icon: 'frontMatter' });
+    row?.onClick?.();
+    expect(toggle).toHaveBeenCalledOnce();
+    expect(labels(baseArgs())).not.toContain('Show Front Matter');
+  });
+});

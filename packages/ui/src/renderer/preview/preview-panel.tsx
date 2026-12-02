@@ -244,6 +244,7 @@ import {
 import { LinkTargetPopover } from '../common/link-target-popover.js';
 import { PreviewStatusBar } from './preview-status-bar.js';
 import { toggleSyncScroll } from './sync-scroll-toggle.js';
+import { toggleFrontMatter } from './front-matter-toggle.js';
 import { clearSyncMark, settleSyncMark, syncMarkSource } from './sync-mark-store.js';
 import {
   editorDocLinesOf,
@@ -2042,6 +2043,16 @@ export function PreviewPanel({
   const hasLockToggles = (state ? registry.get(state.providerId) : undefined)?.lockToggles === true;
   // 073 FR-050a — a provider whose grid is read-only (a workbook): its bar carries the Read-only marker.
   const readOnlyGrid = (state ? registry.get(state.providerId) : undefined)?.readOnly === true;
+  // #772 — a provider that shows front matter under its Show front matter setting: the bar's toggle and the body menu's
+  // row flip that setting for every preview of the type. Read through a ref, so the menu built at a right-click sees now.
+  const frontMatterProvider = state && registry.get(state.providerId)?.frontMatterToggle === true ? state.providerId : null;
+  const frontMatterOn = frontMatterProvider !== null && settings.editor.previews.providers[frontMatterProvider]?.showFrontMatter !== false;
+  const frontMatterRef = useRef<{ providerId: string; on: boolean } | null>(null);
+  frontMatterRef.current = frontMatterProvider === null ? null : { providerId: frontMatterProvider, on: frontMatterOn };
+  const onToggleFrontMatter = useCallback((): void => {
+    const current = frontMatterRef.current;
+    if (current !== null) void toggleFrontMatter(current.providerId, current.on);
+  }, []);
   const lockFirstRowChoice = config?.lockFirstRow;
   const lockFirstColumnChoice = config?.lockFirstColumn;
   const lockRowEffective = lockFirstRowOn(lockFirstRowChoice, state ? settings.editor.previews.providers[state.providerId]?.lockFirstRow : undefined);
@@ -2430,6 +2441,8 @@ export function PreviewPanel({
         // 054 FR-074 — this panel's inline diagram is maximised over the document.
         focusLocked: isPanelSectionMaximised(panelId),
         flowingDocument: flowingRef.current,
+        // #772 — the menu route to the status bar's Show front matter toggle.
+        frontMatter: frontMatterRef.current === null ? null : { on: frontMatterRef.current.on, toggle: onToggleFrontMatter },
         pageLayout: (() => {
           const control = bodyPageLayout.current;
           return control === null ? null : { value: control.get(), set: (layout: PageLayout) => control.set(layout) };
@@ -2451,6 +2464,7 @@ export function PreviewPanel({
     },
     [
       openLinkMenuOverPreview,
+      onToggleFrontMatter,
       textSelection,
       copySelection,
       selectAll,
@@ -2879,6 +2893,7 @@ export function PreviewPanel({
           wrap={hasWrapToggle ? { on: wrapEffective, onToggle: onToggleWrap } : undefined}
           lockFirstRow={hasLockToggles ? { on: lockRowEffective, onToggle: onToggleLockRow } : undefined}
           lockFirstColumn={hasLockToggles ? { on: lockColumnEffective, onToggle: onToggleLockColumn } : undefined}
+          frontMatter={frontMatterProvider !== null ? { on: frontMatterOn, onToggle: onToggleFrontMatter } : undefined}
           readOnly={readOnlyGrid}
           onToggleSyncScroll={onToggleSyncScroll}
           readout={bodyReadout}

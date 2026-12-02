@@ -23,6 +23,8 @@ export const markdownProvider: PreviewProviderDescriptor = {
   previewIcon: 'previewMarkdown',
   // 075 FR-060 — a flowing document, paginated by throng.
   print: 'document',
+  // #772 — Show front matter on the status bar and the body menu.
+  frontMatterToggle: true,
   settings: [
     // 054 FR-041. First of the own settings: the contract places it straight after Open previews in.
     {
