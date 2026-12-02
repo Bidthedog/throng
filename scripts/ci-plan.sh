@@ -121,15 +121,26 @@ stages=("${SELECTED[@]}")
 select_from platform "$platforms_in" "${ALL_PLATFORMS[@]}"
 platforms=("${SELECTED[@]}")
 
-# A stress run is one E2E spec on one platform (windows by default), and nothing else.
+# A stress run is one E2E spec on one platform (windows by default), and nothing else. A macOS stress run takes the runner
+# label of that release from .github/macos-runners.json, the one place the supported releases are named.
 stress=false
 stress_platform=windows
+stress_runner=windows-2022
 if [ -n "$stress_spec" ]; then
   stress=true
   if [ -n "$platforms_in" ] && [ "$platforms_in" != all ]; then
     stress_platform="${platforms[0]}"
-    contains "$stress_platform" windows linux || fail "a stress run takes platforms=windows or linux, got '$stress_platform'"
   fi
+  case "$stress_platform" in
+    windows) stress_runner=windows-2022 ;;
+    linux) stress_runner=ubuntu-24.04 ;;
+    macos-current | macos-previous)
+      runners_file="$(dirname "${BASH_SOURCE[0]}")/../.github/macos-runners.json"
+      stress_runner=$(jq -r --arg slot "${stress_platform#macos-}" '.[$slot] // empty' "$runners_file")
+      [[ "$stress_runner" =~ ^[A-Za-z0-9._-]+$ ]] || fail "no macOS runner label for '$stress_platform' in .github/macos-runners.json"
+      ;;
+    *) fail "a stress run takes one platform, got '$stress_platform'" ;;
+  esac
   stages=()
   platforms=()
 fi
@@ -220,6 +231,7 @@ emit fail_fast "$fail_fast"
 emit full "$full"
 emit stress "$stress"
 emit stress_platform "$stress_platform"
+emit stress_runner "$stress_runner"
 emit stress_spec "$stress_spec"
 emit stress_grep "$stress_grep"
 emit stress_rounds "$stress_rounds"

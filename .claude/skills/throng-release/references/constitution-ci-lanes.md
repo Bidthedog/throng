@@ -21,8 +21,8 @@ rule named is not here.
   enforced automatically, so that a red gate blocks merge without relying on local
   discipline. **Pull-request CI** MUST run the linter, the type-check, and Principle V's
   unit, component and contract layers in full, plus a declared critical-path subset of the
-  integration layer bounded at 15 files; it runs on Linux, runs no E2E, and reports one
-  verdict. **The full pipeline** MUST run every layer of Principle V — every E2E test on
+  integration layer bounded at 15 files; it runs on Linux, runs only the E2E spec files
+  the pull request changes (none when it changes none), and reports one verdict. **The full pipeline** MUST run every layer of Principle V — every E2E test on
   every supported platform included — and build and verify every artifact: nightly on
   master, on an agent's dispatch, and inside every release before anything publishes. A
   release MUST NOT publish unless the full pipeline in its own run is green. A lane that

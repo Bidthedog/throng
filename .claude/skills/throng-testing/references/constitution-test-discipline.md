@@ -68,8 +68,9 @@ rule named is not here.
 - **Every E2E test MUST carry exactly one significance tag and at least one category
   tag**, and the build MUST fail on a test that lacks either. Significance is
   `@core` — a critical journey — or `@extended` — a regression check. Significance
-  classifies a test; it does not select a pull-request lane, because no E2E test runs on
-  a pull request, and every E2E test runs in the full pipeline. Category names the area
+  classifies a test; it does not select a pull-request lane, because a pull request runs
+  only the E2E spec files it changes, whatever their tags, and every E2E test runs in the
+  full pipeline. Category names the area
   the test covers so a targeted run is possible without reading the suite.
 
 ## A reported defect begins with a reproducing test

@@ -601,8 +601,12 @@ gh workflow run pipeline.yml --ref <branch> -f stages=package,verify   # install
 - **Never skip the full pipeline** on a release commit, and never merge or tag on a red or stale one.
 - **Never write release prose in the workflow or the release body.** It comes from `CHANGELOG.md` or
   it does not exist.
-- **Never publish without the full pipeline having passed in the same run.** Pull requests run no E2E
-  at all; the release's own pipeline call is what makes that a reduction rather than a hole.
+- **Never publish without the full pipeline having passed in the same run.** Pull requests run only the
+  E2E spec files they change, on Linux; the release's own pipeline call is what makes that a reduction
+  rather than a hole.
+- **A fix PR for a test proves itself on the PR.** A changed E2E spec runs in PR CI's `E2E (changed specs)`
+  job (072 FR-006a); dispatch a stress run (`-f stress_spec=… -f platforms=<where it flaked>`, macOS
+  included) only to show a flake no longer fails on demand.
 - **Never run Prettier in this repo.** There is no config, so it rewrites every string delimiter it
   touches. ESLint is the formatter.
 - **Never add an attribution footer or a session link** to a commit message, PR body, release body or

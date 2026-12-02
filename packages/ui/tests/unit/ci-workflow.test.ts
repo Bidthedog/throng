@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 /**
- * 072 contracts/ci-verdict.md: PR CI runs only on pull requests, only on Linux, with no E2E, never fails fast, and ends
- * in one `CI verdict` check, the only required check on master (FR-001 to FR-009). A pull request that changes only files no
- * job reads skips the work jobs and passes the verdict (FR-004a).
+ * 072 contracts/ci-verdict.md: PR CI runs only on pull requests, only on Linux, with no E2E but the spec files the pull
+ * request changes (FR-006a), never fails fast, and ends in one `CI verdict` check, the only required check on master
+ * (FR-001 to FR-009). A pull request that changes only files no job reads skips the work jobs and passes the verdict
+ * (FR-004a).
  *
  * Layer: unit. Reads `.github/workflows/ci.yml`; nothing runs.
  */
@@ -64,13 +65,32 @@ describe('the trigger (FR-001, FR-009, FR-010)', () => {
   });
 });
 
-describe('Linux only, no E2E (FR-006, FR-007)', () => {
+describe('Linux only, and E2E only for the specs a pull request changes (FR-006a, FR-007)', () => {
   it('every job runs on ubuntu-24.04', () => {
     for (const id of ids) expect(ci.jobs[id]?.['runs-on'], id).toBe('ubuntu-24.04');
   });
 
-  it('starts no Playwright run and no E2E script', () => {
-    expect(text).not.toMatch(/playwright|test:e2e|e2e-/i);
+  it('runs E2E in one job only, on the changed spec files and nothing else', () => {
+    const others = ids
+      .filter((i) => i !== 'e2e')
+      .map((i) => JSON.stringify(ci.jobs[i]?.steps ?? []))
+      .join('\n');
+    expect(others).not.toMatch(/playwright|test:e2e/i);
+    const e2e = ci.jobs.e2e as Job;
+    expect(e2e.if).toBe("needs.changes.outputs.code == 'true' && needs.changes.outputs.e2e_specs != ''");
+    const script = runs(e2e);
+    expect(script).toContain('test:e2e:raw');
+    expect(script).toContain('"${specs[@]}"');
+    // The list reaches the script through the environment, never interpolated into it.
+    expect(script).not.toContain('${{');
+    expect(JSON.stringify(e2e.steps)).toContain('needs.changes.outputs.e2e_specs');
+  });
+
+  it('the E2E job answers quickly: one worker, retries off, and the first failing test ends it', () => {
+    const script = runs(ci.jobs.e2e as Job);
+    expect(script).toContain('--workers=1');
+    expect(script).toContain('--retries=0');
+    expect(script).toContain('--max-failures=1');
   });
 
   it('names no Windows or macOS runner', () => {
@@ -80,7 +100,7 @@ describe('Linux only, no E2E (FR-006, FR-007)', () => {
 
 describe('the jobs (FR-002, FR-003, FR-005)', () => {
   it('are the change check, lint, unit, component, contract, integration and the verdict', () => {
-    expect(ids.slice().sort()).toEqual(['changes', 'component', 'contract', 'integration', 'lint', 'unit', 'verdict']);
+    expect(ids.slice().sort()).toEqual(['changes', 'component', 'contract', 'e2e', 'integration', 'lint', 'unit', 'verdict']);
   });
 
   it('run in parallel: the work jobs wait only on the change check, which reads a list and waits on nothing', () => {
@@ -135,10 +155,11 @@ describe('the change check (FR-004a)', () => {
     expect(runs(changes)).toContain('node scripts/ci-changes.mjs');
     expect(runs(changes)).not.toContain('npm ci');
     expect(changes.outputs?.code).toMatch(/steps\.\w+\.outputs\.code/);
+    expect(changes.outputs?.e2e_specs).toMatch(/steps\.\w+\.outputs\.e2e_specs/);
   });
 
   it('gates every work job, which runs only when a changed file can affect it', () => {
-    for (const id of WORK) expect(ci.jobs[id]?.if, id).toBe("needs.changes.outputs.code == 'true'");
+    for (const id of WORK) expect(ci.jobs[id]?.if, id).toMatch(/^needs\.changes\.outputs\.code == 'true'/);
   });
 });
 
@@ -165,6 +186,12 @@ describe('the CI verdict (FR-004)', () => {
     expect(script).toMatch(/\.changes\.outputs\.code/);
     // The skip is answered by the change check alone: a failed check never reads as "nothing to run".
     expect(script.indexOf('.changes.result')).toBeLessThan(script.indexOf('.changes.outputs.code'));
+  });
+
+  it('passes over a skipped E2E job only when the pull request changes no E2E spec (FR-006a)', () => {
+    const script = runs(verdict);
+    expect(script).toMatch(/\.changes\.outputs\.e2e_specs/);
+    expect(script).toMatch(/\.key != "e2e"/);
   });
 });
 

@@ -30,7 +30,7 @@ runs.
 | Never run locally | Run this instead |
 |---|---|
 | `npm run gate` | `gh workflow run pipeline.yml --ref <branch>` |
-| `npm run test:e2e`, a tier (`THRONG_E2E_TIER`), or any batch of specs | push and dispatch `pipeline.yml` with `-f stages=e2e` (and `-f e2e_filter=…` to narrow it); no E2E runs on a pull request |
+| `npm run test:e2e`, a tier (`THRONG_E2E_TIER`), or any batch of specs | push: PR CI runs the spec files the PR changes (072 FR-006a). For anything wider, dispatch `pipeline.yml` with `-f stages=e2e` (and `-f e2e_filter=…` to narrow it) |
 | `npm run test:e2e:raw`, `npm run test:e2e:admin` | as above |
 | Any `vitest run --project <p>` with **no path** | the same command with the file under the cursor |
 
@@ -128,7 +128,7 @@ gh workflow run pipeline.yml --ref "$(git branch --show-current)" -f stages=cont
 `stages` takes any of `lint`, `typecheck`, `unit`, `component`, `integration`, `contract`, `e2e`, `admin`,
 `calibration`, `package`, `verify`; `platforms` any of `windows`, `linux`, `macos`; `e2e_filter` and
 `test_filter` narrow further, and `stress_spec` / `stress_grep` / `stress_rounds` repeat one E2E test
-with retries off. Use them while fixing; take one full run (`pipeline (full)`) at the end, because
+with retries off, on one platform (`windows`, `linux`, `macos-current` or `macos-previous`). Use them while fixing; take one full run (`pipeline (full)`) at the end, because
 that is the run that says done.
 
 ### What a green run does and does not prove
@@ -148,7 +148,7 @@ entire reason the runner exists.
 
 | lane | machine | when |
 |---|---|---|
-| `ci.yml` — lint, typecheck, unit, component, contract, critical-path integration; Linux; no E2E | GitHub-hosted | Every push to a PR, drafts included |
+| `ci.yml` — build, lint, typecheck, unit, component, contract, critical-path integration, and the E2E spec files the PR changes; Linux | GitHub-hosted | Every push to a PR, drafts included |
 | `pipeline.yml` dispatch — everything, every platform | GitHub-hosted | On demand, the loop above; fails fast |
 | `pipeline.yml` nightly | GitHub-hosted | 01:00 UTC, master only; runs to completion, reports on one issue |
 | `release.yml` — the full pipeline, then publish | GitHub-hosted | A pushed `v*` tag only |

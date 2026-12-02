@@ -60,6 +60,15 @@ unchanged.
 
 ## Clarifications
 
+### Session 2026-12-02
+
+- Q: When a pull request writes or fixes an E2E test, where is it proved? → A: On the pull request (maintainer: "if a PR
+  REQUIRES a build to run, then we should add that as a check on the PR rather than running it locally ... I do not want
+  the full gate to run on PRs"; "PRs still need to be quick, fail fast, and agents still need to respond to them").
+  FR-006a: PR CI runs the E2E spec files the pull request changes, and only those, on Linux; none when it changes none.
+  1.0.0-beta4's three flake fixes (#763, #764, #765) each needed a `pipeline.yml` dispatch to prove a test change.
+- Q: Can a stress run target macOS? → A: Yes. FR-017a. #765's flake was seen on macOS and could only be stressed on Linux.
+
 ### Session 2026-11-19
 
 - Q: Must a pull request that changes only files no job reads (a constitution amendment, a spec, a manual test plan) wait
@@ -108,7 +117,10 @@ fails.
    other workflow starts.
 2. **Given** a PR CI run, **When** it runs, **Then** lint and typecheck run once, and unit, component and contract
    tests and the integration subset each run as their own job on Linux, with no E2E test, in
-   parallel.
+   parallel. *(Superseded in part by FR-006a, 2026-12-02: the E2E spec files the pull request changes run too.)*
+5. *(2026-12-02, FR-006a)* **Given** a pull request that changes an E2E spec file, **When** PR CI runs, **Then** that
+   file runs on Linux at one worker with retries off, a failing or flaky test fails the verdict, and a pull request that
+   changes no spec file runs no E2E test.
 3. **Given** every PR CI job passed, **When** the verdict check completes, **Then** it passes, and it is the check
    master's branch protection requires.
 4. **Given** a newer push to the same pull request, **When** the older run is still going, **Then** the older run is
@@ -263,6 +275,13 @@ already prove.
   contract test and the integration subset (FR-008). It MUST NOT run integration tests outside the subset.
 - **FR-006**: PR CI MUST NOT run any E2E test. Every E2E test runs in the full pipeline only (FR-011). The `@core` /
   `@extended` significance tags no longer select a CI lane, and the fifty-test `@core` cap is withdrawn.
+  *Superseded in part by FR-006a (2026-12-02): PR CI runs the E2E spec files a pull request changes. The rest stands.*
+- **FR-006a** *(2026-12-02)*: PR CI MUST run, as its own job on Linux, every E2E spec file the pull request changes that
+  still exists, and no other E2E test. The job MUST skip when the pull request changes no spec file, and the verdict
+  (FR-004) MUST pass over that skip; when a spec changed, a skipped or failed job MUST fail the verdict. The job MUST run
+  at one worker with retries off, so a flake fails it, and MUST stop at its first failing test. A change to the harness or
+  a support file selects no spec. Significance tags still select nothing. Windows- and macOS-specific behaviour is still
+  proved by a `pipeline.yml` dispatch (FR-017).
 - **FR-007**: PR CI MUST run on Linux only. Windows and both supported macOS releases MUST NOT run PR CI; they run
   every layer in the full pipeline (FR-011).
 - **FR-008**: The integration subset MUST be declared by a tag on the test files, MUST hold at most fifteen files, and
@@ -297,6 +316,8 @@ already prove.
   (a grep, a spec file, or a category); a unit/component/integration/contract file or test-name filter; the number of
   E2E shards; one E2E test with a round count to stress it with retries off; and, never on a nightly or a release call, the
   manual test plan on runners and Playwright traces on failure. Absent inputs MUST mean everything.
+- **FR-017a** *(2026-12-02)*: A stress run MUST be able to target any one supported platform: Windows, Linux, or either
+  supported macOS release, whose runner comes from `.github/macos-runners.json`.
 - **FR-018**: The full pipeline MUST end with a verdict job that records whether the run was full or partial, the
   commit and tree it tested, and its result. A run is **full** when it selects every stage and every platform with no
   test filter and no stress input; a nightly or a release call is always full. Every other run is **partial**.

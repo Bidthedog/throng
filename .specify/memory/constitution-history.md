@@ -12,6 +12,30 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.0.0 → 9.1.0
+Bump rationale: MINOR. The maintainer, 2026-12-01: "All notification messages should address the user starting with
+                the problem, then - if appropriate - a solution", approved as a constitution rule with an audit of
+                every existing notice.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn.
+                - MINOR, which decides it: a new obligation. A notice that opens with a feature's purpose, or with
+                  what the user may not do, complied with 9.0.0 and fails 9.1.0.
+                - Not PATCH: it adds an obligation.
+Modified principles: none. Modified sections: Development Workflow & Quality Gates — Notice wording bullet added beside
+                Toast controls. Added sections: none. Removed sections: none.
+Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › Notice wording added.
+Audit before the rule: spec 082 FR-014w already applies it to program messages. Every other notice is audited and
+                rewritten on spec 082's branch (T339).
+Enforcement: review; T339 records the audit. No mechanical check judges wording.
+Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
+           ✅ .specify/extensions.yml — no constitution hooks.
+Artifacts: ✅ specs/082-v1-review-fixes/plan.md, research.md — version citations now "8.6.0 to 9.1.0".
+Deferred: T339 (the audit and rewrite).
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 8.8.0 → 9.0.0
 Bump rationale: MAJOR. The maintainer's hand tests of spec 082 (#694, MT-06, 2026-11-30 to 2026-12-01) reshaped the
                 program dialog that 8.7.0 made non-dismissable, and on 2026-12-01 the maintainer asked for a rule that

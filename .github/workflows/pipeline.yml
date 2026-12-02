@@ -51,7 +51,7 @@ on:
         type: string
         default: ''
       stress_spec:
-        description: 'Stress ONE E2E spec instead (full path, .e2e.ts). Implies stages=e2e on one platform (platforms, default windows).'
+        description: 'Stress ONE E2E spec instead (full path, .e2e.ts). Implies stages=e2e on one platform (platforms: windows, linux, macos-current or macos-previous; default windows).'
         type: string
         default: ''
       stress_grep:
@@ -110,6 +110,7 @@ jobs:
       full: ${{ steps.plan.outputs.full }}
       stress: ${{ steps.plan.outputs.stress }}
       stress_platform: ${{ steps.plan.outputs.stress_platform }}
+      stress_runner: ${{ steps.plan.outputs.stress_runner }}
       stress_spec: ${{ steps.plan.outputs.stress_spec }}
       stress_grep: ${{ steps.plan.outputs.stress_grep }}
       stress_rounds: ${{ steps.plan.outputs.stress_rounds }}
@@ -1614,7 +1615,8 @@ jobs:
     name: Stress ${{ needs.plan.outputs.stress_spec }}
     needs: plan
     if: needs.plan.outputs.stress == 'true'
-    runs-on: ${{ needs.plan.outputs.stress_platform == 'linux' && 'ubuntu-24.04' || 'windows-2022' }}
+    # Windows, Linux, or either supported macOS release: ci-plan.sh reads the macOS label from .github/macos-runners.json.
+    runs-on: ${{ needs.plan.outputs.stress_runner }}
     timeout-minutes: 340
     permissions:
       actions: write
@@ -1645,6 +1647,9 @@ jobs:
       - name: Prepare the runner
         if: runner.os == 'Linux'
         run: sudo scripts/ci-linux-setup.sh
+      - name: Prepare the runner (macOS)
+        if: runner.os == 'macOS'
+        run: scripts/ci-macos-setup.sh
       - name: Install dependencies
         run: npm ci
       - name: Install Electron's binary
@@ -1655,8 +1660,8 @@ jobs:
         run: ./scripts/ci-set-resolution.ps1
       - name: Build
         run: npm run build
-      - name: Run the rounds (Windows)
-        if: runner.os == 'Windows'
+      - name: Run the rounds (Windows, macOS)
+        if: runner.os == 'Windows' || runner.os == 'macOS'
         shell: bash
         run: bash scripts/ci-stress-rounds.sh
       - name: Run the rounds (Linux)
