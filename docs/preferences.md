@@ -1195,7 +1195,7 @@ Show the metadata block at the top of a Markdown document as a table. Off hides 
 
 **Default:** on · **Values:** on · off
 
-Show the block of metadata at the top of a Markdown document, such as its title and tags, as a table. When off, the block is not shown at all and the document begins after it.
+Show the block of metadata at the top of a Markdown document, such as its title and tags, as a table. When off, the block is not shown at all and the document begins after it. The **Show front matter** toggle on a Markdown preview's status bar, and the **Show Front Matter** row in its menu, flip this setting.
 
 ##### Markdown: Preview gutter
 
@@ -1464,6 +1464,42 @@ The largest workbook a spreadsheet preview loads.
 **Default:** 25 MB (26,214,400 bytes) · **Values:** 5 – 500 MB, step 5 MB; 1,024 – 2,147,483,648 bytes in the box
 
 A larger workbook shows a notice naming its size and this limit; raise the limit and choose **Refresh** to load it.
+
+##### Spreadsheet: Wrap cells
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.spreadsheet.wrapCells`
+
+Show every cell in full: line breaks kept, values wrapped, rows as tall as their tallest cell.
+
+**Default:** off · **Values:** on · off
+
+Each spreadsheet preview can switch wrapping on or off for itself from the **Wrap cells** toggle on its status bar, or its **Wrap cell contents** menu item; a panel that has not follows this setting.
+
+##### Spreadsheet: Lock first row
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.spreadsheet.lockFirstRow`
+
+Keep the first row in view however far you scroll down.
+
+**Default:** off · **Values:** on · off
+
+Each spreadsheet preview can switch it on or off for itself from the **Lock first row** toggle on its status bar, or its **Lock First Row** menu item; a panel that has not follows this setting. With **First row is a header** on, the header strip already holds that row, and this locks the next one.
+
+##### Spreadsheet: Lock first column
+
+**Cog › Settings › Editor › Previews**
+
+`editor.previews.providers.spreadsheet.lockFirstColumn`
+
+Keep the first column in view however far you scroll across.
+
+**Default:** off · **Values:** on · off
+
+Each spreadsheet preview can switch it on or off for itself from the **Lock first column** toggle on its status bar, or its **Lock First Column** menu item; a panel that has not follows this setting.
 
 #### Image
 
