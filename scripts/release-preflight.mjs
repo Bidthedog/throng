@@ -49,14 +49,43 @@ export function isReleaseTagRule(ruleset) {
   return (ruleset.bypass_actors ?? []).every((actor) => actor.actor_type === 'RepositoryRole' && actor.actor_id === ADMIN_ROLE_ID);
 }
 
+const COVERS_MASTER = ['~ALL', '~DEFAULT_BRANCH', 'refs/heads/master', 'refs/heads/*', 'refs/heads/**'];
+const ruleOf = (ruleset, type) => (ruleset.rules ?? []).find((rule) => rule.type === type);
+
+/**
+ * Whether `ruleset` is an active branch rule over master that admits a commit only through a pull request whose
+ * `CI verdict` passed (072 US1 AC3), merged without a merge commit, and that the admin role may skip only on a pull
+ * request of its own choosing.
+ */
+export function isMasterBranchRule(ruleset) {
+  if (ruleset.target !== 'branch' || ruleset.enforcement !== 'active') return false;
+  const ref = ruleset.conditions?.ref_name ?? {};
+  if (!(ref.include ?? []).some((pattern) => COVERS_MASTER.includes(pattern))) return false;
+  if ((ref.exclude ?? []).length > 0) return false;
+  const checks = ruleOf(ruleset, 'required_status_checks')?.parameters?.required_status_checks ?? [];
+  if (!checks.some((check) => check.context === 'CI verdict')) return false;
+  const pullRequest = ruleOf(ruleset, 'pull_request');
+  if (!pullRequest || (pullRequest.parameters?.allowed_merge_methods ?? ['merge']).includes('merge')) return false;
+  return (ruleset.bypass_actors ?? []).every(
+    (actor) => actor.actor_type === 'RepositoryRole' && actor.actor_id === ADMIN_ROLE_ID && actor.bypass_mode === 'pull_request',
+  );
+}
+
 /** Every reason this release may not start; empty when it may. */
-export function evaluatePreflight({ tagRulesets = [], requiredReviewers, tagPolicies, pipelineRuns, nightlyIssues }) {
+export function evaluatePreflight({ tagRulesets = [], branchRulesets = [], requiredReviewers, tagPolicies, pipelineRuns, nightlyIssues }) {
   const findings = [];
   if (!tagRulesets.some(isReleaseTagRule)) {
     findings.push({
       kind: 'ruleset',
       message:
         'no active tag ruleset restricts creating, updating and deleting every v* tag to the admin role (082 FR-071, FR-072); apply .github/rulesets/release-tags.json as the throng-release skill says',
+    });
+  }
+  if (!branchRulesets.some(isMasterBranchRule)) {
+    findings.push({
+      kind: 'ruleset',
+      message:
+        'no active branch ruleset makes master take only pull requests whose CI verdict passed, merged without a merge commit, with no bypass but the admin role on a pull request (072 US1 AC3); apply .github/rulesets/master.json as the throng-release skill says',
     });
   }
   if (requiredReviewers !== 0) {
@@ -92,11 +121,11 @@ function readFacts() {
   }
   const runs = (workflow) => ghJson(`repos/{owner}/{repo}/actions/workflows/${workflow}/runs?branch=master&per_page=30`).workflow_runs;
   const issues = ghJson('repos/{owner}/{repo}/issues?state=open&per_page=100');
-  const tagRulesets = ghJson('repos/{owner}/{repo}/rulesets?includes_parents=true&per_page=100')
-    .filter((rs) => rs.target === 'tag')
-    .map((rs) => ghJson(`repos/{owner}/{repo}/rulesets/${rs.id}`));
+  const rulesets = ghJson('repos/{owner}/{repo}/rulesets?includes_parents=true&per_page=100');
+  const full = (target) => rulesets.filter((rs) => rs.target === target).map((rs) => ghJson(`repos/{owner}/{repo}/rulesets/${rs.id}`));
   return {
-    tagRulesets,
+    tagRulesets: full('tag'),
+    branchRulesets: full('branch'),
     requiredReviewers: environment.protection_rules.filter((r) => r.type === 'required_reviewers').length,
     tagPolicies: policies.map((p) => `${p.type}:${p.name}`),
     pipelineRuns: runs('pipeline.yml').map((run) =>
