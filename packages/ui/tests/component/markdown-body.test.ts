@@ -100,6 +100,16 @@ describe('the front matter class lands only on the front matter table (fix round
     expect(body).not.toHaveClass('preview-markdown__front-matter');
   });
 
+  it('#771 — marks the code block drawn for front matter YAML cannot read, and no body code block', async () => {
+    // `a: b: c` is a nested mapping in a compact one: invalid YAML, so FR-085 draws the source as code.
+    render(createElement(MarkdownBody, props('---\ndescription: a: b: c\n---\n\n```\nbody\n```\n')));
+    const host = screen.getByTestId('preview-markdown-p1');
+    await waitFor(() => expect(host.querySelectorAll('pre')).toHaveLength(2), COLD);
+    const [front, body] = [...host.querySelectorAll('pre')];
+    expect(front).toHaveClass('preview-markdown__front-matter');
+    expect(body).not.toHaveClass('preview-markdown__front-matter');
+  });
+
   it('marks nothing when the block is empty — the first element is the document’s own table', async () => {
     render(createElement(MarkdownBody, props('---\n   \n---\n\n| a |\n|--|\n| 1 |\n')));
     const host = screen.getByTestId('preview-markdown-p1');

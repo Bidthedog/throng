@@ -566,6 +566,15 @@
   padding: 0;
 }
 
+/* #771 — front matter wraps rather than scrolls sideways: a nested value's YAML in its cell, and the whole block when
+   it is drawn as code because YAML cannot read it (FR-085). A body code block still scrolls. */
+.preview-markdown .preview-markdown__front-matter pre,
+.preview-markdown pre.preview-markdown__front-matter {
+  overflow-x: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ── Images (FR-084) ────────────────────────────────────────────────────────────────────────────── */
 
 .preview-markdown img {
