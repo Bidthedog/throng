@@ -1,6 +1,6 @@
 ---
 name: throng-release
-description: Cut a throng release end to end, UNATTENDED — settle the version (the one named, or the next on the current prerelease track), sweep the dependencies (npm audit, patch and minor updates) as the release branch's first commit, write the release notes into CHANGELOG.md, bump the root manifest and the six workspaces that follow it, bring the docs current, run the full pipeline, tag it, watch release.yml build, verify and publish every artifact with no human gate, and fix whatever breaks through its own PR and go again until a release is published. USE THIS EVERY TIME a release is in play, whatever words are used — "do a release", "cut alpha5", "ship 1.0.0-rc.1", "release this", "tag a new version", "publish the build", "get an installer out", "bump the version", "prepare release notes", "what's in the next release", "the release pipeline failed", "the publish job is stuck", "re-run the release", "why was publishing refused" — and reach for it even when only one part is named, because the parts bind to each other through a four-way version match that fails late and loudly. A release request is the whole authorisation: never stop to ask for the version, a sign-off, a merge or a re-run — the only stops are the ones in "When to stop". This skill OWNS releases in this repository and supersedes the generic github-workflow:release skill and release-manager agent, which know nothing about throng's declared artifact set, its CHANGELOG-derived notes, or its five publish gates. It also carries the build pipeline's area knowledge — tsc project references, the Vite renderer build, electron-builder and the NSIS installer, the bundled host-Node runtime, native module ABI errors, "the packaged app cannot find X", and GitHub Actions workflow edits.
+description: Cut a throng release end to end, UNATTENDED — settle the version (the one named, or the next on the current prerelease track), sweep the dependencies (npm audit and the open Dependabot alerts, patch and minor updates) as the release branch's first commit, write the release notes into CHANGELOG.md, bump the root manifest and the six workspaces that follow it, bring the docs current, run the full pipeline, tag it, watch release.yml build, verify and publish every artifact with no human gate, and fix whatever breaks through its own PR and go again until a release is published. USE THIS EVERY TIME a release is in play, whatever words are used — "do a release", "cut alpha5", "ship 1.0.0-rc.1", "release this", "tag a new version", "publish the build", "get an installer out", "bump the version", "prepare release notes", "what's in the next release", "the release pipeline failed", "the publish job is stuck", "re-run the release", "why was publishing refused" — and reach for it even when only one part is named, because the parts bind to each other through a four-way version match that fails late and loudly. A release request is the whole authorisation: never stop to ask for the version, a sign-off, a merge or a re-run — the only stops are the ones in "When to stop". This skill OWNS releases in this repository and supersedes the generic github-workflow:release skill and release-manager agent, which know nothing about throng's declared artifact set, its CHANGELOG-derived notes, or its five publish gates. It also carries the build pipeline's area knowledge — tsc project references, the Vite renderer build, electron-builder and the NSIS installer, the bundled host-Node runtime, native module ABI errors, "the packaged app cannot find X", and GitHub Actions workflow edits.
 ---
 
 # Releasing throng
@@ -205,7 +205,17 @@ On the release branch:
 ```sh
 npm audit                      # 0 vulnerabilities is the bar, not "none critical"
 npm outdated                   # current / wanted / latest
+gh api "repos/{owner}/{repo}/dependabot/alerts?state=open&per_page=100" \
+  --jq '.[]|"\(.number) \(.security_advisory.severity) \(.dependency.package.name) \(.dependency.scope) <\(.security_vulnerability.first_patched_version.identifier // "no fix") \(.security_advisory.ghsa_id)"'
 ```
+
+**The repository's open Dependabot alerts are advisories too**, and every one is worked like an
+`npm audit` finding below, in every release. The two lists disagree: `npm audit` groups or misses
+advisories Dependabot raises one by one (1.0.0-beta4's sweep saw one `tar` advisory; Dependabot held
+sixteen). An alert that was accepted last release is attempted again, because its consumer may since
+have released a version that takes the fix: `npm view <consumer> dependencies.<package>`. Dependabot
+closes an alert by itself once master's lockfile no longer holds a vulnerable version; never dismiss
+one to make the list empty.
 
 **Fix every advisory.** `npm audit fix` where it stays in range; a minor or patch upgrade where it does
 not.
@@ -223,7 +233,8 @@ and diff the file lists (`stage:runtime` needs an official Node — the installe
 
 - **Empty — development tooling only**: roll the attempt back, accept the advisory, carry on, and
   name it in the final report with what was tried, why it failed and a corrective action (wait for
-  the consumer's release that takes the fix, file an upstream issue, replace the tool). Not a stop.
+  the consumer's release that takes the fix, file an upstream issue, replace the tool), with the
+  Dependabot alert numbers it leaves open. Not a stop, and the next release attempts it again.
 - **Anything listed — it ships**: a [stop](#when-to-stop). Name the package, the severity and what
   reaches it.
 
@@ -539,6 +550,9 @@ Confirm, and report:
 - the body carries this release's notes, one SHA-256 row per artifact against its own filename, and
   the source revision;
 - `## Unreleased` is back on `master`, empty, ready for the next cycle;
+- the open Dependabot alerts (step 5's command) are exactly the advisories the sweep accepted: one the sweep
+  fixed has closed now that master holds the fix. One still open that the sweep did not name is a missed
+  advisory: report it, and fix it through its own PR;
 - `README.md`'s latest-release badge reads `v<version>`. Render the badge URL from `README.md` and read
   the SVG's `<title>`. Shields caches the answer, so allow it up to an hour. Still the previous version
   after that means the badge's query is wrong, not the cache (`sort=semver` once pinned it to alpha9:
@@ -556,7 +570,8 @@ skill stands in for `release-manager` in its table.
 Then say it plainly, in one report: the version, the release URL, the release run URL (and each discarded attempt's),
 the milestone's changed lines and any suggested issue moves,
 the fix PRs (links), what the sweep took and held back, majors deliberately deferred, majors taken to clear an
-advisory, any dev-only advisory accepted (with its failed attempt and a suggested corrective action),
+advisory, any dev-only advisory accepted (with its failed attempt, a suggested corrective action and the
+Dependabot alerts it leaves open),
 the test-suite audit proposals,
 and anything left undone. Send a `PushNotification` with the version and release URL.
 
