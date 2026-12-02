@@ -29,8 +29,15 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+## 1.0.0-beta4 — 2026-12-02
+
 ### Added
 
+- At first start, throng lists every program it may run in the background, grouped and colour-coded by whether it was
+  found, and asks you to confirm, change or deny each one. throng now starts only programs you have confirmed, by exact
+  path, so a program planted in a project folder never runs in its place. Reopen the list from Preferences. ([guide](https://throng-ide.com/guide/preferences/#confirm-the-programs-at-first-start), [#694](https://github.com/Bidthedog/throng/issues/694))
+- New previews open at the zoom and view you last used for that kind of file. PDF, CSV, SVG, image and HTML previews
+  each remember their own, and each can be turned off in Settings. ([guide](https://throng-ide.com/guide/images-pdfs-svg-html/#open-new-previews-at-your-last-zoom), [#694](https://github.com/Bidthedog/throng/issues/694))
 - An Image or SVG preview's **Picture Background** button, after Zoom Out, sets the hatch colour, the colour behind the
   picture and the hatch opacity while you watch. All three are theme settings, so every picture preview follows them. ([guide](https://throng-ide.com/guide/images-pdfs-svg-html/#change-the-background-behind-a-picture), [#748](https://github.com/Bidthedog/throng/issues/748))
 
@@ -56,10 +63,27 @@ What changed in each release of throng, written for someone deciding whether to 
   and a preview's email or app link obeys **Allowed protocols**, as an editor's does. Only one hover popup shows at a
   time, and it goes when you click anywhere, open a context menu or a file, switch tab or project, or leave throng;
   opening a file or switching also closes an open context menu. ([guide](https://throng-ide.com/guide/editing/#follow-links-in-your-files), [#755](https://github.com/Bidthedog/throng/issues/755))
+- F1 opens the guide at whatever has focus: a panel, a side panel, a preview, a terminal, a preference row or the
+  Preferences search box. ([guide](https://throng-ide.com/guide/#get-help-from-inside-throng), [#694](https://github.com/Bidthedog/throng/issues/694))
+- A notice names the place it is about once. A notice about a program setting carries a cog that opens that setting,
+  in the toast and in the Notifications panel. ([guide](https://throng-ide.com/guide/notifications/#read-and-act-on-notifications), [#694](https://github.com/Bidthedog/throng/issues/694))
+- Pasting or dropping into a terminal never runs a command by itself. ([guide](https://throng-ide.com/guide/terminals/#copy-paste-and-drop-paths), [#694](https://github.com/Bidthedog/throng/issues/694))
+- Under native Wayland, Preferences and About open inside the main window, because Wayland cannot keep a separate window above it. ([guide](https://throng-ide.com/guide/preferences/#open-preferences), [#694](https://github.com/Bidthedog/throng/issues/694))
 
 ### Fixed
 
 - An HTML preview no longer shows a tooltip naming the file while you hover over the page. The only tooltips are the ones the page gives its own elements. ([#754](https://github.com/Bidthedog/throng/issues/754))
+- A link to a program reveals it in your file manager instead of running it, and a link to another machine asks before
+  throng opens it. ([#694](https://github.com/Bidthedog/throng/issues/694))
+- The background component and its terminals answer only to the account that started them. ([#694](https://github.com/Bidthedog/throng/issues/694))
+- A hostile file can no longer freeze or escape a preview, and very long lines or heavy terminal output keep the window
+  responsive. ([#694](https://github.com/Bidthedog/throng/issues/694))
+- Undo, saves, copies, upgrades, shutdown and closing a tab no longer lose work in the cases the security review found,
+  and logs stay within their size limit. ([#694](https://github.com/Bidthedog/throng/issues/694))
+- Saving settings on Windows is faster, and Reset keeps the programs you confirmed. ([#694](https://github.com/Bidthedog/throng/issues/694))
+- On macOS, a project under a linked folder such as `/var` keeps its file watching and its terminal's starting folder. ([#694](https://github.com/Bidthedog/throng/issues/694))
+- Right-clicking a file that is open in a background tab no longer switches to that tab and closes the menu. ([#694](https://github.com/Bidthedog/throng/issues/694))
+- Hover popovers near a window edge open where they fit instead of squashing. ([#757](https://github.com/Bidthedog/throng/issues/757))
 
 ## 1.0.0-beta3 — 2026-11-28
 
