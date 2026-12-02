@@ -1,13 +1,15 @@
 name: CI
 
 # PR CI (072): a verdict on a pull request in minutes. It runs on every pull request to master, draft or ready, on Linux
-# only, and it runs no end-to-end test. The slow proof (every test of every layer on every platform, every artifact built
-# and verified) is pipeline.yml's, nightly and on demand, and again inside every release run.
+# only. Of the end-to-end tests it runs only the spec files the pull request changes (FR-006a), and none when it changes
+# none. The slow proof (every test of every layer on every platform, every artifact built and verified) is pipeline.yml's,
+# nightly and on demand, and again inside every release run.
 #
 # It runs on nothing else: no push, no dispatch, no schedule. A merge to master is not re-tested, because the pull
 # request's run on its head commit already tested that tree and the merge needs that run green.
 #
-# NO JOB FAILS FAST (FR-002). A failing job never cancels the others, so one run shows every red there is. The one required
+# NO JOB FAILS FAST (FR-002). A failing job never cancels the others, so one run shows every red there is. Inside the e2e
+# job the first failing test ends that job (FR-006a): it is the slowest, and one red spec is the answer. The one required
 # check on master is `CI verdict` (FR-004): jobs can be renamed or split without touching branch protection again.
 #
 # This repository is PUBLIC and a pull request may come from a fork. These jobs read no secret, write nothing and run on
@@ -46,6 +48,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.decide.outputs.code }}
+      e2e_specs: ${{ steps.decide.outputs.e2e_specs }}
       guide: ${{ steps.guide.outputs.guide }}
     steps:
       - uses: actions/checkout@v5
@@ -202,12 +205,58 @@ jobs:
           fi
           npx vitest run --project integration --tags-filter=critical-path "${files[@]}"
 
+  # The E2E spec files this pull request changes, and nothing else (FR-006a): a test written or fixed is proved on the pull
+  # request, not by a pipeline dispatch. Skipped when it changes none, so most pull requests wait for nothing here. Linux
+  # only, one worker, retries off so a flake fails, and the first failing test ends the job. Playwright's pretest hook
+  # builds the app. The list comes from scripts/ci-changes.mjs, which passes only plain .e2e.ts paths, and reaches the
+  # script through the environment.
+  e2e:
+    name: E2E (changed specs)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.e2e_specs != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      THRONG_E2E_WORKERS: 1
+      THRONG_E2E_RETRIES: 0
+      THRONG_CALIBRATE: none
+      # A hosted runner is not hardware a performance requirement is about (docs/testing.md).
+      THRONG_NON_REFERENCE_HARDWARE: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Prepare the runner
+        run: sudo scripts/ci-linux-setup.sh
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Electron's binary
+        uses: ./.github/actions/install-electron
+      - name: Run the changed specs
+        env:
+          SPECS: ${{ needs.changes.outputs.e2e_specs }}
+        run: |
+          set -euo pipefail
+          read -ra specs <<<"$SPECS"
+          bash scripts/ci-linux-display.sh npm run test:e2e:raw -- --workers=1 --retries=0 --max-failures=1 "${specs[@]}"
+      - name: Upload the results
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-e2e-pr
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # THE ONE REQUIRED CHECK (FR-004). It runs whatever the others did, and passes only when every one of them succeeded: a
-  # failed, a cancelled or a skipped job all fail it. The one exception is FR-004a's: the change check succeeded and found no
-  # changed file any job reads, so the work jobs were skipped on purpose.
+  # failed, a cancelled or a skipped job all fail it. Two exceptions: FR-004a's (the change check succeeded and found no
+  # changed file any job reads, so the work jobs were skipped on purpose), and FR-006a's (the e2e job skipped because the
+  # pull request changes no E2E spec).
   verdict:
     name: CI verdict
-    needs: [changes, lint, unit, component, contract, integration]
+    needs: [changes, lint, unit, component, contract, integration, e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -225,7 +274,10 @@ jobs:
             echo "::error::the app changed but the user guide did not (080 FR-018): see the Changed inputs job's log"
             exit 1
           fi
-          bad=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          bad=$(jq -r '(.changes.outputs.e2e_specs // "") as $specs | to_entries[]
+            | select(.value.result != "success")
+            | select(.key != "e2e" or .value.result != "skipped" or $specs != "")
+            | "\(.key)=\(.value.result)"' <<<"$NEEDS")
           if [ -n "$bad" ]; then
             echo "::error::not green: $bad"
             exit 1

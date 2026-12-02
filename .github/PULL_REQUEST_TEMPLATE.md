@@ -26,16 +26,17 @@ Closes #
 
 ## Testing (observed passing — paste/attach evidence)
 
-<!-- A box is ticked on OBSERVED output. Where a stage was run somewhere other than this
-     workstation, link the run instead of ticking blind — a linked green CI run is evidence, an
-     assumption is not. -->
+<!-- A box is ticked on OBSERVED output. PR CI runs the build, the unit, component and contract tests,
+     the critical-path integration subset and the E2E spec files this PR changes; tick those once its
+     `CI verdict` is green. Anything run elsewhere, link the run instead of ticking blind — a linked
+     green CI run is evidence, an assumption is not. -->
 
 - [ ] **This PR is a REPRODUCTION and its new test is meant to be RED** — the failing output below is the deliverable, and the stages that cover it are expected to fail until the fix lands. Tick this and the stage boxes are N/A; everything else in this section still applies.
-- [ ] `npm run build` — green, with **no renderer chunk over 500 kB**. The build fails on one (`packages/ui/vite.config.ts`); split it with a `chunkFor` rule, never by raising the limit.
-- [ ] `npm run test:unit` — green
-- [ ] `npm run test:integration` — green
-- [ ] `npm run test:contract` — green
-- [ ] E2E — green in a `pipeline.yml` dispatch on this branch (pull-request CI runs none) — link the run: `________`
+- [ ] Build — green in PR CI, with **no renderer chunk over 500 kB**. The build fails on one (`packages/ui/vite.config.ts`); split it with a `chunkFor` rule, never by raising the limit.
+- [ ] Unit and component tests — green in PR CI
+- [ ] Contract tests and the critical-path integration subset — green in PR CI
+- [ ] E2E — every spec file this PR changes is green in PR CI's `E2E (changed specs)` job, or the PR changes none
+- [ ] Windows- or macOS-specific behaviour verified by a `pipeline.yml` dispatch for that platform, **or** N/A — link the run: `________`
 - [ ] Every change ships passing coverage at the **lowest layer that can prove it**, and no E2E test is added for what a lower layer could assert (constitution Principle V).
 - [ ] New OS-abstraction seams have **contract tests**.
 - [ ] `@admin` / elevation-dependent behaviour verified by the `admin` job of a `pipeline.yml` dispatch, **or** N/A — link its run: `________`

@@ -13,10 +13,12 @@ run, a passing spec, green PR CI or "the tests I changed pass" is progress, not 
 
 Three workflows, nothing else (spec 072; *The three pipelines* in `docs/testing.md`):
 
-- **`ci.yml`** — every push to a PR, drafts included: lint, typecheck, unit, component, contract and
-  the `critical-path` integration subset, on Linux, no E2E, every job to completion. One required
-  check, `CI verdict`. Target 5 minutes. A PR that changes only files no job reads skips the jobs and
-  passes the verdict (072 FR-004a; the list is `scripts/ci-changes.mjs`).
+- **`ci.yml`** — every push to a PR, drafts included: build, lint, typecheck, unit, component,
+  contract and the `critical-path` integration subset, on Linux, every job to completion; plus the
+  E2E spec files the PR changes (one worker, retries off, stops at the first failure; skipped when
+  none changed, 072 FR-006a). One required check, `CI verdict`. Target 5 minutes. A PR that changes
+  only files no job reads skips the jobs and passes the verdict (072 FR-004a; the list is
+  `scripts/ci-changes.mjs`).
 - **`pipeline.yml`** — nightly on master and on dispatch: every layer on Windows, Linux and macOS,
   every E2E test sharded, `@admin`, calibration, every artifact built and verified. Never publishes.
   A dispatch fails fast unless `-f run_to_completion=true`; the nightly runs to completion and reports on one issue.
@@ -80,9 +82,13 @@ for the inner loop; `td audit` and `td rank` read the recorded telemetry.
 
 ## E2E on CI
 
-**No E2E runs on a pull request.** E2E runs in `pipeline.yml` only — nightly, on dispatch and inside
-every release — on all three platforms. Narrow a dispatch with `-f stages=e2e -f e2e_filter=<grep, spec
-path or @category>`. `@admin` runs in the pipeline's elevated `admin` job.
+**A pull request runs only the E2E spec files it changes**, on Linux, in PR CI's `E2E (changed specs)`
+job (072 FR-006a). That is the proof for a written or fixed E2E test: push, and watch the PR's checks
+like any other red; do not dispatch `pipeline.yml` for it. The whole suite runs in `pipeline.yml` only —
+nightly, on dispatch and inside every release — on all three platforms. Narrow a dispatch with
+`-f stages=e2e -f e2e_filter=<grep, spec path or @category>`; dispatch one for Windows- or
+macOS-specific behaviour, or to stress a flake on any platform (`-f stress_spec=… -f platforms=windows,
+linux, macos-current or macos-previous`). `@admin` runs in the pipeline's elevated `admin` job.
 
 - **Every E2E test carries two tags**: a significance tag (`@core` or `@extended`) and a category tag
   (`@boot @terminal @editor @explorer @prefs @window @persistence @failure`).

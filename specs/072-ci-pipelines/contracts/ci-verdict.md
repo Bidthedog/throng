@@ -14,9 +14,11 @@
 | `component` | Component (`n`/2) | vitest `component` project, `--shard=n/2` |
 | `contract` | Contract | vitest `contract` project |
 | `integration` | Integration (critical path) | `npm run build`, vitest `integration` project `--tags-filter=critical-path` |
-| `verdict` | CI verdict | `needs` every job above, `if: always()`, exits 1 unless every need's result is `success` |
+| `e2e` | E2E (changed specs) | *(2026-12-02, FR-006a)* the E2E spec files the pull request changes, `--workers=1 --retries=0 --max-failures=1`; skipped when it changes none |
+| `verdict` | CI verdict | `needs` every job above, `if: always()`, exits 1 unless every need's result is `success`, except a skipped `e2e` when no spec changed |
 
-No job fails fast (FR-002). No E2E (FR-006). No Windows or macOS (FR-007).
+No job fails fast (FR-002); inside `e2e` the first failing test ends that job. No E2E but the changed specs (FR-006a,
+superseding FR-006 in part). No Windows or macOS (FR-007).
 
 ## Branch protection
 

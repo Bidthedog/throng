@@ -17,7 +17,7 @@ No `push`, `pull_request` or other trigger.
 | `e2e_filter` | string | — | Playwright grep, or a spec path (`packages/ui/tests/e2e/x.e2e.ts`), or a category tag (`@editor`) |
 | `test_filter` | string | — | vitest file path or `-t` name pattern for unit/component/integration/contract |
 | `shards` | string | `windows=4,linux=2,macos=2` | E2E shard counts per platform |
-| `stress_spec` / `stress_grep` / `stress_rounds` | string / string / number | — / — / 20 | run one E2E test N rounds, retries off, every round's evidence kept; implies `stages=e2e` on one platform (`platforms`, default `windows`) |
+| `stress_spec` / `stress_grep` / `stress_rounds` | string / string / number | — / — / 20 | run one E2E test N rounds, retries off, every round's evidence kept; implies `stages=e2e` on one platform (`platforms`: `windows`, `linux`, `macos-current` or `macos-previous`, FR-017a; default `windows`) |
 | `hand_tests` | boolean | false | also run the manual plan on runners (never in nightly or a release) |
 | `trace` | boolean | false | Playwright traces on failure |
 | `run_to_completion` | boolean | false | Every job and test runs to the end, as the nightly does (`fail_fast=false`); a dispatch only, never a release. Added 2026-11-18 at the maintainer's request |

@@ -61,8 +61,10 @@ While iterating, run the tests under your cursor — one file, one project:
 npm run test:unit -- packages/core/tests/unit/<the-one>.test.ts
 ```
 
-**E2E runs on CI, in the full pipeline** (`pipeline.yml`): nightly, on dispatch, and inside every release.
-No E2E runs on a pull request. Do not run the E2E suite, a tier or a batch of specs locally before pushing. At most,
+**E2E runs on CI.** A pull request runs the E2E spec files it changes, on Linux, in PR CI's `E2E (changed specs)` job:
+that is where a written or fixed E2E test proves itself, with no dispatch. The whole suite runs in the full pipeline
+(`pipeline.yml`): nightly, on dispatch, and inside every release. Do not run the E2E suite, a tier or a batch of specs
+locally before pushing. At most,
 run the one spec covering your change, at one worker, when a lower layer cannot show the failure:
 
 ```bash
@@ -90,7 +92,7 @@ The environment variables that tune a run (tier, workers, retries, opt-in suites
 
 | Workflow | Runs on | What it runs | Fails fast |
 | --- | --- | --- | --- |
-| `ci.yml` | every push to a pull request, drafts included | lint and type-check, unit, component, contract and the `critical-path` integration subset, on Linux, in parallel; one `CI verdict` check. A pull request that changes only files no job reads (the list is in `scripts/ci-changes.mjs`) skips them, and its verdict passes. A pull request that changes app source but neither `site/guide/` nor a reference fails the verdict unless its description carries `No user-facing change: <reason>` (`scripts/guide-pr-check.mjs`) | no: every job runs to completion |
+| `ci.yml` | every push to a pull request, drafts included | lint and type-check, unit, component, contract (after a build) and the `critical-path` integration subset, on Linux, in parallel, and the E2E spec files the pull request changes (one worker, retries off, stopping at the first failure; skipped when none changed); one `CI verdict` check. A pull request that changes only files no job reads (the list is in `scripts/ci-changes.mjs`) skips them, and its verdict passes. A pull request that changes app source but neither `site/guide/` nor a reference fails the verdict unless its description carries `No user-facing change: <reason>` (`scripts/guide-pr-check.mjs`) | no: every job runs to completion |
 | `pipeline.yml` | nightly on master, and on dispatch | every layer on Windows, Linux and macOS, every E2E test sharded per platform, `@admin`, calibration, and every artifact built and verified; publishes nothing | dispatch: yes; nightly: no, it reports every failure on one issue |
 | `release.yml` | a pushed `v*` tag only | the full pipeline, then signing, publishing and the package repositories | yes |
 
@@ -111,7 +113,7 @@ gh run view <run-id> --json status,conclusion --jq '"\(.status)/\(.conclusion)"'
 Take the verdict from `gh run view`, not from the watch's exit code, and quote the run URL and the SHA
 when reporting done. A failed dispatch concludes `cancelled`: its first failing job dispatches `fail-fast.yml`,
 which cancels the rest once that job has finished, so the failed job is the one whose own conclusion is `failure`. Its inputs select what runs — `stages`, `platforms`, `e2e_filter`,
-`test_filter`, `shards`, `stress_spec` / `stress_grep` / `stress_rounds` to repeat one test with
+`test_filter`, `shards`, `stress_spec` / `stress_grep` / `stress_rounds` to repeat one test (on `windows`, `linux`, `macos-current` or `macos-previous`) with
 retries off, and `run_to_completion` to let every job and test finish, as the nightly does, so one run shows every
 failure — and the run's name says whether it was `pipeline (full)` or partial. The inputs and what
 each guarantees are in [the gate in detail](../.claude/skills/throng-testing/references/gate.md).

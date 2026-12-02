@@ -1,25 +1,22 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.0.0 → 9.1.0
-Bump rationale: MINOR. The maintainer, 2026-12-01: "All notification messages should address the user starting with
-                the problem, then - if appropriate - a solution", approved as a constitution rule with an audit of
-                every existing notice.
-                Argued against the project's own test:
-                - Not MAJOR: no guarantee is withdrawn.
-                - MINOR, which decides it: a new obligation. A notice that opens with a feature's purpose, or with
-                  what the user may not do, complied with 9.0.0 and fails 9.1.0.
-                - Not PATCH: it adds an obligation.
-Modified principles: none. Modified sections: Development Workflow & Quality Gates — Notice wording bullet added beside
-                Toast controls. Added sections: none. Removed sections: none.
-Skill reference: .claude/skills/throng-renderer-ui/references/constitution-ux.md › Notice wording added.
-Audit before the rule: spec 082 FR-014w already applies it to program messages. Every other notice is audited and
-                rewritten on spec 082's branch (T339).
-Enforcement: review; T339 records the audit. No mechanical check judges wording.
-Templates: ✅ plan-template.md, spec-template.md, tasks-template.md, checklist-template.md — no edit.
-           ✅ .specify/extensions.yml — no constitution hooks.
-Artifacts: ✅ specs/082-v1-review-fixes/plan.md, research.md — version citations now "8.6.0 to 9.1.0".
-Deferred: T339 (the audit and rewrite).
+Version change: 9.1.0 → 9.1.1
+Bump rationale: PATCH. The maintainer, 2026-12-02: "if a PR REQUIRES a build to run, then we should add that as a check on
+                the PR rather than running it locally ... I do not want the full gate to run on PRs", then "do all three
+                in this branch now ... and change any instructions that state the replaced manual pipelines need to
+                run". Spec 072 FR-006a now has PR CI run the E2E spec files a pull request changes, on Linux.
+                Argued against the project's own test: no rule changes. Significance tags still select no pull-request
+                lane; only the reason given for it was a fact about PR CI that FR-006a makes untrue. Wording only.
+Modified principles: V. Test discipline: the significance-tag clause's reason now reads "a pull request runs only the E2E
+                spec files it changes, whatever their tags" (was "no E2E test runs on a pull request"), here and in its
+                detail (.claude/skills/throng-testing/references/constitution-test-discipline.md). Development Workflow ›
+                Static analysis: the detail's pull-request CI lane "runs only the E2E spec files the pull request
+                changes" (was "runs no E2E"; .claude/skills/throng-release/references/constitution-ci-lanes.md).
+Added sections: none. Removed sections: none.
+Templates requiring updates: none (.github/PULL_REQUEST_TEMPLATE.md's testing boxes change with spec 072 FR-006a, not
+                with this wording).
+Follow-up TODOs: none.
 -->
 
 # throng Constitution
@@ -277,7 +274,7 @@ cycle. The binding detail of every rule below is in the `throng-testing` skill
   budget is a ratchet: it may fall and MUST NOT rise.
 - **Every E2E test MUST carry exactly one significance tag and at least one category tag**, and the
   build MUST fail on a test that lacks either; significance (`@core`, `@extended`) selects no
-  pull-request lane, because no E2E test runs on a pull request.
+  pull-request lane, because a pull request runs only the E2E spec files it changes, whatever their tags.
 - **A reported defect MUST begin with a test that reproduces it**, observed failing for the reason
   reported before any production code changes, written at the **lowest layer that reproduces the
   defect** and kept there once the fix lands.
@@ -663,4 +660,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.1.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-01
+**Version**: 9.1.1 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-02

@@ -6,14 +6,15 @@
 //   git diff --name-only HEAD^1 HEAD | node scripts/ci-changes.mjs >> "$GITHUB_OUTPUT"
 //
 // prints `code=true` when any changed path can affect a job, `code=false` when none can. The work jobs run only on
-// `code=true`, and the CI verdict passes on `code=false` without them.
+// `code=true`, and the CI verdict passes on `code=false` without them. It also prints `e2e_specs=`, the changed E2E spec
+// files that still exist, space-separated: the `e2e` job runs those and nothing else (072 FR-006a), and skips on none.
 //
 // A path is INERT only when nothing PR CI runs can read it: no lint, typecheck, test or build input. The list is short on
 // purpose and fails safe: a path it does not name runs everything. Before adding a pattern, find every test, script and
 // config that reads under it (docs/ and the root README are read by docs-currency.test.ts, so they are NOT inert).
 //
 // No dependencies, so the job needs no `npm ci`.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { isMain } from './is-main.mjs';
 
 /**
@@ -50,6 +51,20 @@ export function affectsCi(path) {
 }
 
 /**
+ * An E2E spec file, by a pattern strict enough that the list can be handed to a shell: a path under the E2E folder made of
+ * letters, digits, `_`, `.`, `/` and `-`, ending `.e2e.ts`. Anything else (a support file, the harness) is not a spec.
+ */
+const E2E_SPEC = /^packages\/ui\/tests\/e2e\/[A-Za-z0-9_./-]+\.e2e\.ts$/;
+
+/**
+ * The E2E spec files a pull request changes that still exist, for ci.yml's `e2e` job (072 FR-006a). A deleted spec has
+ * nothing to run.
+ */
+export function changedE2eSpecs(paths, exists = existsSync) {
+  return [...new Set(paths.map((p) => p.trim()))].filter((p) => E2E_SPEC.test(p) && !p.includes('..') && exists(p)).sort();
+}
+
+/**
  * The answer for a whole pull request. An empty list runs everything: a diff that could not be read is not evidence that
  * nothing changed.
  */
@@ -61,8 +76,12 @@ export function decide(paths) {
 }
 
 if (isMain(import.meta.url)) {
-  const { code, relevant } = decide(readFileSync(0, 'utf8').split('\n'));
+  const paths = readFileSync(0, 'utf8').split('\n');
+  const { code, relevant } = decide(paths);
+  const specs = changedE2eSpecs(paths);
   for (const path of relevant.slice(0, 20)) process.stderr.write(`affects CI: ${path}\n`);
   if (!code) process.stderr.write('no changed file is one a PR CI job reads\n');
+  for (const spec of specs) process.stderr.write(`E2E spec to run: ${spec}\n`);
   process.stdout.write(`code=${code}\n`);
+  process.stdout.write(`e2e_specs=${specs.join(' ')}\n`);
 }

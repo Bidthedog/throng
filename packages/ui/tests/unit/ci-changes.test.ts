@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error — plain-JS CI script, imported for its pure decision.
-import { INERT_PATHS, affectsCi, decide } from '../../../../scripts/ci-changes.mjs';
+import { INERT_PATHS, affectsCi, changedE2eSpecs, decide } from '../../../../scripts/ci-changes.mjs';
 
 /**
  * 072 FR-004a — PR CI skips its work jobs when every file a pull request changes is one no job reads: the verdict cannot
@@ -86,5 +86,45 @@ describe('the answer for a whole pull request', () => {
   it('runs them when the change list is empty or could not be read', () => {
     expect(decide([]).code).toBe(true);
     expect(decide(['', '  ']).code).toBe(true);
+  });
+});
+
+describe('the E2E specs a pull request changes (072 FR-006a)', () => {
+  const all = (): boolean => true;
+
+  it('lists each changed spec file once, sorted, and nothing else', () => {
+    expect(
+      changedE2eSpecs(
+        [
+          'packages/ui/tests/e2e/zeta.e2e.ts',
+          'packages/ui/tests/e2e/harness.ts',
+          'packages/ui/tests/e2e/support/external-programs-seed.ts',
+          'packages/ui/src/renderer/app.tsx',
+          'packages/ui/tests/e2e/alpha.e2e.ts',
+          'packages/ui/tests/e2e/alpha.e2e.ts',
+        ],
+        all,
+      ),
+    ).toEqual(['packages/ui/tests/e2e/alpha.e2e.ts', 'packages/ui/tests/e2e/zeta.e2e.ts']);
+  });
+
+  it('leaves out a deleted spec: there is nothing to run', () => {
+    expect(changedE2eSpecs(['packages/ui/tests/e2e/gone.e2e.ts'], () => false)).toEqual([]);
+  });
+
+  it('passes no path a shell could misread', () => {
+    for (const path of [
+      'packages/ui/tests/e2e/a b.e2e.ts',
+      'packages/ui/tests/e2e/$(id).e2e.ts',
+      'packages/ui/tests/e2e/../../../x.e2e.ts',
+      'packages/ui/tests/e2e/x;rm.e2e.ts',
+      'other/tests/e2e/x.e2e.ts',
+    ]) {
+      expect(changedE2eSpecs([path], all), path).toEqual([]);
+    }
+  });
+
+  it('finds none in a pull request that changes no spec', () => {
+    expect(changedE2eSpecs(['packages/core/src/index.ts', 'docs/testing.md'], all)).toEqual([]);
   });
 });

@@ -456,8 +456,22 @@ describe('the plan (scripts/ci-plan.sh, FR-018)', () => {
 
   it('turns a stress input into one stress run on one platform and nothing else', () => {
     const { out } = plan({ EVENT: 'workflow_dispatch', STRESS_SPEC: 'packages/ui/tests/e2e/x.e2e.ts', STRESS_ROUNDS: '5' });
-    expect(out).toMatchObject({ stress: 'true', stress_platform: 'windows', stress_rounds: '5', stage_e2e: 'false', stage_unit: 'false', stage_package: 'false', full: 'false' });
-    expect(plan({ EVENT: 'workflow_dispatch', STRESS_SPEC: 'packages/ui/tests/e2e/x.e2e.ts', PLATFORMS: 'linux' }).out.stress_platform).toBe('linux');
+    expect(out).toMatchObject({ stress: 'true', stress_platform: 'windows', stress_runner: 'windows-2022', stress_rounds: '5', stage_e2e: 'false', stage_unit: 'false', stage_package: 'false', full: 'false' });
+    expect(plan({ EVENT: 'workflow_dispatch', STRESS_SPEC: 'packages/ui/tests/e2e/x.e2e.ts', PLATFORMS: 'linux' }).out).toMatchObject({ stress_platform: 'linux', stress_runner: 'ubuntu-24.04' });
+  });
+
+  it('stresses on either macOS release, on the runner .github/macos-runners.json names for it', () => {
+    const runners = JSON.parse(readFileSync(join(ROOT, '.github', 'macos-runners.json'), 'utf8')) as { current: string; previous: string };
+    for (const slot of ['current', 'previous'] as const) {
+      const { out, code, stderr } = plan({ EVENT: 'workflow_dispatch', STRESS_SPEC: 'packages/ui/tests/e2e/x.e2e.ts', PLATFORMS: `macos-${slot}` });
+      expect(out, `ci-plan.sh exited ${code}: ${stderr}`).toMatchObject({ stress: 'true', stress_platform: `macos-${slot}`, stress_runner: runners[slot], p_macos: 'false' });
+    }
+  });
+
+  it('the stress job runs on the runner the plan names, and prepares a macOS one', () => {
+    const stress = pipeline.jobs.stress as Job & { 'runs-on'?: string };
+    expect(stress['runs-on']).toBe('${{ needs.plan.outputs.stress_runner }}');
+    expect(JSON.stringify(stress.steps)).toContain('ci-macos-setup.sh');
   });
 
   it('runs a test path in the one layer that owns it, and a name pattern in every selected layer', () => {

@@ -113,8 +113,9 @@ the shard script.
 
 ## Spending runner minutes well
 
-**E2E runs on CI, not on the workstation before a push.** No E2E runs on a pull request; every E2E
-test runs in `pipeline.yml` — nightly, on dispatch, and inside every release. Locally, run at most the one spec covering the
+**E2E runs on CI, not on the workstation before a push.** A pull request runs the E2E spec files it
+changes, on Linux (072 FR-006a); every E2E test runs in `pipeline.yml` — nightly, on dispatch, and inside
+every release. Locally, run at most the one spec covering the
 change, at one worker, when a lower layer cannot show the failure — the root `CLAUDE.md`'s *Running
 tests locally* owns that rule. Elevation is the thing only CI can answer either way: a developer
 machine is normally not elevated, GitHub's runners always are.
