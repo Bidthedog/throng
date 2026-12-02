@@ -11,7 +11,7 @@
  * clear or insert.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { columnLabel, formatGrouped, formatSetting, logCaught, logExpected, SETTINGS_METADATA, type FieldDescriptor, type PreviewCopyFormat } from '@throng/core';
+import { columnLabel, formatGrouped, formatSetting, lockFirstColumnOn, lockFirstRowOn, logCaught, logExpected, SETTINGS_METADATA, wrapCellsOn, type FieldDescriptor, type PreviewCopyFormat } from '@throng/core';
 import type { PreviewBodyProps } from '../../provider-view.js';
 import { DataGrid, GRID_DEFAULT_COLUMN_WIDTH, GRID_MAX_COLUMN_WIDTH, GRID_MIN_COLUMN_WIDTH, type DataGridHandle, type GridMenuTarget } from '../../../grid/data-grid.js';
 import { rangeOf, type GridRange } from '../../../grid/grid-selection.js';
@@ -97,7 +97,7 @@ function parseOffThread(bytes: ArrayBuffer, id: number, signal: AbortSignal): Pr
 }
 
 export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
-  const { panelId, content, filePath, providerSettings, registerGoTo, navigationSeq, onDrawn, onBodyFailure, onViewStateCapture, readSource, onCopyCapped, gridToggles, zoom = 1 } = props;
+  const { panelId, content, filePath, providerSettings, wrapChoice, lockFirstRowChoice, lockFirstColumnChoice, registerGoTo, navigationSeq, onDrawn, onBodyFailure, onViewStateCapture, readSource, onCopyCapped, gridToggles, zoom = 1 } = props;
   const source = content.kind === 'resource' ? content.url : '';
   const firstRowHeader = providerSettings.firstRowHeader === true;
   const settings = useAppSettings();
@@ -109,7 +109,7 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
   const [loadedFor, setLoadedFor] = useState('');
   const [sheetName, setSheetName] = useState<string | null>(null);
   const [widths, setWidths] = useState<Record<string, Record<number, number>>>({});
-  const [widthPrompt, setWidthPrompt] = useState<{ col: number; value: string } | null>(null);
+  const [widthPrompt, setWidthPrompt] = useState<{ cols: readonly number[]; value: string } | null>(null);
   /** FR-051 — each sheet's scroll, for the life of the panel. */
   const scrolls = useRef(new Map<string, { top: number; left: number }>());
   const seq = useRef(0);
@@ -265,6 +265,9 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
       const range = rangeOf(sel, colCount);
       const items = spreadsheetMenu({
         target,
+        sel,
+        rowCount: bodyRowCount,
+        colCount,
         copyFormat,
         keybindings,
         ...(gridToggles !== undefined ? { toggles: gridToggles } : {}),
@@ -272,13 +275,15 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
           copy: (format) => copy(range, format),
           selectAll: () => grid.selectAll(),
           goToRow: goTo.open,
-          columnWidth: (col) => setWidthPrompt({ col, value: String(sheetWidths[col] ?? GRID_DEFAULT_COLUMN_WIDTH) }),
-          resetWidth,
+          // #769 — every column the row acts on: the selected ones, or the one right-clicked.
+          columnWidth: (cols) => setWidthPrompt({ cols, value: String(sheetWidths[cols[0] ?? 0] ?? GRID_DEFAULT_COLUMN_WIDTH) }),
+          resetWidth: (cols) => cols.forEach((col) => resetWidth(col)),
+          fitColumns: (cols) => grid.fitColumns(cols),
         },
       });
       openMenu(point.x, point.y, items);
     },
-    [colCount, copy, copyFormat, goTo.open, gridToggles, keybindings, openMenu, resetWidth, sheetWidths],
+    [bodyRowCount, colCount, copy, copyFormat, goTo.open, gridToggles, keybindings, openMenu, resetWidth, sheetWidths],
   );
 
   // 075 FR-075b — what Print… prints: the sheet on screen, every row, read when it runs; with First row is header on,
@@ -297,7 +302,10 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
   const submitWidth = (): void => {
     if (widthPrompt === null) return;
     const n = Number(widthPrompt.value);
-    if (Number.isFinite(n)) setWidth(widthPrompt.col, Math.min(GRID_MAX_COLUMN_WIDTH, Math.max(GRID_MIN_COLUMN_WIDTH, Math.round(n))));
+    if (Number.isFinite(n)) {
+      const width = Math.min(GRID_MAX_COLUMN_WIDTH, Math.max(GRID_MIN_COLUMN_WIDTH, Math.round(n)));
+      for (const col of widthPrompt.cols) setWidth(col, width);
+    }
     setWidthPrompt(null);
     gridRef.current?.focus();
   };
@@ -345,6 +353,10 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
           colCount={colCount}
           getCell={getCell}
           columnHeader={columnHeader}
+          // 073 FR-013, FR-039a, as the CSV Preview Editor (2026-12-02): each by the panel's own choice, else the setting.
+          wrap={wrapCellsOn(wrapChoice, providerSettings.wrapCells)}
+          lockFirstRow={lockFirstRowOn(lockFirstRowChoice, providerSettings.lockFirstRow)}
+          lockFirstColumn={lockFirstColumnOn(lockFirstColumnChoice, providerSettings.lockFirstColumn)}
           editable={false}
           // FR-050b — an edit tried here flashes this panel's Read-only marker.
           onEditAttempt={() => requestReadOnlyFlash(panelId)}
@@ -384,7 +396,7 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
           max={GRID_MAX_COLUMN_WIDTH}
           value={widthPrompt.value}
           submitLabel="Set Width"
-          onChange={(value) => setWidthPrompt({ col: widthPrompt.col, value })}
+          onChange={(value) => setWidthPrompt({ cols: widthPrompt.cols, value })}
           onSubmit={submitWidth}
           onCancel={() => {
             setWidthPrompt(null);

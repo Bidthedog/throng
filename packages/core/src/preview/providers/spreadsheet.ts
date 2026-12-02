@@ -11,7 +11,7 @@
  * Pure data — no OS, no DOM.
  */
 import type { PreviewProviderDescriptor } from '../provider.js';
-import { MAX_FILE_HARD_BOUNDS } from './media-settings.js';
+import { gridViewSettings, MAX_FILE_HARD_BOUNDS } from './media-settings.js';
 
 const MB = 1024 * 1024;
 
@@ -31,6 +31,10 @@ export const spreadsheetProvider: PreviewProviderDescriptor = {
   goTo: 'row',
   // 073 FR-050a — workbooks open read-only, and say so on the status bar.
   readOnly: true,
+  // 073 FR-013, FR-039a, as the CSV Preview Editor (maintainer, 2026-12-02): Wrap, Lock first row and Lock first column
+  // on the status bar and every grid menu, each per panel over its setting.
+  wrapToggle: true,
+  lockToggles: true,
   extensions: ['.xlsx', '.xlsm', '.xlsb', '.xls', '.ods', '.fods', '.numbers'],
   kind: 'binary',
   // 075 FR-075b (the maintainer, 2026-11-20) — the grid prints as a table: every row, the header row on every page.
@@ -69,6 +73,7 @@ export const spreadsheetProvider: PreviewProviderDescriptor = {
       storedUnit: 'bytes',
       display: 'MB',
     },
+    ...gridViewSettings(),
   ],
   maxFileBytesSetting: 'maxPreviewBytes',
 };
