@@ -18,6 +18,7 @@ import { buildEntryMenu, buildPanelMenu, iconFor, orderMenuItems } from './notif
 import { PendingBadge } from './pending-badge.js';
 import { setActivePane, useActivePane } from '../workspace/active-pane.js';
 import { useProjectsOptional } from '../state/projects-store.js';
+import { RAISED_AT, withRaisedAt } from '../common/notice-text.js';
 import { useNotifications } from './use-notifications.js';
 import './notifications.css';
 
@@ -41,8 +42,6 @@ export interface NotificationsPanelProps {
  * Every control is an icon button naming itself by hover title (themeable icon controls), and every
  * action it offers is also in the panel's context menu (Principle VI).
  */
-/** The date and time an entry was first raised, short, in the user's locale (FR-080). */
-const RAISED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
 
 export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, runAction }: NotificationsPanelProps): ReactElement {
   const panel = useNotifications();
@@ -127,7 +126,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
         entry,
         // No control, but still a menu item: every action has a menu route (Principle VI).
         actions: [...(linkOf(entry) ? [linkOf(entry)!] : []), ...visibleActions(entry).map((a) => a.action)],
-        onCopy: () => copy(entry.copyText, { kind: 'none' }),
+        onCopy: () => copy(withRaisedAt(entry.copyText, entry.raisedAt), { kind: 'none' }),
         onDismiss: () => panel.dismiss(entry.id),
         onRun: runAction,
       }),
@@ -301,7 +300,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                       className="notice__copy"
                       testId={`notification-copy-${entry.id}`}
                       title="Copy this notification"
-                      onClick={() => copy(entry.copyText, { kind: 'none' })}
+                      onClick={() => copy(withRaisedAt(entry.copyText, entry.raisedAt), { kind: 'none' })}
                     />
                     <IconButton
                       token="dismiss"

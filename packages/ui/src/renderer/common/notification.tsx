@@ -58,6 +58,7 @@ import {
   noticeToText,
   partText,
   projectOf,
+  withRaisedAt,
   type NoticePart,
 } from './notice-text.js';
 import { PlacePopover } from '../notifications/place-popover.js';
@@ -185,8 +186,17 @@ export interface Notice {
    * `copyDetail` with the real names.
    */
   logItems?: readonly { name: string; detail: string }[];
+  /** When the card was raised (ms since the epoch); its Copy opens with it (#776). Set by `notify`. */
+  raisedAt?: number;
   /** Preserved verbatim from the surface being folded in (e.g. `project-error`). */
   testId?: string;
+  /** The raiser's own name for this notice, so a later notice can {@link displaces} it (#774). */
+  noticeKey?: string;
+  /**
+   * #774 — the {@link noticeKey}s of earlier notices this one replaces, toast and Notifications-panel entry alike: the
+   * same condition, seen whole only once this notice's subject went too. See `supersede` in `notice-suppression.ts`.
+   */
+  displaces?: readonly string[];
   /**
    * The cause this notice reports, as a stable key (029 FR-019).
    *
@@ -722,6 +732,8 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
    */
   /** #685 — the panel entry each kept notice became, by its test id, so {@link withdraw} can take it down. */
   const panelEntries = useRef(new Map<string, Promise<string | undefined>[]>());
+  /** #774 — the panel entry each KEYED notice became, by its `noticeKey`, so a notice that displaces it takes it down too. */
+  const keyedEntries = useRef(new Map<string, Promise<string | undefined>>());
 
   const routeToPanel = useCallback((notice: NoticeInput, subjectText: string): void => {
     const api = window.throng?.notifications;
@@ -765,6 +777,7 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
       },
     );
     if (notice.testId) panelEntries.current.set(notice.testId, [...(panelEntries.current.get(notice.testId) ?? []), added]);
+    if (notice.noticeKey) keyedEntries.current.set(notice.noticeKey, added);
   }, []);
 
   /**
@@ -1301,7 +1314,21 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
        * ACKNOWLEDGED a failure, and nobody has: the failure is still on screen, in a notice that says
        * more about it. Clearing the store here would tell the explorer its error was over.
        */
-      const { keep, carried } = supersede(live.current, input);
+      const { keep, carried, displacedKeys } = supersede(live.current, input);
+      /*
+       * #774 — a notice the raiser named as replaced goes from the Notifications panel as well as from the screen: it
+       * was the same condition, and two entries for one removal would be the duplicate this exists to end.
+       */
+      for (const key of displacedKeys) {
+        const entry = keyedEntries.current.get(key);
+        keyedEntries.current.delete(key);
+        void entry?.then((entryId) => {
+          if (entryId === undefined) return;
+          window.throng?.notifications?.dismiss(entryId).catch((error: unknown) => {
+            logExpected('notice: drop a displaced Notifications-panel entry', 'the entry may already have been dismissed by the user', error);
+          });
+        });
+      }
       /*
        * …AND IT INHERITS WHAT THEY WERE CARRYING (FR-034a).
        *
@@ -1326,7 +1353,7 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
           : undefined);
       publish([
         ...keep,
-        { ...input, id, ...(onActivate ? { onActivate } : {}), ...(copyDetail ? { copyDetail } : {}) },
+        { ...input, id, raisedAt: now, ...(onActivate ? { onActivate } : {}), ...(copyDetail ? { copyDetail } : {}) },
       ]);
       // Every toast gets the one global clock (068 FR-021); a `sticky` one is skipped inside.
       armTimer(id);
@@ -1565,7 +1592,7 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
                 // Through the shared copy path, so a clipboard that refused the write is REPORTED
                 // rather than looking exactly like one that accepted it (FR-055). `notify` is this
                 // provider's own — the notice about the failed copy is a notice like any other.
-                void copyToClipboard(noticeToText(n), n.subject ?? { kind: 'none' }, {
+                void copyToClipboard(withRaisedAt(noticeToText(n), n.raisedAt), n.subject ?? { kind: 'none' }, {
                   write: window.throng?.clipboard?.write,
                   notify,
                 });
@@ -1938,8 +1965,24 @@ export function useErrorNotice(
    * upstream fact, not a guess reconstructed from prose.
    */
   cause?: FailureCause | null,
+  options?: {
+    /**
+     * WHERE THE SURFACE IS (068 FR-061, #775): the project it belongs to, and the surface's own name as the UI shows
+     * it ("File Explorer"). A notice about a project MUST name the project, and one from a side pane says which pane.
+     */
+    where?: { projectId: string; place: NoticePlace };
+    /** This failure's own name, and the earlier failures it replaces (#774) — see {@link Notice.displaces}. */
+    noticeKey?: string;
+    displaces?: readonly string[];
+  },
 ): void {
   const { notify, clear } = useNotify();
+  const where = options?.where;
+  const noticeKey = options?.noticeKey;
+  const displaces = options?.displaces;
+  /** The place and the keys as they read: stable values to depend on, since callers build `options` inline. */
+  const placeKey = where ? `${where.projectId}\u0000${where.place.project ?? ''}\u0000${where.place.panel ?? ''}` : '';
+  const linkKey = `${noticeKey ?? ''}\u0000${(displaces ?? []).join('\u0000')}`;
   /*
    * Has the USER dismissed one of this surface's notices?
    *
@@ -2001,6 +2044,9 @@ export function useErrorNotice(
         subject,
         testId,
         causeKey: spoken.causeKey,
+        ...(where ? { origin: { projectId: where.projectId }, place: where.place } : {}),
+        ...(noticeKey ? { noticeKey } : {}),
+        ...(displaces?.length ? { displaces } : {}),
         // FR-018: the raw error rides along where Copy can reach it, below the human sentence.
         copyDetail: spoken.copyDetail,
         onDismiss: () => {
@@ -2022,5 +2068,5 @@ export function useErrorNotice(
     // effect would re-run continuously — the identity churn that #144 traced to lost keyboard focus.
     // Its RENDERED form is what the notice is made of, so that is what changing it means.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error, action, testId, notify, clear, cause, subjectKey]);
+  }, [error, action, testId, notify, clear, cause, subjectKey, placeKey, linkKey]);
 }

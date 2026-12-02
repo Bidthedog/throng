@@ -181,7 +181,8 @@ describe('a notice with a panel origin names project, tab and panel (FR-061)', (
     expect(added[0]!.copyText).toContain(PLACE);
     fireEvent.click(screen.getByTestId('origin-notice-copy'));
     await waitFor(() => expect(clipboardWrites).toHaveLength(1));
-    expect(clipboardWrites[0]).toBe(added[0]!.copyText);
+    // #776: the toast's copy opens with its raise time; the rest is the very text the entry keeps.
+    expect(clipboardWrites[0]!.split('\n').slice(1).join('\n')).toBe(added[0]!.copyText);
   });
 
   it('without a stated origin, when its panel subject carries the panel id (every panel raiser does)', async () => {
@@ -470,5 +471,23 @@ describe('clicking a notice with a panel origin goes to that panel (FR-063)', ()
       fireEvent.click(await screen.findByTestId('menu-item-Go to panel'));
       expect(runAction).toHaveBeenCalledWith(expect.objectContaining({ kind: 'goToPanel', panelId: 'p1' }));
     });
+  });
+});
+
+describe('a notice that replaces an earlier one takes its panel entry too (#774)', () => {
+  it('dismisses the displaced notice’s Notifications-panel entry and leaves one toast', async () => {
+    const dismissed: string[] = [];
+    const bridge = Reflect.get(window, 'throng') as { notifications: { dismiss: (id: string) => Promise<unknown> } };
+    bridge.notifications.dismiss = (id: string) => {
+      dismissed.push(id);
+      return Promise.resolve(snapshot);
+    };
+    const probe = await mount();
+    const folder = (name: string) => ({ kind: 'folder', name }) as const;
+    act(() => void probe.notify!({ ...BASE, subject: folder('b'), noticeKey: 'listing:a/b' }));
+    await waitFor(() => expect(added).toHaveLength(1));
+    act(() => void probe.notify!({ ...BASE, subject: folder('a'), noticeKey: 'listing:a', displaces: ['listing:a/b'] }));
+    await waitFor(() => expect(dismissed).toEqual(['e1']));
+    expect(screen.getAllByTestId('origin-notice')).toHaveLength(1);
   });
 });

@@ -117,6 +117,8 @@ export interface ExplorerApi {
    * item that may not be the one that failed.
    */
   errorSubject: NoticeSubject | null;
+  /** #774 — the failing listing's own name and the earlier ones it replaces; see `reportedListings`. */
+  errorLink: NoticeLink | null;
   /** Dismiss the current error banner immediately (011, US1, FR-002). */
   clearError: () => void;
   initialOpenState: OpenMap;
@@ -257,6 +259,18 @@ function savePersisted(projectId: string, expanded: string[], selectedId: string
     /* storage unavailable → skip */
     logExpected('use-explorer-data: persist the tree state', 'localStorage may be full or unavailable; the tree state is simply not remembered', error);
   }
+}
+
+/** A listing failure's own name, and the earlier ones it replaces (#774) — handed to the notice as they are. */
+export interface NoticeLink {
+  noticeKey: string;
+  displaces: readonly string[];
+}
+
+/** Is `dir` inside `ancestor` (project-relative; `''` is the root)? Core's ancestor walk, so the two rules agree. */
+function isWithin(dir: string, ancestor: string): boolean {
+  if (ancestor === '') return dir !== '';
+  return ancestorsWithinRoot(dir, '').includes(ancestor);
 }
 
 /**
@@ -506,18 +520,28 @@ export function useExplorerData(
   const [errorAction, setErrorAction] = useState<string | null>(null);
   const [errorCause, setErrorCause] = useState<FailureCause | null>(null);
   const [errorSubject, setErrorSubject] = useState<NoticeSubject | null>(null);
+  const [errorLink, setErrorLink] = useState<NoticeLink | null>(null);
   const deleteMode = settings.explorer.deleteMode;
 
   /** Record a failure with what was attempted, what it was about, and how main classified it. */
   const fail = useCallback(
-    (message: string | null, action?: string, subject?: NoticeSubject, cause?: FailureCause) => {
+    (message: string | null, action?: string, subject?: NoticeSubject, cause?: FailureCause, link?: NoticeLink) => {
       setError(message);
       setErrorAction(message === null ? null : (action ?? null));
       setErrorSubject(message === null ? null : (subject ?? null));
       setErrorCause(message === null ? null : (cause ?? null));
+      setErrorLink(message === null ? null : (link ?? null));
     },
     [],
   );
+  /**
+   * #774 — the folders whose listing failure this tree has REPORTED, so a later failure of one of their ancestors can
+   * name them as replaced. `rm -rf` and `git worktree remove` empty a folder before removing it: the watcher sees
+   * `a/b` go while `a` is still there, so `a/b` is rightly its own cause at that moment (041 FR-003a) and the
+   * ancestor probe cannot know better. When `a` follows, `a/b` was a casualty after all, and `a`'s notice takes its
+   * place instead of joining it — one removal, one notice, naming the folder that went (FR-002).
+   */
+  const reportedListings = useRef(new Set<string>());
   const failRef = useRef(fail);
   failRef.current = fail;
   /**
@@ -561,7 +585,14 @@ export function useExplorerData(
           } else {
             // FR-025 — "this folder" named nothing; the folder is now the subject, and the action
             // ends where the subject begins: "Couldn't list the contents of Src".
-            failRef.current(res.error, 'list the contents of', nodeSubjectRef.current(relDir), res.cause);
+            const keyOf = (dir: string): string => `explorer-listing:${projectId}:${dir}`;
+            const replaced = [...reportedListings.current].filter((dir) => isWithin(dir, relDir));
+            for (const dir of replaced) reportedListings.current.delete(dir);
+            reportedListings.current.add(relDir);
+            failRef.current(res.error, 'list the contents of', nodeSubjectRef.current(relDir), res.cause, {
+              noticeKey: keyOf(relDir),
+              displaces: replaced.map(keyOf),
+            });
           }
         }
         return null;
@@ -2242,6 +2273,7 @@ export function useExplorerData(
     errorAction,
     errorCause,
     errorSubject,
+    errorLink,
     clearError: () => fail(null),
     initialOpenState,
     onToggle,

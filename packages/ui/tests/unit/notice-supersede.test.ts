@@ -136,3 +136,28 @@ describe('supersede — the raw error is inherited, never discarded (FR-034a)', 
     expect(supersede(live, consolidated('n2', 'path-missing:test 1')).carried).toEqual([]);
   });
 });
+
+describe('supersede — a notice that names what it replaces (#774)', () => {
+  const keyed = (id: string, noticeKey: string, copyDetail?: string) => ({
+    ...surface(id, 'path-missing:x', copyDetail),
+    noticeKey,
+  });
+
+  it('drops exactly the notices it names, keeps the rest, and carries their raw errors', () => {
+    const live = [keyed('n1', 'listing:p:a/b', 'ENOENT a/b'), keyed('n2', 'listing:p:c', 'ENOENT c')];
+    const result = supersede(live, { causeKey: 'path-missing:a', displaces: ['listing:p:a/b'] });
+    expect(result.keep.map((n) => n.id)).toEqual(['n2']);
+    expect(result.carried).toEqual(['ENOENT a/b']);
+    expect(result.displacedKeys).toEqual(['listing:p:a/b']);
+  });
+
+  it('never drops a consolidated notice, even one it names', () => {
+    const live = [{ ...consolidated('n1', 'path-missing:x'), noticeKey: 'listing:p:a/b' }];
+    expect(supersede(live, { displaces: ['listing:p:a/b'] }).keep).toHaveLength(1);
+  });
+
+  it('displaces nothing by name when it names nothing', () => {
+    const live = [keyed('n1', 'listing:p:a/b')];
+    expect(supersede(live, { causeKey: 'path-missing:a' }).keep).toHaveLength(1);
+  });
+});

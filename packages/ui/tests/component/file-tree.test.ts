@@ -278,6 +278,8 @@ interface MountOptions {
    * apply — which is the state five of the six migrated tests were in.
    */
   settings?: Record<string, unknown>;
+  /** The project's name, as the File Explorer pane looks it up (`projectNameOf`). */
+  projectName?: string;
 }
 
 async function mount(options: MountOptions = {}) {
@@ -351,7 +353,14 @@ async function mount(options: MountOptions = {}) {
   Reflect.set(window, 'throng', throng);
 
   const treeWith = (hiddenPaths: string[]): ReactElement =>
-    createElement(FileTree, { rootFolder: ROOT_FOLDER, projectId, hiddenPaths, onHide, onExcludeFromSearch });
+    createElement(FileTree, {
+      rootFolder: ROOT_FOLDER,
+      projectId,
+      hiddenPaths,
+      onHide,
+      onExcludeFromSearch,
+      ...(options.projectName ? { projectNameOf: () => options.projectName } : {}),
+    });
   const subject = treeWith(options.hiddenPaths ?? []);
 
   // ONE services object, shared: `WorkspaceProvider` must be handed the SAME `WorkspaceClient` the
@@ -962,6 +971,17 @@ describe('an empty project folder (migrated from explorer.e2e.ts:605)', () => {
     expect(rowLabels(tree)).toEqual(['demo']);
     expect(within(tree).getAllByRole('treeitem')).toHaveLength(1);
     expect(screen.queryByTestId('explorer-error')).toBeNull();
+  });
+});
+
+describe('a File Explorer notice says where it comes from (068 FR-061, #775)', () => {
+  it('names the project and the File Explorer above what failed', async () => {
+    // `src` is in the root listing but cannot itself be listed: opening it is the user's own request, so it reports.
+    const { user, tree } = await mount({ listing: { '': [entry('src', 'folder')] }, projectName: 'Alpha' });
+    await user.click(twisty(tree, 'src'));
+    const notice = await screen.findByTestId('explorer-error');
+    expect(notice.textContent).toContain('Alpha › File Explorer');
+    expect(notice.textContent).toContain("Couldn't list the contents of src");
   });
 });
 

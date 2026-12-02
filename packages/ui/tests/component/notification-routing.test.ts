@@ -151,10 +151,10 @@ describe('a notice of mode panel (FR-024)', () => {
       details: ['a.md', 'b.md'],
       actions: [{ kind: 'goToPanel', panelId: 'p9', label: 'Go to panel' }],
     });
-    // The same text Copy puts on the clipboard from the toast.
+    // The same text Copy puts on the clipboard from the toast, below the raise time both copies open with (#776).
     fireEvent.click(screen.getByTestId('probe-notice-copy'));
     await waitFor(() => expect(clipboardWrites).toHaveLength(1));
-    expect(entry.copyText).toBe(clipboardWrites[0]);
+    expect(clipboardWrites[0]!.split('\n').slice(1).join('\n')).toBe(entry.copyText);
   });
 
   it('a notice raised in the Preferences window adds too (FR-030)', async () => {

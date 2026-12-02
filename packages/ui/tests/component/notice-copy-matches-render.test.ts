@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AffectedPanel } from '@throng/core';
 import { NotificationProvider, useNotify, type NoticeInput } from '../../src/renderer/common/notification.js';
+import { RAISED_AT } from '../../src/renderer/common/notice-text.js';
 import { ConfigProvider, useConfigLoaded } from '../../src/renderer/config/config-store.js';
 import { flushUntil } from './helpers/flush-until.js';
 
@@ -125,5 +126,37 @@ describe('a copied notice carries everything it renders, in order (030 FR-049)',
     expect(document.body.textContent ?? '', 'the notice renders the raw system error').not.toContain('ENOENT');
     expect(copied.join('\n'), 'the copy dropped the system error').toContain('throng-e2e-missing');
     expect(copied.join('\n'), 'the copy dropped the row detail').toContain('Build — ENOENT: no such file');
+  });
+
+  it('opens the copy with the time the notice was raised (#776)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const raisedAt = new Date(2026, 11, 2, 16, 25, 0).getTime();
+    vi.setSystemTime(raisedAt);
+    try {
+      const probe: Probe = {};
+      render(
+        createElement(
+          ConfigProvider,
+          null,
+          createElement(NotificationProvider, null, createElement(ProbeView, { into: probe })),
+        ),
+      );
+      await flushUntil(() => probe.loaded === true);
+      act(() =>
+        probe.notify!({
+          severity: 'error',
+          testId: 'explorer-error',
+          subject: { kind: 'folder', name: 'src' },
+          message: 'It could not be found.',
+        }),
+      );
+      await waitFor(() => expect(document.querySelector('[data-testid="explorer-error-copy"]')).not.toBeNull());
+      fireEvent.click(document.querySelector('[data-testid="explorer-error-copy"]')!);
+      await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+      const [first] = write.mock.calls[0]![0].text.split('\n');
+      expect(first).toBe(RAISED_AT.format(raisedAt));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

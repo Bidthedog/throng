@@ -293,4 +293,24 @@ describe('one removed folder is one notice, however many expanded folders it def
     expect(notices(), 'a failure with every ancestor present was swallowed').toHaveLength(1);
     expect(suppressionLogs(), 'nothing should have been suppressed here').toHaveLength(0);
   });
+
+  it('a removal that empties a folder before removing it is still one notice, naming the folder (#774)', async () => {
+    // `rm -rf` and `git worktree remove` delete a folder's contents before the folder. The watcher sees `a/b` go
+    // while `a` is still there, so `a/b` is a cause of its own at that moment (FR-003a) and is reported. When `a`
+    // follows, `a/b` turns out to have been a casualty: `a`'s notice takes its place rather than joining it.
+    await mountAndDescend();
+
+    world.remove('a/b');
+    await waitFor(() => expect(notices()).toHaveLength(1));
+    const rootReads = world.listed.filter((p) => p === '').length;
+
+    world.remove('a');
+    await waitFor(() => expect(world.listed.filter((p) => p === '').length).toBeGreaterThan(rootReads));
+    for (let tick = 0; tick < 10; tick += 1) await act(() => new Promise((r) => setTimeout(r, 0)));
+
+    expect(notices(), 'one removal, emptied first, raised a notice per level').toHaveLength(1);
+    const heading = notices()[0]!.querySelector('.notice__title')?.textContent ?? notices()[0]!.textContent ?? '';
+    expect(heading).toContain("Couldn't list the contents of a");
+    expect(heading, 'the casualty, not the folder that went, is what the notice names').not.toMatch(/\bb\b/);
+  });
 });
