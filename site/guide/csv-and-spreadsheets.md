@@ -80,19 +80,21 @@ the menu of the whole table.
 A column can fit its widest value, or take a width you set. A cell too long to read in the grid opens in a
 dialog of its own, with a JSON value laid out on several lines.
 
-1. Double-click a column letter to fit it to its content.
-2. Or right-click it and set **Column Width**.
-3. A long cell opens in a cell dialog for editing.
+1. Double-click a column letter, or the edge to its right, to fit the column to its content.
+2. Select several columns by their letters, or the whole table, and double-click one of their edges to fit them all.
+3. Or right-click and choose **Auto Fit Columns**, **Column Width** or **Reset Column Widths**: with columns
+   selected, every menu in the grid sizes all of them.
+4. A long cell opens in a cell dialog for editing.
 
 ## Keep headers in view and wrap text
 
-**The CSV grid's menu**
+**The grid's status bar, or its menu**
 
-In a big table you can hold the first row and column in place while the rest scrolls, and wrap long text so
-each cell shows in full.
+In a big table, in a CSV or a spreadsheet, you can hold the first row and column in place while the rest scrolls,
+and wrap long text so each cell shows in full.
 
-1. Lock the first row and the first column, so they stay put as you scroll.
-2. Turn on **Wrap** to see long text in full.
+1. Click **Lock first row** and **Lock first column** on the status bar, so they stay put as you scroll.
+2. Click **Wrap cells** to see long text in full. Each panel keeps its own choice; Settings sets the default.
 
 ## Fix a CSV that will not parse
 

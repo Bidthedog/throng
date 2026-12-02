@@ -29,6 +29,23 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+### Added
+
+- In a CSV or a spreadsheet, double-click the edge of any selected column to fit every selected column, or the whole
+  table after Select All. Every grid menu offers Auto Fit Columns, Column Width and Reset Column Widths for the selected columns. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#set-column-widths-and-edit-long-cells), [#769](https://github.com/Bidthedog/throng/issues/769))
+- A spreadsheet preview can wrap its cells and lock its first row and column, from buttons on its status bar and rows
+  in its menus, as a CSV can. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#keep-headers-in-view-and-wrap-text))
+- A Markdown preview's status bar and menu carry a Show front matter toggle, which shows or hides the front matter
+  in every Markdown preview. ([guide](https://throng-ide.com/guide/markdown/#show-front-matter), [#772](https://github.com/Bidthedog/throng/issues/772))
+
+### Fixed
+
+- A CSV column's resize handle sits centred on the column divider, not inside the column to its left. ([#768](https://github.com/Bidthedog/throng/issues/768))
+- Fitting a CSV column to its content no longer leaves values cut short with an ellipsis, at any zoom and for values
+  holding tabs. ([#770](https://github.com/Bidthedog/throng/issues/770))
+- Front matter in a Markdown preview wraps long values instead of scrolling sideways, including front matter YAML
+  cannot read, which shows as its source. ([#771](https://github.com/Bidthedog/throng/issues/771))
+
 ## 1.0.0-beta4 — 2026-12-02
 
 ### Added

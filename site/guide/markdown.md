@@ -96,4 +96,7 @@ A Markdown image takes a size the same way: `![alt](diagram.png|300)`.
 YAML front matter at the top of a file shows in the preview as a table, so a note's metadata is readable at a glance.
 
 1. Put YAML front matter between `---` lines at the top of the file.
-2. The preview shows it as a table.
+2. The preview shows it as a table, with long values wrapped. Front matter YAML cannot read shows as its source.
+3. Click **Show front matter** on the preview's status bar, or its row in the preview's menu, to hide or show it in
+   every Markdown preview. It flips the [Show front matter](../../docs/preferences.md#editor.previews.providers.markdown.showFrontMatter)
+   setting.
