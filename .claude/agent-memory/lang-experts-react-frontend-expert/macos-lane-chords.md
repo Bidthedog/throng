@@ -1,6 +1,6 @@
 ---
 name: macos-lane-chords
-description: @core E2E specs also run on the macOS lane, so application chords they press must be ControlOrMeta, not Control
+description: The @core E2E specs also run on the macOS lane, so application chords they press must be ControlOrMeta, not Control
 metadata:
   type: project
 ---
