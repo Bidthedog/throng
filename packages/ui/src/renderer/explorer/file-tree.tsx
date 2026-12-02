@@ -73,6 +73,9 @@ import type { MenuAction } from '../workspace/context-menu.js';
 import { guardVisibleRowScroll } from './visible-row-scroll.js';
 import { REVEAL_IN_TREE_EVENT } from './reveal-in-tree.js';
 
+/** The File Explorer's name as the UI shows it: its pane title, and the place its notices name (068 FR-061). */
+export const FILE_EXPLORER_NAME = 'File Explorer';
+
 const ROW_HEIGHT = 24;
 
 /** The folder a root-relative path sits in (`''` for the root). */
@@ -198,6 +201,7 @@ export function FileTree({
     errorAction,
     errorCause,
     errorSubject,
+    errorLink,
     clearError,
     initialOpenState,
     onToggle,
@@ -249,7 +253,14 @@ export function FileTree({
   // 030 T033a — the explorer is THE surface #195 was filed about: "this item could not be renamed"
   // with four projects open. `errorSubject` travels with the failure from the operation that knew
   // what it was acting on (`use-explorer-data.ts`), exactly as `errorAction` and `errorCause` do.
-  useErrorNotice(error, 'explorer-error', errorSubject ?? { kind: 'none' }, clearError, errorAction, errorCause);
+  // 068 FR-061 (#775) — it also says WHERE: the project this tree belongs to, and the File Explorer, so a notice
+  // reading "Couldn't list the contents of src" is not left for the user to place among every open panel.
+  const projectName = projectNameOf?.(projectId);
+  useErrorNotice(error, 'explorer-error', errorSubject ?? { kind: 'none' }, clearError, errorAction, errorCause, {
+    where: { projectId, place: { ...(projectName ? { project: projectName } : {}), panel: FILE_EXPLORER_NAME } },
+    // #774 — a listing failure names itself and the earlier ones it replaces; see `reportedListings`.
+    ...(errorLink ?? {}),
+  });
 
   // 067 FR-012 — an elevated Windows session cannot receive an OS file drag; say so once (research D5).
   useElevatedDropNotice();

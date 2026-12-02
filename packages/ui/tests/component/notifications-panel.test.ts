@@ -16,6 +16,7 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationActionDescriptor, NotificationEntry } from '@throng/core';
 import { ConfigProvider, useConfigLoaded } from '../../src/renderer/config/config-store.js';
+import { RAISED_AT } from '../../src/renderer/common/notice-text.js';
 import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
 import { ContextMenuProvider } from '../../src/renderer/context-menu-provider.js';
 import { NotificationProvider } from '../../src/renderer/common/notification.js';
@@ -198,7 +199,7 @@ describe('each entry’s own controls (FR-031a)', () => {
     fireEvent.click(screen.getByTestId('notification-dismiss-a'));
     expect(api.dismiss).toHaveBeenCalledWith('a');
     fireEvent.click(screen.getByTestId('notification-copy-b'));
-    await waitFor(() => expect(clipboardWrites).toEqual(['Copy text b']));
+    await waitFor(() => expect(clipboardWrites).toEqual([`${RAISED_AT.format(1000)}\nCopy text b`]));
   });
 
   it('draws no go-to-panel control (FR-063): the entry is the link, and a click on it runs the go-to', async () => {

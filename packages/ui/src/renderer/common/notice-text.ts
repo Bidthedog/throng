@@ -358,6 +358,17 @@ function subjectDetail(n: NoticeContent, parts: readonly NoticePart[]): string |
   return shown.includes(full) ? undefined : full;
 }
 
+/** The date and time a notice was raised, short, in the user's locale (068 FR-080). The panel shows it; Copy writes it. */
+export const RAISED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
+
+/**
+ * #776 — a copied notice opens with when it was raised, in the form the Notifications panel shows. A pasted report is
+ * read later and elsewhere, where "when" is the first thing a reader needs to match it to a log or an action.
+ */
+export function withRaisedAt(text: string, raisedAt: number | undefined): string {
+  return raisedAt === undefined ? text : `${RAISED_AT.format(raisedAt)}\n${text}`;
+}
+
 /**
  * A notice as PLAIN TEXT, for the clipboard (FR-048/FR-049, ordered by 050 FR-037).
  *

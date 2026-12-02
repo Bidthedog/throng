@@ -44,6 +44,13 @@ export interface SupersedableNotice {
   affected?: readonly unknown[];
   /** The raw system error, copied and logged but never rendered (FR-034). */
   copyDetail?: string;
+  /** The raiser's own name for this notice, by which a later notice can {@link displaces} it (#774). */
+  noticeKey?: string;
+  /**
+   * #774 — the {@link noticeKey}s of earlier notices this one REPLACES: the same condition, which the raiser could only
+   * see whole once this notice's subject had gone too (a folder emptied before it was removed).
+   */
+  displaces?: readonly string[];
 }
 
 export interface SupersedeResult<T> {
@@ -51,6 +58,8 @@ export interface SupersedeResult<T> {
   keep: readonly T[];
   /** The raw errors the superseded notices were carrying — the survivor must keep them. */
   carried: readonly string[];
+  /** The {@link SupersedableNotice.noticeKey}s of the notices displaced, so their panel entries go with them. */
+  displacedKeys: readonly string[];
 }
 
 /**
@@ -80,24 +89,30 @@ export function supersede<T extends SupersedableNotice>(
   live: readonly T[],
   incoming: SupersedableNotice,
 ): SupersedeResult<T> {
-  // Only a consolidated notice displaces anything, and only on a real cause. An empty key is not a
-  // cause (FR-011b) — treating it as one would collapse every unclassified failure into the next
-  // consolidated notice to arrive.
-  if (!incoming.affected?.length || !incoming.causeKey) return { keep: live, carried: [] };
+  // A consolidated notice displaces on a real cause. An empty key is not a cause (FR-011b) — treating it as one would
+  // collapse every unclassified failure into the next consolidated notice to arrive. A notice that NAMES what it
+  // replaces (#774) displaces exactly those, and nothing else.
+  const byCause = !!incoming.affected?.length && !!incoming.causeKey;
+  const named = incoming.displaces ?? [];
+  if (!byCause && named.length === 0) return { keep: live, carried: [], displacedKeys: [] };
 
   const keep: T[] = [];
   const carried: string[] = [];
+  const displacedKeys: string[] = [];
   for (const notice of live) {
     // Never another CONSOLIDATED notice: each holds its own panel list, and dropping one would
     // silently discard the casualties only it was speaking for.
-    const displaced = notice.causeKey === incoming.causeKey && !notice.affected?.length;
+    const displaced =
+      !notice.affected?.length &&
+      ((byCause && notice.causeKey === incoming.causeKey) || (!!notice.noticeKey && named.includes(notice.noticeKey)));
     if (!displaced) {
       keep.push(notice);
       continue;
     }
     if (notice.copyDetail && !carried.includes(notice.copyDetail)) carried.push(notice.copyDetail);
+    if (notice.noticeKey) displacedKeys.push(notice.noticeKey);
   }
-  return { keep, carried };
+  return { keep, carried, displacedKeys };
 }
 
 /* ════════════════════════════════════════════════════════════════════════════════════════════════

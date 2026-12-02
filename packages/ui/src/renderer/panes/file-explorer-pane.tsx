@@ -10,7 +10,7 @@ import './panes.css';
 import '../explorer/explorer.css';
 import { pathToSearchGlob } from '@throng/core';
 import { useProjects } from '../state/projects-store.js';
-import { FileTree } from '../explorer/file-tree.js';
+import { FILE_EXPLORER_NAME, FileTree } from '../explorer/file-tree.js';
 import { ExplorerToolbar } from '../explorer/toolbar.js';
 import { TreeErrorBoundary } from '../explorer/error-boundary.js';
 import { useKeybindings } from '../config/config-store.js';
@@ -108,7 +108,7 @@ export function FileExplorerPane({
           onFocus={() => setActivePane('files')}
         >
           <header className="panel__header">
-            <span className="panel__title">File Explorer</span>
+            <span className="panel__title">{FILE_EXPLORER_NAME}</span>
             <span className="panel__header-actions">
               {/* 018 / US8 (FR-041) — the way into the project settings dialog, and the only way back
                   out of "Hide in this project", which until now was a one-way door.
