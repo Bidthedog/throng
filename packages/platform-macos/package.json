@@ -17,7 +17,7 @@
   "dependencies": {
     "@throng/core": "*",
     "@throng/platform-node": "*",
-    "koffi": "^3.3.8",
+    "koffi": "^3.4.0",
     "node-pty": "^1.1.0"
   }
 }
