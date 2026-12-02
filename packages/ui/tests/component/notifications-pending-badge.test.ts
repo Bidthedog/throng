@@ -122,7 +122,7 @@ describe('the badge itself', () => {
 
   it('is throng\'s highlight colour with its paired text colour, whatever the types it counts (FR-093)', () => {
     const css = read('packages/ui/src/renderer/notifications/notifications.css');
-    const at = css.indexOf('.pending-badge {');
+    const at = css.indexOf('.pending-badge,\n.count-pill {');
     const rule = css.slice(at, css.indexOf('}', at));
     expect(rule).toMatch(/background:\s*var\(--throng-colour-accent\)/);
     expect(rule).toMatch(/color:\s*var\(--throng-colour-accentText\)/);
@@ -227,7 +227,7 @@ describe('alignment rules (FR-060; the look itself is MT-05)', () => {
 
   it('centres the badge text in its own box, vertically and horizontally', () => {
     const css = read('packages/ui/src/renderer/notifications/notifications.css');
-    const badge = rule(css, '.pending-badge');
+    const badge = rule(css, '.pending-badge,\n.count-pill');
     expect(badge).toMatch(/display:\s*inline-flex/);
     expect(badge).toMatch(/align-items:\s*center/);
     expect(badge).toMatch(/justify-content:\s*center/);

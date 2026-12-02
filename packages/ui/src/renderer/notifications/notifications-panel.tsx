@@ -280,7 +280,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                     </time>
                     {entry.repeatCount > 1 ? (
                       <span className="notification-entry__count" title="Raised again">
-                        {`×${formatGrouped(entry.repeatCount)}`}
+                        ×<span className="count-pill">{formatGrouped(entry.repeatCount)}</span>
                       </span>
                     ) : null}
                   </div>
