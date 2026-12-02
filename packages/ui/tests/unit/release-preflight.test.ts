@@ -31,8 +31,27 @@ const ruleset = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** master's branch ruleset as the API returns it, correct unless overridden (072 US1 AC3: `CI verdict` is required). */
+const masterRule = (over: Record<string, unknown> = {}) => ({
+  name: 'Master branch',
+  target: 'branch',
+  enforcement: 'active',
+  conditions: { ref_name: { include: ['refs/heads/master'], exclude: [] } },
+  rules: [
+    { type: 'required_linear_history' },
+    {
+      type: 'required_status_checks',
+      parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'CI verdict', integration_id: 15368 }] },
+    },
+    { type: 'pull_request', parameters: { allowed_merge_methods: ['squash', 'rebase'], required_approving_review_count: 0 } },
+  ],
+  bypass_actors: [{ actor_type: 'RepositoryRole', actor_id: 5, bypass_mode: 'pull_request' }],
+  ...over,
+});
+
 const green = () => ({
   tagRulesets: [ruleset()] as Record<string, unknown>[],
+  branchRulesets: [masterRule()] as Record<string, unknown>[],
   requiredReviewers: 0,
   tagPolicies: ['tag:v*'],
   pipelineRuns: [run()],
@@ -81,6 +100,42 @@ describe('the release preflight', () => {
   it('accepts the ruleset the runbook applies', () => {
     const recorded = JSON.parse(readFileSync(join(process.cwd(), '.github', 'rulesets', 'release-tags.json'), 'utf8')) as Record<string, unknown>;
     expect(kinds({ ...green(), tagRulesets: [recorded] })).toEqual([]);
+  });
+
+  it('refuses master with no active branch rule over it', () => {
+    expect(kinds({ ...green(), branchRulesets: [] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), branchRulesets: [masterRule({ enforcement: 'evaluate' })] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), branchRulesets: [masterRule({ conditions: { ref_name: { include: ['refs/heads/main'], exclude: [] } } })] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), branchRulesets: [masterRule({ conditions: { ref_name: { include: ['~ALL'], exclude: ['refs/heads/master'] } } })] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), branchRulesets: [masterRule({ conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } } })] })).toEqual([]);
+  });
+
+  it('refuses a master rule that does not require CI verdict through a pull request merged without a merge commit', () => {
+    const rules = masterRule().rules;
+    const without = (type: string) => masterRule({ rules: rules.filter((r) => r.type !== type) });
+    expect(kinds({ ...green(), branchRulesets: [without('required_status_checks')] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), branchRulesets: [without('pull_request')] })).toEqual(['ruleset']);
+    const otherCheck = masterRule({
+      rules: rules.map((r) => (r.type === 'required_status_checks' ? { ...r, parameters: { required_status_checks: [{ context: 'Unit' }] } } : r)),
+    });
+    expect(kinds({ ...green(), branchRulesets: [otherCheck] })).toEqual(['ruleset']);
+    const mergeCommits = masterRule({
+      rules: rules.map((r) => (r.type === 'pull_request' ? { ...r, parameters: { allowed_merge_methods: ['merge', 'squash', 'rebase'] } } : r)),
+    });
+    expect(kinds({ ...green(), branchRulesets: [mergeCommits] })).toEqual(['ruleset']);
+  });
+
+  it('refuses a master rule the admin role skips without a pull request, or anyone else may skip', () => {
+    const always = masterRule({ bypass_actors: [{ actor_type: 'RepositoryRole', actor_id: 5, bypass_mode: 'always' }] });
+    expect(kinds({ ...green(), branchRulesets: [always] })).toEqual(['ruleset']);
+    const team = masterRule({ bypass_actors: [{ actor_type: 'Team', actor_id: 9, bypass_mode: 'pull_request' }] });
+    expect(kinds({ ...green(), branchRulesets: [team] })).toEqual(['ruleset']);
+    expect(kinds({ ...green(), branchRulesets: [masterRule({ bypass_actors: [] })] })).toEqual([]);
+  });
+
+  it('accepts the master ruleset the runbook applies', () => {
+    const recorded = JSON.parse(readFileSync(join(process.cwd(), '.github', 'rulesets', 'master.json'), 'utf8')) as Record<string, unknown>;
+    expect(kinds({ ...green(), branchRulesets: [recorded] })).toEqual([]);
   });
 
   it('refuses a red latest full pipeline', () => {

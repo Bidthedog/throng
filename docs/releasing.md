@@ -148,7 +148,7 @@ in the repository. Each index points at its release's assets.
   Environment, before `publish` runs. It installs nothing, runs only Node built-ins and `gpg`, and refuses a file name
   that is not a plain package name. The Environment accepts only `v*` tags, a repository ruleset limits creating,
   updating and deleting those tags to the admin role (`.github/rulesets/release-tags.json`, checked by the release
-  preflight), and the job makes the same on-`master` check as `publish` before reading the key. `publish` attaches the signed bundle as
+  preflight, as is master's own ruleset in `.github/rulesets/master.json`), and the job makes the same on-`master` check as `publish` before reading the key. `publish` attaches the signed bundle as
   `throng-repo-index-<version>.tar.gz` when it creates the release, because a published release is immutable. Once the
   release is out, `deploy-repositories` deploys the site. A full release updates both channels, and a prerelease updates
   only `prerelease`.

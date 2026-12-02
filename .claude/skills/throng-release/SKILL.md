@@ -101,6 +101,10 @@ node scripts/release-preflight.mjs   # exit 0, or a line for each thing to fix
     `repos/{owner}/{repo}/rulesets` (`gh api --input`), or `PUT` it to `rulesets/<id>` when a ruleset of that
     name exists with drifted content. It adds no reviewer and no human act. A guard refusing that is a
     [stop](#when-to-stop). Run the preflight again.
+  - `[ruleset]` naming master means no branch rule makes master take only pull requests whose `CI verdict`
+    passed, merged without a merge commit, with the admin role able to skip it only on a pull request (072 US1
+    AC3). Apply `.github/rulesets/master.json` the same way, by `POST`, or `PUT` to the "Master branch"
+    ruleset's id when it has drifted.
 - The tree must be clean. Uncommitted work belongs to the user — never stash or discard it to make a
   release tidy; stop and report it.
 - `master` must be the release base and must be up to date with `origin/master`.
