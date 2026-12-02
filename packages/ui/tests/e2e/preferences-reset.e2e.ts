@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
@@ -434,10 +434,9 @@ test('US3: Reset All Preferences restores settings + bindings, states both sides
  */
 test('a reset that cannot be written says so, and says nothing changed (FR-006a, SC-012)', { tag: ['@extended', '@prefs', '@reserve:window'] }, async () => {
   /*
-   * ITS OWN APP (034 FR-045). This test replaces settings.json with a NON-EMPTY DIRECTORY so the
-   * atomic commit's rename fails. That deliberately corrupts the one resource every other test in
-   * this file shares, and one Electron launch is a fair price for not making the file's remaining
-   * tests depend on the repair at the bottom of this one having worked.
+   * ITS OWN APP (034 FR-045). This test makes settings.json read-only so the save fails. That deliberately breaks the
+   * one resource every other test in this file shares, and one Electron launch is a fair price for not making the
+   * file's remaining tests depend on the repair at the bottom of this one having worked.
    */
   const ownCfgRoot = freshCfgRoot();
   await runOwnApp(
@@ -448,23 +447,13 @@ test('a reset that cannot be written says so, and says nothing changed (FR-006a,
       await expect(prefs.getByTestId('setting-reset-editor.autoSave')).toBeEnabled();
       await expect.poll(() => readSettings(ownCfgRoot)?.editor?.autoSave, { timeout: FILE_OP_TIMEOUT_MS }).toBe(true);
 
+      // A read-only settings.json fails the save while the file stays readable: POSIX refuses a file the account may not
+      // write, and a Windows rename over a read-only file fails. Replacing the file instead (with a folder, once the
+      // Windows route) lets the config watcher find it unreadable and fall back to defaults (032 FR-008 G7) before the
+      // click on a slow runner, which disables the very reset under test. A read-only FOLDER does not fail the save
+      // either: a writable file in a folder that takes no new files is written in place (082 FR-090a).
       const settingsPath = join(ownCfgRoot, 'settings.json');
-      const saved = readFileSync(settingsPath, 'utf8');
-      const posix = process.platform !== 'win32';
-      if (posix) {
-        // POSIX: a read-only settings.json fails the save (it refuses a file the account may not write) while the file
-        // stays readable. A read-only FOLDER no longer does: a writable file in a folder that takes no new files is
-        // written in place (082 FR-090a). Replacing the file, as Windows must, lets the config watcher find it
-        // unreadable and fall back to defaults (032 FR-008 G7) before the click on a slow runner, which disables the
-        // very reset under test (hosted macOS).
-        chmodSync(settingsPath, 0o444);
-      } else {
-        // Windows honours no read-only folder: replace settings.json with a NON-EMPTY directory, so the atomic
-        // commit's rename fails and feature 010 rolls back.
-        rmSync(settingsPath, { force: true });
-        mkdirSync(settingsPath, { recursive: true });
-        writeFileSync(join(settingsPath, 'blocker.txt'), 'x', 'utf8');
-      }
+      chmodSync(settingsPath, 0o444);
 
       try {
         await prefs.getByTestId('setting-reset-editor.autoSave').click();
@@ -476,15 +465,10 @@ test('a reset that cannot be written says so, and says nothing changed (FR-006a,
         // And it is dismissable.
         await prefs.getByTestId('prefs-notice-dismiss').click();
         await expect(notice).toHaveCount(0);
-        if (posix) expect(readSettings(ownCfgRoot)?.editor?.autoSave, 'the failed reset changed the file').toBe(true);
+        expect(readSettings(ownCfgRoot)?.editor?.autoSave, 'the failed reset changed the file').toBe(true);
       } finally {
-        // Put the folder and file back so teardown is clean.
-        if (posix) {
-          chmodSync(settingsPath, 0o644);
-        } else {
-          rmSync(settingsPath, { recursive: true, force: true });
-          writeFileSync(settingsPath, saved, 'utf8');
-        }
+        // Writable again, so teardown can remove it.
+        chmodSync(settingsPath, 0o644);
       }
     },
     { env: { THRONG_CONFIG_ROOT: ownCfgRoot } },
