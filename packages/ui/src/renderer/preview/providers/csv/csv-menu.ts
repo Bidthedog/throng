@@ -16,7 +16,7 @@ import { GRID_MAX_ROW_COUNT } from '@throng/core/csv';
 import type { GridMenuTarget } from '../../../grid/data-grid.js';
 import type { GridRange, GridSelection } from '../../../grid/grid-selection.js';
 import type { CopiedBlock } from '../../../grid/copied-block.js';
-import { CLEAR_CELLS_SHORTCUT, gridCopyAs, gridViewToggleRows } from '../../../grid/grid-menu-items.js';
+import { CLEAR_CELLS_SHORTCUT, gridColumnSizingRows, gridCopyAs, gridViewToggleRows, selectedColumnList, type GridColumnSizingActions } from '../../../grid/grid-menu-items.js';
 import type { GridViewToggles } from '../../provider-view.js';
 import { fixedShortcut } from '../../../common/fixed-shortcut.js';
 import type { MenuAction } from '../../../workspace/context-menu.js';
@@ -74,7 +74,7 @@ function deleteMenuItems(
 }
 
 /** What each row runs. The body binds them to its grid and its document. */
-export interface CsvGridMenuActions {
+export interface CsvGridMenuActions extends GridColumnSizingActions {
   insertRows(at: number, rows?: string[][]): void;
   insertColumn(at: number, columns?: string[][]): void;
   askInsertMany(kind: InsertManyKind, at: number): void;
@@ -87,9 +87,6 @@ export interface CsvGridMenuActions {
   goToRow(): void;
   deleteRows(range: GridRange): void;
   deleteColumns(range: GridRange): void;
-  /** Ask for column `col`'s width. */
-  columnWidth(col: number): void;
-  resetWidth(col: number): void;
   openCellDialog(row: number, col: number): void;
 }
 
@@ -146,12 +143,11 @@ export function csvGridMenu(args: CsvGridMenuArgs): MenuAction[] {
   }
   const insertSubmenu = (rows: MenuAction[]): MenuAction => ({ label: 'Insert', icon: 'insertRowBelow', section: 'create', submenu: rows });
   const clearCells: MenuAction = { label: 'Clear Cells', icon: 'destroy', section: 'content', group: 'clipboard', shortcut: CLEAR_CELLS_SHORTCUT, onClick: () => a.clearRange(range) };
-  const width = (col: number): MenuAction => ({
-    label: 'Column Width…',
-    section: 'viewState',
-    // FR-006 (T086) — the column right-clicked, or a cell's own column.
-    onClick: () => a.columnWidth(col),
-  });
+  // #769 — while whole columns are selected (by their letters, or every cell), every menu sizes all of them.
+  const spanCols = selectedColumnList(sel, rowCount, colCount);
+  const sizing = spanCols.length > 0 ? gridColumnSizingRows(spanCols, a) : [];
+  // FR-006 (T086) — with no whole column selected, a cell's one Column Width… sizes its own column.
+  const cellWidth = gridColumnSizingRows([at.col], a)[1]!;
   // FR-037e — every menu offers the clipboard for the selection the right-click leaves; T15 — the copy variants in
   // Copy as ▸ after Copy. T16 — Undo and Redo, in a group of their own straight below it, on every menu.
   const cutItem = (rows: boolean): MenuAction => ({ label: 'Cut', icon: 'cut', section: 'content', group: 'clipboard', shortcut: fixedShortcut('cut'), onClick: () => a.cut(rows ? { ...sel, rows: true } : sel, range) });
@@ -188,6 +184,8 @@ export function csvGridMenu(args: CsvGridMenuArgs): MenuAction[] {
         ...insertCopied,
       ]),
       goToRow,
+      // #769 — a right-click on a row number inside a select-all keeps every column selected.
+      ...sizing,
     );
   } else if (target.kind === 'column') {
     items.push(
@@ -198,13 +196,12 @@ export function csvGridMenu(args: CsvGridMenuArgs): MenuAction[] {
       deletes.columns,
       ...historyItems,
       insertSubmenu([insertOne[2]!, insertOne[3]!, insertMany[2]!, insertMany[3]!, ...insertCopied]),
-      width(target.col),
-      { label: 'Reset Column Width', icon: 'resetColumnWidth', section: 'viewState', onClick: () => a.resetWidth(target.col) },
+      ...(sizing.length > 0 ? sizing : gridColumnSizingRows([target.col], a)),
     );
   } else if (target.kind === 'corner') {
-    // T13 — the corner selected every cell: only what acts on all of them. Nothing that
-    // acts on the active cell, a row or a column — no Paste, Insert, Edit in Dialog or Column Width.
-    items.push(cutItem(false), ...copyItems, clearCells, ...historyItems, goToRow);
+    // T13 — the corner selected every cell: only what acts on all of them. Nothing that acts on the active cell or a
+    // row; #769 — the column sizing, since every column is selected.
+    items.push(cutItem(false), ...copyItems, clearCells, ...historyItems, goToRow, ...sizing);
   } else {
     items.push(
       cutItem(false),
@@ -231,7 +228,7 @@ export function csvGridMenu(args: CsvGridMenuArgs): MenuAction[] {
         : []),
       goToRow,
       insertSubmenu([...insertOne, ...insertMany]),
-      width(at.col),
+      ...(sizing.length > 0 ? sizing : [cellWidth]),
     );
   }
   items.push(...gridViewToggleRows(args.toggles));

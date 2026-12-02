@@ -15,6 +15,7 @@ import {
   rangeOf,
   selectAll,
   selectColumn,
+  selectedColumns,
   selectRow,
   single,
   type GridMoveKey,
@@ -212,5 +213,22 @@ describe('indexAtOffset', () => {
     expect(indexAtOffset(spans, 500)).toBe(2);
     expect(indexAtOffset(spans, -5)).toBe(0);
     expect(indexAtOffset([], 4)).toBe(0);
+  });
+});
+
+describe('selectedColumns (#769)', () => {
+  it('spans the columns picked by their letters, and every column of a select-all', () => {
+    expect(selectedColumns(selectColumn(4, 50, selectColumn(2, 50)), 50, 10)).toEqual({ left: 2, right: 4 });
+    expect(selectedColumns(selectAll(50, 10), 50, 10)).toEqual({ left: 0, right: 9 });
+  });
+
+  it('still counts a selection that runs on into the entry row below the last record', () => {
+    expect(selectedColumns({ anchor: { row: 50, col: 1 }, active: { row: 0, col: 1 } }, 50, 10)).toEqual({ left: 1, right: 1 });
+  });
+
+  it('is null for a cell, a block short of the last row, and whole rows', () => {
+    expect(selectedColumns(single(0, 3), 50, 10)).toBeNull();
+    expect(selectedColumns({ anchor: { row: 0, col: 1 }, active: { row: 48, col: 3 } }, 50, 10)).toBeNull();
+    expect(selectedColumns(selectRow(2), 50, 10)).toBeNull();
   });
 });

@@ -133,6 +133,19 @@ export function coversColumn(sel: GridSelection, col: number, rowCount: number):
   return !sel.rows && r.top === 0 && r.bottom === Math.max(0, rowCount - 1) && col >= r.left && col <= r.right;
 }
 
+/**
+ * #769 — the whole columns a selection spans: picked by their letters, or every cell (a select-all). Null when the
+ * selection is whole rows or does not reach from the first row to the last; a selection running on into an entry row
+ * still counts.
+ */
+export function selectedColumns(sel: GridSelection, rowCount: number, colCount: number): { left: number; right: number } | null {
+  if (sel.rows || colCount <= 0) return null;
+  const r = rangeOf(sel);
+  if (r.top !== 0 || r.bottom < Math.max(0, rowCount - 1)) return null;
+  const right = Math.min(r.right, colCount - 1);
+  return right < r.left ? null : { left: r.left, right };
+}
+
 /** True when the selection is whole rows containing `row`. */
 export function coversRow(sel: GridSelection, row: number): boolean {
   if (!sel.rows) return false;

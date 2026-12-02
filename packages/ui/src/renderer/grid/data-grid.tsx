@@ -65,6 +65,7 @@ import {
   rangeOf,
   selectAll,
   selectColumn,
+  selectedColumns,
   selectRow,
   single,
   type GridCell,
@@ -125,6 +126,8 @@ export interface DataGridHandle {
   centreRow(): number;
   /** 073 FR-033c — scrolls `row` to the top (below the locked row) WITHOUT touching the selection; scroll sync's. */
   scrollRowToTop(row: number): void;
+  /** FR-011, #769 — fits each of `cols` to its widest value, as a double-click on a resize edge does. */
+  fitColumns(cols: readonly number[]): void;
 }
 
 export interface DataGridProps {
@@ -217,8 +220,12 @@ const MAX_WRAP_CHARS = 50_000;
 /** A paste this soon after a middle press or release is the primary selection (Linux), not the reader's (FR-008f). */
 const MIDDLE_PASTE_WINDOW_MS = 500;
 
-/** Pixel widths of a text in `el`'s computed font, from one canvas context (no DOM, no layout per text). */
-function makeMeasure(el: Element): MeasureText {
+/**
+ * Pixel widths of a text in `el`'s computed font, from one canvas context (no DOM, no layout per text): `measure` at the
+ * element's own weight, `measureBold` at the weight an active column's letter is drawn in (#770). The two share the
+ * context and set its font only when the weight they need differs from the last one set.
+ */
+function makeMeasures(el: Element): { measure: MeasureText; measureBold: MeasureText } {
   const cs = getComputedStyle(el);
   const size = Number.parseFloat(cs.fontSize) || 13;
   let ctx: CanvasRenderingContext2D | null;
@@ -230,10 +237,26 @@ function makeMeasure(el: Element): MeasureText {
   }
   if (ctx) {
     const context = ctx;
-    context.font = `${cs.fontStyle || 'normal'} ${cs.fontWeight || 'normal'} ${cs.fontSize || '13px'} ${cs.fontFamily || 'sans-serif'}`;
-    return (text) => context.measureText(text).width;
+    const fontAt = (weight: string): string =>
+      `${cs.fontStyle || 'normal'} ${weight} ${cs.fontSize || '13px'} ${cs.fontFamily || 'sans-serif'}`;
+    const plain = fontAt(cs.fontWeight || 'normal');
+    const bold = fontAt('600');
+    let set = '';
+    const at = (font: string): MeasureText => (text) => {
+      if (set !== font) {
+        context.font = font;
+        set = font;
+      }
+      return context.measureText(text).width;
+    };
+    return { measure: at(plain), measureBold: at(bold) };
   }
-  return (text) => text.length * size * 0.6;
+  const estimate: MeasureText = (text) => text.length * size * 0.6;
+  return { measure: estimate, measureBold: estimate };
+}
+
+function makeMeasure(el: Element): MeasureText {
+  return makeMeasures(el).measure;
 }
 
 const clampWidth = (w: number): number =>
@@ -522,6 +545,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const lastMiddle = useRef(0);
   // FR-011: per column, the width a fit replaced and the width it set, so a second fit can undo the first.
   const fitMemo = useRef(new Map<number, { before: number; fitted: number }>());
+  const fitColumnsRef = useRef<(cols: readonly number[]) => void>(() => {});
 
   // FR-025: kept across a content update, clamped to the data that remains.
   const sel = useMemo(() => clampSelection(rawSel, rows, cols), [rawSel, rows, cols]);
@@ -569,7 +593,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           const value = getCell(index, col);
           if (value === '') continue;
           const text = value.length > MAX_WRAP_CHARS ? value.slice(0, MAX_WRAP_CHARS) : value;
-          lines = Math.max(lines, wrappedLineCount(text, widthOf(col) - CELL_PADDING_X * zoom, measure));
+          lines = Math.max(lines, wrappedLineCount(text, widthOf(col) - CELL_PADDING_X, measure));
         }
       }
       height = lines * rowH;
@@ -775,6 +799,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         const locked = lockFirstRow && target > 0 ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
         if (el) el.scrollTop = Math.max(0, (rowV.measurementsCache[target]?.start ?? target * rowH) - locked);
       },
+      fitColumns: (targets) => fitColumnsRef.current(targets),
     }),
     [beginEdit, cols, commitSel, dataRows, ensureVisible, headerH, lockFirstRow, rowH, rowV, rows, viewport],
   );
@@ -932,26 +957,53 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   // ── Double-click: fit a column (FR-011), expand a row (FR-012), edit a cell (FR-043) ─────────────────
 
-  const fitColumn = (col: number): void => {
+  /**
+   * FR-011 — fit each of `targets` to its widest value. #769: several columns fit together, and a fit of columns that
+   * are all at their fitted widths already restores the widths the last fit replaced, as one column's second fit does.
+   */
+  const fitColumns = (targets: readonly number[]): void => {
     const root = rootRef.current;
-    if (!root) return;
-    const current = clampWidth(columnWidths[col] ?? GRID_DEFAULT_COLUMN_WIDTH);
-    const prior = fitMemo.current.get(col);
-    if (prior && prior.fitted === current) {
-      fitMemo.current.delete(col);
-      onColumnWidthChange(col, prior.before);
+    if (!root || targets.length === 0) return;
+    // The active column's letter is drawn bold (grid.css), so a header is measured at that weight.
+    const { measure, measureBold: measureHeader } = makeMeasures(root);
+    const plan = targets.map((col) => ({
+      col,
+      current: clampWidth(columnWidths[col] ?? GRID_DEFAULT_COLUMN_WIDTH),
+      fitted: fitColumnWidth({
+        count: col < colCount ? rowCount : 0,
+        textAt: (i) => displayText(getCell(i, col)),
+        header: columnHeader ? columnHeader(col) : columnLabel(col),
+        measure,
+        measureHeader,
+        zoom,
+      }),
+    }));
+    const restorable = plan.filter((p) => fitMemo.current.get(p.col)?.fitted === p.current);
+    if (restorable.length > 0 && plan.every((p) => p.fitted === p.current || restorable.includes(p))) {
+      for (const { col } of restorable) {
+        const before = fitMemo.current.get(col)!.before;
+        fitMemo.current.delete(col);
+        onColumnWidthChange(col, before);
+      }
       return;
     }
-    const fitted = fitColumnWidth({
-      count: col < colCount ? rowCount : 0,
-      textAt: (i) => displayText(getCell(i, col)),
-      header: columnHeader ? columnHeader(col) : columnLabel(col),
-      measure: makeMeasure(root),
-      zoom,
-    });
-    if (fitted === current) return;
-    fitMemo.current.set(col, { before: current, fitted });
-    onColumnWidthChange(col, fitted);
+    for (const { col, current, fitted } of plan) {
+      if (fitted === current) continue;
+      fitMemo.current.set(col, { before: current, fitted });
+      onColumnWidthChange(col, fitted);
+    }
+  };
+  // The handle's fitColumns reads this render's widths and cells.
+  fitColumnsRef.current = fitColumns;
+
+  /**
+   * #769 — the columns a double-click on `col`'s resize edge fits: every selected column when whole columns are selected
+   * (a select-all included) and `col` is one of them, else `col` alone.
+   */
+  const columnsToFit = (col: number): number[] => {
+    const span = selectedColumns(selRef.current, dataRows, cols);
+    if (span === null || col < span.left || col > span.right) return [col];
+    return Array.from({ length: span.right - span.left + 1 }, (_, i) => span.left + i);
   };
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>): void => {
@@ -960,7 +1012,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     const colEl = target.closest('[data-grid-colheader]');
     if (colEl) {
       const col = numAttr(colEl, 'data-col');
-      if (col !== null) fitColumn(col);
+      // A click on a letter selects its column alone first, so only the resize edge, which leaves the selection be,
+      // reaches several columns.
+      if (col !== null) fitColumns(columnsToFit(col));
       return;
     }
     // FR-012a — a row number's double-click does nothing: there is no row resize.
