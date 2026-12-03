@@ -29,7 +29,8 @@ export interface ExplorerRowCtx {
    */
   dirtyPaths: ReadonlySet<string>;
   /**
-   * Root-relative path (lower-cased) of the file the ACTIVE EDITOR is showing, or null (#188).
+   * Root-relative path (lower-cased) of the file the active panel is showing, or null: the active
+   * editor's file (#188) or the active preview's source (#794).
    *
    * Deliberately not the same thing as the selection. The selection highlight belongs to the active
    * pane and vanishes when the keyboard is elsewhere (explorer.css) — which is exactly when the user
@@ -40,6 +41,8 @@ export interface ExplorerRowCtx {
    * off asks the tree not to MOVE on its own, not to stop saying what is open.
    */
   activeFilePath: string | null;
+  /** Root-relative path (lower-cased) of the row a reveal just landed on, while its flash plays (#794); null otherwise. */
+  flashPath: string | null;
   /** The folder an OS file drag over the tree would drop into (067 FR-004), highlighted like a tree drop; `null` when none. */
   inboundDropFolder: string | null;
   /** `explorer.popoverDelayMs`: how long the pointer rests on a row before its popover opens (069 FR-059). */

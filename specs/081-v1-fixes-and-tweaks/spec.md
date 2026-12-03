@@ -385,6 +385,11 @@ Terminals do not. Every panel type with a status strip gains the same highlight.
 - **FR-061**: With it on, a preview that opens or becomes active MUST reveal its source file in the tree as Follow the
   active editor does, without moving focus. It MUST key on the path, so a selection made by hand stands until the
   active preview's file changes.
+- **FR-061a** (#794): Every reveal in the tree (Follow the active editor, Follow the active preview, Find in File
+  Explorer) MUST run one code path: open the file's folders, then scroll its row to the pane's middle line, even when
+  the row is already in view (only the list's top or bottom may stop it short), and flash the row once. The active preview's source MUST carry the same active-file
+  mark as the active editor's file, whatever the follow settings say. This refines FR-061's "as Follow the active
+  editor does", which the preview's unmarked row did not meet.
 - **FR-062**: A preview with no source, or a source outside the project root, MUST leave the tree unchanged.
 - **FR-063**: The two follow settings MUST be independent.
 

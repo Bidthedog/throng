@@ -708,8 +708,9 @@ Select the active editor's file in File Explorer, opening its folders to show it
 
 **Default:** on · **Values:** on · off
 
-Each time you move to another editor, File Explorer scrolls to its file and selects it, while keyboard focus
-stays in the editor. Off, the tree stays where you left it, and the open file still carries a quieter
+Each time you move to another editor, File Explorer opens the file's folders, scrolls the file to the middle line of
+the tree (unless it is near the top or bottom of the list), flashes it and selects it, while keyboard focus stays in the editor.
+Off, the tree stays where you left it, and the open file still carries a quieter
 mark in the tree wherever focus is. A file outside the project leaves the tree as it is. The preview
 version is **Follow the active preview**, below.
 
@@ -721,8 +722,9 @@ version is **Follow the active preview**, below.
 
 Select the active preview's source file in File Explorer, opening its folders to show it.
 
-Focus stays in the preview, and a preview of a file outside the project leaves the tree as it is. It works
-independently of Follow the active editor.
+The tree moves to the file as it does for an editor: the file sits in the middle of the tree, flashes, and keeps
+the same quieter mark an editor's file has. Focus stays in the preview, and a preview of a file outside the
+project leaves the tree as it is. It works independently of Follow the active editor.
 
 **Default:** on · **Values:** on · off
 

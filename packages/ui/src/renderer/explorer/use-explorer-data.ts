@@ -11,6 +11,7 @@
 import { pathCompareKey, pathSegments, toForwardSlashes, trashTerm, watchFailureMessage } from '@throng/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { NodeApi, TreeApi } from 'react-arborist';
+import { FLASH_DURATION_MS } from '../workspace/panel-flash.js';
 
 /**
  * react-arborist 3.x no longer exports `OpenMap` from its public entry (it moved to an
@@ -148,6 +149,8 @@ export interface ExplorerApi {
    */
   /** `silent` marks a reveal nobody asked for (the follow-active one, #778): a folder it cannot list is not reported. */
   revealInTree: (relPath: string, opts?: { focus?: boolean; silent?: boolean }) => Promise<void>;
+  /** #794: the row the last reveal landed on, while its flash plays. */
+  flash: { relPath: string; tick: number } | null;
   // Selection + operations (US3).
   selectedRelPaths: string[];
   primarySelected: TargetNode | null;
@@ -1423,8 +1426,26 @@ export function useExplorerData(
     [treeRef, ensureLoaded, hiddenSet, persist, selectedId],
   );
 
+  /*
+   * #794 — the row a reveal lands on flashes, so the eye finds it. One path at a time: a newer reveal
+   * replaces the flash, and the timer only clears the flash it set (`tick` keeps two reveals of one row apart).
+   */
+  const [flash, setFlash] = useState<{ relPath: string; tick: number } | null>(null);
+  const flashTick = useRef(0);
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash((f) => (f === flash ? null : f)), FLASH_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
   // US6 (#137) — reveal a file IN THIS TREE: lazily load and open each ancestor (shallow → deep so
-  // each level's children exist before the next opens), then select and scroll to the file.
+  // each level's children exist before the next opens), then select the file and flash it.
+  //
+  // #794 — every reveal goes through here: Follow the active editor, Follow the active preview and Find
+  // in File Explorer. The select scrolls the row to the MIDDLE of the pane once its folders are open;
+  // react-window's default ('smart') put a row that was just out of view at the pane's edge. A row
+  // already in view is centred too (the #419 guard lets a centred scroll through); only the list's top
+  // or bottom stops it short of the middle line.
   const revealInTree = useCallback(
     async (relPath: string, opts?: { focus?: boolean; silent?: boolean }): Promise<void> => {
       if (!treeRef.current || !relPath) return;
@@ -1440,8 +1461,9 @@ export function useExplorerData(
       if (parent) await ensureLoaded(parent, silent);
       const a = treeRef.current;
       if (!a || !a.get(relPath)) return;
-      a.select(relPath, { focus: opts?.focus ?? true });
-      a.scrollTo(relPath);
+      a.select(relPath, { focus: opts?.focus ?? true, align: 'center' });
+      flashTick.current += 1;
+      setFlash({ relPath, tick: flashTick.current });
       persist(relPath);
     },
     [treeRef, ensureLoaded, persist],
@@ -2293,6 +2315,7 @@ export function useExplorerData(
     expandChildren,
     collapseChildren,
     revealInTree,
+    flash,
     selectedRelPaths,
     primarySelected,
     clipboard,

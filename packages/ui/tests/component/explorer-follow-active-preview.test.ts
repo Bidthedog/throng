@@ -160,3 +160,31 @@ describe('the two follow settings are independent (081 FR-063)', () => {
     expect(follow({ followEditor: false, followPreview: true })).not.toHaveBeenCalled();
   });
 });
+
+/*
+ * #794 — the followed preview's source carries the same active-file mark as an editor's file, so the
+ * row says which file you are reading while the selection highlight is hidden (the pane is not active).
+ * The mark, like the editor's, does not depend on the follow settings: they ask the tree to MOVE.
+ */
+describe('the active preview’s source is marked like the active editor’s file (#794)', () => {
+  function mark(opts: Follow): string | null {
+    const reveal = vi.fn(() => Promise.resolve());
+    const { result } = renderHook(() => useFollowActiveFile({ ready: true, rootFolder: ROOT, ...opts, reveal }));
+    return result.current;
+  }
+
+  it('marks the active preview’s source', () => {
+    preview('pv1', 'C:/proj/docs/readme.md');
+    layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
+
+    expect(mark({ followEditor: true, followPreview: true })).toBe('docs/readme.md');
+    expect(mark({ followEditor: false, followPreview: false })).toBe('docs/readme.md');
+  });
+
+  it('marks nothing for a source outside the root', () => {
+    preview('pv1', 'D:/elsewhere/readme.md');
+    layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
+
+    expect(mark({ followEditor: true, followPreview: true })).toBeNull();
+  });
+});

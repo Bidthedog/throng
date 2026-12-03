@@ -122,8 +122,11 @@ export interface FollowActiveFileOptions {
  * `ready` participates because the reveal cannot find a node before the root's children exist;
  * re-running once the tree loads selects a restored editor's file on arrival.
  *
- * Returns the active EDITOR's file as a path of this tree, whatever the settings say, for the row
- * mark (#188); a preview's source is revealed but not marked.
+ * Both follows reveal through the one `reveal` (`revealInTree`): it opens the folders, centres the row
+ * and flashes it (#794).
+ *
+ * Returns the active panel's file as a path of this tree, whatever the settings say, for the row mark:
+ * the active editor's file (#188) or the active preview's source (#794), marked the same way.
  */
 export function useFollowActiveFile({
   ready,
@@ -155,7 +158,7 @@ export function useFollowActiveFile({
     // itself reports its missing file; the tree simply cannot show it.
     void revealRef.current(activeFileRel, { focus: false, silent: true });
   }, [ready, activeFileRel]);
-  return activeEditorRel;
+  return activeEditorRel ?? activePreviewRel;
 }
 
 /** Measure a container so the virtualised tree gets a concrete width + height. */
@@ -229,6 +232,7 @@ export function FileTree({
     reveal,
     openInDefaultProgram,
     revealInTree,
+    flash,
     drop,
     dropInbound,
     undoFileOp,
@@ -847,9 +851,10 @@ export function FileTree({
   const activeFilePath = useMemo(() => (activeFileRel == null ? null : pathCompareKey(activeFileRel)), [activeFileRel]);
 
   const popoverDelayMs = explorerSettings.popoverDelayMs;
+  const flashPath = useMemo(() => (flash ? pathCompareKey(flash.relPath) : null), [flash]);
   const rowCtx = useMemo(
-    () => ({ onContextMenu, cutPaths, openOnClick, onOpenFile, dirtyPaths, activeFilePath, inboundDropFolder, popoverDelayMs }),
-    [onContextMenu, cutPaths, openOnClick, onOpenFile, dirtyPaths, activeFilePath, inboundDropFolder, popoverDelayMs],
+    () => ({ onContextMenu, cutPaths, openOnClick, onOpenFile, dirtyPaths, activeFilePath, flashPath, inboundDropFolder, popoverDelayMs }),
+    [onContextMenu, cutPaths, openOnClick, onOpenFile, dirtyPaths, activeFilePath, flashPath, inboundDropFolder, popoverDelayMs],
   );
 
   return (
