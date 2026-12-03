@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Draft
+**Status**: Phase 0 built (PR #796); Phases 1 to 5 not started
 
 **Input**: User description: "Issue #442, Keyboard review: audit every default key binding (command, scope, chord,
 menu equivalent), resolve conflicts/shadowing, one modifier scheme per spec 046's chord families, layout matrix
@@ -45,7 +45,7 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 | 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Built; awaiting PR review of the constitution amendment |
 | 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Not started |
 | 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Not started |
-| 2b | Pane: centre | Tabs, panel-to-panel moves, marked panels, close, split, maximise | Not started |
+| 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Not started |
 | 3 | Panel | Flag, panel zoom, panel menu | Not started |
 | 4a | Content: terminal | Scrolling, redraw, copy/paste, find; reserved-key check against every shell | Not started |
 | 4b | Content: editor | Save family, editing, selection, go to, word wrap, outlining, the editor's built-in keys | Not started |

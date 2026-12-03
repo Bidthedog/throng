@@ -19,7 +19,7 @@ table exists, and Principle IV states the model.
 
 ### Scope register (D1, D2; FR-001, SC-002)
 
-- [x] T001 [US1] Rewrite the tier guard as the chord-family guard, importing the register before it exists, and watch it fail, in `packages/core/tests/unit/keybindings-tiers.test.ts`
+- [x] T001 [US1] Rewrite the tier guard as the chord-family guard (every registered command in exactly one scope, every default in its family), importing the register before it exists, and watch it fail, in `packages/core/tests/unit/keybindings-tiers.test.ts`
 - [x] T002 [US1] Create `CHORD_SCOPE`, `FAMILY_OF_SCOPE`, `CHORD_FAMILY_EXCEPTIONS` and `fitsFamily`, close and split in the pane scope, in `packages/core/src/config/keybinding-scopes.ts`
 - [x] T003 [US1] Export the register from `packages/core/src/index.ts`
 - [x] T004 [US1] Allow the `markdown.*` fold ids in the register, in `packages/ui/tests/unit/preview-surfaces-name-no-provider.test.ts`
@@ -27,7 +27,7 @@ table exists, and Principle IV states the model.
 ### Layout matrix (D5, D6; FR-003, SC-003)
 
 - [x] T005 [P] [US1] Write the XKB fixture generator for the ten layouts in `scripts/keyboard-layouts-fixture.mjs`, and generate `packages/ui/tests/shared/keyboard-layouts.json`
-- [x] T006 [US1] Write the matrix test with its modelling pins in `packages/ui/tests/unit/keybinding-layout-matrix.test.ts`, failing against an empty known list
+- [x] T006 [US1] Write the matrix test, which fails a keypad-only or unreachable default not on the gap list, with its modelling pins in `packages/ui/tests/unit/keybinding-layout-matrix.test.ts`, failing against an empty known list
 - [x] T007 [US1] Implement reachability through `resolveKeydown` and `windowProducedEvent` in `packages/ui/tests/shared/layout-matrix.ts`
 - [x] T008 [US1] Seed `packages/ui/tests/shared/layout-matrix-known.json` from the first run, and record each gap by owning phase in `specs/083-keyboard-review/phases/00-scope-model/findings.md`
 
