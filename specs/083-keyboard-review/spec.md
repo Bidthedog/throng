@@ -1,0 +1,209 @@
+# Feature Specification: Keyboard review
+
+**Feature Branch**: `feature/S083-I442-keyboard-review`
+
+**Created**: 2026-11-30
+
+**Status**: Draft
+
+**Input**: User description: "Issue #442, Keyboard review: audit every default key binding (command, scope, chord,
+menu equivalent), resolve conflicts/shadowing, one modifier scheme per spec 046's chord families, layout matrix
+(US, UK, German, AZERTY, Swiss-German, Nordic, Czech) plus compact/laptop keyboards, VS Code-first convention
+divergences recorded as decisions, and a keyboard route between every important surface. Spec number 083, branch
+feature/S083-I442-keyboard-review. The maintainer must hand-test every shortcut created, changed or removed."
+
+Issue [#442](https://github.com/Bidthedog/throng/issues/442) holds the intent and acceptance criteria. It blocks
+v1.0.0 under the 2026-11-23 freeze, so this spec reviews, corrects and verifies what ships, and adds no feature.
+
+The work runs as a **phase per scope**. This file stays short: it holds the phase list, the rules every phase
+follows, and the decisions as they are approved. The scope model lives in [scope-model.md](./scope-model.md). Each
+phase's detail lives in its own folder, `phases/NN-<name>/`, created when that phase starts.
+
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: Which editors set the conventions? → A: VS Code, Visual Studio and ReSharper together, VS Code first
+  ([scope-model.md](./scope-model.md), *Conventions*).
+- Q: How are chords organised? → A: Four scopes (app, pane, panel, content), one chord convention each, fewer
+  modifiers as the scope narrows, with recorded exceptions. The modifiers come from what ships today by the route
+  of least resistance; scopes may share a family. The proposal is in [scope-model.md](./scope-model.md).
+- Q: How does the work land? → A: One PR per phase, each merged to master with its own pipeline run.
+- Q: How does the maintainer take part? → A: Scope by scope. Phase 0 settles the scope model; each later phase
+  drills into one scope, breaks down further as the scope grows more granular, and carries its own manual test plan.
+  No single large test plan, and no question-by-question review.
+
+### Session 2026-12-03
+
+- Q: Is the scope model approved? → A: Yes, as written in [scope-model.md](./scope-model.md): three families (window,
+  panel, content) over four scopes, no moves to fit the model, and the Linux desktop guard. Phase 0 starts.
+
+## Phases
+
+| Phase | Scope | Holds | Status |
+|---|---|---|---|
+| 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Built; awaiting PR review of the constitution amendment |
+| 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Not started |
+| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Not started |
+| 2b | Pane: centre | Tabs, panel-to-panel moves, marked panels, close, split, maximise | Not started |
+| 3 | Panel | Flag, panel zoom, panel menu | Not started |
+| 4a | Content: terminal | Scrolling, redraw, copy/paste, find; reserved-key check against every shell | Not started |
+| 4b | Content: editor | Save family, editing, selection, go to, word wrap, outlining, the editor's built-in keys | Not started |
+| 4c | Content: previews | Markdown, CSV grid, Mermaid, PDF, print, follow link | Not started |
+| 4d | Content: File Explorer and Projects list | File operations, tree keys | Not started |
+| 4e | Content: find bars, notices, menus, dialogs, Preferences | Transient surfaces and the way back out | Not started |
+| 5 | Close-out | Route table end to end, docs and user guide, follow-up issues, full pipeline | Not started |
+
+A phase that grows past roughly 15 commands or 25 manual test rows splits again before it starts.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Approve the scope model before anything moves (Priority: P1)
+
+The maintainer reads one page, [scope-model.md](./scope-model.md), and approves or amends the four scopes, their
+modifiers, the convention order and the allowed exceptions.
+
+**Why this priority**: Every later phase applies this page. Changing it mid-way would re-open finished phases.
+
+**Independent Test**: The page exists, every registered command falls into exactly one scope, and the approval is
+recorded under Clarifications.
+
+**Acceptance Scenarios**:
+
+1. **Given** the scope model is unapproved, **When** a phase would change a default, **Then** the phase waits.
+2. **Given** the audit generator runs, **When** a registered command has no scope, **Then** the drift test fails.
+
+---
+
+### User Story 2 - One scope's bindings, reviewed and settled (Priority: P1)
+
+For one scope at a time, the maintainer reads a short decisions file listing only the rows that change or break the
+model, approves it, and gets those changes implemented and tested on Windows, Linux and macOS.
+
+**Why this priority**: This is the unit of work. Each phase leaves its scope consistent, tested and documented.
+
+**Independent Test**: The phase's decisions file matches the shipped defaults for its scope, its automated tests
+pass on all three platforms, and its manual test plan is signed off.
+
+**Acceptance Scenarios**:
+
+1. **Given** a phase starts, **When** its decisions file is written, **Then** it lists only changed, flagged or
+   exception rows; unchanged rows that fit the model appear in the generated audit table, not in the file.
+2. **Given** the maintainer approves the decisions, **When** the changes land, **Then** tests prove each chord
+   resolves on all seven layouts, collides with nothing, and steals nothing a shell or editor needs.
+3. **Given** a decision moves a default, **When** a user had rebound that command, **Then** their binding stays.
+
+---
+
+### User Story 3 - The maintainer hand-tests one scope at a time (Priority: P1)
+
+Each phase ends with a manual test plan covering only the bindings and routes that phase created, changed or
+removed. The maintainer presses each on their own keyboard and signs each row off.
+
+**Why this priority**: Simulated key events cannot prove what a real keyboard, desktop or input method does, and a
+plan sized to one scope gets read.
+
+**Independent Test**: A check compares each phase's plan with the before/after difference of that scope's
+defaults and fails on any missing or extra row.
+
+**Acceptance Scenarios**:
+
+1. **Given** a phase changes a default, **When** its plan is generated, **Then** it holds a row for the old chord
+   and a row for the new one, each with the starting focus, the keys and the expected result.
+2. **Given** an unsigned row, **When** the phase is proposed for merge, **Then** it is not done.
+
+---
+
+### User Story 4 - Every surface reachable from the keyboard (Priority: P2)
+
+A keyboard-only user moves between the project list, File Explorer, Find in Files, the centre pane's tabs and
+panels, a panel's editor or terminal content, find bars, notices, menus, dialogs and Preferences, and gets back.
+
+**Why this priority**: Phases 2 to 4 each add their scope's routes; Phase 5 proves the whole table end to end.
+
+**Independent Test**: For each route in the table, a test starts focus on the source, presses the keys and asserts
+focus lands on the target, then presses the way back.
+
+**Acceptance Scenarios**:
+
+1. **Given** focus in a terminal or editor, **When** the user presses a route out, **Then** the shell or editor
+   does not receive the chord.
+2. **Given** a transient surface, **When** the user presses Escape, **Then** focus returns to where it came from.
+
+### Edge Cases
+
+- A new default collides with a chord the user bound: the upgrade leaves that row alone and the user keeps theirs.
+- A chord is free on Windows but the Linux desktop or macOS takes it: that platform gets a recorded alternative.
+- An AltGr character or a dead key is mid-composition: the character is typed and no command fires.
+- A two-stroke chord's second key does not exist on a layout: the phase records an alternative.
+- A command reached only through a context menu: the menu opens from the keyboard.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Phase 0**
+
+- **FR-001**: Every registered command MUST belong to exactly one scope in [scope-model.md](./scope-model.md), and a
+  test MUST fail when one does not.
+- **FR-002**: An audit table of every command (scope, chord per platform, menu route, VS Code equivalent, flags)
+  MUST be generated from the shipped defaults, and a test MUST fail when the table and the defaults disagree.
+- **FR-003**: A layout-matrix test MUST resolve every default on every platform against US, UK, German, AZERTY,
+  Swiss-German, Nordic and Czech, asserting either the command or the recorded alternative.
+- **FR-004**: No phase MUST change a default before the maintainer approves the scope model, recorded under
+  Clarifications.
+- **FR-005**: The Principle IV amendment (the three tiers restated as chord families over four scopes) MUST land
+  in Phase 0's PR, as a constitution change with its version bump argued.
+
+**Every phase from 1 on**
+
+- **FR-006**: A phase MUST write `phases/NN-<name>/decisions.md` listing only the rows it changes, flags or keeps
+  as exceptions, each with the spec and FR that introduced the old chord, stated as a supersession.
+- **FR-007**: No phase MUST change a default before the maintainer approves its decisions file.
+- **FR-008**: Every changed default MUST reach saved configurations through the shipped-defaults generator and its
+  version upgrade, leaving user-set bindings untouched, and MUST stay rebindable with its menu item intact.
+- **FR-009**: Every changed default MUST keep the layout, collision, terminal-tier and compact-keyboard guards in
+  [scope-model.md](./scope-model.md) green on Windows, Linux and macOS.
+- **FR-010**: A phase MUST add the keyboard routes its scope owns to the route table, with a test per route at the
+  lowest layer that can observe the focus move.
+- **FR-011**: A phase MUST write `phases/NN-<name>/manual-tests.md` covering exactly the bindings and routes it
+  created, changed or removed, and a check MUST fail when the plan and the defaults difference disagree.
+- **FR-012**: A phase is done only when the maintainer has signed off every row of its manual test plan.
+- **FR-013**: A phase MUST update the key bindings docs, the user guide and the in-app help for every binding it
+  changes.
+- **FR-014**: Every finding a phase does not fix MUST become a filed issue linked from its decisions file.
+  Findings for #26, #148 or #170 go to those issues.
+
+**Phase 5**
+
+- **FR-015**: Every surface in the route table MUST reach every other by keyboard alone, and back.
+- **FR-016**: No default MUST depend on a numpad key, the Menu key or a dedicated navigation key without an
+  alternative a compact or laptop keyboard types.
+
+### Key Entities
+
+- **Scope**: app, pane, panel or content; its modifiers; its allowed exceptions.
+- **Decision row**: a command, its old and new chord per platform, the reason, the supersession, the approval.
+- **Route**: a source surface, a target, the keys, and the way back.
+- **Manual test row**: a binding or route a phase touched, the start state, the keys, the expected result, the
+  platform, the maintainer's result.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Every one of the 112 registered commands sits in one scope, and the audit drift test passes.
+- **SC-002**: Every default either fits its scope's modifiers or carries a recorded exception.
+- **SC-003**: Every default resolves, or has a recorded alternative, on all seven layouts and three platforms.
+- **SC-004**: Every route in the route table is tested both ways.
+- **SC-005**: Every phase's manual test plan has 25 rows or fewer and is fully signed off.
+
+## Assumptions
+
+- Binding fixes land in these phases; follow-up issues hold only work outside #442's scope.
+- The maintainer hand-tests on Windows and Linux; macOS is covered by the automated tests on CI, per the project's
+  macOS policy.
+- Nordic means Swedish/Finnish, plus Norwegian or Danish where a bound key sits elsewhere.
+- The layout matrix simulates each layout's key events; it does not install system layouts.
+- Keys the editor and terminal components handle themselves join the audit in Phases 4a and 4b.
+- Per-control focusability, ARIA and focus-visible styling stay with #26.
