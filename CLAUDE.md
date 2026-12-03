@@ -141,6 +141,13 @@ A single condition raises a single notice, and the actions that resolve it live 
 - **Say what is wrong, not what the user may not do.**
 - **Inline, not a toast, for anything with an action attached** — a toast cannot carry a button.
 
+## One action, one code path
+
+Every route to the same action (menu item, double-click, dialog button, key binding, title-bar icon) calls
+one function. A second path drifts: #789 opened a file from the File Explorer menu and failed on a
+double-click of the same file. Before wiring a new route, find the function the existing routes call
+(`git grep -n "<the action's label or id>" -- packages/*/src`) and call it.
+
 ## Issue agreement
 
 An issue filed at the maintainer's request is the maintainer's: tick its **Maintainer agreement** box
