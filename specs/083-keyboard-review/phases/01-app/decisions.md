@@ -1,6 +1,6 @@
 # Phase 1 decisions: the app scope
 
-Status: **proposed**, awaiting the maintainer's approval (FR-007). Nothing here changes until it is approved.
+Status: **approved** by the maintainer, 2026-12-03.
 
 The app scope holds 12 commands. Eight fit the window family or a recorded exception and stay as they are; the
 [audit table](../../audit.md#app-12-ctrlshiftalt) lists them. These four rows change or need a decision.
