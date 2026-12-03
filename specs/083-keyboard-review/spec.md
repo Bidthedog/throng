@@ -37,13 +37,16 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 
 - Q: Is the scope model approved? → A: Yes, as written in [scope-model.md](./scope-model.md): three families (window,
   panel, content) over four scopes, no moves to fit the model, and the Linux desktop guard. Phase 0 starts.
+- Q: Is the Principle IV amendment (constitution 9.2.0) approved? → A: Yes ("the principle is fine").
+- Q: Are the Phase 1 decisions approved? → A: Yes, all four rows of
+  [phases/01-app/decisions.md](./phases/01-app/decisions.md).
 
 ## Phases
 
 | Phase | Scope | Holds | Status |
 |---|---|---|---|
-| 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Built; awaiting PR review of the constitution amendment |
-| 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Not started |
+| 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Amendment approved; PR #796 |
+| 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Decisions approved; in progress |
 | 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Not started |
 | 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Not started |
 | 3 | Panel | Flag, panel zoom, panel menu | Not started |
