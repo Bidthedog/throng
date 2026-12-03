@@ -459,7 +459,7 @@ test('closing the Preferences window applies the JSON buffer (FR-017)', { tag: [
  * explanation and the invalidity notice are ALTERNATIVES in one slot (mutating that to show both
  * reddens ten of the twelve), that every problem is listed rather than the first, that a
  * document-level problem with no setting behind it still renders, that the notice carries
- * `role="alert"`, and that a refusal flashes the ONE notice rather than raising a second surface —
+ * a live-region role, and that a refusal flashes the ONE notice rather than raising a second surface —
  * 032's rule, previously asserted only from the far side of a refused window close.
  *
  * WHAT STAYS: that typing invalid text PRODUCES these problems, that the window really refuses to
@@ -486,7 +486,7 @@ test('a refused close is answered by Discard and close, from the notice (FR-018/
       // Refused — and the refusal FLASHES the one notice rather than raising a second surface.
       const notice = prefs.getByTestId('json-invalid');
       await expect(notice, 'the window must refuse to close on an invalid document').toHaveClass(
-        /json-tab__error--flash/,
+        /panel-failure--flash/,
       );
       await expect(prefs.getByTestId('json-close-blocked')).toHaveCount(0);
 
@@ -494,7 +494,7 @@ test('a refused close is answered by Discard and close, from the notice (FR-018/
       // nothing was written, so discarding is genuinely a no-op on the file.
       await Promise.all([
         prefs.waitForEvent('close'),
-        prefs.getByTestId('json-discard-and-close').click(),
+        prefs.getByTestId('json-invalid').getByRole('button', { name: 'Discard and close' }).click(),
       ]);
       expect(readSettings(cfgRoot)?.appearance?.theme).toBe('throng');
     },
@@ -654,11 +654,11 @@ test('an untouched document survives Ctrl+Z (#264); an external change does not 
       // ── The change is not swallowed either: it is offered, naming the file and both actions.
       await expect(external).toContainText('settings.json');
       await expect(external).toContainText('has changed on disk');
-      await expect(prefs.getByTestId('json-external-reload')).toBeVisible();
-      await expect(prefs.getByTestId('json-external-overwrite')).toBeVisible();
+      await expect(external.getByRole('button', { name: 'Reload From Disk' })).toBeVisible();
+      await expect(external.getByRole('button', { name: 'Overwrite With These Changes' })).toBeVisible();
 
       // ── Reload From Disk adopts the file and drops the user's edit, as it says.
-      await prefs.getByTestId('json-external-reload').click();
+      await external.getByRole('button', { name: 'Reload From Disk' }).click();
       await expect(editor).toContainText('Cyberpunk');
       await expect(prefs.getByTestId('json-external-change')).toHaveCount(0);
 
@@ -671,7 +671,7 @@ test('an untouched document survives Ctrl+Z (#264); an external change does not 
 
       // The user chooses their own version. It goes to disk NOW — the second action is a write, not
       // merely a dismissal, which is why the two buttons are named for what they do.
-      await prefs.getByTestId('json-external-overwrite').click();
+      await external.getByRole('button', { name: 'Overwrite With These Changes' }).click();
       await expect(prefs.getByTestId('json-external-change')).toHaveCount(0);
       await expect.poll(() => readSettings(cfgRoot)?.appearance?.theme, { timeout: FILE_OP_TIMEOUT_MS }).toBe('Mine');
     },

@@ -31,7 +31,7 @@ export interface TintRule {
   over?: string;
   /**
    * An opaque mix toward a fixed colour, for a border that cannot be layered: the result is `from` at `percent`
-   * mixed into `toward`, stored opaque. Only the JSON tab's flash border, which mixed toward white.
+   * mixed into `toward`, stored opaque. No tint uses it since the JSON tab's flash border retired (#779).
    */
   toward?: string;
   placement: TintPlacement;
@@ -46,7 +46,6 @@ const EXPLORER: TintPlacement = {
   group: 'File Explorer',
 };
 const SIDEBAR: TintPlacement = { group: 'Projects / sidebar' };
-const PREFERENCES: TintPlacement = { group: 'Preferences' };
 
 /** Every tint, keyed by its theme colour token. The strengths are the stylesheets' own, as shipped before #750. */
 export const TINT_RULES: Readonly<Record<string, TintRule>> = Object.freeze({
@@ -97,14 +96,6 @@ export const TINT_RULES: Readonly<Record<string, TintRule>> = Object.freeze({
   explorerDropTarget: { from: 'accent', percent: 22, placement: EXPLORER },
 
   categoryHeaderMinimised: { from: 'categoryHeaderBackground', percent: 45, over: 'sidebarBg', placement: SIDEBAR },
-
-  // The Preferences window's JSON tab: an invalid document, its flash, a warning and an outside change.
-  jsonErrorTint: { from: 'danger', percent: 12, placement: PREFERENCES },
-  jsonErrorFlashTint: { from: 'danger', percent: 34, placement: PREFERENCES },
-  jsonErrorHeldTint: { from: 'danger', percent: 28, placement: PREFERENCES },
-  jsonErrorFlashBorder: { from: 'danger', percent: 80, toward: '#ffffff', placement: PREFERENCES },
-  jsonWarningTint: { from: 'warning', percent: 12, placement: PREFERENCES },
-  jsonExternalTint: { from: 'accent', percent: 14, placement: PREFERENCES },
 });
 
 /** The tint tokens, in the table's order. */

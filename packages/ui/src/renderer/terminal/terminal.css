@@ -135,47 +135,6 @@
 
 /* The on/off look (colours, the struck line) is the shared `setting-toggle` class, in the common folder's setting-toggle stylesheet. */
 
-/* Non-fatal "still starting" state: a small themed notice with a retry action, layered
-   over the (already-mounted) terminal. Colours from theme tokens only (constitution X). */
-.terminal-panel__starting {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--throng-colour-border);
-  border-radius: 6px;
-  background: var(--throng-colour-surface);
-  color: var(--throng-colour-text);
-  font-size: 12px;
-  z-index: 3;
-}
-
-/* Themeable icon action control (constitution v3.12.0): glyph from the theme's icon
-   tokens (resolveIcon), colours from theme tokens, hover title names the action. */
-/* #381 — sized from `--throng-size-icon`, the glyph's own size, with 3px of room each side: 22px at
-   the default 16, as before. A frozen 22px let a raised `sizes.iconPx` spill the glyph out of it. */
-.terminal-panel__retry {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: calc(var(--throng-size-icon) + 6px);
-  height: calc(var(--throng-size-icon) + 6px);
-  padding: 0 6px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  line-height: 1;
-  background: var(--throng-colour-cancelButtonBg);
-  color: var(--throng-colour-cancelButtonText);
-}
-.terminal-panel__retry:hover {
-  background: var(--throng-colour-cancelButtonHoverBg);
-  color: var(--throng-colour-cancelButtonHoverText);
-}
-
 /* 045 FR-135 – FR-139 — the ONE link affordance, for every link kind (link-marks.ts). An xterm
    decoration over the link's cells on each row it occupies: dashed at rest, solid on hover, in the
    two link tokens and never a text colour. It must not take the pointer's events — xterm's own

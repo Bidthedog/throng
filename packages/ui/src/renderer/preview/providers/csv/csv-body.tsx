@@ -53,6 +53,7 @@ import {
   type CsvModel,
 } from '@throng/core/csv';
 import type { PreviewBodyProps } from '../../provider-view.js';
+import { PreviewBodyBanner } from '../../preview-banner-slot.js';
 import { previewPanelTypeLabel, SHIPPED_PREVIEW_PROVIDERS, textFingerprint } from '@throng/core';
 import { DataGrid, GRID_DEFAULT_COLUMN_WIDTH, GRID_MAX_COLUMN_WIDTH, GRID_MIN_COLUMN_WIDTH, type DataGridHandle, type GridMenuTarget } from '../../../grid/data-grid.js';
 import { rangeOf, type GridRange, type GridSelection } from '../../../grid/grid-selection.js';
@@ -716,18 +717,15 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   };
 
   if (malformedLine !== null) {
+    // #779 — in the panel's banner slot; the body under it stays empty, as no grid can be drawn without loss.
     return (
-      <div className="preview-grid-notice" role="alert" data-testid={`csv-malformed-${panelId}`}>
-        <p>
-          This CSV has a quote that never closes, starting on line {malformedLine}. It cannot be shown as a grid
-          without losing data.
-        </p>
-        {onOpenInEditor !== undefined ? (
-          <button type="button" className="preview-grid-notice-action" onClick={onOpenInEditor}>
-            Open in Editor
-          </button>
-        ) : null}
-      </div>
+      <PreviewBodyBanner
+        panelId={panelId}
+        testId={`csv-malformed-${panelId}`}
+        headline={`This CSV has a quote that never closes, starting on line ${malformedLine}. It cannot be shown as a grid without losing data.`}
+        actions={onOpenInEditor !== undefined ? [{ label: 'Open in Editor', type: 'confirm', onClick: onOpenInEditor }] : []}
+        copyable
+      />
     );
   }
 
@@ -777,9 +775,13 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
       {goTo.dialog}
       {staleRefused ? (
         // FR-065: one notice for however many edits were refused while the grid caught up.
-        <div className="preview-grid-notice" role="status" data-testid={`csv-stale-${panelId}`}>
-          <p>This file changed, and the grid is still catching up, so that edit was not applied. Make it again in a moment.</p>
-        </div>
+        <PreviewBodyBanner
+          panelId={panelId}
+          testId={`csv-stale-${panelId}`}
+          tone="warning"
+          headline="This file changed, and the grid is still catching up, so that edit was not applied. Make it again in a moment."
+          actions={[]}
+        />
       ) : null}
       {cellDialog !== null ? (
         <CellDialog

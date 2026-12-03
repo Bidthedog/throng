@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { checkSettingsText, formatSettingsProblem, type ConfigDocId } from '@throng/core';
+import { checkSettingsText, type ConfigDocId } from '@throng/core';
 import { registerPendingCommit, writeConfig } from '../config/write-config.js';
 import { StandaloneEditor } from '../editor/standalone-editor.js';
-import { useCopyToClipboard } from '../common/use-copy.js';
+import { PanelFailureBanner } from '../common/panel-failure-banner.js';
 import { useJsonEditGate } from './json-edit-gate.js';
-import { JsonDocumentNotice, type JsonProblem } from './json-document-notice.js';
+import { JSON_TAB_BANNER_ID, JsonDocumentNotice, type JsonProblem } from './json-document-notice.js';
 import { logCaught, logExpected } from '@throng/core';
 
 /**
@@ -103,14 +103,6 @@ function problemsIn(
   }
 }
 
-/** The notice as plain text, for the clipboard. One wording, two presentations. */
-function problemsAsText(problems: readonly JsonProblem[]): string {
-  return [
-    'This document is not valid:',
-    ...problems.map((p) => `- ${p.kind === 'setting' ? formatSettingsProblem(p.problem) : p.text}`),
-  ].join('\n');
-}
-
 export function JsonTab({ docId: requested }: JsonTabProps): ReactElement {
   const requestedKey = keyOf(requested);
   /**
@@ -134,17 +126,12 @@ export function JsonTab({ docId: requested }: JsonTabProps): ReactElement {
   /** The gate's commit and the drain read this at the moment of leaving, so a ref as well. */
   const pendingRef = useRef<ConfigDocId | null>(null);
   const gate = useJsonEditGate();
-  const copy = useCopyToClipboard();
   const [text, setText] = useState('');
   const [problems, setProblems] = useState<JsonProblem[]>([]);
   /** The on-disk document that arrived while the user had unsaved edits — `null` when there is none. */
   const [external, setExternal] = useState<string | null>(null);
   /**
-   * Bumped every time an exit is refused.
-   *
-   * Used as a React `key` on the notice, so the element remounts and its CSS animation replays. A
-   * class toggled on and off cannot do this reliably: re-adding a class in the same frame it was
-   * removed does not restart an animation, and the timer-based dance around that is a race.
+   * Bumped every time an exit is refused. The notice's banner flashes in place on each increase.
    */
   const [refusals, setRefusals] = useState(0);
 
@@ -418,7 +405,43 @@ export function JsonTab({ docId: requested }: JsonTabProps): ReactElement {
 
 
   return (
+    // #779 — the notices come FIRST, above the editor they are about, and push it down: the same place every
+    // panel's inline notice takes. That also puts their buttons ahead of the editor in the Tab order.
     <div className="json-tab" data-testid={`json-tab-${docId.kind}`}>
+      {external !== null || pending !== null ? (
+        <PanelFailureBanner
+          panelId={JSON_TAB_BANNER_ID}
+          testId="json-external-change"
+          tone="warning"
+          subject={{ kind: 'file', name: fileNameOf(docId) }}
+          headline={
+            pending === null
+              ? `${fileNameOf(docId)} has changed on disk.`
+              : `${
+                  pending.kind === 'theme'
+                    ? `The active theme is now ${pending.name}.`
+                    : `${fileNameOf(pending)} was opened.`
+                } Your unsaved changes to ${fileNameOf(docId)} are still here.`
+          }
+          // Reload gives up the edit on screen; Overwrite keeps it and replaces the file.
+          actions={[
+            { label: 'Reload From Disk', type: 'destroy', onClick: () => reloadFromDisk(external) },
+            { label: 'Overwrite With These Changes', type: 'confirm', onClick: overwriteWithBuffer },
+          ]}
+        />
+      ) : null}
+
+      <JsonDocumentNotice
+        problems={problems}
+        fileName={fileNameOf(docId)}
+        refusals={refusals}
+        onDiscard={discard}
+        onDiscardAndClose={() => {
+          discard();
+          window.throng?.window?.close?.();
+        }}
+      />
+
       {loadedKey === docKey ? (
         // Inside `.editor-panel`, so `editor.css` themes it exactly as an editor panel: background, text, gutter, caret,
         // active line and both selection colours, from the theme's editor tokens (007 FR-021a).
@@ -426,55 +449,6 @@ export function JsonTab({ docId: requested }: JsonTabProps): ReactElement {
           <StandaloneEditor value={text} onChange={onChange} testId={`json-editor-${docId.kind}`} />
         </div>
       ) : null}
-
-      {external !== null || pending !== null ? (
-        <div className="json-tab__external" data-testid="json-external-change">
-          {pending !== null ? (
-            <p>
-              {pending.kind === 'theme' ? (
-                <>
-                  The active theme is now <strong>{pending.name}</strong>.{' '}
-                </>
-              ) : (
-                <>
-                  <strong>{fileNameOf(pending)}</strong> was opened.{' '}
-                </>
-              )}
-              Your unsaved changes to <strong>{fileNameOf(docId)}</strong> are still here.
-            </p>
-          ) : (
-            <p>
-              <strong>{fileNameOf(docId)}</strong> has changed on disk.
-            </p>
-          )}
-          <button
-            type="button"
-            data-testid="json-external-reload"
-            onClick={() => reloadFromDisk(external)}
-          >
-            Reload From Disk
-          </button>
-          <button
-            type="button"
-            data-testid="json-external-overwrite"
-            onClick={overwriteWithBuffer}
-          >
-            Overwrite With These Changes
-          </button>
-        </div>
-      ) : null}
-
-      <JsonDocumentNotice
-        problems={problems}
-        fileName={fileNameOf(docId)}
-        refusals={refusals}
-        onCopy={() => copy(problemsAsText(problems), { kind: 'none' })}
-        onDiscard={discard}
-        onDiscardAndClose={() => {
-          discard();
-          window.throng?.window?.close?.();
-        }}
-      />
     </div>
   );
 }

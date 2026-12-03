@@ -98,6 +98,7 @@ import {
   type ReactElement,
 } from 'react';
 import { diagramActionsAt } from './diagram/diagram-actions.js';
+import { PreviewBannerSlotContext } from './preview-banner-slot.js';
 import {
   cellDialogOn,
   wrapCellsOn,
@@ -2644,6 +2645,10 @@ export function PreviewPanel({
   const bodyCovered = (fileNotice !== null && fileNotice.kind !== 'deleted') || movedOutTo !== null;
   bodyCoveredRef.current = bodyCovered;
 
+  // #779 — the slot a body's own notice draws in (`preview-banner-slot.tsx`): after the file notice, above the body.
+  const [bannerHost, setBannerHost] = useState<HTMLDivElement | null>(null);
+  const bannerSlot = useMemo(() => ({ host: bannerHost, subject: panelSubject(place) }), [bannerHost, place]);
+
   /*
    * US2 scenario 6 — while the file cannot be shown, the notice and nothing else. The body is COVERED
    * (`visibility: hidden` and `inert`), not taken out of layout: `display: none` resets a scroll offset in
@@ -2720,6 +2725,8 @@ export function PreviewPanel({
           onCancel={onClearType}
         />
       ) : null}
+      {/* #779 — a body's own notices portal in here. Hidden while a notice covers the body they are about. */}
+      <div className="preview-panel__banners" ref={setBannerHost} hidden={bodyCovered} />
       <TreeDropTarget
         panelId={panelId}
         accepts={(paths, singleFile) => singleFile && paths.length === 1 && dropAccepts(paths[0]!)}
@@ -2749,6 +2756,7 @@ export function PreviewPanel({
             {...middleDrag}
           >
         {Body !== null && state?.content ? (
+          <PreviewBannerSlotContext.Provider value={bannerSlot}>
           <Body
             key={bodyGeneration}
             panelId={panelId}
@@ -2822,6 +2830,7 @@ export function PreviewPanel({
                 : {}),
             }}
           />
+          </PreviewBannerSlotContext.Provider>
         ) : null}
         {/* 047 US1 (FR-074, R16) — the match-frame layer: the outline every find match carries, drawn in a
             layer of its own because `::highlight()` takes no outline. 049 FR-029: INSIDE the scrolling body, so a

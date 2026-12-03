@@ -7,7 +7,8 @@
  *
  *   - `.find-bar-btn` clips from 17 (24px box less a 1px border and 3px padding each side = 16);
  *   - `.pane-collapse` overflows onto the pane header from 21 (22px less a 1px border = 20);
- *   - `.terminal-panel__retry` overflows from 23 (22px, no border, no vertical padding).
+ *   - `.terminal-panel__retry` overflowed from 23 (22px, no border, no vertical padding); #779 deleted
+ *     it with the strip it sat in.
  *
  * ══ THE ARITHMETIC, NOT THE VOCABULARY ══
  *
@@ -80,7 +81,6 @@ const contentOn = (block: string, axis: 'width' | 'height', iconPx: number): num
 const CONTROLS: readonly { rel: string; selector: string }[] = [
   { rel: 'search/find-bar.css', selector: '.find-bar-btn' },
   { rel: 'panes/panes.css', selector: '.pane-collapse' },
-  { rel: 'terminal/terminal.css', selector: '.terminal-panel__retry' },
   // `.fif-btn` (the control that was already right) is asserted by find-in-files-css.test.ts's
   // 'leaves the glyph room once the border and padding are taken out (FR-079c)'.
 ];

@@ -39,13 +39,15 @@
  * that a silent no-op in production — the tab still mounts, the notice still renders, and every
  * "X is absent" assertion still holds — so it is precisely the vacuity that would otherwise hide
  * here. Every test goes through `mountLoaded()`, which asserts the seeded document actually reached
- * the editor before the test does anything, so withholding it fails **all 15 `it` declarations /
- * 16 cases** in this file — the `it.each` contributes two.
+ * the editor before the test does anything, so withholding it fails **all 20 `it` declarations /
+ * 21 cases** in this file — the `it.each` contributes two.
  *
- * (A second, blunter control: drop `NotificationProvider` from `mountLoaded`. `JsonTab` reaches
- * `useCopyToClipboard` → `useNotify`, which throws outside it, so all 15 fail on the render itself.)
+ * (A second, blunter control: drop `NotificationProvider` from `mountLoaded`. Every notice `JsonTab`
+ * draws is a `PanelFailureBanner`, which reaches `useNotify`; that throws outside the provider, so all
+ * 20 fail on the render itself.)
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConfigDocId } from '@throng/core';
@@ -333,7 +335,7 @@ describe('FR-017 — the standing warning', () => {
       'This file will not be saved until you switch back to the UI, switch tab, or close preferences',
     );
     // It names the document, because "this file" is ambiguous in a window with three of them.
-    expect(warning.querySelector('strong') as HTMLElement).toHaveTextContent('settings.json');
+    expect(warning).toHaveTextContent('Editing settings.json directly');
     expect(warning).toHaveTextContent('may result in data loss');
   });
 
@@ -355,9 +357,7 @@ describe('FR-017 — the standing warning', () => {
     // extra journey. The theme document's name is derived from `docId.name`, and that is the branch
     // a hardcoded "settings.json" would survive.
     await mountLoaded(docId, files);
-    expect(
-      screen.getByTestId('json-unsaved-warning').querySelector('strong') as HTMLElement,
-    ).toHaveTextContent(fileName);
+    expect(screen.getByTestId('json-unsaved-warning')).toHaveTextContent(`Editing ${fileName} directly`);
   });
 
   it('yields its slot to the error as the document breaks, and takes it back when it is fixed', async () => {
@@ -388,7 +388,7 @@ describe('FR-018a — Discard', () => {
     typeDocument(h.editor, MID_EDIT);
     expect(screen.getByTestId('json-invalid')).toBeVisible();
 
-    fireEvent.click(screen.getByTestId('json-discard'));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
 
     expect(screen.queryByTestId('json-invalid')).toBeNull();
     expect(h.editor.value).toBe(SEEDED.settings);
@@ -401,7 +401,7 @@ describe('FR-018a — Discard', () => {
     // committed it would write a document nobody changed, and would look identical on screen.
     const h = await mountLoaded(SETTINGS, SEEDED);
     typeDocument(h.editor, MID_EDIT);
-    fireEvent.click(screen.getByTestId('json-discard'));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     await settle(50);
     expect(h.write).not.toHaveBeenCalled();
   });
@@ -442,6 +442,69 @@ describe('an external change (015 FR-013b)', () => {
     expect(external).toHaveTextContent('settings.json');
     expect(external).toHaveTextContent('has changed on disk');
     expect(h.editor.value, 'the document must not be swapped under the user').toContain('throng');
+  });
+
+  it('draws the choice on the shared banner in the warning tone, Reload first (#779)', async () => {
+    const h = await mountLoaded(SETTINGS, { settings: '{"appearance":{"theme":"Matrix"}}\n' });
+    typeDocument(h.editor, '{"appearance":{"theme":"throng"}}');
+    await h.external(SETTINGS, '{"appearance":{"theme":"Cyberpunk"}}\n');
+
+    const external = await screen.findByTestId('json-external-change');
+    expect(external).toHaveClass('panel-failure');
+    expect(external).toHaveAttribute('data-tone', 'warning');
+    const buttons = [...external.querySelectorAll('button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Reload From Disk', 'Overwrite With These Changes']);
+    // Reload throws the user's edit away; Overwrite keeps it.
+    expect(buttons[0]).toHaveClass('panel-failure__action--destroy');
+    expect(buttons[1]).toHaveClass('panel-failure__action--confirm');
+  });
+});
+
+describe('#779 — where the notices sit', () => {
+  /** The tab's own children, in document order. */
+  const tabChildren = (): Element[] => [...screen.getByTestId('json-tab-settings').children];
+
+  it('draws the standing warning first, above the editor', async () => {
+    await mountLoaded(SETTINGS, SEEDED);
+    const children = tabChildren();
+    expect(children[0]).toBe(screen.getByTestId('json-unsaved-warning'));
+    expect(children.indexOf(screen.getByTestId('json-editor-settings').parentElement as Element)).toBeGreaterThan(0);
+  });
+
+  it('draws the invalid-document notice first, above the editor', async () => {
+    const h = await mountLoaded(SETTINGS, SEEDED);
+    typeDocument(h.editor, MID_EDIT);
+    expect(tabChildren()[0]).toBe(screen.getByTestId('json-invalid'));
+  });
+
+  it('draws the external-change notice first, with the document notice under it and the editor last', async () => {
+    const h = await mountLoaded(SETTINGS, { settings: '{"appearance":{"theme":"Matrix"}}\n' });
+    typeDocument(h.editor, '{"appearance":{"theme":"throng"}}');
+    await h.external(SETTINGS, '{"appearance":{"theme":"Cyberpunk"}}\n');
+    await screen.findByTestId('json-external-change');
+
+    expect(tabChildren().map((c) => c.getAttribute('data-testid') ?? c.className)).toEqual([
+      'json-external-change',
+      'json-unsaved-warning',
+      'editor-panel',
+    ]);
+  });
+
+  it('puts the notice’s buttons before the editor in the Tab order', async () => {
+    const h = await mountLoaded(SETTINGS, SEEDED);
+    typeDocument(h.editor, MID_EDIT);
+    const user = userEvent.setup({ delay: null });
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    await user.tab(); // host-leave, the gate stand-in mounted ahead of the tab
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Discard' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Discard and close' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy details' }));
+    await user.tab();
+    expect(document.activeElement).toBe(h.editor);
   });
 });
 
@@ -487,7 +550,7 @@ describe('#707 — the document is switched underneath the editor (032 FR-017 / 
     await h.retarget(BETA);
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('json-external-overwrite'));
+      fireEvent.click(screen.getByRole('button', { name: 'Overwrite With These Changes' }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
@@ -502,7 +565,7 @@ describe('#707 — the document is switched underneath the editor (032 FR-017 / 
     await h.retarget(BETA);
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('json-external-reload'));
+      fireEvent.click(screen.getByRole('button', { name: 'Reload From Disk' }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 

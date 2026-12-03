@@ -23,6 +23,13 @@ const REMOVED_COLOUR_TOKENS = [
   'activePaneHighlight',
   // 057 round 13 (FR-135, FR-139): a Failed mark looks like any other, so its colour goes.
   'attentionFailedMark',
+  // #779: the JSON tab's notices draw on the shared panel banner, which takes its colours from the banner's own tokens.
+  'jsonErrorTint',
+  'jsonErrorFlashTint',
+  'jsonErrorHeldTint',
+  'jsonErrorFlashBorder',
+  'jsonWarningTint',
+  'jsonExternalTint',
 ] as const;
 
 /** True for a genuinely-set colour value — a non-blank string (an empty/whitespace value means "unset"). */

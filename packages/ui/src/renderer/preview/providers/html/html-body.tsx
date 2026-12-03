@@ -33,7 +33,7 @@ import { useActiveTheme, useAppSettings, useKeybindings } from '../../../config/
 import { primaryModifierLabel } from '../../../config/host-modifiers.js';
 import { previewLinkHoverText } from '../../link-dom.js';
 import { useProjectsOptional } from '../../../state/projects-store.js';
-import { IconButton } from '../../../common/icon-button.js';
+import { PreviewBodyBanner } from '../../preview-banner-slot.js';
 import { sanitiseHtmlPage, type BlockedResource } from './html-sanitise.js';
 import { readFrameScroll, updateFrameInPlace, writeFrameScroll, type FrameScroll } from './html-frame-update.js';
 import { framePointToClient, listenToFrameInput } from './frame-input.js';
@@ -354,15 +354,14 @@ export function HtmlBody({
   return (
     <div className="preview-html" data-testid={`preview-html-${panelId}`}>
       {showScripts ? (
-        <div className="preview-html__notice" role="status" data-testid={`preview-html-scripts-${panelId}`}>
-          <span>{SCRIPTS_NOTICE}</span>
-          <IconButton
-            token="dismiss"
-            title="Dismiss"
-            onClick={() => setDismissedFor(filePath)}
-            testId={`preview-html-scripts-dismiss-${panelId}`}
-          />
-        </div>
+        // #779 — in the panel's banner slot, above the body: news about the page, not a failure.
+        <PreviewBodyBanner
+          panelId={panelId}
+          testId={`preview-html-scripts-${panelId}`}
+          tone="info"
+          headline={SCRIPTS_NOTICE}
+          actions={[{ label: 'Dismiss', type: 'confirm', onClick: () => setDismissedFor(filePath) }]}
+        />
       ) : null}
       <BlockedResourcesNotice key={filePath} panelId={panelId} blocked={blocked} onAllow={allow} />
       <div className="preview-html__stage">

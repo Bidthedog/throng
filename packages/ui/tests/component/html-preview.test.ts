@@ -181,7 +181,7 @@ describe('scripts did not run — said once, inline and dismissible (FR-081)', (
     await mount(SCRIPTED);
     const notice = await screen.findByTestId(`preview-html-scripts-${pv!.id}`, {}, COLD);
     expect(notice.textContent).toContain('Scripts in this page do not run in the preview.');
-    fireEvent.click(screen.getByTestId(`preview-html-scripts-dismiss-${pv!.id}`));
+    fireEvent.click(within(screen.getByTestId(`preview-html-scripts-${pv!.id}`)).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByTestId(`preview-html-scripts-${pv!.id}`)).toBeNull();
   });
 
@@ -197,7 +197,7 @@ describe('scripts did not run — said once, inline and dismissible (FR-081)', (
     expect(notice()).toBeNull();
     m.push(previewUpdate({ panelId: m.id, filePath: FILE, providerId: 'html', revision: 3, content: { kind: 'text', text: SCRIPTED } }));
     await waitFor(() => expect(notice()).not.toBeNull());
-    fireEvent.click(screen.getByTestId(`preview-html-scripts-dismiss-${pv!.id}`));
+    fireEvent.click(within(screen.getByTestId(`preview-html-scripts-${pv!.id}`)).getByRole('button', { name: 'Dismiss' }));
     expect(notice()).toBeNull();
     m.push(previewUpdate({ panelId: m.id, filePath: OTHER, providerId: 'html', revision: 4, content: { kind: 'text', text: '<p>Third</p><script>y()</script>' } }));
     await waitFor(() => expect(pageText()).toContain('Third'));
@@ -776,7 +776,7 @@ describe('remote resources left out are listed in one notice (FR-093a)', () => {
     await waitFor(() => expect(blockedNotice()).not.toBeNull(), COLD);
     const openPreferences = vi.fn();
     throngGlobal().openPreferences = openPreferences;
-    fireEvent.click(screen.getByTestId(`preview-html-blocked-preferences-${pv!.id}`));
+    fireEvent.click(within(blockedNotice()!).getByRole('button', { name: 'Preferences' }));
     expect(openPreferences).toHaveBeenCalledWith('settings', 'editor.previews.providers.html.safeSources');
   });
 

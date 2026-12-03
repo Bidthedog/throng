@@ -322,7 +322,7 @@ describe('an invalid JSON document blocks every exit, says so ONCE, and writes n
      * the window on a refused close — and two of them told the user they could not leave while a
      * Discard button sat a few pixels away making that untrue.
      *
-     * So: one surface, made louder. `json-document-notice.tsx:102` adds `--flash` while the refusal
+     * So: one surface, made louder. The notice's shared banner adds `panel-failure--flash` while the refusal
      * count is above zero, and the two retired identifiers must not come back.
      */
     const { user, written } = mount();
@@ -333,7 +333,7 @@ describe('an invalid JSON document blocks every exit, says so ONCE, and writes n
     const notice = await screen.findByTestId('json-invalid');
     // Not flashing yet: nothing has been refused. Asserted BEFORE, so the class arriving below is a
     // change rather than a state that was always there.
-    expect(notice.className).not.toMatch(/json-tab__error--flash/);
+    expect(notice.className).not.toMatch(/panel-failure--flash/);
     // FR-017: nothing is written as the user types.
     expect(written).toEqual([]);
 
@@ -350,7 +350,7 @@ describe('an invalid JSON document blocks every exit, says so ONCE, and writes n
     expect(screen.queryByTestId('json-tab-keybindings')).toBeNull();
 
     await waitFor(() =>
-      expect(screen.getByTestId('json-invalid').className).toMatch(/json-tab__error--flash/),
+      expect(screen.getByTestId('json-invalid').className).toMatch(/panel-failure--flash/),
     );
     expect(screen.queryByTestId('json-leave-blocked')).toBeNull();
     expect(screen.queryByTestId('json-close-blocked')).toBeNull();

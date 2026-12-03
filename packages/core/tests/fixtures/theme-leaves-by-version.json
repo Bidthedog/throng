@@ -186,6 +186,18 @@
         "colours.tabDropTarget"
       ],
       "removed": []
+    },
+    {
+      "version": 45,
+      "added": [],
+      "removed": [
+        "colours.jsonErrorFlashBorder",
+        "colours.jsonErrorFlashTint",
+        "colours.jsonErrorHeldTint",
+        "colours.jsonErrorTint",
+        "colours.jsonExternalTint",
+        "colours.jsonWarningTint"
+      ]
     }
   ]
 }

@@ -112,7 +112,6 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'chrome — the same active-panel highlight (082 FR-172), sharing the ::after rule with .explorer-panel--active (panes.css)',
   '.notifications-panel--active':
     'chrome — the same active-panel highlight (082 FR-172), sharing the ::after rule with .explorer-panel--active (panes.css)',
-  '.terminal-panel__starting': 'chrome — a status overlay filling its own panel',
   '.panel-box__flash':
     'chrome — 047 FR-083\'s border flash (workspace/panel-flash.ts): inset:0 over its own panel, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.panel-box__split-mode':

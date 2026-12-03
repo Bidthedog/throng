@@ -699,6 +699,16 @@ earlier one.
   **not** failure banners and stay as they are. They report progress and a substitution, neither of
   which offers Retry, Cancel or a cause; folding them into a failure component would make them look
   like failures. They are out of scope, and SC-009 counts failure banners only.
+- **FR-039b** *(added 2026-12-02, #779, maintainer; **supersedes FR-039a**)*: Every inline notice a panel draws
+  about itself MUST be rendered by FR-039's shared component, drawn first inside the panel's inner frame so the panel's
+  content moves down beneath it, never over it: the terminal's "starting…" and remembered-cwd strips, the preview
+  bodies' notices (a PDF that cannot be displayed, an unreadable or over-bound sheet, a malformed or catching-up CSV,
+  an HTML preview's scripts-off and blocked-resource notices) and the Preferences JSON tab's invalid-document and
+  changed-on-disk notices. Each keeps its own wording and actions. FR-039a's objection — that a non-failure would
+  look like a failure — is met by a **tone**: `error` keeps FR-047's failure palette, while `warning` and `info`
+  draw on the panel's own surface with the edge the matching toast wears, each pair legible in every shipped theme
+  (FR-047). Per-block notices inside a document (a diagram that cannot be drawn) and the Find in Files and Resources
+  monitor notices are not panel banners and stay as they are.
 - **FR-040**: The banner MUST state what could not be done in that panel type's terms, followed by a
   consistent pointer to where the detail is, and MUST NOT repeat the cause and affected-panel list the
   consolidated notice carries.

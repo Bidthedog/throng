@@ -28,6 +28,20 @@
   line-height: 1.4;
 }
 
+/* #779 — a banner that is not a failure: the panel's own surface and text, with the edge the matching toast wears
+   (`.notice--warning`, `.notice--info`). `banner-css-contrast.test.ts` sweeps each pair across every shipped theme. */
+.panel-failure--warning {
+  background: var(--throng-colour-surface);
+  color: var(--throng-colour-text);
+  border-bottom-color: var(--throng-colour-warning);
+}
+
+.panel-failure--info {
+  background: var(--throng-colour-surface);
+  color: var(--throng-colour-text);
+  border-bottom-color: var(--throng-colour-accent);
+}
+
 .panel-failure__text {
   display: flex;
   flex-direction: column;
@@ -57,6 +71,14 @@
 .panel-failure__pointer,
 .panel-failure__retry-failed {
   opacity: 0.85;
+}
+
+/* #779 — what a notice needs below its text (the HTML preview's blocked sources): a block of its own, scrolling
+   rather than pushing the panel's content off screen. */
+.panel-failure__details {
+  max-height: 160px;
+  overflow-y: auto;
+  margin-top: 4px;
 }
 
 /* An icon control: it inherits the banner's own error colour, so it can never be a button-type

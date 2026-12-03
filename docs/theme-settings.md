@@ -1567,68 +1567,6 @@ A File Explorer folder while you drag files over it.
 
 A translucent colour: it ships as the Primary Accent at 22% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
 
-## Preferences
-
-### JSON Error Background
-
-**Cog › Themes › Preferences**
-
-`colours.jsonErrorTint`
-
-The message under an invalid document on the JSON tab.
-
-A translucent colour: it ships as the Danger Accent at 12% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
-
-### JSON Error Flash Background
-
-**Cog › Themes › Preferences**
-
-`colours.jsonErrorFlashTint`
-
-The JSON tab error message at the peak of its flash.
-
-A translucent colour: it ships as the Danger Accent at 34% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
-
-### JSON Error Reduced Motion Background
-
-**Cog › Themes › Preferences**
-
-`colours.jsonErrorHeldTint`
-
-The JSON tab error message when you have asked for less motion.
-
-A translucent colour: it ships as the Danger Accent at 28% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Danger Accent does not change it.
-
-### JSON Error Flash Border
-
-**Cog › Themes › Preferences**
-
-`colours.jsonErrorFlashBorder`
-
-The JSON tab error message border at the peak of its flash.
-
-An opaque colour: it ships as the Danger Accent mixed 20% toward white.
-
-### JSON Warning Background
-
-**Cog › Themes › Preferences**
-
-`colours.jsonWarningTint`
-
-A warning on the JSON tab.
-
-A translucent colour: it ships as the Warning Accent at 12% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Warning Accent does not change it.
-
-### JSON Outside Change Background
-
-**Cog › Themes › Preferences**
-
-`colours.jsonExternalTint`
-
-The note on the JSON tab that a file changed outside throng.
-
-A translucent colour: it ships as the Primary Accent at 14% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Primary Accent does not change it.
-
 ## Projects / sidebar
 
 ### Side Panel Background

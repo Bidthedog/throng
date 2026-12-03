@@ -165,8 +165,10 @@ describe('the surface token split (FR-001 / SC-001)', () => {
     // `.program-reason-card` (082 FR-014t) IS a notice card: the same card as `.notice` — its surface, border, radius and type —
     // drawn inline where a feature is off instead of floating, so it takes the notice role's token.
     // `.external-programs__group` (082 FR-014g) is a card inside the program dialog: a tenth of its own colour mixed into the card surface.
+    // `.panel-failure--warning` / `--info` (#779) are the in-panel banner's non-failure tones: the notice card drawn inline,
+    // as `.notice--warning` / `--info` are as toasts. The terminal's floating `.terminal-panel__starting` card held this role before.
     const DIALOG_CARDS =
-      /^\.(modal|notice|program-reason-card|external-programs__group|capture-modal|colour-picker|picker|find-bar|app-closing__card|terminal-panel__starting|about-root|resource-monitor|preview-grid-width|throng-modal)$|^\.app-close-table th$/;
+      /^\.(modal|notice|program-reason-card|external-programs__group|capture-modal|colour-picker|picker|find-bar|app-closing__card|about-root|resource-monitor|preview-grid-width|throng-modal|panel-failure--warning|panel-failure--info)$|^\.app-close-table th$/;
     // 055 R15 (FR-092, FR-094) — the Resource Monitor window's body IS a pane (`.resource-monitor`), and
     // these read its token only to sit ON it: the sticky column header must hide the rows scrolling under
     // it, and the heat scale's bars and key blend their colour into the pane behind them.

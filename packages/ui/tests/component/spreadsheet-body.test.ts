@@ -5,7 +5,8 @@
  * Layer: component — what the body renders from the bytes the source route hands it. The reader itself is
  * `spreadsheet-read.test.ts`'s; the route's containment and cap are `preview-read-source`'s.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { BannerSlotWrapper } from './helpers/banner-slot.js';
 import type { IconKey } from '@throng/core';
 import { drawnIcon, iconMarkup } from './helpers/icon-markup.js';
 import { menuWithSubmenu } from './helpers/expand-submenus.js';
@@ -47,7 +48,7 @@ const props = (url: string, over: Partial<PreviewBodyProps> = {}): PreviewBodyPr
 });
 
 const mount = (url: string, over: Partial<PreviewBodyProps> = {}) =>
-  render(createElement(ContextMenuProvider, { children: createElement(SpreadsheetBody, props(url, over)) }));
+  render(createElement(ContextMenuProvider, { children: createElement(SpreadsheetBody, props(url, over)) }), { wrapper: BannerSlotWrapper });
 
 const cell = (r: number, c: number): string | null =>
   document.querySelector(`[data-grid-cell][data-row="${r}"][data-col="${c}"]`)?.textContent ?? null;
@@ -206,10 +207,41 @@ describe('SpreadsheetBody', () => {
     expect(notice.textContent).toMatch(/spreadsheet reader/i);
   });
 
-  it('says in one inline notice when the file is not a workbook it can read (FR-056)', async () => {
+  // #779 — an error banner with Copy details, in the panel's banner slot; the body under it draws nothing.
+  it('says in one banner when the file is not a workbook it can read (FR-056)', async () => {
     bytes = new TextEncoder().encode('PK\u0003\u0004 not a zip').buffer;
-    mount('throng-preview://source/s1?rev=1');
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/could not be read as a workbook/));
+    const { container } = mount('throng-preview://source/s1?rev=1');
+    const notice = await screen.findByTestId('spreadsheet-notice-s1');
+    expect(notice.querySelector('.panel-failure__headline')?.textContent).toMatch(/could not be read as a workbook/);
+    expect(notice).toHaveClass('panel-failure');
+    expect(notice.dataset.tone).toBe('error');
+    expect(within(notice).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Copy details']);
+    expect(container.contains(notice)).toBe(false);
+  });
+
+  // FR-057, #779 — a sheet past the bound: an info banner in the panel's banner slot, no controls, the tabs still there.
+  it('names the bound in an info banner when a sheet holds more cells than the preview draws', async () => {
+    setGridWorkerFactory(() => {
+      const worker: GridWorker = {
+        onmessage: null,
+        onerror: null,
+        terminate: () => {},
+        postMessage: (message) => {
+          const reply = handleWorkbookParse(message as WorkbookParseRequest, (b) => readWorkbook(b, { cellMax: 3 }));
+          queueMicrotask(() => worker.onmessage?.({ data: reply } as MessageEvent));
+        },
+      };
+      return worker;
+    });
+    const { container } = mount('throng-preview://source/s1?rev=1');
+    const notice = await screen.findByTestId('spreadsheet-bound-s1');
+    expect(notice.querySelector('.panel-failure__headline')?.textContent).toBe(
+      'This sheet holds 4 cells, more than the 3 the preview draws, so it is not shown.',
+    );
+    expect(notice).toHaveClass('panel-failure', 'panel-failure--info');
+    expect(within(notice).queryAllByRole('button')).toHaveLength(0);
+    expect(container.contains(notice)).toBe(false);
+    expect(screen.getByTestId('spreadsheet-sheet-Third')).toBeTruthy();
   });
 
   describe('header menus (FR-037e, FR-006a)', () => {
