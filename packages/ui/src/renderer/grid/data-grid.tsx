@@ -202,6 +202,13 @@ export interface DataGridProps {
    * writing into it means. Absent or false: no entry row.
    */
   entryRow?: boolean;
+  /**
+   * 081 FR-085, FR-088 (#791) — the column twin of `entryRow`: one empty column after the last, at index `colCount`,
+   * with an empty letter and no resize edge. The grid selects, moves through and edits it as any column, and the owner
+   * decides what writing into it means; Select All, whole-row ranges, copies and column fits leave it out. An editable
+   * grid only: a read-only one never draws it.
+   */
+  entryColumn?: boolean;
 }
 
 interface EditingState {
@@ -518,13 +525,17 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     syncMarkRow = null,
     lockFirstColumn = false,
     entryRow = false,
+    entryColumn = false,
   } = props;
 
   // 081 FR-080 — with an entry row, one more row is drawn and reachable than the data holds. Select All and a column
   // selection still cover the data rows only (`dataRows`); with no data at all they cover the entry row alone.
   const dataRows = Math.max(1, rowCount);
   const rows = entryRow ? rowCount + 1 : dataRows;
-  const cols = Math.max(1, colCount);
+  // FR-085 — the entry column likewise: Select All and a whole-row range cover the data columns only (`dataCols`).
+  const entryCol = entryColumn && editable;
+  const dataCols = Math.max(1, colCount);
+  const cols = entryCol ? colCount + 1 : dataCols;
   const rowH = GRID_ROW_HEIGHT * zoom;
   const headerH = HEADER_HEIGHT * zoom;
   const gutterW = Math.max(MIN_GUTTER_WIDTH, (formatGrouped(rows).length + 2) * 8) * zoom;
@@ -723,7 +734,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     [ensureVisible, onSelectionChange],
   );
 
-  const rangeNow = (): GridRange => rangeOf(selRef.current, cols);
+  const rangeNow = (): GridRange => rangeOf(selRef.current, dataCols);
 
   const beginEdit = useCallback(
     (initial?: string, selectAllText = false): void => {
@@ -758,10 +769,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     handleRef,
     () => ({
       focus: () => rootRef.current?.focus(),
-      selectAll: () => commitSel(selectAll(dataRows, cols), false),
+      selectAll: () => commitSel(selectAll(dataRows, dataCols), false),
       getSelection: () => selRef.current,
       setSelection: (s) => commitSel(clampSelection(s, rows, cols)),
-      selectedRange: () => rangeOf(selRef.current, cols),
+      selectedRange: () => rangeOf(selRef.current, dataCols),
       scrollToCell: (row, col) => ensureVisible(row, col),
       getScroll: () => ({ top: scrollRef.current?.scrollTop ?? 0, left: scrollRef.current?.scrollLeft ?? 0 }),
       setScroll: (pos) => {
@@ -801,7 +812,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       },
       fitColumns: (targets) => fitColumnsRef.current(targets),
     }),
-    [beginEdit, cols, commitSel, dataRows, ensureVisible, headerH, lockFirstRow, rowH, rowV, rows, viewport],
+    [beginEdit, cols, commitSel, dataCols, dataRows, ensureVisible, headerH, lockFirstRow, rowH, rowV, rows, viewport],
   );
 
   // ── Pointer: cell / row / column selection, drag, resize ─────────────────────────────────────────────
@@ -922,7 +933,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
     // FR-008b — the corner selects everything, as Select All does, and never scrolls.
     if (target.closest('[data-grid-corner]')) {
-      commitSel(selectAll(dataRows, cols), false);
+      commitSel(selectAll(dataRows, dataCols), false);
       return;
     }
     const cur = selRef.current;
@@ -961,8 +972,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
    * FR-011 — fit each of `targets` to its widest value. #769: several columns fit together, and a fit of columns that
    * are all at their fitted widths already restores the widths the last fit replaced, as one column's second fit does.
    */
-  const fitColumns = (targets: readonly number[]): void => {
+  const fitColumns = (asked: readonly number[]): void => {
     const root = rootRef.current;
+    // FR-088 — the entry column holds no values to fit.
+    const targets = entryCol ? asked.filter((col) => col < colCount) : asked;
     if (!root || targets.length === 0) return;
     // The active column's letter is drawn bold (grid.css), so a header is measured at that weight.
     const { measure, measureBold: measureHeader } = makeMeasures(root);
@@ -1001,7 +1014,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
    * (a select-all included) and `col` is one of them, else `col` alone.
    */
   const columnsToFit = (col: number): number[] => {
-    const span = selectedColumns(selRef.current, dataRows, cols);
+    const span = selectedColumns(selRef.current, dataRows, dataCols);
     if (span === null || col < span.left || col > span.right) return [col];
     return Array.from({ length: span.right - span.left + 1 }, (_, i) => span.left + i);
   };
@@ -1042,11 +1055,11 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const openMenu = (target: GridMenuTarget, point: { x: number; y: number }): void => {
     const cur = selRef.current;
     if (target.kind === 'cell') {
-      if (!inRange(rangeOf(cur, cols), target.row, target.col)) commitSel(single(target.row, target.col), false);
+      if (!inRange(rangeOf(cur, dataCols), target.row, target.col)) commitSel(single(target.row, target.col), false);
     } else if (target.kind === 'row') {
       if (!coversRow(cur, target.row)) commitSel(selectRow(target.row), false);
     } else if (target.kind === 'corner') {
-      commitSel(selectAll(dataRows, cols), false);
+      commitSel(selectAll(dataRows, dataCols), false);
     } else if (!coversColumn(cur, target.col, dataRows)) {
       commitSel(selectColumn(target.col, dataRows), false);
     }
@@ -1119,7 +1132,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const k = e.key.toLowerCase();
       if (k === 'a') {
         consume();
-        commitSel(selectAll(dataRows, cols), false);
+        commitSel(selectAll(dataRows, dataCols), false);
         return;
       }
       // FR-050b — Undo and Redo on a read-only grid are edit attempts.
@@ -1281,7 +1294,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   // ── Render ────────────────────────────────────────────────────────────────────────────────────────────
 
-  const range = rangeOf(sel, cols);
+  const range = rangeOf(sel, dataCols);
   const rowItems = rowV.getVirtualItems();
   const colItemsAll = colV.getVirtualItems();
   // FR-039a — the locked first row and column are drawn on their own, so the windows leave them out. Memoised, so a
@@ -1299,14 +1312,18 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   const rootStyle = { ['--throng-grid-zoom']: String(zoom) } as CSSProperties;
 
-  // A column letter. The locked first column's is held beside the row numbers (FR-039a), the others are placed.
-  const colHeadOf = (c: VirtualItem, locked: boolean): ReactElement => (
+  // A column letter. The locked first column's is held beside the row numbers (FR-039a), the others are placed. The
+  // entry column (FR-085) has no letter and no resize edge: it is not a column of the file yet.
+  const colHeadOf = (c: VirtualItem, locked: boolean): ReactElement => {
+    const isEntry = entryCol && c.index === colCount;
+    return (
     <div
       key={c.key}
       role="columnheader"
       aria-colindex={c.index + 1}
       data-grid-colheader=""
       data-col={c.index}
+      {...(isEntry ? { 'data-entry-column': '', 'aria-label': 'New column' } : {})}
       className={
         'data-grid__colhead' +
         (c.index === sel.active.col ? ' data-grid__colhead--active' : '') +
@@ -1318,10 +1335,11 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           : { left: c.start, width: c.size, height: headerH }
       }
     >
-      <span className="data-grid__colhead-label">{columnHeader ? columnHeader(c.index) : columnLabel(c.index)}</span>
-      <span className="data-grid__resize" data-grid-resize="" data-col={c.index} aria-hidden="true" />
+      <span className="data-grid__colhead-label">{isEntry ? null : columnHeader ? columnHeader(c.index) : columnLabel(c.index)}</span>
+      {isEntry ? null : <span className="data-grid__resize" data-grid-resize="" data-col={c.index} aria-hidden="true" />}
     </div>
-  );
+    );
+  };
   // A row number. The locked first row's is held under the header strip (FR-039a), the others are placed. The entry
   // row (081 FR-083) has none: it is not a line of the file yet.
   const rowHeadOf = (r: VirtualItem, locked: boolean): ReactElement => (

@@ -5,7 +5,8 @@
  * copy putting the source or the image in its place (054 FR-049a) — and the three cannot drift apart.
  *
  * A body reports every draw (data-model §13). Here the draw is the host with its source: the drawing inside it
- * renders on its own, and a failure is the drawing's inline notice, never a body failure. The view is kept by the
+ * renders on its own, and a failed draw is the drawing's own notice, never a body failure, drawn in the shared banner
+ * in the panel's slot (#790): the file is the drawing, so its failure is the panel's. The view is kept by the
  * frame itself, which stays mounted across updates.
  */
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
@@ -104,6 +105,8 @@ export function DiagramFileBody({
             scrolls={scrolls}
             hatch={hatch}
             onScale={onScale}
+            // #790 — the file is its one drawing, so a drawing that fails is the panel's failure: the shared banner.
+            bannerTestId={`${name}-notice-${panelId}`}
             {...(rememberAs
               ? { remember: { provider: rememberAs, enabled: body.providerSettings.rememberView !== false, key: `${panelId}:${filePath}` } }
               : {})}

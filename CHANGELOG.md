@@ -58,6 +58,8 @@ What changed in each release of throng, written for someone deciding whether to 
   gone: those notices now take the banner's colours. ([guide](https://throng-ide.com/guide/previews/#when-a-preview-cannot-show-a-file), [#779](https://github.com/Bidthedog/throng/issues/779))
 - A panel too narrow for all its title-bar buttons shows one menu button in place of them and the ✕. The menu lists
   every button the wide panel shows, in the same order, with Close last. ([guide](https://throng-ide.com/guide/layout/#read-a-panels-header), [#785](https://github.com/Bidthedog/throng/issues/785))
+- A CSV grid has an empty column after its last one, as it has an empty row after its last row. Clicking or tabbing
+  into it adds nothing; typing or pasting into it adds the column to every row, as one undo step. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#insert-rows-and-columns), [#791](https://github.com/Bidthedog/throng/issues/791))
 
 ### Fixed
 
@@ -66,6 +68,9 @@ What changed in each release of throng, written for someone deciding whether to 
 - The attention count on the collapsed Projects rail sits centred under the rail's label. ([#786](https://github.com/Bidthedog/throng/issues/786))
 - A Markdown or other preview whose file is deleted says so in a banner straight away and keeps its document in
   place, and clicking it no longer raises a notice each time. ([#778](https://github.com/Bidthedog/throng/issues/778))
+- A spreadsheet, PDF or image preview whose file is deleted shows only the file's banner after you switch projects and
+  back, not a second banner from the preview saying it could not read or draw the file. An image that cannot be shown
+  says so in the same banner as every other preview. ([#790](https://github.com/Bidthedog/throng/issues/790))
 - An editor whose file is gone no longer raises a notification each time you return to its project: its banner
   says so. The **Warn on missing file** setting is removed with it. ([#781](https://github.com/Bidthedog/throng/issues/781))
 - A Notifications panel entry shows its repeat count in a round pill. ([#780](https://github.com/Bidthedog/throng/issues/780))

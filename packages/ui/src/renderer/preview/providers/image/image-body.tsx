@@ -54,6 +54,8 @@ export function ImageBody(props: PreviewBodyProps): ReactElement {
         reducedMotion: prefersReducedMotion,
         onMeasured: (size) => setMeasured({ url, ...size }),
         readBytes,
+        // #790 — a picture that will not load because its file cannot be read says so, not "not an image".
+        readable: (forUrl) => readBytes(forUrl).then((blob) => blob !== null),
       }),
     [url, readBytes],
   );

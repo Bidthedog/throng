@@ -2645,9 +2645,19 @@ export function PreviewPanel({
   const bodyCovered = (fileNotice !== null && fileNotice.kind !== 'deleted') || movedOutTo !== null;
   bodyCoveredRef.current = bodyCovered;
 
+  /*
+   * #790 (044 FR-026c) — one condition, one notice. While a file notice stands, the file banner speaks for the file,
+   * and a body that fails to load the same missing or unreadable bytes (a remount after a project switch reads them
+   * again) raises nothing of its own: the slot gives it no host. A body's notice shows only while the file is there.
+   */
+  const bodyBannersOff = fileNotice !== null || movedOutTo !== null;
+
   // #779 — the slot a body's own notice draws in (`preview-banner-slot.tsx`): after the file notice, above the body.
   const [bannerHost, setBannerHost] = useState<HTMLDivElement | null>(null);
-  const bannerSlot = useMemo(() => ({ host: bannerHost, subject: panelSubject(place) }), [bannerHost, place]);
+  const bannerSlot = useMemo(
+    () => ({ host: bodyBannersOff ? null : bannerHost, subject: panelSubject(place) }),
+    [bodyBannersOff, bannerHost, place],
+  );
 
   /*
    * US2 scenario 6 — while the file cannot be shown, the notice and nothing else. The body is COVERED
@@ -2725,8 +2735,8 @@ export function PreviewPanel({
           onCancel={onClearType}
         />
       ) : null}
-      {/* #779 — a body's own notices portal in here. Hidden while a notice covers the body they are about. */}
-      <div className="preview-panel__banners" ref={setBannerHost} hidden={bodyCovered} />
+      {/* #779 — a body's own notices portal in here; #790 — none while a file notice stands (`bodyBannersOff`). */}
+      <div className="preview-panel__banners" ref={setBannerHost} hidden={bodyBannersOff} />
       <TreeDropTarget
         panelId={panelId}
         accepts={(paths, singleFile) => singleFile && paths.length === 1 && dropAccepts(paths[0]!)}

@@ -66,7 +66,7 @@ describe('an SVG Preview (FR-030, FR-031, FR-040)', () => {
 
   it('shows the notice, not a blank panel, for a malformed SVG (FR-045)', async () => {
     pv = await mountMarkdownPreview('<svg xmlns="http://www.w3.org/2000/svg"><g></svg>', `${ROOT}/bad.svg`, { providerId: 'svg' });
-    await waitFor(() => expect(screen.getByTestId(`diagram-notice-${pv!.id}-diagram-0`).textContent).toMatch(/This SVG could not be drawn/), COLD);
+    await waitFor(() => expect(screen.getByTestId(`preview-svg-notice-${pv!.id}`).textContent).toMatch(/This SVG could not be drawn/), COLD);
   });
 });
 

@@ -21,6 +21,7 @@ import type { BlockRendererEntry } from '../blocks/block-renderers.js';
 import type { DiagramTheme } from './diagram-theme.js';
 import { DiagramFrame, type DiagramFrameRemember } from './diagram-frame.js';
 import { Spinner } from '../../common/loading.js';
+import { PreviewBodyBanner } from '../preview-banner-slot.js';
 import '../loading-placeholder.css';
 
 export interface DiagramBlockProps {
@@ -46,6 +47,12 @@ export interface DiagramBlockProps {
   onScale?: (scale: number) => void;
   /** Passed to `DiagramFrame` — 082 FR-178: a standalone Image or SVG preview remembers its view. */
   remember?: DiagramFrameRemember;
+  /**
+   * #790 — draw a failed draw through the shared banner in the panel's banner slot, under this test id, instead of the
+   * inline notice. A body that IS its one drawing (a Mermaid, SVG or image file) sets it: its failure is the panel's.
+   * A drawing embedded in a Markdown document keeps its notice beside it in the document.
+   */
+  bannerTestId?: string;
 }
 
 export function DiagramBlock({
@@ -62,6 +69,7 @@ export function DiagramBlock({
   hatch = true,
   onScale,
   remember,
+  bannerTestId,
 }: DiagramBlockProps): ReactElement {
   // 074 — a picture is not a diagram: the entry names what it draws, for the notices.
   const noun = entry.noun ?? 'diagram';
@@ -92,7 +100,10 @@ export function DiagramBlock({
 
   return (
     <div className="preview-diagram" data-testid={`diagram-${panelId}-${sectionId}`}>
-      {error !== null ? (
+      {error !== null && bannerTestId !== undefined ? (
+        // The renderer's own words ("Parse error on line 2: …", "This file is not an image throng can show.") go under.
+        <PreviewBodyBanner panelId={panelId} testId={bannerTestId} headline={`This ${noun} could not be drawn.`} note={error} actions={[]} copyable />
+      ) : error !== null ? (
         <div className="preview-diagram__notice" role="status" data-testid={`diagram-notice-${panelId}-${sectionId}`}>
           <span>{`This ${noun} could not be drawn: `}</span>
           <span className="preview-diagram__notice-detail">{error}</span>

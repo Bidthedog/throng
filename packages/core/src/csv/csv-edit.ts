@@ -60,6 +60,10 @@ function sortChanges(changes: CsvTextChange[]): CsvTextChange[] {
  * past the end of its record appends the delimiters needed to reach it, to that record only (spec
  * *Edge Cases*, ragged rows); a cell past the last record appends records. A value already there, and
  * an empty value for a field that does not exist, change nothing.
+ *
+ * 081 FR-087 (#791) — a value past the file's last column adds columns to the file: every record as wide as the file
+ * gains the empty fields to reach the value's column, in the same change list, so the whole edit is one undo step. A
+ * record already shorter than the file is left alone, as a column inserted at the end leaves it.
  */
 export function csvSetCells(model: CsvModel, text: string, edits: readonly CsvCellEdit[]): CsvTextChange[] {
   const d = model.delimiter;
@@ -71,6 +75,11 @@ export function csvSetCells(model: CsvModel, text: string, edits: readonly CsvCe
     if (row === undefined) byRow.set(e.row, (row = new Map()));
     row.set(e.col, e.value);
   }
+
+  // FR-087 — the width the file grows to; the file's own width when no value lies past it.
+  let widenTo = model.width;
+  for (const e of edits) if (e.row >= 0 && e.value !== '' && e.col >= widenTo) widenTo = e.col + 1;
+  const widens = model.records > 0 && widenTo > model.width;
 
   const newRows: { row: number; cols: Map<number, string> }[] = [];
   for (const [row, cols] of byRow) {
@@ -90,11 +99,20 @@ export function csvSetCells(model: CsvModel, text: string, edits: readonly CsvCe
         tailMax = col;
       }
     }
+    if (widens && count === model.width) tailMax = Math.max(tailMax, widenTo - 1);
     if (tailMax >= 0) {
       let tail = '';
       for (let col = count; col <= tailMax; col++) tail += d + encodeCsvField(cols.get(col) ?? '', d);
       const end = model.recordEnd[row] ?? 0;
       changes.push({ from: end, to: end, insert: tail });
+    }
+  }
+
+  if (widens) {
+    for (let row = 0; row < model.records; row++) {
+      if (byRow.has(row) || recordFieldCount(model, row) !== model.width) continue;
+      const end = model.recordEnd[row] ?? 0;
+      changes.push({ from: end, to: end, insert: d.repeat(widenTo - model.width) });
     }
   }
 
@@ -110,8 +128,8 @@ export function csvSetCells(model: CsvModel, text: string, edits: readonly CsvCe
         lines.push('');
         continue;
       }
-      // A new record has the file's width (081 FR-081), or more where a value lies past it.
-      const maxCol = Math.max(...[...cols].filter(([, v]) => v !== '').map(([c]) => c), model.width - 1, 0);
+      // A new record has the file's width (081 FR-081), widened by any value past it (FR-087).
+      const maxCol = Math.max(widenTo - 1, 0);
       const fields: string[] = [];
       for (let col = 0; col <= maxCol; col++) fields.push(encodeCsvField(cols.get(col) ?? '', d));
       lines.push(fields.join(d));

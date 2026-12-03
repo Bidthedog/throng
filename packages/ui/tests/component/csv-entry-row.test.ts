@@ -141,10 +141,13 @@ describe('the CSV entry row (081 US9)', () => {
     expect(doc.text()).toBe('a,b\n1,2\n');
   });
 
-  it('Tab from the last cell of the last record goes to the entry row\'s first cell, writing nothing (T6)', () => {
+  it('Tab from the last record\'s entry-column cell goes to the entry row\'s first cell, writing nothing (T6, #791)', () => {
     const doc = mountDocument('a,b\n1,2\n');
     fireEvent.mouseDown(cellAt(1, 1)!, { button: 0 });
     fireEvent.mouseUp(window);
+    // #791 — the entry column (C) comes after the last real column, so Tab reaches it first.
+    expect(fireEvent.keyDown(grid(), { key: 'Tab' })).toBe(false);
+    expect(cellAt(1, 2)).toHaveClass('data-grid__cell--active');
     expect(fireEvent.keyDown(grid(), { key: 'Tab' })).toBe(false);
     expect(cellAt(2, 0)).toHaveClass('data-grid__cell--active');
     expect(doc.gridEdit).not.toHaveBeenCalled();
