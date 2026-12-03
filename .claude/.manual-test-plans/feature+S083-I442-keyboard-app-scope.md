@@ -4,11 +4,11 @@ Spec: `specs/083-keyboard-review/spec.md`
 
 | ID | Title | Status | Signed off at | Date | Reason |
 |---|---|---|---|---|---|
-| MT-01 | Open Settings with Ctrl+, | untested | | | |
-| MT-02 | Window zoom from the main keys on a German layout | untested | | | |
-| MT-03 | Reset the window zoom from the main row | untested | | | |
-| MT-04 | The Key Bindings editor shows the new defaults | untested | | | |
-| MT-05 | An existing install gains the new defaults | untested | | | |
+| MT-01 | Open Settings with Ctrl+, | signed off | cf94984914d6 | 2026-12-03 | |
+| MT-02 | Window zoom from the main keys on a German layout | signed off | cf94984914d6 | 2026-12-03 | |
+| MT-03 | Reset the window zoom from the main row | signed off | cf94984914d6 | 2026-12-03 | |
+| MT-04 | The Key Bindings editor shows the new defaults | signed off | cf94984914d6 | 2026-12-03 | |
+| MT-05 | An existing install gains the new defaults | signed off | cf94984914d6 | 2026-12-03 | |
 
 ## MT-01: Open Settings with Ctrl+,
 
