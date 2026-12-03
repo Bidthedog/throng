@@ -1441,7 +1441,7 @@ export function useExplorerData(
   // US6 (#137) — reveal a file IN THIS TREE: lazily load and open each ancestor (shallow → deep so
   // each level's children exist before the next opens), then select the file and flash it.
   //
-  // #794 — every reveal goes through here: Follow the active editor, Follow the active preview and Find
+  // #794 — every reveal goes through here: Follow the active file (an editor's or a preview's) and Find
   // in File Explorer. The select scrolls the row to the MIDDLE of the pane once its folders are open;
   // react-window's default ('smart') put a row that was just out of view at the pane's edge. A row
   // already in view is centred too (the #419 guard lets a centred scroll through); only the list's top

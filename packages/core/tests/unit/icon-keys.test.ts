@@ -54,6 +54,8 @@ const EXPECTED_KEYS = [
   'eyedropper',
   // #785 — a narrow panel's title-bar menu button.
   'panelActions',
+  // #794 — the File Explorer toolbar's Follow the active file toggle.
+  'followActiveFile',
 ];
 
 describe('icon keys (069 FR-010 to FR-012)', () => {
@@ -69,9 +71,10 @@ describe('icon keys (069 FR-010 to FR-012)', () => {
   // #748 added `pictureBackdrop`, the picture preview's backdrop button, then `colourPicker` and `eyedropper` for the
   // shared colour picker.
   // #785 added `panelActions`, the menu button that stands in for a narrow panel's title-bar buttons.
-  it('is the 203 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag), three from #748 (the picture backdrop, the unset colour field and Pick from Screen), one from #772 (Show front matter) and one from #785 (a narrow panel’s menu button)', () => {
+  // #794 added `followActiveFile`, the File Explorer toolbar's Follow the active file toggle.
+  it('is the 204 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag), three from #748 (the picture backdrop, the unset colour field and Pick from Screen), one from #772 (Show front matter) one from #785 (a narrow panel’s menu button) and one from #794 (Follow the active file)', () => {
     expect([...ICON_KEYS]).toEqual(EXPECTED_KEYS);
-    expect(ICON_KEYS).toHaveLength(203);
+    expect(ICON_KEYS).toHaveLength(204);
     expect(ICON_KEYS).not.toContain('notifications');
   });
 

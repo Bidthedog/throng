@@ -1,5 +1,5 @@
 /**
- * #794 — a file the tree reveals (Follow the active editor, Follow the active preview, Find in File
+ * #794 — a file the tree reveals (Follow the active file, Find in File
  * Explorer) lands in the MIDDLE of the pane once its folders are open, and its row flashes.
  *
  * Layer: component — the reveal is `revealInTree` in `use-explorer-data.ts` driving react-arborist and

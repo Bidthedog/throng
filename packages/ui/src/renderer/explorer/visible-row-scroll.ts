@@ -15,7 +15,7 @@
  * and a row in view vertically still gets react-arborist's HORIZONTAL reveal (#220), which is the
  * half of `scrollTo` react-window never did and has nothing wrong with it.
  *
- * A CENTRED scroll passes straight through (#794): a reveal (Follow the active editor or preview, Find in
+ * A CENTRED scroll passes straight through (#794): a reveal (Follow the active file, Find in
  * File Explorer) puts its row on the pane's middle line even when the row is already in view.
  */
 

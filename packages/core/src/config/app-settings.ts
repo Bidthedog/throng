@@ -82,17 +82,15 @@ export interface ExplorerSettings {
   /** Double-clicking a file throng cannot open opens it in the OS default program (067 FR-116). Default on. */
   openUnsupportedInOs: boolean;
   /**
-   * Follow the active editor: expand and select its file in the tree whenever it changes (#188).
-   * Default ON — the tree is the thing you act on the current file WITH, so it keeping a stale
-   * selection made every rename/reveal/delete start with a hunt. Off restores the old behaviour,
-   * where only the manual "Reveal File" action moves it (#137).
+   * Follow the active file: whenever the active panel's file changes (an editor's, or a preview's source),
+   * the tree opens its folders, centres it, flashes it and selects it (#188, #794). Default ON — the tree
+   * is the thing you act on the current file WITH, so a stale selection made every rename, reveal or
+   * delete start with a hunt. Off, only Find in File Explorer moves the tree (#137).
+   *
+   * #794 merged 081's separate `autoRevealActivePreview` into this key: every panel that shows a file
+   * follows, or none does. The retired key is dropped by this parse, like any unknown key.
    */
   autoRevealActiveFile: boolean;
-  /**
-   * Follow the active preview: expand and select a preview's source file in the tree whenever the
-   * active preview's file changes (081 FR-060, #724). Default ON, independent of the editor follow.
-   */
-  autoRevealActivePreview: boolean;
   /** Name ordering within folders and within files (#470). Default `natural`. */
   sortOrder: ExplorerSortOrder;
   /** Whether Open in OS Default Program shows on the tree's and the panel title's menus (067 FR-021). */
@@ -898,7 +896,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     dragMoveModifier: 'shift',
     openUnsupportedInOs: true,
     autoRevealActiveFile: true,
-    autoRevealActivePreview: true,
     sortOrder: 'natural',
     showOpenInOsDefaultProgram: true,
     popoverDelayMs: 500,
@@ -1260,8 +1257,6 @@ function explorerSettings(v: unknown, fallback: ExplorerSettings): ExplorerSetti
     : fallback.dragMoveModifier;
   const autoRevealActiveFile =
     typeof v.autoRevealActiveFile === 'boolean' ? v.autoRevealActiveFile : fallback.autoRevealActiveFile;
-  const autoRevealActivePreview =
-    typeof v.autoRevealActivePreview === 'boolean' ? v.autoRevealActivePreview : fallback.autoRevealActivePreview;
   const sortOrder: ExplorerSortOrder =
     v.sortOrder === 'natural' || v.sortOrder === 'characters' ? v.sortOrder : fallback.sortOrder;
   const showOpenInOsDefaultProgram =
@@ -1274,7 +1269,6 @@ function explorerSettings(v: unknown, fallback: ExplorerSettings): ExplorerSetti
     dragMoveModifier,
     openUnsupportedInOs: typeof v.openUnsupportedInOs === 'boolean' ? v.openUnsupportedInOs : fallback.openUnsupportedInOs,
     autoRevealActiveFile,
-    autoRevealActivePreview,
     sortOrder,
     showOpenInOsDefaultProgram,
     // 077 FR-016 — no clamp here: the bounds guard holds it to the descriptor's range, the one bound.
@@ -1296,7 +1290,6 @@ function cloneExplorer(e: ExplorerSettings): ExplorerSettings {
     dragMoveModifier: e.dragMoveModifier,
     openUnsupportedInOs: e.openUnsupportedInOs,
     autoRevealActiveFile: e.autoRevealActiveFile,
-    autoRevealActivePreview: e.autoRevealActivePreview,
     sortOrder: e.sortOrder,
     showOpenInOsDefaultProgram: e.showOpenInOsDefaultProgram,
     popoverDelayMs: e.popoverDelayMs,

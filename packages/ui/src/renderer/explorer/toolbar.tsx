@@ -14,12 +14,19 @@
  * So the pane now renders this toolbar in **both** of its states, and every tree action is optional:
  * a handler that is absent is an action with nothing to act on, and its control is disabled. That is
  * why the props are `?` — not because a caller may forget them.
+ *
+ * #794 — Follow the active file is a setting toggle, not a tree action: it is drawn and ENABLED in both states,
+ * because the setting holds whether or not a project is open. It reads and writes the window's config store
+ * itself, so neither caller passes it anything.
  */
 import { type ReactElement } from 'react';
 import { firstBinding, type Keybindings } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { requestQuickOpen } from '../navigate/navigation-store.js';
 import { requestFindInFiles } from '../find-in-files/open-find-in-files.js';
+import { SettingToggleButton } from '../common/setting-toggle-button.js';
+import { useAppSettings } from '../config/config-store.js';
+import { FOLLOW_ACTIVE_FILE_LABEL, toggleFollowActiveFile } from './follow-active-file-toggle.js';
 
 export function ExplorerToolbar({
   onExpand,
@@ -44,6 +51,7 @@ export function ExplorerToolbar({
   const chord = firstBinding(keybindings, 'navigate.quickOpen');
   const findInFilesChord = firstBinding(keybindings, 'search.findInFiles');
   const newFolderChord = firstBinding(keybindings, 'file.newFolder');
+  const follow = useAppSettings().explorer.autoRevealActiveFile;
   return (
     <div className="explorer-toolbar" data-testid="explorer-toolbar">
       <button
@@ -155,6 +163,15 @@ export function ExplorerToolbar({
         {/* 069 FR-055 — a rubbish bin of its own, not `destroy`'s ✕, which closes and discards elsewhere. */}
         <Icon token="deleteFile" />
       </button>
+      {/* #794 — last, apart from the tree actions: a setting, not something done to the tree. */}
+      <SettingToggleButton
+        token="followActiveFile"
+        label={FOLLOW_ACTIVE_FILE_LABEL}
+        on={follow}
+        onToggle={() => void toggleFollowActiveFile(follow)}
+        testId="explorer-follow-active-file"
+        className="explorer-toolbar__btn"
+      />
     </div>
   );
 }

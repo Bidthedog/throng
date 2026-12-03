@@ -95,18 +95,17 @@ function rootName(rootFolder: string): string {
 export interface FollowActiveFileOptions {
   ready: boolean;
   rootFolder: string;
-  /** `explorer.autoRevealActiveFile`: follow the active editor (#188). */
-  followEditor: boolean;
-  /** `explorer.autoRevealActivePreview`: follow the active preview's source (081 FR-060). */
-  followPreview: boolean;
+  /** `explorer.autoRevealActiveFile`: follow the active panel's file, an editor's or a preview's (#188, #794). */
+  follow: boolean;
   reveal: (relPath: string, opts: { focus: boolean; silent?: boolean }) => Promise<void>;
 }
 
 /*
- * #188 — follow the active editor: whichever file the user is working in is the one selected here,
- * so acting on it (rename, copy path, reveal, delete) never starts with a hunt. 081 FR-061 adds the
- * active preview's source file under its own setting; the two settings stay independent (FR-063).
- * Only one panel is active, so at most one of the two paths is non-null at a time.
+ * #188 — follow the active file: whichever file the user is working in is the one selected here,
+ * so acting on it (rename, copy path, reveal, delete) never starts with a hunt. The file is the active
+ * panel's: an editor's, or a preview's source (081 FR-061). #794 put both under the one setting, so every
+ * panel that shows a file follows, or none does. Only one panel is active, so at most one of the two
+ * paths is non-null at a time.
  *
  * Three things keep it from getting in the way:
  *
@@ -131,8 +130,7 @@ export interface FollowActiveFileOptions {
 export function useFollowActiveFile({
   ready,
   rootFolder,
-  followEditor,
-  followPreview,
+  follow,
   reveal,
 }: FollowActiveFileOptions): string | null {
   const activeEditorPath = useActiveEditorFilePath();
@@ -146,7 +144,8 @@ export function useFollowActiveFile({
     () => (activePreviewPath ? relPathUnderRoot(rootFolder, activePreviewPath) : null),
     [activePreviewPath, rootFolder],
   );
-  const activeFileRel = (followEditor ? activeEditorRel : null) ?? (followPreview ? activePreviewRel : null);
+  const activePanelRel = activeEditorRel ?? activePreviewRel;
+  const activeFileRel = follow ? activePanelRel : null;
   const revealRef = useRef(reveal);
   useEffect(() => {
     revealRef.current = reveal;
@@ -158,7 +157,7 @@ export function useFollowActiveFile({
     // itself reports its missing file; the tree simply cannot show it.
     void revealRef.current(activeFileRel, { focus: false, silent: true });
   }, [ready, activeFileRel]);
-  return activeEditorRel ?? activePreviewRel;
+  return activePanelRel;
 }
 
 /** Measure a container so the virtualised tree gets a concrete width + height. */
@@ -356,8 +355,7 @@ export function FileTree({
   const activeFileRel = useFollowActiveFile({
     ready,
     rootFolder,
-    followEditor: explorerSettings.autoRevealActiveFile,
-    followPreview: explorerSettings.autoRevealActivePreview,
+    follow: explorerSettings.autoRevealActiveFile,
     reveal: revealInTree,
   });
 

@@ -303,4 +303,5 @@ pictureBackdrop.svg - The icon on the Picture Background button in an Image or S
 colourPicker.svg - The icon on a colour field with no colour set, which opens the colour picker; a set colour shows itself instead.
 eyedropper.svg - The icon on Pick from Screen in the colour picker, which takes the colour of any point on the screen.
 panelActions.svg - The icon on the menu button a narrow panel shows in place of its title-bar buttons and its close button, which lists every one of them when clicked.
+followActiveFile.svg - The icon on the File Explorer toolbar toggle that turns Follow the active file on and off.
 ---- icon keys: end ----
