@@ -90,7 +90,7 @@ pass on all three platforms, and its manual test plan is signed off.
 1. **Given** a phase starts, **When** its decisions file is written, **Then** it lists only changed, flagged or
    exception rows; unchanged rows that fit the model appear in the generated audit table, not in the file.
 2. **Given** the maintainer approves the decisions, **When** the changes land, **Then** tests prove each chord
-   resolves on all seven layouts, collides with nothing, and steals nothing a shell or editor needs.
+   resolves on all ten reference layouts, collides with nothing, and steals nothing a shell or editor needs.
 3. **Given** a decision moves a default, **When** a user had rebound that command, **Then** their binding stays.
 
 ---
@@ -148,8 +148,10 @@ focus lands on the target, then presses the way back.
   test MUST fail when one does not.
 - **FR-002**: An audit table of every command (scope, chord per platform, menu route, VS Code equivalent, flags)
   MUST be generated from the shipped defaults, and a test MUST fail when the table and the defaults disagree.
-- **FR-003**: A layout-matrix test MUST resolve every default on every platform against US, UK, German, AZERTY,
-  Swiss-German, Nordic and Czech, asserting either the command or the recorded alternative.
+- **FR-003**: A layout-matrix test MUST resolve every default on every platform against the ten reference layouts
+  (the issue's seven, US, UK, German, AZERTY, Swiss-German, Nordic and Czech, plus the AltGr check's Spanish,
+  Italian and Polish), failing any default that is keypad-only or unreachable there and not on its recorded gap
+  list. The list only shrinks.
 - **FR-004**: No phase MUST change a default before the maintainer approves the scope model, recorded under
   Clarifications.
 - **FR-005**: The Principle IV amendment (the three tiers restated as chord families over four scopes) MUST land
@@ -194,7 +196,8 @@ focus lands on the target, then presses the way back.
 
 - **SC-001**: Every one of the 112 registered commands sits in one scope, and the audit drift test passes.
 - **SC-002**: Every default either fits its scope's modifiers or carries a recorded exception.
-- **SC-003**: Every default resolves, or has a recorded alternative, on all seven layouts and three platforms.
+- **SC-003**: Every default resolves on all ten reference layouts and three platforms, or is on the matrix's recorded
+  gap list with the phase that removes it.
 - **SC-004**: Every route in the route table is tested both ways.
 - **SC-005**: Every phase's manual test plan has 25 rows or fewer and is fully signed off.
 
