@@ -60,9 +60,10 @@ its modifiers. Every command has one scope, and the scope names its family:
 ## One chord per command, the keypad, and command groups
 
 - **One keyboard chord per command, plus at most one mouse gesture.** A second keyboard chord
-  for the same command is a second thing to learn and a second thing to collide. The one
-  exception is `menu.open`, which keeps both `Shift+F10` and the dedicated Menu key
-  (`ContextMenu`): the Menu key is a single-purpose hardware key, not a second chord.
+  for the same command is a second thing to learn and a second thing to collide. The exceptions
+  are `menu.open`, which keeps both `Shift+F10` and the dedicated Menu key (`ContextMenu`): the
+  Menu key is a single-purpose hardware key, not a second chord; and the two zoom resets' main-row
+  `0`, below.
 - **The keypad `+` and `-` are the same binding as the main-row key**, never a second chord:
   every binding on `+` or `-` fires from the keypad key with the same modifiers. Every
   resolver, and the capture modal, MUST treat these keys identically wherever they sit, so a
@@ -71,10 +72,15 @@ its modifiers. Every command has one scope, and the scope names its family:
   `Ctrl+Num+` or `Ctrl+Plus`, in the docs and in the UI alike.
 - **The keypad `0` is a key of its own.** `Numpad0` is a separate, physical-only match for
   every command, never folded into the main-row `0`, and is written with its name
-  (`Ctrl+Alt+Numpad0`). `zoom.reset` ships `Ctrl+Shift+Alt+Numpad0` alone, so the main-row `0`
-  resets no window zoom. `panel.zoomReset` ships `Ctrl+Alt+Numpad0` and the main-row
-  `Ctrl+Alt+0` (046 FR-114, FR-127) — the one-chord rule's second exception after `menu.open` —
-  the latter matched on the produced `0`, so an AltGr+0 that types a character never fires it.
+  (`Ctrl+Alt+Numpad0`). Both zoom resets ship the keypad zero first and the main-row `0` beside
+  it, the one-chord rule's exceptions after `menu.open`: `panel.zoomReset` ships `Ctrl+Alt+Numpad0`
+  and `Ctrl+Alt+0` (046 FR-114, FR-127), the latter matched on the produced `0`, so an AltGr+0 that
+  types a character never fires it; `zoom.reset` ships `Ctrl+Shift+Alt+Numpad0` and
+  `Ctrl+Shift+Alt+0` (083 Phase 1), the latter matched on the physical digit like every
+  window-family key, so a keyboard without a keypad can reset the window zoom.
+- **In the window family, the `=` and `-` keys are matched physically** like every other key
+  (083 Phase 1): `Ctrl+Shift+Alt++` fires from the key in the US `=` position whatever the layout
+  types there. The typed-character guard stays for the panel family, where AltGr types.
 - **A group of related commands uses one set of modifiers.** Zoom in, zoom out and zoom
   reset MUST share modifiers within each zoom, so that learning one teaches the other two.
   A group MUST NOT mix families.
