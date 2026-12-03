@@ -26,8 +26,9 @@ non-US layouts.
 | **Panel** | Panel | `Ctrl+Alt+<key>` | Changes one panel's own state, whatever its type, without changing the layout around it (zoom, flag) |
 | **Content** | Content | one modifier, or none | Acts inside one panel type |
 
-Close and split move from "panel" to "pane" in this reading, since they change the centre pane's layout. That keeps
-all five where they are.
+Close, split and maximise move from "panel" to "pane" in this reading, since they change the centre pane's layout.
+That keeps all six where they are, and leaves the register with 12 app, 23 pane, 5 panel and 72 content commands
+(`packages/core/src/config/keybinding-scopes.ts`).
 
 **Moves needed to fit the model: none.** What remains off-model becomes a recorded exception, a convention fix or a
 gap fix, each settled in its own phase:
@@ -49,7 +50,8 @@ gap fix, each settled in its own phase:
 
 ## Guards every phase inherits
 
-- Every default resolves, or names an alternative, on US, UK, German, AZERTY, Swiss-German, Nordic and Czech layouts.
+- Every default resolves on the ten reference layouts (US, UK, German, AZERTY, Spanish, Italian, Nordic, Polish,
+  Swiss-German, Czech), or sits on the layout matrix's gap list with the phase that removes it.
 - No command depends on a numpad key, the Menu key or a Home/End/PageUp/PageDown key without an alternative.
 - No chord means two commands in overlapping scopes.
 
