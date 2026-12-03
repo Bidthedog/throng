@@ -2,7 +2,8 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * 081 US7 (#724, FR-060 – FR-063) — the File Explorer follows the active PREVIEW's source file.
+ * 081 US7 (#724, FR-061, FR-062) — the File Explorer follows the active PREVIEW's source file. #794 put the
+ * editor and preview follows under the one setting, `explorer.autoRevealActiveFile` (superseding FR-060, FR-063).
  *
  * Layer: component — the follow is a React hook (`useFollowActiveFile` in `file-tree.tsx`) joining the
  * workspace layout with the editor and preview stores; a unit test cannot run a hook, and nothing here
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * `active-editor-file.test.ts` does.
  *
  * Mutations that redden this file: drop the `kind === 'preview'` check in `useActivePreviewFilePath`
- * (the stale-preview case), read `autoRevealActiveFile` for previews (the independence cases), and pass
+ * (the stale-preview case), ignore `follow` for either kind of panel (the one-setting cases), and pass
  * `{ focus: true }` (every positive asserts the options).
  */
 
@@ -64,8 +65,7 @@ function layoutOf(panels: Array<{ id: string; kind: string }>, activeId: string)
 }
 
 interface Follow {
-  followEditor: boolean;
-  followPreview: boolean;
+  follow: boolean;
 }
 
 function follow(opts: Follow) {
@@ -90,7 +90,7 @@ describe('Follow the active preview (081 FR-061)', () => {
     preview('pv1', 'C:/proj/docs/readme.md');
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
 
-    const reveal = follow({ followEditor: false, followPreview: true });
+    const reveal = follow({ follow: true });
 
     expect(reveal).toHaveBeenCalledWith('docs/readme.md', { focus: false, silent: true });
   });
@@ -106,7 +106,7 @@ describe('Follow the active preview (081 FR-061)', () => {
       'pv2',
     );
 
-    const reveal = follow({ followEditor: false, followPreview: true });
+    const reveal = follow({ follow: true });
 
     expect(reveal).toHaveBeenCalledTimes(1);
     expect(reveal).toHaveBeenCalledWith('b.md', { focus: false, silent: true });
@@ -118,53 +118,58 @@ describe('it leaves the tree unchanged (081 FR-061, FR-062)', () => {
     preview('pv1', 'C:/proj/docs/readme.md');
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
 
-    expect(follow({ followEditor: true, followPreview: false })).not.toHaveBeenCalled();
+    expect(follow({ follow: false })).not.toHaveBeenCalled();
   });
 
   it('when the source is outside the project root', () => {
     preview('pv1', 'D:/elsewhere/readme.md');
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
 
-    expect(follow({ followEditor: true, followPreview: true })).not.toHaveBeenCalled();
+    expect(follow({ follow: true })).not.toHaveBeenCalled();
   });
 
   it('when the preview has no state yet (no source)', () => {
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
 
-    expect(follow({ followEditor: true, followPreview: true })).not.toHaveBeenCalled();
+    expect(follow({ follow: true })).not.toHaveBeenCalled();
   });
 
   it('when the active panel is a terminal that was a preview, stale state and all', () => {
     preview('p1', 'C:/proj/stale.md');
     layoutOf([{ id: 'p1', kind: 'terminal' }], 'p1');
 
-    expect(follow({ followEditor: true, followPreview: true })).not.toHaveBeenCalled();
+    expect(follow({ follow: true })).not.toHaveBeenCalled();
   });
 });
 
-describe('the two follow settings are independent (081 FR-063)', () => {
-  it('the editor setting does not turn the preview follow on or off', () => {
+describe('one setting follows every panel that shows a file (#794)', () => {
+  it('follows a preview and an editor alike while it is on', () => {
     preview('pv1', 'C:/proj/a.md');
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
+    expect(follow({ follow: true })).toHaveBeenCalledWith('a.md', { focus: false, silent: true });
 
-    expect(follow({ followEditor: false, followPreview: true })).toHaveBeenCalledWith('a.md', { focus: false, silent: true });
-    expect(follow({ followEditor: true, followPreview: false })).not.toHaveBeenCalled();
-  });
-
-  it('the preview setting does not turn the editor follow on or off', () => {
     editors.push('e1');
     setEditorState('e1', { filePath: 'C:/proj/src/x.ts', displayName: 'x.ts' });
     layoutOf([{ id: 'e1', kind: 'editor' }], 'e1');
+    expect(follow({ follow: true })).toHaveBeenCalledWith('src/x.ts', { focus: false, silent: true });
+  });
 
-    expect(follow({ followEditor: true, followPreview: false })).toHaveBeenCalledWith('src/x.ts', { focus: false, silent: true });
-    expect(follow({ followEditor: false, followPreview: true })).not.toHaveBeenCalled();
+  it('follows neither while it is off', () => {
+    preview('pv1', 'C:/proj/a.md');
+    layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
+    expect(follow({ follow: false })).not.toHaveBeenCalled();
+
+    editors.push('e1');
+    setEditorState('e1', { filePath: 'C:/proj/src/x.ts', displayName: 'x.ts' });
+    layoutOf([{ id: 'e1', kind: 'editor' }], 'e1');
+    expect(follow({ follow: false })).not.toHaveBeenCalled();
   });
 });
 
 /*
  * #794 — the followed preview's source carries the same active-file mark as an editor's file, so the
  * row says which file you are reading while the selection highlight is hidden (the pane is not active).
- * The mark, like the editor's, does not depend on the follow settings: they ask the tree to MOVE.
+ * The mark, like the editor's, does not depend on the follow setting: it asks the tree to MOVE.
  */
 describe('the active preview’s source is marked like the active editor’s file (#794)', () => {
   function mark(opts: Follow): string | null {
@@ -177,14 +182,14 @@ describe('the active preview’s source is marked like the active editor’s fil
     preview('pv1', 'C:/proj/docs/readme.md');
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
 
-    expect(mark({ followEditor: true, followPreview: true })).toBe('docs/readme.md');
-    expect(mark({ followEditor: false, followPreview: false })).toBe('docs/readme.md');
+    expect(mark({ follow: true })).toBe('docs/readme.md');
+    expect(mark({ follow: false })).toBe('docs/readme.md');
   });
 
   it('marks nothing for a source outside the root', () => {
     preview('pv1', 'D:/elsewhere/readme.md');
     layoutOf([{ id: 'pv1', kind: 'preview' }], 'pv1');
 
-    expect(mark({ followEditor: true, followPreview: true })).toBeNull();
+    expect(mark({ follow: true })).toBeNull();
   });
 });

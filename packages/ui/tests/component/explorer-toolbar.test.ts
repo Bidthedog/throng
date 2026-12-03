@@ -23,12 +23,13 @@
  *   - That an icon SET's artwork is drawn. `Icon` has its own component test; the toolbar's claim is
  *     only that it draws through `Icon` at all.
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ICON_SET, DEFAULT_KEYBINDINGS, type Keybindings } from '@throng/core';
 import { ExplorerToolbar } from '../../src/renderer/explorer/toolbar.js';
+import { ConfigProvider } from '../../src/renderer/config/config-store.js';
 import { registerQuickOpen } from '../../src/renderer/navigate/navigation-store.js';
 import {
   registerFindInFilesOpener,
@@ -111,6 +112,8 @@ describe('the shape of the toolbar (V1, V5)', () => {
       'Find in Files',
       'New folder',
       'Delete',
+      // #794 — the one setting toggle, last.
+      'Follow the active file: enabled',
     ]);
   });
 
@@ -359,6 +362,54 @@ describe('a tree action with no handler is an action with nothing to act on', ()
   });
 });
 
+
+/*
+ * #794 — Follow the active file on the toolbar: a setting toggle over `explorer.autoRevealActiveFile`, the one
+ * setting every panel that shows a file follows by. It holds no state of its own: pressed is what the window's
+ * config store says, and a click writes the flipped value as a key-scoped patch.
+ */
+describe('the Follow the active file toggle (#794)', () => {
+  const toggle = (): HTMLElement => screen.getByTestId('explorer-follow-active-file');
+
+  afterEach(() => Reflect.deleteProperty(window, 'throng'));
+
+  it('is pressed by default, drawn as a setting toggle', () => {
+    mount();
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle()).toHaveAttribute('title', 'Follow the active file: enabled');
+    expect(toggle().className).toContain('setting-toggle');
+  });
+
+  it('is enabled with no project open: the setting holds either way', () => {
+    mount({ onExpand: undefined, onCollapseAll: undefined, onNewFolder: undefined, onDelete: undefined, quickOpenEnabled: false, findInFilesEnabled: false });
+    expect(toggle()).toBeEnabled();
+  });
+
+  it('shows the stored value, and a click writes its opposite to the one key', async () => {
+    const writePatch = vi.fn((_id: unknown, _changes: unknown) => Promise.resolve({ ok: true }));
+    Reflect.set(window, 'throng', {
+      config: {
+        get: () => Promise.resolve({ settings: { explorer: { autoRevealActiveFile: false } } }),
+        onChange: () => () => {},
+        writePatch,
+      },
+    });
+    const user = userEvent.setup({ delay: null });
+    render(
+      createElement(
+        ConfigProvider,
+        null,
+        createElement(ExplorerToolbar, { keybindings: DEFAULT_KEYBINDINGS, quickOpenEnabled: true, findInFilesEnabled: true }),
+      ),
+    );
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'false'));
+    expect(toggle()).toHaveAttribute('title', 'Follow the active file: disabled');
+
+    await user.click(toggle());
+
+    expect(writePatch).toHaveBeenCalledWith({ kind: 'settings' }, [{ path: ['explorer', 'autoRevealActiveFile'], value: true }]);
+  });
+});
 
 // MOVED DOWN (pass 2): the toolbar control's stylesheet guards (FR-079, FR-079a) read `explorer.css` as
 // text and render nothing; they are `unit/explorer-toolbar-css.test.ts`.

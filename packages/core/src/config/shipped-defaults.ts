@@ -431,6 +431,9 @@ import { setAtPath } from './metadata.js';
 //
 // NOT bumped by #781, for 045 round five's reason above. It retires one setting, `editor.warnOnMissingFile`, and the
 // per-field parse drops a persisted value on every read with no version gate. A bump would carry no payload.
+//
+// NOT bumped by #794, for the same reason: it retires `explorer.autoRevealActivePreview`, folded into
+// `explorer.autoRevealActiveFile`, and the per-field parse drops the persisted value on every read.
 export const SHIPPED_DEFAULTS_VERSION = 45;
 
 /**

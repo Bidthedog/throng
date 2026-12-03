@@ -221,6 +221,8 @@ export const ICON_KEYS = [
   'eyedropper',
   // #785 — the menu button that stands in for a narrow panel's title-bar buttons and its close button.
   'panelActions',
+  // #794 — the File Explorer toolbar's Follow the active file toggle.
+  'followActiveFile',
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -626,6 +628,7 @@ export const ICON_KEY_DESCRIPTIONS: Readonly<Record<IconKey, string>> = {
   eyedropper: 'The icon on Pick from Screen in the colour picker, which takes the colour of any point on the screen.',
   panelActions:
     'The icon on the menu button a narrow panel shows in place of its title-bar buttons and its close button, which lists every one of them when clicked.',
+  followActiveFile: 'The icon on the File Explorer toolbar toggle that turns Follow the active file on and off.',
 };
 
 /** Is `value` one of the icon keys? */

@@ -72,6 +72,19 @@
   color: var(--throng-colour-danger);
 }
 
+/* #794 — Follow the active file is a setting toggle (`setting-toggle.css` draws on and off). On the toolbar it takes the
+   toolbar's own surfaces: the pressed and hover background of the buttons beside it, and the off line's outline cut
+   in the pane's background rather than the status strip's. */
+.explorer-toolbar__btn.setting-toggle[aria-pressed='true'],
+:where(body:not([data-window-blurred])) .explorer-toolbar__btn.setting-toggle:hover {
+  background: var(--throng-colour-hoverSurface);
+}
+
+.explorer-toolbar__btn.setting-toggle[aria-pressed='false']::after,
+.explorer-toolbar__btn.setting-toggle[aria-pressed='false']:hover::after {
+  box-shadow: 0 0 0 1px var(--bg-raised);
+}
+
 .explorer-toolbar__btn:disabled {
   opacity: 0.4;
   cursor: default;
@@ -174,7 +187,7 @@
   box-shadow: inset 2px 0 0 var(--throng-colour-accent);
 }
 
-/* #794 — the row a reveal just landed on (Follow the active editor or preview, Find in File Explorer) blinks
+/* #794 — the row a reveal just landed on (Follow the active file, Find in File Explorer) blinks
    twice in the accent and fades, as a panel opened from File Explorer does (047 FR-083, theme.css `panel-flash`).
    An overlay animating opacity only (Constitution XII), never in the pointer's way; `use-explorer-data.ts`
    clears the class after FLASH_DURATION_MS, which this duration matches. The active-file mark underneath stays. */

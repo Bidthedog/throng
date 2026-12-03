@@ -688,21 +688,13 @@ export const SETTINGS_METADATA: MetadataRegistry = [
     clearable: true, // empty = exclude nothing; the parser honours an explicit empty list
   },
   {
-    // #188 — the tree follows the active editor. Grouped with the other explorer settings because
-    // it is the TREE's behaviour that changes, even though the editor is what triggers it.
+    // #188, #794 — the tree follows the active panel's file, an editor's or a preview's source, under one
+    // setting (081's separate preview follow merged in). Grouped with the explorer settings because it is the
+    // TREE's behaviour that changes. The File Explorer toolbar's Follow the active file toggle flips it.
     key: 'explorer.autoRevealActiveFile',
-    label: 'Follow the active editor',
+    label: 'Follow the active file',
     description:
-      "Select the active editor's file in File Explorer, opening its folders to show it.",
-    group: 'File Explorer',
-    control: 'toggle',
-  },
-  {
-    // 081 FR-060 (#724) — the preview sibling of the editor follow, independent of it (FR-063).
-    key: 'explorer.autoRevealActivePreview',
-    label: 'Follow the active preview',
-    description:
-      "Select the active preview's source file in File Explorer, opening its folders to show it.",
+      "Centre and select the active editor's or preview's file in File Explorer, opening its folders.",
     group: 'File Explorer',
     control: 'toggle',
   },

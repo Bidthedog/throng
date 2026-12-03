@@ -620,6 +620,9 @@
     },
     "panelActions": {
       "lucide": "menu"
+    },
+    "followActiveFile": {
+      "lucide": "locate"
     }
   }
 }
