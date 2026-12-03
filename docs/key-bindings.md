@@ -90,9 +90,9 @@ Decrease the interface zoom level.
 
 Return the interface zoom to 100%.
 
-**Default:** `Ctrl+Shift+Alt+Numpad0` · **Scope:** Everywhere
+**Default:** `Ctrl+Shift+Alt+Numpad0`, `Ctrl+Shift+Alt+0` · **Scope:** Everywhere
 
-Return the interface zoom to 100%. The keypad zero only: the main-row `0` does not reset the window zoom, and a keyboard with no keypad has no keyboard route to it.
+Return the interface zoom to 100%, from the keypad zero or the main-row `0`, so a keyboard with no keypad can reset it too.
 
 ## Focus & Zoom
 
@@ -439,9 +439,9 @@ Open the user guide in throng's Help window at the section for what has focus (a
 
 Open Preferences at its Settings tab.
 
-**Default:** `Cmd+,` · **Scope:** Everywhere
+**Default:** `Ctrl+,` (`Cmd+,` on a Mac) · **Scope:** Everywhere
 
-macOS only: open Preferences at its Settings tab.
+The chord VS Code uses for its settings. A shell reads nothing on `Ctrl+,`, so it works with focus in a terminal too.
 
 ### Install 'throng' command
 
@@ -1449,7 +1449,6 @@ different:
 | Column select down | `editor.columnSelectDown` | `Ctrl+Option+Shift+ArrowDown` | Option+Arrow keeps moving by word |
 | Column select left | `editor.columnSelectLeft` | `Ctrl+Option+Shift+ArrowLeft` | Option+Arrow keeps moving by word |
 | Column select right | `editor.columnSelectRight` | `Ctrl+Option+Shift+ArrowRight` | Option+Arrow keeps moving by word |
-| Open Settings | `app.settings` | `Cmd+,` | The Mac convention; macOS only |
 
 Column selection with the mouse uses Option. A link in a terminal or editor opens with Cmd+click.
 
@@ -1486,15 +1485,16 @@ the same way on every layout. Three consequences:
 - **Letters are the key in the US position.** On a French AZERTY keyboard, `Ctrl+Shift+Alt+M` (Focus
   File Explorer) is the key labelled **,**. B, G, N, J, K and V sit in the same place on AZERTY and
   QWERTZ as on a UK or US keyboard, so the three focus chords still run left to right.
-- **The window zoom's + and - are the keys beside 0 on a US keyboard.** On German, Spanish and
-  Italian layouts the keys labelled **+** and **-** sit elsewhere and don't fire it; on Nordic
-  layouts the key labelled **+** is in the US **-** position, so Ctrl+Shift+Alt with it zooms
-  **out**. The keypad **+** and **-** work on every layout. Resetting the window zoom needs the
-  numeric keypad on every layout.
+- **The window zoom's + and - are the two keys right of 0**, whatever they are labelled: on a
+  German keyboard, `Ctrl+Shift+Alt` with **ß** zooms out and with **´** zooms in. On Nordic layouts
+  the key labelled **+** is in the US **-** position, so Ctrl+Shift+Alt with it zooms **out**. The
+  keypad **+** and **-** work on every layout, and `Ctrl+Shift+Alt+0` resets the zoom from the main
+  row.
 - **A few AltGr+Shift characters are taken.** Where AltGr+Shift types a character on a key a
   Ctrl+Shift+Alt chord uses, the chord wins and the character doesn't type: **Ń** (N) on Polish
   (programmer's); **Ñ** (N) and **Þ** (T) on US-International; and **Ț** (T) on Romanian
-  (Programmers). UK, German, French, Spanish, Italian and Nordic layouts lose none. B, G, M, J, K and V
+  (Programmers). On Windows the window zoom's three keys can take one too where a layout puts an
+  AltGr+Shift character there, such as **—** on the Polish **-** key. B, G, M, J, K and V
   carry no AltGr+Shift character on any of these layouts, and no default uses P or F, so
   US-International's **Ö** (P) types. If you type one of these, rebind the chord. Characters typed
   with AltGr *without* Shift (**€**, **@**, **{**, **µ** and the rest) still type.

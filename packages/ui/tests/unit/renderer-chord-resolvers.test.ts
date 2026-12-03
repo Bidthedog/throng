@@ -178,7 +178,7 @@ describe('every Ctrl+Shift+Alt default resolves on all five layouts (046 T106, F
    * Numpad0 resolves regardless of NumLock (key `'0'` vs the Shift+NumLock quirk `'Insert'`), both
    * asserted directly here.
    */
-  it('zoom.reset resolves from Numpad0 regardless of what NumLock makes the key report, and Digit0 no longer resolves it at all', () => {
+  it('zoom.reset resolves from Numpad0 regardless of what NumLock makes the key report, and from Digit0 (083 Phase 1)', () => {
     // With NumLock on and Shift held, a real keyboard reports key "Insert" for Numpad0 (FR-104's
     // documented quirk); with NumLock off, or without Shift, it reports "0". Either way `code` stays
     // "Numpad0", which is what this round's fix matches on.
@@ -189,8 +189,9 @@ describe('every Ctrl+Shift+Alt default resolves on all five layouts (046 T106, F
     const zeroKey = { ...insertKey, key: '0' };
     expect(resolve(zeroKey)).toBe('zoom.reset');
 
+    // Re-pinned for 083 Phase 1: the main-row 0 is zoom.reset's second chord now.
     const mainRow = chordEventOnLayout('US', 'Digit0', { ctrlKey: true, shiftKey: true, altKey: true });
-    expect(resolve(mainRow)).not.toBe('zoom.reset');
+    expect(resolve(mainRow)).toBe('zoom.reset');
   });
 });
 

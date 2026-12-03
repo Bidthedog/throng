@@ -582,7 +582,10 @@ const WINDOWS_BINDINGS: PlatformBindings = {
      */
     'zoom.in': ['Ctrl+Shift+Alt++'],
     'zoom.out': ['Ctrl+Shift+Alt+-'],
-    'zoom.reset': ['Ctrl+Shift+Alt+Numpad0'],
+    // 083 Phase 1 (decision 3): the main-row 0 joins the keypad zero, so a keyboard with no keypad can reset the
+    // window zoom. The keypad zero stays first, the 046 FR-114 chord; this supersedes FR-114's "main-row 0 resets no
+    // window zoom" for the window zoom, as FR-127 did for the panel zoom.
+    'zoom.reset': ['Ctrl+Shift+Alt+Numpad0', 'Ctrl+Shift+Alt+0'],
     // Per-panel-type zoom (012) — TIER 2, Ctrl+Alt family, unchanged chord. It gains the gesture
     // the window zoom just gave up (FR-106): a Ctrl+wheel or Ctrl+middle-click now zooms the panel
     // under the pointer, never the window. Its own reset moved to Numpad0 alongside zoom.reset's,
@@ -678,8 +681,9 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     // 057 (R15) — G for "go": tier 1, in neither the reserved nor the shadowable terminal tier.
     'focus.nextMarkedPanel': ['Ctrl+Shift+Alt+G'],
     'menu.open': ['Shift+F10', 'ContextMenu'],
-    // 070 — unbound here: the cog menu opens Preferences on Windows and Linux. macOS binds Cmd+, (its override).
-    'app.settings': [],
+    // 083 Phase 1 (decision 1): VS Code's Ctrl+, — the chord macOS already ships as Cmd+, (its override). A recorded
+    // exception to the window family. It supersedes 070's unbound row here.
+    'app.settings': ['Ctrl+,'],
     // 070 FR-024a — macOS only, and unbound there too: the app menu is the route.
     'app.installCommandLine': [],
     'app.uninstallCommandLine': [],
@@ -1012,8 +1016,6 @@ export const MACOS_BINDING_OVERRIDES: Readonly<Record<string, readonly string[]>
   'editor.columnSelectDown': ['Ctrl+Shift+Alt+ArrowDown'],
   'editor.columnSelectLeft': ['Ctrl+Shift+Alt+ArrowLeft'],
   'editor.columnSelectRight': ['Ctrl+Shift+Alt+ArrowRight'],
-  // Unbound on Windows and Linux; Cmd+, is where every Mac app keeps Settings.
-  'app.settings': ['Meta+,'],
 };
 
 /**

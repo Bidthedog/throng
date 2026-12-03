@@ -17,7 +17,7 @@ The preferences window has three tabs: **Settings**, **Key Bindings** and **Them
 throng without blocking it, so you can watch a change land while you make it.
 
 1. Click the cog at the top right of the window.
-2. Choose **Settings**. On macOS, **Cmd+,** gets you there too.
+2. Choose **Settings**. **Ctrl+,** (**Cmd+,** on a Mac) gets you there too.
 
 ![The preferences window, on its Settings tab](images/preferences/change-a-setting.png)
 

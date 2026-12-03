@@ -12,7 +12,7 @@ family; **keypad on Linux**, reached on Linux from the keypad only; **unbound**,
 | Command | Windows | Linux | macOS | Menu | VS Code | Flags |
 |---|---|---|---|---|---|---|
 | `app.installCommandLine` | – | = | – | macOS app menu ▸ throng ▸ Install 'throng' command; Command-line notice ▸ Install 'throng' command icon (when the link is broken) | – | unbound |
-| `app.settings` | – | = | `Meta+,` | Title bar ▸ Settings menu (cog) ▸ Settings; macOS app menu ▸ throng ▸ Settings… | Ctrl+, |  |
+| `app.settings` | `Ctrl+,` | = | `Meta+,` | Title bar ▸ Settings menu (cog) ▸ Settings; macOS app menu ▸ throng ▸ Settings… | Ctrl+, | exception |
 | `app.uninstallCommandLine` | – | = | – | macOS app menu ▸ throng ▸ Uninstall 'throng' command | – | unbound |
 | `focus.notice` | `Ctrl+Shift+Alt+V` | = | `Shift+Alt+Meta+V` | – | – |  |
 | `help.open` | `F1` | = | `F1` | Title bar ▸ Settings menu (cog) ▸ Help | – | exception |
@@ -22,7 +22,7 @@ family; **keypad on Linux**, reached on Linux from the keypad only; **unbound**,
 | `view.resourceMonitor` | `Ctrl+Shift+Alt+Y` | = | `Shift+Alt+Meta+Y` | Title bar ▸ Settings menu (cog) ▸ Resource Monitor; Status bar ▸ Resource readout (Open Resource Monitor) | – |  |
 | `zoom.in` | `Ctrl+Shift+Alt++` | = | `Shift+Alt+Meta++` | – | Ctrl+= |  |
 | `zoom.out` | `Ctrl+Shift+Alt+-` | = | `Shift+Alt+Meta+-` | – | Ctrl+- |  |
-| `zoom.reset` | `Ctrl+Shift+Alt+Numpad0` | = | `Shift+Alt+Meta+Numpad0` | – | Ctrl+Numpad0 |  |
+| `zoom.reset` | `Ctrl+Shift+Alt+Numpad0` `Ctrl+Shift+Alt+0` | = | `Shift+Alt+Meta+Numpad0` `Shift+Alt+Meta+0` | – | Ctrl+Numpad0 |  |
 
 ## Pane (23): `Ctrl+Shift+Alt`
 

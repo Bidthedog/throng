@@ -168,19 +168,20 @@ describe('zoom.reset / panel.zoomReset — the FR-080 routing split under the ti
     const label = 'a terminal';
     const getEl = (): HTMLElement => terminalEl;
 
-    it(`the main-row Ctrl+Shift+Alt+0 (Digit0) no longer resets the window zoom (FR-114), with focus in ${label}`, async () => {
+    // Re-pinned for 083 Phase 1, which supersedes FR-114 for the window reset as FR-127 did for the panel's.
+    it(`the main-row Ctrl+Shift+Alt+0 (Digit0) resets the window zoom, never a panel (083 Phase 1), with focus in ${label}`, async () => {
       await mount();
       const el = getEl();
       el.focus();
       const notPrevented = pressChord(el, 'Ctrl+Shift+Alt+0');
-      expect(notPrevented, 'the main-row 0 names no shipped chord any more — it must not be captured').toBe(true);
-      expect(zoomReset).not.toHaveBeenCalled();
-      expect(resetZoom).not.toHaveBeenCalled();
+      expect(notPrevented, 'Ctrl+Shift+Alt+0 must be captured by the window listener').toBe(false);
+      expect(zoomReset, 'zoom.reset must reach the app-wide reset').toHaveBeenCalled();
+      expect(resetZoom, 'the window reset must not reach the per-panel store').not.toHaveBeenCalled();
     });
 
     // Re-pinned in place for 046 iterate round 7 (FR-127), which supersedes FR-114 for the PANEL
     // reset only: `panel.zoomReset` ships the main-row `Ctrl+Alt+0` again, as a second chord beside
-    // Numpad0 (Constitution IV's named exception). The window reset stays Numpad0-only (above).
+    // Numpad0 (Constitution IV's named exception). 083 Phase 1 later gave the window reset the same pair (above).
     it(`the main-row Ctrl+Alt+0 (US, key "0") resets only the ACTIVE PANEL, never the window (FR-127), with focus in ${label}`, async () => {
       await mount();
       const el = getEl();

@@ -37,15 +37,16 @@ function after(doc: Doc): Doc {
 
 describe('the v16 keybindings upgrade (FR-127)', () => {
   it('is shipped-defaults version 16 or later (re-pinned: 047 bumps it to 17, then 18, then 049 to 19, then 20, then 054 to 21, then 054 MT-04 to 22)', () => {
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(46);
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(47);
   });
 
   it('panel.zoomReset ships Numpad0, then the main-row 0, then the gesture — or the cases below are vacuous', () => {
     expect(buildShippedDefaults().keybindings.bindings[PANEL_RESET]).toEqual(V16_PANEL_RESET);
   });
 
-  it('zoom.reset is unchanged — the main-row 0 still resets no window zoom', () => {
-    expect(buildShippedDefaults().keybindings.bindings['zoom.reset']).toEqual(['Ctrl+Shift+Alt+Numpad0']);
+  // Re-pinned for 083 Phase 1, which gives the window zoom reset the main-row 0 as version 16 gave the panel's.
+  it('zoom.reset keeps Numpad0 first, and has gained the main-row 0 since (083 Phase 1)', () => {
+    expect(buildShippedDefaults().keybindings.bindings['zoom.reset']).toEqual(['Ctrl+Shift+Alt+Numpad0', 'Ctrl+Shift+Alt+0']);
   });
 
   it('a saved version-15 default gains Ctrl+Alt+0', () => {

@@ -48,3 +48,21 @@ table exists, and Principle IV states the model.
 
 T001 → T002 → T003. T005 → T006 → T007 → T008. T002 → T009 → T010 → T011. T012 follows T002 and T008, since it
 quotes the register and the matrix. Phase 1 starts after this PR merges and its decisions file is approved.
+
+## Phase 1: App scope (User Stories 2 and 3)
+
+**Goal**: the four approved rows of [phases/01-app/decisions.md](./phases/01-app/decisions.md) ship, tested, with a
+hand-test plan. **Independent test**: `keybindings-083-app-scope.test.ts`, `window-zoom-physical-keys.test.ts` and the
+layout matrix pass, and the manual test plan is signed off.
+
+- [x] T016 [US2] Write failing tests for `Ctrl+,`, the second `zoom.reset` chord, version 47 and its upgrade in `packages/core/tests/unit/keybindings-083-app-scope.test.ts`, and for the physical `=` and `-` in `packages/ui/tests/unit/window-zoom-physical-keys.test.ts` and `packages/core/tests/unit/chord-capture.test.ts`
+- [x] T017 [US2] Ship `Ctrl+,` and `Ctrl+Shift+Alt+0` in `packages/core/src/config/keybindings.ts`, and match `=` and `-` physically in the window family in `packages/core/src/config/chord-capture.ts`
+- [x] T018 [US2] Bump shipped defaults to 47 with the `V46_KEYBINDINGS` and `V46_MACOS_KEYBINDINGS` guard sources in `packages/core/src/config/shipped-defaults.ts`
+- [x] T019 [US2] Give Settings its Key Bindings row on every platform in `packages/core/src/config/keybindings-metadata.ts`
+- [x] T020 [US2] Re-pin every test asserting the old values (version pins, `zoom.reset`'s single chord, Settings unbound, the 070 digest), each as a supersession
+- [x] T021 [US2] Record `app.settings` `Ctrl+,` in `CHORD_FAMILY_EXCEPTIONS`, and `zoom.reset` in the tier test's one-chord exceptions
+- [x] T022 [US2] Judge the layout matrix per command, and shrink `packages/ui/tests/shared/layout-matrix-known.json`; regenerate `specs/083-keyboard-review/audit.md`
+- [x] T023 [US2] Amend the constitution to 9.3.0 and `constitution-chords.md`
+- [x] T024 [P] [US2] Update `docs/key-bindings.md`, `site/guide/preferences.md` and `site/guide/layout.md`
+- [x] T025 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-app-scope.md`
+- [ ] T026 [US3] Build FR-011's check that a phase's manual test plan matches its defaults difference

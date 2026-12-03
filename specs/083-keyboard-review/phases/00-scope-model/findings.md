@@ -8,9 +8,9 @@ What the first matrix run found, by the phase that owns each row. The full list 
 
 | Phase | Command | Chord | Where it fails |
 |---|---|---|---|
-| 1 | `zoom.in`, `zoom.out` | `Ctrl+Shift+Alt++` / `-` | Keypad only: Linux on German, Spanish, Italian, Nordic, Swiss-German, Czech (`-` on French too); Windows on every non-US layout (XKB) |
-| 1 | `zoom.reset` | `Ctrl+Shift+Alt+Numpad0` | Keypad only, every layout and platform. No route on a compact keyboard (FR-016) |
-| 1 | `app.settings` | none on Windows and Linux | VS Code uses `Ctrl+,` (scope model) |
+| 1 (fixed) | `zoom.in`, `zoom.out` | `Ctrl+Shift+Alt++` / `-` | Keypad only: Linux on German, Spanish, Italian, Nordic, Swiss-German, Czech (`-` on French too); Windows on every non-US layout (XKB) |
+| 1 (fixed) | `zoom.reset` | `Ctrl+Shift+Alt+Numpad0` | Keypad only, every layout and platform. No route on a compact keyboard (FR-016) |
+| 1 (fixed) | `app.settings` | none on Windows and Linux | VS Code uses `Ctrl+,` (scope model) |
 | 2b | `focus.left/right/up/down` | `Ctrl+Shift+Alt+Arrow` | GNOME takes the main arrows; keypad only on Linux (scope model) |
 | 3 | `panel.zoomIn`, `panel.zoomOut` | `Ctrl+Alt++` / `-` | Keypad only: Windows on every non-US layout (XKB); Linux on Swiss-German (`+`) |
 | 3 | `panel.zoomReset` | `Ctrl+Alt+0` | Lost to AltGr on Windows non-US (XKB); needs Shift for the digit on French and Czech, so unreachable there on Linux |

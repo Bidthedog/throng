@@ -690,11 +690,13 @@ describe('zoom.reset ships its tier-1 default chord (046 US3, T048, FR-025/026, 
     Reflect.deleteProperty(window, 'throng');
   });
 
-  it('lists Ctrl+Shift+Alt+Numpad0 and nothing else', () => {
+  // Re-pinned for 083 Phase 1: the main-row Ctrl+Shift+Alt+0 joins the keypad zero.
+  it('lists Ctrl+Shift+Alt+Numpad0, then Ctrl+Shift+Alt+0, and nothing else', () => {
     mountTab();
     const row = screen.getByTestId('binding-zoom.reset-chord');
     expect(within(row).getByTestId('binding-zoom.reset-pill-0')).toHaveTextContent('Ctrl+Shift+Alt+Numpad0');
-    expect(within(row).queryByTestId('binding-zoom.reset-pill-1')).toBeNull();
+    expect(within(row).getByTestId('binding-zoom.reset-pill-1')).toHaveTextContent('Ctrl+Shift+Alt+0');
+    expect(within(row).queryByTestId('binding-zoom.reset-pill-2')).toBeNull();
   });
 
   /**
@@ -743,7 +745,7 @@ describe('zoom.reset ships its tier-1 default chord (046 US3, T048, FR-025/026, 
     return { resetBinding };
   }
 
-  it('resetting a user override restores the one default chord', async () => {
+  it('resetting a user override restores both default chords (083 Phase 1)', async () => {
     mountTabLive({ 'zoom.reset': ['Ctrl+9'] });
     const user = userEvent.setup({ delay: null });
 
@@ -755,7 +757,7 @@ describe('zoom.reset ships its tier-1 default chord (046 US3, T048, FR-025/026, 
     await waitFor(() => {
       const row = screen.getByTestId('binding-zoom.reset-chord');
       expect(within(row).getByTestId('binding-zoom.reset-pill-0')).toHaveTextContent('Ctrl+Shift+Alt+Numpad0');
-      expect(within(row).queryByTestId('binding-zoom.reset-pill-1')).toBeNull();
+      expect(within(row).getByTestId('binding-zoom.reset-pill-1')).toHaveTextContent('Ctrl+Shift+Alt+0');
     });
   });
 });

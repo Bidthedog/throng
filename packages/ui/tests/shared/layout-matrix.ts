@@ -95,30 +95,46 @@ export function reachStroke(stroke: string, layout: LayoutName, platform: Matrix
 const GESTURES = /\+?(WheelUp|WheelDown|MiddleClick)$/;
 
 /**
- * Every (platform, action, stroke) that is not reachable from the main keys on every layout, keyed
- * `platform action stroke`, with the layouts on which it is keypad-only or unreachable.
+ * Every (platform, command) that no chord reaches from the main keys on every layout, keyed
+ * `platform action chords`, with the layouts on which it is keypad-only or unreachable.
  */
 export function layoutGaps(): Record<string, { keypadOnly: LayoutName[]; unreachable: LayoutName[] }> {
   const gaps: Record<string, { keypadOnly: LayoutName[]; unreachable: LayoutName[] }> = {};
   for (const platform of MATRIX_PLATFORMS) {
     const table = shippedBindingsFor(platform).bindings;
     for (const action of Object.keys(table).sort() as ActionId[]) {
-      for (const token of table[action] ?? []) {
-        if (GESTURES.test(token)) continue;
-        for (const stroke of splitStrokes(token) ?? [token]) {
-          const keypadOnly: LayoutName[] = [];
-          const unreachable: LayoutName[] = [];
-          for (const layout of LAYOUT_NAMES) {
-            const reach = reachStroke(stroke, layout, platform);
-            if (reach === 'keypad') keypadOnly.push(layout);
-            if (reach === 'none') unreachable.push(layout);
-          }
-          if (keypadOnly.length + unreachable.length > 0) {
-            gaps[`${platform} ${action} ${normalizeToken(stroke)}`] = { keypadOnly, unreachable };
-          }
-        }
+      const chords = (table[action] ?? []).filter((t) => !GESTURES.test(t));
+      if (chords.length === 0) continue;
+      const keypadOnly: LayoutName[] = [];
+      const unreachable: LayoutName[] = [];
+      for (const layout of LAYOUT_NAMES) {
+        const reach = reachCommand(chords, layout, platform);
+        if (reach === 'keypad') keypadOnly.push(layout);
+        if (reach === 'none') unreachable.push(layout);
+      }
+      if (keypadOnly.length + unreachable.length > 0) {
+        gaps[`${platform} ${action} ${chords.map(normalizeToken).join(' | ')}`] = { keypadOnly, unreachable };
       }
     }
   }
   return gaps;
+}
+
+const RANK: Readonly<Record<Reach, number>> = { none: 0, keypad: 1, main: 2 };
+
+/**
+ * How a command is reached on one layout: by its best chord, where a chord is only as reachable as its least
+ * reachable stroke. A keypad-only chord is no gap when the same command has a chord on the main keys (083 Phase 1).
+ */
+function reachCommand(chords: readonly string[], layout: LayoutName, platform: MatrixPlatform): Reach {
+  let best: Reach = 'none';
+  for (const token of chords) {
+    let chord: Reach = 'main';
+    for (const stroke of splitStrokes(token) ?? [token]) {
+      const r = reachStroke(stroke, layout, platform);
+      if (RANK[r] < RANK[chord]) chord = r;
+    }
+    if (RANK[chord] > RANK[best]) best = chord;
+  }
+  return best;
 }

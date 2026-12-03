@@ -217,11 +217,15 @@ describe('the v13 keybindings upgrade (FR-108)', () => {
      * who happened to have any command on the main-row `Ctrl+Shift+Alt+0` was wrongly refused the
      * `zoom.reset` upgrade before this fix. `sameBindingToken` (keybindings.ts) no longer folds
      * `Numpad0` onto `'0'`, which is what makes the two compare as genuinely different chords here.
+     *
+     * Re-pinned for 083 Phase 1: `zoom.reset` now ships the main-row `Ctrl+Shift+Alt+0` too, so a saved
+     * `Ctrl+Shift+Alt+0` on another command IS a real collision with the shipped value, and the move is refused. The
+     * keypad zero still compares as its own chord: a saved `Ctrl+Shift+Alt+Numpad0` elsewhere refuses it as well.
      */
-    it('no longer refuses the move over Ctrl+Shift+Alt+0 (main-row) — it is a DIFFERENT chord from the real Numpad0 target', () => {
+    it('refuses the move over Ctrl+Shift+Alt+0 (main-row), which the shipped value now holds (083 Phase 1)', () => {
       const doc = v11Document({ 'search.replaceAll': ['Ctrl+Shift+Alt+0'] });
       const plan = planKeybindingsUpgrade(doc);
-      expect(plan.find((l) => l.action === 'zoom.reset')?.value).toEqual(V13['zoom.reset']);
+      expect(plan.find((l) => l.action === 'zoom.reset')).toBeUndefined();
     });
 
     it('also fires from the v12 source against the real v13 target', () => {

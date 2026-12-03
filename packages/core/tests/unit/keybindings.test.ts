@@ -42,8 +42,8 @@ describe('Keybindings resolver (FR-033)', () => {
     expect(resolveAction(kb, { ctrl: true, key: '=' }, 'editor')).toBeNull();
     expect(resolveAction(kb, { ctrl: true, key: '-' }, 'editor')).toBeNull();
     expect(resolveAction(kb, { ctrl: true, key: '0' }, 'editor')).toBeNull();
-    // The main-row 0 (Digit0's produced key) no longer resets either zoom — only Numpad0 does.
-    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: '0' }, 'editor')).not.toBe('zoom.reset');
+    // 083 Phase 1 supersedes 046 FR-114 for the window zoom: the main-row 0 resets it too, beside Numpad0.
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: '0' }, 'editor')).toBe('zoom.reset');
     expect(resolveAction(kb, { key: 'F11' }, 'editor')).toBe('view.fullscreen');
     // Pane toggles — letters match case-insensitively (DOM keydown reports "b"/"n").
     // 046: these ship on Ctrl+SHIFT+ALT+J / Ctrl+SHIFT+ALT+K (iterate round 3, FR-117; B and N
@@ -296,10 +296,11 @@ describe('Keybindings resolver (FR-033)', () => {
    * 'Zoom Reset' key bindings need to use the numpad zero, NOT the 0 key." Both chords' key segment
    * moves from the main-row `0` to `Numpad0`; the main-row `0` key no longer resets either zoom.
    */
-  describe('zoom.reset — a single Ctrl+Shift+Alt+Numpad0 chord, no gesture (FR-102, FR-107, FR-114)', () => {
+  // Re-pinned for 083 Phase 1: zoom.reset gains the main-row 0 beside Numpad0, superseding FR-114 for the window zoom.
+  describe('zoom.reset — Ctrl+Shift+Alt+Numpad0 and the main-row Ctrl+Shift+Alt+0, no gesture (FR-102, FR-107, 083 Phase 1)', () => {
     // Re-pinned for 046 FR-127 (iterate round 7): panel.zoomReset also ships the main-row Ctrl+Alt+0.
-    it('ships exactly Ctrl+Shift+Alt+Numpad0, and panel.zoomReset ships Ctrl+Alt+Numpad0, Ctrl+Alt+0 and the middle-click gesture', () => {
-      expect(DEFAULT_KEYBINDINGS.bindings['zoom.reset']).toEqual(['Ctrl+Shift+Alt+Numpad0']);
+    it('ships Ctrl+Shift+Alt+Numpad0 and Ctrl+Shift+Alt+0, and panel.zoomReset ships Ctrl+Alt+Numpad0, Ctrl+Alt+0 and the middle-click gesture', () => {
+      expect(DEFAULT_KEYBINDINGS.bindings['zoom.reset']).toEqual(['Ctrl+Shift+Alt+Numpad0', 'Ctrl+Shift+Alt+0']);
       expect(DEFAULT_KEYBINDINGS.bindings['panel.zoomReset']).toEqual([
         'Ctrl+Alt+Numpad0',
         'Ctrl+Alt+0',
@@ -312,10 +313,9 @@ describe('Keybindings resolver (FR-033)', () => {
       expect(resolveAction(DEFAULT_KEYBINDINGS, { ctrl: true, key: '0' }, 'editor')).toBeNull();
     });
 
-    // Re-pinned for 046 FR-127: the main-row 0 still resets no WINDOW zoom (FR-114 stands for
-    // zoom.reset), but Ctrl+Alt+0 now resets the panel.
-    it('the main-row Ctrl+Shift+Alt+0 (Digit0) resets no window zoom; Ctrl+Alt+0 resets the panel (FR-114, FR-127)', () => {
-      expect(resolveAction(DEFAULT_KEYBINDINGS, { ctrl: true, shift: true, alt: true, key: '0' }, 'editor')).not.toBe('zoom.reset');
+    // Re-pinned for 083 Phase 1: the main-row 0 resets the window zoom as Ctrl+Alt+0 resets the panel (FR-127).
+    it('the main-row Ctrl+Shift+Alt+0 (Digit0) resets the window zoom; Ctrl+Alt+0 resets the panel (083 Phase 1, FR-127)', () => {
+      expect(resolveAction(DEFAULT_KEYBINDINGS, { ctrl: true, shift: true, alt: true, key: '0' }, 'editor')).toBe('zoom.reset');
       expect(resolveAction(DEFAULT_KEYBINDINGS, { ctrl: true, alt: true, key: '0' }, 'editor')).toBe('panel.zoomReset');
     });
 
@@ -328,10 +328,10 @@ describe('Keybindings resolver (FR-033)', () => {
       expect(resolveAction(custom, { ctrl: true, key: '9' }, 'editor')).toBe('zoom.reset');
     });
 
-    it('resetting the binding restores the single default chord', () => {
+    it('resetting the binding restores both default chords', () => {
       const overridden = parseKeybindings({ bindings: { 'zoom.reset': ['Ctrl+9'] } });
       const restored = resetBindingValue(overridden, 'zoom.reset');
-      expect(restored?.bindings['zoom.reset']).toEqual(['Ctrl+Shift+Alt+Numpad0']);
+      expect(restored?.bindings['zoom.reset']).toEqual(['Ctrl+Shift+Alt+Numpad0', 'Ctrl+Shift+Alt+0']);
     });
   });
 
