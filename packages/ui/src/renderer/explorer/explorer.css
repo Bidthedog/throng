@@ -174,6 +174,31 @@
   box-shadow: inset 2px 0 0 var(--throng-colour-accent);
 }
 
+/* #794 — the row a reveal just landed on (Follow the active editor or preview, Find in File Explorer) blinks
+   twice in the accent and fades, as a panel opened from File Explorer does (047 FR-083, theme.css `panel-flash`).
+   An overlay animating opacity only (Constitution XII), never in the pointer's way; `use-explorer-data.ts`
+   clears the class after FLASH_DURATION_MS, which this duration matches. The active-file mark underneath stays. */
+.tree-row--flash {
+  position: relative;
+}
+
+.tree-row--flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--throng-colour-accent);
+  background: var(--throng-colour-explorerActiveFile);
+  pointer-events: none;
+  opacity: 0;
+  animation: panel-flash 900ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-row--flash::after {
+    animation-name: panel-flash-still;
+  }
+}
+
 /* react-arborist gives every row a roving `tabindex` and calls `.focus()` on the highlighted one, so
    Chromium drew its default focus ring around it. That was a SECOND highlight saying the same thing
    as the selected row's background — and since the arrow keys now move the selection itself

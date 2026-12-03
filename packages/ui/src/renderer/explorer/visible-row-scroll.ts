@@ -14,13 +14,16 @@
  * off screen, or half under an edge, still scrolls exactly as before, keyboard navigation included —
  * and a row in view vertically still gets react-arborist's HORIZONTAL reveal (#220), which is the
  * half of `scrollTo` react-window never did and has nothing wrong with it.
+ *
+ * A CENTRED scroll passes straight through (#794): a reveal (Follow the active editor or preview, Find in
+ * File Explorer) puts its row on the pane's middle line even when the row is already in view.
  */
 
 const GUARDED = Symbol('throng.visibleRowScroll');
 
 /** The slice of `TreeApi` the guard reads. Narrow, so a test can stand one up without a tree. */
 export interface ScrollableTree {
-  scrollTo: (identity: unknown, align?: never) => Promise<void> | undefined;
+  scrollTo: (identity: unknown, align?: 'auto' | 'smart' | 'center' | 'end' | 'start') => Promise<void> | undefined;
   readonly idToIndex: Record<string, number>;
   readonly rowHeight: number;
   readonly listEl: { current: HTMLElement | null };
@@ -45,7 +48,7 @@ export function rowFullyVisible(el: HTMLElement, index: number, rowHeight: numbe
   return top >= el.scrollTop && top + rowHeight <= el.scrollTop + el.clientHeight;
 }
 
-/** Wrap the tree's `scrollTo` once, so a row already in full view is left where it is. */
+/** Wrap the tree's `scrollTo` once, so a row already in full view is left where it is, unless the scroll centres it. */
 export function guardVisibleRowScroll(tree: object): void {
   // Typed as `object` because react-arborist's TreeApi keeps the horizontal reveal private; the
   // members read here are checked for, not assumed.
@@ -56,7 +59,7 @@ export function guardVisibleRowScroll(tree: object): void {
     const id = idOf(identity);
     const el = api.listEl.current;
     const index = id === null ? undefined : api.idToIndex[id];
-    if (el && id !== null && index !== undefined && rowFullyVisible(el, index, api.rowHeight)) {
+    if (align !== 'center' && el && id !== null && index !== undefined && rowFullyVisible(el, index, api.rowHeight)) {
       api.scrollToNodeHorizontally?.(api.get?.(id));
       return Promise.resolve();
     }

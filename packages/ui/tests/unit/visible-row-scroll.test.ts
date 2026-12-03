@@ -52,6 +52,12 @@ describe('guardVisibleRowScroll (#419)', () => {
     expect(inner).toHaveBeenCalledTimes(2);
   });
 
+  it('passes a centred scroll through for a row in full view (#794: a reveal lands on the middle line)', async () => {
+    const { api, inner } = tree(0, 392);
+    await api.scrollTo('middle', 'center');
+    expect(inner).toHaveBeenCalledWith('middle', 'center');
+  });
+
   it('passes through what it cannot place', async () => {
     const { api, inner } = tree(0, 392);
     await api.scrollTo('unknown-id');

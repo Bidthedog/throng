@@ -25,7 +25,8 @@ The File Explorer shows the active project as a tree, from its root folder down.
 
 The tree updates as files change on disk. It can follow the editor you are working in with the
 [Follow the active editor](../../docs/preferences.md#file-explorer) setting, and the preview you are looking at
-with **Follow the active preview**. Both are on unless you turn them off.
+with **Follow the active preview**. Both are on unless you turn them off. When the tree follows, the file
+flashes in the middle of the tree and keeps a quieter highlight while you work in it.
 
 ## Select several files
 
