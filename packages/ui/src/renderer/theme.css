@@ -1359,7 +1359,7 @@ textarea,
   text-overflow: ellipsis;
   white-space: nowrap;
   /* 067 FR-069b — a minimum share of the header, at any panel width: never drawn 0 px wide. The header's controls
-   * give way instead (panel-header-fit.ts); half the header at the narrowest still shows a letter and its ellipsis. */
+   * fold into one menu button instead (FR-069c, panel-header-fit.ts); half the header at the narrowest still shows a letter and its ellipsis. */
   min-width: min(4em, 50%);
 }
 

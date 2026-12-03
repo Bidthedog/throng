@@ -139,8 +139,11 @@ interface PanelFailureBannerRetryProps extends PanelFailureBannerCommon {
    * case this component reports.
    */
   onRetry: () => Promise<boolean>;
-  /** Clear the panel's type: back to the panel-type selection screen, panel intact (FR-043/FR-044). */
-  onCancel: () => void;
+  /**
+   * Clear the panel's type: back to the panel-type selection screen, panel intact (FR-043/FR-044). Absent for a
+   * condition the banner must stand over until it clears (#784, a missing file's editor): then there is no X.
+   */
+  onCancel?: () => void;
   onClose?: never;
   copyable?: never;
   actions?: never;
@@ -427,7 +430,9 @@ export function PanelFailureBanner({
         />
       ) : null}
       {isRetry ? (
-        <IconButton token="dismiss" title="Clear panel type" className="panel-failure__control" onClick={() => onCancel?.()} />
+        onCancel ? (
+          <IconButton token="dismiss" title="Clear panel type" className="panel-failure__control" onClick={onCancel} />
+        ) : null
       ) : hasClose ? (
         // 044 FR-027 — Close, the panel's own removal, in the last slot.
         <IconButton token="dismiss" title="Close" className="panel-failure__control" onClick={onClose} />

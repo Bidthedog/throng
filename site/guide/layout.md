@@ -195,7 +195,9 @@ A panel's header names what it is and shows whether it needs you.
    Copy Path, Encoding and Print. Right-click inside the panel for what acts on the content you point at, such as
    Copy, Find and Wrap.
 
-On a narrow panel the less important controls give way first; every one stays on the panel's menu.
+When a panel is too narrow for all its buttons, a single menu button takes the place of the buttons and the **✕**.
+Click it, or press Enter on it, for a menu of every button the wide panel shows, in the same order, with Close last.
+Widen the panel and the buttons come back. Every one also stays on the panel's menu.
 
 ## When a panel fails
 

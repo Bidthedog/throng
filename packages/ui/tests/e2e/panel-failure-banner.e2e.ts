@@ -674,9 +674,10 @@ test('Clear panel type returns an editor to panel-type selection, and a terminal
   const titleBefore = ((await win.getByTestId(`panel-title-${editorPid}`).textContent()) ?? '').trim();
   expect(titleBefore, 'the failed editor shows no title').not.toBe('');
 
-  const clear = control(win, editorPid, 'Clear panel type');
-  await expect(clear).toBeVisible();
-  await clear.click();
+  // #784 — the editor's banner stands over its missing file and offers no X; Clear panel type is on the panel's menu.
+  await expect(control(win, editorPid, 'Clear panel type')).toHaveCount(0);
+  await win.getByTestId(`panel-handle-${editorPid}`).click({ button: 'right' });
+  await win.getByTestId('menu-item-Clear panel type').click();
 
   await expect(win.getByTestId(`panel-type-form-${editorPid}`)).toBeVisible({ timeout: 20_000 });
   await expect(banner(win, editorPid)).toHaveCount(0);

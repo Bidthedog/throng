@@ -112,6 +112,7 @@ export function BlockedResourcesNotice({ panelId, blocked, onAllow }: Props): Re
                   <IconButton
                     token="add"
                     title="Allow this source"
+                    className="panel-failure__control" // #787 — drawn like every banner control
                     onClick={() => onAllow(source)}
                     testId={`preview-html-blocked-allow-${panelId}`}
                   />

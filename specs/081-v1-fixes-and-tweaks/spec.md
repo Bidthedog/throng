@@ -353,7 +353,8 @@ Terminals do not. Every panel type with a status strip gains the same highlight.
   (`explorer.showOpenInOsDefaultProgram`), its button is not shown either.
 - **FR-042**: Each button MUST use a themeable icon token with an overridable colour (themeable icon controls gate).
 - **FR-043**: The pair and their separator MUST join the header fit order (067 FR-069a/FR-069b), hiding before Save
-  and Save As. Both actions MUST stay on the panel menu at every width.
+  and Save As. Both actions MUST stay on the panel menu at every width. *(Superseded 2026-12-03 by 067 FR-069c, #785:
+  a title bar too narrow for every action folds the pair with all the others into one menu button.)*
 - **FR-044**: The panel menu item **Reveal File in File Explorer** MUST be renamed **Find in File Explorer**,
   matching the button and the Link menu (#714). This supersedes the label 046 records for that item; 046's spec gains
   a supersession note pointing here.

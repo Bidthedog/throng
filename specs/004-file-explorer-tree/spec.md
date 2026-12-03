@@ -365,6 +365,13 @@ observable on its own).
   Code convention:
   **plain drag = move** within the project; **Ctrl+drag = copy**. Shift/Ctrl modifiers on **click**
   MUST drive range/additive selection.
+- **FR-019a** *(added 2026-12-03, #788, maintainer)*: Holding the **middle mouse button** anywhere in the tree
+  and moving the pointer MUST scroll the tree with the pointer on each axis that has a scrollbar, and MUST NOT
+  move an axis that has none. The grabbing cursor MUST show while the drag lasts, and the drag MUST keep
+  tracking when the pointer leaves the pane. Releasing the button, Escape or the window losing focus MUST end
+  it. The middle press MUST NOT select, open, focus, drag or paste into a row. With no scrollbar on either
+  axis, a middle press MUST behave as it did before this requirement. Ctrl+middle-click stays the zoom reset
+  (002 FR-039).
 - **FR-020**: A **right-click context menu** MUST offer the actionable operations
   **rename / cut / copy / paste / delete** plus **"Open in file explorer"** (FR-035), MUST disable
   inapplicable items (e.g. paste with an empty clipboard), and MUST be structured so further items can

@@ -45,13 +45,23 @@ What changed in each release of throng, written for someone deciding whether to 
 - A panel banner whose retry finds nothing changed flashes instead of adding "That did not work", and an editor or
   preview that cannot show its file says "The file could not be read or does not exist:" with the path.
   ([guide](https://throng-ide.com/guide/previews/#when-a-preview-cannot-show-a-file), [#783](https://github.com/Bidthedog/throng/issues/783))
+- A copied notice quotes every part of where it came from, no part of a panel banner's text can be selected, and
+  an editor whose file is missing has no X on its banner: Try again and Copy only. ([guide](https://throng-ide.com/guide/previews/#when-a-preview-cannot-show-a-file), [#784](https://github.com/Bidthedog/throng/issues/784))
+- The editor's notice about how a file was read has no buttons and no Dismiss: it says where to change the
+  encoding (the status bar, or Encoding on the panel title menu). Every banner draws its buttons one way: flat, in
+  the banner's colours. ([guide](https://throng-ide.com/guide/editing/#change-encoding-or-line-endings), [#787](https://github.com/Bidthedog/throng/issues/787))
+- Holding the middle mouse button and dragging in the File Explorer scrolls the tree with the pointer, across and
+  up or down, wherever it has a scrollbar. ([guide](https://throng-ide.com/guide/files/#browse-your-projects-files), [#788](https://github.com/Bidthedog/throng/issues/788))
 - Every notice a panel shows about itself uses the same banner at the top of the panel, which moves the panel's
   content down rather than covering it: a terminal still starting or started in another folder, a preview that
   cannot draw its file, and the Preferences JSON tab's notices. The six Preferences theme settings that coloured the JSON tab's notices are
   gone: those notices now take the banner's colours. ([guide](https://throng-ide.com/guide/previews/#when-a-preview-cannot-show-a-file), [#779](https://github.com/Bidthedog/throng/issues/779))
+- A panel too narrow for all its title-bar buttons shows one menu button in place of them and the ✕. The menu lists
+  every button the wide panel shows, in the same order, with Close last. ([guide](https://throng-ide.com/guide/layout/#read-a-panels-header), [#785](https://github.com/Bidthedog/throng/issues/785))
 
 ### Fixed
 
+- The attention count on the collapsed Projects rail sits centred under the rail's label. ([#786](https://github.com/Bidthedog/throng/issues/786))
 - A Markdown or other preview whose file is deleted says so in a banner straight away and keeps its document in
   place, and clicking it no longer raises a notice each time. ([#778](https://github.com/Bidthedog/throng/issues/778))
 - An editor whose file is gone no longer raises a notification each time you return to its project: its banner

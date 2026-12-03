@@ -8,14 +8,14 @@
  *
  * Mutations that redden this file: mount the pair after the save icons (order), drop the separator, read the
  * setting for Find (setting case), enable the buttons with no file (disabled case), give the buttons a second
- * handler instead of the menu's (the click cases compare the two), and leave the pair up below its threshold.
+ * handler instead of the menu's (the click cases compare the two), and leave the pair up below the fold threshold.
  */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getEditorState, removeEditorState } from '../../src/renderer/editor/editor-state.js';
 import { __resetDirtyCloseStore } from '../../src/renderer/editor/dirty-close-store.js';
 import { REVEAL_IN_TREE_EVENT } from '../../src/renderer/explorer/reveal-in-tree.js';
-import { FILE_ICONS_MIN_HEADER_WIDTH, SAVE_AS_MIN_HEADER_WIDTH } from '../../src/renderer/workspace/panel-header-fit.js';
+import { FILE_ICONS_MIN_HEADER_WIDTH } from '../../src/renderer/workspace/panel-header-fit.js';
 import { mountEditor } from './helpers/mount-editor.js';
 import { mountMarkdownPreview } from './helpers/mount-preview-panel.js';
 import { drawnIcon, iconMarkup } from './helpers/icon-markup.js';
@@ -196,9 +196,9 @@ describe('a preview title bar (FR-040)', () => {
   });
 });
 
-describe('a narrow title bar (FR-043)', () => {
-  it('hides the pair and its separator before Save As, and widening restores them', async () => {
-    expect(FILE_ICONS_MIN_HEADER_WIDTH).toBeGreaterThan(SAVE_AS_MIN_HEADER_WIDTH);
+// 067 FR-069c (#785) supersedes FR-043's "hiding before Save and Save As": the pair now folds with every other action.
+describe('a narrow title bar (067 FR-069c)', () => {
+  it('folds the pair and its separator with Save As and the rest, and widening restores them', async () => {
     await editorWith('C:/proj/note.txt');
     resizeHeader(PANEL, 1000);
     expect(openBtn()).not.toBeNull();
@@ -207,7 +207,8 @@ describe('a narrow title bar (FR-043)', () => {
     await waitFor(() => expect(findBtn()).toBeNull());
     expect(openBtn()).toBeNull();
     expect(fileSep()).toBeNull();
-    expect(screen.queryByTestId(`panel-save-as-${PANEL}`)).not.toBeNull();
+    expect(screen.queryByTestId(`panel-save-as-${PANEL}`)).toBeNull();
+    expect(screen.getByTestId(`panel-actions-${PANEL}`)).toBeInTheDocument();
 
     resizeHeader(PANEL, 1000);
     await waitFor(() => expect(findBtn()).not.toBeNull());

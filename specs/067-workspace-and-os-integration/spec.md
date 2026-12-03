@@ -575,7 +575,7 @@ A click on the resource popup dismisses it, so it is never in the way.
 #### Save icons (#534)
 
 - **FR-069**: Every editor panel's title bar MUST show Save and Save As icon buttons, right-aligned, left of the common panel icons, with a visual separator between the two groups.
-- **FR-069a**: When a title bar is too narrow, Save As MUST hide first and then Save, along with the separator once both are hidden, and widening MUST restore them. Both actions MUST remain reachable through the panel menu and their chords.
+- **FR-069a**: When a title bar is too narrow, Save As MUST hide first and then Save, along with the separator once both are hidden, and widening MUST restore them. Both actions MUST remain reachable through the panel menu and their chords. *(The one-at-a-time hiding is superseded by FR-069c, 2026-12-03.)*
 - **FR-069b** *(Added 2026-11-21, the maintainer's ruling on a narrow panel's title — additive)*: A panel's title MUST stay
   visible, ellipsised, at every panel width down to the narrowest a split allows. In a panel about 150 px wide the
   header's controls took the whole width and the title was drawn 0 px wide. The title keeps a minimum share of the
@@ -583,7 +583,16 @@ A click on the resource popup dismisses it, so it is never in the way.
   Save As and Save (FR-069a), Back / Forward, then Split, then Focus Mode, then Destroy. Widening MUST restore them,
   and each MUST stay reachable through the header's menu (Principle VI). The owner text (006 FR-085, FR-087) gives
   way, ellipsised, only once the title is at its floor; this narrows 006 FR-085's "always visible" to the widths
-  where both fit.
+  where both fit. *(The control-at-a-time give-way is superseded by FR-069c, 2026-12-03; the title floor stands.)*
+- **FR-069c** *(added 2026-12-03, #785, maintainer; supersedes FR-069a's and FR-069b's one-control-at-a-time give-way,
+  and 081 FR-043's place for the file buttons in that order)*: When a panel's title bar is too narrow for every title
+  action the panel has, it MUST show none of them and no X: one menu button, a themeable icon control (`panelActions`),
+  MUST stand in the X's place. Activating it by click, Enter or Space MUST open the app's context menu listing every
+  title action the wide title bar shows, in the same order, each with its button's icon and label, running its button's
+  handler and disabled when its button is, then Close last. The rows MUST be reachable by the arrow keys as in every
+  menu. Once every action fits again, the buttons and the X MUST return and the menu button MUST go. The width that
+  decides it is the one the panel's full set of actions needs, so a fold never changes the header width it was decided
+  on. FR-069b's title floor stands, and every action stays on the header's menu and its chord.
 - **FR-070**: Non-editor panels MUST show no save icons and no extra separator.
 - **FR-071**: The buttons MUST invoke the same actions as the header-menu items and chords, with no second save path.
 - **FR-072**: Each button MUST have an accessible name and a tooltip naming the action and its live key binding.

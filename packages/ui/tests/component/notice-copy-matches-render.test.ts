@@ -128,7 +128,7 @@ describe('a copied notice carries everything it renders, in order (030 FR-049)',
     // The part that is copied and NEVER rendered: the system error nobody could retype (FR-034).
     expect(document.body.textContent ?? '', 'the notice renders the raw system error').not.toContain('ENOENT');
     expect(copied.join('\n'), 'the copy dropped the system error').toContain('throng-e2e-missing');
-    expect(copied.join('\n'), 'the copy dropped the row detail').toContain('Build — ENOENT: no such file');
+    expect(copied.join('\n'), 'the copy dropped the row detail').toContain("Build' — ENOENT: no such file");
   });
 
   it('opens the copy with the time the notice was raised (#776, #782)', async () => {

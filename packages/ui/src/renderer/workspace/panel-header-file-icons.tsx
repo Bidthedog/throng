@@ -7,12 +7,11 @@
  * can act and what the hover says when they cannot. The default-program button follows
  * `explorer.showOpenInOsDefaultProgram`, as its row does.
  *
- * They give way first on a narrow header, before Save As (FR-043; the step is `panel-header-fit.ts`'s). Both actions
- * stay on the panel menu at every width.
+ * On a header too narrow for every title action the caller draws none of them, and its menu button lists both
+ * (067 FR-069c, `panel-header-fit.ts`). Both actions stay on the panel menu at every width.
  */
-import { useRef, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
 import { IconButton } from '../common/icon-button.js';
-import { headerControlsFit, useHeaderWidth } from './panel-header-fit.js';
 import {
   FIND_IN_FILE_EXPLORER_LABEL,
   OPEN_IN_DEFAULT_PROGRAM_LABEL,
@@ -39,15 +38,9 @@ export function PanelHeaderFileIcons({
   /** The panel menu's Find in File Explorer action. */
   onFindInFileExplorer: () => void;
 }): ReactElement {
-  const anchor = useRef<HTMLSpanElement>(null);
-  const width = useHeaderWidth(anchor);
-  const shown = headerControlsFit(width).fileIcons;
-
   return (
     <>
-      {/* A zero-size anchor so the hook can find the header whichever controls are currently drawn. */}
-      <span ref={anchor} hidden aria-hidden="true" />
-      {shown && showOpenInDefaultProgram ? (
+      {showOpenInDefaultProgram ? (
         <IconButton
           token="openInDefaultProgram"
           title={state.titleFor(OPEN_IN_DEFAULT_PROGRAM_LABEL)}
@@ -58,25 +51,21 @@ export function PanelHeaderFileIcons({
           onClick={onOpenInDefaultProgram}
         />
       ) : null}
-      {shown ? (
-        <IconButton
-          token="findInFileExplorer"
-          title={state.titleFor(FIND_IN_FILE_EXPLORER_LABEL)}
-          disabled={state.disabled}
-          className=""
-          testId={`panel-find-in-explorer-${panelId}`}
-          onPointerDown={stopDrag}
-          onClick={onFindInFileExplorer}
-        />
-      ) : null}
-      {shown ? (
-        <span
-          className="panel-box__actions-separator"
-          role="separator"
-          aria-orientation="vertical"
-          data-testid={`panel-file-separator-${panelId}`}
-        />
-      ) : null}
+      <IconButton
+        token="findInFileExplorer"
+        title={state.titleFor(FIND_IN_FILE_EXPLORER_LABEL)}
+        disabled={state.disabled}
+        className=""
+        testId={`panel-find-in-explorer-${panelId}`}
+        onPointerDown={stopDrag}
+        onClick={onFindInFileExplorer}
+      />
+      <span
+        className="panel-box__actions-separator"
+        role="separator"
+        aria-orientation="vertical"
+        data-testid={`panel-file-separator-${panelId}`}
+      />
     </>
   );
 }

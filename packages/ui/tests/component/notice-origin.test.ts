@@ -167,7 +167,7 @@ describe('a notice with a panel origin names project, tab and panel (FR-061)', (
     await waitFor(() => expect(added).toHaveLength(1));
     expect(added[0]!.title).toContain('PowerShell');
     expect(added[0]!.copyText).toContain('PowerShell');
-    expect(added[0]!.copyText).toContain("Component: Alpha > Build > 'Shell' (PowerShell)");
+    expect(added[0]!.copyText).toContain("Component: 'Alpha' > 'Build' > 'Shell' (PowerShell)");
   });
 
   it('in the entry it keeps, and in the copy text of both', async () => {
@@ -178,7 +178,7 @@ describe('a notice with a panel origin names project, tab and panel (FR-061)', (
       origin: { panelId: 'p1', projectId: 'pr1' },
       place: { project: 'Alpha', tab: 'Build', panel: 'Shell' },
     });
-    expect(added[0]!.copyText).toContain("Component: Alpha > Build > 'Shell'");
+    expect(added[0]!.copyText).toContain("Component: 'Alpha' > 'Build' > 'Shell'");
     fireEvent.click(screen.getByTestId('origin-notice-copy'));
     await waitFor(() => expect(clipboardWrites).toHaveLength(1));
     // #776: the toast's copy opens with its raise time; the rest is the very text the entry keeps.

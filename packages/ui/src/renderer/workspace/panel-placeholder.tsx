@@ -37,7 +37,7 @@ import { PanelErrorBoundary } from './panel-error-boundary.js';
 import { TestPanelThrow } from './test-panel-throw.js';
 import { ZoomIndicator, useChangeCue } from './zoom-indicator.js';
 import { panelFileActionState, panelHeaderMenu, removalVerbFor } from './panel-header-menu.js';
-import { splitMenuItems } from './split-menu.js';
+import { splitMenuItems, splitSubmenu } from './split-menu.js';
 import { readPanelTitleExtras } from './panel-title-extras.js';
 import { useSplitMode } from './split-mode.js';
 import { getMaximiseStack, toggleMaximisePanel, useTabMaximise } from './maximise-store.js';
@@ -89,7 +89,8 @@ import { setLastActiveEditor } from '../editor/last-active-editor.js';
 import { getEditorActions } from '../editor/editor-actions.js';
 import { PanelHeaderSaveIcons } from './panel-header-save-icons.js';
 import { PanelHeaderFileIcons } from './panel-header-file-icons.js';
-import { headerControlsFit, useHeaderWidth } from './panel-header-fit.js';
+import { headerFolded, useHeaderWidth } from './panel-header-fit.js';
+import { foldedHeaderMenu } from './panel-header-fold-menu.js';
 import { linkFailureReport, osLinkActions } from '../links/link-actions.js';
 import { useReportSubjectFailure } from './panel-failure-notice.js';
 import { clearEditorPanelType } from '../editor/clear-editor-panel-type.js';
@@ -366,9 +367,21 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
     panel.kind === 'editor' ? editorUi?.filePath : null,
     editorProjectRoot,
   );
-  // 067 FR-069b — a narrow header keeps its title: the controls give way, a whole one at a time (panel-header-fit.ts).
+  /*
+   * 067 FR-069c (#785) — a header too narrow for every title action draws none of them, nor the X: one menu button
+   * lists them all in the X's place, and the title keeps its share (FR-069b). `panel-header-fit.ts` sets the width.
+   */
   const headerFitAnchor = useRef<HTMLSpanElement>(null);
-  const headerFit = headerControlsFit(useHeaderWidth(headerFitAnchor));
+  const hasFileIcons = panel.kind === 'editor' || isPreview;
+  const hasSaveIcons = panel.kind === 'editor' || (isPreview && previewUi?.providerId === 'csv');
+  const headerFold = headerFolded(useHeaderWidth(headerFitAnchor), {
+    fileIcons: hasFileIcons,
+    save: hasSaveIcons,
+    history: hasHistory,
+  });
+  const foldMenuWasOpen = useRef(false);
+  /** The opening id of the menu THIS menu button last opened, so a second click closes it, as the + does. */
+  const foldMenuOpId = useRef<number | null>(null);
   const fullTitle = panelDisplayTitle(panel, titleSources);
   // 054 FR-005a — a preview's title names its file; hovering it shows the file's full path.
   const previewPath = isPreview
@@ -1033,9 +1046,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
           : null}
         {/* 044 FR-104 — Back / Forward, on editors and previews only (FR-100). 069 FR-065: after the type icon,
             which leads the header, and before the title. */}
-        {/* A zero-size anchor, so the header's width can be read from inside it (FR-069b). */}
+        {/* A zero-size anchor, so the header's width can be read from inside it (FR-069c). */}
         <span ref={headerFitAnchor} hidden aria-hidden="true" />
-        {hasHistory && headerFit.history ? (
+        {hasHistory && !headerFold ? (
           <BackForwardButtons
             panelId={panel.id}
             onBack={() => void navigatePanelHistory(wsRef.current, panel.id, 'back')}
@@ -1117,7 +1130,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         ) : null}
         <span className="panel-box__actions">
           {/* 081 FR-040 — Open in OS Default Program and Find in File Explorer, then a separator, at the head. */}
-          {panel.kind === 'editor' || isPreview ? (
+          {hasFileIcons && !headerFold ? (
             <PanelHeaderFileIcons
               panelId={panel.id}
               state={fileActionState}
@@ -1130,7 +1143,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
           {/* 073 FR-035a — the CSV Preview Editor edits its document, so it carries the same two controls. They
               run the actions its body registers (`getEditorActions`), exactly as an editor's do. The preview
               does not report a moved-out file, so Save stays enabled: main refuses it there. */}
-          {panel.kind === 'editor' || (isPreview && previewUi?.providerId === 'csv') ? (
+          {hasSaveIcons && !headerFold ? (
             <PanelHeaderSaveIcons
               panelId={panel.id}
               keybindings={keybindings}
@@ -1158,8 +1171,8 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             054 FR-071 — Maximise / Restore, before the +. The same toggle as the title-menu row and the
             `panel.toggleMaximise` chord; on the maximised panel it is the Restore control (FR-071).
           */}
-          {/* 067 FR-069b — Split, then Focus Mode, then Destroy give way to the title; each stays on the header menu. */}
-          {headerFit.focus ? (
+          {/* 067 FR-069c — on a folded header, Focus Mode, Split and the X go with the rest: the menu button lists them. */}
+          {!headerFold ? (
           <IconButton
             token={isMaximisedPanel ? 'panelRestore' : 'panelMaximise'}
             // The live chord in the tooltip, as the Back / Forward buttons show theirs.
@@ -1171,7 +1184,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             onClick={() => toggleMaximisePanel(tabId, panel.id)}
           />
           ) : null}
-          {headerFit.split ? (
+          {!headerFold ? (
           <IconButton
             token="add"
             // 054 FR-074 — drawn disabled, not hidden, while the tab is maximised, and saying why.
@@ -1205,7 +1218,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             }}
           />
           ) : null}
-          {headerFit.destroy ? (
+          {!headerFold ? (
           <IconButton
             token="windowClose"
             className=""
@@ -1216,6 +1229,74 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             testId={`panel-close-${panel.id}`}
             onClick={() => void destroyPanel()}
           />
+          ) : null}
+          {headerFold ? (
+            <IconButton
+              token="panelActions"
+              title="Panel actions"
+              className=""
+              testId={`panel-actions-${panel.id}`}
+              ariaHasPopup="menu"
+              // A second click closes the menu this button opened, as the + does (the provider closes it on the press).
+              onPointerDown={() => {
+                foldMenuWasOpen.current = openId !== null && openId === foldMenuOpId.current;
+              }}
+              onClick={(e) => {
+                const wasOpen = foldMenuWasOpen.current;
+                foldMenuWasOpen.current = false;
+                if (wasOpen) return;
+                ws.setActivePanel(tabId, panel.id);
+                setActivePane('workspace');
+                const rect = e.currentTarget.getBoundingClientRect();
+                // Each row runs what its button runs, and is disabled when its button is.
+                foldMenuOpId.current = openMenu(
+                  rect.left,
+                  rect.bottom,
+                  foldedHeaderMenu({
+                    keybindings,
+                    ...(hasHistory
+                      ? {
+                          history: {
+                            canGoBack: panelHistory !== undefined && canGoBack(panelHistory),
+                            canGoForward: panelHistory !== undefined && canGoForward(panelHistory),
+                            back: () => void navigatePanelHistory(wsRef.current, panel.id, 'back'),
+                            forward: () => void navigatePanelHistory(wsRef.current, panel.id, 'forward'),
+                          },
+                        }
+                      : {}),
+                    ...(hasFileIcons
+                      ? {
+                          file: {
+                            state: fileActionState,
+                            showOpenInDefaultProgram: settings.explorer.showOpenInOsDefaultProgram,
+                            openInDefaultProgram: openOwnFileInDefaultProgram,
+                            findInFileExplorer,
+                          },
+                        }
+                      : {}),
+                    ...(hasSaveIcons
+                      ? {
+                          save: {
+                            movedOut: panel.kind === 'editor' && editorUi?.movedOut === true,
+                            save: () => void getEditorActions(panel.id)?.save(),
+                            saveAs: () => void getEditorActions(panel.id)?.saveAs(),
+                          },
+                        }
+                      : {}),
+                    focus: { maximised: isMaximisedPanel, toggle: () => toggleMaximisePanel(tabId, panel.id) },
+                    split: splitSubmenu(panel.id, keybindings, (id, direction) => {
+                      ws.splitPanel(tabId, id, direction);
+                    }),
+                    close: {
+                      verb: panelVerb,
+                      disabled: tabModal,
+                      ...(tabModal ? { title: `Restore the panel to ${panelVerb.toLowerCase()} it` } : {}),
+                      run: () => void destroyPanel(),
+                    },
+                  }),
+                );
+              }}
+            />
           ) : null}
         </span>
       </div>

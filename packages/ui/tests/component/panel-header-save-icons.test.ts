@@ -1,11 +1,11 @@
 /**
- * 067 T087 (FR-069 to FR-073, FR-069a) — Save and Save As in an editor panel's title bar.
+ * 067 T087 (FR-069 to FR-073, FR-069c) — Save and Save As in an editor panel's title bar.
  *
  * Right-aligned, left of the common panel icons, with a separator between the two groups. Other
  * panels show neither the icons nor the separator. Each calls the same action as the chord and the
  * menu item (there is no second save path), carries the live binding in its tooltip, and is disabled
- * exactly when its menu item is, with the reason in the tooltip. Save As hides first when the title
- * bar is narrow, then Save, then the separator; widening restores them.
+ * exactly when its menu item is, with the reason in the tooltip. On a title bar too narrow for every
+ * action, all three fold into the header's menu button with the rest (FR-069c); widening restores them.
  *
  * jsdom has no layout, so the width the header reports is driven through a ResizeObserver double.
  */
@@ -188,8 +188,12 @@ describe('disabled exactly as the menu is (FR-073)', () => {
   });
 });
 
-describe('a narrow title bar (FR-069a)', () => {
-  it('hides Save As first, then Save and the separator, and widening restores them', async () => {
+/*
+ * 067 FR-069c (#785) supersedes FR-069a's one-at-a-time give-way: a title bar too narrow for every action folds them
+ * all, Save, Save As and the separator with them, into one menu button. The fold itself is `panel-header-fold.test.ts`'s.
+ */
+describe('a narrow title bar (FR-069c)', () => {
+  it('folds Save, Save As and the separator together, and widening restores them', async () => {
     await mountWithHeader();
 
     resizeHeader(1000);
@@ -197,12 +201,9 @@ describe('a narrow title bar (FR-069a)', () => {
 
     resizeHeader(330);
     await waitFor(() => expect(saveAs()).toBeNull());
-    expect(screen.queryByTestId(`panel-save-${PANEL}`)).not.toBeNull();
-    expect(sep()).not.toBeNull();
-
-    resizeHeader(200);
-    await waitFor(() => expect(screen.queryByTestId(`panel-save-${PANEL}`)).toBeNull());
+    expect(screen.queryByTestId(`panel-save-${PANEL}`)).toBeNull();
     expect(sep()).toBeNull();
+    expect(screen.getByTestId(`panel-actions-${PANEL}`)).toBeInTheDocument();
 
     resizeHeader(1000);
     await waitFor(() => expect(saveAs()).not.toBeNull());
@@ -222,35 +223,17 @@ describe('a narrow title bar (FR-069a)', () => {
 
 /*
  * 067 FR-069b — the maintainer's ruling of 2026-11-21: a narrow panel keeps its title. At about 150 px the header's
- * controls took the whole width and the title was drawn 0 px wide. The rest of the header now gives way, a whole
- * control at a time — after Save As and Save, Back / Forward, then Split, then Focus Mode, then Destroy — and every one
- * stays on the header's menu. (The width the title is drawn at is `panel-header-narrow.e2e.ts`'s: jsdom has no layout.)
+ * controls took the whole width and the title was drawn 0 px wide. FR-069c (#785) now folds every control into one
+ * menu button instead, and every one stays on the header's menu too. (The width the title is drawn at is
+ * `panel-header-narrow.e2e.ts`'s: jsdom has no layout.)
  */
-describe('a narrow header gives way to the title (FR-069b)', () => {
+describe('a narrow header keeps its title (FR-069b, FR-069c)', () => {
   const present = (id: string): boolean => screen.queryByTestId(`${id}-${PANEL}`) !== null;
   const drawn = (): Record<string, boolean> => ({
     history: present('panel-history'),
     split: present('panel-add'),
     focus: present('panel-maximise'),
     destroy: present('panel-close'),
-  });
-
-  it('hides Back / Forward, then Split, then Focus Mode, then Destroy, and widening restores them', async () => {
-    await mountWithHeader();
-    resizeHeader(1000);
-    expect(drawn()).toEqual({ history: true, split: true, focus: true, destroy: true });
-
-    resizeHeader(200);
-    await waitFor(() => expect(drawn()).toEqual({ history: false, split: true, focus: true, destroy: true }));
-    resizeHeader(150);
-    await waitFor(() => expect(drawn()).toEqual({ history: false, split: false, focus: true, destroy: true }));
-    resizeHeader(120);
-    await waitFor(() => expect(drawn()).toEqual({ history: false, split: false, focus: false, destroy: true }));
-    resizeHeader(60);
-    await waitFor(() => expect(drawn()).toEqual({ history: false, split: false, focus: false, destroy: false }));
-
-    resizeHeader(1000);
-    await waitFor(() => expect(drawn()).toEqual({ history: true, split: true, focus: true, destroy: true }));
   });
 
   // An entry can arrive with no measurement (an observer that reports only its target, as tab-chip-attention.test.ts's

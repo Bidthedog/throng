@@ -770,6 +770,15 @@ earlier one.
   cannot be read, and a preview whose file is deleted or cannot be read, MUST say `The file could not be read or
   does not exist:` with the path under it, and nothing more (superseding 026 P3's second sentence, which FR-039
   kept): the path, the banner's colour and the Copy control carry what that sentence said.
+- **FR-039c** *(added 2026-12-03, #787, maintainer; **supersedes 021 FR-027–030 for buttons on a panel banner**)*:
+  Every control a panel banner offers, icon or labelled decision, MUST be drawn one way: flat, in the banner's own
+  text colour, one height, an edge on hover and a ring on keyboard focus. A labelled decision keeps its words (the
+  constitution's decision-button exception), and a destructive one carries the danger edge at rest. No banner
+  button is filled with a button type's colours.
+- **FR-039d** *(added 2026-12-03, #784, maintainer; **supersedes FR-043's Clear panel type on the editor's banner**)*:
+  No part of a panel banner's text is selectable; Copy is how it is taken. The banner of an editor whose file is
+  missing or cannot be read offers Try again and Copy only: it stands over its condition until the file is back or
+  the panel closes, as the preview's does. Clear panel type stays on the panel's title menu.
 - **FR-045a**: A retry MUST always settle. A terminal that is still starting resolves the attempt as
   *not yet succeeded* rather than leaving it pending — a promise that never settles leaves the
   control disabled forever, which is a worse failure than the one being reported.

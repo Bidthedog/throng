@@ -219,6 +219,8 @@ export const ICON_KEYS = [
   // The shared colour picker (2026-11-29): an unset colour field, and Pick from Screen.
   'colourPicker',
   'eyedropper',
+  // #785 — the menu button that stands in for a narrow panel's title-bar buttons and its close button.
+  'panelActions',
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -622,6 +624,8 @@ export const ICON_KEY_DESCRIPTIONS: Readonly<Record<IconKey, string>> = {
     'The icon on the Picture Background button in an Image or SVG preview’s view controls, which opens the hatch colour, picture background and hatch opacity.',
   colourPicker: 'The icon on a colour field with no colour set, which opens the colour picker; a set colour shows itself instead.',
   eyedropper: 'The icon on Pick from Screen in the colour picker, which takes the colour of any point on the screen.',
+  panelActions:
+    'The icon on the menu button a narrow panel shows in place of its title-bar buttons and its close button, which lists every one of them when clicked.',
 };
 
 /** Is `value` one of the icon keys? */

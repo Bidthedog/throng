@@ -19,6 +19,7 @@ The File Explorer shows the active project as a tree, from its root folder down.
 1. Click a folder's arrow, double-click it or press **Enter** to expand or collapse it.
 2. Move up and down with the arrow keys.
 3. Rest the pointer on an item to see its full path.
+4. Hold the middle mouse button and drag to scroll the tree with the pointer, across and up or down.
 
 ![The File Explorer, with src and docs expanded](images/files/browse-your-project.png)
 
