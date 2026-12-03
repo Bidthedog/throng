@@ -34,7 +34,7 @@ Configuration is a constitutional area, not a convenience. Two rules govern ever
 The binding text of these rules, of theme ownership and of settings quoted by value, with their
 known gaps, is [references/constitution-configuration.md](references/constitution-configuration.md)
 (binding: constitution Principle X and the configuration-editor and digit-grouping gates). The
-modifier tiers and every other default-chord rule are
+chord scopes and families and every other default-chord rule are
 [references/constitution-chords.md](references/constitution-chords.md) (binding: constitution
 Principle IV).
 
@@ -88,7 +88,8 @@ rather than editing the generated output.
 
 ## Checklist for a new keybinding
 
-Same shape, plus the Principle IV keyboard tiers: never take a reserved terminal key
+Same shape, plus the Principle IV rules: give the command a scope in `CHORD_SCOPE`
+(`keybinding-scopes.ts`) and a chord in that scope's family, and check the layout matrix. Never take a reserved terminal key
 (`Ctrl+C/D/Z/A/E/W/U/K/R/L/Q`) in a scope live in a terminal; take a shadowable key only as a
 constitutional exception recorded in the same change; one command, one chord across panel types; do
 not widen the cross-flavour parity gap. Scopes live in `COMMAND_SCOPES` (`keybindings.ts`) and

@@ -1,22 +1,41 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.1.0 → 9.1.1
-Bump rationale: PATCH. The maintainer, 2026-12-02: "if a PR REQUIRES a build to run, then we should add that as a check on
-                the PR rather than running it locally ... I do not want the full gate to run on PRs", then "do all three
-                in this branch now ... and change any instructions that state the replaced manual pipelines need to
-                run". Spec 072 FR-006a now has PR CI run the E2E spec files a pull request changes, on Linux.
-                Argued against the project's own test: no rule changes. Significance tags still select no pull-request
-                lane; only the reason given for it was a fact about PR CI that FR-006a makes untrue. Wording only.
-Modified principles: V. Test discipline: the significance-tag clause's reason now reads "a pull request runs only the E2E
-                spec files it changes, whatever their tags" (was "no E2E test runs on a pull request"), here and in its
-                detail (.claude/skills/throng-testing/references/constitution-test-discipline.md). Development Workflow ›
-                Static analysis: the detail's pull-request CI lane "runs only the E2E spec files the pull request
-                changes" (was "runs no E2E"; .claude/skills/throng-release/references/constitution-ci-lanes.md).
-Added sections: none. Removed sections: none.
-Templates requiring updates: none (.github/PULL_REQUEST_TEMPLATE.md's testing boxes change with spec 072 FR-006a, not
-                with this wording).
-Follow-up TODOs: none.
+Version change: 9.1.1 → 9.2.0
+Bump rationale: MINOR. Spec 083 (#442), scope model approved by the maintainer 2026-12-03: one chord convention per
+                scope (app, pane, panel, content), with the modifiers taken from what ships "by the route of least
+                resistance". The three modifier tiers become three chord families over those four scopes.
+                Argued against the project's own test:
+                - Not MAJOR: no default that complied with 9.1.1 fails 9.2.0. Narrowing the panel family to
+                  `Ctrl+Alt` would catch the only two `Ctrl+Shift` defaults the old tier 2 admitted
+                  (`file.newFolder`, `terminal.scrollLine*`), and both join the recorded exceptions until spec 083
+                  reviews them. Close, split and maximise move from "panel or pane" to the pane scope, whose family
+                  is the window family their chords already use. The keypad route of *A default chord is the same
+                  on every platform* is untouched; spec 083 Phase 2b retires it with the fix.
+                - MINOR, which decides it: new obligations. Every command needs a scope in a compiled register, the
+                  ten reference layouts replace two seven-layout lists, and a layout-matrix test must list every
+                  keypad-only or unreachable default. 7.6.0 (`help.open`) and 7.4.0 (multi-stroke chords) set the
+                  precedent: an exhaustive exception list extended, and tier boundaries redrawn without moving a
+                  shipped default, were MINOR.
+Modified principles: IV. "Three modifier tiers" → "Three chord families over four scopes": scope definitions, the
+                family per scope, the scope register (`packages/core/src/config/keybinding-scopes.ts`), the ten
+                reference layouts and the layout matrix; the window family keeps physical-key matching and names its
+                costs on the ten layouts; "mix tiers" → "mix families"; "Outside the tiers" → "Outside the families";
+                recorded exceptions gain `file.newFolder` `Ctrl+Shift+N` and `terminal.scrollLineUp/Down`
+                `Ctrl+Shift+ArrowUp/Down`. Detail in .claude/skills/throng-config-preferences/references/
+                constitution-chords.md (families table, the ten layouts and the matrix, the AltGr check on ten
+                layouts) and .claude/skills/throng-terminal-pty/references/constitution-terminals.md (heading and
+                wording only).
+Added sections: constitution-chords.md › The ten reference layouts and the layout matrix. Removed sections: none.
+Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (now the chord-family guard, reading the register);
+                packages/ui/tests/unit/keybinding-layout-matrix.test.ts (new); packages/ui/tests/unit/
+                keybinding-audit.test.ts (the audit table, new).
+Templates requiring updates: ✅ .specify/templates/plan-template.md (its Constitution Check reads the constitution);
+                ✅ .claude/skills/throng-config-preferences/SKILL.md (new-keybinding checklist names the register and
+                the matrix); ⚠ specs 046 to 082 still say "tier 1/2/3", which the principle now maps to the families,
+                so they are left as written.
+Follow-up TODOs: spec 083 Phases 1 to 4e settle every row in specs/083-keyboard-review/phases/00-scope-model/
+                findings.md; Phase 2b removes the keypad route from *A default chord is the same on every platform*.
 -->
 
 # throng Constitution
@@ -174,25 +193,32 @@ removal of a capability the user already had. Two tiers apply, and a chord's tie
   it still equals an old shipped default, and only when the new chord collides with nothing the user
   bound.
 
-**Three modifier tiers: `Ctrl+Shift+Alt` navigates, `Ctrl+Alt` and `Ctrl+Shift` act on the active
-panel or pane, one modifier acts on the content.** A user who knows what a command does should be
-able to guess its modifiers. The binding detail of the rules below is in the
-`throng-config-preferences` skill (`references/constitution-chords.md`).
+**Three chord families over four scopes: `Ctrl+Shift+Alt` for the window, `Ctrl+Alt` for a panel,
+one modifier for the content.** A user who knows what a command does should be able to guess its
+modifiers. The binding detail of the rules below is in the `throng-config-preferences` skill
+(`references/constitution-chords.md`).
 
-- A default chord MUST sit in the tier for **what the command changes, not where it is live**:
-  **Tier 1** `Ctrl+Shift+Alt+<key>`, navigation and the application; **Tier 2** `Ctrl+Alt+<key>` or
-  `Ctrl+Shift+<key>`, the active panel or pane; **Tier 3** one modifier (`Ctrl+`, `Alt+` or
-  `Shift+`) or none, the content.
-- **Tier 1 is matched on the physical key.** Every `Ctrl+Shift+Alt` chord MUST be matched on
-  `KeyboardEvent.code` in every resolver and in the Key Bindings capture modal, and the spec that
-  ships a tier-1 default MUST name the characters it costs on the seven common European layouts.
+- Every command MUST have one scope, for **what the command changes, not where it is live**: **app**
+  (the window or the application), **pane** (a pane, which one has focus, or the layout inside it),
+  **panel** (one panel's own state, whatever its type) or **content** (what one panel type shows).
+  Its default chord MUST sit in its scope's family: the **window family** `Ctrl+Shift+Alt+<key>` for
+  app and pane, the **panel family** `Ctrl+Alt+<key>` for panel, the **content family** one modifier
+  (`Ctrl+`, `Alt+` or `Shift+`) or none for content. The scope register is
+  `packages/core/src/config/keybinding-scopes.ts`, and a command without a scope fails the build.
+  "Tier 1, 2, 3" in earlier specs name the window, panel and content families.
+- **The window family is matched on the physical key.** Every `Ctrl+Shift+Alt` chord MUST be matched
+  on `KeyboardEvent.code` in every resolver and in the Key Bindings capture modal, and the spec that
+  ships a window-family default MUST name the characters it costs on the ten reference layouts.
+- **Every default is checked on the ten reference layouts** the reference names, on every platform,
+  by the layout-matrix test. A default that is keypad-only or unreachable on one of them MUST be on
+  that test's recorded list, and the list only shrinks.
 - **One keyboard chord per command, plus at most one mouse gesture**, with only the exceptions the
   reference names: `menu.open`'s Menu key and `panel.zoomReset`'s main-row `Ctrl+Alt+0`.
 - **The keypad `+` and `-` are the same binding as the main-row key**, and **the keypad `0` is a key
   of its own**; every resolver and the capture modal MUST treat these keys, and the docs and UI MUST
   write them, as the reference states.
-- **A group of related commands uses one set of modifiers**, and a group MUST NOT mix tiers.
-- **Outside the tiers:** function keys, mouse gestures and multi-stroke chords, categorically, as
+- **A group of related commands uses one set of modifiers**, and a group MUST NOT mix families.
+- **Outside the families:** function keys, mouse gestures and multi-stroke chords, categorically, as
   the reference lists them. A multi-stroke chord's FIRST stroke is judged by the terminal tiers
   above as though it were the whole chord, because a pending prefix consumes that stroke. A
   multi-stroke chord whose first stroke is in the reserved tier (`Ctrl+E`, `Ctrl+K`, …) MUST NOT be
@@ -214,12 +240,15 @@ able to guess its modifiers. The binding detail of the rules below is in the
   - **`editor.columnSelect*` `Shift+Alt+Arrow`**, VS Code's column-select chord. *(Recorded by
     derivation at 5.6.0: the maintainer's list did not name it, and no tier admits `Shift+Alt`. Spec
     046 carries it as a question for the maintainer.)*
-  - **`panel.toggleMaximise` `Alt+Shift+Enter`** (spec 054), outside the tiers for the same reason,
+  - **`panel.toggleMaximise` `Alt+Shift+Enter`** (spec 054), outside the families for the same reason,
     by the maintainer's decision; its terminal-tier entry is above.
   - **`help.open` `F1`** (spec 080), the standard Help key, by the maintainer's decision. It is never
     live in a terminal, so it needs no terminal-tier entry.
-- **The tiers never override the terminal tiers above.** A reserved chord stays untakeable whatever
-  tier it is in, and a shadowable chord still needs a recorded exception; which modifier-encoded
+  - **`file.newFolder` `Ctrl+Shift+N` and `terminal.scrollLineUp` / `terminal.scrollLineDown`
+    `Ctrl+Shift+ArrowUp` / `ArrowDown`**, kept from the old tier 2, which allowed `Ctrl+Shift`, until
+    spec 083 reviews them (Phases 4d and 4a).
+- **The families never override the terminal tiers above.** A reserved chord stays untakeable whatever
+  family it is in, and a shadowable chord still needs a recorded exception; which modifier-encoded
   chords stay subject to the terminal tiers is in the `throng-terminal-pty` skill
   (`references/constitution-terminals.md`).
 - **The AltGr check.** A `Ctrl+Alt+<letter>` or `Ctrl+Alt+<digit>` default MUST pass the AltGr check
@@ -660,4 +689,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.1.1 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-02
+**Version**: 9.2.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-03

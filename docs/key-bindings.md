@@ -26,20 +26,23 @@ These are the defaults on Windows and Linux. [The focus moves need the keypad on
 
 ## How the defaults are laid out
 
-The modifiers say how far a chord reaches:
+The modifiers say what a chord changes:
 
-- **Ctrl+Shift+Alt+key**: getting around and the whole window: moving between panes, panels, tabs,
-  projects and notices, showing or hiding a side pane, and the window's zoom.
-- **Ctrl+Alt+key** or **Ctrl+Shift+key**: the panel or pane that has focus, as a frame
-  (its zoom, for instance).
-- **One modifier, or none**: the content: editing, finding, saving, file operations.
+| A command that changes | Uses | For example |
+|---|---|---|
+| The window or the application | **Ctrl+Shift+Alt+key** | Window zoom, Resource Monitor, the next project |
+| A pane: which one has focus, a side pane shown or hidden, the tabs and panels inside it | **Ctrl+Shift+Alt+key** | Moving between panels, showing File Explorer, splitting or closing a panel |
+| One panel's own state, whatever its type | **Ctrl+Alt+key** | A panel type's zoom, flagging a panel |
+| What a panel shows | **One modifier, or none** | Editing, finding, saving, file operations |
 
 A handful of long-standing chords break that pattern, because every other editor uses them or a
 terminal needs them: `Ctrl+Shift+T` Quick Open,
 `Ctrl+Shift+F` / `Ctrl+Shift+H` Find / Replace in Files, `Ctrl+Shift+S` Save All, `Ctrl+Alt+S`
-Save As, `Ctrl+Alt+Enter` Replace All, `` Ctrl+` `` / `` Ctrl+Shift+` `` panel cycling, `Ctrl+E,W`
-word wrap, `Shift+Alt+Arrow` column selection, the function keys (`F2`, `F3`, `F11`, `Shift+F10`)
-and the Menu key.
+Save As, `Ctrl+Alt+Enter` Replace All, `` Ctrl+` `` / `` Ctrl+Shift+` `` panel cycling,
+`Shift+Alt+Enter` maximise, `Shift+Alt+Arrow` column selection, `Ctrl+Shift+N` New Folder,
+`Ctrl+Shift+Up` / `Down` terminal line scrolling, the function keys (`F1`, `F2`, `F3`, `F11`,
+`Shift+F10`) and the Menu key. Two-key chords such as `Ctrl+E,W` word wrap sit outside the pattern
+too.
 
 **Keys a shell needs are left alone.** `Ctrl+C`, `Ctrl+D`, `Ctrl+Z`, `Ctrl+A`, `Ctrl+E`, `Ctrl+W`,
 `Ctrl+U`, `Ctrl+K`, `Ctrl+R`, `Ctrl+L` and `Ctrl+Q` are never bound where a terminal is live. Where a

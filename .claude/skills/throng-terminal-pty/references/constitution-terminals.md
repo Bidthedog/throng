@@ -57,11 +57,11 @@ rule named is not here.
   integrity (de-elevated). Elevation detection and de-elevation are OS-specific and MUST sit
   behind the Principle II abstractions.
 
-## Principle IV — the modifier tiers never override the terminal tiers
+## Principle IV — the chord families never override the terminal tiers
 
-- **The tiers never override the terminal tiers above.** A reserved chord stays untakeable
-  whatever tier it is in, and a shadowable chord still needs a recorded exception. A tier-1
-  chord is captured before the terminal sees it. No default readline or PSReadLine binding
+- **The families never override the terminal tiers above.** A reserved chord stays untakeable
+  whatever family it is in, and a shadowable chord still needs a recorded exception. A
+  window-family chord is captured before the terminal sees it. No default readline or PSReadLine binding
   uses a `1;8` sequence *(046 research R22; the live check against each hosted flavour is
   owed at implementation, as FR-021 requires)*.
   `Ctrl+Shift` with an arrow, `Home`, `End`, `Delete`, a function key or `Tab` carries a
