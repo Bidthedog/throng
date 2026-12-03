@@ -99,6 +99,9 @@ same window saves a PDF when you want to send the document to someone.
 A preview that cannot show a file puts a banner across itself naming the reason, such as a file over the
 size limit or one it cannot read.
 
+A preview whose file is deleted keeps showing what it last read, under a banner saying the file no longer exists,
+until you open something else in it.
+
 1. Read the banner: it gives the reason.
 2. Fix the cause, then click **Refresh**.
 

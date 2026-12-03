@@ -324,16 +324,6 @@
   font-style: italic;
 }
 
-/* FR-046, FR-056 — the body's one inline notice. */
-.preview-grid-notice {
-  padding: 12px 16px;
-  color: var(--throng-colour-text);
-}
-
-.preview-grid-notice-action {
-  font: inherit;
-}
-
 /*
  * FR-006, T8, T10 — Column Width… and the counted inserts: the content of a panel modal (common/modal, #732), which
  * draws the scrim and the box.

@@ -422,7 +422,13 @@ import { setAtPath } from './metadata.js';
 // Bumped by #750 (43 → 44): a THEMES payload, additive. Forty colour tokens, the tints the stylesheets used to mix
 // (`TINT_RULES`), each now a translucent theme colour. A built-in fills from its shipped record, a custom theme from
 // its own colours (`themeFillSource`), so every theme draws as it did before. No existing value moves.
-export const SHIPPED_DEFAULTS_VERSION = 44;
+//
+// Bumped by #779 (44 → 45): six of those tints leave every shipped theme. The JSON tab's notices now draw on the
+// shared panel banner, so `jsonErrorTint`, `jsonErrorFlashTint`, `jsonErrorHeldTint`, `jsonErrorFlashBorder`,
+// `jsonWarningTint` and `jsonExternalTint` have nothing to paint. The bump carries no payload of its own: it records the
+// smaller leaf set (`theme-leaves-version.test.ts`), and `migrateTheme` drops the keys version 44 wrote (theme-ops.ts),
+// as it did for `diagramFullSize`.
+export const SHIPPED_DEFAULTS_VERSION = 45;
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's

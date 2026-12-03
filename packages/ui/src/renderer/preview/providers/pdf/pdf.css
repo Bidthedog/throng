@@ -219,12 +219,3 @@
 .preview-pdf__link:focus-visible {
   outline: 1px solid var(--throng-colour-activePanelBorder);
 }
-
-/* FR-067 — the one inline notice. */
-.preview-pdf__notice {
-  margin: 0 12px;
-  padding: 0.35em 0.6em;
-  border-left: 3px solid var(--throng-colour-danger);
-  background: var(--throng-colour-editorBg);
-  color: var(--throng-colour-text);
-}

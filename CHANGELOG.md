@@ -42,9 +42,16 @@ What changed in each release of throng, written for someone deciding whether to 
 
 - Copying a notification copies the date and time it was raised above its text, from a toast or the Notifications
   panel. ([guide](https://throng-ide.com/guide/notifications/#keep-order-and-clear-the-notifications-panel), [#776](https://github.com/Bidthedog/throng/issues/776))
+- Every notice a panel shows about itself uses the same banner at the top of the panel, which moves the panel's
+  content down rather than covering it: a terminal still starting or started in another folder, a preview that
+  cannot draw its file, and the Preferences JSON tab's notices. The six Preferences theme settings that coloured the JSON tab's notices are
+  gone: those notices now take the banner's colours. ([guide](https://throng-ide.com/guide/previews/#when-a-preview-cannot-show-a-file), [#779](https://github.com/Bidthedog/throng/issues/779))
 
 ### Fixed
 
+- A Markdown or other preview whose file is deleted says so in a banner straight away and keeps its document in
+  place, and clicking it no longer raises a notice each time. ([#778](https://github.com/Bidthedog/throng/issues/778))
+- A Notifications panel entry shows its repeat count in a round pill. ([#780](https://github.com/Bidthedog/throng/issues/780))
 - A File Explorer notice names its project and the File Explorer, so you can tell where it came from. ([#775](https://github.com/Bidthedog/throng/issues/775))
 - Removing an expanded folder outside throng, such as a git worktree, raises one notice for the folder rather than
   one for each expanded folder inside it. ([#774](https://github.com/Bidthedog/throng/issues/774))

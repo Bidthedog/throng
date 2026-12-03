@@ -153,7 +153,6 @@ describe('area grouping (021, FR-001..FR-009)', () => {
       'Sub-workspace',
       'Terminal',
       'File Explorer',
-      'Preferences',
       'Projects / sidebar',
       'Search',
       'Icons',

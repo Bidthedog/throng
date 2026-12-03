@@ -94,6 +94,7 @@ function overLimitReason(limit: unknown): string {
     : 'it is over the preview size limit set in Preferences. Refresh to check it again';
 }
 import type { PageLayout, PreviewBodyProps } from '../../provider-view.js';
+import { PreviewBodyBanner } from '../../preview-banner-slot.js';
 import { PAGE_LAYOUT_ROWS } from '../../content-menu.js';
 import { IconButton } from '../../../common/icon-button.js';
 import { Spinner, useDelayedFlag } from '../../../common/loading.js';
@@ -1103,9 +1104,14 @@ export function PdfBody({
         </div>
       ) : null}
       {loaded.kind === 'failed' ? (
-        <div className="preview-pdf__notice" role="status" data-testid={`preview-pdf-notice-${panelId}`}>
-          {`This PDF cannot be displayed: ${loaded.reason}.`}
-        </div>
+        // #779 — in the panel's banner slot, above the body.
+        <PreviewBodyBanner
+          panelId={panelId}
+          testId={`preview-pdf-notice-${panelId}`}
+          headline={`This PDF cannot be displayed: ${loaded.reason}.`}
+          actions={[]}
+          copyable
+        />
       ) : null}
       <div className={`preview-pdf__pages preview-pdf__pages--${layout}`} data-testid={`pdf-pages-${panelId}`}>
       {Array.from({ length: pageCount }, (_, i) => {

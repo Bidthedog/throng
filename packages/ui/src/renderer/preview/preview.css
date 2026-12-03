@@ -32,6 +32,16 @@
   overflow: hidden;
 }
 
+/* #779 — the body notices' slot (`preview-banner-slot.tsx`). It lays its banners out as the panel's own flex items, so
+   each takes the shared banner's place above the body; hidden while a file notice covers the body. */
+.preview-panel__banners {
+  display: contents;
+}
+
+.preview-panel__banners[hidden] {
+  display: none;
+}
+
 /* 074 (2026-11-19) — a middle-button drag scrolling the preview: the move cursor wherever the pointer is. */
 .preview-panel__body--panning,
 .preview-panel__body--panning * {

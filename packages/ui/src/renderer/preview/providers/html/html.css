@@ -10,39 +10,11 @@
   overflow: hidden;
 }
 
-/* FR-081 — once per preview, inline and dismissible. */
-.preview-html__notice {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  margin: 0;
-  padding: 0.35em 0.6em;
-  border-left: 3px solid var(--throng-colour-warning, var(--throng-colour-danger));
-  background: var(--throng-colour-surfaceActive);
-  color: var(--throng-colour-text);
-}
-
-.preview-html__notice > span {
-  flex: 1 1 auto;
-}
-
-/* FR-093a — what the page could not load: one notice, grouped by source, Allow this source per source. */
-.preview-html__blocked {
-  flex-direction: column;
-  align-items: stretch;
-  max-height: 40%;
-  overflow: auto;
-}
-
-.preview-html__blocked-head,
+/* FR-093a, #779 — the blocked-resources banner's details: grouped by source, Allow this source per source. */
 .preview-html__blocked-source {
   display: flex;
   align-items: center;
   gap: 0.5em;
-}
-
-.preview-html__blocked-head > span {
-  flex: 1 1 auto;
 }
 
 .preview-html__blocked-list,

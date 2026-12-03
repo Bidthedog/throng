@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import type { NoticeSubject } from '@throng/core';
 import { IconButton } from './icon-button.js';
 import { useNotify } from './notification.js';
@@ -88,6 +88,11 @@ interface PanelFailureBannerCommon {
    */
   note?: string;
   /**
+   * #779 — content a notice needs below its text that one line cannot carry, such as the HTML preview's list of
+   * blocked sources, each with its own button. Drawn inside the text block, under the note, in the banner's tokens.
+   */
+  details?: ReactNode;
+  /**
    * WHICH panel this is about, for the copied text (FR-052).
    *
    * Required, and structured: `formatSubject` renders it in the full `Project — Tab — Panel` form
@@ -116,6 +121,15 @@ interface PanelFailureBannerCommon {
    * and the pointer offers Copy alone rather than a route that does not exist.
    */
   notified?: boolean;
+  /**
+   * #779 — what kind of news this is. Every inline panel notice draws through this one control, and not all of them
+   * are failures: "Terminal is still starting…" or "Scripts are off" in the error colours would teach the reader that
+   * red means nothing. `error` (the default) keeps the failure palette; `warning` and `info` draw on the panel's
+   * own surface with an amber or accent edge, as the matching toasts do.
+   */
+  tone?: 'error' | 'warning' | 'info';
+  /** #779 — the root's test id where one panel can show more than one banner; `panel-failure-<panelId>` otherwise. */
+  testId?: string;
 }
 
 /** The standard three controls: Try again, Copy details, Clear panel type (FR-042). */
@@ -256,10 +270,13 @@ export function PanelFailureBanner({
   panelId,
   headline,
   note,
+  details,
   subject,
   detail,
   flash = 0,
   notified = true,
+  tone = 'error',
+  testId,
   onRetry,
   onCancel,
   onClose,
@@ -319,8 +336,11 @@ export function PanelFailureBanner({
   return (
     <div
       ref={rootRef}
-      className={flash > 0 ? 'panel-failure panel-failure--flash' : 'panel-failure'}
-      data-testid={`panel-failure-${panelId}`}
+      className={['panel-failure', tone === 'error' ? '' : `panel-failure--${tone}`, flash > 0 ? 'panel-failure--flash' : '']
+        .filter(Boolean)
+        .join(' ')}
+      data-testid={testId ?? `panel-failure-${panelId}`}
+      data-tone={tone}
       data-flash={flash}
       role="status"
     >
@@ -333,6 +353,7 @@ export function PanelFailureBanner({
           something the last retry produced.
         */}
         {note ? <span className="panel-failure__note">{note}</span> : null}
+        {details !== undefined ? <div className="panel-failure__details">{details}</div> : null}
         {retryFailed ? <span className="panel-failure__retry-failed">{RETRY_FAILED}</span> : null}
         {/* A Close banner (044 FR-027) has no Copy control, so a pointer to one would name a route that is
             not there (030 FR-041): it draws none. */}

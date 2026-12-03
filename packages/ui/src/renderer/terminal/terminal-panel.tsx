@@ -62,7 +62,6 @@ import {
 import { useContextMenu } from '../context-menu-provider.js';
 import { terminalContentMenu, type TerminalMenuToggle } from './terminal-content-menu.js';
 import { registerTerminalToggles } from './terminal-toggle-registry.js';
-import { Icon } from '../common/icon.js';
 import { PanelFailureBanner } from '../common/panel-failure-banner.js';
 import { markTerminalRunning, markTerminalStopped } from '../workspace/subprocess.js';
 import { currentPanelTitle } from '../workspace/use-panel-display-names.js';
@@ -1232,70 +1231,39 @@ export function TerminalPanel({
         />
       ) : null}
       {/*
-        ══ THE OTHER TWO `terminal-panel__starting` STRIPS STAY AS THEY ARE (030 FR-039a, T062a) ══
+        #779 — the terminal's two other notices draw through the same banner, as rows of the column
+        that push the terminal down; they used to float over its top-right corner and hide its output.
 
-        A settled decision, recorded here because the two below LOOK like the strip 030 just replaced
-        and the obvious tidy-up is to fold them into the same component. They are not failures:
-
-          • the remembered-cwd fallback reports a SUBSTITUTION — the shell is live, nothing was lost,
-            and 029 FR-005b requires it to be informative and dismissible and NOT an error;
-          • "still starting" reports PROGRESS — an attach that has exceeded its budget and may yet
-            succeed on its own.
-
-        Neither has a cause, neither offers Clear panel type, and both are dismissible or transient —
-        so drawing them as failure banners would tell the user, in the app's own error colours, that
-        something had gone wrong when nothing had. SC-009 counts failure banners only.
-
-        Note also that `terminal-retry-{panel.id}` SURVIVES on the still-starting strip below. Any
-        unscoped E2E locator on that id therefore keeps resolving after 030 while silently addressing
-        a different state of a different kind; every control locator in the failure specs is scoped
-        inside the banner root for exactly that reason.
+        They are still not failures (030 FR-039a): the remembered-cwd fallback reports a SUBSTITUTION
+        (the shell is live, and 029 FR-005b wants it informative, dismissible and NOT an error), and
+        "still starting" reports PROGRESS on an attach that may yet succeed. So each takes a non-error
+        tone and the Decision variant, with no pointer, no Copy details and no Clear panel type. The
+        Retry variant does not fit "still starting": it would publish its retry to the panel menu's
+        *Try again*, and add Clear panel type and a pointer to a notification nobody raised. Each has
+        its own root test id, so neither answers to the start-failure banner's `panel-failure-{id}`.
       */}
       {cwdFallback ? (
-        <div
-          className="terminal-panel__starting"
-          data-testid={`terminal-cwd-fallback-${panel.id}`}
-          role="status"
-        >
-          <span className="terminal-panel__starting-msg">
-            Started in the project root — "{lastSegment(cwdFallback)}" no longer exists.
-          </span>
-          <button
-            type="button"
-            className="terminal-panel__retry"
-            title="Dismiss"
-            aria-label="Dismiss"
-            data-testid={`terminal-cwd-fallback-dismiss-${panel.id}`}
-            onClick={() => setCwdFallback(null)}
-          >
-            <Icon token="dismiss" />
-          </button>
-        </div>
+        <PanelFailureBanner
+          panelId={panel.id}
+          testId={`terminal-cwd-fallback-${panel.id}`}
+          tone="warning"
+          headline={`Started in the project root — "${lastSegment(cwdFallback)}" no longer exists.`}
+          subject={panelSubject(place)}
+          actions={[{ label: 'Dismiss', type: 'confirm', onClick: () => setCwdFallback(null) }]}
+        />
       ) : null}
       {/* Never alongside the failure banner: a retry that overruns its budget would otherwise put a
           second, differently-worded retry control on screen for the same panel. The banner is the
           more specific statement, and it is the one that reports what the retry did. */}
       {stillStarting && !startFailure ? (
-        <div
-          className="terminal-panel__starting"
-          data-testid={`terminal-starting-${panel.id}`}
-          role="status"
-        >
-          <span className="terminal-panel__starting-msg">Terminal is still starting…</span>
-          {/* Action control (constitution v3.12.0): a themeable icon (glyph from the
-              theme's icon tokens, colours from theme tokens) with a hover title — not a
-              text button, not an inline SVG. Retry reattaches to the running session. */}
-          <button
-            type="button"
-            className="terminal-panel__retry"
-            title="Retry"
-            aria-label="Retry"
-            data-testid={`terminal-retry-${panel.id}`}
-            onClick={onRetry}
-          >
-            <Icon token="retry" />
-          </button>
-        </div>
+        <PanelFailureBanner
+          panelId={panel.id}
+          testId={`terminal-starting-${panel.id}`}
+          tone="info"
+          headline="Terminal is still starting…"
+          subject={panelSubject(place)}
+          actions={[{ label: 'Try again', type: 'confirm', onClick: onRetry }]}
+        />
       ) : null}
       {/* #755 — the hovered link's target, bottom-left, above the status bar when it shows. A terminal link takes
           no keyboard focus, so the popup follows the pointer alone. */}

@@ -79,9 +79,9 @@ function failureBanner(win: Page, pid: string): Locator {
 /**
  * A banner control, by the accessible name FR-042d fixes for every panel type.
  *
- * Deliberately scoped INSIDE the banner. `terminal-retry-{pid}` survives 030 on the still-starting
- * strip, which FR-039a keeps exactly as it is — so an unscoped locator would go on resolving after
- * this change while quietly addressing a different state of a different kind.
+ * Deliberately scoped INSIDE the banner. Since #779 the still-starting notice is the same component
+ * with its own *Try again* button, so an unscoped locator by name would resolve there too while
+ * addressing a different state of a different kind.
  */
 function bannerControl(win: Page, pid: string, name: string): Locator {
   return failureBanner(win, pid).getByRole('button', { name, exact: true });
@@ -414,7 +414,7 @@ test('a remembered directory that has gone is reported in the panel, and is not 
         await expect(win.locator('[data-testid$="-error"]')).toHaveCount(0);
 
         // Dismissable — it is information, and information the user has read should go away.
-        await win.getByTestId(`terminal-cwd-fallback-dismiss-${pid}`).click();
+        await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
         await expect(notice).toHaveCount(0);
       },
       { dataDir, userDataDir },

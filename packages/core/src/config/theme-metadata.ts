@@ -217,7 +217,6 @@ export const THEME_AREA_GROUPS: readonly string[] = [
   'Sub-workspace',
   'Terminal',
   'File Explorer',
-  'Preferences',
   'Projects / sidebar',
   'Search',
   'Icons',

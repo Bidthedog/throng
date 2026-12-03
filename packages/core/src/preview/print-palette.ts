@@ -139,12 +139,6 @@ export const PRINT_PALETTE: Readonly<Record<string, string>> = Object.freeze({
   explorerActiveFile: '#2563eb1a',
   explorerDropTarget: '#2563eb38',
   categoryHeaderMinimised: '#e4e8ef73',
-  jsonErrorTint: '#e5534b1f',
-  jsonErrorFlashTint: '#e5534b57',
-  jsonErrorHeldTint: '#e5534b47',
-  jsonErrorFlashBorder: '#ea756f',
-  jsonWarningTint: '#d299221f',
-  jsonExternalTint: '#2563eb24',
 });
 
 /** The palette as `:root` custom properties, for the printable document's stylesheet. */

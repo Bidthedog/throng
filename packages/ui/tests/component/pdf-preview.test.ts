@@ -6,7 +6,8 @@
  * and no IntersectionObserver, so the renderer is faked and the observer is a recorder the test fires.
  * The real engine (no script, no request from a hostile PDF) is FR-090's E2E, not this file's.
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { BannerSlotWrapper } from './helpers/banner-slot.js';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageLayoutControl, PreviewBodyProps } from '../../src/renderer/preview/provider-view.js';
@@ -131,7 +132,7 @@ function mount(p: PreviewBodyProps, zoom = '1'): { host: HTMLElement; rerender: 
   // The panel's own host, as the workspace marks it: the panel zoom chords find the view to zoom through it.
   host.setAttribute('data-panel-host', 'p1');
   document.body.appendChild(host);
-  const view = render(createElement(PdfBody, p), { container: host });
+  const view = render(createElement(PdfBody, p), { container: host, wrapper: BannerSlotWrapper });
   return { host, rerender: (next) => view.rerender(createElement(PdfBody, next)) };
 }
 
@@ -464,14 +465,19 @@ describe('pages, laid out and drawn on demand (FR-060, FR-065)', () => {
 });
 
 describe('a PDF that cannot be displayed (FR-067)', () => {
-  it('shows one inline notice saying why, and still reports the draw', async () => {
+  // #779 — the notice is the shared banner, an error with Copy details, drawn in the panel's banner slot.
+  it('shows one banner saying why, and still reports the draw', async () => {
     openPdf.mockResolvedValue({ ok: false, reason: 'it is protected by a password' });
     const p = props();
-    mount(p);
+    const { host } = mount(p);
     const notice = await screen.findByTestId('preview-pdf-notice-p1');
+    expect(notice).toHaveClass('panel-failure');
+    expect(notice.dataset.tone).toBe('error');
+    expect(host.contains(notice)).toBe(false);
     expect(notice.getAttribute('role')).toBe('status');
-    expect(notice.textContent).toBe('This PDF cannot be displayed: it is protected by a password.');
-    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(notice.querySelector('.panel-failure__headline')?.textContent).toBe('This PDF cannot be displayed: it is protected by a password.');
+    expect(within(notice).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Copy details']);
+    expect(document.querySelectorAll('.panel-failure')).toHaveLength(1);
     await waitFor(() => expect(p.onDrawn).toHaveBeenCalled());
     expect(p.onBodyFailure).not.toHaveBeenCalled();
   });

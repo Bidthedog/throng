@@ -48,7 +48,7 @@ const IN_PANEL: Array<{ file: string; except?: RegExp; only?: RegExp }> = [
   // The whitespace marker's name is portaled to the body (`position: fixed`), above every panel.
   { file: 'editor/editor.css', except: /^\.cm-ws-hover-name/ },
   { file: 'terminal/terminal.css' },
-  { file: 'theme.css', only: /^\.(zoom-indicator|panel-box__flash|panel-box__split-mode|terminal-panel__starting)\b/ },
+  { file: 'theme.css', only: /^\.(zoom-indicator|panel-box__flash|panel-box__split-mode)\b/ },
 ];
 
 describe('the layers inside a panel (#732)', () => {

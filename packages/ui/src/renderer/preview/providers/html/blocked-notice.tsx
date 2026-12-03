@@ -16,6 +16,7 @@
 import { useState, type ReactElement } from 'react';
 import { formatGrouped, sourceOf } from '@throng/core';
 import { IconButton } from '../../../common/icon-button.js';
+import { PreviewBodyBanner } from '../../preview-banner-slot.js';
 import type { BlockedKind, BlockedResource } from './html-sanitise.js';
 
 /** The global preference the notice names, as Preferences' search finds it. */
@@ -81,23 +82,24 @@ export function BlockedResourcesNotice({ panelId, blocked, onAllow }: Props): Re
   }
   const count = blocked.length;
 
+  const sentence =
+    count === 1
+      ? 'This page uses 1 resource from a source that is not on the safe list; it was left out.'
+      : `This page uses ${formatGrouped(count)} resources from sources that are not on the safe list; they were left out.`;
+
+  // #779 — the shared banner in the panel's banner slot. A warning: the page may draw wrong without what was left out.
+  // The per-source list, each source with its Allow this source, is the banner's details.
   return (
-    <div className="preview-html__notice preview-html__blocked" role="status" data-testid={`preview-html-blocked-${panelId}`}>
-      <div className="preview-html__blocked-head">
-        <span>
-          {count === 1
-            ? 'This page uses 1 resource from a source that is not on the safe list; it was left out.'
-            : `This page uses ${formatGrouped(count)} resources from sources that are not on the safe list; they were left out.`}{' '}
-          To trust a source in every project, add it to HTML: Safe preview sources.
-        </span>
-        <IconButton
-          token="settings"
-          title="Open HTML: Safe preview sources in Preferences"
-          onClick={() => window.throng?.openPreferences?.('settings', SAFE_SOURCES_SETTING)}
-          testId={`preview-html-blocked-preferences-${panelId}`}
-        />
-        <IconButton token="dismiss" title="Dismiss" onClick={() => setDismissed(true)} testId={`preview-html-blocked-dismiss-${panelId}`} />
-      </div>
+    <PreviewBodyBanner
+      panelId={panelId}
+      testId={`preview-html-blocked-${panelId}`}
+      tone="warning"
+      headline={`${sentence} To trust a source in every project, add it to HTML: Safe preview sources.`}
+      actions={[
+        { label: 'Preferences', type: 'confirm', onClick: () => window.throng?.openPreferences?.('settings', SAFE_SOURCES_SETTING) },
+        { label: 'Dismiss', type: 'confirm', onClick: () => setDismissed(true) },
+      ]}
+      details={
       <ul className="preview-html__blocked-list">
         {[...groups].map(([source, group]) => {
           const reason = whyNot(group);
@@ -126,6 +128,7 @@ export function BlockedResourcesNotice({ panelId, blocked, onAllow }: Props): Re
           );
         })}
       </ul>
-    </div>
+      }
+    />
   );
 }

@@ -35,6 +35,21 @@ function tokenOf(prop: 'color' | 'background'): string {
 }
 
 describe('the failure banner is legible in every shipped theme (FR-047)', () => {
+  it('every tone (#779) names its text and surface tokens, and the pair clears 3:1 in each theme', () => {
+    const source = readFileSync(CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const tone of ['warning', 'info']) {
+      const rule = new RegExp(`\\.panel-failure--${tone}\\s*\\{([^{}]*)\\}`).exec(source);
+      expect(rule, `no .panel-failure--${tone} rule`).not.toBeNull();
+      const fg = /(?:^|;|\s)color\s*:\s*var\((--[A-Za-z0-9-]+)/.exec(rule![1]!)?.[1];
+      const bg = /(?:^|;|\s)background\s*:\s*var\((--[A-Za-z0-9-]+)/.exec(rule![1]!)?.[1];
+      expect(fg && bg, `.panel-failure--${tone} must name a text and a surface token`).toBeTruthy();
+      for (const [name, theme] of Object.entries(ALL_DEFAULT_THEMES)) {
+        const vars = toCssVariables(theme);
+        expect(contrastRatio(vars[fg!]!, vars[bg!]!), `${tone} in ${name}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('the ratio check rejects an unreadable pair (control)', () => {
     expect(contrastRatio('#777777', '#808080')).toBeLessThan(3);
     expect(contrastRatio('#ffffff', '#000000')).toBeGreaterThanOrEqual(3);

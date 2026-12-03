@@ -41,7 +41,8 @@ const BUTTON_TOKENS = ['confirm', 'cancel', 'destroy'].flatMap((t) =>
 // 87 since 069 FR-064: `fileIconOther`, the unknown file's neutral grey.
 // 94 since 075 FR-022: the seven callout colour roles.
 // 133 since #750: thirty-nine new tints the stylesheets used to mix (TINT_RULES; the fortieth is `linkUnderline`).
-const EXPECTED_COLOUR_TOKEN_COUNT = 133;
+// 127 since #779: the JSON tab's six tints retired, its notices drawn by the shared panel banner.
+const EXPECTED_COLOUR_TOKEN_COUNT = 127;
 /** Tokens removed AFTER the fixture was captured — stripped from the fixture before non-drift compare. */
 const REMOVED_SINCE_FIXTURE = ['activePaneHighlight'];
 /**

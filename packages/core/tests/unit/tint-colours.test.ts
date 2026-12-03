@@ -76,12 +76,6 @@ const PRE_750: Readonly<Record<string, readonly [string, number, string?, string
   explorerActiveFile: ['accent', 10],
   explorerDropTarget: ['accent', 22],
   categoryHeaderMinimised: ['categoryHeaderBackground', 45, 'sidebarBg'],
-  jsonErrorTint: ['danger', 12],
-  jsonErrorFlashTint: ['danger', 34],
-  jsonErrorHeldTint: ['danger', 28],
-  jsonErrorFlashBorder: ['danger', 80, undefined, '#ffffff'],
-  jsonWarningTint: ['warning', 12],
-  jsonExternalTint: ['accent', 14],
 };
 
 const THEMES: ReadonlyArray<readonly [string, Theme]> = [['throng', THRONG_THEME], ...Object.entries(ALL_DEFAULT_THEMES)];

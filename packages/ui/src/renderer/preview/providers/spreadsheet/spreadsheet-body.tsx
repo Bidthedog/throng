@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { columnLabel, formatGrouped, formatSetting, lockFirstColumnOn, lockFirstRowOn, logCaught, logExpected, SETTINGS_METADATA, wrapCellsOn, type FieldDescriptor, type PreviewCopyFormat } from '@throng/core';
 import type { PreviewBodyProps } from '../../provider-view.js';
+import { PreviewBodyBanner } from '../../preview-banner-slot.js';
 import { DataGrid, GRID_DEFAULT_COLUMN_WIDTH, GRID_MAX_COLUMN_WIDTH, GRID_MIN_COLUMN_WIDTH, type DataGridHandle, type GridMenuTarget } from '../../../grid/data-grid.js';
 import { rangeOf, type GridRange } from '../../../grid/grid-selection.js';
 import { useGridGoTo } from '../../../grid/use-grid-go-to.js';
@@ -328,22 +329,22 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
         : loaded.state === 'unreadable' && loaded.status === 413
           ? overLimitText(providerSettings.maxPreviewBytes)
           : 'This workbook could not be read.';
-    return (
-      <div className="preview-grid-notice" role="alert" data-testid={`spreadsheet-notice-${panelId}`}>
-        <p>{message}</p>
-      </div>
-    );
+    // #779 — in the panel's banner slot; the body under it stays empty, as there is no workbook to draw.
+    return <PreviewBodyBanner panelId={panelId} testId={`spreadsheet-notice-${panelId}`} headline={message} actions={[]} copyable />;
   }
 
   return (
     <div className="preview-grid-body preview-grid-body-sheets" data-testid={`spreadsheet-body-${panelId}`} ref={printRootRef}>
       {sheet !== null && 'overBound' in sheet ? (
         // FR-057: a sheet past the bound is not drawn; one notice names the bound in place of the grid (044 FR-026).
-        <div className="preview-grid-notice" role="status" data-testid={`spreadsheet-bound-${panelId}`}>
-          <p>
-            {`This sheet holds ${formatGrouped(sheet.cellCount)} cells, more than the ${formatGrouped(sheet.cellMax)} the preview draws, so it is not shown.`}
-          </p>
-        </div>
+        // #779 — the notice draws in the panel's banner slot, the sheet tabs stay, and the grid's place stays empty.
+        <PreviewBodyBanner
+          panelId={panelId}
+          testId={`spreadsheet-bound-${panelId}`}
+          tone="info"
+          headline={`This sheet holds ${formatGrouped(sheet.cellCount)} cells, more than the ${formatGrouped(sheet.cellMax)} the preview draws, so it is not shown.`}
+          actions={[]}
+        />
       ) : (
         <DataGrid
           key={sheet?.name ?? ''}

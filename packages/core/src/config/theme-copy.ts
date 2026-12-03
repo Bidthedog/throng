@@ -426,30 +426,6 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
     label: 'Minimised Category Header Background',
     description: 'The header of a collapsed category in the Projects pane.',
   },
-  'colours.jsonErrorTint': {
-    label: 'JSON Error Background',
-    description: 'The message under an invalid document on the JSON tab.',
-  },
-  'colours.jsonErrorFlashTint': {
-    label: 'JSON Error Flash Background',
-    description: 'The JSON tab error message at the peak of its flash.',
-  },
-  'colours.jsonErrorHeldTint': {
-    label: 'JSON Error Reduced Motion Background',
-    description: 'The JSON tab error message when you have asked for less motion.',
-  },
-  'colours.jsonErrorFlashBorder': {
-    label: 'JSON Error Flash Border',
-    description: 'The JSON tab error message border at the peak of its flash.',
-  },
-  'colours.jsonWarningTint': {
-    label: 'JSON Warning Background',
-    description: 'A warning on the JSON tab.',
-  },
-  'colours.jsonExternalTint': {
-    label: 'JSON Outside Change Background',
-    description: 'The note on the JSON tab that a file changed outside throng.',
-  },
   'colours.iconButtonSurface': {
     label: 'Icon Button Background',
     description:

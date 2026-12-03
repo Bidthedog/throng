@@ -7,7 +7,8 @@
  * an operation is `csv-grid-service.integration.test.ts`'s, and the grid's own keys are
  * `data-grid.test.ts`'s.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { BannerSlotWrapper } from './helpers/banner-slot.js';
 import { createElement } from 'react';
 import { EditorView } from '@codemirror/view';
 import userEvent from '@testing-library/user-event';
@@ -48,7 +49,7 @@ const props = (text: string, over: Partial<PreviewBodyProps> = {}): PreviewBodyP
 });
 
 function mount(text: string, over: Partial<PreviewBodyProps> = {}) {
-  return render(createElement(ContextMenuProvider, { children: createElement(CsvBody, props(text, over)) }));
+  return render(createElement(ContextMenuProvider, { children: createElement(CsvBody, props(text, over)) }), { wrapper: BannerSlotWrapper });
 }
 
 function cellAt(r: number, c: number): HTMLElement {
@@ -142,9 +143,20 @@ describe('CsvBody draws the document as a grid', () => {
 
   it('refuses the grid over an unterminated quote, naming its line, with Open in Editor (FR-046)', () => {
     const onOpenInEditor = vi.fn();
-    mount('a,b\n1,"open\n2,3\n', { onOpenInEditor });
-    expect(screen.getByRole('alert').textContent).toContain('line 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Editor' }));
+    const { container } = mount('a,b\n1,"open\n2,3\n', { onOpenInEditor });
+    // #779 — the shared banner, an error, in the panel's banner slot rather than the body.
+    const banner = screen.getByTestId('csv-malformed-p1');
+    expect(banner).toHaveClass('panel-failure');
+    expect(banner.dataset.tone).toBe('error');
+    expect(container.contains(banner)).toBe(false);
+    expect(banner.querySelector('.panel-failure__headline')?.textContent).toBe(
+      'This CSV has a quote that never closes, starting on line 2. It cannot be shown as a grid without losing data.',
+    );
+    expect(within(banner).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Open in Editor',
+      'Copy details',
+    ]);
+    fireEvent.click(within(banner).getByRole('button', { name: 'Open in Editor' }));
     expect(onOpenInEditor).toHaveBeenCalled();
   });
 

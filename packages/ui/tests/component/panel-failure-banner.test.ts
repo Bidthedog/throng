@@ -178,3 +178,38 @@ describe('the keyboard (FR-045 ff)', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a tone, for a banner that is not a failure (#779)', () => {
+  const decide = (extra: Record<string, unknown>) =>
+    render(
+      createElement(
+        NotificationProvider,
+        null,
+        createElement(PanelFailureBanner, { ...EDITOR, actions: [], ...extra } as never),
+      ),
+    );
+
+  it('is an error by default, and wears a warning or information tone when asked', () => {
+    decide({});
+    expect(banner()).not.toHaveClass('panel-failure--warning');
+    expect(banner()).not.toHaveClass('panel-failure--info');
+    document.body.replaceChildren();
+    decide({ tone: 'warning' });
+    expect(banner()).toHaveClass('panel-failure', 'panel-failure--warning');
+    document.body.replaceChildren();
+    decide({ tone: 'info' });
+    expect(banner()).toHaveClass('panel-failure', 'panel-failure--info');
+  });
+
+  it('takes its own test id where one panel can show more than one banner', () => {
+    decide({ testId: 'html-scripts-off' });
+    expect(screen.getByTestId('html-scripts-off')).toHaveClass('panel-failure');
+  });
+
+  it('draws content a line cannot carry under its text, inside the banner (the blocked-sources list)', () => {
+    decide({ details: createElement('button', { type: 'button' }, 'Allow this source') });
+    const button = screen.getByRole('button', { name: 'Allow this source' });
+    expect(banner().contains(button)).toBe(true);
+    expect(button.closest('.panel-failure__details')).not.toBeNull();
+  });
+});

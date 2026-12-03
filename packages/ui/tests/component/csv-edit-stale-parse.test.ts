@@ -7,6 +7,7 @@
  * `csv-grid-service.integration.test.ts`'s.
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { BannerSlotWrapper } from './helpers/banner-slot.js';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseCsv, textFingerprint } from '@throng/core';
@@ -87,7 +88,7 @@ function typeInto(row: number, col: number, value: string): void {
 
 describe('an edit while the grid shows an older reading of the file (FR-065)', () => {
   it('is refused with one notice, and sent for no position', async () => {
-    const view = render(body(BEFORE));
+    const view = render(body(BEFORE), { wrapper: BannerSlotWrapper });
     act(() => replies.shift()!());
     await waitFor(() => expect(cellAt(0, 0).textContent).toBe('a'));
 
@@ -99,6 +100,11 @@ describe('an edit while the grid shows an older reading of the file (FR-065)', (
     await waitFor(() => expect(screen.getByTestId('csv-stale-p1')).toBeInTheDocument());
     expect(gridEdit).not.toHaveBeenCalled();
     expect(screen.getAllByTestId('csv-stale-p1')).toHaveLength(1);
+    // #779 — a warning banner with no controls, in the panel's banner slot rather than the body.
+    const stale = screen.getByTestId('csv-stale-p1');
+    expect(stale).toHaveClass('panel-failure', 'panel-failure--warning');
+    expect(stale.querySelectorAll('button')).toHaveLength(0);
+    expect(screen.getByTestId('csv-body-p1').contains(stale)).toBe(false);
 
     // A second try while it is still held leaves one notice, not two.
     typeInto(0, 0, 'again');
@@ -107,7 +113,7 @@ describe('an edit while the grid shows an older reading of the file (FR-065)', (
   });
 
   it('takes the edit once the grid shows the current file, and the notice goes', async () => {
-    const view = render(body(BEFORE));
+    const view = render(body(BEFORE), { wrapper: BannerSlotWrapper });
     act(() => replies.shift()!());
     await waitFor(() => expect(cellAt(0, 0).textContent).toBe('a'));
     view.rerender(body(AFTER));
@@ -131,7 +137,7 @@ describe('an edit while the grid shows an older reading of the file (FR-065)', (
 
   // 082 FR-065 (T254) — main is the one that knows the document's text, so the grid names the text it shows.
   it('names the text it shows with each edit, and shows the one notice when main answers stale', async () => {
-    render(body(BEFORE));
+    render(body(BEFORE), { wrapper: BannerSlotWrapper });
     act(() => replies.shift()!());
     await waitFor(() => expect(cellAt(0, 0).textContent).toBe('a'));
     gridEdit.mockResolvedValueOnce({ ok: false, reason: 'stale' });
@@ -142,7 +148,7 @@ describe('an edit while the grid shows an older reading of the file (FR-065)', (
   });
 
   it('sends an edit made while the grid shows the current file', async () => {
-    render(body(BEFORE));
+    render(body(BEFORE), { wrapper: BannerSlotWrapper });
     act(() => replies.shift()!());
     await waitFor(() => expect(cellAt(0, 0).textContent).toBe('a'));
     typeInto(0, 1, 'v');
