@@ -148,7 +148,8 @@ that leaves throng: terminals, editors, previews, About and the Help window.
 
 When throng cannot show a file, it hands the file to your operating system, which runs the program you have set for
 that type. Before it does, throng names the file and asks. That covers a double-click or **Enter** in the File
-Explorer, Quick Open, a file dropped on a panel and a followed link to a file.
+Explorer, **Open in OS Default Program** on a menu, Quick Open, a file dropped on a panel and a followed link to a
+file.
 
 1. Open a file throng cannot show. The prompt names it.
 2. Click **Open in the OS** to hand it over, or **Cancel** (or press **Esc**) to hand over nothing.
@@ -156,8 +157,8 @@ Explorer, Quick Open, a file dropped on a panel and a followed link to a file.
    OS**.
 
 > [!NOTE]
-> **Open in OS Default Program** never asks, and a link to a program is shown in your file manager whatever this
-> setting says.
+> A link to a program is shown in your file manager whatever this setting says. **Open in OS Default Program** runs
+> a program once you confirm.
 
 ## Choose whether throng asks before pasting several lines
 

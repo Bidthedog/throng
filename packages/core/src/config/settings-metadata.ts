@@ -422,7 +422,7 @@ export const SETTINGS_METADATA: MetadataRegistry = [
   {
     key: 'confirmations.openFileInOs',
     label: 'Ask before opening a file in the OS',
-    description: 'Ask before throng hands a file it cannot open to the OS. Open in OS Default Program never asks.',
+    description: 'Ask before throng hands a file to the OS, from a double-click, a link or Open in OS Default Program.',
     group: 'Confirmations',
     control: 'toggle',
   },

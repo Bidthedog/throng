@@ -415,14 +415,14 @@ it. A file you open from a link is not an external link and never asks.
 
 `confirmations.openFileInOs`
 
-Ask before throng hands a file it cannot open to the OS. Open in OS Default Program never asks.
+Ask before throng hands a file to the OS, from a double-click, a link or Open in OS Default Program.
 
 **Default:** on · **Values:** on · off
 
-It covers a double-click or **Enter** in the File Explorer, Quick Open, a file dropped on a panel and a followed
-link to a file. The prompt names the file and offers **Open in the OS** and **Cancel**; **Cancel**, **Esc** or closing it hands
+It covers a double-click or **Enter** in the File Explorer, **Open in OS Default Program** on a menu, Quick Open, a
+file dropped on a panel and a followed link to a file. The prompt names the file and offers **Open in the OS** and **Cancel**; **Cancel**, **Esc** or closing it hands
 nothing over. Its **Change in Preferences** button opens Preferences with this setting in view. Off, throng hands the
-file over as soon as you ask, provided **Open unsupported files in the OS** is on. The setting changes nothing
+file over as soon as you ask; a double-click also needs **Open unsupported files in the OS** on. The setting changes nothing
 about a followed link to a program: throng reveals that in the file manager and tells you it did not run it,
 whatever this says.
 

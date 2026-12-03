@@ -782,7 +782,6 @@ contextBridge.exposeInMainWorld('throng', {
   // confined to the active project root by the main process. `onChange` pushes a
   // live-sync signal when the watched root changes (external or in-app).
   files: {
-    openInDefaultProgram: (relPath: string) => ipcRenderer.invoke('throng:files:openInDefaultProgram', relPath),
     startOsDrag: (relPaths: readonly string[]) => ipcRenderer.invoke('throng:files:startOsDrag', relPaths),
     setRoot: (root: string | null) => ipcRenderer.send('throng:files:setRoot', root),
     list: (relDir: string) => ipcRenderer.invoke('throng:files:list', relDir),

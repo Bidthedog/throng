@@ -502,6 +502,7 @@ A click on the resource popup dismisses it, so it is never in the way.
 - **FR-016**: The panel title context menu MUST offer the same item in its Navigate section on any editor or preview panel backed by a file on disk.
 - **FR-017**: The item MUST live in the shared preview title menu, so a new preview provider inherits it with no code of its own.
 - **FR-018**: The item MUST reuse the existing open-with-default-program path, including de-elevation on Windows (045 FR-038) and its notice (045 FR-037). A file with no registered program or one since deleted MUST raise one notice naming the path and the OS's reason.
+  - **FR-018a** *(added 2026-12-03, #792, maintainer)*: Every route that hands a file throng already holds to its OS default program MUST send the same request and raise the same notice: File Explorer's item, a panel's own-file item, a double-click, Enter, Quick Open and a drop. The request is `throng:links:open` with the file's absolute path read as an exact path (#789); a followed link sends the same channel with the text it was given. The menu items send it on the explicit route, so throng neither asks first nor withholds an executable (082 FR-001a); every other route is implicit (082 FR-001b).
 - **FR-019**: The item MUST be absent on a folder and on a multi-selection.
 - **FR-020**: Menu placement MUST follow 033 FR-048.
 - **FR-021**: A preference MUST control whether the item shows, on both menus, defaulting to shown.

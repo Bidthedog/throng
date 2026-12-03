@@ -797,7 +797,7 @@ export function FileTree({
   useEffect(() => {
     const handler = (e: Event): void => {
       const detail = (e as CustomEvent<{ projectId?: string; relPath?: string }>).detail;
-      // 082 FR-001b: implicit, so through the link route where consent applies; the menu item keeps the files channel.
+      // 082 FR-001b: implicit, so main asks first. The menu item sends the same request on the explicit route (#792).
       if (detail.projectId === projectId && detail.relPath !== undefined) void requestOpenInOs(`${rootFolder}/${detail.relPath}`, projectId);
     };
     window.addEventListener('throng:open-in-os', handler);
