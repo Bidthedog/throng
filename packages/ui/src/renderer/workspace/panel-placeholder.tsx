@@ -655,7 +655,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
     void osLinkActions()
       .openInOsDefaultProgram({
         text: ownFilePath,
-        kind: 'detectedPath',
+        kind: 'exactPath', // #789 — the panel's own file, read as sent
         route: 'explicit',
         panelId: panel.id,
         originProjectId: panel.originProjectId,

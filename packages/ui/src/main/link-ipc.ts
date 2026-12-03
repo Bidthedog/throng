@@ -61,7 +61,7 @@ export interface LinkIpcOptions {
   readonly remote?: LinkIpcRemote;
 }
 
-const KINDS = new Set(['detectedPath', 'fileHyperlink']);
+const KINDS = new Set(['detectedPath', 'fileHyperlink', 'exactPath']);
 
 /**
  * I1/I2/I7. Rebuild the request from the six fields it is allowed to have, or `null`.

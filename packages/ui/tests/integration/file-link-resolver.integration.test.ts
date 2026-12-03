@@ -1232,3 +1232,36 @@ describe.skipIf(WINDOWS)('Linux: a rooted path means itself when the disk says s
     expect(answer).toEqual(NOT_FOUND);
   });
 });
+
+/**
+ * #789 — a file the File Explorer hands to the OS (double-click, or the consent dialog's Open) is sent as an absolute
+ * path it already holds, as an `exactPath` request: read as sent, never re-detected. Re-detection ends a span at `. `,
+ * so a name like `A. B. Person - CV (…).docx` split in two and answered `gone`; the context menu opened the same file.
+ * Detected text keeps FR-178a's rule (`link-known-extension-follow.test.ts`): it is not re-read across a cut.
+ */
+describe('FileLinkResolver.openWithDefaultProgram — an absolute path with spaces, & and brackets (#789)', () => {
+  it('opens the file it names', async () => {
+    const dir = join(root, 'Notes & Papers', 'Jobs', 'J-12 - Acme Labs - Staff Engineer');
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, 'A. B. Person - CV (Staff Engineer).docx');
+    writeFileSync(file, 'x', 'utf8');
+    const resolver = makeResolver();
+    const { shell, calls } = recordingShell();
+    resolver.setShell(shell);
+    await expect(resolver.openWithDefaultProgram({ ...link(file), kind: 'exactPath', route: 'implicit' } as never)).resolves.toEqual({
+      ok: true,
+    });
+    expect(calls).toEqual([`open:${file}`]);
+  });
+
+  it('the same text sent as DETECTED text is still cut, as the surfaces cut it (FR-178a)', async () => {
+    const file = join(root, 'Notes & Papers', 'Jobs', 'J-12 - Acme Labs - Staff Engineer', 'A. B. Person - CV (Staff Engineer).docx');
+    const resolver = makeResolver();
+    const { shell, calls } = recordingShell();
+    resolver.setShell(shell);
+    await expect(resolver.openWithDefaultProgram({ ...link(file), route: 'implicit' } as never)).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(calls).toEqual([]);
+  });
+});

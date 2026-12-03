@@ -35,9 +35,14 @@ export interface LinkCandidate {
 
 /** Everything main needs to resolve a candidate, and nothing it should take on trust (FR-037). */
 export interface LinkResolutionRequest {
-  /** FR-003's text, or a `file:` URI from an OSC 8 target (FR-011). */
+  /** FR-003's text, or a `file:` URI from an OSC 8 target (FR-011), or a path throng already holds (`exactPath`). */
   readonly text: string;
-  readonly kind: 'detectedPath' | 'fileHyperlink';
+  /**
+   * `detectedPath`: text a surface detected, re-detected by main with the same grammar (FR-178a). `fileHyperlink`: an
+   * OSC 8 target. `exactPath` (#789): an absolute path throng itself holds, such as a File Explorer row's; like a
+   * hyperlink it is read exactly as sent, never re-detected, so a name with `. ` or spaces is not cut into spans.
+   */
+  readonly kind: 'detectedPath' | 'fileHyperlink' | 'exactPath';
   /** FR-022 / FR-023: the editor's own folder, or the terminal's live cwd. Absent when unknown. */
   readonly baseDirectory?: string;
   /** The panel the link was seen in. Identifies the asker; carries no authority of its own. */

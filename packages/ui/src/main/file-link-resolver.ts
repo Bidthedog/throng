@@ -561,7 +561,8 @@ export class FileLinkResolver {
    * end of the text, the text as sent is the one reading.
    */
   private readingsOf(request: LinkResolutionRequest): LinkCandidate[] {
-    if (request.kind === 'fileHyperlink') {
+    // #789 — a path throng holds is read as sent, like a hyperlink target: re-detecting it cut a name at `. `.
+    if (request.kind === 'fileHyperlink' || request.kind === 'exactPath') {
       return [{ text: request.text, start: 0, end: request.text.length }];
     }
     const found = detectPathCandidates(request.text, [], { knownExtensions: this.knownExtensions() });

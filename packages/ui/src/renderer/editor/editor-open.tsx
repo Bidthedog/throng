@@ -169,7 +169,7 @@ export function EditorOpenListener(): null {
             if (await refuses({ path: absPath }, { ignoreSetting: true })) {
               const request = {
                 text: absPath,
-                kind: 'detectedPath' as const,
+                kind: 'exactPath' as const, // #789
                 panelId: link.panelId,
                 ...(link.originProjectId ? { originProjectId: link.originProjectId } : {}),
               };
@@ -191,7 +191,7 @@ export function EditorOpenListener(): null {
           ) {
             const outcome = await osLinkActions().openInOsDefaultProgram({
               text: absPath,
-              kind: 'detectedPath',
+              kind: 'exactPath', // #789 — a path throng holds, not text to re-detect
               panelId: link.panelId,
               ...(link.originProjectId ? { originProjectId: link.originProjectId } : {}),
             });
