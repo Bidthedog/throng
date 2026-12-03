@@ -1,0 +1,450 @@
+{
+  "app.installCommandLine": {
+    "menu": "macOS app menu ▸ throng ▸ Install 'throng' command; Command-line notice ▸ Install 'throng' command icon (when the link is broken)",
+    "vscode": null
+  },
+  "app.settings": {
+    "menu": "Title bar ▸ Settings menu (cog) ▸ Settings; macOS app menu ▸ throng ▸ Settings…",
+    "vscode": "Ctrl+,"
+  },
+  "app.uninstallCommandLine": {
+    "menu": "macOS app menu ▸ throng ▸ Uninstall 'throng' command",
+    "vscode": null
+  },
+  "editor.changeEncoding": {
+    "menu": "Panel title menu ▸ Encoding (…); Editor status bar ▸ Encoding indicator",
+    "vscode": null
+  },
+  "editor.columnSelectDown": {
+    "menu": null,
+    "vscode": "Ctrl+Shift+Alt+ArrowDown"
+  },
+  "editor.columnSelectLeft": {
+    "menu": null,
+    "vscode": "Ctrl+Shift+Alt+ArrowLeft"
+  },
+  "editor.columnSelectRight": {
+    "menu": null,
+    "vscode": "Ctrl+Shift+Alt+ArrowRight"
+  },
+  "editor.columnSelectUp": {
+    "menu": null,
+    "vscode": "Ctrl+Shift+Alt+ArrowUp"
+  },
+  "editor.convertLineEndingsToCr": {
+    "menu": "Panel title menu ▸ Line Endings (…) ▸ CR; Editor status bar ▸ Line-ending indicator ▸ CR",
+    "vscode": null
+  },
+  "editor.convertLineEndingsToCrlf": {
+    "menu": "Panel title menu ▸ Line Endings (…) ▸ CRLF; Editor status bar ▸ Line-ending indicator ▸ CRLF",
+    "vscode": null
+  },
+  "editor.convertLineEndingsToLf": {
+    "menu": "Panel title menu ▸ Line Endings (…) ▸ LF; Editor status bar ▸ Line-ending indicator ▸ LF",
+    "vscode": null
+  },
+  "editor.cutLine": {
+    "menu": null,
+    "vscode": "Ctrl+X"
+  },
+  "editor.indentLines": {
+    "menu": null,
+    "vscode": "Ctrl+]"
+  },
+  "editor.insertLineBreakCr": {
+    "menu": "Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (CR)",
+    "vscode": null
+  },
+  "editor.insertLineBreakCrlf": {
+    "menu": "Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (CRLF)",
+    "vscode": null
+  },
+  "editor.insertLineBreakLf": {
+    "menu": "Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (LF)",
+    "vscode": null
+  },
+  "editor.outdentLines": {
+    "menu": null,
+    "vscode": "Ctrl+["
+  },
+  "editor.print": {
+    "menu": "Panel title menu ▸ Print…",
+    "vscode": null
+  },
+  "editor.reopenWithEncoding": {
+    "menu": "Panel title menu ▸ Encoding (…) ▸ Reopen with Encoding…; Editor status bar ▸ Encoding indicator ▸ Reopen with Encoding…",
+    "vscode": null
+  },
+  "editor.save": {
+    "menu": "Panel title menu ▸ Save; Panel title bar ▸ Save icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Save",
+    "vscode": "Ctrl+S"
+  },
+  "editor.saveAll": {
+    "menu": null,
+    "vscode": "Ctrl+K,S"
+  },
+  "editor.saveAs": {
+    "menu": "Panel title menu ▸ Save As…; Panel title bar ▸ Save As icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Save As…",
+    "vscode": "Ctrl+Shift+S"
+  },
+  "editor.toggleWhitespace": {
+    "menu": "Editor body menu ▸ View Whitespace; Editor status bar ▸ View Whitespace icon",
+    "vscode": null
+  },
+  "editor.toggleWordWrap": {
+    "menu": "Editor body menu ▸ Word Wrap; Editor status bar ▸ Toggle word wrap icon",
+    "vscode": "Alt+Z"
+  },
+  "file.copy": {
+    "menu": "File Explorer context menu ▸ Copy",
+    "vscode": "Ctrl+C"
+  },
+  "file.cut": {
+    "menu": "File Explorer context menu ▸ Cut",
+    "vscode": "Ctrl+X"
+  },
+  "file.delete": {
+    "menu": "File Explorer context menu ▸ Delete; File Explorer toolbar ▸ Delete icon",
+    "vscode": "Delete"
+  },
+  "file.newFolder": {
+    "menu": "File Explorer context menu ▸ New Folder; File Explorer toolbar ▸ New folder icon",
+    "vscode": null
+  },
+  "file.paste": {
+    "menu": "File Explorer context menu ▸ Paste",
+    "vscode": "Ctrl+V"
+  },
+  "file.redo": {
+    "menu": "File Explorer context menu ▸ Redo",
+    "vscode": "Ctrl+Y"
+  },
+  "file.rename": {
+    "menu": "File Explorer context menu ▸ Rename",
+    "vscode": "F2"
+  },
+  "file.undo": {
+    "menu": "File Explorer context menu ▸ Undo",
+    "vscode": "Ctrl+Z"
+  },
+  "focus.cycle": {
+    "menu": null,
+    "vscode": null
+  },
+  "focus.cycleBack": {
+    "menu": null,
+    "vscode": null
+  },
+  "focus.down": {
+    "menu": null,
+    "vscode": "Ctrl+K,Ctrl+ArrowDown"
+  },
+  "focus.explorer": {
+    "menu": null,
+    "vscode": "Ctrl+Shift+E"
+  },
+  "focus.left": {
+    "menu": null,
+    "vscode": "Ctrl+K,Ctrl+ArrowLeft"
+  },
+  "focus.nextMarkedPanel": {
+    "menu": "Projects pane ▸ project context menu ▸ Go to Next Marked Panel (this project only)",
+    "vscode": null
+  },
+  "focus.notice": {
+    "menu": null,
+    "vscode": null
+  },
+  "focus.projects": {
+    "menu": null,
+    "vscode": null
+  },
+  "focus.right": {
+    "menu": null,
+    "vscode": "Ctrl+K,Ctrl+ArrowRight"
+  },
+  "focus.up": {
+    "menu": null,
+    "vscode": "Ctrl+K,Ctrl+ArrowUp"
+  },
+  "focus.workspace": {
+    "menu": null,
+    "vscode": "Ctrl+1 (unverified)"
+  },
+  "grid.deleteColumns": {
+    "menu": "CSV grid body menu ▸ Delete Columns",
+    "vscode": null
+  },
+  "grid.deleteRows": {
+    "menu": "CSV grid body menu ▸ Delete Rows",
+    "vscode": null
+  },
+  "grid.insertColumnLeft": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Column Left",
+    "vscode": null
+  },
+  "grid.insertColumnRight": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Column Right",
+    "vscode": null
+  },
+  "grid.insertColumnsLeft": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Columns Left…",
+    "vscode": null
+  },
+  "grid.insertColumnsRight": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Columns Right…",
+    "vscode": null
+  },
+  "grid.insertRowAbove": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Row Above",
+    "vscode": null
+  },
+  "grid.insertRowBelow": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Row Below",
+    "vscode": null
+  },
+  "grid.insertRowsAbove": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Rows Above…",
+    "vscode": null
+  },
+  "grid.insertRowsBelow": {
+    "menu": "CSV grid body menu ▸ Insert ▸ Rows Below…",
+    "vscode": null
+  },
+  "help.open": {
+    "menu": "Title bar ▸ Settings menu (cog) ▸ Help",
+    "vscode": null
+  },
+  "markdown.collapseAll": {
+    "menu": "Editor body menu ▸ Outlining ▸ Collapse All; Preview body menu ▸ Outlining ▸ Collapse All",
+    "vscode": "Ctrl+K,Ctrl+0"
+  },
+  "markdown.collapseAllInside": {
+    "menu": "Editor body menu ▸ Outlining ▸ Collapse All Inside This H<n>; Preview body menu ▸ Outlining ▸ Collapse All Inside This H<n>",
+    "vscode": "Ctrl+K,Ctrl+["
+  },
+  "markdown.collapseSection": {
+    "menu": "Editor body menu ▸ Outlining ▸ Collapse This H<n>; Preview body menu ▸ Outlining ▸ Collapse This H<n>",
+    "vscode": "Ctrl+Shift+["
+  },
+  "markdown.expandAll": {
+    "menu": "Editor body menu ▸ Outlining ▸ Expand All; Preview body menu ▸ Outlining ▸ Expand All",
+    "vscode": "Ctrl+K,Ctrl+J"
+  },
+  "markdown.expandAllInside": {
+    "menu": "Editor body menu ▸ Outlining ▸ Expand All Inside This H<n>; Preview body menu ▸ Outlining ▸ Expand All Inside This H<n>",
+    "vscode": "Ctrl+K,Ctrl+]"
+  },
+  "markdown.expandSection": {
+    "menu": "Editor body menu ▸ Outlining ▸ Expand This H<n>; Preview body menu ▸ Outlining ▸ Expand This H<n>",
+    "vscode": "Ctrl+Shift+]"
+  },
+  "markdown.toggleAll": {
+    "menu": "Editor body menu ▸ Outlining ▸ Collapse All / Expand All (unverified); Preview body menu ▸ Outlining ▸ Collapse All / Expand All (unverified)",
+    "vscode": null
+  },
+  "markdown.toggleSection": {
+    "menu": "Editor gutter ▸ heading fold marker; Editor body menu ▸ Outlining ▸ Collapse This H<n> / Expand This H<n>; Preview body menu ▸ Outlining ▸ Collapse This H<n> / Expand This H<n>",
+    "vscode": "Ctrl+K,Ctrl+L"
+  },
+  "menu.open": {
+    "menu": null,
+    "vscode": "Shift+F10"
+  },
+  "navigate.back": {
+    "menu": "Panel title menu ▸ Back; Panel title bar ▸ Back icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Back",
+    "vscode": "Alt+ArrowLeft"
+  },
+  "navigate.forward": {
+    "menu": "Panel title menu ▸ Forward; Panel title bar ▸ Forward icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Forward",
+    "vscode": "Alt+ArrowRight"
+  },
+  "navigate.gotoLine": {
+    "menu": "Editor body menu ▸ Go To Line…",
+    "vscode": "Ctrl+G"
+  },
+  "navigate.quickOpen": {
+    "menu": "File Explorer toolbar ▸ Quick Open icon",
+    "vscode": "Ctrl+P"
+  },
+  "panel.destroy": {
+    "menu": "Panel title menu ▸ Destroy Panel; Panel title bar ▸ Destroy panel (✕) icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Destroy Panel",
+    "vscode": "Ctrl+W"
+  },
+  "panel.splitDown": {
+    "menu": "Panel title menu ▸ Split ▸ Split Down; Panel title bar ▸ Split panel… (+) icon ▸ Split Down",
+    "vscode": "Ctrl+K,Ctrl+\\ (unverified)"
+  },
+  "panel.splitLeft": {
+    "menu": "Panel title menu ▸ Split ▸ Split Left; Panel title bar ▸ Split panel… (+) icon ▸ Split Left",
+    "vscode": null
+  },
+  "panel.splitRight": {
+    "menu": "Panel title menu ▸ Split ▸ Split Right; Panel title bar ▸ Split panel… (+) icon ▸ Split Right",
+    "vscode": "Ctrl+\\"
+  },
+  "panel.splitUp": {
+    "menu": "Panel title menu ▸ Split ▸ Split Up; Panel title bar ▸ Split panel… (+) icon ▸ Split Up",
+    "vscode": null
+  },
+  "panel.toggleFlag": {
+    "menu": "Panel title menu ▸ Flag (Unflag when flagged)",
+    "vscode": null
+  },
+  "panel.toggleMaximise": {
+    "menu": "Panel title menu ▸ Enter Focus Mode; Panel title bar ▸ Focus Mode icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Enter Focus Mode; Preview body menu ▸ Enter Focus Mode (over a diagram)",
+    "vscode": "Ctrl+K,Ctrl+M"
+  },
+  "panel.zoomIn": {
+    "menu": "Panel title menu ▸ Zoom ▸ Zoom In; Preview toolbar ▸ Zoom in icon (picture, PDF, diagram)",
+    "vscode": null
+  },
+  "panel.zoomOut": {
+    "menu": "Panel title menu ▸ Zoom ▸ Zoom Out; Preview toolbar ▸ Zoom out icon (picture, PDF, diagram)",
+    "vscode": null
+  },
+  "panel.zoomReset": {
+    "menu": "Panel title menu ▸ Zoom ▸ Reset Zoom; Preview toolbar ▸ Fit / Zoom 100% icon (unverified)",
+    "vscode": null
+  },
+  "preview.followLink": {
+    "menu": "Link menu ▸ Open Link",
+    "vscode": null
+  },
+  "preview.goToHeading": {
+    "menu": "Preview body menu ▸ Go to Heading… / Go to Page…; CSV grid body menu ▸ Go to Row…; Spreadsheet body menu ▸ Go to Row…",
+    "vscode": "Ctrl+Shift+O"
+  },
+  "preview.open": {
+    "menu": "Panel title menu ▸ Open Preview; Editor status bar ▸ Open Preview icon; File Explorer context menu ▸ Open In ▸ Last Preview Panel / New Preview Panel",
+    "vscode": "Ctrl+Shift+V"
+  },
+  "preview.print": {
+    "menu": "Panel title menu ▸ Print…",
+    "vscode": null
+  },
+  "preview.toggleSyncScroll": {
+    "menu": "Panel title menu ▸ Synchronise Scrolling; Editor status bar ▸ Synchronise Scrolling icon; Preview status bar ▸ Synchronise Scrolling icon",
+    "vscode": null
+  },
+  "project.next": {
+    "menu": null,
+    "vscode": null
+  },
+  "project.previous": {
+    "menu": null,
+    "vscode": null
+  },
+  "search.close": {
+    "menu": "Find bar ▸ Close find button",
+    "vscode": "Escape"
+  },
+  "search.find": {
+    "menu": "Editor body menu ▸ Find; Preview body menu ▸ Find…; Terminal body menu ▸ Find",
+    "vscode": "Ctrl+F"
+  },
+  "search.findInFiles": {
+    "menu": "File Explorer toolbar ▸ Find in Files icon; File Explorer context menu ▸ Open In ▸ Search ▸ Find",
+    "vscode": "Ctrl+Shift+F"
+  },
+  "search.findNext": {
+    "menu": "Find bar ▸ Find next button",
+    "vscode": "F3"
+  },
+  "search.findPrevious": {
+    "menu": "Find bar ▸ Find previous button",
+    "vscode": "Shift+F3"
+  },
+  "search.replace": {
+    "menu": "Editor body menu ▸ Replace; Find bar ▸ Show replace toggle",
+    "vscode": "Ctrl+H"
+  },
+  "search.replaceAll": {
+    "menu": "Find bar ▸ Replace all button",
+    "vscode": "Ctrl+Alt+Enter"
+  },
+  "search.replaceCurrent": {
+    "menu": "Find bar ▸ Replace match button",
+    "vscode": "Ctrl+Shift+1"
+  },
+  "search.replaceInFiles": {
+    "menu": "File Explorer context menu ▸ Open In ▸ Search ▸ Find & Replace",
+    "vscode": "Ctrl+Shift+H"
+  },
+  "tabs.openPicker": {
+    "menu": "Tab strip ▸ Show all tabs icon (when tabs overflow)",
+    "vscode": "Ctrl+K,Ctrl+P (unverified)"
+  },
+  "tabs.rename": {
+    "menu": "Tab menu ▸ Rename",
+    "vscode": null
+  },
+  "terminal.redraw": {
+    "menu": "Panel title menu ▸ Refresh / redraw terminal",
+    "vscode": null
+  },
+  "terminal.scrollLineDown": {
+    "menu": null,
+    "vscode": "Ctrl+Shift+ArrowDown"
+  },
+  "terminal.scrollLineUp": {
+    "menu": null,
+    "vscode": "Ctrl+Shift+ArrowUp"
+  },
+  "terminal.scrollPageDown": {
+    "menu": null,
+    "vscode": "Shift+PageDown"
+  },
+  "terminal.scrollPageUp": {
+    "menu": null,
+    "vscode": "Shift+PageUp"
+  },
+  "terminal.scrollToBottom": {
+    "menu": null,
+    "vscode": "Ctrl+End (unverified)"
+  },
+  "terminal.scrollToTop": {
+    "menu": null,
+    "vscode": "Ctrl+Home (unverified)"
+  },
+  "terminal.toggleNotifications": {
+    "menu": "Panel title menu ▸ Terminal notifications; Terminal status bar ▸ Terminal notifications toggle",
+    "vscode": null
+  },
+  "terminal.toggleRememberCommand": {
+    "menu": "Panel title menu ▸ Remember the last running command; Terminal status bar ▸ Remember the last running command toggle",
+    "vscode": null
+  },
+  "terminal.toggleRememberDirectory": {
+    "menu": "Panel title menu ▸ Reopen in the last directory; Terminal status bar ▸ Reopen in the last directory toggle",
+    "vscode": null
+  },
+  "view.fullscreen": {
+    "menu": null,
+    "vscode": "F11"
+  },
+  "view.resourceMonitor": {
+    "menu": "Title bar ▸ Settings menu (cog) ▸ Resource Monitor; Status bar ▸ Resource readout (Open Resource Monitor)",
+    "vscode": null
+  },
+  "view.toggleExplorer": {
+    "menu": "File Explorer pane ▸ Hide/Show File Explorer button",
+    "vscode": "Ctrl+B"
+  },
+  "view.toggleProjects": {
+    "menu": "Projects pane ▸ Hide/Show Projects & Sub-workspaces button",
+    "vscode": "Ctrl+Alt+B (unverified)"
+  },
+  "zoom.in": {
+    "menu": null,
+    "vscode": "Ctrl+="
+  },
+  "zoom.out": {
+    "menu": null,
+    "vscode": "Ctrl+-"
+  },
+  "zoom.reset": {
+    "menu": null,
+    "vscode": "Ctrl+Numpad0"
+  }
+}

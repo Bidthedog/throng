@@ -568,6 +568,9 @@ export {
   formatChord,
   MAX_CHORD_KEYS,
 } from './config/keybindings.js';
+// 083 FR-001 — the chord scopes and families.
+export { CHORD_SCOPE, CHORD_FAMILY_EXCEPTIONS, FAMILY_OF_SCOPE, fitsFamily } from './config/keybinding-scopes.js';
+export type { ChordScope, ChordFamily, ChordFamilyException } from './config/keybinding-scopes.js';
 export type { Theme, ThemeFonts, TextCase, TypographyRole, ThemeFontRole, ThemeBootstrap } from './config/theme.js';
 export {
   THRONG_THEME,
