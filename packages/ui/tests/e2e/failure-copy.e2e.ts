@@ -303,7 +303,7 @@ test('the banner copies its message, subject, path and system error with no noti
         // since a copied paragraph has no surrounding context to elide it against (030 FR-022/FR-052).
         expect(copiedLines[0], 'the copy does not open with the time the banner was raised').toMatch(/^Timestamp: \S/);
         const component = copiedLines[1] ?? '';
-        expect(component, 'the copied panel is not the full Project > Tab > Panel form').toMatch(/^Component: Silenced > .+ > '/);
+        expect(component, 'the copied panel is not the full Project > Tab > Panel form').toMatch(/^Component: 'Silenced' > '.+' > '/);
         expect(component.endsWith(` > '${panelTitle}'`), 'the copied panel does not end in the panel title').toBe(true);
         // Message: the banner's own headline, in the panel type's words (FR-040), with the path it names.
         const message = copiedLines[2] ?? '';

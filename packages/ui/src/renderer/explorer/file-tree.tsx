@@ -71,6 +71,7 @@ import { requestPreviewOpen } from '../preview/open-preview.js';
 import { focusPanel, requestPanelFocus } from '../workspace/panel-focus.js';
 import type { MenuAction } from '../workspace/context-menu.js';
 import { guardVisibleRowScroll } from './visible-row-scroll.js';
+import { useMiddleDragPan } from '../common/use-middle-drag-scroll.js';
 import { REVEAL_IN_TREE_EVENT } from './reveal-in-tree.js';
 
 /** The File Explorer's name as the UI shows it: its pane title, and the place its notices name (068 FR-061). */
@@ -269,6 +270,8 @@ export function FileTree({
   useElevatedDropNotice();
 
   const { ref, width, height } = useSize();
+  // #788 (004 FR-019a) — the middle button drags the tree's list, which scrolls on both axes.
+  const middlePan = useMiddleDragPan(() => treeRef.current?.listEl.current ?? null);
   // 024 US3 (#85): make undo/redo reachable whenever this PANE is the active one, not only while a
   // DOM element inside the tree happens to hold focus — see explorer-commands.ts.
   /*
@@ -875,7 +878,7 @@ export function FileTree({
       {/* 082 FR-014b1: ignored files are not dimmed while git cannot start; the tree says so, with the way to the setting. */}
       <ProgramReason reason={programs.surface({ kind: 'ignoredFading' })} programId={programs.surfaceProgram({ kind: 'ignoredFading' })} testId="explorer-git-reason" />
       {/* 018 / FR-051 — the second of four copy-pasted error strips. Now the shared model. */}
-      <div className="explorer__body" ref={ref} onContextMenu={onEmptyContextMenu}>
+      <div className="explorer__body" ref={ref} onContextMenu={onEmptyContextMenu} {...middlePan}>
         {!ready && (
           <PanelSkeleton
             testId="explorer-skeleton"

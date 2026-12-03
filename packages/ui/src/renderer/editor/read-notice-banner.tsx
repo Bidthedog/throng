@@ -1,9 +1,7 @@
 import type { ReactElement } from 'react';
 import { codePageName, encodingLabel, isCodePageId } from '@throng/core';
-import { PanelFailureBanner, type PanelFailureAction } from '../common/panel-failure-banner.js';
+import { PanelFailureBanner } from '../common/panel-failure-banner.js';
 import { panelSubject, usePanelPlace } from '../common/panel-subject.js';
-import { getEditorActions } from './editor-actions.js';
-import { requestEncodingPicker } from './picker-request.js';
 import { useReadNotice, type ReadNotice } from './read-notice-store.js';
 
 /**
@@ -12,8 +10,9 @@ import { useReadNotice, type ReadNotice } from './read-notice-store.js';
  * After a Reopen with Encoding it says the reading lasts for this editor session only — nothing about it is
  * kept, so the file opens the old way next time — and how to fix the file. On an open that may have been read
  * in the wrong encoding it says so: a UTF-8 reading that looks like the fallback code page read as UTF-8, or a
- * code-page reading whose text looks like another code page. A hint, which the user can dismiss. Inline, on
- * the banner every panel type shares, with the actions that resolve it; main owns it, so Dismiss asks main.
+ * code-page reading whose text looks like another code page. Inline, on the banner every panel type shares. It
+ * offers no buttons and cannot be dismissed (#787): it says where the encoding commands are, and stands until the
+ * file is read another way.
  */
 /** A code page by its number and script; anything else by its status-bar name. */
 function nameOf(encoding: ReadNotice['readAs']): string {
@@ -38,35 +37,18 @@ export function readNoticeHeadline(n: ReadNotice): string {
     : `This file was read as ${readAs}, but its text may be in another encoding.`;
 }
 
-function actionsFor(panelId: string, n: ReadNotice): PanelFailureAction[] {
+/**
+ * #787 — where the user acts on a read notice. The banner offers no buttons of its own: the encoding commands live
+ * on the status bar's encoding indicator and the panel title's Encoding menu, and the banner says so. It stands
+ * until the file is read another way or the panel closes.
+ */
+export function readNoticeNote(n: ReadNotice): string {
   if (n.kind === 'reopened') {
-    if (n.readAs === 'utf8') {
-      return [{ label: 'Change Encoding…', type: 'confirm', onClick: () => requestEncodingPicker(panelId, 'change') }];
-    }
-    // FR-071: not the picker, which would open on the encoding already chosen — the remedy itself. The fallback
-    // is named in the sentence and set in preferences, never from here (FR-074).
-    return [
-      {
-        label: 'Convert to UTF-8',
-        type: 'confirm',
-        onClick: () => void getEditorActions(panelId)?.changeEncoding?.('utf8', false),
-      },
-    ];
+    return n.readAs === 'utf8'
+      ? 'Change the encoding from the encoding on the status bar, or Encoding on the panel title menu.'
+      : 'Convert to UTF-8 from the encoding on the status bar, or Encoding on the panel title menu.';
   }
-  // A UTF-8 suspect always has its code page: the fallback the bytes would otherwise have been read in.
-  const likely = n.likely ?? (n.readAs === 'utf8' ? 'windows1252' : null);
-  const out: PanelFailureAction[] = [];
-  if (likely) {
-    out.push({
-      label: `Reopen as ${codePageName(likely)}`,
-      type: 'confirm',
-      onClick: () => void getEditorActions(panelId)?.reopenWithEncoding?.(likely),
-    });
-  }
-  if (n.readAs !== 'utf8') {
-    out.push({ label: 'Reopen with Encoding…', type: 'confirm', onClick: () => requestEncodingPicker(panelId, 'reopen') });
-  }
-  return out;
+  return 'To read it another way, choose Reopen with Encoding… from the encoding on the status bar, or Encoding on the panel title menu.';
 }
 
 export function ReadNoticeBanner({ panelId }: { panelId: string }): ReactElement | null {
@@ -77,16 +59,12 @@ export function ReadNoticeBanner({ panelId }: { panelId: string }): ReactElement
     <PanelFailureBanner
       panelId={panelId}
       headline={readNoticeHeadline(notice)}
+      note={readNoticeNote(notice)}
       subject={panelSubject(place)}
-      actions={[
-        ...actionsFor(panelId, notice),
-        {
-          // Gives nothing up: the file is untouched either way.
-          label: 'Dismiss',
-          type: 'confirm',
-          onClick: () => void window.throng?.editor?.dismissReadNotice?.({ panelId }),
-        },
-      ]}
+      // News about how the file was read, not a failure: a reopen the user asked for is information, a suspect a warning.
+      tone={notice.kind === 'reopened' ? 'info' : 'warning'}
+      actions={[]}
+      copyable
     />
   );
 }

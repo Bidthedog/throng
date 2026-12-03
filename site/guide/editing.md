@@ -101,8 +101,9 @@ The status bar shows each file's encoding and line endings, and changes either.
 2. Click the line endings to convert the whole file to LF, CR or CRLF in one step.
 
 > [!TIP]
-> If a file looks misread, throng shows a notice and suggests its code page. **Convert to UTF-8** fixes it for
-> good. UTF-16 and the Windows code pages open and save in their own encoding.
+> If a file looks misread, a banner across the editor names the code page it may be in. Reopen it in that encoding
+> from the encoding on the status bar, or **Encoding** on the panel title menu; converting it to UTF-8 and saving
+> fixes it for good. UTF-16 and the Windows code pages open and save in their own encoding.
 
 ## Fold Markdown sections
 

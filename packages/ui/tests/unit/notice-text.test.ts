@@ -61,20 +61,20 @@ describe('noticeToText — the one copied layout (#782)', () => {
     });
     expect(withRaisedAt(text, Date.UTC(2026, 11, 3, 5, 52)).split('\n')).toEqual([
       `Timestamp: ${RAISED_AT.format(Date.UTC(2026, 11, 3, 5, 52))}`,
-      'Component: UPPER TEST > File Explorer',
+      "Component: 'UPPER TEST' > 'File Explorer'",
       "Message: Could not list the contents of 'worktrees — test/'. It could not be found. It may have been moved, renamed or deleted.",
       "Exception: ENOENT: no such file or directory, realpath '/data/storage/git/throng_tests/UPPER TEST/.claude/worktrees/test'",
     ]);
   });
 
-  it('quotes a panel’s own name in Component, and leaves a pane’s alone', () => {
+  it('quotes every part of Component (#784)', () => {
     const text = noticeToText({
       severity: 'error',
       action: 'start',
       subject: { kind: 'panel', name: 'Docs', tab: 'Main', project: 'Consol', panelId: 'x' },
       message: 'The shell could not be found.',
     });
-    expect(text.split('\n')[0]).toBe("Component: Consol > Main > 'Docs'");
+    expect(text.split('\n')[0]).toBe("Component: 'Consol' > 'Main' > 'Docs'");
   });
 
   it('follows Message with the notice’s body, the items it lists under Details, then the panels under Affected', () => {
@@ -92,14 +92,14 @@ describe('noticeToText — the one copied layout (#782)', () => {
       copyDetail: "ENOENT: no such file or directory, open 'C:\\gone\\one.txt'",
     });
     expect(text.split('\n')).toEqual([
-      'Component: Consol',
+      "Component: 'Consol'",
       "Message: Could not open 'Consol'. The file could not be opened.",
       "Exception: ENOENT: no such file or directory, open 'C:\\gone\\one.txt'",
       'src/one.txt',
       'src/two.txt',
       'Affected:',
-      '  Main > Docs — C:\\work\\one.txt (io)',
-      '  Main > Shell',
+      "  'Main' > 'Docs' — C:\\work\\one.txt (io)",
+      "  'Main' > 'Shell'",
       'Details:',
       '  first detail',
       '  second detail',
@@ -133,8 +133,8 @@ describe('noticeToText — the one copied layout (#782)', () => {
     expect(text.split('\n')).toEqual([
       'Message: Those files could not be opened.',
       'Affected:',
-      '  Main > Docs',
-      '  notes\\todo.md — C:\\work\\notes\\todo.md (missing)',
+      "  'Main' > 'Docs'",
+      "  'notes\\todo.md' — C:\\work\\notes\\todo.md (missing)",
     ]);
   });
 
@@ -197,7 +197,7 @@ describe('panelFailureText — the banner, in the one copied layout (#782)', () 
       }).split('\n'),
     ).toEqual([
       `Timestamp: ${RAISED_AT.format(raisedAt)}`,
-      "Component: UPPER TEST > Tab 1 > 'table-rendering-tests.md - Markdown Preview'",
+      "Component: 'UPPER TEST' > 'Tab 1' > 'table-rendering-tests.md - Markdown Preview'",
       "Message: The file could not be read or does not exist: '/data/storage/git/throng_tests/UPPER TEST/.claude/worktrees/test/table-rendering-tests.md'.",
     ]);
   });
@@ -211,7 +211,7 @@ describe('panelFailureText — the banner, in the one copied layout (#782)', () 
         note: 'Pick another folder',
       }).split('\n'),
     ).toEqual([
-      "Component: Ghost > Main > 'Shell'",
+      "Component: 'Ghost' > 'Main' > 'Shell'",
       "Message: This terminal could not be opened: 'C:\\ghost'. Pick another folder.",
       'Exception: Cannot lock "C:\\ghost": the path does not exist',
     ]);

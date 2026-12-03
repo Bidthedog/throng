@@ -711,6 +711,12 @@ CRLF lines and its LF line.
   making *E* the fallback would read this file in it: a file whose bytes are valid UTF-8 (the
   `codepage-western-1252-misread.txt` case) is read as UTF-8 whatever the fallback, so it is offered Convert to
   UTF-8 alone *(derived)*.
+- **FR-071a** *(added 2026-12-03, #787, maintainer; **supersedes FR-068's and FR-071's actions and Dismiss**)*: The
+  read notice offers no buttons of its own and cannot be dismissed. It is drawn like every other panel banner, with
+  Copy, and a line saying where to act: the encoding on the status bar, or Encoding on the panel title menu (Reopen
+  with Encoding… for a suspect reading, Convert to UTF-8 or Change Encoding after a reopen). It stands until the
+  document is read another way. A suspect reading takes the warning tone, a reopen the user asked for the information
+  tone (030 FR-039b). Its wording (FR-068, FR-069, FR-071) is unchanged.
 - **FR-072**: Undefined bytes are kept, and the guess sees past them. **Supersedes FR-069's rule that a byte a
   code page leaves undefined makes the file unreadable in it, and its drop to Windows-1252** for such a
   fallback. Each undefined byte *b* reads as the private-use character U+F700 + *b* and writes back as *b*, so

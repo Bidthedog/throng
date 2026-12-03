@@ -3,8 +3,8 @@
  *
  * At about 150 px the header's controls took the whole width and the title shrank to nothing — 0 px, not an
  * ellipsis. The title keeps a minimum share, ellipsised, at every width down to the split's 60 px floor
- * (`MIN_CELL_PX`); the header controls give way instead, and every one stays on the header's menu (component
- * test: `panel-header-save-icons.test.ts`). jsdom has no layout, so the width the title is actually drawn at
+ * (`MIN_CELL_PX`); the header controls fold into one menu button instead (FR-069c), and every one stays on the
+ * header's menu (component test: `panel-header-fold.test.ts`). jsdom has no layout, so the width the title is actually drawn at
  * can only be read here.
  */
 import { mkdtempSync } from 'node:fs';

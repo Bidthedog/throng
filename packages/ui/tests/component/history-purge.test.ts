@@ -7,20 +7,16 @@
  * - Clearing an editor's panel type (`clearEditorPanelType`): the panel stays, its document and its
  *   history do not.
  */
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { createElement, type ReactElement } from 'react';
+import { act, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PREVIEW_KIND, createDefaultLayout, type Panel, type WorkspaceLayout } from '@throng/core';
 import { PanelDestroySync } from '../../src/renderer/workspace/panel-destroy-sync.js';
 import { clearEditorPanelType } from '../../src/renderer/editor/clear-editor-panel-type.js';
-import { EditorFailureBanner } from '../../src/renderer/editor/editor-failure-banner.js';
-import { removeEditorState, setEditorState } from '../../src/renderer/editor/editor-state.js';
-import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
-import { SubWorkspaceWindowContext } from '../../src/renderer/workspace/subworkspace-window-context.js';
+import { removeEditorState } from '../../src/renderer/editor/editor-state.js';
 import { mountWorkspace, type MountedWorkspace } from './helpers/mount-workspace.js';
 
 const PROJECT = 'proj';
-const SUB_PROJECT = 'subworkspace:sw-1';
 let m: MountedWorkspace | undefined;
 
 afterEach(() => {
@@ -29,34 +25,6 @@ afterEach(() => {
   removeEditorState('e1');
   Reflect.deleteProperty(window, 'throng');
 });
-
-/** A sub-workspace window's layout: its own synthetic project, holding a PROJECT-owned editor view. */
-function subWorkspaceLayout(): WorkspaceLayout {
-  const l = createDefaultLayout(SUB_PROJECT, { tab: 't1', panel: 'e1' });
-  const e1: Panel = { type: 'panel', id: 'e1', originProjectId: PROJECT, title: 'Ed', kind: 'editor', config: { filePath: 'D:/proj/a.ts' } };
-  l.tabs[0].root = e1;
-  return l;
-}
-
-/** The main window's layout: the same editor, owned by the window's own project. */
-function mainLayout(): WorkspaceLayout {
-  const l = createDefaultLayout(PROJECT, { tab: 't1', panel: 'e1' });
-  const e1: Panel = { type: 'panel', id: 'e1', originProjectId: PROJECT, title: 'Ed', kind: 'editor', config: { filePath: 'D:/proj/a.ts' } };
-  l.tabs[0].root = e1;
-  return l;
-}
-
-const banner = (): ReactElement =>
-  createElement(ConfirmProvider, { key: 'confirm' }, createElement(EditorFailureBanner, { panelId: 'e1' }));
-
-const bannerInMainWindow = (): ReactElement => banner();
-
-const bannerInSubWorkspace = (): ReactElement =>
-  createElement(
-    SubWorkspaceWindowContext.Provider,
-    { key: 'sub', value: { id: 'sw-1', name: 'Sub', colour: '#336699' } },
-    banner(),
-  );
 
 function layout(): WorkspaceLayout {
   const l = createDefaultLayout(PROJECT, { tab: 't1', panel: 'e1' });
@@ -150,36 +118,18 @@ describe('Clear panel type purges only when this view ends the panel (T179, FR-1
     expect(clearPanelType).toHaveBeenCalledWith('e1');
   });
 
-  it('the failure banner in a SUB-WORKSPACE window purges nothing for a project-owned editor', async () => {
+  // #784 — the editor's banner no longer offers Clear panel type; the panel's title menu does, and passes `endsPanel`
+  // by the same rule (panel-placeholder.tsx). What purges is this function's answer to it.
+  it('a view that ends the panel purges its history', async () => {
     const purge = vi.fn();
-    m = await mountWorkspace(subWorkspaceLayout(), {
-      extras: [bannerInSubWorkspace()],
-      throng: {
-        editor: { destroy: vi.fn() },
-        history: { purge, attach: vi.fn(), setViewState: vi.fn(), onChanged: () => () => {} },
-      },
+    Reflect.set(window, 'throng', { editor: { destroy: vi.fn() }, history: { purge } });
+    await clearEditorPanelType('e1', {
+      dirty: false,
+      name: 'a.ts',
+      endsPanel: true,
+      confirm: () => Promise.resolve(true),
+      clearPanelType: vi.fn(),
     });
-    act(() => setEditorState('e1', { filePath: 'D:/proj/a.ts', unloadable: true, dirty: false }));
-
-    fireEvent.click(await screen.findByTitle('Clear panel type'));
-
-    await waitFor(() => expect(m!.ws().layout!.tabs[0].root).toBeTruthy());
-    expect(purge).not.toHaveBeenCalled();
-  });
-
-  it('the same banner in the MAIN window purges, as it always has', async () => {
-    const purge = vi.fn();
-    m = await mountWorkspace(mainLayout(), {
-      extras: [bannerInMainWindow()],
-      throng: {
-        editor: { destroy: vi.fn() },
-        history: { purge, attach: vi.fn(), setViewState: vi.fn(), onChanged: () => () => {} },
-      },
-    });
-    act(() => setEditorState('e1', { filePath: 'D:/proj/a.ts', unloadable: true, dirty: false }));
-
-    fireEvent.click(await screen.findByTitle('Clear panel type'));
-
     await waitFor(() => expect(purge).toHaveBeenCalledWith('e1'));
   });
 });

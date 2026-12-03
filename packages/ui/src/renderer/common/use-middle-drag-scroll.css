@@ -1,0 +1,6 @@
+/* #788 — a middle-button drag in progress (use-middle-drag-scroll.ts). `!important` and `*` because rows state a
+   cursor of their own. */
+.middle-drag-pan,
+.middle-drag-pan * {
+  cursor: grabbing !important;
+}

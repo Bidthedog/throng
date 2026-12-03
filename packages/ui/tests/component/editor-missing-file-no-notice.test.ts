@@ -56,6 +56,19 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'throng');
 });
 
+describe('a missing file’s editor banner cannot be dismissed (#784)', () => {
+  it('offers Try again and Copy details, and no X', async () => {
+    const h = mountEditor({
+      doc: { text: '', version: 1, absPath: 'C:/proj/worktree/gone.txt', fileMissing: false, unloadable: false },
+    });
+    await waitFor(() => expect(h.calls.verifyPath).toHaveBeenCalled());
+    h.pushSync({ unloadable: true });
+    const banner = await screen.findByTestId('panel-failure-p-ed');
+    const names = Array.from(banner.querySelectorAll('button')).map((b) => b.getAttribute('title') ?? b.textContent);
+    expect(names).toEqual(['Try again', 'Copy details']);
+  });
+});
+
 describe('an editor whose file is missing raises no notification (#781)', () => {
   it('a restore the authority finds unreadable: banner shown, no notification, nor on returning to the tab', async () => {
     // The verdict carries no reason, so a path that is gone and one that became a folder arrive alike. The banner

@@ -1,63 +1,49 @@
 /**
- * Which of a panel header's controls fit its width (067 FR-069a, FR-069b).
+ * When a panel header folds its actions into one menu button (067 FR-069c, #785; supersedes FR-069a's and FR-069b's
+ * one-at-a-time give-way).
  *
  * The title keeps a minimum share of the header, ellipsised, down to the narrowest a panel can be (FR-069b; its floor
- * is `.panel-box__title`'s `min-width` in `theme.css`). The controls give way instead, a whole control at a time:
- * Open in OS Default Program and Find in File Explorer with their separator (081 FR-043), then Save As, then Save with
- * its separator (FR-069a), then Back / Forward, then Split, then Focus Mode, then Destroy.
- * Each is an accelerator over the header's menu, which offers every one of them at any width, so nothing a hidden
- * control did becomes unreachable (Principle VI) — the editor status strip's way of giving way to width (040 FR-021).
+ * is `.panel-box__title`'s `min-width` in `theme.css`). Below the width the panel's full set of title actions needs,
+ * every one of them leaves the title bar at once, the X with them, and one menu button that lists them all takes the
+ * X's place. At or above it, all of them show and the menu button goes.
  *
- * Each step is a header content width (padding excluded). They are set from the controls' drawn widths (28 px a
- * button, measured by `panel-header-narrow.e2e.ts`) so that, with the type icon and an editor's file pill beside it,
- * the title is left at least its 4em floor at every step.
+ * The width a set needs is the step its widest group had under the old give-way order, each set from the controls'
+ * drawn widths (28 px a button, measured by `panel-header-narrow.e2e.ts`) so that, with the type icon and an editor's
+ * file pill beside them, the title keeps its 4em floor. The header's width is the panel's, and folding never changes
+ * it (the title absorbs the difference), so there is no loop at the threshold to damp.
  */
 import { useEffect, useState, type RefObject } from 'react';
 
-/**
- * Below this header width Open in OS Default Program, Find in File Explorer and their separator are hidden, before
- * Save As (081 FR-043): two buttons and a separator above Save As's step.
- */
+/** Open in OS Default Program and Find in File Explorer with their separator, on top of everything below (081 FR-043). */
 export const FILE_ICONS_MIN_HEADER_WIDTH = 440;
-/** Below this header width Save As is hidden (FR-069a). */
-export const SAVE_AS_MIN_HEADER_WIDTH = 360;
-/** Below this header width Save and the separator are hidden too (FR-069a). */
-export const SAVE_MIN_HEADER_WIDTH = 280;
-/** Below this header width Back and Forward are hidden (FR-069b). */
+/** Save, Save As and their separator, on top of everything below (FR-069a). */
+export const SAVE_MIN_HEADER_WIDTH = 360;
+/** Back and Forward, on top of everything below. */
 export const HISTORY_MIN_HEADER_WIDTH = 240;
-/** Below this header width the Split (+) control is hidden (FR-069b). */
-export const SPLIT_MIN_HEADER_WIDTH = 170;
-/** Below this header width the Focus Mode control is hidden (FR-069b). */
-export const FOCUS_MIN_HEADER_WIDTH = 140;
-/** Below this header width the Destroy (✕) control is hidden, and the title is all the header draws (FR-069b). */
-export const DESTROY_MIN_HEADER_WIDTH = 110;
+/** Focus Mode, Split and the X: what every panel has. */
+export const PANEL_CONTROLS_MIN_HEADER_WIDTH = 170;
 
-export interface HeaderControlsFit {
-  /** Open in OS Default Program, Find in File Explorer and the separator after them (081 FR-043). */
+/** Which groups of title actions a panel has, beyond Focus Mode, Split and the X that every panel has. */
+export interface HeaderControls {
+  /** Open in OS Default Program and Find in File Explorer: an editor or a preview (081 FR-040). */
   fileIcons: boolean;
+  /** Save and Save As: an editor or a CSV Preview Editor (FR-069, 073 FR-035a). */
   save: boolean;
-  saveAs: boolean;
-  separator: boolean;
+  /** Back and Forward: an editor or a preview (044 FR-100). */
   history: boolean;
-  split: boolean;
-  focus: boolean;
-  destroy: boolean;
 }
 
-/** Which controls fit a header `width` pixels wide. `0` means "not measured yet": all of them. */
-export function headerControlsFit(width: number): HeaderControlsFit {
-  const fits = (min: number): boolean => width <= 0 || width >= min;
-  const save = fits(SAVE_MIN_HEADER_WIDTH);
-  return {
-    fileIcons: fits(FILE_ICONS_MIN_HEADER_WIDTH),
-    save,
-    saveAs: fits(SAVE_AS_MIN_HEADER_WIDTH),
-    separator: save,
-    history: fits(HISTORY_MIN_HEADER_WIDTH),
-    split: fits(SPLIT_MIN_HEADER_WIDTH),
-    focus: fits(FOCUS_MIN_HEADER_WIDTH),
-    destroy: fits(DESTROY_MIN_HEADER_WIDTH),
-  };
+/** The header width at and above which every one of `controls` fits; below it they fold into the menu button. */
+export function headerFoldWidth(controls: HeaderControls): number {
+  if (controls.fileIcons) return FILE_ICONS_MIN_HEADER_WIDTH;
+  if (controls.save) return SAVE_MIN_HEADER_WIDTH;
+  if (controls.history) return HISTORY_MIN_HEADER_WIDTH;
+  return PANEL_CONTROLS_MIN_HEADER_WIDTH;
+}
+
+/** Whether a header `width` pixels wide folds `controls`. `0` means "not measured yet": nothing folds. */
+export function headerFolded(width: number, controls: HeaderControls): boolean {
+  return width > 0 && width < headerFoldWidth(controls);
 }
 
 /**

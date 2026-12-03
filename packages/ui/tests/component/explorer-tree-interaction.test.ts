@@ -396,6 +396,39 @@ describe('what opens a folder (#121 / #140)', () => {
   });
 });
 
+describe('middle-button drag scrolls the tree (004 FR-019a, #788)', () => {
+  /** react-arborist's list element: the box that scrolls on both axes (rows are `min-width: max-content`). */
+  const listOf = (tree: HTMLElement): HTMLElement => {
+    const list = tree.firstElementChild as HTMLElement;
+    Object.defineProperty(list, 'scrollWidth', { configurable: true, value: 900 });
+    Object.defineProperty(list, 'clientWidth', { configurable: true, value: 320 });
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 2400 });
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 600 });
+    return list;
+  };
+
+  it('pans the tree list with the pointer from a press on a row', async () => {
+    const { tree } = await mount();
+    const list = listOf(tree);
+    const row = within(tree).getByText('a.txt');
+    fireEvent.pointerDown(row, { button: 1, buttons: 4, clientX: 100, clientY: 100, pointerId: 7 });
+    fireEvent.pointerMove(row, { buttons: 4, clientX: 60, clientY: 40, pointerId: 7 });
+    expect(list.scrollLeft).toBe(40);
+    expect(list.scrollTop).toBe(60);
+    fireEvent.pointerUp(row, { button: 1, pointerId: 7 });
+  });
+
+  it('a middle press neither selects nor opens the row under it', async () => {
+    const { tree, user } = await mount();
+    listOf(tree);
+    const intents = openIntents();
+    await user.pointer({ keys: '[MouseMiddle]', target: within(tree).getByText('a.txt') });
+    expect(tree.querySelector('.tree-row--selected')).toBeNull();
+    expect(intents.detail).toEqual([]);
+    intents.stop();
+  });
+});
+
 describe('Left arrow never collapses the root (004 FR-004, #448)', () => {
   it('leaves the root open, its children visible, when the root row has focus', async () => {
     const { tree, user } = await mount();

@@ -603,6 +603,8 @@ is a shipped requirement (004 FR-004) being broken.
   and the panels it names (under `Affected:`, each with its own path and reason) follow. What a notice shows on
   screen does not change. 030 FR-034 and FR-048a stand: the system error and each row's reason are copied and
   never shown.
+- **FR-037b** *(added 2026-12-03, #784, maintainer; amends FR-037a)*: Every part of a copied Component, and of an
+  `Affected:` row, is quoted: `'UPPER TEST' > 'Tab 1' > 'table-rendering-tests.md - Markdown Preview'`.
 - **FR-038**: A single file dragged from a File Explorer and dropped on the tab strip's + button MUST open a new tab
   with the file in an editor, without the rename box a click on + opens. A file already open in an editor focuses
   that editor instead (006 FR-011a). A folder, or several items, MUST show the no-entry cursor over + (FR-034).

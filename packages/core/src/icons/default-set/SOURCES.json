@@ -617,6 +617,9 @@
     },
     "eyedropper": {
       "lucide": "pipette"
+    },
+    "panelActions": {
+      "lucide": "menu"
     }
   }
 }

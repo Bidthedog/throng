@@ -370,14 +370,29 @@ export const FILE_UNAVAILABLE = 'The file could not be read or does not exist:';
 export const COMPONENT_SEPARATOR = ' > ';
 
 /**
- * Where in throng, as a copied Component reads: project first, joined by ` > `. A panel's name is the user's own text
- * and is quoted, so it reads as one name whatever it contains; a pane (`File Explorer`) is throng's and is not.
+ * Where in throng, as a copied Component reads (#784): project first, joined by ` > `, every part in quotes so a name
+ * reads as one name whatever it contains.
  */
-export function componentText(place: NoticePlace | undefined, quotePanel: boolean): string {
+export function componentText(place: NoticePlace | undefined): string {
   const normal = normalisePlace(place);
   if (!normal) return '';
-  const panel = normal.panel === undefined ? undefined : quotePanel ? `'${normal.panel}'` : normal.panel;
-  return [normal.project, normal.tab, panel].filter((p): p is string => p !== undefined).join(COMPONENT_SEPARATOR);
+  return [normal.project, normal.tab, normal.panel]
+    .filter((p): p is string => p !== undefined)
+    .map((p) => `'${p}'`)
+    .join(COMPONENT_SEPARATOR);
+}
+
+/** A subject no place can name, as one quoted Component; nothing for a subject that names nothing. */
+function quotedSubject(subject: NoticeSubject): string | undefined {
+  const name = formatSubject(subject);
+  return name ? `'${name}'` : undefined;
+}
+
+/** The panel a banner sits in, as a Component; a terminal's shell after it (030 FR-026). */
+function bannerComponent(subject: NoticeSubject): string | undefined {
+  const where = componentText(placeOfSubject(subject));
+  if (!where) return quotedSubject(subject);
+  return subject.kind === 'terminal' && subject.flavour ? `${where} (${subject.flavour})` : where;
 }
 
 /** A copied sentence ends in a stop, so the parts of a Message read as sentences when joined. */
@@ -386,20 +401,17 @@ function sentence(text: string): string {
   return /[.!?:…]$/.test(t) ? t : `${t}.`;
 }
 
-/** Does this subject name a panel (the user's own name for it), as against a pane or the app? */
-const namesPanel = (subject: NoticeSubject | undefined): boolean => subject?.kind === 'panel' || subject?.kind === 'terminal';
-
 /** The notice's Component: its place, else the subject it is about. */
 function noticeComponent(n: NoticeContent): string | undefined {
   const place = noticePlace(n);
   if (place) {
-    const where = componentText(place, !!noticeOrigin(n)?.panelId || namesPanel(n.subject));
+    const where = componentText(place);
     // A terminal's shell is the one thing a place never says (030 FR-026).
     const shell = n.subject?.kind === 'terminal' && n.subject.flavour ? ` (${n.subject.flavour})` : '';
     return where ? `${where}${shell}` : undefined;
   }
   if (!n.subject || n.subject.kind === 'none') return undefined;
-  return formatSubject(n.subject);
+  return componentText(placeOfSubject(n.subject)) || quotedSubject(n.subject);
 }
 
 /**
@@ -420,7 +432,7 @@ function copiedHeading(n: NoticeContent): string | undefined {
 /** The panels a notice lists, one `Tab > Panel` line each under `Affected:`, with the reason the list never shows. */
 function affectedLines(part: Extract<NoticePart, { kind: 'affected' }>): string[] {
   const row = (label: string | undefined, r: AffectedRow): string =>
-    `  ${[label, r.label].filter((x): x is string => !!x).join(COMPONENT_SEPARATOR)}${r.detail ? ` — ${r.detail}` : ''}`;
+    `  ${[label, r.label].filter((x): x is string => !!x).map((x) => `'${x}'`).join(COMPONENT_SEPARATOR)}${r.detail ? ` — ${r.detail}` : ''}`;
   const lines = [
     ...part.groups.flatMap((group) => group.rows.map((r) => row(group.label, r))),
     ...part.ungrouped.map((r) => row(undefined, r)),
@@ -478,10 +490,7 @@ export function panelFailureText(copy: PanelFailureCopy): string {
   const message = [head, copy.note].filter((t): t is string => !!t && t.trim().length > 0).map(sentence).join(' ');
   return copiedNoticeText({
     raisedAt: copy.raisedAt,
-    component:
-      (componentText(placeOfSubject(copy.subject), namesPanel(copy.subject)) +
-        (copy.subject.kind === 'terminal' && copy.subject.flavour ? ` (${copy.subject.flavour})` : '')) ||
-      formatSubject(copy.subject),
+    component: bannerComponent(copy.subject),
     message,
     exception: copy.detail?.systemError,
   });

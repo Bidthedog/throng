@@ -169,6 +169,10 @@
   gap: 6px;
   margin-top: 1ch;
 }
+/* #786 — the mark's row margin (6px before it, beside a title) would sit it off the rail's centre line here. */
+.pane-rail__summary .throng-attention-mark {
+  margin-left: 0;
+}
 
 /* Rotated, uppercased label shown in a collapsed gutter (rail). */
 .pane-rail__label {

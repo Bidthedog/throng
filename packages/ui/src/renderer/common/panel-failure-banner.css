@@ -26,6 +26,8 @@
   flex: 0 0 auto;
   font-size: 12px;
   line-height: 1.4;
+  /* #784 — none of a banner's text is selectable: Copy is how its text is taken, whole and in one layout. */
+  user-select: none;
 }
 
 /* #779 — a banner that is not a failure: the panel's own surface and text, with the edge the matching toast wears
@@ -54,14 +56,13 @@
 }
 
 /* The path is the actionable part — it is what the user has to put back — so it is drawn in the
-   monospace face and is selectable, and it ellipsises rather than wrapping the banner into the
+   monospace face, and it ellipsises rather than wrapping the banner into the
    panel body below it. */
 .panel-failure__path {
   font-family: var(--throng-font-editor-family);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  user-select: text;
 }
 
 /* The per-type note (026 P3) reads with the pointer and the retry result rather than with the
@@ -80,18 +81,43 @@
   margin-top: 4px;
 }
 
-/* An icon control: it inherits the banner's own error colour, so it can never be a button-type
-   token's business (FR-030's exclusion).
-
-   This rule is the WHOLE of its styling, and saying so is the point (#276). The three call sites
-   used to pass `icon-button panel-failure__control`, and `.icon-button` is defined in
-   `preferences.css` — imported only by the preferences window. The main window loads `theme.css`,
-   so that first class resolved to no rule at all and the controls were carried entirely by this
-   one. The dead class is gone; nothing about how they draw has changed, which is why nobody
-   noticed it in the first place. */
-.panel-failure__control {
+/* #787 — EVERY CONTROL A BANNER OFFERS IS DRAWN ONE WAY, icon or labelled: flat, in the banner's own text colour
+   (so it can never be a button-type token's business, 021 FR-030's exclusion), one height, an edge on hover and a
+   ring on keyboard focus. A labelled decision keeps its words, which state the consequence (constitution, decision
+   buttons); a destructive one carries the danger edge at rest, so it still reads apart from the others. */
+.panel-failure__control,
+.panel-failure__action {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  font: inherit;
   color: inherit;
+  background: none;
+  border-width: 1px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.panel-failure__control:hover,
+.panel-failure__action:hover {
+  border-color: currentColor;
+}
+
+.panel-failure__control:focus-visible,
+.panel-failure__action:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 1px;
+}
+
+.panel-failure__action--destroy {
+  border-color: var(--throng-colour-danger);
 }
 
 /* 044 FR-090e — the same condition reported again FLASHES the notice already shown rather than raising
@@ -112,41 +138,3 @@
   }
 }
 
-/* 052 FR-012 — a decision the notice offers (the replaced notice's Save As… and Discard). A TEXT button, because
-   the label is the consequence being consented to — the constitution's decision-button exception — and so one
-   of the three button TYPES, taking all six of that type's tokens and no generic one (021 FR-027–030). */
-.panel-failure__action {
-  flex: 0 0 auto;
-  font: inherit;
-  /* Width and style only: each type below sets its own border colour from its tokens (FR-047 — no literal
-     colour here, and `transparent` in the shorthand serialises as one). */
-  border-width: 1px;
-  border-style: solid;
-  border-radius: 3px;
-  padding: 2px 10px;
-  cursor: pointer;
-}
-
-.panel-failure__action--confirm {
-  background: var(--throng-colour-confirmButtonBg);
-  border-color: var(--throng-colour-confirmButtonBorder);
-  color: var(--throng-colour-confirmButtonText);
-}
-
-.panel-failure__action--confirm:hover {
-  background: var(--throng-colour-confirmButtonHoverBg);
-  border-color: var(--throng-colour-confirmButtonHoverBorder);
-  color: var(--throng-colour-confirmButtonHoverText);
-}
-
-.panel-failure__action--destroy {
-  background: var(--throng-colour-destroyButtonBg);
-  border-color: var(--throng-colour-destroyButtonBorder);
-  color: var(--throng-colour-destroyButtonText);
-}
-
-.panel-failure__action--destroy:hover {
-  background: var(--throng-colour-destroyButtonHoverBg);
-  border-color: var(--throng-colour-destroyButtonHoverBorder);
-  color: var(--throng-colour-destroyButtonHoverText);
-}

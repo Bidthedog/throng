@@ -7,39 +7,25 @@
  * save path (FR-071), and each is disabled exactly when its menu item is, with the reason in the tooltip
  * (FR-073).
  *
- * ══ NARROW HEADERS (FR-069a) ══
- *
- * Save As hides first, then Save together with the separator, and widening restores them. The width is
- * the header's own, measured with a ResizeObserver; before it has been measured everything shows, so a
- * header that never reports a width (a test, a first paint) is not left without its controls. Both
- * actions stay on the panel menu and on their chords whatever the width. The steps, and the rest of the
- * header's (FR-069b), are `panel-header-fit.ts`'s.
+ * On a header too narrow for every title action the caller draws none of them, and its menu button lists both
+ * (FR-069c, `panel-header-fit.ts`). Both stay on the panel menu and on their chords whatever the width.
  */
-import { useRef, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
 import { firstBinding, type Keybindings } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
 import { chordTitled } from '../navigation/back-forward-buttons.js';
 import { getEditorActions } from '../editor/editor-actions.js';
-import { headerControlsFit, useHeaderWidth } from './panel-header-fit.js';
-
-export { SAVE_AS_MIN_HEADER_WIDTH, SAVE_MIN_HEADER_WIDTH } from './panel-header-fit.js';
-
-export interface SaveIconsFit {
-  save: boolean;
-  saveAs: boolean;
-  separator: boolean;
-}
-
-/** Which of the controls fit a header `width` pixels wide. `0` means "not measured yet": all of them. */
-export function saveIconsFit(width: number): SaveIconsFit {
-  const { save, saveAs, separator } = headerControlsFit(width);
-  return { save, saveAs, separator };
-}
 
 const stopDrag = (e: ReactPointerEvent): void => {
   // The header is the panel's drag handle (4 px activation): pressing a button must not start a move.
   e.stopPropagation();
 };
+
+/** Save's hover title: its live chord, or why it is unavailable for a file that moved to another project. */
+export function saveTitle(keybindings: Keybindings, movedOut: boolean): string {
+  const title = chordTitled('Save', firstBinding(keybindings, 'editor.save'));
+  return movedOut ? `${title} is unavailable: this file moved to another project. Use Save As.` : title;
+}
 
 export function PanelHeaderSaveIcons({
   panelId,
@@ -51,50 +37,33 @@ export function PanelHeaderSaveIcons({
   /** 050 FR-036 — the file moved to another project: Save is refused, Save As stays. */
   movedOut: boolean;
 }): ReactElement {
-  const anchor = useRef<HTMLSpanElement>(null);
-  const width = useHeaderWidth(anchor);
-  const fit = saveIconsFit(width);
-
-  const saveTitle = chordTitled('Save', firstBinding(keybindings, 'editor.save'));
   const saveAsTitle = chordTitled('Save As', firstBinding(keybindings, 'editor.saveAs'));
 
   return (
     <>
-      {/* A zero-size anchor so the hook can find the header whichever controls are currently drawn. */}
-      <span ref={anchor} hidden aria-hidden="true" />
-      {fit.save ? (
-        <IconButton
-          token="save"
-          title={
-            movedOut
-              ? `${saveTitle} is unavailable: this file moved to another project. Use Save As.`
-              : saveTitle
-          }
-          disabled={movedOut}
-          className=""
-          testId={`panel-save-${panelId}`}
-          onPointerDown={stopDrag}
-          onClick={() => void getEditorActions(panelId)?.save()}
-        />
-      ) : null}
-      {fit.saveAs ? (
-        <IconButton
-          token="saveAs"
-          title={saveAsTitle}
-          className=""
-          testId={`panel-save-as-${panelId}`}
-          onPointerDown={stopDrag}
-          onClick={() => void getEditorActions(panelId)?.saveAs()}
-        />
-      ) : null}
-      {fit.separator ? (
-        <span
-          className="panel-box__actions-separator"
-          role="separator"
-          aria-orientation="vertical"
-          data-testid={`panel-save-separator-${panelId}`}
-        />
-      ) : null}
+      <IconButton
+        token="save"
+        title={saveTitle(keybindings, movedOut)}
+        disabled={movedOut}
+        className=""
+        testId={`panel-save-${panelId}`}
+        onPointerDown={stopDrag}
+        onClick={() => void getEditorActions(panelId)?.save()}
+      />
+      <IconButton
+        token="saveAs"
+        title={saveAsTitle}
+        className=""
+        testId={`panel-save-as-${panelId}`}
+        onPointerDown={stopDrag}
+        onClick={() => void getEditorActions(panelId)?.saveAs()}
+      />
+      <span
+        className="panel-box__actions-separator"
+        role="separator"
+        aria-orientation="vertical"
+        data-testid={`panel-save-separator-${panelId}`}
+      />
     </>
   );
 }

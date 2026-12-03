@@ -1,11 +1,6 @@
 import { useCallback, type ReactElement } from 'react';
-import { collectPanels, type Panel } from '@throng/core';
 import { PanelFailureBanner } from '../common/panel-failure-banner.js';
-import { useConfirm } from '../confirm-dialog.js';
-import { useSubWorkspaceWindow } from '../workspace/subworkspace-window-context.js';
-import { useWorkspace } from '../state/workspace-store.js';
 import { requestPanelDestroy } from '../workspace/panel-destroy.js';
-import { clearEditorPanelType } from './clear-editor-panel-type.js';
 import { getEditorActions } from './editor-actions.js';
 import { useEditorFailure } from './editor-failure.js';
 import { useEditorState } from './editor-state.js';
@@ -25,8 +20,8 @@ import { useReadNotice } from './read-notice-store.js';
  * An ADAPTER, and nothing else. It replaces `unloadable-banner.tsx`, which carried its own markup,
  * its own retry state and its own stylesheet — one of the two designs 030 US4 exists to collapse.
  * What is left here is the three things only the editor knows: the condition (`unloadable`), the
- * sentences in the editor's own terms — its headline and the one below — and what Try again and
- * Clear panel type MEAN for a document.
+ * sentence in the editor's own terms, and what Try again MEANS for a document. It offers no Clear panel type: the
+ * banner stands until its file is back or the panel is closed (#784), as every banner over such a condition does.
  * (What *Copy details* means is not among them — the banner copies its own text, from facts this
  * adapter merely states, which is why US5 added no third callback here.) It deliberately renders no
  * markup of its own; a third panel type gets the same banner by writing a file this small.
@@ -53,33 +48,10 @@ export function EditorFailureBanner({ panelId }: { panelId: string }): ReactElem
   // 059 FR-022 — the document refused a save for a character its encoding cannot hold (relayed by the authority).
   const saveRefusal = useSaveRefusal(panelId);
   const readNotice = useReadNotice(panelId);
-  const ws = useWorkspace();
-  const confirm = useConfirm();
-  const subWin = useSubWorkspaceWindow();
-  /*
-   * 044 T179 (FR-110) — whether clearing the type here ends the PANEL: `killsSession`'s rule, the one the
-   * destroy routes apply. In a sub-workspace window a PROJECT-owned panel is a second view of a panel the
-   * project window still holds, so its history is not this window's to purge.
-   */
-  const origin = (ws.layout?.tabs ?? [])
-    .flatMap((tab) => collectPanels(tab.root) as Panel[])
-    .find((p) => p.id === panelId)?.originProjectId;
-  const endsPanel = subWin === null || origin === ws.layout?.projectId;
-
   const onRetry = useCallback(
     async (): Promise<boolean> => (await getEditorActions(panelId)?.reloadFromDisk()) ?? false,
     [panelId],
   );
-  const onCancel = useCallback((): void => {
-    void clearEditorPanelType(panelId, {
-      dirty: state?.dirty ?? false,
-      name: state?.displayName ?? 'This document',
-      endsPanel,
-      confirm,
-      clearPanelType: ws.clearPanelType,
-    });
-  }, [panelId, state?.dirty, state?.displayName, endsPanel, confirm, ws]);
-
   // 050 FR-035 — a document a move took out of its project: the ONE notice, Close and Copy, no Retry. The
   // panel's own Close runs the header's flow, so a dirty one asks Save As / Discard / Cancel first.
   if (state?.movedOut) {
@@ -109,7 +81,6 @@ export function EditorFailureBanner({ panelId }: { panelId: string }): ReactElem
       detail={failure.detail}
       notified={false} // #781 — a missing or unreadable file raises no notification; the banner is its report
       onRetry={onRetry}
-      onCancel={onCancel}
     />
   );
 }
