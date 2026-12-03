@@ -218,6 +218,7 @@ practice. Its references hold the rest, one topic each:
 | Writing an E2E: config writes, one app per file, helpers | [writing-e2e.md](../.claude/skills/throng-testing/references/writing-e2e.md) |
 | The flaky-test gate, reproducing a flake | [flakes.md](../.claude/skills/throng-testing/references/flakes.md) |
 | Flake case studies | [flake-case-studies.md](../.claude/skills/throng-testing/references/flake-case-studies.md) |
+| Key binding guards: chord families, the layout matrix and its fixture, the audit table | [constitution-chords.md](../.claude/skills/throng-config-preferences/references/constitution-chords.md) |
 | Budgets — the six clocks | [budgets.md](../.claude/skills/throng-testing/references/budgets.md) |
 | Per-file durations, safe filters | [measuring-durations.md](../.claude/skills/throng-testing/references/measuring-durations.md) |
 | Quarantine | [quarantine.md](../.claude/skills/throng-testing/references/quarantine.md) |

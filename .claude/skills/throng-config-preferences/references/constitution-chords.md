@@ -1,41 +1,61 @@
-# Default chords and the modifier tiers — constitution detail
+# Default chords and the chord families — constitution detail
 
-Binding: constitution Principle IV (`.specify/memory/constitution.md`, *IV. Native Terminal Support & Auto-Detection › Three modifier tiers*). The
+Binding: constitution Principle IV (`.specify/memory/constitution.md`, *IV. Native Terminal Support & Auto-Detection › Three chord families*). The
 constitution keeps a one-line MUST for each rule below and points here for its detail, which was
 moved verbatim from v7.4.0 at v7.4.1. This file is part of the constitution: change it only through
 a constitution amendment (`throng-spec-governance`), and keep the constitution's one-line MUST in
 step with it. "Above" and "below" in the text refer to this file, or to the constitution where the
 rule named is not here.
 
-## The three modifier tiers
+## Three chord families over four scopes
 
-**Three modifier tiers: `Ctrl+Shift+Alt` navigates, `Ctrl+Alt` and `Ctrl+Shift` act on the
-active panel or pane, one modifier acts on the content.** A user who knows what a command does
-should be able to guess its modifiers:
+**Three chord families over four scopes: `Ctrl+Shift+Alt` for the window, `Ctrl+Alt` for a
+panel, one modifier for the content.** (Amended at 9.2.0 by spec 083; specs before it call the
+families tier 1, tier 2 and tier 3.) A user who knows what a command does should be able to guess
+its modifiers. Every command has one scope, and the scope names its family:
 
-- **Tier 1, navigation and the application — `Ctrl+Shift+Alt+<key>`.** Moving between
-  surfaces or activating one — panes, panels, tabs, projects and notices, including
-  revealing or hiding a side pane — and commands that act on the whole window or the
-  application, such as the window zoom.
-- **Tier 2, the active panel or pane — `Ctrl+Alt+<key>` or `Ctrl+Shift+<key>`.** Commands
-  that act on the panel or pane holding focus rather than on what it shows: a panel's zoom,
-  its viewport.
-- **Tier 3, content — one modifier (`Ctrl+`, `Alt+` or `Shift+`), or none.** Acting on the
-  content a surface shows: editing, the clipboard, find and replace, save, scrollback,
-  history, selection.
+| Scope | What the command changes | Family |
+|---|---|---|
+| **App** | The window or the application: window zoom, full screen, Help, Settings, the project shown, notices | Window, `Ctrl+Shift+Alt+<key>` |
+| **Pane** | Which pane or panel has focus, a side pane shown or hidden, and the layout inside a pane: tabs, split, close, maximise, moves between panels | Window, `Ctrl+Shift+Alt+<key>` |
+| **Panel** | One panel's own state, whatever its type, leaving the layout around it alone: its zoom, its flag, its viewport, its menu | Panel, `Ctrl+Alt+<key>` |
+| **Content** | What one panel type shows: editing, the clipboard, find and replace, save, scrollback, history, selection, file operations | Content, one modifier (`Ctrl+`, `Alt+` or `Shift+`) or none |
+
 - The test is **what the command changes, not where it is live**.
+- The register is `CHORD_SCOPE` in `packages/core/src/config/keybinding-scopes.ts`, with the
+  recorded exceptions beside it (`CHORD_FAMILY_EXCEPTIONS`). It is a `Record` over every command,
+  so a command without a scope fails to compile, and `packages/core/tests/unit/keybindings-tiers.test.ts`
+  fails a default outside its family that is not on the exceptions.
+- `Ctrl+Shift+<key>` belongs to no family. The old tier 2 allowed it; the defaults that used it are
+  recorded exceptions until spec 083 reviews them.
 
-## Tier 1 is matched on the physical key
+## The window family is matched on the physical key
 
-- **Tier 1 is matched on the physical key.** Every `Ctrl+Shift+Alt` chord MUST be matched on
-  the physical key (`KeyboardEvent.code`), never on the character the keypress produces, in
-  every resolver and in the Key Bindings capture modal. On Windows `Ctrl+Alt` IS AltGr, and
-  on some layouts (Polish among them) AltGr+Shift produces a character, so a
+- **The window family is matched on the physical key.** Every `Ctrl+Shift+Alt` chord MUST be
+  matched on the physical key (`KeyboardEvent.code`), never on the character the keypress
+  produces, in every resolver and in the Key Bindings capture modal. On Windows `Ctrl+Alt` IS
+  AltGr, and on some layouts (Polish among them) AltGr+Shift produces a character, so a
   produced-character match would fire on one layout and miss on the next.
-  - What it costs: where AltGr+Shift types a character on a key that carries a tier-1
-    default, the chord can take that character. The spec that ships a tier-1 default MUST
-    name those losses on the seven common European layouts the AltGr check below names, as
-    that check already requires for `Ctrl+Alt`.
+  - What it costs: where AltGr+Shift types a character on a key that carries a window-family
+    default, the chord can take that character. The spec that ships a window-family default
+    MUST name those losses on the ten reference layouts below.
+
+## The ten reference layouts and the layout matrix
+
+- **The ten reference layouts** are US, UK, German, French (AZERTY), Spanish, Italian, Nordic
+  (Swedish), Polish, Swiss-German and Czech.
+- **The layout matrix** (`packages/ui/tests/unit/keybinding-layout-matrix.test.ts`) presses every
+  shipped default on every reference layout, on Windows, Linux and macOS, through the resolver
+  that ships. The characters each layout produces come from XKB
+  (`scripts/keyboard-layouts-fixture.mjs`), which overstates the AltGr characters Windows layouts
+  carry, so a Windows row is confirmed on a real Windows layout before a default moves for it.
+- A default that is keypad-only or unreachable on a reference layout MUST be on the matrix's
+  recorded list (`packages/ui/tests/shared/layout-matrix-known.json`). The test fails a new gap
+  and a closed gap that stays listed, so the list only shrinks.
+- **The audit table** (`specs/083-keyboard-review/audit.md`) lists every command with its scope,
+  its default per platform, its menu route and VS Code's chord. `node scripts/keybinding-audit.mjs`
+  writes it after a core build, and `packages/ui/tests/unit/keybinding-audit.test.ts` fails when it
+  and the defaults disagree.
 
 ## One chord per command, the keypad, and command groups
 
@@ -57,16 +77,16 @@ should be able to guess its modifiers:
   the latter matched on the produced `0`, so an AltGr+0 that types a character never fires it.
 - **A group of related commands uses one set of modifiers.** Zoom in, zoom out and zoom
   reset MUST share modifiers within each zoom, so that learning one teaches the other two.
-  A group MUST NOT mix tiers.
+  A group MUST NOT mix families.
 
-## Outside the tiers
+## Outside the families
 
-- **Outside the tiers:**
+- **Outside the families:**
   - function keys (`F2`, `F3` / `Shift+F3`, `F11`, `Shift+F10`, `Ctrl+F5`), which carry
     OS and editor conventions of their own;
   - mouse gestures;
   - **multi-stroke chords** (a first stroke, then a second key, such as `Ctrl+E,W` or
-    `Ctrl+M,M`), categorically: no multi-stroke chord is judged by these three tiers, and none
+    `Ctrl+M,M`), categorically: no multi-stroke chord is judged by the three families, and none
     needs a recorded exception for its modifiers. The terminal tiers above still apply.
     A multi-stroke chord's FIRST stroke is judged by the terminal tiers above as though it
     were the whole chord, because a pending prefix consumes that stroke. A multi-stroke
@@ -78,11 +98,11 @@ should be able to guess its modifiers:
 - **The AltGr check.** A `Ctrl+Alt+<letter>` or `Ctrl+Alt+<digit>` default MUST pass it: on
   Windows `Ctrl+Alt` IS AltGr, so on a layout where that key has an AltGr character, the
   character is typed and the chord never fires.
-  - The spec that ships the default MUST name the common European layouts (UK, German,
-    French, Spanish, Italian, Nordic, Polish) on which the chord is unreachable.
+  - The spec that ships the default MUST name the reference layouts on which the chord is
+    unreachable; the layout matrix lists them.
   - It MUST NOT choose a letter that is unreachable on UK or German when a free letter is
-    reachable on all seven.
-  - The keypad has no AltGr characters, so a tier-2 chord on `+` or `-` stays reachable
+    reachable on all ten.
+  - The keypad has no AltGr characters, so a panel-family chord on `+` or `-` stays reachable
     from the keypad on a layout where the main-row key is lost.
 - This is an **end-state requirement** under the Incremental Delivery rule, binding on new
   work immediately. A default that moves to meet it follows *Moving a shipped default* above.

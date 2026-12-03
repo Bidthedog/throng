@@ -12,6 +12,27 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.1.0 → 9.1.1
+Bump rationale: PATCH. The maintainer, 2026-12-02: "if a PR REQUIRES a build to run, then we should add that as a check on
+                the PR rather than running it locally ... I do not want the full gate to run on PRs", then "do all three
+                in this branch now ... and change any instructions that state the replaced manual pipelines need to
+                run". Spec 072 FR-006a now has PR CI run the E2E spec files a pull request changes, on Linux.
+                Argued against the project's own test: no rule changes. Significance tags still select no pull-request
+                lane; only the reason given for it was a fact about PR CI that FR-006a makes untrue. Wording only.
+Modified principles: V. Test discipline: the significance-tag clause's reason now reads "a pull request runs only the E2E
+                spec files it changes, whatever their tags" (was "no E2E test runs on a pull request"), here and in its
+                detail (.claude/skills/throng-testing/references/constitution-test-discipline.md). Development Workflow ›
+                Static analysis: the detail's pull-request CI lane "runs only the E2E spec files the pull request
+                changes" (was "runs no E2E"; .claude/skills/throng-release/references/constitution-ci-lanes.md).
+Added sections: none. Removed sections: none.
+Templates requiring updates: none (.github/PULL_REQUEST_TEMPLATE.md's testing boxes change with spec 072 FR-006a, not
+                with this wording).
+Follow-up TODOs: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 9.0.0 → 9.1.0
 Bump rationale: MINOR. The maintainer, 2026-12-01: "All notification messages should address the user starting with
                 the problem, then - if appropriate - a solution", approved as a constitution rule with an audit of
