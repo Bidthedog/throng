@@ -60,6 +60,10 @@ What changed in each release of throng, written for someone deciding whether to 
   every button the wide panel shows, in the same order, with Close last. ([guide](https://throng-ide.com/guide/layout/#read-a-panels-header), [#785](https://github.com/Bidthedog/throng/issues/785))
 - A CSV grid has an empty column after its last one, as it has an empty row after its last row. Clicking or tabbing
   into it adds nothing; typing or pasting into it adds the column to every row, as one undo step. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#insert-rows-and-columns), [#791](https://github.com/Bidthedog/throng/issues/791))
+- Open in OS Default Program asks before it hands a file to the OS, in the same prompt as a double-click, and a
+  failure shows the notice a double-click shows. **Ask before opening a file in the OS** turns the prompt off for
+  both. ([guide](https://throng-ide.com/guide/preferences/#choose-whether-throng-asks-before-opening-a-file),
+  [#792](https://github.com/Bidthedog/throng/issues/792))
 
 ### Fixed
 

@@ -19,9 +19,10 @@ const notified = vi.hoisted(() => ({ calls: [] as { groupKey?: string }[] }));
 vi.mock('../../src/renderer/state/workspace-store.js', () => ({
   useWorkspace: () => workspace.value,
 }));
-vi.mock('../../src/renderer/state/projects-store.js', () => ({
-  useProjects: () => ({ projects: [{ id: 'proj', name: 'UPPER TEST', rootFolder: 'C:/work/upper' }] }),
-}));
+vi.mock('../../src/renderer/state/projects-store.js', () => {
+  const value = { projects: [{ id: 'proj', name: 'UPPER TEST', rootFolder: 'C:/work/upper' }] };
+  return { useProjects: () => value, useProjectsOptional: () => value };
+});
 vi.mock('../../src/renderer/common/notification.js', () => ({
   useNotify: () => ({ notify: (n: { groupKey?: string }) => void notified.calls.push(n) }),
 }));

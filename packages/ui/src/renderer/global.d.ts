@@ -575,8 +575,6 @@ declare global {
          * it is the active project. Main resolves the root; the renderer never names the path.
          */
         revealProjectRoot?: (projectId: string) => Promise<FilesOkOrError>;
-        /** 067 US2 — open the file with the OS default program (FR-015); one notice on failure. */
-        openInDefaultProgram?: (relPath: string) => Promise<FilesOkOrError>;
         /** 067 FR-114 — hand the paths to the OS as a file drag (copy), mid-press, at the window edge. */
         startOsDrag?: (relPaths: readonly string[]) => Promise<{ started: boolean; outside?: string; unresolved?: string; refused?: 'root' | 'noProject' }>;
         /** 024 US3 (#85): does this path exist inside the project? The undo world-check. */

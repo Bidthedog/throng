@@ -56,6 +56,7 @@ import type { FilesOkOrError } from '../global.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { useServices } from '../composition-root.js';
+import { useOpenInOs } from '../links/use-open-in-os.js';
 import { deleteOutcome } from './delete-outcome.js';
 import { clearFileClipboard, setFileClipboard, useFileClipboard } from './file-clipboard-store.js';
 import { hasPendingReveal, subscribeReveal, takeReveal } from './pending-reveal.js';
@@ -1883,13 +1884,18 @@ export function useExplorerData(
     [report, nodeSubject],
   );
 
+  /*
+   * 067 FR-018, #792: the double-click's request and notice (`useOpenInOs`), for the path the double-click builds
+   * (`file-tree.tsx` onOpenFile), on the explicit route: the user chose the item, so main opens it without asking
+   * and an executable runs (082 FR-001a).
+   */
+  const openInOs = useOpenInOs();
   const openInDefaultProgram = useCallback(
     (relPath: string) => {
-      void window.throng?.files
-        ?.openInDefaultProgram?.(relPath)
-        .then((res) => report(res, 'open', nodeSubject(relPath)));
+      if (!rootFolder) return;
+      void openInOs(`${rootFolder}/${relPath}`, projectId, undefined, 'explicit');
     },
-    [report, nodeSubject],
+    [openInOs, rootFolder, projectId],
   );
 
   // Drag-and-drop result (FR-019): plain drag moves; Ctrl+drag copies. Targets

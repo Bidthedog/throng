@@ -92,3 +92,5 @@ The OS file-format strings live only in `platform-windows` and `platform-linux`.
 ## Open-in-program
 
 `files.openInDefaultProgram(relPath)` for the tree, and the existing panel route for panels; both end in `IShellIntegration.openWithDefaultProgram`.
+
+*(2026-12-03, #792, FR-018a)*: `files.openInDefaultProgram` is gone. The tree sends `throng:links:open` with the file's absolute path, `kind: 'exactPath'` and `route: 'explicit'`, the request a panel's own-file item sends.

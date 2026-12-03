@@ -1703,6 +1703,13 @@ or supersedes.
   default, MUST control FR-001b's prompt. Off, implicit routes hand the file over with no prompt while Open
   unsupported files in the OS is on. It MUST NOT change FR-001 or FR-002: a followed link to an executable reveals it
   whatever this setting is. (Clarification 2026-11-30; new)
+- **FR-001d**: Open in OS Default Program (File Explorer menu, panel title) and the link menu's Open Program MUST ask
+  in FR-001b's confirm dialog before handing a file to the OS, through the same request and prompt as a double-click,
+  under FR-001c's setting. Confirming still runs an executable on these routes. With no way to ask, they still hand
+  the file over. *(added 2026-12-03, #792, maintainer: "All methods of opening a file in the default OS program
+  should go down the same code route and present the same options.")* (Supersedes FR-001a's "without asking" and
+  FR-001c's "Off, implicit routes hand the file over" for these routes; FR-001a's rule that throng chooses no
+  program itself stands)
 - **FR-003**: The executable classification MUST count as executable every file that the operating system runs, or
   passes to a program that runs its content, when asked to open it, on Windows, Linux and macOS, whatever the file is
   named. It MUST stay one rule behind the platform abstraction, with a contract test every platform implementation

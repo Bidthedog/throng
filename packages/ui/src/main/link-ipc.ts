@@ -139,12 +139,14 @@ export function registerLinkIpc(ipcMain: LinkIpcMain, service: LinkIpcService, o
     [
       'throng:links:open',
       async (r: LinkResolutionRequest): Promise<LinkActionOutcome> => {
-        // 082 FR-001a, FR-001b: only the explicit route hands a file over without asking. Every implicit route is
-        // asked about first (setting on), and is refused when there is no way to ask.
-        if (r.route !== 'explicit') {
-          const consent = options.consent;
-          if (consent === undefined) return { ok: false, reason: 'refused', path: r.text };
-          if (consent.enabled() && (await consent.ask(r.text)) !== 'open') return { ok: true };
+        // 082 FR-001b, as #792 widens it: every route asks first (setting on), the explicit menu items included, so
+        // a double-click and Open in OS Default Program present the same prompt. An implicit route with no way to
+        // ask is refused; the explicit route then goes ahead, as the user chose the item.
+        const consent = options.consent;
+        if (consent === undefined) {
+          if (r.route !== 'explicit') return { ok: false, reason: 'refused', path: r.text };
+        } else if (consent.enabled() && (await consent.ask(r.text)) !== 'open') {
+          return { ok: true };
         }
         return service.openWithDefaultProgram(r);
       },

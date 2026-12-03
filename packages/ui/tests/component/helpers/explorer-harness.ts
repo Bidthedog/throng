@@ -305,7 +305,6 @@ export function fakeFiles(listings: Record<string, FileTreeEntry[]>) {
     rename: vi.fn(() => Promise.resolve({ ok: true as const })),
     move: vi.fn(() => Promise.resolve({ ok: true as const })),
     copy: vi.fn(() => Promise.resolve({ ok: true as const })),
-    openInDefaultProgram: vi.fn(() => Promise.resolve({ ok: true as const })),
     onChange: vi.fn(() => () => {}),
     onWatchFailed: vi.fn(() => () => {}),
   };

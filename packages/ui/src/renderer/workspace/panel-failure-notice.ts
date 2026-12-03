@@ -33,9 +33,10 @@ import {
   type Panel,
   type WorkspaceLayout,
 } from '@throng/core';
+import type { ProjectDto } from '@throng/ipc-contract';
 
 import { useNotify } from '../common/notification.js';
-import { useProjects } from '../state/projects-store.js';
+import { useProjects, useProjectsOptional } from '../state/projects-store.js';
 import { useWorkspace } from '../state/workspace-store.js';
 import { operationGroupKey } from './operation.js';
 import { currentPanelTitle } from './use-panel-display-names.js';
@@ -162,10 +163,14 @@ export interface SubjectFailureReport {
  * differ in what they can locate, not in what they mean, and folding them together would put the
  * `locate` guard back on a path that must never take it.
  */
+const NO_PROJECTS: readonly ProjectDto[] = [];
+
 export function useReportSubjectFailure(): (report: SubjectFailureReport) => void {
   const { notify } = useNotify();
   const { layout } = useWorkspace();
-  const { projects } = useProjects();
+  // Optional: File Explorer reports through this (#792) and mounts without the project list in its tests; with no
+  // list the notice names no project, and the rows read the same.
+  const projects = useProjectsOptional()?.projects ?? NO_PROJECTS;
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const projectsRef = useRef(projects);

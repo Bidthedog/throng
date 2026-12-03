@@ -3,10 +3,9 @@ import type { LinkActionOutcome, LinkResolutionRequest } from '@throng/core';
 import { registerLinkIpc, type LinkIpcConsent, type LinkIpcService } from '../../src/main/link-ipc.js';
 
 /**
- * 082 FR-001a, FR-001b, FR-001c — the OS default program is handed a file without asking only on the explicit route.
- * Every implicit route (double-click, Enter, Quick Open, a drop, a followed link) is asked about in the consent prompt
- * first; Cancel hands nothing over; the setting off skips the question; and without a way to ask, an implicit
- * hand-off is refused.
+ * 082 FR-001b, FR-001c, as #792 (082 FR-001d) widens them — every route that hands a file to the OS default program
+ * asks in the consent prompt first, the explicit menu items included; Cancel hands nothing over; the setting off skips
+ * the question; and without a way to ask, an implicit hand-off is refused while the explicit route goes ahead.
  *
  * Layer: unit — `registerLinkIpc`'s `throng:links:open` handler over a fake service and a fake prompt. The prompt's
  * own drawing is `link-prompt-host-kinds.test.ts`.
@@ -62,9 +61,18 @@ describe('handing a file to the OS default program (FR-001a, FR-001b, FR-001c)',
     expect(opened).toEqual(['/p/report.pdf']);
   });
 
-  it('never asks on the explicit route', async () => {
+  // #792 supersedes FR-001a's "without asking": the menu item asks like a double-click, through the same prompt.
+  it('asks on the explicit route too, and Cancel hands nothing over', async () => {
     const ask = vi.fn(async () => 'cancel' as const);
     const { open, opened } = setup({ enabled: () => true, ask });
+    await open({ route: 'explicit' });
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/p/report.pdf');
+    expect(opened).toEqual([]);
+  });
+
+  it('skips the prompt on the explicit route when Ask before opening a file in the OS is off', async () => {
+    const ask = vi.fn(async () => 'cancel' as const);
+    const { open, opened } = setup({ enabled: () => false, ask });
     await open({ route: 'explicit' });
     expect(ask).not.toHaveBeenCalled();
     expect(opened).toEqual(['/p/report.pdf']);
