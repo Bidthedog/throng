@@ -2,10 +2,13 @@ import { createElement as h } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  FILE_UNAVAILABLE,
+  RAISED_AT,
   noticeParts,
   noticeToText,
   nodeText,
   panelFailureText,
+  withRaisedAt,
 } from '../../src/renderer/common/notice-text.js';
 import type { AffectedPanel } from '@throng/core';
 
@@ -45,8 +48,36 @@ function panel(over: Partial<AffectedPanel> & { panelId: string; panelName: stri
   };
 }
 
-describe('noticeToText — every rendered part, in render order', () => {
-  it('emits heading, message, body, affected list and details, in the order they are rendered', () => {
+describe('noticeToText — the one copied layout (#782)', () => {
+  it('copies a File Explorer notice as the maintainer specified it', () => {
+    const text = noticeToText({
+      severity: 'error',
+      action: 'list the contents of',
+      subject: { kind: 'folder', name: 'test', dir: 'worktrees' },
+      origin: { projectId: 'p1' },
+      place: { project: 'UPPER TEST', panel: 'File Explorer' },
+      message: 'It could not be found. It may have been moved, renamed or deleted.',
+      copyDetail: "ENOENT: no such file or directory, realpath '/data/storage/git/throng_tests/UPPER TEST/.claude/worktrees/test'",
+    });
+    expect(withRaisedAt(text, Date.UTC(2026, 11, 3, 5, 52)).split('\n')).toEqual([
+      `Timestamp: ${RAISED_AT.format(Date.UTC(2026, 11, 3, 5, 52))}`,
+      'Component: UPPER TEST > File Explorer',
+      "Message: Could not list the contents of 'worktrees — test/'. It could not be found. It may have been moved, renamed or deleted.",
+      "Exception: ENOENT: no such file or directory, realpath '/data/storage/git/throng_tests/UPPER TEST/.claude/worktrees/test'",
+    ]);
+  });
+
+  it('quotes a panel’s own name in Component, and leaves a pane’s alone', () => {
+    const text = noticeToText({
+      severity: 'error',
+      action: 'start',
+      subject: { kind: 'panel', name: 'Docs', tab: 'Main', project: 'Consol', panelId: 'x' },
+      message: 'The shell could not be found.',
+    });
+    expect(text.split('\n')[0]).toBe("Component: Consol > Main > 'Docs'");
+  });
+
+  it('follows Message with the notice’s body, the items it lists under Details, then the panels under Affected', () => {
     const text = noticeToText({
       severity: 'error',
       action: 'open',
@@ -54,93 +85,64 @@ describe('noticeToText — every rendered part, in render order', () => {
       message: 'The file could not be opened.',
       body: h('ul', null, h('li', null, 'src/one.txt'), h('li', null, 'src/two.txt')),
       affected: [
-        panel({ panelId: 'p1', panelName: 'Docs' }),
+        panel({ panelId: 'p1', panelName: 'Docs', detail: 'C:\\work\\one.txt (io)' }),
         panel({ panelId: 'p2', panelName: 'Shell', panelOrder: 1 }),
       ],
       details: ['first detail', 'second detail'],
       copyDetail: "ENOENT: no such file or directory, open 'C:\\gone\\one.txt'",
     });
-
-    // The heading is the notice's own — composed once, by `noticeHeading`, never re-spelled here.
-    // 050 FR-037: every SHOWN line first, then a blank line, `Details`, and what is never shown.
     expect(text.split('\n')).toEqual([
-      "Couldn't open Consol",
-      'The file could not be opened.',
+      'Component: Consol',
+      "Message: Could not open 'Consol'. The file could not be opened.",
+      "Exception: ENOENT: no such file or directory, open 'C:\\gone\\one.txt'",
       'src/one.txt',
       'src/two.txt',
-      'Main',
-      '  Docs',
-      '  Shell',
-      'first detail',
-      'second detail',
-      '',
-      'Details',
-      'Consol',
-      "ENOENT: no such file or directory, open 'C:\\gone\\one.txt'",
+      'Affected:',
+      '  Main > Docs — C:\\work\\one.txt (io)',
+      '  Main > Shell',
+      'Details:',
+      '  first detail',
+      '  second detail',
     ]);
   });
 
-  it('includes `body` — the part the field-list implementation silently dropped (#238)', () => {
-    // The narrowest statement of the defect. A notice whose whole content is its body copied as a
-    // heading and a sentence, and the list it was about did not travel.
+  it('copies `body` — the part a field-list implementation once dropped (#238)', () => {
     const text = noticeToText({
       severity: 'warning',
       title: 'File changed on disk',
       subject: { kind: 'none' },
       message: 'Saving will overwrite those changes.',
-      body: h(
-        'ul',
-        { className: 'editor-notice__files' },
-        h(
-          'li',
-          { className: 'editor-notice__file' },
-          h('span', null, h('span', null, 'src\\'), h('span', null, 'code.txt')),
-        ),
-      ),
+      body: h('ul', null, h('li', null, h('span', null, h('span', null, 'src\\'), h('span', null, 'code.txt')))),
     });
-    expect(text).toContain('src\\code.txt');
     expect(text.split('\n')).toEqual([
-      'File changed on disk',
-      'Saving will overwrite those changes.',
+      'Message: File changed on disk. Saving will overwrite those changes.',
       'src\\code.txt',
     ]);
   });
 
-  it('carries the whole affected list, grouped by tab, in displayed order (FR-050)', () => {
-    // "Regardless of scroll" is a claim about the DATA, and it is true here by construction: the
-    // list is what the notice holds, not what a viewport happens to be showing. The E2E proves the
-    // scrolled case end to end; this proves the text is built from the whole list.
+  it('copies a row with no panel after the grouped rows', () => {
     const text = noticeToText({
       severity: 'error',
-      subject: { kind: 'project', name: 'Consol' },
-      message: 'The project root is no longer there.',
+      subject: { kind: 'none' },
+      message: 'Those files could not be opened.',
       affected: [
-        panel({ panelId: 'p3', panelName: 'Scratch', tabId: 't2', tabName: 'Second', tabOrder: 1 }),
         panel({ panelId: 'p1', panelName: 'Docs' }),
-        panel({ panelId: 'p2', panelName: 'Shell', panelOrder: 1 }),
+        { subject: 'todo.md', reason: 'missing', displayPath: 'notes\\todo.md', detail: 'C:\\work\\notes\\todo.md (missing)' },
       ],
     });
     expect(text.split('\n')).toEqual([
-      'Consol',
-      'The project root is no longer there.',
-      'Main',
-      '  Docs',
-      '  Shell',
-      'Second',
-      '  Scratch',
-    ]); // 082 FR-163: the heading already says the subject, so Details does not say it again
+      'Message: Those files could not be opened.',
+      'Affected:',
+      '  Main > Docs',
+      '  notes\\todo.md — C:\\work\\notes\\todo.md (missing)',
+    ]);
   });
 
-  it('contributes nothing for the parts a notice does not have', () => {
-    // No blank lines, no orphan separators: an absent part is absent, not an empty one.
-    expect(noticeToText({ severity: 'info', subject: { kind: 'none' }, message: 'Saved.' })).toBe(
-      'Saved.',
-    );
+  it('writes no line for what a notice does not have', () => {
+    expect(noticeToText({ severity: 'info', subject: { kind: 'none' }, message: 'Saved.' })).toBe('Message: Saved.');
   });
 
-  it('orders the PARTS themselves as the card renders them', () => {
-    // The list `notification.tsx` renders from. Asserting the kinds pins the contract that the two
-    // consumers cannot disagree: what is not in this array cannot be on screen.
+  it('orders the PARTS the card renders from as before: the screen is unchanged', () => {
     const parts = noticeParts({
       severity: 'error',
       title: 'Heading',
@@ -151,112 +153,6 @@ describe('noticeToText — every rendered part, in render order', () => {
       details: ['detail'],
     });
     expect(parts.map((p) => p.kind)).toEqual(['heading', 'message', 'body', 'affected', 'details']);
-  });
-});
-
-/**
- * The two asymmetries the DOM comparison cannot see (T064a).
- *
- * Both are copied and never rendered, so `failure-copy.e2e.ts` — which compares copy against the
- * rendered card — would pass with either of them missing. They are asserted here or nowhere.
- */
-describe('noticeToText — copied, and deliberately never rendered', () => {
-  it('copies `copyDetail`, the raw system error FR-034 forbids rendering', () => {
-    const raw = "EBUSY: resource busy or locked, rename 'C:\\work\\src'";
-    const text = noticeToText({
-      severity: 'error',
-      subject: { kind: 'file', name: 'src' },
-      message: 'Another program is using that folder.',
-      copyDetail: raw,
-    });
-    expect(text).toContain(raw);
-    // LAST — a bug report wants the human sentence first and the machine text under it, below the
-    // `Details` line (050 FR-037), which the shown lines never reach.
-    expect(text.split('\n').at(-1)).toBe(raw);
-    const lines = text.split('\n');
-    expect(lines.indexOf('Details')).toBeGreaterThan(lines.indexOf('Another program is using that folder.'));
-  });
-
-  it("emits each affected row's OWN error under Details, never among the shown rows (FR-048a, 050 FR-037)", () => {
-    // Two panels, two DIFFERENT unclassified failures, one notice. The shared message cannot state
-    // either of them, and FR-034 forbids rendering them, so copy is the only route by which a user
-    // ever sees which panel failed for which reason.
-    const text = noticeToText({
-      severity: 'error',
-      subject: { kind: 'project', name: 'Consol' },
-      message: 'Those files could not be opened.',
-      affected: [
-        panel({ panelId: 'p1', panelName: 'Docs', detail: 'C:\\work\\one.txt (io)' }),
-        panel({ panelId: 'p2', panelName: 'Notes', panelOrder: 1, detail: 'C:\\work\\two.txt (binary)' }),
-      ],
-    });
-    expect(text.split('\n')).toEqual([
-      'Consol',
-      'Those files could not be opened.',
-      'Main',
-      '  Docs',
-      '  Notes',
-      '',
-      'Details',
-      'Docs — C:\\work\\one.txt (io)',
-      'Notes — C:\\work\\two.txt (binary)',
-    ]);
-  });
-
-  it('leaves a row without its own error out of Details, and adds no Details for nothing', () => {
-    const text = noticeToText({
-      severity: 'error',
-      subject: { kind: 'none' },
-      message: 'Those panels could not be opened.',
-      affected: [panel({ panelId: 'p1', panelName: 'Docs' })],
-    });
-    expect(text).not.toContain('—');
-    expect(text).not.toContain('Details');
-  });
-});
-
-/**
- * 050 FR-037 / SC-013 — a shown line with no panel is copied like any other.
- *
- * `partText` walked `groups` and ignored `ungrouped`, which the affected list DRAWS after every
- * group (041 FR-013: a refused open creates no panel). The row vanished from the copy.
- */
-describe('noticeToText — rows with no panel (050 FR-037)', () => {
-  /** 041 FR-013 — a refused open: no panel, so no tab to sit under. */
-  const refused = {
-    subject: 'todo.md',
-    reason: 'missing',
-    displayPath: 'notes\\todo.md',
-    detail: 'C:\\work\\notes\\todo.md (missing)',
-  };
-
-  it('copies an ungrouped row after every group, then its path and reason under Details', () => {
-    const text = noticeToText({
-      severity: 'error',
-      subject: { kind: 'project', name: 'Consol' },
-      message: 'Those files could not be opened.',
-      affected: [panel({ panelId: 'p1', panelName: 'Docs' }), refused],
-    });
-    expect(text.split('\n')).toEqual([
-      'Consol',
-      'Those files could not be opened.',
-      'Main',
-      '  Docs',
-      'notes\\todo.md',
-      '',
-      'Details',
-      'notes\\todo.md — C:\\work\\notes\\todo.md (missing)',
-    ]);
-  });
-
-  it('copies a notice whose ONLY rows are ungrouped', () => {
-    const text = noticeToText({
-      severity: 'error',
-      subject: { kind: 'none' },
-      message: 'That file could not be opened.',
-      affected: [refused],
-    });
-    expect(text.split('\n')).toContain('notes\\todo.md');
   });
 });
 
@@ -289,87 +185,50 @@ describe('nodeText — the text of arbitrary rendered content', () => {
  * system error. It is the route that always works, which is why the banner's pointer sentence leads
  * with it.
  */
-describe('panelFailureText — the banner, with no notice on screen (FR-052/FR-053)', () => {
-  it('names the headline, the subject in full, the path and the system error', () => {
+describe('panelFailureText — the banner, in the one copied layout (#782)', () => {
+  it('copies a preview of a deleted file as the maintainer specified it', () => {
+    const raisedAt = Date.UTC(2026, 11, 3, 5, 52);
+    expect(
+      panelFailureText({
+        headline: FILE_UNAVAILABLE,
+        subject: { kind: 'panel', name: 'table-rendering-tests.md - Markdown Preview', tab: 'Tab 1', project: 'UPPER TEST' },
+        detail: { path: '/data/storage/git/throng_tests/UPPER TEST/.claude/worktrees/test/table-rendering-tests.md' },
+        raisedAt,
+      }).split('\n'),
+    ).toEqual([
+      `Timestamp: ${RAISED_AT.format(raisedAt)}`,
+      "Component: UPPER TEST > Tab 1 > 'table-rendering-tests.md - Markdown Preview'",
+      "Message: The file could not be read or does not exist: '/data/storage/git/throng_tests/UPPER TEST/.claude/worktrees/test/table-rendering-tests.md'.",
+    ]);
+  });
+
+  it('copies the system error the banner never shows as Exception, and its note into Message', () => {
     expect(
       panelFailureText({
         headline: 'This terminal could not be opened',
         subject: { kind: 'panel', name: 'Shell', tab: 'Main', project: 'Ghost' },
-        detail: {
-          path: 'C:\\throng-e2e-missing\\ghost',
-          systemError: 'Cannot lock "C:\\throng-e2e-missing\\ghost": the path does not exist',
-        },
+        detail: { path: 'C:\\ghost', systemError: 'Cannot lock "C:\\ghost": the path does not exist' },
+        note: 'Pick another folder',
       }).split('\n'),
     ).toEqual([
-      // Shown, in the order the banner draws them (050 FR-037): headline, path, pointer.
-      'This terminal could not be opened',
-      'C:\\throng-e2e-missing\\ghost',
-      'Copy the details here, or see the notification.',
-      '',
-      // Never shown (030 FR-034, FR-048a): the full subject and the raw system error.
-      'Details',
-      'Ghost — Main — Shell',
-      'Cannot lock "C:\\throng-e2e-missing\\ghost": the path does not exist',
+      "Component: Ghost > Main > 'Shell'",
+      "Message: This terminal could not be opened: 'C:\\ghost'. Pick another folder.",
+      'Exception: Cannot lock "C:\\ghost": the path does not exist',
     ]);
   });
 
-  it('copies the note, the retry-failed sentence and the pointer exactly as the banner shows them', () => {
-    // The omissions of MT-02: the note, the retry-failed sentence and the pointer were rendered and
-    // never copied, so a user pasting the banner into a report lost every sentence but the headline.
-    expect(
-      panelFailureText({
-        headline: 'This file could not be read',
-        subject: { kind: 'panel', name: 'Docs', tab: 'Main', project: 'Ghost' },
-        detail: { path: 'C:\\ghost\\a.txt', systemError: 'EACCES: permission denied' },
-        note: 'What is shown here is not the file. Restore the file before saving.',
-        retryFailed: true,
-      }).split('\n'),
-    ).toEqual([
-      'This file could not be read',
-      'C:\\ghost\\a.txt',
-      'What is shown here is not the file. Restore the file before saving.',
-      'That did not work — the condition is still there.',
-      'Copy the details here, or see the notification.',
-      '',
-      'Details',
-      'Ghost — Main — Docs',
-      'EACCES: permission denied',
-    ]);
+  it('does not repeat a path the headline already names', () => {
+    const text = panelFailureText({
+      headline: 'This file moved to another project, at B\\new.txt.',
+      subject: { kind: 'panel', name: 'Docs', tab: 'Main', project: 'A' },
+      detail: { path: 'B\\new.txt' },
+    });
+    expect(text.split('\n')[1]).toBe('Message: This file moved to another project, at B\\new.txt.');
   });
 
-  it('names no notification where none was raised, and no pointer at all on a Close banner', () => {
-    const base = { headline: 'h', subject: { kind: 'none' } } as const;
-    expect(panelFailureText({ ...base, pointer: 'copy-only' }).split('\n')).toEqual([
-      'h',
-      'Copy the details here.',
-    ]);
-    expect(panelFailureText({ ...base, pointer: 'none' })).toBe('h');
-  });
-
-  it('holds the moved notice its sentence and new path, with the subject under Details', () => {
-    expect(
-      panelFailureText({
-        headline: 'This file moved to another project, at B\\new.txt. You can no longer work on it in this project.',
-        subject: { kind: 'panel', name: 'Docs', tab: 'Main', project: 'A' },
-        detail: { path: 'B\\new.txt' },
-        pointer: 'none',
-      }).split('\n'),
-    ).toEqual([
-      'This file moved to another project, at B\\new.txt. You can no longer work on it in this project.',
-      'B\\new.txt',
-      '',
-      'Details',
-      'A — Main — Docs',
-    ]);
-  });
-
-  it('omits what the banner does not have, rather than emitting empty lines', () => {
-    expect(
-      panelFailureText({
-        headline: 'This file could not be read',
-        subject: { kind: 'none' },
-        pointer: 'none',
-      }),
-    ).toBe('This file could not be read');
+  it('writes no Component or Exception line it has nothing for', () => {
+    expect(panelFailureText({ headline: 'This file could not be read', subject: { kind: 'none' } })).toBe(
+      'Message: This file could not be read.',
+    );
   });
 });

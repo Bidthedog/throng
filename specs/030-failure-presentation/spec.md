@@ -763,6 +763,13 @@ earlier one.
   changes 029's terminal behaviour deliberately**: 029 cleared the start failure on retry, so the
   banner unmounted the instant it was clicked and could not report that the retry had failed. The
   failure state now survives the attempt and is settled by its outcome.
+- **FR-045b** *(added 2026-12-03, #783, maintainer; **supersedes FR-040b and FR-045's "say that the retry
+  failed"**)*: A retry that finds the condition unchanged MUST flash the banner again, as any second report of a
+  standing condition does, and MUST NOT add a sentence about the attempt. The banner's pointer to a notification
+  (FR-041) MUST be drawn only where a notification was raised for the condition. An editor whose file is missing or
+  cannot be read, and a preview whose file is deleted or cannot be read, MUST say `The file could not be read or
+  does not exist:` with the path under it, and nothing more (superseding 026 P3's second sentence, which FR-039
+  kept): the path, the banner's colour and the Copy control carry what that sentence said.
 - **FR-045a**: A retry MUST always settle. A terminal that is still starting resolves the attempt as
   *not yet succeeded* rather than leaving it pending — a promise that never settles leaves the
   control disabled forever, which is a worse failure than the one being reported.

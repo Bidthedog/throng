@@ -213,3 +213,20 @@ describe('a tone, for a banner that is not a failure (#779)', () => {
     expect(button.closest('.panel-failure__details')).not.toBeNull();
   });
 });
+
+describe('a retry that finds the condition unchanged (#783)', () => {
+  it('flashes the banner again and adds no sentence about the attempt', async () => {
+    const { onRetry, user } = mount(EDITOR);
+    expect(banner()).toHaveAttribute('data-flash', '0');
+    await user.click(within(banner()).getByRole('button', { name: /try again/i }));
+    await vi.waitFor(() => expect(onRetry).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(banner()).toHaveAttribute('data-flash', '1'));
+    expect(banner()).toHaveClass('panel-failure--flash');
+    expect(banner().textContent).not.toMatch(/did not work|still there/i);
+  });
+
+  it('points at a notification only where one was raised', () => {
+    mount({ ...EDITOR, notified: false });
+    expect(banner().querySelector('.panel-failure__pointer')).toBeNull();
+  });
+});

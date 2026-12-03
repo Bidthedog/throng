@@ -594,6 +594,15 @@ is a shipped requirement (004 FR-004) being broken.
   the full form of 030 FR-022, each affected row's path and reason, and the raw system error. A shown line with no
   panel MUST be copied like any other. *Supersedes 030 FR-048's and FR-052's order; 030 FR-034, FR-048a, FR-049
   and FR-050 stand.*
+- **FR-037a** *(added 2026-12-03, #782, maintainer; **supersedes FR-037's layout** and 068 FR-080a's first line)*:
+  Copy on a toast, a Notifications panel entry, a panel banner or a panel menu's *Copy details* MUST write one
+  layout, built by one shared function, a labelled line per fact: `Timestamp:` when the notice was raised (for a
+  banner, when it was last raised or flashed), `Component:` where in throng (project first, joined by ` > `, a
+  panel's own name in quotes), `Message:` what could not be done and why (any path in quotes), `Exception:` the raw
+  system error. A line with nothing to state is left out. The notice's body, the items it lists (under `Details:`)
+  and the panels it names (under `Affected:`, each with its own path and reason) follow. What a notice shows on
+  screen does not change. 030 FR-034 and FR-048a stand: the system error and each row's reason are copied and
+  never shown.
 - **FR-038**: A single file dragged from a File Explorer and dropped on the tab strip's + button MUST open a new tab
   with the file in an editor, without the rename box a click on + opens. A file already open in an editor focuses
   that editor instead (006 FR-011a). A folder, or several items, MUST show the no-entry cursor over + (FR-034).

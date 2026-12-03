@@ -7,7 +7,7 @@ import { useWorkspace } from '../state/workspace-store.js';
 import { requestPanelDestroy } from '../workspace/panel-destroy.js';
 import { clearEditorPanelType } from './clear-editor-panel-type.js';
 import { getEditorActions } from './editor-actions.js';
-import { NOT_THE_FILE, useEditorFailure } from './editor-failure.js';
+import { useEditorFailure } from './editor-failure.js';
 import { useEditorState } from './editor-state.js';
 import { MovedOutNotice } from './moved-out-notice.js';
 import { ReplacedNotice } from './replaced-notice.js';
@@ -44,9 +44,6 @@ import { useReadNotice } from './read-notice-store.js';
  * fires once, when a tab is opened, and it is dismissible. This states a CONDITION, so it is not
  * dismissible — it goes when the condition does, whether by auto-recovery noticing the path came
  * back or by the user pressing ↻.
- *
- * (The second sentence, `NOT_THE_FILE`, lives in `editor-failure.ts` beside the facts the panel menu
- * copies, so the menu and this banner cannot say different things.)
  */
 export function EditorFailureBanner({ panelId }: { panelId: string }): ReactElement | null {
   const state = useEditorState(panelId);
@@ -108,9 +105,9 @@ export function EditorFailureBanner({ panelId }: { panelId: string }): ReactElem
     <PanelFailureBanner
       panelId={panelId}
       headline={failure.headline}
-      note={NOT_THE_FILE}
       subject={failure.subject}
       detail={failure.detail}
+      notified={false} // #781 — a missing or unreadable file raises no notification; the banner is its report
       onRetry={onRetry}
       onCancel={onCancel}
     />

@@ -39,7 +39,7 @@ const at = (key: string, group: string, subgroup?: string, subsection?: string):
  * A registry of five rows whose counts are legible at a glance:
  *
  *   Editor                       4
- *   ├─ own row                   1   editor.warnOnMissingFile
+ *   ├─ own row                   1   editor.autoSave
  *   └─ Previews                  3
  *      ├─ own row                1   editor.showStatusBar
  *      ├─ Markdown               1   editor.statusBar.showCounts
@@ -47,7 +47,7 @@ const at = (key: string, group: string, subgroup?: string, subsection?: string):
  *   Terminals                    1   (a second top-level section, for "no match disappears")
  */
 const NESTED: readonly FieldDescriptor[] = [
-  at('editor.warnOnMissingFile', 'Editor'),
+  at('editor.autoSave', 'Editor'),
   at('editor.showStatusBar', 'Editor', 'Previews'),
   at('editor.statusBar.showCounts', 'Editor', 'Previews', 'Markdown'),
   at('editor.statusBar.showCursorPosition', 'Editor', 'Previews', 'Mermaid'),
@@ -112,7 +112,7 @@ describe('the order of the categories (082 FR-168)', () => {
 describe('clicking a heading folds and unfolds it (FR-001, FR-003)', () => {
   it('hides every row and subsection under a section and leaves the heading, then restores them in order', () => {
     mount(NESTED);
-    const rows = ['editor.warnOnMissingFile', 'editor.showStatusBar', 'editor.statusBar.showCounts'];
+    const rows = ['editor.autoSave', 'editor.showStatusBar', 'editor.statusBar.showCounts'];
     for (const key of rows) expect(isHidden(row(key)), `${key} starts visible`).toBe(false);
 
     fireEvent.click(toggle(EDITOR));
@@ -133,7 +133,7 @@ describe('clicking a heading folds and unfolds it (FR-001, FR-003)', () => {
       el.getAttribute('data-testid'),
     );
     expect(order).toEqual([
-      'setting-editor.warnOnMissingFile',
+      'setting-editor.autoSave',
       'setting-editor.showStatusBar',
       'setting-editor.statusBar.showCounts',
       'setting-editor.statusBar.showCursorPosition',
@@ -146,7 +146,7 @@ describe('clicking a heading folds and unfolds it (FR-001, FR-003)', () => {
     expect(isHidden(screen.getByTestId(MARKDOWN))).toBe(true);
     expect(isHidden(row('editor.statusBar.showCounts'))).toBe(true);
     // The section's own row and the heading itself remain.
-    expect(isHidden(row('editor.warnOnMissingFile'))).toBe(false);
+    expect(isHidden(row('editor.autoSave'))).toBe(false);
     expect(isHidden(toggle(PREVIEWS))).toBe(false);
   });
 
@@ -359,7 +359,7 @@ describe('a search shows its matches in folded sections (FR-008, FR-009)', () =>
     fireEvent.click(screen.getByTestId('settings-search-clear'));
 
     expect(expanded(EDITOR)).toBe(false);
-    expect(isHidden(row('editor.warnOnMissingFile'))).toBe(true);
+    expect(isHidden(row('editor.autoSave'))).toBe(true);
     expect(count(EDITOR)).toBe('4');
   });
 

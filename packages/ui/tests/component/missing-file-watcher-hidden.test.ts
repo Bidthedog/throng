@@ -19,10 +19,6 @@ vi.mock('../../src/renderer/state/workspace-store.js', () => ({
   useWorkspace: () => workspace.value,
 }));
 
-vi.mock('../../src/renderer/config/config-store.js', () => ({
-  useAppSettings: () => ({ editor: { warnOnMissingFile: true } }),
-}));
-
 vi.mock('../../src/renderer/workspace/panel-failure-notice.js', () => ({
   useReportPanelFailure: () => (entry: { panelId: string }) => void reported.calls.push(entry),
 }));
@@ -36,7 +32,8 @@ const PANELS = ['shown', 'gone'];
 
 function seedTab(): void {
   setEditorState('shown', { filePath: 'C:/proj/shown.txt', displayName: 'shown.txt' });
-  setEditorState('gone', { filePath: 'C:/proj/gone.txt', displayName: 'gone.txt', fileMissing: true, unloadable: true });
+  // #781 — a missing file is never reported, so the hidden casualty is a refusal of a file that is there.
+  setEditorState('gone', { filePath: 'C:/proj/gone.txt', displayName: 'gone.txt', unloadable: true, unloadableReason: 'folder' });
   workspace.value = {
     layout: {
       activeTabId: TAB,
@@ -101,7 +98,7 @@ describe('a panel hidden by Focus Mode (081 FR-012, FR-012a; #728 "a panel the u
     render(createElement(MissingFileWatcher, null));
     runScan();
 
-    act(() => setEditorState('gone', { fileMissing: false, unloadable: false }));
+    act(() => setEditorState('gone', { unloadable: false, unloadableReason: undefined }));
     act(() => restoreAll(TAB));
     runScan();
     expect(reported.calls).toEqual([]);

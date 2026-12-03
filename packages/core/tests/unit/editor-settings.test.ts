@@ -18,7 +18,6 @@ describe('editorSettings parser (006, contracts/config-additions.md)', () => {
       maxOpenFileBytes: 10485760,
       projectPathDisplay: 'full',
       subWorkspacePathDisplay: 'full',
-      warnOnMissingFile: true,
       indent: { style: 'spaces', indentWidth: 2, tabWidth: 4 },
       indentByLanguage: SHIPPED_INDENT_BY_LANGUAGE,
       languageByExtension: {},
@@ -233,14 +232,13 @@ describe('editorSettings parser (006, contracts/config-additions.md)', () => {
     ).toEqual({ enabled: false });
   });
 
-  it('parses warnOnMissingFile (default true; honours an explicit false)', () => {
-    expect(parseAppSettings({}).editor.warnOnMissingFile).toBe(true);
-    expect(parseAppSettings({ editor: { warnOnMissingFile: false } }).editor.warnOnMissingFile).toBe(
-      false,
-    );
-    expect(parseAppSettings({ editor: { warnOnMissingFile: 'no' } }).editor.warnOnMissingFile).toBe(
-      true,
-    );
+  // #781 — `warnOnMissingFile` is retired: a persisted value is dropped, and the fields beside it still parse.
+  it('drops a persisted warnOnMissingFile — no field on the shipped defaults or a parsed document', () => {
+    expect('warnOnMissingFile' in DEFAULT_APP_SETTINGS.editor).toBe(false);
+    expect('warnOnMissingFile' in parseAppSettings({}).editor).toBe(false);
+    const s = parseAppSettings({ editor: { warnOnMissingFile: false, autoSave: true } });
+    expect('warnOnMissingFile' in s.editor).toBe(false);
+    expect(s.editor.autoSave).toBe(true);
   });
 
   it('parses the path-display settings and falls back on bad values', () => {
@@ -264,7 +262,6 @@ describe('editorSettings parser (006, contracts/config-additions.md)', () => {
         maxOpenFileBytes: 2048,
         projectPathDisplay: 'name',
         subWorkspacePathDisplay: 'name',
-        warnOnMissingFile: false,
       },
     });
     expect(s.editor).toEqual({
@@ -277,7 +274,6 @@ describe('editorSettings parser (006, contracts/config-additions.md)', () => {
       maxOpenFileBytes: 2048,
       projectPathDisplay: 'name',
       subWorkspacePathDisplay: 'name',
-      warnOnMissingFile: false,
       // Absent from the input above, so they fall back — the section is parsed FIELD BY FIELD, not
       // all-or-nothing, so an old settings file that predates 016 still gets working indentation.
       indent: { style: 'spaces', indentWidth: 2, tabWidth: 4 },

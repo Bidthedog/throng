@@ -68,8 +68,7 @@
    headline: it is context, not the statement of what failed. No colour of its own — it inherits the
    banner's error text token like everything else in here. */
 .panel-failure__note,
-.panel-failure__pointer,
-.panel-failure__retry-failed {
+.panel-failure__pointer {
   opacity: 0.85;
 }
 

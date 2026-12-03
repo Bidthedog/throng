@@ -232,11 +232,11 @@ describe('a previewed file that disappears (#778)', () => {
     // What main sends when the watch finds the file gone: the notice, and content `null` ("unchanged").
     act(() => void applyPreviewUpdate(update({ revision: 2, content: null, notice: { kind: 'deleted' } })));
     expect(screen.getByTestId('fake-body-p1').textContent).toBe('# Heading');
-    expect(screen.getByText(/no longer exists/i)).toBeTruthy();
+    expect(screen.getByText(/could not be read or does not exist/i)).toBeTruthy();
 
     act(() => void applyPreviewUpdate(update({ revision: 3, content: { kind: 'text', text: '# Back' }, notice: null })));
     expect((await screen.findByTestId('fake-body-p1')).textContent).toBe('# Back');
-    expect(screen.queryByText(/no longer exists/i)).toBeNull();
+    expect(screen.queryByText(/could not be read or does not exist/i)).toBeNull();
   });
 
   it('never remounts the body across the delete and the return, so the reader stays where they were', async () => {
@@ -254,7 +254,7 @@ describe('a previewed file that disappears (#778)', () => {
 
     act(() => void applyPreviewUpdate(update({ revision: 2, content: null, notice: { kind: 'deleted' } })));
     act(() => void applyPreviewUpdate(update({ revision: 3, notice: null })));
-    await waitFor(() => expect(screen.queryByText(/no longer exists/i)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/could not be read or does not exist/i)).toBeNull());
 
     expect(mounts, 'the body was remounted, which loses the reader’s place').toBe(before);
   });
@@ -313,7 +313,7 @@ describe('a body that cannot be loaded says so, and Try again loads it (review i
     );
     expect(banner).not.toHaveTextContent('chunk preview-x.js failed');
     // 044 US2 fix round 1 (item 1) — the cause goes to the log, not a notification, so the pointer names none.
-    expect(banner.querySelector('.panel-failure__pointer')?.textContent).toBe('Copy the details here.');
+    expect(banner.querySelector('.panel-failure__pointer')).toBeNull(); // #783: no notification to point at
     expect(banner).not.toHaveTextContent(/notification/i);
 
     await user.click(screen.getByTitle('Try again'));
@@ -367,11 +367,11 @@ describe('a body that cannot be loaded says so, and Try again loads it (review i
     );
 
     const first = await screen.findByTestId('panel-failure-p1', {}, COLD);
-    expect(first.querySelector('.panel-failure__retry-failed')).toBeNull();
+    expect(first).toHaveAttribute('data-flash', '0');
 
     await user.click(screen.getByTitle('Try again'));
 
-    await waitFor(() => expect(first.querySelector('.panel-failure__retry-failed')).not.toBeNull(), COLD);
+    await waitFor(() => expect(first).not.toHaveAttribute('data-flash', '0'), COLD); // #783: it flashes
     // The same element: the banner stayed up through the retry rather than going and coming back.
     expect(screen.getByTestId('panel-failure-p1')).toBe(first);
     expect(getPreviewFailure('p1')?.kind).toBe('body');
@@ -395,6 +395,6 @@ describe('a body that cannot be loaded says so, and Try again loads it (review i
     // 047 US3 — the shipped-default fold gutter draws a toggle INSIDE the heading now, so its own
     // text is asserted rather than the element's whole textContent (which also carries the glyph).
     expect(screen.getByTestId('preview-markdown-p1').querySelector('h1')?.textContent).toContain('Heading');
-    expect(banner.querySelector('.panel-failure__retry-failed')).toBeNull();
+    expect(banner.textContent).not.toMatch(/did not work/i);
   });
 });

@@ -252,9 +252,10 @@ test('a copied notice carries everything it renders, plus the system error it mu
  * driving the preferences UI would make this depend on US1's controls, and would open a second
  * window whose focus theft is what `parallel-plan.json` exists to contain.
  *
- * The CONTENT is asserted, not merely that something was copied — the message, the subject in its
- * full `Project — Tab — Panel` form, the path, and the system error (FR-052). "Copy works" is true
- * of a control that copies the wrong four things.
+ * The CONTENT is asserted, not merely that something was copied: the copied layout of #782, with
+ * the time, the panel as `Project > Tab > 'Panel'`, the headline and path as the Message, and the
+ * system error as the Exception (FR-052). "Copy works" is true of a control that copies the wrong
+ * four things.
  */
 test('the banner copies its message, subject, path and system error with no notice on screen', { tag: ['@extended', '@failure'] }, async () => {
   test.setTimeout(240_000);
@@ -286,7 +287,8 @@ test('the banner copies its message, subject, path and system error with no noti
 
         // Genuinely alone: no notice exists to have carried the detail instead. The pointer sentence is
         // read in that state, which is the one FR-041 wrote it for (merged from panel-failure-banner's
-        // "the banner appears with every severity set to Never display").
+        // "the banner appears with every severity set to Never display"). A terminal's start failure raises
+        // a notification, so its banner draws the pointer; one that raises none draws no pointer (#783).
         await expect(banner(win, pid)).toContainText('Copy the details here, or see the notification.');
         await expect(win.getByTestId('notices').locator('.notice')).toHaveCount(0);
         await expect(consolidated(win)).toHaveCount(0);
@@ -297,29 +299,32 @@ test('the banner copies its message, subject, path and system error with no noti
 
         const copied = await clipboardText(win);
         const copiedLines = lines(copied);
-        // The banner's own headline, in the panel type's words (FR-040).
-        expect(copiedLines[0]).toBe('This terminal could not be opened');
-        // Every line the banner shows comes first, in the order shown (050 FR-037, SC-013).
-        // The banner's text without its buttons — controls are not content.
+        // #782's one copied layout: when the banner was raised, then the panel it is about, in full,
+        // since a copied paragraph has no surrounding context to elide it against (030 FR-022/FR-052).
+        expect(copiedLines[0], 'the copy does not open with the time the banner was raised').toMatch(/^Timestamp: \S/);
+        const component = copiedLines[1] ?? '';
+        expect(component, 'the copied panel is not the full Project > Tab > Panel form').toMatch(/^Component: Silenced > .+ > '/);
+        expect(component.endsWith(` > '${panelTitle}'`), 'the copied panel does not end in the panel title').toBe(true);
+        // Message: the banner's own headline, in the panel type's words (FR-040), with the path it names.
+        const message = copiedLines[2] ?? '';
+        expect(message).toMatch(/^Message: This terminal could not be opened: '.*throng-e2e-missing/);
+        // Every line the banner shows is in what it copies, in the order shown (050 FR-037, SC-013).
+        // The banner's text without its buttons, which are controls rather than content, and without the
+        // pointer, which names the Copy control and is no part of the condition.
         const shown = await banner(win, pid).evaluate((el) => {
           const clone = el.cloneNode(true) as HTMLElement;
-          clone.querySelectorAll('button').forEach((b) => b.remove());
+          clone.querySelectorAll('button, .panel-failure__pointer').forEach((b) => b.remove());
           document.body.appendChild(clone);
           const text = clone.innerText;
           clone.remove();
           return text;
         });
         expectRenderedIsCopied(lines(shown), copiedLines);
-        // Then `Details`, holding the subject in FULL — there is no surrounding context to elide it
-        // against (030 FR-022/FR-052; 050 FR-037 moved it below what is shown).
-        const details = copiedLines.indexOf('Details');
-        expect(details, 'the copy has no Details block').toBeGreaterThan(0);
-        const subject = copiedLines[details + 1] ?? '';
-        expect(subject, 'the copied subject is not the full Project — Tab — Panel form').toMatch(/^Silenced — .+ — /);
-        expect(subject.endsWith(` — ${panelTitle}`), 'the subject does not end in the panel title').toBe(true);
-        // The path it could not use, and the system error nobody could have retyped.
-        expect(copied).toContain('throng-e2e-missing');
-        expect(copied, 'the banner copied no system error').toMatch(
+        // The copy has no `Details` block any more (#782): the subject moved up into Component.
+        expect(copiedLines, 'the copy still carries the retired Details block').not.toContain('Details');
+        // Exception: the system error nobody could have retyped.
+        const exception = copiedLines.find((l) => l.startsWith('Exception: ')) ?? '';
+        expect(exception, 'the banner copied no system error').toMatch(
           /Cannot lock|Cannot use|ENOENT|EPERM|EBUSY|EACCES/i,
         );
         // …and that error is genuinely NOT on the screen it was copied from (FR-034).

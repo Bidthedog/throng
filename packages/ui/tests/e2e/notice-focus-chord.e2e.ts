@@ -60,35 +60,32 @@
  * belongs to no category at all. Measured: `@window` read 191 against a budget of 192 while the total
  * was correct, which is a confusing failure to arrive at from the other direction.
  */
-import { mkdtempSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import { runApp, createProject, panelIds, addPanels, cleanupTemp, HOST_OS, TEST_SHELL } from './harness.js';
+import { runApp, createProject, firstPanelId, cleanupTemp, HOST_OS, TEST_SHELL } from './harness.js';
 
 /** Which element the keyboard is actually in, as a test-id — `''` when it is nowhere useful. */
 const focusedTestId = (win: Page): Promise<string> =>
   win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
 
+/** A project root that has never existed: its terminal cannot start, and spawns no shell. */
+function ghostRoot(): string {
+  // An absolute path on every platform: a POSIX `C:/…` would be a relative path, not a missing root.
+  return process.platform === 'win32'
+    ? 'C:/throng-e2e-missing/noticechord'
+    : join(tmpdir(), 'throng-e2e-missing', 'noticechord');
+}
+
 test('the notice chord reaches the app while a real shell has the keyboard', { tag: ['@extended', '@window', '@reserve:input'] }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'throng-noticechord-'));
-  writeFileSync(join(root, 'doc.txt'), 'alpha\n');
 
   try {
     await runApp(async (_app, win) => {
+      // ── A REAL shell, in the project the chord is pressed from. ─────────────────────────────
       await createProject(win, 'ChordNotice', root);
-      await addPanels(win, 1);
-      const [editorPanel, terminalPanel] = await panelIds(win);
-
-      // ── An editor holding a real file, and a REAL shell beside it in the same tab. ─────────
-      await win.getByTestId(`panel-type-select-${editorPanel}`).selectOption('editor');
-      await win.getByTestId(`panel-type-confirm-${editorPanel}`).click();
-      await win.getByTestId('file-explorer-tree').getByText('doc.txt', { exact: true }).click();
-      await expect(win.getByTestId(`editor-${editorPanel}`).locator('.cm-content')).toContainText(
-        'alpha',
-        { timeout: 8000 },
-      );
-
+      const terminalPanel = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${terminalPanel}`).selectOption('terminal');
       await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${terminalPanel}`).click();
@@ -99,26 +96,37 @@ test('the notice chord reaches the app while a real shell has the keyboard', { t
       /*
        * ── A NOTICE WORTH REACHING ──
        *
-       * The file goes away underneath the open editor. It must be a notice that CARRIES A CASUALTY
-       * LIST: `focusMostRecentNotice` targets `[data-testid="notice-affected"]`, so a plain
-       * sentence-and-Dismiss notice — a rename collision, say — offers the chord nothing to land
-       * on and would make this test pass or fail for a reason that is not the scope.
+       * It must be a notice that CARRIES A CASUALTY LIST: `focusMostRecentNotice` targets
+       * `[data-testid="notice-affected"]`, so a plain sentence-and-Dismiss notice (a rename
+       * collision, say) offers the chord nothing to land on and would make this test pass or fail
+       * for a reason that is not the scope.
        *
-       * The editor must have LEARNED the file is gone before the tab is re-selected: the scan that
-       * raises the notice runs once, on tab activation, and reads `fileMissing` as it finds it.
-       * `panel-unsaved-` is that signal — the editor is dirty precisely because the file went away
-       * under it, and `markDeleted` sets both in the same pass. Waiting on it is what stops this
-       * racing the watcher, which is the trap `editor-missing-aggregate.e2e.ts` measured.
+       * A terminal in a project whose root never existed raises one and spawns no shell. This was an
+       * editor whose file was deleted under it until #781 stopped a missing file raising any
+       * notification. Confirm is pressed by keyboard because the project's own notice may already
+       * cover it (#313; `failure-copy.e2e.ts` explains).
        */
-      unlinkSync(join(root, 'doc.txt'));
-      await expect(win.getByTestId(`panel-unsaved-${editorPanel}`)).toBeVisible({
-        timeout: 15_000,
-      });
-
-      await win.getByTestId('tab-add').click();
-      await win.locator('.tab-chip').first().click();
+      await createProject(win, 'ChordGhost', ghostRoot());
+      const ghostPanel = await firstPanelId(win);
+      await win.getByTestId(`panel-type-select-${ghostPanel}`).selectOption('terminal');
+      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      const confirm = win.getByTestId(`panel-type-confirm-${ghostPanel}`);
+      await expect(confirm).toBeEnabled({ timeout: 20_000 });
+      await confirm.focus();
+      await confirm.press('Enter');
+      await expect(win.getByTestId(`panel-failure-${ghostPanel}`)).toBeVisible({ timeout: 90_000 });
       const list = win.getByTestId('notice-affected');
-      await expect(list).toHaveCount(1, { timeout: 15_000 });
+      await expect(list).toHaveCount(1, { timeout: 30_000 });
+
+      // Back to the real shell. The notice belongs to the window rather than the project, so it stays.
+      await win
+        .locator('.project-item', { hasText: 'ChordNotice' })
+        .locator('[data-testid^="project-switch-"]')
+        .click();
+      await expect(win.getByTestId(`terminal-${terminalPanel}`)).toContainText(basename(root), {
+        timeout: 30_000,
+      });
+      await expect(list, 'the notice left with its project').toHaveCount(1);
 
       // ── Put the keyboard in the SHELL, and prove that is where it is. ─────────────────────
       await win.getByTestId(`terminal-${terminalPanel}`).click();
@@ -146,7 +154,10 @@ test('the notice chord reaches the app while a real shell has the keyboard', { t
         list,
         'the shell swallowed the chord, or it resolved to nothing — focus never reached the notice',
       ).toBeFocused({ timeout: 10_000 });
-    });
+    },
+    // The toast must outlast a project switch and a shell's reattach before the chord is pressed, and focus
+    // cannot hold it: the keyboard has to be in the shell. The harness's 10 s is a guess on a slow runner.
+    { env: { THRONG_E2E_TOAST_MS: '60000' } });
   } finally {
     cleanupTemp(root);
   }

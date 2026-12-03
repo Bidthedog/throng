@@ -8,7 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * MIGRATED FROM `packages/ui/tests/e2e/editor-missing-aggregate.e2e.ts` (035 T055):
  *   - `:78`  lists ALL missing files on a tab in one notice (FR-100 · 030 FR-029/FR-035)
  *   - `:318` does NOT raise the notice on delete / remount while the tab stays active (FR-105)
- *   - `:355` editor.warnOnMissingFile=false suppresses the report entirely
+ *   - `:355` editor.warnOnMissingFile=false suppresses the report entirely (setting retired by #781)
+ *
+ * Since #781 (006 FR-105a) the scan reports only a file that is there and refused, so the timing tests
+ * below use a `folder` refusal, and a missing file has its own block proving it is never reported.
  *
  * ══ WHAT THOSE THREE COST, AND WHY IT WAS THE WRONG PRICE ══
  *
@@ -37,15 +40,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * ────────────────────────────────────────────────────────────────────────── */
 
 const workspace = vi.hoisted(() => ({ value: { layout: null as unknown } }));
-const settings = vi.hoisted(() => ({ warnOnMissingFile: true }));
 const reported = vi.hoisted(() => ({ calls: [] as { panelId: string; causeKind?: string }[] }));
 
 vi.mock('../../src/renderer/state/workspace-store.js', () => ({
   useWorkspace: () => workspace.value,
-}));
-
-vi.mock('../../src/renderer/config/config-store.js', () => ({
-  useAppSettings: () => ({ editor: settings }),
 }));
 
 vi.mock('../../src/renderer/workspace/panel-failure-notice.js', () => ({
@@ -65,7 +63,10 @@ const { setEditorState, removeEditorState } = await import(
 interface PanelSpec {
   id: string;
   kind?: string;
+  /** A view's load found the file not there (#781: never reported). */
   missing?: boolean;
+  /** A view's load refused a file that IS there, with this reason ('folder', 'binary', …): the one thing reported. */
+  refused?: string;
   /** The AUTHORITY's verdict on the path, as a restored panel receives it (#277). */
   unloadable?: boolean;
   /** The panel's initial open has not answered yet (#369) — no verdict either way. */
@@ -79,7 +80,8 @@ function tab(id: string, panels: PanelSpec[]): Record<string, unknown> {
       filePath: `C:/proj/${p.id}.txt`,
       displayName: `${p.id}.txt`,
       fileMissing: p.missing ?? false,
-      unloadable: p.unloadable ?? false,
+      unloadable: p.unloadable ?? p.refused !== undefined,
+      unloadableReason: p.refused,
       openPending: p.openPending ?? false,
     });
   }
@@ -117,7 +119,6 @@ function seed(id: string, panels: PanelSpec[]): Record<string, unknown> {
 beforeEach(() => {
   vi.useFakeTimers();
   reported.calls = [];
-  settings.warnOnMissingFile = true;
   workspace.value = { layout: null };
 });
 
@@ -137,29 +138,26 @@ const runScan = (): void => {
  * FR-100 — every casualty on the tab, not the first one
  * ────────────────────────────────────────────────────────────────────────── */
 
-describe('activating a tab reports EVERY editor whose file is gone (FR-100)', () => {
-  it('reports both of two missing editors, naming each panel', () => {
-    // The E2E's fixture: two editors on one tab, both files deleted underneath them.
-    setLayout([seed('t1', [{ id: 'a', missing: true }, { id: 'b', missing: true }])], 't1');
+describe('activating a tab reports EVERY editor refused a file that is there (FR-100)', () => {
+  it('reports both of two refused editors, naming each panel', () => {
+    setLayout([seed('t1', [{ id: 'a', refused: 'folder' }, { id: 'b', refused: 'binary' }])], 't1');
     mount();
     runScan();
 
     expect(reported.calls.map((c) => c.panelId).sort()).toEqual(['a', 'b']);
   });
 
-  it('says WHAT KIND of failure it is, so the notice can supersede the tree’s report', () => {
-    // Without `path-missing` the notice has no cause key, and one renamed folder produced two
-    // notices 265 ms apart — measured, and the reason this field exists (FR-029).
-    setLayout([seed('t1', [{ id: 'a', missing: true }])], 't1');
+  it('gives a refusal no path-missing cause: the file is there (081 FR-011)', () => {
+    setLayout([seed('t1', [{ id: 'a', refused: 'folder' }])], 't1');
     mount();
     runScan();
 
     expect(reported.calls).toHaveLength(1);
-    expect(reported.calls[0].causeKind).toBe('path-missing');
+    expect(reported.calls[0].causeKind).toBeUndefined();
   });
 
-  it('leaves a healthy editor beside a missing one alone', () => {
-    setLayout([seed('t1', [{ id: 'ok' }, { id: 'gone', missing: true }])], 't1');
+  it('leaves a healthy editor beside a refused one alone', () => {
+    setLayout([seed('t1', [{ id: 'ok' }, { id: 'gone', refused: 'folder' }])], 't1');
     mount();
     runScan();
 
@@ -170,7 +168,7 @@ describe('activating a tab reports EVERY editor whose file is gone (FR-100)', ()
     // Its file is another project's now: the moved notice is its one notice, and a "Couldn't open" for the
     // same file would be the second. Skipped on the live flag, and on the persisted one for a panel whose
     // editor has not mounted to publish anything.
-    const layoutTab = seed('t1', [{ id: 'live', unloadable: true }, { id: 'cfg', missing: true }, { id: 'gone', missing: true }]);
+    const layoutTab = seed('t1', [{ id: 'live', refused: 'folder' }, { id: 'cfg', refused: 'folder' }, { id: 'gone', refused: 'folder' }]);
     setEditorState('live', { movedOut: true });
     const root = layoutTab.root as { children: { id: string; config?: unknown }[] };
     root.children[1]!.config = { filePath: 'D:/other/cfg.txt', movedOut: true };
@@ -188,43 +186,55 @@ describe('activating a tab reports EVERY editor whose file is gone (FR-100)', ()
 
     expect(reported.calls).toEqual([]);
   });
+});
 
-  it('reports a panel the AUTHORITY judged unreadable, not only one that failed its own load (#277)', () => {
-    /*
-     * ══ ISSUE #277 — WHY THE CONSOLIDATED NOTICE NEVER APPEARED ══
-     *
-     * Two flags can say a panel is defeated by its path, and they are deliberately distinct:
-     *
-     *   `fileMissing` — a view ATTEMPTED A LOAD and was refused.
-     *   `unloadable`  — the AUTHORITY decided the path is unreadable, and broadcast it.
-     *
-     * Restoring a persisted panel after a restart takes neither of the load paths. It adopts the
-     * authority's state through `getContent` — where `fileMissing` is still false, because nothing
-     * has touched the disk yet — and returns. The verification it then requests comes back on the
-     * sync channel as `unloadable: true`, which raises the in-panel banner, and nothing ever writes
-     * `fileMissing`.
-     *
-     * So on a cold open into a project whose root had been renamed away, this scan skipped every
-     * panel. Measured with a probe against the real app: two panels, both `hasState: true`, both
-     * `unloadable: true`, both `fileMissing: false`, zero reports — while the user was looking at
-     * two per-panel banners saying the files could not be read.
-     *
-     * That is the whole of #277: FR-034a's consolidated notice cannot supersede the file tree's
-     * report of the same absent folder if it is never raised.
-     *
-     * The E2E `editor-missing-aggregate.e2e.ts` covers the same defect over a real restart and a
-     * real rename; this is the same claim at the layer that actually decides it.
-     */
-    setLayout([seed('t1', [{ id: 'restored', unloadable: true }])], 't1');
+/* ────────────────────────────────────────────────────────────────────────── *
+ * #781 — a missing file is the banner's alone
+ * ────────────────────────────────────────────────────────────────────────── */
+
+describe('an editor whose file is missing is never reported (#781, 006 FR-105a)', () => {
+  it('reports neither a load that found nothing there nor the authority verdict on a restore', () => {
+    // `missing`: a view's own load said the file is not there. `unloadable` with no reason: the authority's
+    // verdict on a restored panel (#277), which carries no reason and stands for a missing path.
+    setLayout([seed('t1', [{ id: 'loaded', missing: true, unloadable: true }, { id: 'restored', unloadable: true }])], 't1');
     mount();
     runScan();
 
-    expect(reported.calls.map((c) => c.panelId)).toEqual(['restored']);
-    expect(reported.calls[0].causeKind).toBe('path-missing');
+    expect(reported.calls).toEqual([]);
   });
 
+  it('stays silent on every return to the tab, beside a refusal that is still reported', () => {
+    const t1 = seed('t1', [{ id: 'gone', missing: true, unloadable: true }, { id: 'dir', refused: 'folder' }]);
+    const t2 = seed('t2', [{ id: 'b' }]);
+    setLayout([t1, t2], 't1');
+    const { rerender } = mount();
+    runScan();
+    for (let i = 0; i < 2; i++) {
+      setLayout([t1, t2], 't2');
+      rerender(createElement(MissingFileWatcher, null));
+      runScan();
+      setLayout([t1, t2], 't1');
+      rerender(createElement(MissingFileWatcher, null));
+      runScan();
+    }
+
+    expect(reported.calls.map((c) => c.panelId)).toEqual(['dir', 'dir', 'dir']);
+  });
+
+  it('says nothing about a late panel whose open answers that the file is missing', () => {
+    setLayout([seed('t1', [{ id: 'slow', openPending: true }])], 't1');
+    mount();
+    runScan();
+
+    setEditorState('slow', { openPending: false, fileMissing: true, unloadable: true, unloadableReason: 'not-found' });
+
+    expect(reported.calls).toEqual([]);
+  });
+});
+
+describe('the scan reads only EDITOR panels on the ACTIVE tab', () => {
   it('scans only EDITOR panels — a terminal has no file to be missing', () => {
-    setLayout([seed('t1', [{ id: 'term', kind: 'terminal', missing: true }])], 't1');
+    setLayout([seed('t1', [{ id: 'term', kind: 'terminal', refused: 'folder' }])], 't1');
     mount();
     runScan();
 
@@ -235,7 +245,7 @@ describe('activating a tab reports EVERY editor whose file is gone (FR-100)', ()
     // The scan discovers the casualties in the tab being activated. A tab nothing has rendered is
     // exactly what it is for, but it is reached by activating it, not by existing.
     const active = seed('t1', [{ id: 'a' }]);
-    const other = seed('t2', [{ id: 'b', missing: true }]);
+    const other = seed('t2', [{ id: 'b', refused: 'folder' }]);
     setLayout([active, other], 't1');
     mount();
     runScan();
@@ -261,7 +271,7 @@ describe('the scan fires on a tab CHANGE and on nothing else (FR-105)', () => {
      *
      * ══ IT IS GUARDED TWICE, AND NEITHER GUARD ALONE CAN BE RED-PROVEN ══
      *
-     * The dependency array is `[activeTabId, warn]`, so a layout change re-renders this component
+     * The dependency array is `[activeTabId]`, so a layout change re-renders this component
      * without re-running the effect at all. And the effect's first line returns when the tab has
      * not moved, so it would refuse even if it did re-run. Removing EITHER leaves this test green;
      * only removing BOTH reddens it — measured, both ways round.
@@ -278,8 +288,8 @@ describe('the scan fires on a tab CHANGE and on nothing else (FR-105)', () => {
 
     // The file goes away while the tab stays active, exactly as a delete does — and the LAYOUT is
     // rebuilt around it, exactly as a panel drag or a remount rebuilds it.
-    setEditorState('a', { fileMissing: true });
-    setLayout([tab('t1', [{ id: 'a', missing: true }])], 't1');
+    setEditorState('a', { unloadable: true, unloadableReason: 'folder' });
+    setLayout([tab('t1', [{ id: 'a', refused: 'folder' }])], 't1');
     rerender(createElement(MissingFileWatcher, null));
     runScan();
 
@@ -287,7 +297,7 @@ describe('the scan fires on a tab CHANGE and on nothing else (FR-105)', () => {
   });
 
   it('DOES report once the tab is re-selected — so the silence above is not vacuous', () => {
-    const t1 = seed('t1', [{ id: 'a', missing: true }]);
+    const t1 = seed('t1', [{ id: 'a', refused: 'folder' }]);
     const t2 = seed('t2', [{ id: 'b' }]);
     setLayout([t1, t2], 't1');
     const { rerender } = mount();
@@ -312,7 +322,7 @@ describe('the scan fires on a tab CHANGE and on nothing else (FR-105)', () => {
      * clicking through three tabs faster than that would otherwise get three tabs' worth of reports
      * for two tabs they never looked at — which is what the effect's `clearTimeout` prevents.
      */
-    const t1 = seed('t1', [{ id: 'a', missing: true }]);
+    const t1 = seed('t1', [{ id: 'a', refused: 'folder' }]);
     const t2 = seed('t2', [{ id: 'b' }]);
     setLayout([t1, t2], 't1');
     const { rerender } = mount();
@@ -326,7 +336,7 @@ describe('the scan fires on a tab CHANGE and on nothing else (FR-105)', () => {
   });
 
   it('does not scan at all before the delay elapses', () => {
-    setLayout([seed('t1', [{ id: 'a', missing: true }])], 't1');
+    setLayout([seed('t1', [{ id: 'a', refused: 'folder' }])], 't1');
     mount();
 
     vi.advanceTimersByTime(100);
@@ -346,7 +356,7 @@ describe('a panel that had not answered yet is still reported when it does (#369
    * ══ THE DEFECT ══
    *
    * The scan ran ONCE, `SCAN_DELAY_MS` after the tab activated, and skipped every panel whose flags
-   * were still false. The effect only re-arms on a tab change or a settings change, so a panel whose
+   * were still false. The effect only re-arms on a tab change, so a panel whose
    * open answered a millisecond later was never reported AT ALL — not late, never.
    *
    * 300 ms is a fixed sample point tuned on a developer workstation. On the self-hosted gate runner
@@ -380,10 +390,9 @@ describe('a panel that had not answered yet is still reported when it does (#369
     expect(reported.calls, 'nothing is known about it yet, so nothing is claimed').toEqual([]);
 
     // The load finally answers: the path could not be read.
-    setEditorState('slow', { openPending: false, unloadable: true });
+    setEditorState('slow', { openPending: false, unloadable: true, unloadableReason: 'folder' });
 
     expect(reported.calls.map((c) => c.panelId)).toEqual(['slow']);
-    expect(reported.calls[0].causeKind).toBe('path-missing');
   });
 
   it('reports two late panels, each exactly once', () => {
@@ -393,8 +402,8 @@ describe('a panel that had not answered yet is still reported when it does (#369
     runScan();
     expect(reported.calls).toEqual([]);
 
-    setEditorState('a', { openPending: false, unloadable: true });
-    setEditorState('b', { openPending: false, unloadable: true });
+    setEditorState('a', { openPending: false, unloadable: true, unloadableReason: 'folder' });
+    setEditorState('b', { openPending: false, unloadable: true, unloadableReason: 'folder' });
     // …and any later churn on the same panels adds nothing: one casualty, one row.
     setEditorState('a', { dirty: true });
     setEditorState('b', { dirty: true });
@@ -430,10 +439,9 @@ describe('a panel that had not answered yet is still reported when it does (#369
     // The editor mounts and its open answers: the path could not be read.
     setEditorState('unmounted', { openPending: true });
     expect(reported.calls, 'still opening').toEqual([]);
-    setEditorState('unmounted', { openPending: false, unloadable: true });
+    setEditorState('unmounted', { openPending: false, unloadable: true, unloadableReason: 'folder' });
 
     expect(reported.calls.map((c) => c.panelId)).toEqual(['unmounted']);
-    expect(reported.calls[0].causeKind).toBe('path-missing');
   });
 
   it('says nothing about a late panel that turns out to be fine', () => {
@@ -460,7 +468,7 @@ describe('a panel that had not answered yet is still reported when it does (#369
     runScan();
     expect(reported.calls).toEqual([]);
 
-    setEditorState('settled', { fileMissing: true });
+    setEditorState('settled', { unloadable: true, unloadableReason: 'folder' });
 
     expect(reported.calls, 'it had answered; the break came after').toEqual([]);
   });
@@ -484,7 +492,7 @@ describe('a panel that had not answered yet is still reported when it does (#369
 
     removeEditorState('doomed');
     // …and the sibling still answers normally, so the watch was not torn down with it.
-    setEditorState('kept', { openPending: false, unloadable: true });
+    setEditorState('kept', { openPending: false, unloadable: true, unloadableReason: 'folder' });
 
     expect(reported.calls.map((c) => c.panelId)).toEqual(['kept']);
   });
@@ -502,85 +510,8 @@ describe('a panel that had not answered yet is still reported when it does (#369
     rerender(createElement(MissingFileWatcher, null));
     runScan();
 
-    setEditorState('slow', { openPending: false, unloadable: true });
+    setEditorState('slow', { openPending: false, unloadable: true, unloadableReason: 'folder' });
 
     expect(reported.calls, 't1 is not the tab on screen').toEqual([]);
-  });
-});
-
-
-/* ────────────────────────────────────────────────────────────────────────── *
- * The setting
- * ────────────────────────────────────────────────────────────────────────── */
-
-describe('editor.warnOnMissingFile turns the whole thing off', () => {
-  it('reports nothing with the setting off, however many files are gone', () => {
-    settings.warnOnMissingFile = false;
-    setLayout([seed('t1', [{ id: 'a', missing: true }, { id: 'b', missing: true }])], 't1');
-    mount();
-    runScan();
-
-    expect(reported.calls).toEqual([]);
-  });
-
-  it('starts reporting when the setting is turned back on mid-tab (#288)', () => {
-    /*
-     * ══ ISSUE #288 — THE `warn` DEPENDENCY WAS INERT, AND THIS IS THE REPRODUCTION ══
-     *
-     * The effect's dependency list is `[activeTabId, warn]`, hand-written under an
-     * `eslint-disable exhaustive-deps` — so `warn` is there deliberately, and the only reason to put
-     * it there is for the effect to re-run when the setting changes.
-     *
-     * It could not. The effect's FIRST line was `if (activeTabId === prev.current) return;`, and on
-     * a `warn`-only change the tab has not moved, so it returned before `warn` was ever consulted.
-     * The dependency was dead: the setting took effect the next time the user switched tabs, and
-     * not before.
-     *
-     * 035 recorded that as a characterisation test — asserting the behaviour the code HAD, with a
-     * note saying the product decision was owed. #288 is that decision, and it went the way the
-     * dependency list always implied: a user who turns the warning back on while looking at a tab
-     * is asking about the tab they are looking at.
-     *
-     * The guard itself is still required, and the test above is what protects it: a layout rebuild
-     * on an unchanged tab must NOT re-report. So the fix cannot be "delete the early return" — it
-     * has to distinguish a tab that did not move from a setting that did.
-     */
-    settings.warnOnMissingFile = false;
-    setLayout([seed('t1', [{ id: 'a', missing: true }])], 't1');
-    const { rerender } = mount();
-    runScan();
-    expect(reported.calls).toEqual([]);
-
-    settings.warnOnMissingFile = true;
-    rerender(createElement(MissingFileWatcher, null));
-    runScan();
-
-    expect(
-      reported.calls.map((c) => c.panelId),
-      'turning the warning back on scans the tab the user is looking at',
-    ).toEqual(['a']);
-  });
-
-  it('…and honours the setting from the next activation onward', () => {
-    // The same sequence, with a tab change after the setting is restored. This is the route by
-    // which the setting does take effect, and it is what makes the test above a latency finding
-    // rather than a broken setting.
-    settings.warnOnMissingFile = false;
-    const t1 = seed('t1', [{ id: 'a', missing: true }]);
-    const t2 = seed('t2', [{ id: 'b' }]);
-    setLayout([t1, t2], 't1');
-    const { rerender } = mount();
-    runScan();
-    expect(reported.calls).toEqual([]);
-
-    settings.warnOnMissingFile = true;
-    setLayout([t1, t2], 't2');
-    rerender(createElement(MissingFileWatcher, null));
-    runScan();
-    setLayout([t1, t2], 't1');
-    rerender(createElement(MissingFileWatcher, null));
-    runScan();
-
-    expect(reported.calls.map((c) => c.panelId)).toEqual(['a']);
   });
 });

@@ -387,11 +387,9 @@ export interface EditorSettings {
   projectPathDisplay: EditorPathDisplay;
   /** Sub-workspace-owned editor pill: full (absolute) path, or just the name (FR-088). */
   subWorkspacePathDisplay: EditorPathDisplay;
-  /** Report an editor whose file is missing/deleted (FR-105). When false, missing-file editors
-   *  restore silently. 030 US3 changed WHERE that report appears — the panel joins the project's
-   *  consolidated notice rather than popping a per-tab dialog (FR-035) — and not whether it
-   *  appears, which is what this setting has always governed. */
-  warnOnMissingFile: boolean;
+  // `warnOnMissingFile` (006 FR-105) is RETIRED (#781, 006 FR-105a): an editor whose file is missing raises no
+  // notification, so nothing is left to switch off. The tolerant parse below drops a persisted value and the next
+  // ordinary write leaves it out, 019 FR-023's mechanism, as for `terminals.linkHoverDelayMs`.
   /**
    * The GLOBAL indentation profile (016, FR-018) — the fallback when nothing more specific applies.
    *
@@ -963,7 +961,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     maxOpenFileBytes: 10485760,
     projectPathDisplay: 'full',
     subWorkspacePathDisplay: 'full',
-    warnOnMissingFile: true,
     // Two spaces is the majority convention across the languages this editor ships with; the ones
     // that disagree say so in the registry, and the file itself overrules both (FR-018a).
     indent: { style: 'spaces', indentWidth: 2, tabWidth: 4 },
@@ -1551,8 +1548,6 @@ function editorSettings(v: unknown, fallback: EditorSettings): EditorSettings {
   )
     ? (v.subWorkspacePathDisplay as EditorPathDisplay)
     : fallback.subWorkspacePathDisplay;
-  const warnOnMissingFile =
-    typeof v.warnOnMissingFile === 'boolean' ? v.warnOnMissingFile : fallback.warnOnMissingFile;
   const persistUndoHistory =
     typeof v.persistUndoHistory === 'boolean' ? v.persistUndoHistory : fallback.persistUndoHistory;
   const defaultWordWrap =
@@ -1581,7 +1576,6 @@ function editorSettings(v: unknown, fallback: EditorSettings): EditorSettings {
     maxOpenFileBytes,
     projectPathDisplay,
     subWorkspacePathDisplay,
-    warnOnMissingFile,
     indent: indentProfile(v.indent, fallback.indent),
     indentByLanguage: indentMap(v.indentByLanguage, fallback.indentByLanguage),
     languageByExtension: extensionMap(v.languageByExtension, fallback.languageByExtension),

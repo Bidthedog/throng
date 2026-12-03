@@ -31,6 +31,8 @@
  * diagnostic log.` named the only route that was unconditionally true while no copy control existed;
  * the final `Copy the details here, or see the notification.` leads with the control that always
  * works, and offers the notice second because it may have been dismissed, timed out or silenced.
+ * Since #783 only a banner whose condition raised a notification draws it: the terminal's does, and
+ * the editor's (a missing or unreadable file raises none, #781) draws no pointer at all.
  *
  * ══ HOW THE TWO FAILURES ARE PRODUCED, WITHOUT A SECOND LAUNCH ══
  *
@@ -545,7 +547,8 @@ test.afterAll(async () => {
  * requires a consistent pointer and FR-041 constrains what it may promise. US4's transitional
  * sentence named the diagnostic log because it was the only route that existed; now that the copy
  * control does, the pointer leads with it — Copy always works, and the notice is the secondary route
- * precisely because it may have been dismissed, timed out or silenced.
+ * precisely because it may have been dismissed, timed out or silenced. A banner with no notification
+ * behind it (the editor's, #783) draws no pointer; `component/panel-failure-banner.test.ts` pins both.
  *
  * The severity-silenced case is where that distinction stops being theoretical, so it is asserted
  * under *Never display* below (T069pre) rather than assumed here.
@@ -563,7 +566,12 @@ test.afterAll(async () => {
 /**
  * 026 `contracts/editor-unloadable.md` P3 — THE TEXT UNDER THE BANNER IS NOT THE FILE.
  *
- * ══ WHY THIS TEST EXISTS ══
+ * RETIRED BY #783. The editor's banner now reads the headline every panel uses for a file it cannot
+ * show, `The file could not be read or does not exist:`, with the path under it, and carries no note.
+ * The history below records why the sentence existed; `editor-stranded-restart.e2e.ts` asserts the
+ * new wording on a real editor.
+ *
+ * ══ WHY THIS TEST EXISTED ══
  *
  * Because its absence let a shipped requirement be deleted in silence. `unloadable-banner.tsx` said
  * *"What is shown here is not the file. Restore the path and it reloads by itself, or reload it
@@ -637,8 +645,8 @@ test.afterAll(async () => {
 /*
  * DELETED (test-suite audit) — "Try again from the panel MENU reports a failed retry, in both panel types"
  * (FR-042c × FR-045). The menu item runs the MOUNTED BANNER's retry (`retryPanelFailure`), not the operation
- * directly (`reloadFromDisk()` / `retryStart()`), which is what lets a failed retry reach the banner's
- * "That did not work" sentence. `component/panel-menu-try-again.test.ts` pins it for both panel types, red
+ * directly (`reloadFromDisk()` / `retryStart()`), which is what lets a failed retry flash the
+ * banner (#783). `component/panel-menu-try-again.test.ts` pins it for both panel types, red
  * against each of those direct calls.
  */
 
@@ -698,7 +706,7 @@ test('Clear panel type returns an editor to panel-type selection, and a terminal
  * T055 — RETRY, and the two ways a banner ends (FR-045, FR-046).
  *
  * Four facts, in the one order that lets each be observed:
- *   1. a retry that FAILS leaves the banner up and says the retry failed;
+ *   1. a retry that FAILS leaves the banner up and flashes it, adding no sentence (#783);
  *   2. there is NO way to dismiss it while the condition holds — stated as the exhaustive control
  *      set, so it cannot pass by matching nothing;
  *   3. a condition that clears while the panel is NOT VISIBLE takes the banner with it — FR-046's
@@ -750,25 +758,27 @@ test('retry clears the banner on success, reports failure on failure, and a hidd
       // ('offers exactly three controls, and none of them closes the banner'); the later steps here prove the
       // banner stays up through a failing retry. ═══
 
-      // ═══ 1 — a retry that FAILS says so, and the banner stays. ═══
+      // ═══ 1 — a retry that FAILS flashes the banner, which stays (#783). ═══
       //
-      // "The text changed" first: the headline already contains "could not", so a message assertion
-      // on its own would pass against a retry that never ran.
+      // The flash count is the witness that the retry ran and failed: the banner's text is the same
+      // before and after, so a text assertion alone would pass against a retry that never ran.
       const retry = control(win, brokenPid, 'Try again');
       await expect(retry).toBeVisible();
       const beforeRetry = await banner(win, brokenPid).innerText();
+      const flashBefore = Number((await banner(win, brokenPid).getAttribute('data-flash')) ?? '0');
       await retry.click();
       await expect(banner(win, brokenPid)).toBeVisible();
       await expect
-        .poll(() => banner(win, brokenPid).innerText(), {
+        .poll(async () => Number((await banner(win, brokenPid).getAttribute('data-flash')) ?? '0'), {
           timeout: 20_000,
-          message: 'the retry changed nothing on the banner — it may not have run at all',
+          message: 'the retry failed and the banner did not flash (FR-045, #783)',
         })
-        .not.toBe(beforeRetry);
-      await expect(
-        banner(win, brokenPid),
-        'the retry failed and the banner said nothing about it (FR-045)',
-      ).toContainText(/still|failed/i);
+        .toBeGreaterThan(flashBefore);
+      await expect(banner(win, brokenPid)).toHaveClass(/\bpanel-failure--flash\b/);
+      expect(
+        await banner(win, brokenPid).innerText(),
+        'the failed retry added a line to the banner; #783 reports it by the flash alone',
+      ).toBe(beforeRetry);
 
       // ═══ 3 — the condition clears while the panel is NOT VISIBLE. ═══
       await chips.nth(1).click();

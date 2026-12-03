@@ -931,13 +931,8 @@ export const SETTINGS_METADATA: MetadataRegistry = [
     control: 'select',
     allowedValues: ['full', 'name'],
   },
-  {
-    key: 'editor.warnOnMissingFile',
-    label: 'Warn on missing file',
-    description: 'Raise a notice for an editor whose file is missing or has been deleted.',
-    group: 'Editor',
-    control: 'toggle',
-  },
+  // `editor.warnOnMissingFile` — RETIRED (#781). An editor reports a missing file through its banner alone, so the
+  // notification this switched off is gone. See `EditorSettings` in `app-settings.ts`.
   {
     key: 'editor.defaultWordWrap',
     label: 'Editor default word wrap',

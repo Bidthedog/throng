@@ -1405,7 +1405,9 @@ export function useEditor(params: UseEditorParams): void {
   /**
    * Report a deliberate open that failed (FR-105 · 030 FR-030/FR-035).
    *
-   * Missing-file warnings are gated by `editor.warnOnMissingFile`; everything else always shows.
+   * Every refusal shows here, a missing file included. #781 (006 FR-105a) silences a missing file only where the
+   * editor's banner names it, and this route has none: main keeps the document the panel already held, so the
+   * previous file stays on screen and this notice is the only report that the open failed.
    *
    * 030 removed the per-tab batch this used to build (FR-035), so this reports the PANEL as one
    * casualty and the notification model decides whether it joins a notice already speaking for the
@@ -1417,7 +1419,6 @@ export function useEditor(params: UseEditorParams): void {
   ): void => {
     const os = win()?.osName ?? 'windows';
     for (const entry of entries) {
-      if (isMissingReason(entry.reason) && !metaRef.current.settings.warnOnMissingFile) continue;
       reportPanelFailureRef.current({
         panelId,
         message: missingFileMessage(
@@ -1843,7 +1844,7 @@ export function useEditor(params: UseEditorParams): void {
       refreshLanguage();
     } else if (loaded && loaded.ok === false) {
       markEditorLoadFailed(panelId);
-      // A deliberate open of a bad/missing file: warn immediately (single file).
+      // A deliberate open that failed: warn immediately (single file). No banner names this path (#781).
       fileMissingRef.current = isMissingReason(loaded.reason);
       // 059 review R2 — a not-decodable refusal names the encoding it was read as.
       maybeWarn([
