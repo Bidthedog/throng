@@ -155,6 +155,11 @@ export function tier1PhysicalKey(code: string, key: string): string {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit[0-9]$/.test(code)) return code.slice(5);
   if (code === 'Backquote') return '`';
+  // 083 Phase 1: the `=` and `-` keys are matched physically too, like every other key in this family, so the window
+  // zoom fires from the key in the US `=`/`-` position whatever the layout types there. The typed-character guard
+  // below still covers the keypad and stays in force for the Ctrl+Alt rule, where AltGr types.
+  if (code === 'Equal') return '+';
+  if (code === 'Minus') return '-';
   const sameBinding = sameBindingSymbolOfCode(code, key);
   if (sameBinding) return sameBinding;
   if (code.startsWith('Numpad')) return keypadNavKey(code) ?? key;

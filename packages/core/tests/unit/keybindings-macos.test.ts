@@ -103,10 +103,11 @@ describe('macOS shipped bindings (070 FR-029)', () => {
     expect(windows.bindings['view.fullscreen']).toEqual(['F11']);
   });
 
-  it('offer the app menu’s commands in the Key Bindings editor on macOS only, so Windows and Linux gain no row (FR-039)', () => {
+  // Re-pinned for 083 Phase 1: Settings ships Ctrl+, on Windows and Linux, so its row is on every platform (FR-008).
+  it('offer the command-line commands in the Key Bindings editor on macOS only, and Settings everywhere (FR-039, 083 Phase 1)', () => {
     const appCommands = KEYBINDINGS_METADATA.filter((d) => d.key.startsWith('app.'));
     expect(appCommands.map((d) => d.key).sort()).toEqual(['app.installCommandLine', 'app.settings', 'app.uninstallCommandLine']);
-    expect(appCommands.filter((d) => d.onlyOn !== 'macos').map((d) => d.key)).toEqual([]);
+    expect(appCommands.filter((d) => d.onlyOn !== 'macos').map((d) => d.key)).toEqual(['app.settings']);
   });
 
   // Invariant 3.

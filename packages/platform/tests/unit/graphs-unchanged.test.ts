@@ -50,13 +50,26 @@ const BOUND_AFTER_070 = new Set([
   'markdown.expandAll',
   'markdown.collapseAllInside',
   'markdown.expandAllInside',
+  // 083 Phase 1: Settings takes Ctrl+, on Windows and Linux, a chord no other command holds.
+  'app.settings',
 ]);
+
+/**
+ * Defaults a later spec changed on Windows and Linux on purpose, pinned at their 070 value so the digest still proves
+ * macOS changed nothing. Each entry names the spec that changed it.
+ */
+const CHANGED_AFTER_070: Readonly<Record<string, readonly string[]>> = {
+  // 083 Phase 1: the window zoom reset gains the main-row 0 beside the keypad zero.
+  'zoom.reset': ['Ctrl+Shift+Alt+Numpad0'],
+};
 
 /** Every chord shipped before 070. Commands 070 adds unbound on these platforms (`app.settings` and the like) are left out. */
 function boundDigest(os: OsName): string {
   const shipped = shippedBindingsFor(os);
   const bound = Object.fromEntries(
-    Object.entries(shipped.bindings).filter(([action, chords]) => chords.length > 0 && !ADDED_AFTER_070.has(action) && !BOUND_AFTER_070.has(action)),
+    Object.entries(shipped.bindings)
+      .filter(([action, chords]) => chords.length > 0 && !ADDED_AFTER_070.has(action) && !BOUND_AFTER_070.has(action))
+      .map(([action, chords]) => [action, CHANGED_AFTER_070[action] ?? chords]),
   );
   return createHash('sha256').update(canonical({ ...shipped, bindings: bound })).digest('hex');
 }

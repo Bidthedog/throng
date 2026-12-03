@@ -134,7 +134,7 @@ do this too when their status bar is shown.
 Panel zoom changes the text size of every panel of one type. Window zoom scales the whole window.
 
 1. Press **Ctrl+Alt++** or **Ctrl+Alt+-** (or **Ctrl+wheel**) to zoom panels of the focused panel's type.
-2. Press **Ctrl+Shift+Alt++** or **Ctrl+Shift+Alt+-** to zoom the whole window.
+2. Press **Ctrl+Shift+Alt++** or **Ctrl+Shift+Alt+-** to zoom the whole window, and **Ctrl+Shift+Alt+0** to reset it.
 3. Press **F11** for full screen (macOS: **Ctrl+Cmd+F**).
 
 Every zoom chord is in the [Zoom reference](../../docs/key-bindings.md#zoom).

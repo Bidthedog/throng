@@ -205,11 +205,11 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Open the focused item’s context menu from the keyboard (024 US6).',
   ),
 
-  // Application (070 FR-027, FR-024a) — the macOS app menu's commands, each rebindable here (Principle VI). All three
-  // are macOS's only: Windows and Linux open Settings from the cog, and gain no Key Bindings row (FR-039).
+  // Application (070 FR-027, FR-024a) — the macOS app menu's commands, each rebindable here (Principle VI). The two
+  // command-line commands are macOS's only (FR-039); Settings ships Ctrl+, on Windows and Linux too (083 Phase 1).
   // 080 FR-010 — the cog menu's Help row, from the keyboard.
   chord('help.open', 'Application', 'Help', "Open the user guide's start page in throng's Help window."),
-  { ...chord('app.settings', 'Application', 'Open Settings', 'Open Preferences at its Settings tab.'), onlyOn: 'macos' },
+  chord('app.settings', 'Application', 'Open Settings', 'Open Preferences at its Settings tab.'),
   {
     ...chord(
       'app.installCommandLine',

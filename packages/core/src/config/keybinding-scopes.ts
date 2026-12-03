@@ -172,6 +172,7 @@ const EDITOR_CARRIED = 'Recorded exceptions: the chords every editor a user arri
  */
 export const CHORD_FAMILY_EXCEPTIONS: readonly ChordFamilyException[] = [
   { action: 'help.open', chord: 'F1', clause: FUNCTION_KEYS },
+  { action: 'app.settings', chord: 'Ctrl+,', clause: 'Recorded exceptions: app.settings, VS Code’s Settings chord (083 Phase 1)' },
   { action: 'view.fullscreen', chord: 'F11', clause: FUNCTION_KEYS },
   { action: 'menu.open', chord: 'Shift+F10', clause: FUNCTION_KEYS },
   { action: 'menu.open', chord: 'ContextMenu', clause: 'Recorded exceptions: menu.open, the one-chord rule’s exception' },

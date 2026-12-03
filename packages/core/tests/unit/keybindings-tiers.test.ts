@@ -117,6 +117,8 @@ describe('the chord-family guard (083 FR-001)', () => {
   const MULTI_CHORD_EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
     'menu.open': ['Shift+F10', 'ContextMenu'],
     'panel.zoomReset': ['Ctrl+Alt+Numpad0', 'Ctrl+Alt+0'],
+    // 083 Phase 1 (decision 3): the window zoom reset gains the main-row 0 beside the keypad zero, as the panel's did.
+    'zoom.reset': ['Ctrl+Shift+Alt+Numpad0', 'Ctrl+Shift+Alt+0'],
   };
 
   it('ships at most one keyboard chord and one gesture per command (FR-105) — menu.open and panel.zoomReset excepted (FR-127)', () => {
@@ -158,7 +160,7 @@ describe('the chord-family guard (083 FR-001)', () => {
   });
 
   it('zoom.reset / panel.zoomReset genuinely DO ship Numpad0 — the exception above is not vacuous (FR-114)', () => {
-    expect(DEFAULT_KEYBINDINGS.bindings['zoom.reset']).toEqual(['Ctrl+Shift+Alt+Numpad0']);
+    expect(DEFAULT_KEYBINDINGS.bindings['zoom.reset']).toContain('Ctrl+Shift+Alt+Numpad0');
     expect(DEFAULT_KEYBINDINGS.bindings['panel.zoomReset']).toContain('Ctrl+Alt+Numpad0');
   });
 
@@ -171,7 +173,7 @@ describe('the chord-family guard (083 FR-001)', () => {
     const EXPECTED: Record<ActionId, string[]> = {
       'zoom.in': ['Ctrl+Shift+Alt++'],
       'zoom.out': ['Ctrl+Shift+Alt+-'],
-      'zoom.reset': ['Ctrl+Shift+Alt+Numpad0'],
+      'zoom.reset': ['Ctrl+Shift+Alt+Numpad0', 'Ctrl+Shift+Alt+0'], // re-pinned for 083 Phase 1
       'panel.zoomIn': ['Ctrl+Alt++', 'Ctrl+WheelUp'],
       'panel.zoomOut': ['Ctrl+Alt+-', 'Ctrl+WheelDown'],
       'panel.zoomReset': ['Ctrl+Alt+Numpad0', 'Ctrl+Alt+0', 'Ctrl+MiddleClick'], // re-pinned for FR-127
@@ -286,8 +288,8 @@ describe('the chord-family guard (083 FR-001)', () => {
       'editor.toggleWhitespace': [],
       'editor.convertLineEndingsToLf': [],
       'editor.convertLineEndingsToCrlf': [],
-      // 070 FR-024a, FR-027 — unbound here; macOS binds Settings… to Cmd+, (MACOS_BINDING_OVERRIDES).
-      'app.settings': [],
+      // Re-pinned for 083 Phase 1: VS Code's Ctrl+, (it was unbound here under 070 FR-027); macOS derives Cmd+,.
+      'app.settings': ['Ctrl+,'],
       'app.installCommandLine': [],
       'app.uninstallCommandLine': [],
       // 076 FR-006 — unbound.

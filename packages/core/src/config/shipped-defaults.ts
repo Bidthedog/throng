@@ -438,7 +438,11 @@ import { setAtPath } from './metadata.js';
 // Bumped by #799 (45 → 46): a THEMES payload, additive. One colour token, `fileIconPdf`, the PDF icon's red, derived per
 // theme like the file icon categories (file-icon-colours.ts). A built-in fills from its shipped record, a custom theme
 // from the base `throng` theme, as every file icon category does. No existing value moves.
-export const SHIPPED_DEFAULTS_VERSION = 46;
+// Bumped by 083 Phase 1 (46 → 47): a KEYBINDINGS payload. `app.settings` ships `Ctrl+,` on Windows and Linux, and
+// `zoom.reset` gains the main-row `0` beside the keypad zero. Every earlier version wrote both rows into
+// keybindings.json, so they move only through the guarded rewrite: {@link V46_KEYBINDINGS} and, for the macOS zoom
+// reset, {@link V46_MACOS_KEYBINDINGS}.
+export const SHIPPED_DEFAULTS_VERSION = 47;
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's
@@ -1006,6 +1010,21 @@ export const V41_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deep
   'markdown.expandAllInside': [],
 });
 
+/**
+ * 083 Phase 1's version-46 guard source, Windows and Linux: Settings unbound and the window zoom reset on the keypad
+ * zero alone. A frozen COPY, for {@link V13_KEYBINDINGS}'s reason. Settings never shipped a chord off macOS, so a
+ * saved `[]` reads as the default, as {@link V41_KEYBINDINGS}'s rows do.
+ */
+export const V46_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'app.settings': [],
+  'zoom.reset': ['Ctrl+Shift+Alt+Numpad0'],
+});
+
+/** The same version-46 zoom reset on macOS, in its Cmd form. Settings already shipped `Cmd+,` there, so it does not move. */
+export const V46_MACOS_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'zoom.reset': ['Shift+Alt+Meta+Numpad0'],
+});
+
 /** The command FR-116 adds — the one FR-118's new-action fill rule guards. */
 const FOCUS_WORKSPACE = 'focus.workspace';
 
@@ -1146,6 +1165,8 @@ function planFR108Rows(
     ...Object.entries(V15_KEYBINDINGS),
     ...Object.entries(V29_KEYBINDINGS),
     ...Object.entries(V41_KEYBINDINGS),
+    ...Object.entries(V46_KEYBINDINGS),
+    ...Object.entries(V46_MACOS_KEYBINDINGS),
   ];
   const shippedBindings = d.keybindings.bindings as Record<string, string[]>;
 

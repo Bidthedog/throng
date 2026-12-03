@@ -229,6 +229,11 @@ describe('captureToken — tier-1 physical mapping, the backtick and keypad edge
       'Ctrl+Shift+Alt+-',
     );
   });
+
+  it('records the physical = and - keys under tier 1 whatever the layout types there (083 Phase 1)', () => {
+    expect(captureToken(ev({ ctrl: true, shift: true, alt: true, key: 'Dead', code: 'Equal' }))).toBe('Ctrl+Shift+Alt++');
+    expect(captureToken(ev({ ctrl: true, shift: true, alt: true, key: '?', code: 'Minus' }))).toBe('Ctrl+Shift+Alt+-');
+  });
 });
 
 describe('isBindableChord (FR-033a: any single non-excluded key)', () => {
