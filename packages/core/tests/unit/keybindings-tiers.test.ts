@@ -1,205 +1,29 @@
 /**
- * 046 iterate round 1 — the FR-101 tier guard.
+ * The chord-family guard (083 FR-001, SC-002; formerly 046 FR-101's tier guard).
  *
- * Constitution v5.6.0 Principle IV states three tiers for a shipped default: tier 1 (navigation and
- * the application) is `Ctrl+Shift+Alt+<key>`, tier 2 (the active panel or pane) is `Ctrl+Alt+<key>`
- * or `Ctrl+Shift+<key>`, and tier 3 (content) takes at most one modifier. FR-101 requires a unit test
- * that gives every `ActionId` a tier and fails a shipped default outside its tier's pattern, unless
- * that default is on FR-103's exhaustive, maintainer-agreed exception list — held here as DATA, so a
- * new violation fails loudly rather than silently joining an ever-growing list.
- *
- * This EXTENDS the FR-094 guard in place (FR-101 says so): the FR-094 guard was never built, so this
- * is the file that exists now.
+ * Constitution Principle IV gives every command one of four scopes, and each scope a chord family: the window
+ * family (`Ctrl+Shift+Alt+<key>`) for the app and pane scopes, the panel family (`Ctrl+Alt+<key>`) for the panel
+ * scope, the content family (one modifier or none) for the content scope. The register lives in
+ * `packages/core/src/config/keybinding-scopes.ts`, beside the recorded exceptions, so the audit table
+ * (083 FR-002) reads the same data this guard does.
  */
 import { describe, expect, it } from 'vitest';
 import {
+  CHORD_FAMILY_EXCEPTIONS,
+  CHORD_SCOPE,
+  FAMILY_OF_SCOPE,
+  fitsFamily,
+  type ChordFamily,
+} from '../../src/config/keybinding-scopes.js';
+import {
   COMMAND_SCOPES,
   DEFAULT_KEYBINDINGS,
+  SHIPPED_KEYBINDINGS_BY_PLATFORM,
   isTwoStrokeToken,
   normalizeToken,
   parseChordStrokes,
   type ActionId,
 } from '../../src/config/keybindings.js';
-
-type Tier = 'tier1' | 'tier2' | 'tier3' | 'outside';
-
-/**
- * Every `ActionId`'s tier (FR-101, FR-102's group tables). A `Partial` record, deliberately: the
- * completeness test below iterates the REAL registry and fails on anything missing here, rather than
- * trusting a `Record<ActionId, Tier>` the TypeScript compiler (not vitest, which transpiles only) would
- * enforce silently at a layer this file cannot observe failing.
- */
-const ACTION_TIER: Partial<Record<ActionId, Tier>> = {
-  // Global and navigation — tier 1.
-  'zoom.in': 'tier1',
-  'zoom.out': 'tier1',
-  'zoom.reset': 'tier1',
-  'focus.left': 'tier1',
-  'focus.right': 'tier1',
-  'focus.up': 'tier1',
-  'focus.down': 'tier1',
-  'focus.notice': 'tier1',
-  'view.toggleProjects': 'tier1',
-  'view.toggleExplorer': 'tier1',
-  // 055 R12 — window-level like the pane toggles; Ctrl+Shift+Alt+Y is free in every scope.
-  'view.resourceMonitor': 'tier1',
-  'help.open': 'tier1', // 080: the application tier; its F1 is a recorded exception (constitution 7.6.0)
-  'project.next': 'tier1',
-  'project.previous': 'tier1',
-  'focus.explorer': 'tier1',
-  'focus.projects': 'tier1',
-  // 046 iterate round 3 (FR-116) — the route back to the centre, beside its two side-pane siblings.
-  'focus.workspace': 'tier1',
-  // 057 (R15) — Go to Next Marked Panel: Ctrl+Shift+Alt+G, beside the other navigation commands.
-  'focus.nextMarkedPanel': 'tier1',
-  'tabs.openPicker': 'tier1',
-  'focus.cycle': 'tier1', // recorded exception (Shift reverses direction)
-  'focus.cycleBack': 'tier1', // recorded exception
-  'navigate.quickOpen': 'tier1', // recorded exception
-  'search.findInFiles': 'tier1', // recorded exception
-  'search.replaceInFiles': 'tier1', // recorded exception
-  'editor.saveAll': 'tier1', // recorded exception (the Save pair)
-  'view.fullscreen': 'tier1', // recorded exception (function key)
-
-  // Panel and pane — tier 2.
-  'panel.zoomIn': 'tier2',
-  'panel.zoomOut': 'tier2',
-  'panel.zoomReset': 'tier2',
-  // 048 FR-020 — the split chords: tier-1 first stroke (Ctrl+Shift+Alt+End), multi-stroke.
-  'panel.splitDown': 'tier1', // multi-stroke
-  'panel.splitUp': 'tier1', // multi-stroke
-  'panel.splitRight': 'tier1', // multi-stroke
-  'panel.splitLeft': 'tier1', // multi-stroke
-  // 048 FR-131 — Destroy Panel: tier-1 shape, and a recorded exception (function key, live in a terminal).
-  'panel.destroy': 'tier1', // recorded exception (function key)
-  'tabs.rename': 'tier1', // recorded exception (function key, v6.4.0)
-  // 054 FR-071a — Maximise / Restore Panel: Shift+Alt, outside the tiers like column select;
-  // a recorded exception (Constitution v5.10.0, live in a terminal).
-  'panel.toggleMaximise': 'outside', // recorded exception
-  // v1 review — Flag or unflag acts on the panel that holds focus.
-  'panel.toggleFlag': 'tier2',
-  'editor.toggleWordWrap': 'tier2', // recorded exception (multi-stroke, FR-091/FR-092)
-  // 047 (research R5) — the six Markdown fold commands, the same multi-stroke exception as word wrap.
-  'markdown.toggleSection': 'tier2', // recorded exception (multi-stroke)
-  'markdown.toggleAll': 'tier2', // recorded exception (multi-stroke)
-  'markdown.collapseSection': 'tier2', // recorded exception (multi-stroke)
-  'markdown.expandSection': 'tier2', // recorded exception (multi-stroke)
-  'markdown.collapseAll': 'tier2', // recorded exception (multi-stroke)
-  'markdown.expandAll': 'tier2', // recorded exception (multi-stroke)
-  // 054 FR-013 — the group's tier.
-  'markdown.collapseAllInside': 'tier2', // recorded exception (multi-stroke)
-  'markdown.expandAllInside': 'tier2', // recorded exception (multi-stroke)
-  // 073 FR-038 — unbound, so no chord to judge; preview-only, like the Markdown group.
-  'grid.insertRowAbove': 'tier2',
-  'grid.insertRowBelow': 'tier2',
-  'grid.insertColumnLeft': 'tier2',
-  'grid.insertColumnRight': 'tier2',
-  'grid.insertRowsAbove': 'tier2',
-  'grid.insertRowsBelow': 'tier2',
-  'grid.insertColumnsLeft': 'tier2',
-  'grid.insertColumnsRight': 'tier2',
-  'grid.deleteRows': 'tier2',
-  'grid.deleteColumns': 'tier2',
-  'terminal.scrollLineUp': 'tier2',
-  'terminal.scrollLineDown': 'tier2',
-  'editor.saveAs': 'tier2', // recorded exception (the Save pair)
-  'search.replaceAll': 'tier2', // recorded exception
-  'menu.open': 'tier2', // recorded exception (the Menu key is not a second chord)
-
-  // Content — tier 3.
-  'editor.save': 'tier3',
-  'editor.cutLine': 'tier3',
-  'editor.indentLines': 'tier3',
-  'editor.outdentLines': 'tier3',
-  'search.find': 'tier3',
-  'search.replace': 'tier3',
-  'search.replaceCurrent': 'tier3',
-  'navigate.gotoLine': 'tier3',
-  'preview.goToHeading': 'tier3', // 047 research R7 — shares Ctrl+G with navigate.gotoLine on a disjoint scope
-  'preview.print': 'tier3', // 075 FR-064 — Ctrl+P is readline's previous-history; {preview} only, never live in a terminal
-  'editor.print': 'tier3', // Print… for an editor's document: Ctrl+P like the preview's, {editor} only, never live in a terminal
-  'navigate.back': 'tier3',
-  'navigate.forward': 'tier3',
-  'preview.followLink': 'tier3',
-  'file.cut': 'tier3',
-  'file.copy': 'tier3',
-  'file.paste': 'tier3',
-  'file.undo': 'tier3',
-  'file.redo': 'tier3',
-  'terminal.scrollPageUp': 'tier3',
-  'terminal.scrollPageDown': 'tier3',
-  'terminal.scrollToTop': 'tier3',
-  'terminal.scrollToBottom': 'tier3',
-  'terminal.redraw': 'tier3',
-  'file.delete': 'tier3',
-  // Acts on the focused pane: tier 2, Ctrl+Shift+<key>.
-  'file.newFolder': 'tier2',
-  'search.close': 'tier3',
-  'file.rename': 'tier3',
-  'search.findNext': 'tier3',
-  'search.findPrevious': 'tier3',
-  'editor.columnSelectUp': 'tier3', // recorded exception (Shift+Alt)
-  'editor.columnSelectDown': 'tier3', // recorded exception
-  'editor.columnSelectLeft': 'tier3', // recorded exception
-  'editor.columnSelectRight': 'tier3', // recorded exception
-
-  // Outside the tiers — unbound by default.
-  'preview.open': 'outside',
-  'preview.toggleSyncScroll': 'outside',
-  // 059 FR-041 — unbound by default.
-  'editor.reopenWithEncoding': 'outside',
-  // 070 FR-024a, FR-027 — unbound on Windows and Linux; on macOS Settings… is Cmd+, (no Ctrl tier applies).
-  'app.settings': 'outside',
-  'app.installCommandLine': 'outside',
-  'app.uninstallCommandLine': 'outside',
-  'editor.changeEncoding': 'outside',
-  'editor.convertLineEndingsToCr': 'outside',
-  'editor.insertLineBreakLf': 'outside',
-  'editor.insertLineBreakCr': 'outside',
-  'editor.insertLineBreakCrlf': 'outside',
-  'editor.toggleWhitespace': 'outside',
-  'editor.convertLineEndingsToLf': 'outside',
-  'editor.convertLineEndingsToCrlf': 'outside',
-  // 076 FR-006 — the terminal status-bar toggles, unbound by default.
-  'terminal.toggleRememberCommand': 'outside',
-  'terminal.toggleRememberDirectory': 'outside',
-  'terminal.toggleNotifications': 'outside',
-};
-
-/**
- * FR-103's exhaustive, maintainer-agreed exception list — every (action, chord) PAIR a tier check
- * must not judge. Review finding MINOR 6: keyed by pair, not by chord alone — a flat chord list
- * would exempt any FUTURE action that happens to ship the same literal token (e.g. some other
- * command shipping `F2`), which is not what FR-103 names. `editor.toggleWordWrap`'s two-stroke
- * chord is handled separately, by action, in the main loop below — it is not listed here.
- */
-const TIER_EXCEPTIONS: ReadonlySet<string> = new Set([
-  'search.find|Ctrl+F',
-  'search.replace|Ctrl+H',
-  'editor.save|Ctrl+S',
-  'terminal.redraw|Ctrl+F5',
-  'navigate.quickOpen|Ctrl+Shift+T',
-  'search.findInFiles|Ctrl+Shift+F',
-  'search.replaceInFiles|Ctrl+Shift+H',
-  'editor.saveAll|Ctrl+Shift+S',
-  'editor.saveAs|Ctrl+Alt+S',
-  'search.replaceAll|Ctrl+Alt+Enter',
-  'file.rename|F2',
-  'search.findNext|F3',
-  'search.findPrevious|Shift+F3',
-  'view.fullscreen|F11',
-  'menu.open|Shift+F10',
-  'menu.open|ContextMenu',
-  'focus.cycle|Ctrl+`',
-  'focus.cycleBack|Ctrl+Shift+`',
-  'editor.columnSelectUp|Shift+Alt+ArrowUp',
-  'editor.columnSelectDown|Shift+Alt+ArrowDown',
-  'editor.columnSelectLeft|Shift+Alt+ArrowLeft',
-  'editor.columnSelectRight|Shift+Alt+ArrowRight',
-  'panel.toggleMaximise|Shift+Alt+Enter',
-  // 080 FR-010, constitution 7.6.0 — Help's standard key, never live in a terminal.
-  'help.open|F1',
-]);
 
 const GESTURE_NAMES = new Set(['WheelUp', 'WheelDown', 'MiddleClick']);
 
@@ -207,73 +31,80 @@ function isGestureToken(token: string): boolean {
   return GESTURE_NAMES.has(token.split('+').pop() ?? '');
 }
 
-// Re-pinned for FR-124: a two-stroke token is `Mods+K1,K2`, so the shape check is core's own
-// comma-aware `isTwoStrokeToken` (imported above) — a space test would miss it, a comma test would
-// misread `Ctrl+,`.
+const EXCEPTED: ReadonlySet<string> = new Set(CHORD_FAMILY_EXCEPTIONS.map((e) => `${e.action}|${e.chord}`));
 
-/** The modifier set a token carries, honouring the "+" key's own literal `+`. */
-function modsOf(token: string): Set<string> {
-  if (token.endsWith('++')) return new Set(token.slice(0, -2).split('+').filter(Boolean));
-  const parts = token.split('+');
-  return new Set(parts.slice(0, -1).filter(Boolean));
-}
-
-function matchesTier(tier: Tier, token: string): boolean {
-  const mods = modsOf(token);
-  if (tier === 'tier1') return mods.size === 3 && mods.has('Ctrl') && mods.has('Shift') && mods.has('Alt');
-  if (tier === 'tier2') {
-    // Exactly {Ctrl, Alt} or {Ctrl, Shift} — a set of size 2 containing Ctrl and one of the other
-    // two can never also contain the third, so no separate exclusion of Ctrl+Shift+Alt is needed.
-    return mods.size === 2 && mods.has('Ctrl') && (mods.has('Alt') || mods.has('Shift'));
+/** Every default on a Ctrl-primary platform that fits neither its scope's family nor a recorded exception. */
+function familyViolations(platform: 'windows' | 'linux'): string[] {
+  const table = SHIPPED_KEYBINDINGS_BY_PLATFORM[platform]?.bindings ?? {};
+  const violations: string[] = [];
+  for (const action of Object.keys(CHORD_SCOPE) as ActionId[]) {
+    const family: ChordFamily = FAMILY_OF_SCOPE[CHORD_SCOPE[action]];
+    for (const token of table[action] ?? []) {
+      if (isGestureToken(token)) continue;
+      // A multi-stroke chord is categorically outside the families; its first stroke is still judged by the
+      // terminal tiers (the split test below, and the reserved-key guard).
+      if (isTwoStrokeToken(token)) continue;
+      const chord = normalizeToken(token);
+      if (EXCEPTED.has(`${action}|${chord}`)) continue;
+      if (!fitsFamily(family, chord)) violations.push(`${action}: ${chord} does not fit the ${family} family`);
+    }
   }
-  if (tier === 'tier3') return mods.size <= 1;
-  return true; // outside the tiers — no pattern requirement
+  return violations;
 }
 
-describe('the FR-101 tier guard', () => {
-  it('gives every ActionId a tier — no ActionId is missing from ACTION_TIER', () => {
-    const missing = (Object.keys(COMMAND_SCOPES) as ActionId[]).filter((a) => !ACTION_TIER[a]);
+describe('the chord-family guard (083 FR-001)', () => {
+  it('gives every registered command a scope', () => {
+    const missing = (Object.keys(COMMAND_SCOPES) as ActionId[]).filter((a) => !CHORD_SCOPE[a]);
     expect(missing).toEqual([]);
   });
 
-  it('the shipped set covers every entry in ACTION_TIER, so the mapping is not stale', () => {
-    const stale = (Object.keys(ACTION_TIER) as ActionId[]).filter((a) => !(a in COMMAND_SCOPES));
+  it('holds no scope for a command that is not registered', () => {
+    const stale = (Object.keys(CHORD_SCOPE) as ActionId[]).filter((a) => !(a in COMMAND_SCOPES));
     expect(stale).toEqual([]);
   });
 
-  it('fails a Windows default whose chord is outside its tier pattern, unless FR-103 excepts it', () => {
-    const violations: string[] = [];
-    for (const [action, tier] of Object.entries(ACTION_TIER) as [ActionId, Tier][]) {
-      if (tier === 'outside') continue;
-      for (const token of DEFAULT_KEYBINDINGS.bindings[action] ?? []) {
-        if (isGestureToken(token)) continue;
-        // Constitution IV (7.4.0): a multi-stroke chord is categorically outside the modifier tiers. Its first
-        // stroke is still judged by the terminal tiers — the split chords' test below, and the reserved-key guard.
-        if (isTwoStrokeToken(token)) continue;
-        const normalised = normalizeToken(token);
-        if (TIER_EXCEPTIONS.has(`${action}|${normalised}`)) continue;
-        if (!matchesTier(tier, normalised)) {
-          violations.push(`${action}: ${normalised} does not fit ${tier}`);
-        }
-      }
+  it('puts every Windows default in its scope family, or on the recorded exceptions', () => {
+    expect(familyViolations('windows')).toEqual([]);
+  });
+
+  it('puts every Linux default in its scope family, or on the recorded exceptions', () => {
+    expect(familyViolations('linux')).toEqual([]);
+  });
+
+  it('records no exception that ships nowhere, so the list cannot go stale', () => {
+    const windows = SHIPPED_KEYBINDINGS_BY_PLATFORM.windows?.bindings ?? {};
+    const vacuous = CHORD_FAMILY_EXCEPTIONS.filter(
+      (e) => !(windows[e.action] ?? []).some((t) => normalizeToken(t) === e.chord),
+    ).map((e) => `${e.action}|${e.chord}`);
+    expect(vacuous).toEqual([]);
+  });
+
+  it('records no exception for a chord that already fits its family', () => {
+    const redundant = CHORD_FAMILY_EXCEPTIONS.filter((e) =>
+      fitsFamily(FAMILY_OF_SCOPE[CHORD_SCOPE[e.action]], e.chord),
+    ).map((e) => `${e.action}|${e.chord}`);
+    expect(redundant).toEqual([]);
+  });
+
+  it('puts close and split in the pane scope, since they change the pane layout (083 scope model)', () => {
+    for (const action of ['panel.destroy', 'panel.splitDown', 'panel.splitUp', 'panel.splitLeft', 'panel.splitRight'] as const) {
+      expect(CHORD_SCOPE[action], action).toBe('pane');
     }
-    expect(violations).toEqual([]);
   });
 
   /**
    * 048 FR-020 / Constitution IV — a multi-stroke chord's FIRST stroke is judged as though it were the
-   * whole chord. The split commands are tier 1, so their first stroke must be exactly Ctrl+Shift+Alt
-   * plus a key, judged on the stroke itself rather than on the whole token's `+`-split.
+   * whole chord. The split commands are in the window family, so their first stroke must be exactly
+   * Ctrl+Shift+Alt plus a key.
    */
-  it('judges each split chord by its first stroke, which is tier 1 (048 FR-020)', () => {
+  it('judges each split chord by its first stroke, which is in the window family (048 FR-020)', () => {
     const SPLITS: ActionId[] = ['panel.splitDown', 'panel.splitUp', 'panel.splitRight', 'panel.splitLeft'];
     for (const action of SPLITS) {
       const tokens = DEFAULT_KEYBINDINGS.bindings[action] ?? [];
       expect(tokens.length, action).toBe(1);
       const strokes = parseChordStrokes(tokens[0]);
       expect(strokes?.length, action).toBe(2);
-      expect(ACTION_TIER[action]).toBe('tier1');
-      expect(matchesTier('tier1', strokes?.[0] ?? ''), `${action} first stroke ${strokes?.[0]}`).toBe(true);
+      expect(fitsFamily('window', strokes?.[0] ?? ''), `${action} first stroke ${strokes?.[0]}`).toBe(true);
     }
   });
 

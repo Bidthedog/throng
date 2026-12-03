@@ -1,0 +1,250 @@
+{
+  "windows editor.saveAs Ctrl+Alt+S": {
+    "keypadOnly": [],
+    "unreachable": [
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ]
+  },
+  "windows panel.toggleFlag Ctrl+Alt+G": {
+    "keypadOnly": [],
+    "unreachable": [
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ]
+  },
+  "windows panel.zoomIn Ctrl+Alt++": {
+    "keypadOnly": [
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "windows panel.zoomOut Ctrl+Alt+-": {
+    "keypadOnly": [
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "windows panel.zoomReset Ctrl+Alt+Numpad0": {
+    "keypadOnly": [
+      "US",
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "windows panel.zoomReset Ctrl+Alt+0": {
+    "keypadOnly": [],
+    "unreachable": [
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ]
+  },
+  "windows zoom.in Ctrl+Shift+Alt++": {
+    "keypadOnly": [
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "windows zoom.out Ctrl+Shift+Alt+-": {
+    "keypadOnly": [
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "windows zoom.reset Ctrl+Shift+Alt+Numpad0": {
+    "keypadOnly": [
+      "US",
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "linux panel.zoomIn Ctrl+Alt++": {
+    "keypadOnly": [
+      "SwissGerman"
+    ],
+    "unreachable": []
+  },
+  "linux panel.zoomReset Ctrl+Alt+Numpad0": {
+    "keypadOnly": [
+      "US",
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "linux panel.zoomReset Ctrl+Alt+0": {
+    "keypadOnly": [],
+    "unreachable": [
+      "French",
+      "Czech"
+    ]
+  },
+  "linux zoom.in Ctrl+Shift+Alt++": {
+    "keypadOnly": [
+      "German",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "linux zoom.out Ctrl+Shift+Alt+-": {
+    "keypadOnly": [
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "linux zoom.reset Ctrl+Shift+Alt+Numpad0": {
+    "keypadOnly": [
+      "US",
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "macos navigate.back Meta+[": {
+    "keypadOnly": [],
+    "unreachable": [
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "SwissGerman",
+      "Czech"
+    ]
+  },
+  "macos navigate.forward Meta+]": {
+    "keypadOnly": [],
+    "unreachable": [
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "SwissGerman",
+      "Czech"
+    ]
+  },
+  "macos panel.zoomReset Alt+Meta+Numpad0": {
+    "keypadOnly": [
+      "US",
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  },
+  "macos zoom.reset Shift+Alt+Meta+Numpad0": {
+    "keypadOnly": [
+      "US",
+      "UK",
+      "German",
+      "French",
+      "Spanish",
+      "Italian",
+      "Nordic",
+      "Polish",
+      "SwissGerman",
+      "Czech"
+    ],
+    "unreachable": []
+  }
+}
