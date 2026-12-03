@@ -112,8 +112,11 @@ describe('a copied notice carries everything it renders, in order (030 FR-049)',
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     const copied = write.mock.calls[0]![0].text.split('\n').map((l) => l.trim()).filter(Boolean);
 
+    // #782 — the heading is copied as a sentence, `Could not open 'Ghost'`, on the Message line; every other
+    // rendered line is carried as drawn, in order.
+    expect(copied.some((c) => c.startsWith("Message: Could not open 'Ghost'."))).toBe(true);
     let from = 0;
-    for (const text of rendered) {
+    for (const text of rendered.filter((t) => t !== "Couldn't open Ghost")) {
       const at = copied.findIndex((c, i) => i >= from && c.includes(text));
       expect(
         at,
@@ -128,7 +131,7 @@ describe('a copied notice carries everything it renders, in order (030 FR-049)',
     expect(copied.join('\n'), 'the copy dropped the row detail').toContain('Build — ENOENT: no such file');
   });
 
-  it('opens the copy with the time the notice was raised (#776)', async () => {
+  it('opens the copy with the time the notice was raised (#776, #782)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const raisedAt = new Date(2026, 11, 2, 16, 25, 0).getTime();
     vi.setSystemTime(raisedAt);
@@ -154,7 +157,7 @@ describe('a copied notice carries everything it renders, in order (030 FR-049)',
       fireEvent.click(document.querySelector('[data-testid="explorer-error-copy"]')!);
       await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
       const [first] = write.mock.calls[0]![0].text.split('\n');
-      expect(first).toBe(RAISED_AT.format(raisedAt));
+      expect(first).toBe(`Timestamp: ${RAISED_AT.format(raisedAt)}`);
     } finally {
       vi.useRealTimers();
     }

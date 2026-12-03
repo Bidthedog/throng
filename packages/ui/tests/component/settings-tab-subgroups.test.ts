@@ -52,7 +52,7 @@ const IN_SUBGROUP = [
 ];
 
 /** An `Editor` setting with NO subgroup — the FR-036b control. */
-const NOT_IN_SUBGROUP = 'editor.warnOnMissingFile';
+const NOT_IN_SUBGROUP = 'editor.autoSave';
 
 function mount(): void {
   render(
@@ -159,10 +159,10 @@ describe('a subgroup is a subsection of its group, ordered, editable, foldable a
     /*
      * FR-036c: a search that empties the subgroup removes its heading too (present first, above).
      * ONE token, and a key rather than prose. The search is OR over whitespace-separated tokens
-     * (`settings-search.ts`), so a phrase like "missing or deleted" would match on "or" — a
+     * (`settings-search.ts`), so a phrase like "save or type" would match on "or" — a
      * substring of half the registry — and the subsection would survive for the wrong reason.
      */
-    search('warnonmissingfile');
+    search('autosave');
 
     expect(screen.queryByTestId(`setting-${NOT_IN_SUBGROUP}`), 'the group survives').not.toBeNull();
     expect(screen.queryByTestId(SUBGROUP_ID), 'the emptied subsection is gone').toBeNull();

@@ -949,6 +949,16 @@ appears and the item is unchanged. Repeat for a folder.
   missing-file editor restores its recovered content silently (still dirty, still saveable) with **no**
   popup. The popup is raised by a **tab-activation watcher** (not per-editor mount), which is what makes the
   aggregation + the "only on tab (re-)open, never on a drag" guarantees hold.
+- **FR-105a** *(added 2026-12-03, #781, maintainer; **supersedes FR-105** and FR-100's missing-file case)*: An
+  editor reports a missing file (deleted, moved, renamed, or its folder removed) **only through its banner**, its
+  remembered buffer and its save path. While that banner is up, neither a tab activation nor a project load or
+  reload raises a notification for it, so the File Explorer's report of an absent folder stands alone. A verdict
+  that carries no reason (a restore whose path became a folder arrives the same way) raises the banner too, so it
+  is silent as well. A deliberate open of a missing path into an editor already holding a file leaves that file
+  on screen with no banner, so it still raises its notification (constitution XIII). `editor.warnOnMissingFile`
+  is **retired**: it gated only that notification. A stored value is dropped on the next read. A file that is there
+  and refused (binary, too large, a folder, outside the project, undecodable) keeps FR-100's tab-activation report,
+  worded by its reason (081 FR-010). Previews already behave this way (044 FR-026b).
 
 #### Post-Delivery-E refinements batch 10-11 (Session 2026-07-06g)
 
@@ -989,7 +999,7 @@ appears and the item is unchanged. Repeat for a folder.
   to new documents only), **`maxOpenFileBytes`** (number, default **10485760** = 10 MiB; the injected
   threshold above which a file is reported too-large rather than opened, FR-062), the two pill path
   displays **`projectPathDisplay`** / **`subWorkspacePathDisplay`** (`full`/`name`, default **full**, FR-088),
-  and **`warnOnMissingFile`** (boolean, default **true**; gates the missing-file popup, FR-105).
+  and **`warnOnMissingFile`** (boolean, default **true**; gates the missing-file popup, FR-105; retired by FR-105a).
   Stored in the user's externalised config (Principle X).
 - **Active Pane**: The currently focused top-level docking zone (Files & Folders pane or a workspace
   Panel). Determines whether panel keyboard shortcuts fire and drives the pane highlight.

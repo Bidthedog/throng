@@ -145,6 +145,6 @@ describe('starting a shell that is denied (FR-014z, FR-163)', () => {
     expect(text.split('encodings').length).toBe(2);
     expect(text.split('Blank Panel').length).toBe(2);
     expect(text.split('Terminal not started').length).toBe(2);
-    expect(text).toContain('encodings › Tab 1 › Blank Panel');
+    expect(text).toContain("Component: encodings > Tab 1 > 'Blank Panel'");
   });
 });

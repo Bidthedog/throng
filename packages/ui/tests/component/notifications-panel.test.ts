@@ -199,7 +199,7 @@ describe('each entry’s own controls (FR-031a)', () => {
     fireEvent.click(screen.getByTestId('notification-dismiss-a'));
     expect(api.dismiss).toHaveBeenCalledWith('a');
     fireEvent.click(screen.getByTestId('notification-copy-b'));
-    await waitFor(() => expect(clipboardWrites).toEqual([`${RAISED_AT.format(1000)}\nCopy text b`]));
+    await waitFor(() => expect(clipboardWrites).toEqual([`Timestamp: ${RAISED_AT.format(1000)}\nCopy text b`]));
   });
 
   it('draws no go-to-panel control (FR-063): the entry is the link, and a click on it runs the go-to', async () => {

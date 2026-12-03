@@ -49,6 +49,7 @@ import {
   type PreviewNotice,
 } from '@throng/core';
 import { PanelFailureBanner } from '../common/panel-failure-banner.js';
+import { FILE_UNAVAILABLE } from '../common/notice-text.js';
 import type { PreviewFailure, PreviewPanelState } from './preview-store.js';
 
 /** The notices this surface shows. The link conditions (FR-090e/f, FR-106c) are the link notice's. */
@@ -112,9 +113,8 @@ export function tooLargeDetail(size: number, limit: number, limitKey: string | u
 export function previewNoticeMessage(notice: FileNotice): string {
   switch (notice.kind) {
     case 'deleted':
-      return 'This file no longer exists.';
     case 'unreadable':
-      return 'This file could not be read.';
+      return FILE_UNAVAILABLE; // #783 — the editor's wording, for the same condition
     case 'too-large':
       // 074 FR-012, 077 FR-015 — named with its size and the limit, as the limit's setting is shown in Preferences
       // (MB with its bytes), digit-grouped, when main measured them. The setting's value, never a default (7.3.0).
@@ -174,18 +174,14 @@ export function shownPreviewFailureFacts(
   shown: PreviewFailureSource,
   filePath: string | undefined,
   os: OsName,
-): { headline: string; detail?: { path?: string; systemError?: string }; pointer: 'copy-only' } {
-  // Both banners pass `notified={false}` — no notification is raised for a preview's condition — so the
-  // copy carries the Copy-only pointer the banner shows (050 FR-037).
+): { headline: string; detail?: { path?: string; systemError?: string } } {
   if (shown.source === 'failure') {
     return {
       headline: shown.failure.headline,
       ...(shown.failure.detail ? { detail: shown.failure.detail } : {}),
-      pointer: 'copy-only',
     };
   }
   return {
-    pointer: 'copy-only',
     headline: previewNoticeMessage(shown.notice),
     ...(filePath ? { detail: { path: toDisplayPath(filePath, os) } } : {}),
   };

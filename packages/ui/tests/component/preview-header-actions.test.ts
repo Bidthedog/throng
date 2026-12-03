@@ -280,7 +280,7 @@ describe('each banner row does its job on a preview', () => {
     fireEvent.click(item('Try again'));
 
     await waitFor(() =>
-      expect(screen.getByTestId(`panel-failure-${id}`).querySelector('.panel-failure__retry-failed')).not.toBeNull(),
+      expect(screen.getByTestId(`panel-failure-${id}`)).not.toHaveAttribute('data-flash', '0'), // #783: it flashes
     );
   });
 

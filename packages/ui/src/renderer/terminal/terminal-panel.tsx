@@ -62,7 +62,7 @@ import {
 import { useContextMenu } from '../context-menu-provider.js';
 import { terminalContentMenu, type TerminalMenuToggle } from './terminal-content-menu.js';
 import { registerTerminalToggles } from './terminal-toggle-registry.js';
-import { PanelFailureBanner } from '../common/panel-failure-banner.js';
+import { PanelFailureBanner, bannerRaisedAt } from '../common/panel-failure-banner.js';
 import { markTerminalRunning, markTerminalStopped } from '../workspace/subprocess.js';
 import { currentPanelTitle } from '../workspace/use-panel-display-names.js';
 import {
@@ -1171,7 +1171,7 @@ export function TerminalPanel({
     : null;
   const copyToClipboard = useCopyToClipboard();
   copyFailureRef.current = () => {
-    if (failureCopy) copyToClipboard(panelFailureText(failureCopy), failureCopy.subject);
+    if (failureCopy) copyToClipboard(panelFailureText({ ...failureCopy, raisedAt: bannerRaisedAt(panel.id) }), failureCopy.subject);
   };
 
   return (

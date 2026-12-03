@@ -5,6 +5,10 @@ import { mountEditor } from './helpers/mount-editor.js';
 /**
  * A panel whose open had not answered when the missing-file scan sampled (#369).
  *
+ * Since #781 (006 FR-105a) the scan reports only a refusal of a file that is there; a missing file is the
+ * banner's alone. The history below describes the missing-path restore #369 was found on, which now raises
+ * nothing, and the first test carries the late-answer mechanism on a folder refusal instead.
+ *
  * ══ WHY THIS IS NOT IN `missing-file-watcher.test.ts` ══
  *
  * That file drives `MissingFileWatcher` against a hand-written `editor-state` fixture, which is the
@@ -57,46 +61,53 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'throng');
 });
 
-describe('the consolidated notice names a panel whose open answered late (#369)', () => {
-  it('reports the panel when the authority’s verdict arrives after the scan sampled', async () => {
+describe('the notice names a panel whose open answered late (#369)', () => {
+  it('reports the panel when its refused load answers after the scan sampled', async () => {
     /*
-     * The restore, exactly as `use-editor.ts:1431` takes it: `getContent` answers with the
-     * authority's state, in which NOTHING has read the disk yet — so both flags are false, and the
-     * panel is indistinguishable from a healthy one. `verifyPath` is then asked for the verdict.
+     * #781 (006 FR-105a) — a missing file raises no notice, so the late answer here is a refusal of a path
+     * that IS there: a folder. The restore loads the path itself (`restoreByLoad`), and the load is held back
+     * until the scan has sampled, so the panel is still pending when it does.
      */
+    let answer: (v: { ok: false; reason: string }) => void = () => undefined;
     const h = mountEditor({
-      doc: {
-        text: '',
-        version: 1,
-        absPath: 'C:/proj/renamed-away.txt',
-        fileMissing: false,
-        unloadable: false,
-      },
+      doc: { text: '', version: 1, absPath: 'C:/proj/src' },
+      restoreByLoad: true,
       withMissingFileWatcher: true,
     });
+    h.calls.load.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
 
-    await waitFor(() => expect(h.calls.verifyPath).toHaveBeenCalled());
+    await waitFor(() => expect(h.calls.load).toHaveBeenCalled());
 
-    // …and the scan samples, finding two false flags on a panel that has decided nothing.
+    // …and the scan samples, finding a panel that has decided nothing.
     await sleep(PAST_THE_SCAN_MS);
-    expect(notice(), 'nothing is wrong yet — the verdict has not come back').toBeNull();
+    expect(notice(), 'nothing is wrong yet — the load has not answered').toBeNull();
 
-    // The verdict, late: the path cannot be read. This is what raises the per-panel banner the user
-    // can see, and it is the moment the consolidated notice owes them an explanation.
-    h.pushSync({ unloadable: true });
-
-    /*
-     * The banner the user CAN see, asserted first — so a red below is the missing notice and not a
-     * verdict that never landed. This pair is the reported symptom in miniature: the per-panel
-     * banner arrives, the consolidated notice does not.
-     */
+    // The answer, late: the path is a folder. The banner the user can see is asserted first, so a red below
+    // is the missing notice and not an answer that never landed.
+    answer({ ok: false, reason: 'folder' });
     await waitFor(() =>
-      expect(screen.queryByTestId('panel-failure-p-ed'), 'the verdict reached the panel').not.toBeNull(),
+      expect(screen.queryByTestId('panel-failure-p-ed'), 'the answer reached the panel').not.toBeNull(),
     );
 
     await waitFor(
       () => expect(notice(), 'the panel was pending when the scan ran, so it was never reported').not.toBeNull(),
       { timeout: 2000 },
     );
+  });
+
+  it('raises nothing when the late verdict is that the file is missing (#781)', async () => {
+    // The restore #369 was found on: the authority's verdict arrives after the sample, and it is a missing path.
+    const h = mountEditor({
+      doc: { text: '', version: 1, absPath: 'C:/proj/renamed-away.txt', fileMissing: false, unloadable: false },
+      withMissingFileWatcher: true,
+    });
+    await waitFor(() => expect(h.calls.verifyPath).toHaveBeenCalled());
+    await sleep(PAST_THE_SCAN_MS);
+
+    h.pushSync({ unloadable: true });
+    await waitFor(() => expect(screen.queryByTestId('panel-failure-p-ed'), 'the banner shows').not.toBeNull());
+    await sleep(PAST_THE_SCAN_MS);
+
+    expect(notice()).toBeNull();
   });
 });

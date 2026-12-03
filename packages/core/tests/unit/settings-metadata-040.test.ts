@@ -299,7 +299,6 @@ describe('no key, default or control type changed (FR-039)', () => {
       'editor.maxOpenFileBytes',
       'editor.projectPathDisplay',
       'editor.subWorkspacePathDisplay',
-      'editor.warnOnMissingFile',
       'editor.persistUndoHistory',
       'editor.defaultWordWrap',
       'editor.showStatusBar',

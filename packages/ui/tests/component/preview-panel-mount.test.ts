@@ -351,7 +351,7 @@ describe('an attach refusal clears the panel only for the three FR-067 reasons',
     act(() => live().setPanelType(id, PREVIEW_KIND, { filePath: FILE }));
 
     const banner = await screen.findByTestId(`panel-failure-${id}`);
-    expect(banner.querySelector('.panel-failure__pointer')?.textContent).toBe('Copy the details here.');
+    expect(banner.querySelector('.panel-failure__pointer')).toBeNull(); // #783: no notification to point at
     expect(banner).not.toHaveTextContent(/notification/i);
   });
 

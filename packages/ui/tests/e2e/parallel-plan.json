@@ -23,7 +23,6 @@
     "editor-gutter-visibility.e2e.ts": "FOCUS",
     "editor-highlight-perf.e2e.ts": "TIMING",
     "editor-mirrored-undo.e2e.ts": "FOCUS",
-    "editor-missing-aggregate.e2e.ts": "FOCUS",
     "editor-move-repoint.e2e.ts": "FOCUS",
     "single-instance.e2e.ts": "FOCUS",
     "terminal-return-output.e2e.ts": "CPU",

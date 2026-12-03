@@ -3,6 +3,7 @@ import {
   formatPlace,
   formatSubject,
   groupAffected,
+  normalisePlace,
   originOfSubject,
   placeOfSubject,
   ungroupedAffected,
@@ -315,91 +316,143 @@ export function partText(part: NoticePart): string {
   }
 }
 
-/**
- * FR-048a — each affected row's own path and reason, which the list never renders.
- *
- * Copied under `Details`, in the order the rows are listed, one `label — detail` line each. Two
- * different unclassified failures in one operation share a notice whose message can state neither,
- * so this is the only route by which a user learns which panel failed for which reason.
- */
-function affectedDetailLines(part: Extract<NoticePart, { kind: 'affected' }>): string[] {
-  return [...part.groups.flatMap((group) => group.rows), ...part.ungrouped]
-    .filter((row) => !!row.detail)
-    .map((row) => `${row.label} — ${row.detail}`);
-}
-
-/**
- * THE TWO BLOCKS OF A COPY (050 FR-037, R20): every shown line, in the order and words shown; then a
- * blank line, `Details`, and the parts that are never shown. A block with nothing in it adds no
- * `Details` line — a heading over nothing is noise.
- */
-function copyBlocks(shown: readonly (string | undefined)[], hidden: readonly (string | undefined)[]): string {
-  const present = (lines: readonly (string | undefined)[]): string[] =>
-    lines.filter((line): line is string => !!line && line.trim().length > 0);
-  const top = present(shown);
-  const bottom = present(hidden);
-  return bottom.length > 0 ? [...top, '', 'Details', ...bottom].join('\n') : top.join('\n');
-}
-
-/**
- * What the subject adds under Details (082 FR-163): only what the shown lines do not already say. The place states the
- * project, tab and panel, and a heading that is the subject says all of it, so neither is written a second time. A
- * terminal's shell is the one part a place never carries, and stays unless the heading names it.
- */
-function subjectDetail(n: NoticeContent, parts: readonly NoticePart[]): string | undefined {
-  const subject = n.subject;
-  if (!subject) return undefined;
-  const shown = parts.filter((p) => p.kind === 'heading' || p.kind === 'place').map(partText);
-  if (noticePlaceText(n) !== '') {
-    if (subject.kind !== 'terminal') return undefined;
-    return shown.some((t) => t.includes(subject.flavour)) ? undefined : subject.flavour;
-  }
-  const full = formatSubject(subject);
-  return shown.includes(full) ? undefined : full;
-}
-
 /** The date and time a notice was raised, short, in the user's locale (068 FR-080). The panel shows it; Copy writes it. */
 export const RAISED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
 
 /**
- * #776 — a copied notice opens with when it was raised, in the form the Notifications panel shows. A pasted report is
- * read later and elsewhere, where "when" is the first thing a reader needs to match it to a log or an action.
+ * #782 — THE ONE LAYOUT EVERY COPIED NOTICE TAKES, whatever drew it: a toast, a Notifications panel entry or a panel
+ * banner. A pasted report is read later and elsewhere, so it states each fact on its own labelled line:
+ *
+ *   Timestamp: 12/3/26, 5:52 AM
+ *   Component: UPPER TEST > File Explorer
+ *   Message: Could not list the contents of 'worktrees — test/'. It could not be found. …
+ *   Exception: ENOENT: no such file or directory, realpath '…'
+ *
+ * Timestamp is when the notice was raised (for a banner, when it was last raised); Component is where in throng, project
+ * first; Message is what could not be done and why; Exception is the raw system error, which no notice shows. A line
+ * with nothing to say is left out, never written empty. Lines a notice needs beyond these (the panels it lists, a
+ * structured body) follow, in `more`. What a notice SHOWS is not built here and does not change.
  */
-export function withRaisedAt(text: string, raisedAt: number | undefined): string {
-  return raisedAt === undefined ? text : `${RAISED_AT.format(raisedAt)}\n${text}`;
+export interface CopiedNotice {
+  raisedAt?: number;
+  component?: string;
+  message: string;
+  exception?: string;
+  more?: readonly string[];
+}
+
+/** The text of one {@link CopiedNotice}. Every Copy control in throng writes through this. */
+export function copiedNoticeText(c: CopiedNotice): string {
+  const lines: string[] = [];
+  if (c.raisedAt !== undefined) lines.push(`Timestamp: ${RAISED_AT.format(c.raisedAt)}`);
+  if (c.component) lines.push(`Component: ${c.component}`);
+  lines.push(`Message: ${c.message}`);
+  if (c.exception?.trim()) lines.push(`Exception: ${c.exception.trim()}`);
+  for (const line of c.more ?? []) if (line.trim()) lines.push(line);
+  return lines.join('\n');
 }
 
 /**
- * A notice as PLAIN TEXT, for the clipboard (FR-048/FR-049, ordered by 050 FR-037).
- *
- * Every part the card renders, in render order; then the parts it never renders — the subject in
- * the full form of 030 FR-022, each row's path and reason, the raw system error — under `Details`.
- * A bug report wants the human sentences first and the machine text below, and the machine text is
- * precisely the part a user cannot retype accurately.
+ * A copied text stored without its time (a Notifications panel entry keeps its `raisedAt` beside it), given that time
+ * as the layout's first line.
+ */
+export function withRaisedAt(text: string, raisedAt: number | undefined): string {
+  return raisedAt === undefined ? text : `Timestamp: ${RAISED_AT.format(raisedAt)}\n${text}`;
+}
+
+/**
+ * #783 — what a panel says when it cannot show its file, whether the file is gone or cannot be read: editors and
+ * previews alike, with the path on the line under it.
+ */
+export const FILE_UNAVAILABLE = 'The file could not be read or does not exist:';
+
+/** What joins a copied Component's parts. */
+export const COMPONENT_SEPARATOR = ' > ';
+
+/**
+ * Where in throng, as a copied Component reads: project first, joined by ` > `. A panel's name is the user's own text
+ * and is quoted, so it reads as one name whatever it contains; a pane (`File Explorer`) is throng's and is not.
+ */
+export function componentText(place: NoticePlace | undefined, quotePanel: boolean): string {
+  const normal = normalisePlace(place);
+  if (!normal) return '';
+  const panel = normal.panel === undefined ? undefined : quotePanel ? `'${normal.panel}'` : normal.panel;
+  return [normal.project, normal.tab, panel].filter((p): p is string => p !== undefined).join(COMPONENT_SEPARATOR);
+}
+
+/** A copied sentence ends in a stop, so the parts of a Message read as sentences when joined. */
+function sentence(text: string): string {
+  const t = text.trim();
+  return /[.!?:…]$/.test(t) ? t : `${t}.`;
+}
+
+/** Does this subject name a panel (the user's own name for it), as against a pane or the app? */
+const namesPanel = (subject: NoticeSubject | undefined): boolean => subject?.kind === 'panel' || subject?.kind === 'terminal';
+
+/** The notice's Component: its place, else the subject it is about. */
+function noticeComponent(n: NoticeContent): string | undefined {
+  const place = noticePlace(n);
+  if (place) {
+    const where = componentText(place, !!noticeOrigin(n)?.panelId || namesPanel(n.subject));
+    // A terminal's shell is the one thing a place never says (030 FR-026).
+    const shell = n.subject?.kind === 'terminal' && n.subject.flavour ? ` (${n.subject.flavour})` : '';
+    return where ? `${where}${shell}` : undefined;
+  }
+  if (!n.subject || n.subject.kind === 'none') return undefined;
+  return formatSubject(n.subject);
+}
+
+/**
+ * What was attempted, on what, as a copied sentence: `Could not list the contents of 'worktrees — test/'`. The name is
+ * the subject's own, in quotes, a folder's with its trailing `/`; the Component line already says where it is.
+ */
+function copiedHeading(n: NoticeContent): string | undefined {
+  if (n.title) return n.title;
+  const placed = noticePlaceText(n) !== '';
+  if (n.subject && n.subject.kind !== 'none' && n.action) {
+    const name = subjectOwnName(n.subject, placed) + (n.subject.kind === 'folder' ? '/' : '');
+    return `Could not ${n.action} '${name}'`;
+  }
+  if (n.severity === 'error' && n.action) return `An error occurred when you tried to ${n.action}`;
+  return undefined;
+}
+
+/** The panels a notice lists, one `Tab > Panel` line each under `Affected:`, with the reason the list never shows. */
+function affectedLines(part: Extract<NoticePart, { kind: 'affected' }>): string[] {
+  const row = (label: string | undefined, r: AffectedRow): string =>
+    `  ${[label, r.label].filter((x): x is string => !!x).join(COMPONENT_SEPARATOR)}${r.detail ? ` — ${r.detail}` : ''}`;
+  const lines = [
+    ...part.groups.flatMap((group) => group.rows.map((r) => row(group.label, r))),
+    ...part.ungrouped.map((r) => row(undefined, r)),
+  ];
+  return lines.length > 0 ? ['Affected:', ...lines] : [];
+}
+
+/**
+ * A notice as PLAIN TEXT, for the clipboard (#782's layout; FR-048/FR-049): Component, Message, Exception, then the
+ * notice's structured body, the items it shows and the panels it lists. The time is added where the notice's
+ * `raisedAt` is known ({@link withRaisedAt}), since a Notifications panel entry stores this text and its time apart.
  */
 export function noticeToText(n: NoticeContent): string {
   const parts = noticeParts(n);
-  return copyBlocks(
-    parts.map(partText),
-    [
-      subjectDetail(n, parts),
-      ...parts.flatMap((part) => (part.kind === 'affected' ? affectedDetailLines(part) : [])),
-      n.copyDetail,
-    ],
-  );
+  const message = [copiedHeading(n), n.message]
+    .filter((t): t is string => !!t && t.trim().length > 0)
+    .map(sentence)
+    .join(' ');
+  return copiedNoticeText({ component: noticeComponent(n), message, exception: n.copyDetail, more: moreLines(parts) });
 }
 
-/**
- * Fixed wording of the shared banner (030 FR-040b, FR-041, 044 FR-026), here rather than in the
- * component so the banner RENDERS these and {@link panelFailureText} COPIES them from one place.
- */
-export const BANNER_RETRY_FAILED = 'That did not work — the condition is still there.';
-/** Copy leads, because it always works; the notification may have been dismissed or silenced. */
-export const BANNER_POINTER = 'Copy the details here, or see the notification.';
-/** The pointer where no notification exists (044 FR-026). */
-export const BANNER_POINTER_COPY_ONLY = 'Copy the details here.';
+/** The `more` lines in part order: a structured body's text, `Details:` over the items a notice lists, the panels. */
+function moreLines(parts: readonly NoticePart[]): string[] {
+  return parts.flatMap((part) => {
+    if (part.kind === 'body') return partText(part).split('\n');
+    if (part.kind === 'details') return ['Details:', ...part.items.map((item) => `  ${item}`)];
+    if (part.kind === 'affected') return affectedLines(part);
+    return [];
+  });
+}
 
-/** What a failure banner copies (FR-052, ordered by 050 FR-037) — what it shows, then what it never does. */
+/** What a panel banner copies (#782's layout). */
 export interface PanelFailureCopy {
   /** The banner's own headline, in its panel type's words (FR-040). */
   headline: string;
@@ -409,42 +462,27 @@ export interface PanelFailureCopy {
   detail?: { path?: string; systemError?: string };
   /** The per-type second sentence the banner draws under the path (026 P3). */
   note?: string;
-  /** The banner is showing that its last retry failed. */
-  retryFailed?: boolean;
-  /**
-   * The pointer sentence the banner draws. Absent means the standard one, which is what every retry
-   * banner shows; `copy-only` where no notification was raised; `none` for a Close banner.
-   */
-  pointer?: 'notified' | 'copy-only' | 'none';
+  /** When the banner was last raised: mounted, or flashed because its condition came back. */
+  raisedAt?: number;
 }
 
 /**
- * THE BANNER's copy text (FR-052, 050 FR-037), which must work with no notice on screen (FR-053).
- *
- * The banner is not a notice and has no `noticeToText` to lean on: it is a standing statement about
- * a panel's condition, and it stands whatever the notification preferences say (FR-005a). For a
- * silenced severity this text and the diagnostic log are the ONLY routes by which the system error
- * reaches the user, which is why the pointer sentence leads with Copy rather than with the notice.
- *
- * Shown lines in the banner's own order — headline, path, note, retry-failed, pointer — then
- * `Details`: the subject through `formatSubject` like every other subject in the application
- * (FR-021), and the system error.
+ * THE BANNER's copy text (#782), which must work with no notice on screen (030 FR-053). Message is the headline with
+ * the path it names, in quotes, then the note; Component is the panel the banner sits in.
  */
 export function panelFailureText(copy: PanelFailureCopy): string {
-  const pointer =
-    copy.pointer === 'none'
-      ? undefined
-      : copy.pointer === 'copy-only'
-        ? BANNER_POINTER_COPY_ONLY
-        : BANNER_POINTER;
-  return copyBlocks(
-    [
-      copy.headline,
-      copy.detail?.path,
-      copy.note,
-      copy.retryFailed ? BANNER_RETRY_FAILED : undefined,
-      pointer,
-    ],
-    [formatSubject(copy.subject), copy.detail?.systemError],
-  );
+  // A headline that already names the path (a file moved to another project) is not given it twice.
+  const head = copy.detail?.path && !copy.headline.includes(copy.detail.path)
+    ? `${copy.headline.trim().replace(/[.:]$/, '')}: '${copy.detail.path}'`
+    : copy.headline;
+  const message = [head, copy.note].filter((t): t is string => !!t && t.trim().length > 0).map(sentence).join(' ');
+  return copiedNoticeText({
+    raisedAt: copy.raisedAt,
+    component:
+      (componentText(placeOfSubject(copy.subject), namesPanel(copy.subject)) +
+        (copy.subject.kind === 'terminal' && copy.subject.flavour ? ` (${copy.subject.flavour})` : '')) ||
+      formatSubject(copy.subject),
+    message,
+    exception: copy.detail?.systemError,
+  });
 }

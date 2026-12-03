@@ -428,6 +428,9 @@ import { setAtPath } from './metadata.js';
 // `jsonWarningTint` and `jsonExternalTint` have nothing to paint. The bump carries no payload of its own: it records the
 // smaller leaf set (`theme-leaves-version.test.ts`), and `migrateTheme` drops the keys version 44 wrote (theme-ops.ts),
 // as it did for `diagramFullSize`.
+//
+// NOT bumped by #781, for 045 round five's reason above. It retires one setting, `editor.warnOnMissingFile`, and the
+// per-field parse drops a persisted value on every read with no version gate. A bump would carry no payload.
 export const SHIPPED_DEFAULTS_VERSION = 45;
 
 /**

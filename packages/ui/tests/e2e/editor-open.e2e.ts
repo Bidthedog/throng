@@ -85,7 +85,7 @@ async function newEditor(win: Page): Promise<string> {
  * file even when the dirty last-active editor holds a deleted file'. Red-proven there: pointing the
  * `new` branch of `replaceInEditorPanel` (open-into-panel.ts) at another path fails it and the
  * drop-route sibling. The routing is pure; only the soft-detection watcher marking the editor dirty on
- * a deleted file needed the real app, and that is `editor-missing-aggregate.e2e.ts`.
+ * a deleted file needed the real app, and that is `editor-file-deleted.e2e.ts`.
  */
 test('clicking a file opens it, another file replaces a clean doc, and a dirty editor asks before it is replaced; cancel is a no-op', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
   const root = makeProject();

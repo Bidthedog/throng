@@ -3,9 +3,6 @@ import type { NoticeSubject } from '@throng/core';
 import { IconButton } from './icon-button.js';
 import { useNotify } from './notification.js';
 import {
-  BANNER_POINTER,
-  BANNER_POINTER_COPY_ONLY,
-  BANNER_RETRY_FAILED,
   panelFailureText,
 } from './notice-text.js';
 import { attemptRetry } from './panel-retry.js';
@@ -199,19 +196,10 @@ export type PanelFailureBannerProps =
   | PanelFailureBannerDecisionProps;
 
 /**
- * Where the detail is (FR-041, T069b) — fixed wording, not the implementer's choice.
- *
- * Copy LEADS, because it always works. The notification is the secondary route precisely because it
- * may have been dismissed, timed out or silenced, and a pointer that promised it first would be
- * false in exactly the case the user most needs it to be true.
+ * Where the detail is (FR-041), drawn only when a notification was raised for this condition (`notified`). A banner
+ * with no notification behind it draws no pointer at all (#783): its Copy control is in plain sight beside it.
  */
-const POINTER = BANNER_POINTER;
-
-/** The pointer where no notification exists (044 FR-026, refining 030 FR-041). Fixed wording too. */
-const POINTER_COPY_ONLY = BANNER_POINTER_COPY_ONLY;
-
-/** Fixed wording, not the implementer's choice (FR-040b) — a test on it is otherwise vacuous. */
-const RETRY_FAILED = BANNER_RETRY_FAILED;
+export const BANNER_POINTER = 'Copy the details here, or see the notification.';
 
 /**
  * THE MOUNTED BANNERS' OWN RETRIES, BY PANEL — so the menu item is the SAME COMMAND (FR-042c).
@@ -232,6 +220,17 @@ const RETRY_FAILED = BANNER_RETRY_FAILED;
  * its own module instance, so a banner in one window can never be driven from another.
  */
 const MOUNTED_RETRIES = new Map<string, () => void>();
+
+/**
+ * #782 — when each mounted banner was last raised, by panel, so a panel menu's *Copy details* writes the same
+ * Timestamp as the banner's own Copy (030 FR-042c: the two are one command).
+ */
+const MOUNTED_RAISED_AT = new Map<string, number>();
+
+/** When the banner mounted for `panelId` was last raised; `undefined` when none is mounted. */
+export function bannerRaisedAt(panelId: string): number | undefined {
+  return MOUNTED_RAISED_AT.get(panelId);
+}
 
 /**
  * Run the banner's OWN retry for `panelId` — state, disabling and failure report included.
@@ -290,7 +289,24 @@ export function PanelFailureBanner({
   const copy = useCopyToClipboard();
   const { notify } = useNotify();
   const [retrying, setRetrying] = useState(false);
-  const [retryFailed, setRetryFailed] = useState(false);
+  /*
+   * #783 — a retry that finds the condition unchanged FLASHES the banner, as a second report of any standing condition
+   * does (CLAUDE.md, "One condition, one notice"), rather than adding a sentence about the attempt. The banner's own
+   * flashes add to the caller's.
+   */
+  const [retryFlash, setRetryFlash] = useState(0);
+  // #782 — when the banner was last raised: mounted, flashed by its caller, or flashed by a retry that failed.
+  const [raisedAt, setRaisedAt] = useState(() => Date.now());
+  const shownFlash = flash + retryFlash;
+  useEffect(() => {
+    if (shownFlash > 0) setRaisedAt(Date.now());
+  }, [shownFlash]);
+  useEffect(() => {
+    MOUNTED_RAISED_AT.set(panelId, raisedAt);
+    return () => {
+      if (MOUNTED_RAISED_AT.get(panelId) === raisedAt) MOUNTED_RAISED_AT.delete(panelId);
+    };
+  }, [panelId, raisedAt]);
   // A retry in flight when the caller re-renders must not have its result applied twice, and a
   // second click must not start a second attempt — the control is disabled, and this is the belt.
   // It is also what makes the menu item safe: a menu has no disabled state to borrow.
@@ -300,7 +316,6 @@ export function PanelFailureBanner({
     if (inFlight.current || onRetry === undefined) return;
     inFlight.current = true;
     setRetrying(true);
-    setRetryFailed(false);
     void (async () => {
       let ok = false;
       try {
@@ -313,7 +328,7 @@ export function PanelFailureBanner({
         setRetrying(false);
         // Only the FAILURE is reported. On success the condition has gone and this banner unmounts
         // with it; saying so anyway would flash a message about a state that has just ended.
-        setRetryFailed(!ok);
+        if (!ok) setRetryFlash((n) => n + 1);
       }
     })();
   }, [onRetry, subject, notify]);
@@ -331,17 +346,17 @@ export function PanelFailureBanner({
     };
   }, [panelId, retry, onRetry]);
 
-  const rootRef = useInPlaceFlash(flash, flash > 0);
+  const rootRef = useInPlaceFlash(shownFlash, shownFlash > 0);
 
   return (
     <div
       ref={rootRef}
-      className={['panel-failure', tone === 'error' ? '' : `panel-failure--${tone}`, flash > 0 ? 'panel-failure--flash' : '']
+      className={['panel-failure', tone === 'error' ? '' : `panel-failure--${tone}`, shownFlash > 0 ? 'panel-failure--flash' : '']
         .filter(Boolean)
         .join(' ')}
       data-testid={testId ?? `panel-failure-${panelId}`}
       data-tone={tone}
-      data-flash={flash}
+      data-flash={shownFlash}
       role="status"
     >
       <div className="panel-failure__text">
@@ -354,11 +369,10 @@ export function PanelFailureBanner({
         */}
         {note ? <span className="panel-failure__note">{note}</span> : null}
         {details !== undefined ? <div className="panel-failure__details">{details}</div> : null}
-        {retryFailed ? <span className="panel-failure__retry-failed">{RETRY_FAILED}</span> : null}
         {/* A Close banner (044 FR-027) has no Copy control, so a pointer to one would name a route that is
             not there (030 FR-041): it draws none. */}
-        {isRetry ? (
-          <span className="panel-failure__pointer">{notified ? POINTER : POINTER_COPY_ONLY}</span>
+        {isRetry && notified ? (
+          <span className="panel-failure__pointer">{BANNER_POINTER}</span>
         ) : null}
       </div>
       {/*
@@ -397,17 +411,15 @@ export function PanelFailureBanner({
           title="Copy details"
           className="panel-failure__control"
           onClick={() =>
-            // 050 FR-037 — every line this banner shows, as shown, then `Details` and what it never
-            // shows. `retryFailed` and `pointer` are the banner's own state, so the copy cannot
-            // drift from the screen.
+            // #782 — the shared copied layout: when this banner was last raised, the panel, the headline with
+            // its path and note, and the system error it never shows.
             copy(
               panelFailureText({
                 headline,
                 subject,
                 detail,
                 note,
-                retryFailed,
-                pointer: !isRetry ? 'none' : notified ? 'notified' : 'copy-only',
+                raisedAt,
               }),
               subject,
             )

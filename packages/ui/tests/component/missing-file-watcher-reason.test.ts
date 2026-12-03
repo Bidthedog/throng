@@ -62,19 +62,5 @@ describe('a restore onto a path the load refused names the refusal (081 FR-010, 
     expect(entry.causeKind, 'a folder is not an absent path (030 FR-034a)').toBeUndefined();
   });
 
-  it('a path that is not there keeps the missing wording and the path-missing cause', async () => {
-    const h = mountEditor({
-      doc: { text: '', version: 1, absPath: 'C:/proj/gone.txt' },
-      restoreByLoad: true,
-      withMissingFileWatcher: true,
-    });
-    h.calls.load.mockImplementation(() => Promise.resolve({ ok: false, reason: 'not-found' }));
-
-    await waitFor(() => expect(h.calls.load).toHaveBeenCalled());
-    await sleep(PAST_THE_SCAN_MS);
-
-    await waitFor(() => expect(reported.calls.length).toBeGreaterThan(0));
-    expect(reported.calls[0].message).toContain('moved, renamed or deleted');
-    expect(reported.calls[0].causeKind).toBe('path-missing');
-  });
+  // A path that is not there raises nothing (#781): `editor-missing-file-no-notice.test.ts`.
 });

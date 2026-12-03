@@ -145,20 +145,20 @@ test('an editor and the tree recover when the project folder is renamed back aft
         await expect(unloadable).toBeVisible({ timeout: 15_000 });
         await expect(unloadable).toContainText('code.txt');
         /*
-         * …and it says the second half of the paragraph above out loud: what is on screen is not the
-         * file (026 `contracts/editor-unloadable.md` P3).
-         *
-         * This assertion is here because it was NOT here, and that is how the sentence came to be
-         * deleted in the 030 migration without a single red: the shared banner renders headline +
-         * path + pointer, and visibility plus the path is precisely what this test already pinned.
-         * With 026 P6's save-while-unloadable confirmation still unimplemented in the renderer, this
-         * sentence is the only thing standing between the user and a Ctrl+S that writes remembered
-         * text back over a path throng could not open.
+         * …and it says so in the one wording every panel uses for a file it cannot show (#783), which
+         * replaced 026 P3's "What is shown here is not the file." The headline is what tells the user
+         * the text below is not the file on disk. A missing file raises no notification (#781), so the
+         * banner points at none.
          */
         await expect(
           unloadable,
-          'the banner no longer distinguishes "this is your file" from "this is what it used to say"',
-        ).toContainText('What is shown here is not the file.');
+          'the banner no longer says the file could not be read',
+        ).toContainText('The file could not be read or does not exist:');
+        await expect(unloadable).not.toContainText('What is shown here is not the file.');
+        await expect(
+          unloadable,
+          'the banner points at a notification that a missing file does not raise (#781)',
+        ).not.toContainText('see the notification');
 
         // ── Rectify the cause. The file has moved on while it was away, so "it recovered" cannot
         //    be satisfied by whatever was already on screen. ──
@@ -193,7 +193,7 @@ test('an editor and the tree recover when the project folder is renamed back aft
 /*
  * `editor-stranded-recovery.e2e.ts` DELETED (test-suite audit). Its one remaining test — a stranded
  * editor across a renderer RELOAD recovering when a subfolder is renamed back — asserted the same
- * banner (`panel-failure`, the path, "What is shown here is not the file.") and the same recovery
+ * banner (`panel-failure`, the path, and the sentence #783 since retired) and the same recovery
  * (CHANGED-WHILE-AWAY) as the test above, on the weaker path: a reload leaves main's document
  * registry intact, a real restart does not. The reload-shaped remount is
  * `integration/editor-stranded-recovery.integration.test.ts` "`verifyPath` tells a REMOUNTING view

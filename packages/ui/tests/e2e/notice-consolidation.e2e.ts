@@ -14,10 +14,16 @@
  * next discovery raises a fresh one — listing only what is new, never re-reporting what the user has
  * already read and dismissed.
  *
+ * ══ TERMINALS ONLY SINCE #781 ══
+ *
+ * An editor whose file is missing raises no notification (#781, 006 FR-105a): its banner is the
+ * whole report. So the casualties that list and grow here are terminals, and the editor beside them
+ * proves the other half: it shows its own banner and never joins the list.
+ *
  * ══ TIER: SERIAL, DELIBERATELY (T042) ══
  *
- * Registered in `parallel-plan.json`'s serial list because the first test drives a REAL `cmd`
- * terminal through a failed start, and a real shell starves at high worker counts — the same reason
+ * Registered in `parallel-plan.json`'s serial list because the test drives three REAL shells
+ * through a failed start, and a real shell starves at high worker counts — the same reason
  * `notice-subjects.e2e.ts` is serial. Display modes are seeded through the CONFIG ROOT where they
  * are needed at all, never through the Preferences window, and nothing here opens a context menu:
  * focus theft is not the reason; the shell is.
@@ -122,6 +128,14 @@ async function editorOn(win: Page, panelId: string, file: string): Promise<void>
   );
 }
 
+/** Turn `panelId` into a {@link TEST_SHELL} terminal, and wait until its shell is running in `root`. */
+async function terminalOn(win: Page, panelId: string, root: string): Promise<void> {
+  await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
+  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-confirm-${panelId}`).click();
+  await expect(win.getByTestId(`terminal-${panelId}`)).toContainText(basename(root), { timeout: 30_000 });
+}
+
 /**
  * A new tab, NAMED — `tab-add` opens it in rename mode, so the title is typed into the input that
  * mount opens rather than through a context menu this spec must not touch.
@@ -158,73 +172,52 @@ test('one cause across several tabs is one notice, listing every panel it defeat
   const moved = `${root}-renamed`;
   const dataDir = mkdtempSync(join(tmpdir(), 'throng-consol-data-'));
   const userDataDir = mkdtempSync(join(tmpdir(), 'throng-consol-ud-'));
-  for (const name of ['docs', 'notes', 'scratch']) {
-    writeFileSync(join(root, `${name}.txt`), `${name.toUpperCase()}\n`);
-  }
-  // Two more projects, for the unclassified-failure half below (merged from the former second test).
-  const rootA = mkdtempSync(join(tmpdir(), 'throng-nc-a-'));
-  const rootB = mkdtempSync(join(tmpdir(), 'throng-nc-b-'));
-  const movedA = `${rootA}-renamed`;
-  const movedB = `${rootB}-renamed`;
-  writeFileSync(join(rootA, 'one.txt'), 'ONE\n');
-  writeFileSync(join(rootA, 'two.txt'), 'TWO\n');
-  writeFileSync(join(rootB, 'three.txt'), 'THREE\n');
+  writeFileSync(join(root, 'docs.txt'), 'DOCS\n');
+  // The panel ids, captured in launch 1: a restored layout keeps them.
+  let editorPid = '';
+  let firstTerm = '';
 
   try {
-    // ── Launch 1: a workspace worth breaking. Three tabs, editors and one real terminal. ──────
+    // ── Launch 1: a workspace worth breaking. Three tabs, an editor and three real terminals. ──
     await runApp(
       async (_app, win) => {
         await settle(win);
-        await createProject(win, 'Alpha', rootA);
-        const [a1] = await panelIds(win);
-        await editorOn(win, a1!, 'one.txt');
-        await addPanels(win, 1);
-        const aIds = await panelIds(win);
-        await editorOn(win, aIds.find((id) => id !== a1)!, 'two.txt');
-        await persisted(dataDir, 'Alpha', 'two.txt');
-
-        await createProject(win, 'Bravo', rootB);
-        const [b1] = await panelIds(win);
-        await editorOn(win, b1!, 'three.txt');
-        await persisted(dataDir, 'Bravo', 'three.txt');
-
         await createProject(win, 'Consol', root);
         const [first] = await panelIds(win);
-        await editorOn(win, first!, 'docs.txt'); // the panel is titled by its file — 048 removed renaming
+        editorPid = first!;
+        await editorOn(win, editorPid, 'docs.txt'); // the panel is titled by its file — 048 removed renaming
 
-        // A REAL terminal beside it, in the same tab: FR-029 requires editors and terminals to land
-        // in one list, and two panel types reporting through one notice is the whole claim.
+        // A REAL terminal beside it, in the same tab. The editor's file goes with the folder too, and
+        // since #781 it reports that in its own banner alone, so the terminal is the tab's casualty.
         await addPanels(win, 1);
         const ids = await panelIds(win);
-        const term = ids.find((id) => id !== first)!;
-        await win.getByTestId(`panel-type-select-${term}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
-        await win.getByTestId(`panel-type-confirm-${term}`).click();
-        await expect(win.getByTestId(`terminal-${term}`)).toContainText(basename(root), {
-          timeout: 30_000,
-        });
+        firstTerm = ids.find((id) => id !== editorPid)!;
+        await terminalOn(win, firstTerm, root);
 
         await newTab(win, 'Second');
         const [secondPanel] = await panelIds(win);
-        await editorOn(win, secondPanel!, 'notes.txt');
+        await terminalOn(win, secondPanel!, root);
 
         await newTab(win, 'Third');
         const [thirdPanel] = await panelIds(win);
-        await editorOn(win, thirdPanel!, 'scratch.txt');
+        await terminalOn(win, thirdPanel!, root);
 
         // Back to the first tab, so the restored session opens there and tabs two and three are
         // genuinely UNRENDERED — which is what makes growth observable at all.
         await openFirstTab(win);
-        await persisted(dataDir, 'Consol', 'scratch.txt');
-        await persisted(dataDir, 'Consol', '"kind":"terminal"');
+        await persisted(dataDir, 'Consol', 'docs.txt');
+        await expect
+          .poll(() => layoutJson(dataDir, 'Consol').split('"kind":"terminal"').length - 1, {
+            timeout: 30_000,
+            message: 'the layout for Consol never persisted all three terminals',
+          })
+          .toBeGreaterThanOrEqual(3);
       },
       { dataDir, userDataDir },
     );
 
     // The one cause: the project's root folder is no longer where the project says it is.
     await renameWhenReleased(root, moved);
-    await renameWhenReleased(rootA, movedA);
-    await renameWhenReleased(rootB, movedB);
 
     // ── Launch 2: the project open that everything fails during. ──────────────────────────────
     await runApp(
@@ -249,28 +242,23 @@ test('one cause across several tabs is one notice, listing every panel it defeat
         await expect(notice.locator('.notice__title')).toContainText('Consol');
 
         /*
-         * ═══ Editors AND terminals, in the same list. ═══
+         * ═══ The terminal is listed; the editor beside it is not (#781). ═══
          *
-         * THE COUNT IS ASSERTED BEFORE THE TEXT IS SNAPSHOTTED, and the order is the fix.
-         *
-         * `allInnerTexts()` takes a still photograph; `toHaveCount` waits. With the snapshot first,
-         * the text was captured while only the terminal had joined the notice and the editor's
-         * 300ms tab-open scan had not yet reported — so the later `toContain('docs')` failed against
-         * a list that was complete on screen by then, and the count assertion two lines down passed.
-         * A three-second sleep used to sit above all this and hid the ordering entirely.
-         *
-         * Waiting for BOTH casualties is also the honest condition. It is what "one cause, every
-         * panel it defeated" means, and unlike settling it cannot be satisfied by a lull between
-         * the two reports arriving.
+         * The editor's banner is waited for FIRST: it is the sign that the editor's verdict on its
+         * missing file has landed, and with it the moment it used to join this list. Only then is
+         * the stack settled and the list read, so "the editor is not listed" cannot pass by reading
+         * the list before the editor had answered.
          */
-        await expect(rows(win)).toHaveCount(2);
+        await expect(
+          win.locator(`[data-testid="panel-failure-${editorPid}"]`),
+          'the editor whose file went with the folder shows no banner of its own',
+        ).toHaveCount(1, { timeout: 30_000 });
+        await quiesced(win.getByTestId('notices'), { what: 'consolidated notice stack' });
+        await expect(rows(win)).toHaveCount(1);
         const rowText = (await rows(win).allInnerTexts()).join('\n');
         expect(rowText, 'a row repeats the project the heading already names').not.toContain('Consol');
-        expect(rowText, 'the editor panel is missing from the list').toContain('docs');
-        // The other row is the terminal's: a panel's title is its content's name now, so it is told apart
-        // by not being the editor rather than by a name somebody typed.
-        const otherRows = (await rows(win).allInnerTexts()).filter((t) => !t.includes('docs'));
-        expect(otherRows, 'the terminal panel is missing from the list').toHaveLength(1);
+        expect(rowText, 'the editor joined the notice; a missing file is its banner’s alone (#781)').not.toContain('docs');
+        await expect(rows(win).first()).toHaveAttribute('data-panel-id', firstTerm);
 
         // ═══ THE RAW SYSTEM ERROR IS NOT RENDERED (FR-034, 029 FR-016/FR-018a). ═══
         //
@@ -289,11 +277,11 @@ test('one cause across several tabs is one notice, listing every panel it defeat
         // EVERY listed panel still says, in place, that it is the one that is broken. A notice that
         // replaced the per-panel statement would leave the user with a list and no way to see which
         // panel on screen each row meant — so the rows are matched back to their own banners by id
-        // rather than counted, which would pass on any two banners at all.
+        // rather than counted, which would pass on any banner at all.
         const listed = await rows(win).evaluateAll((els) =>
           els.map((el) => el.getAttribute('data-panel-id') ?? ''),
         );
-        expect(listed.filter(Boolean)).toHaveLength(2);
+        expect(listed.filter(Boolean)).toHaveLength(1);
         for (const id of listed) {
           // 030 US4 / T060b — one id for both panel types now (FR-039). The union above existed
           // because an editor and a terminal said the same thing through two unrelated pieces of
@@ -345,9 +333,8 @@ test('one cause across several tabs is one notice, listing every panel it defeat
         const body = notice.getByTestId('notice-body');
         await expect(body).toHaveAttribute('aria-live', 'off', { timeout: 15_000 });
 
-        // The delta region exists, is polite, and is invisible to the eye. It is NOT asserted empty: the two
-        // panels in this tab report a beat apart, so the second has already grown the notice the first raised.
-        // What matters is what the NEXT growth says.
+        // The delta region exists, is polite, and is invisible to the eye. It is NOT asserted empty: what it
+        // held before is no part of the claim. What matters is what the NEXT growth says.
         const delta = win.getByTestId('notice-growth-live');
         await expect(delta).toHaveAttribute('aria-live', 'polite');
         const deltaBox = await delta.boundingBox();
@@ -360,7 +347,7 @@ test('one cause across several tabs is one notice, listing every panel it defeat
         // to anything. Discovering them must join the notice the user is already reading rather than
         // starting a second one about the same absent folder.
         await openTab(win, 'Second');
-        await expect(rows(win)).toHaveCount(3, { timeout: 30_000 });
+        await expect(rows(win)).toHaveCount(2, { timeout: 30_000 });
         await expect(consolidated(win), 'visiting a tab raised a second notice').toHaveCount(1);
         // The tab it joined under is named, once, above its row.
         await expect(notice.getByTestId('notice-affected-tab')).toHaveCount(2);
@@ -374,12 +361,11 @@ test('one cause across several tabs is one notice, listing every panel it defeat
           })
           .not.toBe(deltaBefore);
         const announced = (await delta.textContent()) ?? '';
-        // The panel that joined is named (by its file — panels are not renamable, 048), and so is its tab…
-        expect(announced).toContain('notes');
+        // The tab of the panel that joined is named…
         expect(announced).toContain('Second');
-        // …and the editor the user was already told about is NOT re-read. The whole requirement exists for this:
-        // the delta region is not a second copy of the list.
-        expect(announced, 'the delta region re-announced a panel already reported').not.toContain('docs');
+        // …and ONE panel is announced: the terminal the user was already told about is NOT re-read. The whole
+        // requirement exists for this: the delta region is not a second copy of the list.
+        expect(announced, 'the delta region re-announced a panel already reported').toMatch(/^1 more panel: /);
 
         // ═══ FR-032b — the list is reachable by keyboard, and lets go. ═══
         const affected = notice.getByTestId('notice-affected');
@@ -407,43 +393,11 @@ test('one cause across several tabs is one notice, listing every panel it defeat
         await expect(rows(win)).toHaveCount(1);
         await expect(consolidated(win)).toContainText('Third');
         expect(await consolidated(win).innerText()).not.toContain('Second');
-
-        /*
-         * ═══ T039 — grouped by the OPERATION where 029 identified no cause, and two operations are two
-         * notices (merged from the former second test, which paid its own two-launch dance). ═══
-         *
-         * An editor that cannot load its file reports a `LoadResult` reason, not an errno: 029's
-         * classifier never sees it and declines to guess (FR-011b), so these failures carry no cause.
-         * FR-029a groups them by the action that produced them; two project opens are two actions.
-         *
-         * The Consol notice is dismissed first, so every count below is the count of Alpha's and
-         * Bravo's own notices and means what it meant when this ran alone.
-         */
-        await win.getByTestId('panel-failure-notice-dismiss').click();
-        await expect(consolidated(win)).toHaveCount(0);
-
-        await enterProject(win, 'Alpha');
-        // ONE notice for two unclassified failures — grouped by the open, not by a cause neither has.
-        await expect(consolidated(win)).toHaveCount(1, { timeout: 90_000 });
-        await expect(rows(win)).toHaveCount(2, { timeout: 30_000 });
-        await expect(consolidated(win)).toContainText('Alpha');
-
-        // A SECOND open is a second action, and its casualties are its own.
-        await enterProject(win, 'Bravo');
-        await expect(consolidated(win)).toHaveCount(2, { timeout: 90_000 });
-        const texts = await consolidated(win).allInnerTexts();
-        expect(texts.some((t) => t.includes('Bravo'))).toBe(true);
-        expect(texts.some((t) => t.includes('Alpha'))).toBe(true);
-        // …and neither has swallowed the other's panels.
-        const bravo = texts.find((t) => t.includes('Bravo'))!;
-        expect(bravo).not.toContain('one.txt');
       },
       { dataDir, userDataDir },
     );
   } finally {
     cleanupTemp(existsSync(moved) ? moved : root);
-    cleanupTemp(existsSync(movedA) ? movedA : rootA);
-    cleanupTemp(existsSync(movedB) ? movedB : rootB);
     cleanupTemp(dataDir);
     cleanupTemp(userDataDir);
   }
@@ -455,4 +409,8 @@ test('one cause across several tabs is one notice, listing every panel it defeat
  * workspace; Alpha and Bravo now ride in the first launch and the second launch enters them after the Consol
  * notice is dismissed. The grouping rule itself is `core/tests/unit/notice/grouping.test.ts:101-106` and
  * `ui/tests/unit/notice-suppression.test.ts:94`.
+ *
+ * REMOVED (#781): that tail. Its casualties were editors whose files had gone with their project's folder, and a
+ * missing file now raises no notification, so the two project opens it compared raise nothing to group. The
+ * grouping rule stays proved by the two unit tests above.
  */

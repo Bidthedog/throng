@@ -197,8 +197,8 @@ export function mountEditor(opts: {
    */
   withNotices?: boolean;
   /**
-   * Also mount `MissingFileWatcher`, the once-per-tab-activation scan that raises the CONSOLIDATED
-   * notice naming which panels an absent path defeated (030 FR-029/FR-034a/FR-035).
+   * Also mount `MissingFileWatcher`, the once-per-tab-activation scan that reports each panel refused a
+   * file that is there (030 FR-035). A missing file raises nothing since #781.
    *
    * Off by default, for the same reason as `withNotices`: it is a second subject. It is available
    * here — rather than in `component/missing-file-watcher.test.ts`, which drives the watcher against

@@ -104,7 +104,6 @@ describe('SETTINGS_METADATA control types (FR-028/029)', () => {
 
   it('matches control to value type', () => {
     expect(byKey.get('editor.autoSave')?.control).toBe('toggle');
-    expect(byKey.get('editor.warnOnMissingFile')?.control).toBe('toggle');
     // 024 US1 — three new boolean toggles, grouped by surface.
     expect(byKey.get('editor.defaultWordWrap')?.control).toBe('toggle');
     expect(byKey.get('editor.defaultWordWrap')?.group).toBe('Editor');

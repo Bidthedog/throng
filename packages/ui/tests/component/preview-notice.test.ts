@@ -93,7 +93,8 @@ describe('each FR-026 notice is ONE shared failure banner with a human message',
   it('fix round 1 (item 1) — the pointer names no notification, because none is raised (FR-026 as amended)', async () => {
     await mountDoc();
     pushNotice(2, { kind: 'unreadable' });
-    expect(banner().querySelector('.panel-failure__pointer')?.textContent).toBe('Copy the details here.');
+    // #783 — no notification is raised for a preview's condition, so the banner points at none.
+    expect(banner().querySelector('.panel-failure__pointer')).toBeNull();
     expect(banner()).not.toHaveTextContent(/notification/i);
 
     // 044 US3 — the no-provider banner offers Close only (FR-027 as amended), so it has no Copy control
@@ -147,7 +148,8 @@ describe('Try again is Refresh (FR-028)', () => {
     await waitFor(() => expect(banner()).toHaveClass('panel-failure--flash'));
     expect(banners()).toHaveLength(1);
     expect(banner()).toBe(first);
-    await waitFor(() => expect(banner().querySelector('.panel-failure__retry-failed')).not.toBeNull());
+    // #783 — the flash is the whole report: no sentence about the attempt.
+    expect(banner().textContent).not.toMatch(/did not work/i);
   });
 });
 
@@ -202,29 +204,10 @@ describe('a repeat flashes the banner already shown (FR-026)', () => {
 
   it('a different condition replaces the message in the one banner rather than adding a second', async () => {
     await mountDoc();
-    pushNotice(2, { kind: 'unreadable' });
+    pushNotice(2, { kind: 'not-text' });
     pushNotice(3, { kind: 'deleted' });
     expect(banners()).toHaveLength(1);
-    expect(banner().querySelector('.panel-failure__headline')?.textContent).toMatch(/no longer exists/i);
-  });
-
-  it('fix round 1 (item 3) — a failed retry’s sentence does not carry over to a different condition', async () => {
-    await mountDoc();
-    pushNotice(2, { kind: 'unreadable' });
-    panel().preview.refresh.mockImplementation(() =>
-      Promise.resolve({
-        update: previewUpdate({ panelId: panel().id, revision: 3, notice: { kind: 'unreadable', repeat: true }, content: null }),
-      }),
-    );
-    fireEvent.click(within(banner()).getByTitle('Try again'));
-    await waitFor(() => expect(banner().querySelector('.panel-failure__retry-failed')).not.toBeNull());
-
-    pushNotice(4, { kind: 'deleted' });
-
-    expect(banners()).toHaveLength(1);
-    expect(banner().querySelector('.panel-failure__headline')?.textContent).toMatch(/no longer exists/i);
-    expect(banner().querySelector('.panel-failure__retry-failed')).toBeNull();
-    expect(banner()).not.toHaveClass('panel-failure--flash');
+    expect(banner().querySelector('.panel-failure__headline')?.textContent).toMatch(/could not be read or does not exist/i);
   });
 });
 
@@ -268,7 +251,7 @@ describe('a deleted file keeps its document in place under the banner (044 FR-02
     pushNotice(2, { kind: 'deleted' });
 
     expect(banners()).toHaveLength(1);
-    expect(banner().querySelector('.panel-failure__headline')?.textContent).toMatch(/no longer exists/i);
+    expect(banner().querySelector('.panel-failure__headline')?.textContent).toMatch(/could not be read or does not exist/i);
     // The document stays: visible, readable, scrolled where the reader was.
     expect(body()).toBeVisible();
     expect(body()).not.toHaveAttribute('inert');

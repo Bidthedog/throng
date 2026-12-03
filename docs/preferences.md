@@ -895,21 +895,6 @@ An editor a sub-workspace owns has no project folder to start from, so `full` sh
 drive or root, such as `D:\notes\todo.md`. A project editor mirrored into a sub-workspace follows **Project
 editor path display** instead.
 
-### Warn on missing file
-
-**Cog › Settings › Editor**
-
-`editor.warnOnMissingFile`
-
-Raise a notice for an editor whose file is missing or has been deleted.
-
-**Default:** on · **Values:** on · off
-
-throng checks when you switch to a tab: each editor in it whose file has gone, been moved or renamed
-outside throng gets a line in one notice, which grows as you visit more tabs. A file that cannot be opened
-for another reason, such as being too large, is reported whatever this says. Off, those editors stay in
-their panels and raise no notice.
-
 ### Editor default word wrap
 
 **Cog › Settings › Editor**

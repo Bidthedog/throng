@@ -57,7 +57,7 @@ import { useProjects } from '../state/projects-store.js';
 import { useServices } from '../composition-root.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { panelFailureText } from '../common/notice-text.js';
-import { retryPanelFailure } from '../common/panel-failure-banner.js';
+import { bannerRaisedAt, retryPanelFailure } from '../common/panel-failure-banner.js';
 import { panelSubject, usePanelPlace } from '../common/panel-subject.js';
 import { useCopyToClipboard } from '../common/use-copy.js';
 import { useContextMenu } from '../context-menu-provider.js';
@@ -939,13 +939,13 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
                   if (terminalFailure) {
                     extras.terminal?.copyDetails();
                   } else if (editorFailure) {
-                    copyToClipboard(panelFailureText(editorFailure), editorFailure.subject);
+                    copyToClipboard(panelFailureText({ ...editorFailure, raisedAt: bannerRaisedAt(panel.id) }), editorFailure.subject);
                   } else if (previewBanner) {
                     // 044 — the facts of the preview banner ON SCREEN (a failure's, or a file notice's),
                     // assembled the way that banner assembles them, so the two copies are identical.
                     const subject = panelSubject(place);
                     const facts = shownPreviewFailureFacts(previewBanner, previewUi?.filePath, os);
-                    copyToClipboard(panelFailureText({ ...facts, subject }), subject);
+                    copyToClipboard(panelFailureText({ ...facts, subject, raisedAt: bannerRaisedAt(panel.id) }), subject);
                   }
                 },
                 // A terminal clears through its own path, which remembers its settings first (029 FR-004a).
