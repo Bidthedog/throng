@@ -12,6 +12,46 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.1.1 → 9.2.0
+Bump rationale: MINOR. Spec 083 (#442), scope model approved by the maintainer 2026-12-03: one chord convention per
+                scope (app, pane, panel, content), with the modifiers taken from what ships "by the route of least
+                resistance". The three modifier tiers become three chord families over those four scopes.
+                Argued against the project's own test:
+                - Not MAJOR: no default that complied with 9.1.1 fails 9.2.0. Narrowing the panel family to
+                  `Ctrl+Alt` would catch the only two `Ctrl+Shift` defaults the old tier 2 admitted
+                  (`file.newFolder`, `terminal.scrollLine*`), and both join the recorded exceptions until spec 083
+                  reviews them. Close, split and maximise move from "panel or pane" to the pane scope, whose family
+                  is the window family their chords already use. The keypad route of *A default chord is the same
+                  on every platform* is untouched; spec 083 Phase 2b retires it with the fix.
+                - MINOR, which decides it: new obligations. Every command needs a scope in a compiled register, the
+                  ten reference layouts replace two seven-layout lists, and a layout-matrix test must list every
+                  keypad-only or unreachable default. 7.6.0 (`help.open`) and 7.4.0 (multi-stroke chords) set the
+                  precedent: an exhaustive exception list extended, and tier boundaries redrawn without moving a
+                  shipped default, were MINOR.
+Modified principles: IV. "Three modifier tiers" → "Three chord families over four scopes": scope definitions, the
+                family per scope, the scope register (`packages/core/src/config/keybinding-scopes.ts`), the ten
+                reference layouts and the layout matrix; the window family keeps physical-key matching and names its
+                costs on the ten layouts; "mix tiers" → "mix families"; "Outside the tiers" → "Outside the families";
+                recorded exceptions gain `file.newFolder` `Ctrl+Shift+N` and `terminal.scrollLineUp/Down`
+                `Ctrl+Shift+ArrowUp/Down`. Detail in .claude/skills/throng-config-preferences/references/
+                constitution-chords.md (families table, the ten layouts and the matrix, the AltGr check on ten
+                layouts) and .claude/skills/throng-terminal-pty/references/constitution-terminals.md (heading and
+                wording only).
+Added sections: constitution-chords.md › The ten reference layouts and the layout matrix. Removed sections: none.
+Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (now the chord-family guard, reading the register);
+                packages/ui/tests/unit/keybinding-layout-matrix.test.ts (new); packages/ui/tests/unit/
+                keybinding-audit.test.ts (the audit table, new).
+Templates requiring updates: ✅ .specify/templates/plan-template.md (its Constitution Check reads the constitution);
+                ✅ .claude/skills/throng-config-preferences/SKILL.md (new-keybinding checklist names the register and
+                the matrix); ⚠ specs 046 to 082 still say "tier 1/2/3", which the principle now maps to the families,
+                so they are left as written.
+Follow-up TODOs: spec 083 Phases 1 to 4e settle every row in specs/083-keyboard-review/phases/00-scope-model/
+                findings.md; Phase 2b removes the keypad route from *A default chord is the same on every platform*.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 9.1.0 → 9.1.1
 Bump rationale: PATCH. The maintainer, 2026-12-02: "if a PR REQUIRES a build to run, then we should add that as a check on
                 the PR rather than running it locally ... I do not want the full gate to run on PRs", then "do all three

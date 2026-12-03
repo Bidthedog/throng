@@ -1,41 +1,30 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.1.1 → 9.2.0
-Bump rationale: MINOR. Spec 083 (#442), scope model approved by the maintainer 2026-12-03: one chord convention per
-                scope (app, pane, panel, content), with the modifiers taken from what ships "by the route of least
-                resistance". The three modifier tiers become three chord families over those four scopes.
+Version change: 9.2.0 → 9.3.0
+Bump rationale: MINOR. Spec 083 Phase 1 (#442), the app scope, approved by the maintainer 2026-12-03: Settings takes
+                VS Code's `Ctrl+,` off macOS, the window zoom reset gains the main-row `0` beside the keypad zero, and
+                the window family matches the `=` and `-` keys physically.
                 Argued against the project's own test:
-                - Not MAJOR: no default that complied with 9.1.1 fails 9.2.0. Narrowing the panel family to
-                  `Ctrl+Alt` would catch the only two `Ctrl+Shift` defaults the old tier 2 admitted
-                  (`file.newFolder`, `terminal.scrollLine*`), and both join the recorded exceptions until spec 083
-                  reviews them. Close, split and maximise move from "panel or pane" to the pane scope, whose family
-                  is the window family their chords already use. The keypad route of *A default chord is the same
-                  on every platform* is untouched; spec 083 Phase 2b retires it with the fix.
-                - MINOR, which decides it: new obligations. Every command needs a scope in a compiled register, the
-                  ten reference layouts replace two seven-layout lists, and a layout-matrix test must list every
-                  keypad-only or unreachable default. 7.6.0 (`help.open`) and 7.4.0 (multi-stroke chords) set the
-                  precedent: an exhaustive exception list extended, and tier boundaries redrawn without moving a
-                  shipped default, were MINOR.
-Modified principles: IV. "Three modifier tiers" → "Three chord families over four scopes": scope definitions, the
-                family per scope, the scope register (`packages/core/src/config/keybinding-scopes.ts`), the ten
-                reference layouts and the layout matrix; the window family keeps physical-key matching and names its
-                costs on the ten layouts; "mix tiers" → "mix families"; "Outside the tiers" → "Outside the families";
-                recorded exceptions gain `file.newFolder` `Ctrl+Shift+N` and `terminal.scrollLineUp/Down`
-                `Ctrl+Shift+ArrowUp/Down`. Detail in .claude/skills/throng-config-preferences/references/
-                constitution-chords.md (families table, the ten layouts and the matrix, the AltGr check on ten
-                layouts) and .claude/skills/throng-terminal-pty/references/constitution-terminals.md (heading and
-                wording only).
-Added sections: constitution-chords.md › The ten reference layouts and the layout matrix. Removed sections: none.
-Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (now the chord-family guard, reading the register);
-                packages/ui/tests/unit/keybinding-layout-matrix.test.ts (new); packages/ui/tests/unit/
-                keybinding-audit.test.ts (the audit table, new).
-Templates requiring updates: ✅ .specify/templates/plan-template.md (its Constitution Check reads the constitution);
-                ✅ .claude/skills/throng-config-preferences/SKILL.md (new-keybinding checklist names the register and
-                the matrix); ⚠ specs 046 to 082 still say "tier 1/2/3", which the principle now maps to the families,
-                so they are left as written.
-Follow-up TODOs: spec 083 Phases 1 to 4e settle every row in specs/083-keyboard-review/phases/00-scope-model/
-                findings.md; Phase 2b removes the keypad route from *A default chord is the same on every platform*.
+                - Not MAJOR: no default that complied with 9.2.0 fails 9.3.0, and no guarantee is withdrawn. The
+                  keypad zero stays `zoom.reset`'s first chord; the main-row `0` is added, as 046 FR-127 added it to
+                  `panel.zoomReset` under 7.x without a MAJOR bump. The typed-character guard on `=` and `-` stays
+                  for the panel family, where AltGr types; the window family already matched every other key
+                  physically and already accepted that cost.
+                - MINOR, which decides it: two entries join exhaustive lists (the recorded exceptions gain
+                  `app.settings` `Ctrl+,`; the one-chord rule's exceptions gain `zoom.reset`'s main-row `0`), as
+                  7.6.0 (`help.open`) and 5.10.0 (`panel.toggleMaximise`) did.
+Modified principles: IV. One keyboard chord per command: the exceptions name `zoom.reset`'s `Ctrl+Shift+Alt+0`. Recorded
+                exceptions: `app.settings` `Ctrl+,`. Detail in .claude/skills/throng-config-preferences/references/
+                constitution-chords.md (the keypad `0` bullet, and a new bullet on the window family's physical
+                `=` and `-`).
+Added sections: none. Removed sections: none.
+Enforcement: packages/core/src/config/keybinding-scopes.ts (CHORD_FAMILY_EXCEPTIONS gains `app.settings|Ctrl+,`);
+                packages/core/tests/unit/keybindings-tiers.test.ts (MULTI_CHORD_EXCEPTIONS gains `zoom.reset`);
+                packages/core/tests/unit/keybindings-083-app-scope.test.ts, chord-capture.test.ts and
+                packages/ui/tests/unit/window-zoom-physical-keys.test.ts (new cases).
+Templates requiring updates: none.
+Follow-up TODOs: none.
 -->
 
 # throng Constitution
@@ -213,7 +202,8 @@ modifiers. The binding detail of the rules below is in the `throng-config-prefer
   by the layout-matrix test. A default that is keypad-only or unreachable on one of them MUST be on
   that test's recorded list, and the list only shrinks.
 - **One keyboard chord per command, plus at most one mouse gesture**, with only the exceptions the
-  reference names: `menu.open`'s Menu key and `panel.zoomReset`'s main-row `Ctrl+Alt+0`.
+  reference names: `menu.open`'s Menu key, and the main-row `0` beside the keypad zero for
+  `panel.zoomReset` (`Ctrl+Alt+0`) and `zoom.reset` (`Ctrl+Shift+Alt+0`).
 - **The keypad `+` and `-` are the same binding as the main-row key**, and **the keypad `0` is a key
   of its own**; every resolver and the capture modal MUST treat these keys, and the docs and UI MUST
   write them, as the reference states.
@@ -247,6 +237,9 @@ modifiers. The binding detail of the rules below is in the `throng-config-prefer
   - **`file.newFolder` `Ctrl+Shift+N` and `terminal.scrollLineUp` / `terminal.scrollLineDown`
     `Ctrl+Shift+ArrowUp` / `ArrowDown`**, kept from the old tier 2, which allowed `Ctrl+Shift`, until
     spec 083 reviews them (Phases 4d and 4a).
+  - **`app.settings` `Ctrl+,`** (spec 083 Phase 1), VS Code's Settings chord and the same chord macOS
+    ships as `Cmd+,`, by the maintainer's decision. A shell reads nothing on `Ctrl+,`, so it needs no
+    terminal-tier entry.
 - **The families never override the terminal tiers above.** A reserved chord stays untakeable whatever
   family it is in, and a shadowable chord still needs a recorded exception; which modifier-encoded
   chords stay subject to the terminal tiers is in the `throng-terminal-pty` skill
@@ -689,4 +682,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.2.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-03
+**Version**: 9.3.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-03
