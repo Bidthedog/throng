@@ -61,6 +61,8 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- Double-clicking a file whose path has a full stop followed by a space (such as `A. B. Person - CV.docx`) opens it
+  in its default program, rather than saying it is no longer there. ([#789](https://github.com/Bidthedog/throng/issues/789))
 - The attention count on the collapsed Projects rail sits centred under the rail's label. ([#786](https://github.com/Bidthedog/throng/issues/786))
 - A Markdown or other preview whose file is deleted says so in a banner straight away and keeps its document in
   place, and clicking it no longer raises a notice each time. ([#778](https://github.com/Bidthedog/throng/issues/778))

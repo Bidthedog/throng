@@ -52,7 +52,7 @@ describe('a preview link to a binary file (FR-131)', () => {
     p.preview.navigate.mockResolvedValue({ kind: 'openedInEditor' });
     fireEvent.click(screen.getByText('Logo'), { ctrlKey: true });
     await waitFor(() => expect(p.links.open).toHaveBeenCalledTimes(1));
-    expect(p.links.open.mock.calls[0]![0]).toMatchObject({ text: LOGO, kind: 'detectedPath', panelId: p.id });
+    expect(p.links.open.mock.calls[0]![0]).toMatchObject({ text: LOGO, kind: 'exactPath', panelId: p.id });
     await settle();
     expect(p.ws().layout?.tabs.flatMap((t) => JSON.stringify(t.root)).join('')).not.toContain('"kind":"editor"');
   });

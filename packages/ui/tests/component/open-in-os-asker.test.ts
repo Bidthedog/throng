@@ -65,7 +65,7 @@ describe('Default OS Program from a surface with no panel reaches the OS (#720, 
     await waitFor(() => expect(m!.links.open).toHaveBeenCalledTimes(1));
     await expect(m!.links.open.mock.results[0]!.value).resolves.toEqual({ ok: true });
     expect(opened).toHaveLength(1);
-    expect(opened[0]).toMatchObject({ text: GUIDE, kind: 'detectedPath', originProjectId: PROJECT });
+    expect(opened[0]).toMatchObject({ text: GUIDE, kind: 'exactPath', originProjectId: PROJECT });
   });
 
   it('the open router’s OS action (File Explorer open of a file whose default is the OS): main is asked to open it', async () => {
@@ -78,6 +78,6 @@ describe('Default OS Program from a surface with no panel reaches the OS (#720, 
     await waitFor(() => expect(m!.links.open).toHaveBeenCalledTimes(1));
     await expect(m!.links.open.mock.results[0]!.value).resolves.toEqual({ ok: true });
     expect(opened).toHaveLength(1);
-    expect(opened[0]).toMatchObject({ text: GUIDE, kind: 'detectedPath', originProjectId: PROJECT });
+    expect(opened[0]).toMatchObject({ text: GUIDE, kind: 'exactPath', originProjectId: PROJECT });
   });
 });

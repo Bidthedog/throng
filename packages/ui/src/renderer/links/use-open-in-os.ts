@@ -45,7 +45,7 @@ export function useOpenInOs(): (absPath: string, projectId?: string, panelId?: s
   return useCallback(async (absPath, projectId, panelId) => {
     const outcome = await osLinkActions().openInOsDefaultProgram({
       text: absPath,
-      kind: 'detectedPath',
+      kind: 'exactPath', // issue 789: a path the File Explorer holds, not text to re-detect
       // Identifies the asker only; it carries no authority (core `LinkResolutionRequest.panelId`).
       panelId: panelId || OPEN_IN_OS_ASKER,
       ...(projectId ? { originProjectId: projectId } : {}),
