@@ -142,7 +142,16 @@ function insertCountProblem(text: string, noun: 'Rows' | 'Columns'): string | nu
   return typedProblem(text, insertCountField(noun));
 }
 
-type GridEditAnswer = Awaited<ReturnType<NonNullable<NonNullable<NonNullable<Window['throng']>['preview']>['gridEdit']>>>;
+/**
+ * 081 FR-088 (#791) — `range` without the entry column: the clipboard holds the file's columns only. Null when the
+ * range lies wholly in the entry column, which holds nothing to copy.
+ */
+function dataColumnsOf(range: GridRange, colCount: number): GridRange | null {
+  const last = Math.max(1, colCount) - 1;
+  return range.left > last ? null : { ...range, right: Math.min(range.right, last) };
+}
+
+type GridEditAnswer =Awaited<ReturnType<NonNullable<NonNullable<NonNullable<Window['throng']>['preview']>['gridEdit']>>>;
 
 /** 074 FR-104 — the CSV provider's panel type label, as the panel title shows it ("CSV Preview"). */
 const CSV_PREVIEW_LABEL = previewPanelTypeLabel(SHIPPED_PREVIEW_PROVIDERS.get('csv') ?? { displayName: 'CSV' });
@@ -392,13 +401,15 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   const copyFormat = settings.editor.previews.copyFormat;
   // FR-038a — what a copy or cut held, when it was whole rows or whole columns, for Insert Copied Rows / Columns.
   const copy = useCallback(
-    (range: GridRange, format: PreviewCopyFormat = copyFormat) => {
+    (selected: GridRange, format: PreviewCopyFormat = copyFormat) => {
       const sel = gridRef.current?.getSelection();
+      const range = dataColumnsOf(selected, colCount);
+      if (range === null) return;
       void copyGridRange(range, getCell, format, (copied, selected) => onCopyCapped?.(copied, selected, GRID_MAX_CELLS, 'copy')).then((ok) => {
         if (ok && sel !== undefined) recordCopy(sel, range, rowCount, getCell);
       });
     },
-    [copyFormat, getCell, onCopyCapped, rowCount],
+    [colCount, copyFormat, getCell, onCopyCapped, rowCount],
   );
 
   /*
@@ -433,7 +444,10 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   }, [panelId]);
 
   const cut = useCallback(
-    (sel: GridSelection, range: GridRange) => {
+    (sel: GridSelection, selected: GridRange) => {
+      // FR-088 — the entry column holds nothing to cut.
+      const range = dataColumnsOf(selected, colCount);
+      if (range === null) return;
       // FR-024 (T082) — a cut past the cell bound copies what it can and removes nothing: never cells the clipboard lacks.
       let capped = false;
       void copyGridRange(range, getCell, copyFormat, (copied, selected) => {
@@ -460,7 +474,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
         }
       });
     },
-    [clearRange, copyFormat, getCell, onCopyCapped, rowCount, send],
+    [clearRange, colCount, copyFormat, getCell, onCopyCapped, rowCount, send],
   );
 
   const history = useCallback(
@@ -755,6 +769,9 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
         // 081 FR-080 — one empty row to type into after the last record; the document gains it only when a value is
         // written there (setCells at row `rowCount`, padded to the file's width by csvSetCells).
         entryRow
+        // 081 FR-085 (#791) — one empty column to type into after the last; a value written there widens every record
+        // of the file's width by one field (csvSetCells), as one undo step.
+        entryColumn
         colCount={colCount}
         getCell={getCell}
         editable

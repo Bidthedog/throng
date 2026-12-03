@@ -138,7 +138,7 @@ test('MT-05: a large real-world flowchart in a folder with a space and capitals 
   // Mermaid wraps a label at the node's width, and where it wraps depends on the runner's fonts: a wrapped
   // "Catalog Service" is two <tspan>s whose text joins with no space ("CatalogService" on hosted Linux).
   await expect(svg).toContainText(/Catalog\s*Service/);
-  await expect(win.getByTestId(`diagram-notice-${id}-diagram-0`)).toHaveCount(0);
+  await expect(win.getByTestId(`preview-mermaid-notice-${id}`)).toHaveCount(0);
 });
 
 test('MT-01: a followed #heading below drawing diagrams ends at the top of the body once they have drawn', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
@@ -169,10 +169,10 @@ test('MT-01: a followed #heading below drawing diagrams ends at the top of the b
   expect(Math.abs(measured)).toBeLessThanOrEqual(2);
 });
 
-test('a Mermaid source that does not parse shows the inline notice instead of a drawing', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+test('a Mermaid source that does not parse shows the shared banner instead of a drawing', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
   const win = shared!.win;
   const id = await previewFromTree(win, 'broken.mmd');
-  const notice = win.getByTestId(`diagram-notice-${id}-diagram-0`);
+  const notice = win.getByTestId(`preview-mermaid-notice-${id}`);
   await expect(notice).toBeVisible({ timeout: 15_000 });
   await expect(notice).toContainText('This diagram could not be drawn');
   // Never drawn, so there is no last good diagram to keep beneath it.

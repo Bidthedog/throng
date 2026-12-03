@@ -78,18 +78,18 @@ describe('a standalone Mermaid preview (FR-042, FR-043)', () => {
     await waitFor(() => expect(frame()?.querySelector('svg text')?.textContent).toBe('graph LR; X-->Y'));
   });
 
-  it('a source that does not parse shows the inline notice, and the last good diagram stays dimmed (FR-044)', async () => {
+  it('a source that does not parse shows the shared banner (#790), and the last good diagram stays dimmed (FR-044)', async () => {
     const m = await mount('graph TD; A-->B\n');
     await waitFor(() => expect(frame()?.querySelector('svg')).toBeTruthy(), COLD);
     m.push(previewUpdate({ panelId: m.id, filePath: FILE, providerId: 'mermaid', revision: 2, content: { kind: 'text', text: 'graph TD; INVALID\n' } }));
-    const notice = await screen.findByTestId(`diagram-notice-${m.id}-diagram-0`);
+    const notice = await screen.findByTestId(`preview-mermaid-notice-${m.id}`);
     expect(notice).toHaveTextContent('Parse error on line 2:');
     expect(frame()!.classList.contains('preview-diagram-frame--dimmed')).toBe(true);
   });
 
   it('never rendered and invalid: the notice alone', async () => {
     const m = await mount('INVALID\n');
-    await screen.findByTestId(`diagram-notice-${m.id}-diagram-0`, {}, COLD);
+    await screen.findByTestId(`preview-mermaid-notice-${m.id}`, {}, COLD);
     expect(frame()).toBeNull();
   });
 });

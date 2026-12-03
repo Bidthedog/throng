@@ -982,6 +982,15 @@ restart; Back again. Repeat in a preview by following links.
     sits in counts as naming the file (`git worktree remove` reports the folders it takes), and the File Explorer
     following the active preview to a file whose folder is gone raises nothing (004 FR-010, 026 FR-021: a listing
     nobody asked for).
+  - **FR-026c** *(added 2026-12-03, #790, maintainer)*: While FR-026's banner stands, it is the **only** notice the
+    preview shows about its file. A body that tries to load the file again and fails (the panel remounts after a
+    project switch and reads the missing bytes) shows no banner of its own, and neither does the panel's body-load
+    failure. A body shows its own failure (a workbook it cannot read, a PDF it cannot display, a file that holds no
+    picture, a Mermaid or SVG file it cannot draw) only while no file notice stands, through the shared banner above the
+    body (030 US4, #779). A Mermaid, SVG or image FILE is its one drawing, so a draw that fails is the panel's failure
+    and shows there; only a diagram or picture embedded in a Markdown document keeps its notice inline, beside it in
+    the document (054 FR-048). A picture that fails to load because its file cannot be read says so, never "This file is not
+    an image throng can show."
 - **FR-027**: When a parented preview's file stops matching its provider (the parent saves it as a
   different type), the preview MUST show one inline notice saying the file type has no preview, with
   Close as its action. This **supersedes 030 FR-042** (Try again and Clear panel type on every banner)

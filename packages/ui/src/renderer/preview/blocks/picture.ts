@@ -16,7 +16,7 @@
  * The rasteriser draws a wrapper from the bytes its renderer registers (`registerRasterSource`): the SVG source as a
  * blob, or a raster file's bytes read through the preview protocol by `readSource`, so the canvas is never tainted.
  */
-import { formatGrouped } from '@throng/core';
+import { formatGrouped, logExpected } from '@throng/core';
 import { registerRasterSource } from '../diagram/rasterise.js';
 import type { BlockRenderer, BlockRendererEntry } from './block-renderers.js';
 
@@ -245,7 +245,16 @@ export interface ImageEntryOptions {
   reducedMotion?: () => boolean;
   /** The picture's alternative text, where the document gives one. */
   alt?: (url: string) => string | undefined;
+  /**
+   * #790 — whether the file behind `url` can be read at all, asked only once the picture failed to load. A file that
+   * cannot be read (gone, refused) is named as such, never as "not an image". Absent, every failure reads as the latter.
+   */
+  readable?: (url: string) => Promise<boolean>;
 }
+
+/** #790 — what a picture that failed to load says: the file could not be read, or it holds no image throng can show. */
+export const PICTURE_UNREADABLE = 'The picture could not be read.';
+export const PICTURE_UNSHOWABLE = 'This file is not an image throng can show.';
 
 /** 074 FR-026 — the first frame of `blob` as a PNG (an animated GIF, WebP or APNG stops). */
 async function firstFramePng(blob: Blob): Promise<Blob> {
@@ -276,21 +285,29 @@ export function imageUrlEntry(options: ImageEntryOptions = {}): BlockRendererEnt
   const loader = options.loader ?? browserPictureLoader;
   const renderer: BlockRenderer = {
     async render(url) {
-      const unshowable = 'This file is not an image throng can show.';
+      const failed = async (): Promise<Error> => {
+        const readable =
+          options.readable === undefined ||
+          (await options.readable(url).catch((error: unknown) => {
+            logExpected('picture: read a picture that would not load', 'the read failing too means the file cannot be read, and the notice says so', error);
+            return false;
+          }));
+        return new Error(readable ? PICTURE_UNSHOWABLE : PICTURE_UNREADABLE);
+      };
       let size: { width: number; height: number };
       try {
         // FR-025 — measured before it is decoded, so a picture over the bound is refused without decoding it.
         size = await (loader.measure ?? loader.load).call(loader, url);
       } catch {
-        throw new Error(unshowable);
+        throw await failed();
       }
-      if (!(size.width > 0 && size.height > 0)) throw new Error(unshowable);
+      if (!(size.width > 0 && size.height > 0)) throw new Error(PICTURE_UNSHOWABLE);
       if (size.width * size.height > MAX_IMAGE_PIXELS) throw new Error(tooManyPixelsMessage(size.width, size.height));
       if (loader.measure !== undefined) {
         try {
           await loader.load(url);
         } catch {
-          throw new Error(unshowable);
+          throw await failed();
         }
       }
       options.onMeasured?.(size);
@@ -304,7 +321,7 @@ export function imageUrlEntry(options: ImageEntryOptions = {}): BlockRendererEnt
       if (readBytes !== undefined) {
         registerRasterSource(wrapper, async () => {
           const blob = await readBytes(url);
-          if (blob === null) throw new Error('The picture could not be read.');
+          if (blob === null) throw new Error(PICTURE_UNREADABLE);
           return blob;
         });
       }

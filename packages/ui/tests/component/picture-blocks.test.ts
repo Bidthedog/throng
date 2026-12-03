@@ -165,6 +165,14 @@ describe('imageUrlEntry (FR-020 – FR-025)', () => {
     const renderer = await imageUrlEntry({ loader: { load: () => Promise.reject(new Error('EncodingError: xyz')) } }).load();
     await expect(renderer.render('u', { theme: {} as never })).rejects.toThrow('This file is not an image throng can show.');
   });
+
+  it('names a file it cannot read as unread, not as "not an image" (#790)', async () => {
+    const failing = { load: () => Promise.reject(new Error('404')) };
+    const gone = await imageUrlEntry({ loader: failing, readable: () => Promise.resolve(false) }).load();
+    await expect(gone.render('u', { theme: {} as never })).rejects.toThrow('The picture could not be read.');
+    const there = await imageUrlEntry({ loader: failing, readable: () => Promise.resolve(true) }).load();
+    await expect(there.render('u', { theme: {} as never })).rejects.toThrow('This file is not an image throng can show.');
+  });
 });
 
 describe('the reduced-motion first frame (074 FR-026)', () => {

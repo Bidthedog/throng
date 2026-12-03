@@ -428,6 +428,22 @@ Terminals do not. Every panel type with a status strip gains the same highlight.
   refines 073 FR-038 and FR-037c/FR-037f; 073's spec gains a note pointing here.
 - **FR-084**: Empty rows already in the document, Insert Row Above/Below, paste past the last row, the file's line
   endings and final newline, and the read-only spreadsheet preview MUST be unchanged.
+- **FR-085** *(added 2026-12-03, #791, maintainer)*: The CSV Preview Editor MUST show one empty entry column after the
+  file's last column, its letter cell empty, as FR-080 shows the entry row. While it is empty, the document MUST have
+  no field for it. A read-only grid (the spreadsheet preview) MUST NOT show one.
+- **FR-086** *(added 2026-12-03, #791, maintainer)*: Clicking, selecting, tabbing or moving into the entry column, or
+  clearing it, MUST write nothing. Tab, the arrow keys and End reach it, as Tab, the arrow keys and Ctrl+End reach the
+  entry row (FR-082).
+- **FR-087** *(added 2026-12-03, #791, maintainer)*: Typing or pasting a value into an entry-column cell MUST add the
+  column to the document as one undo step with the value: every record as wide as the file gains one empty field in
+  the file's delimiter, and the typed cell holds the value, quoted where the file's quoting needs it. A new entry
+  column MUST then appear after it. A value in the entry row's entry-column cell adds the row and the column together.
+  Undo MUST remove the column and the value together. A record shorter than the file is left alone, as 073's ragged-row
+  edge case leaves it. This refines that edge case for a value past the file's last column, which now widens the
+  file rather than one record.
+- **FR-088** *(added 2026-12-03, #791, maintainer)*: The entry column MUST stay out of Save, the clipboard, the column
+  count, Select All, whole-row ranges and column fitting. On its letter's menu, Cut, Delete Column, Insert Column
+  Left and the column sizing rows MUST be drawn disabled, never hidden, as FR-083 draws the entry row's.
 
 #### Focus Mode status strips (US10, #727)
 

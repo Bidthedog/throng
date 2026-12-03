@@ -50,6 +50,11 @@ grid.
 To add a row at the end, type into the empty row below the last one. It joins the file only once you type or paste
 into it, and a new empty row appears under it.
 
+To add a column at the end, type into the empty column after the last one, which has no letter. Clicking it or
+pressing **Tab** into it adds nothing. Once you type or paste into one of its cells, every row gets the new column,
+your value lands in that cell, and a new empty column appears after it. One Undo takes the column and the value
+out together.
+
 A new, empty CSV takes inserted rows and columns too, before it holds any data: each one is written as a line of
 empty fields, separated by commas.
 

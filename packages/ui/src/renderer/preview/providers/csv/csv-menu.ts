@@ -23,6 +23,8 @@ import type { MenuAction } from '../../../workspace/context-menu.js';
 
 /** 081 FR-083 — why an operation that needs a real row is drawn disabled on the entry row. */
 const ENTRY_ROW_REASON = 'This row is not in the file yet. Type into it to add it.';
+/** 081 FR-088 (#791) — why an operation that needs a real column is drawn disabled on the entry column. */
+const ENTRY_COLUMN_REASON = 'This column is not in the file yet. Type into it to add it.';
 
 /** T8 — where a counted insert goes, and what it inserts. */
 export type InsertManyKind = 'rowsAbove' | 'rowsBelow' | 'columnsLeft' | 'columnsRight';
@@ -188,15 +190,21 @@ export function csvGridMenu(args: CsvGridMenuArgs): MenuAction[] {
       ...sizing,
     );
   } else if (target.kind === 'column') {
+    // 081 FR-088 (#791) — the entry column is not a column of the file: what needs a real column draws disabled.
+    const onEntryColumn = target.col >= colCount;
+    const needsRealColumn = onEntryColumn ? { disabled: true, title: ENTRY_COLUMN_REASON } : {};
+    // As on the entry row, a blank file has no real column for Insert Left to need; its Delete Column keeps its own
+    // reason.
+    const leftNeeds = colCount === 0 ? {} : needsRealColumn;
     items.push(
-      cutItem(false),
+      { ...cutItem(false), ...needsRealColumn },
       ...copyItems,
       pasteItem,
       clearCells,
-      deletes.columns,
+      { ...deletes.columns, ...leftNeeds },
       ...historyItems,
-      insertSubmenu([insertOne[2]!, insertOne[3]!, insertMany[2]!, insertMany[3]!, ...insertCopied]),
-      ...(sizing.length > 0 ? sizing : gridColumnSizingRows([target.col], a)),
+      insertSubmenu([{ ...insertOne[2]!, ...leftNeeds }, insertOne[3]!, { ...insertMany[2]!, ...leftNeeds }, insertMany[3]!, ...insertCopied]),
+      ...(sizing.length > 0 ? sizing : gridColumnSizingRows([target.col], a).map((row) => ({ ...row, ...needsRealColumn }))),
     );
   } else if (target.kind === 'corner') {
     // T13 — the corner selected every cell: only what acts on all of them. Nothing that acts on the active cell or a

@@ -92,6 +92,23 @@ describe('csvSetCells', () => {
     expect(edit('', (m) => csvSetCells(m, '', [{ row: 0, col: 0, value: 'hello' }]))).toBe('hello');
   });
 
+  // 081 FR-087 (#791) — a value past the file's last column adds the column: every record as wide as the file gains
+  // the empty fields to reach it, in one change list.
+  it('widens every full-width record when a value lands past the last column, leaving a short record alone', () => {
+    const text = 'a,b\r\n1,2\r\n3\r\n';
+    expect(edit(text, (m) => csvSetCells(m, text, [{ row: 1, col: 2, value: 'x' }]))).toBe('a,b,\r\n1,2,x\r\n3\r\n');
+  });
+
+  it('widens the file and adds the entry row together when both lie past the data', () => {
+    const text = 'a;b\n1;2';
+    expect(edit(text, (m) => csvSetCells(m, text, [{ row: 2, col: 2, value: 'x;y' }]))).toBe('a;b;\n1;2;\n;;"x;y"');
+  });
+
+  it('writes nothing for an empty value past the last column', () => {
+    const text = 'a,b\n1,2\n';
+    expect(csvSetCells(parseCsv(text), text, [{ row: 0, col: 2, value: '' }])).toEqual([]);
+  });
+
   it('makes no change for a value already there, or an empty value past the end', () => {
     const text = 'a,b\n1\n';
     const m = parseCsv(text);
