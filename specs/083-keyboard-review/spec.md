@@ -63,6 +63,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 - Q: How does the keyboard reach a project's or sub-workspace's own buttons? → A: Left and Right move between them
   once the row is focused, Up and Down stay between rows, and the buttons show as soon as the row is focused (FR-024).
 - Q: What should Escape do while a colour picker is open? → A: Close it, everywhere in the app (FR-025).
+- Q: What should Enter do on a File Explorer toolbar button reached by Tab? → A: Press that button, acting on the
+  selection as a click does, never open the tree's focused file (FR-026).
 
 ## Phases
 
@@ -239,6 +241,8 @@ focus lands on the target, then presses the way back.
   the keyboard has the row or one of them, as on hover. The row stays the list's one Tab stop (FR-020).
 - **FR-025**: Escape MUST close the open colour picker wherever it is drawn, before any other handler takes the key,
   and return focus to the field that opened it. Only the picker closes: a form, dialog or Focus Mode around it stays.
+- **FR-026**: Enter or Space on a File Explorer toolbar button MUST press that button, as a click does. The tree's
+  own Enter (open a file, toggle a folder, 006 FR-013) and its root-row Space MUST act only on keys from the tree.
 
 ### Key Entities
 
