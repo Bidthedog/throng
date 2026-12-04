@@ -390,6 +390,18 @@ Terminals do not. Every panel type with a status strip gains the same highlight.
   the list's top or bottom may stop it short), and flash the row once. The active preview's source MUST carry the same
   active-file mark as the active editor's file, whatever the follow setting says. This refines FR-061's "as Follow the
   active editor does", which the preview's unmarked row did not meet.
+- **FR-061b** *(added 2026-12-04, #800, maintainer; refines FR-061a)*: A file the File Explorer opens itself (a click,
+  Enter, a double click, Open In, Open Preview) MUST NOT be revealed when its panel becomes active: the tree MUST NOT
+  scroll, flash the row or change the selection for it, nor for any change of the active panel on the way to it (a
+  reused preview made active while it still shows its previous file). Only an active panel that changes from outside
+  the tree is followed. Two quick clicks MUST leave the second file selected, whichever open lands last. Why: the reveal scrolled
+  the clicked row to the middle, so the rows moved under the pointer and a quick second click landed on another file.
+- **FR-061c** *(added 2026-12-04, #800, maintainer; refines FR-061a and #188's mark)*: While the File Explorer is the
+  active pane, or holds the keyboard, only the rows the user selected (a click, Ctrl+click, Shift+click) MUST be
+  highlighted; the active-file mark MUST draw nothing there. The mark MUST show only while a panel has focus. With
+  Follow the active file on, a panel the user activates MUST replace the tree's selection with its file. Why: after a
+  click on a file the OS opens, the file the active preview showed kept its mark beside the new selection, and read as
+  a second selection the File Explorer's actions did not act on.
 - **FR-062**: A preview with no source, or a source outside the project root, MUST leave the tree unchanged.
 - **FR-063**: The two follow settings MUST be independent. *Superseded by FR-063a.*
 - **FR-063a** (#794, supersedes FR-060's separate setting and FR-063): One setting, **Follow the active file**
