@@ -1,7 +1,7 @@
 # Phase 2a decisions: side panes, Find in Files and Quick Open
 
-Status: **approved** by the maintainer, 2026-12-04. The Find in Files route's way back is open: see
-[routes.md](../../routes.md).
+Status: **approved** by the maintainer, 2026-12-04, with two amendments the same day: Find in Files' way back is
+Escape (FR-018), and Tab stays inside the panel or pane (FR-017). [routes.md](../../routes.md) holds the routes.
 
 Eight pane-scope commands. All eight fit the window family or a recorded exception, the layout matrix finds no gap,
 and each is the same chord on every platform (Cmd for Ctrl on macOS). The
@@ -34,7 +34,7 @@ most exist already (`side-pane-focus-commands.test.ts`, `quick-open-header.test.
 | Any surface | File Explorer | `Ctrl+Shift+Alt+M` | `Ctrl+Shift+Alt+N` |
 | A side pane | The active panel | `Ctrl+Shift+Alt+N` | `Ctrl+Shift+Alt+B` / `M` |
 | Any surface | Quick Open | `Ctrl+Shift+T` | `Escape`, to where focus was |
-| Any surface | Find in Files | `Ctrl+Shift+F` | `Ctrl+Shift+Alt+N` |
+| Any surface | Find in Files | `Ctrl+Shift+F` | `Escape`, to the panel it was opened from |
 
 Routes without a test get one at the lowest layer that can see the focus move.
 

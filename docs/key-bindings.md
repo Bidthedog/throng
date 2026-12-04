@@ -1282,6 +1282,8 @@ Search every file in the project and show the matches in a results panel.
 
 **Default:** `Ctrl+Shift+F` · **Scope:** Everywhere
 
+`Escape` in the search or replacement box takes you back to the panel you opened Find in Files from.
+
 ### Replace in files
 
 **Cog › Key Bindings › Search**

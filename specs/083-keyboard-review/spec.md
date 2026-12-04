@@ -45,6 +45,11 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 
 - Q: Are the Phase 2a decisions approved? → A: Yes, as written in
   [phases/02a-side-panes/decisions.md](./phases/02a-side-panes/decisions.md): no chord changes, and the five routes.
+- Q: Find in Files is the active panel once opened, so `Ctrl+Shift+Alt+N` cannot take focus back out. What is its
+  way back? → A: Escape in its inputs returns to the panel it was opened from (FR-018). Find in Files is just
+  another panel, so the `Ctrl+Shift+Alt` panel moves (Phase 2b) reach it too.
+- Q: How should Tab move? → A: Only inside the current panel or pane, wrapping at the ends. The side panes are the
+  exception: the project list runs on into the sub-workspaces and back to the top (FR-017).
 
 ## Phases
 
@@ -189,6 +194,17 @@ focus lands on the target, then presses the way back.
 - **FR-015**: Every surface in the route table MUST reach every other by keyboard alone, and back.
 - **FR-016**: No default MUST depend on a numpad key, the Menu key or a dedicated navigation key without an
   alternative a compact or laptop keyboard types.
+
+**Phase 2a**
+
+- **FR-017**: Tab and Shift+Tab MUST stay inside the panel or side pane that holds focus, wrapping from its last
+  control to its first and back. A side pane is one loop across its sections: past the last sub-workspace, Tab
+  returns to the top of the project list. A surface that handles Tab itself (an editor indenting, a terminal, the
+  CSV grid) keeps it. Moving between panels and panes is the `focus.*` chords' job. *(Supersedes 044 FR-096b's
+  "past the last link, focus leaves the preview", and the v1 review's T11 (082), which stopped Tab at a panel's
+  edge without wrapping.)*
+- **FR-018**: Escape in Find in Files' search or replacement input MUST return focus to the panel Find in Files was
+  opened from, when that panel still exists; otherwise Escape does nothing there.
 
 ### Key Entities
 

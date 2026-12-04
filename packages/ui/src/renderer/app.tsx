@@ -70,6 +70,7 @@ import { ExternalProgramsHost } from './external-programs/external-programs-dial
 import { PreferencesPanelHost } from './preferences/preferences-panel-host.js';
 import { AboutPanelHost } from './about/about-panel-host.js';
 import { ProgramNotices } from './external-programs/program-notices.js';
+import { keepTabInPanel } from './common/panel-tab-stop.js';
 
 
 /** The middle (workspace) pane never shrinks below this; the side panes yield to
@@ -546,6 +547,7 @@ export function App(): ReactElement {
               {...leftHover}
               className={`pane pane--sidebar${leftShown ? '' : ' pane--collapsed'}${leftHover.className ? ` ${leftHover.className}` : ''}`}
               data-testid="sidebar-pane"
+              onKeyDown={keepTabInPanel}
             >
               <button
                 type="button"
@@ -637,6 +639,7 @@ export function App(): ReactElement {
               {...rightHover}
               className={`pane pane--explorer${rightShown ? '' : ' pane--collapsed'}${rightHover.className ? ` ${rightHover.className}` : ''}`}
               data-testid="file-explorer-pane"
+              onKeyDown={keepTabInPanel}
             >
               <button
                 type="button"

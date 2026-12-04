@@ -53,6 +53,7 @@ import {
   setFindInFilesScope,
 } from './find-in-files-store.js';
 import { getLastActiveFindInFiles, setLastActiveFindInFiles } from './last-active-find-in-files.js';
+import { recordFindInFilesOrigin } from './find-in-files-origin.js';
 
 /** Where the request came from. It decides seeding and nothing else (FR-031a, FR-031b). */
 export type FindInFilesRoute = 'chord' | 'toolbar' | 'contextMenu';
@@ -143,6 +144,8 @@ export function openFindInFiles(args: OpenFindInFilesArgs): string | null {
    */
   ensureFindInFilesPanel(targetId, { projectId, projectRoot, grouping });
   setLastActiveFindInFiles(tabId, targetId);
+  // 083 FR-018 — remember where the user came from, so Escape can take them back.
+  recordFindInFilesOrigin(targetId, tabId, effectiveActivePanelId(tab) ?? null);
   ws.setActivePanel(tabId, targetId);
 
   /*
