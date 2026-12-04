@@ -1493,9 +1493,9 @@ The colour of the File Explorer and Find in Files icons for data and settings fi
 
 `colours.fileIconDocument`
 
-Icons for plain text, Markdown and diffs. Empty takes the Icon Colour.
+Icons for text, Markdown, diffs, documents and Mermaid diagrams. Empty takes the Icon Colour.
 
-The colour of the File Explorer and Find in Files icons for plain text, Markdown and diffs. Leave it empty and they take the Icon Colour.
+The colour of the File Explorer and Find in Files icons for plain text, Markdown, diffs, word-processor documents and Mermaid diagrams. Leave it empty and they take the Icon Colour.
 
 ### Media File Icons
 
@@ -1526,6 +1526,16 @@ The colour of the File Explorer and Find in Files icons for archives and install
 Icons for shell and PowerShell scripts, keys and certificates. Empty takes the Icon Colour.
 
 The colour of the File Explorer and Find in Files icons for shell and PowerShell scripts, keys and certificates. Leave it empty and they take the Icon Colour.
+
+### PDF File Icons
+
+**Cog › Themes › File Explorer**
+
+`colours.fileIconPdf`
+
+The icon for a PDF document. Empty takes the Icon Colour.
+
+The colour of the File Explorer and Find in Files icon for a PDF document. Every bundled theme draws it red, lightened or darkened until it reads on the theme's backgrounds. Leave it empty and it takes the Icon Colour.
 
 ### Other File Icons
 

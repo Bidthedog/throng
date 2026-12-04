@@ -24,7 +24,9 @@ The File Explorer shows the active project as a tree, from its root folder down.
 ![The File Explorer, with src and docs expanded](images/files/browse-your-project.png)
 
 The tree updates as files change on disk. It follows the file you are working in, in an editor or a preview: the
-file flashes in the middle of the tree and keeps a quieter highlight while you work in it. Turn this off and on with
+file flashes in the middle of the tree and keeps a quieter highlight while you work in that panel. While you work in
+the File Explorer itself, only the files and folders you select are highlighted. A file you open from the
+tree itself stays where you clicked it, so the rows never move under the pointer. Turn this off and on with
 the **Follow the active file** toggle at the right of the File Explorer toolbar, or the
 [Follow the active file](../../docs/preferences.md#explorer.autoRevealActiveFile) setting.
 
@@ -185,7 +187,11 @@ When a file will not move, rename or delete, throng's notice names what holds it
 Icons and badges in the tree show each file's kind and state.
 
 1. Read the icon: it shows each file's kind and marks special folders.
-2. A badge marks a symbolic link, and a dot marks unsaved changes.
+2. A badge marks a symbolic link, and a dot marks unsaved changes. A small screen badge on the corner of a file's icon
+   means throng cannot open that file itself: a double-click opens it in the program your operating system uses for
+   it. A PDF or image carries it only while its preview is turned off in Preferences, and no file carries it while
+   Open unsupported files in the OS is off. Rest the pointer on the row: its popover shows the badge too, with a line
+   under the path telling you the file opens in your operating system's program.
 3. A faded name is one a `.gitignore` matches, such as build output or a dependency folder, whether or not the
    project is a git repository. Editing `.gitignore` updates the fade. Without git installed nothing is faded.
 
