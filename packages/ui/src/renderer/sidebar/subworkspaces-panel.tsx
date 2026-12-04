@@ -38,6 +38,8 @@ function SubWorkspaceGrip({ id }: { id: string }): ReactElement {
       title="Drag to reorder"
       {...listeners}
       {...attributes}
+      // 083 FR-020 — out of the Tab order, as the project grip is: the row is the list's one stop.
+      tabIndex={-1}
     >
       <Icon token="dragHandle" />
     </span>
@@ -219,6 +221,36 @@ export function SubworkspacesPanel({
 
   const active = useActivePane() === 'subworkspaces';
 
+  /*
+   * 083 FR-020 — the list is ONE Tab stop, as the project list is (046 T040): the row last moved to holds
+   * `tabIndex={0}`, every other row and every control inside a row `-1`. The arrow keys, Home and End move between
+   * rows; Enter opens the focused one through the same `open` its Open button calls.
+   */
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const rovingId = focusedId !== null && subWorkspaces.some((s) => s.id === focusedId) ? focusedId : (subWorkspaces[0]?.id ?? null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const onListKeyDown = (e: KeyboardEvent<HTMLUListElement>): void => {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+    // Enter on a row's own button is that button's gesture, never the row's.
+    if (target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+    const ids = subWorkspaces.map((s) => s.id);
+    if (ids.length === 0) return;
+    const current = ids.indexOf(target.closest<HTMLElement>('[data-subworkspace-id]')?.dataset.subworkspaceId ?? '');
+    const go = (index: number): void => {
+      e.preventDefault();
+      rowRefs.current.get(ids[index])?.focus();
+    };
+    if (e.key === 'ArrowDown') go(Math.min(ids.length - 1, current + 1));
+    else if (e.key === 'ArrowUp') go(Math.max(0, current - 1));
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(ids.length - 1);
+    else if (e.key === 'Enter' && current >= 0) {
+      e.preventDefault();
+      open(ids[current]);
+    }
+  };
+
   return (
     <div
       className={`panel subworkspaces-panel${minimised ? ' panel--minimised' : ''}${active ? ' subworkspaces-panel--active' : ''}`}
@@ -288,7 +320,14 @@ export function SubworkspacesPanel({
           block was a verbatim copy of the Projects panel's, hard-coded #3a1d22 on #ff9aa6 and all. */}
       {minimised ? null : (
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
-        <ul className="subworkspace-list" data-testid="subworkspace-list" ref={listRef}>
+        <ul
+          className="subworkspace-list"
+          data-testid="subworkspace-list"
+          ref={listRef}
+          role="listbox"
+          aria-label="Sub-workspaces"
+          onKeyDown={onListKeyDown}
+        >
           {draggingId !== null && indicatorY !== null ? (
             <div
               className="subworkspace-insert"
@@ -310,6 +349,17 @@ export function SubworkspacesPanel({
                   className={`subworkspace-item${loaded ? '' : ' subworkspace-item--unloaded'}${draggingId === sw.id ? ' subworkspace-item--dragging' : ''}`}
                   data-testid={`subworkspace-item-${sw.id}`}
                   data-loaded={loaded ? 'true' : 'false'}
+                  data-subworkspace-id={sw.id}
+                  role="option"
+                  aria-selected={rovingId === sw.id}
+                  tabIndex={rovingId === sw.id ? 0 : -1}
+                  onFocus={(e) => {
+                    if (e.target === e.currentTarget) setFocusedId(sw.id);
+                  }}
+                  ref={(el) => {
+                    if (el) rowRefs.current.set(sw.id, el);
+                    else rowRefs.current.delete(sw.id);
+                  }}
                 >
                   <SubWorkspaceGrip id={sw.id} />
                   {/* The shared colour control (2026-11-29). stopPropagation so a click or a press in the field or its
@@ -325,6 +375,7 @@ export function SubworkspacesPanel({
                       value={sw.colour}
                       testId={`subworkspace-colour-${sw.id}`}
                       label="Sub-workspace colour"
+                      tabIndex={-1}
                       onCommit={(colour) => void recolour(sw.id, colour)}
                     />
                   </span>
@@ -378,6 +429,7 @@ export function SubworkspacesPanel({
                       className=""
                       testId={`subworkspace-open-${sw.id}`}
                       title="Open"
+                      tabIndex={-1}
                       onClick={() => open(sw.id)}
                     />
                     <IconButton
@@ -385,6 +437,7 @@ export function SubworkspacesPanel({
                       className="subworkspace-item__delete"
                       testId={`subworkspace-delete-${sw.id}`}
                       title="Destroy sub-workspace"
+                      tabIndex={-1}
                       onClick={() => void destroy(sw.id, sw.name)}
                     />
                   </span>

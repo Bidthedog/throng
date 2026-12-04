@@ -57,6 +57,8 @@ time you open it.
 1. Use the buttons on its row to reopen or destroy it.
 2. Double-click its name to rename it, or click its swatch to recolour it.
 3. Drag its grip to reorder the list.
+4. From the keyboard, **Tab** past the panel's buttons into the list, move with the arrow keys, **Home** and
+   **End**, and press **Enter** to open the highlighted sub-workspace.
 
 Destroying a sub-workspace asks twice, because its panels go with it. If an editor in it holds unsaved changes,
 throng asks to save, discard or cancel first, once for the whole action.

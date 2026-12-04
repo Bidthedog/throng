@@ -24,6 +24,7 @@ import { NotificationProvider } from '../../src/renderer/common/notification.js'
 import { ContextMenuProvider } from '../../src/renderer/context-menu-provider.js';
 import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
 import { ProjectsPanel } from '../../src/renderer/sidebar/projects-panel.js';
+import { installHoverPause, resumeHoverPopups } from '../../src/renderer/common/hover-popup.js';
 
 const knobs = vi.hoisted(() => ({ delay: 300, enabled: true }));
 vi.mock('../../src/renderer/config/config-store.js', async (importOriginal) => {
@@ -197,5 +198,37 @@ describe('the row popover (077 FR-027)', () => {
     fireEvent.doubleClick(screen.getByTestId('project-switch-a'));
     expect(screen.getByTestId('project-rename-input-a')).toBeInTheDocument();
     expect(popover()).toBeNull();
+  });
+});
+
+describe('moving through the list without the pointer (083 FR-019)', () => {
+  let uninstall: () => void = () => {};
+  beforeEach(() => {
+    uninstall = installHoverPause(window);
+  });
+  afterEach(() => {
+    uninstall();
+    act(() => resumeHoverPopups());
+  });
+  const at = (el: Element, x: number): void => {
+    fireEvent.pointerMove(el, { screenX: x, screenY: 50, clientX: x, clientY: 50 });
+  };
+
+  it('arrowing to another project raises no popover under a still pointer, and puts away the one showing', async () => {
+    await ready();
+    at(row('a'), 10);
+    wait(300);
+    expect(popover()).toHaveAttribute('data-project-id', 'a');
+    fireEvent.keyDown(row('a'), { key: 'ArrowDown' });
+    expect(popover()).toBeNull();
+    // The list re-renders under the pointer: Chromium reports a move at the same position.
+    leave(row('a'));
+    at(row('b'), 10);
+    wait(1000);
+    expect(popover()).toBeNull();
+    // A real move brings it back.
+    at(row('b'), 12);
+    wait(300);
+    expect(popover()).toHaveAttribute('data-project-id', 'b');
   });
 });

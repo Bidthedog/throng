@@ -18,7 +18,7 @@ import { fileIconToken, folderIconToken } from './tree-icons.js';
 import { ExplorerPathPopover } from './path-popover.js';
 import { fileIconCategory } from '@throng/core';
 import { useExplorerRow } from './explorer-context.js';
-import { useHoverPopupSlot } from '../common/hover-popup.js';
+import { hoverPopupsPaused, useHoverPopupSlot } from '../common/hover-popup.js';
 import type { TreeNodeData } from './use-explorer-data.js';
 
 /** #799 — what the badge on a file throng cannot open says, on hover and to a screen reader. */
@@ -79,10 +79,10 @@ export function TreeRow({
   };
   const startResting = (): void => {
     if (rested || restTimer.current !== null) return;
-    if (document.body.hasAttribute('data-window-blurred')) return;
+    if (document.body.hasAttribute('data-window-blurred') || hoverPopupsPaused()) return;
     restTimer.current = setTimeout(() => {
       restTimer.current = null;
-      if (!document.body.hasAttribute('data-window-blurred')) setRested(true);
+      if (!document.body.hasAttribute('data-window-blurred') && !hoverPopupsPaused()) setRested(true);
     }, popoverDelayMs);
   };
   useEffect(() => {

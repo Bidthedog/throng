@@ -710,7 +710,8 @@ textarea,
   flex: 1 1 auto;
 }
 
-.project-list [role='treeitem']:focus-visible {
+.project-list [role='treeitem']:focus-visible,
+.subworkspace-list [role='option']:focus-visible {
   outline: 2px solid var(--throng-colour-activePanelBorder, #6aa3ff);
   outline-offset: -2px;
 }

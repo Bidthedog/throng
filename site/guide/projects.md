@@ -71,7 +71,8 @@ You can rename a project, recolour it or point it at another folder at any time.
 2. For its colour or folder, right-click it and choose **Edit**.
 3. Change what you need and save.
 
-Rest the pointer on a project for its popover: full name, ID, path, and how many tabs and panels it has.
+Rest the pointer on a project for its popover: full name, ID, path, and how many tabs and panels it has. Popovers
+and tooltips stay away while you move by keyboard, until you move the pointer again.
 
 ## Group projects into categories
 

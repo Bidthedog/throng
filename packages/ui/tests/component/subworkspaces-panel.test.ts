@@ -431,3 +431,52 @@ describe('the panel takes focus like Projects and the File Explorer (082 FR-172)
     setActivePane('workspace');
   });
 });
+
+/**
+ * 083 FR-020 — the list is one Tab stop after the header's actions, as the project list is; the arrow keys, Home and
+ * End move between the sub-workspaces, and Enter opens the one focused. A row's own controls (grip, colour, Open,
+ * Destroy) are out of the Tab order.
+ */
+describe('the list from the keyboard (083 FR-020)', () => {
+  const row = (id: string): HTMLElement => screen.getByTestId(`subworkspace-item-${id}`);
+
+  it('Tab goes from the header actions to the list, and to no control inside a row', async () => {
+    const { user } = await mount(makeServer([sw('swA', 'A'), sw('swB', 'B')]));
+    await waitFor(() => expect(names()).toEqual(['A', 'B']));
+    screen.getByTestId('subworkspace-new').focus();
+    await user.tab();
+    expect(document.activeElement).toBe(row('swA'));
+    await user.tab();
+    expect(screen.getByTestId('subworkspaces-panel').contains(document.activeElement)).toBe(false);
+  });
+
+  it('the arrow keys, Home and End move between the sub-workspaces, and the list remembers where it was', async () => {
+    const { user } = await mount(makeServer([sw('swA', 'A'), sw('swB', 'B'), sw('swC', 'C')]));
+    await waitFor(() => expect(names()).toEqual(['A', 'B', 'C']));
+    act(() => row('swA').focus());
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(row('swB'));
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(row('swC'));
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(row('swC')); // stops at the end
+    await user.keyboard('{Home}{ArrowUp}');
+    expect(document.activeElement).toBe(row('swA'));
+    await user.keyboard('{ArrowDown}');
+    expect(row('swB')).toHaveAttribute('tabindex', '0');
+    expect(row('swA')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('Enter opens the focused sub-workspace, as its Open button does', async () => {
+    const { user } = await mount(makeServer([sw('swA', 'A'), sw('swB', 'B')]));
+    await waitFor(() => expect(names()).toEqual(['A', 'B']));
+    await user.click(screen.getByTestId('subworkspace-open-swA'));
+    const byButton = bridgeApi.open.mock.calls.at(-1);
+    expect(byButton).toBeDefined();
+    bridgeApi.open.mockClear();
+    act(() => row('swA').focus());
+    expect(document.activeElement).toBe(row('swA'));
+    await user.keyboard('{Enter}');
+    expect(bridgeApi.open.mock.calls.at(-1)).toEqual(byButton);
+  });
+});

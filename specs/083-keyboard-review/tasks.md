@@ -84,3 +84,12 @@ test, and the manual test plan is signed off.
   `packages/ui/src/renderer/app.tsx`
 - [x] T032 [P] [US4] Update the key bindings docs and the user guide for Escape in Find in Files and Tab (FR-013)
 - [x] T033 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-side-panes.md`
+- [x] T034 [US4] Write failing tests that keyboard navigation and a switch pause hover popups until the pointer really
+  moves (FR-019) in `packages/ui/tests/component/hover-popup.test.ts` and `projects-panel-popover.test.ts`
+- [x] T035 [US4] Pause them in `packages/ui/src/renderer/common/hover-popup.ts`, installed by
+  `use-hover-suppression.ts`, and gate the title tooltips, the project row, tab and tree row popovers on it
+- [x] T036 [US4] Write failing tests that the sub-workspaces list is one Tab stop with arrow, Home, End and Enter
+  (FR-020) in `packages/ui/tests/component/subworkspaces-panel.test.ts`
+- [x] T037 [US4] Give the list roving focus in `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, the project
+  row's focus ring in `theme.css`, and `ColourField` a `tabIndex`
+- [x] T038 [P] [US4] Update the user guide for FR-019 and FR-020, and add both to the manual test plan

@@ -84,7 +84,7 @@ import {
   NEW_TAB_DROP_ID,
 } from './drag-state.js';
 import { dragFromNonInteractive } from './drag-handle.js';
-import { useHoverPopupSlot } from '../common/hover-popup.js';
+import { useHoverPopupSlot, useHoverPopupsPaused } from '../common/hover-popup.js';
 
 /** Joins tab ids into the by-value key `hiddenSides` holds; ids never contain it. */
 const TAB_ID_SEP = '\n';
@@ -386,9 +386,12 @@ function TabChip({
     return () => clearTimeout(timer);
   }, [hovered, popoverDelayMs]);
 
+  // 083 FR-019 — a switch or keyboard navigation pauses hover popups until the pointer really moves.
+  const hoverPaused = useHoverPopupsPaused();
   const showPopover =
     hovered &&
     restedOn &&
+    !hoverPaused &&
     !popoverSuppressed &&
     !renaming &&
     !treeOver &&

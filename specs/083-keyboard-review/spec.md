@@ -50,6 +50,10 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   another panel, so the `Ctrl+Shift+Alt` panel moves (Phase 2b) reach it too.
 - Q: How should Tab move? → A: Only inside the current panel or pane, wrapping at the ends. The side panes are the
   exception: the project list runs on into the sub-workspaces and back to the top (FR-017).
+- Q: Should tooltips show while moving through the project list by keyboard? → A: No, by keyboard or any other
+  method (FR-019).
+- Q: How does the keyboard reach the sub-workspaces? → A: After the panel's action buttons, Tab moves to the list,
+  and the arrow keys move between sub-workspaces with the project list's highlight (FR-020).
 
 ## Phases
 
@@ -205,6 +209,12 @@ focus lands on the target, then presses the way back.
   edge without wrapping.)*
 - **FR-018**: Escape in Find in Files' search or replacement input MUST return focus to the panel Find in Files was
   opened from, when that panel still exists; otherwise Escape does nothing there.
+- **FR-019**: No hover popup (a tooltip, a project, tab or tree row popover) MUST appear while the user moves by
+  keyboard, or after a project or tab switch, until the pointer really moves. Content changing under a still
+  pointer is not pointing. A lone modifier key does not count as moving (the follow modifier over a link, #755).
+- **FR-020**: The sub-workspaces list MUST be one Tab stop after the panel's header actions, as the project list
+  is: the arrow keys, Home and End move between sub-workspaces with the same focus highlight as a project row,
+  and Enter opens the focused one. A row's own controls leave the Tab order.
 
 ### Key Entities
 

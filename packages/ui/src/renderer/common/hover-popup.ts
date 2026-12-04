@@ -81,10 +81,84 @@ export function dismissTransientUi(what: { readonly menus?: boolean; readonly li
 /**
  * Hide everything raised over content a project or tab switch replaced: the hover popup, the context menu and each
  * link target popover's hover (`link-target-popover.tsx`). Nothing raised over the old content stays up until its
- * timeout.
+ * timeout, and nothing new arms over the new content until the pointer really moves (083 FR-019).
  */
 export function dismissHoverPopups(): void {
   dismissTransientUi({ menus: true, linkTargets: true });
+  pauseHoverPopups();
+}
+
+/*
+ * ══ PAUSED UNTIL THE POINTER REALLY MOVES (083 FR-019) ══
+ *
+ * When the content under a still pointer changes (arrowing through the project list, a project switch re-rendering
+ * the tab strip and the tree), Chromium sends a pointer event at the SAME screen position, and every hover popup
+ * armed from it as if the user had pointed. So a navigation key, or a switch, pauses them all: no popup arms until a
+ * pointer event arrives at a DIFFERENT screen position from the last one seen. A lone modifier does not pause them,
+ * since the follow modifier over a link swaps its tooltip (#755).
+ */
+let paused = false;
+let lastPointer: { x: number; y: number } | null = null;
+const pauseListeners = new Set<() => void>();
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
+
+function setPaused(next: boolean): void {
+  if (paused === next) return;
+  paused = next;
+  for (const listener of pauseListeners) listener();
+}
+
+/** Put away the hover popup showing, and arm none until the pointer really moves. */
+export function pauseHoverPopups(): void {
+  dismissHolder();
+  setPaused(true);
+}
+
+/** Lift the pause at once. The pointer's real movement does this in the app; tests reset with it. */
+export function resumeHoverPopups(): void {
+  setPaused(false);
+}
+
+/** Whether hover popups are paused. Checked by every popup before it arms. */
+export function hoverPopupsPaused(): boolean {
+  return paused;
+}
+
+/** {@link hoverPopupsPaused} for a React popover, re-rendering as the pause starts and ends. */
+export function useHoverPopupsPaused(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      pauseListeners.add(listener);
+      return () => {
+        pauseListeners.delete(listener);
+      };
+    },
+    () => paused,
+  );
+}
+
+/**
+ * Watch `target` for what pauses hover popups and what resumes them. Installed once per window by
+ * `use-hover-suppression.ts`, in the capture phase so it sees a move before any popup does. Returns the uninstaller.
+ */
+export function installHoverPause(target: Window): () => void {
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (!MODIFIER_KEYS.has(event.key)) pauseHoverPopups();
+  };
+  const onPointer = (event: PointerEvent): void => {
+    const at = { x: event.screenX, y: event.screenY };
+    const moved = lastPointer !== null && (lastPointer.x !== at.x || lastPointer.y !== at.y);
+    lastPointer = at;
+    if (moved) setPaused(false);
+  };
+  target.addEventListener('keydown', onKeyDown, true);
+  target.addEventListener('pointermove', onPointer, true);
+  target.addEventListener('pointerover', onPointer, true);
+  return () => {
+    target.removeEventListener('keydown', onKeyDown, true);
+    target.removeEventListener('pointermove', onPointer, true);
+    target.removeEventListener('pointerover', onPointer, true);
+  };
 }
 
 /** Register what closes this window's context menu. Returns the unregister. */

@@ -9,6 +9,7 @@ import {
 import { createPortal } from 'react-dom';
 import { formatGrouped } from '@throng/core';
 import { useAnchoredPosition } from '../common/use-anchored-position.js';
+import { hoverPopupsPaused, useHoverPopupSlot } from '../common/hover-popup.js';
 
 /**
  * #695, 077 FR-027 — the Projects pane's one popover per row: the project's full name, its ID, its full
@@ -62,6 +63,8 @@ export function useProjectRowPopover(
     return () => window.removeEventListener('blur', onBlur);
   }, [hide]);
   useEffect(() => cancel, [cancel]);
+  // One hover popup at a time, and put away by a switch or keyboard navigation (083 FR-019).
+  useHoverPopupSlot(shown !== null, hide);
 
   const handlersFor = (projectId: string): ProjectRowPopoverHandlers => ({
     onPointerMove: (e) => {
@@ -72,6 +75,7 @@ export function useProjectRowPopover(
       }
       if (suppressed.current === projectId) return;
       if (document.body.hasAttribute('data-window-blurred')) return;
+      if (hoverPopupsPaused()) return; // 083 FR-019: content moved under a still pointer
       if (shown?.projectId === projectId || timer.current?.projectId === projectId) return;
       cancel();
       const anchor = e.currentTarget;
@@ -83,7 +87,7 @@ export function useProjectRowPopover(
         projectId,
         handle: setTimeout(() => {
           timer.current = null;
-          if (!document.body.hasAttribute('data-window-blurred')) setShown({ projectId, anchor });
+          if (!document.body.hasAttribute('data-window-blurred') && !hoverPopupsPaused()) setShown({ projectId, anchor });
         }, delayMs),
       };
     },

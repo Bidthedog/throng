@@ -402,10 +402,13 @@ export function ColourField({
   clearable = false,
   alpha = false,
   label,
+  tabIndex,
 }: {
   value: string;
   onCommit: (hex: string) => void;
   testId: string;
+  /** -1 takes the swatch out of the Tab order, where its row is the list's one stop (083 FR-020). */
+  tabIndex?: number;
   /** May this colour be UNSET? Only where its absence has a meaning (018); the picker then offers Clear. */
   clearable?: boolean;
   /** May it be translucent? The picker then offers an alpha strip. */
@@ -434,6 +437,7 @@ export function ColourField({
         aria-label={title}
         aria-haspopup="dialog"
         aria-expanded={open}
+        tabIndex={tabIndex}
         style={set ? { background: translucent(value) } : undefined}
         onClick={() => setOpen((o) => !o)}
       >
