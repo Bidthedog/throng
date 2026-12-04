@@ -13,6 +13,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-07 | The sub-workspaces list from the keyboard | untested | | | |
 | MT-08 | A sub-workspace's own menu | untested | | | |
 | MT-09 | A row's buttons from the keyboard | untested | | | |
+| MT-10 | Escape closes a colour picker | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -150,3 +151,16 @@ Paths: `packages/ui/src/renderer/common/row-controls.ts`, `packages/ui/src/rende
 
 ### Negative cases
 - Clicking a project with the mouse does not leave its buttons showing once the pointer moves away.
+
+## MT-10: Escape closes a colour picker
+
+Covers: FR-025
+Paths: `packages/ui/src/renderer/common/colour-picker.tsx`
+
+### Steps
+1. On Windows, click a sub-workspace's swatch, then press **Escape**. The picker closes and the swatch keeps focus.
+2. Open the New project form, click its colour, press **Escape**. The picker closes and the form stays open; a second **Escape** closes the form.
+3. In Preferences › Themes, open a colour setting's picker and press **Escape**. The picker closes; Preferences stays open.
+4. In a diagram preview's backdrop settings, open a colour picker and press **Escape**. The picker closes; the settings stay open.
+5. Put that diagram preview in Focus Mode (**Shift+Alt+Enter**) and repeat step 4. The picker closes and Focus Mode stays.
+6. Repeat steps 1 to 5 on Linux. Same result each time.
