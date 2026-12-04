@@ -67,6 +67,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   selection as a click does, never open the tree's focused file (FR-026).
 - Q: Dismiss all is skipped by Tab with no notifications. Should it look unavailable too? → A: Yes, greyed out
   (FR-027).
+- Q: How does the keyboard move through notifications? → A: Tab goes from notification to notification; Left and
+  Right select a notification's actions (FR-028).
 
 ## Phases
 
@@ -247,6 +249,10 @@ focus lands on the target, then presses the way back.
   own Enter (open a file, toggle a folder, 006 FR-013) and its root-row Space MUST act only on keys from the tree.
 - **FR-027**: A disabled panel header action (Dismiss all with no notifications) MUST be drawn dimmed, as a disabled
   icon button is, and show no hover highlight.
+- **FR-028**: Each notification MUST be one Tab stop, its buttons out of the Tab order, so Tab goes from notification to
+  notification. With a notification focused, Right and Left MUST move between its buttons, Left from the first and
+  Escape from any returning to the notification, as on a project row (FR-024). Its Enter, Delete and menu keys stay
+  (068 FR-033).
 
 ### Key Entities
 

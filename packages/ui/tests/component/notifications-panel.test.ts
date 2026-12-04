@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationActionDescriptor, NotificationEntry } from '@throng/core';
@@ -339,6 +340,40 @@ describe('the keyboard (FR-033)', () => {
     await mount();
     fireEvent.keyDown(screen.getByTestId('notification-entry'), { key: 'ContextMenu' });
     expect(await screen.findByTestId('menu-item-Copy')).toBeInTheDocument();
+  });
+
+  it('Tab goes from entry to entry, past the entries’ own buttons (083 FR-028)', async () => {
+    snapshot = snap([entry('a'), entry('b')]);
+    await mount();
+    const user = userEvent.setup({ delay: null });
+    const [first, second] = screen.getAllByTestId('notification-entry');
+    act(() => first.focus());
+    await user.tab();
+    expect(document.activeElement).toBe(second);
+    for (const id of ['a', 'b']) {
+      expect(screen.getByTestId(`notification-copy-${id}`).tabIndex).toBe(-1);
+      expect(screen.getByTestId(`notification-dismiss-${id}`).tabIndex).toBe(-1);
+    }
+  });
+
+  it('Right and Left walk an entry’s actions, and Left from the first or Escape returns to the entry (083 FR-028)', async () => {
+    snapshot = snap([entry('a')]); // Copy and Dismiss
+    await mount();
+    const card = screen.getByTestId('notification-entry');
+    const buttons = [...card.querySelectorAll<HTMLElement>('.notification-entry__controls button')];
+    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    act(() => card.focus());
+    fireEvent.keyDown(card, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[0]);
+    fireEvent.keyDown(buttons[0], { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[1]);
+    fireEvent.keyDown(buttons[1], { key: 'ArrowLeft' });
+    fireEvent.keyDown(buttons[0], { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(card);
+    fireEvent.keyDown(card, { key: 'ArrowRight' });
+    fireEvent.keyDown(buttons[0], { key: 'Escape' });
+    expect(document.activeElement).toBe(card);
+    expect(api.dismiss).not.toHaveBeenCalled();
   });
 
   it('does not act on a key pressed in one of its own buttons', async () => {

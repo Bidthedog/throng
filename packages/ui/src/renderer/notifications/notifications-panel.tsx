@@ -1,4 +1,5 @@
 import { useCallback, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement } from 'react';
+import { moveAmongRowControls } from '../common/row-controls.js';
 import {
   ENTRY_TYPE_ICON_TOKEN,
   ENTRY_TYPE_LABEL,
@@ -135,6 +136,8 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
   };
 
   const onEntryKeyDown = (entry: NotificationEntry) => (e: ReactKeyboardEvent<HTMLLIElement>): void => {
+    // 083 FR-028 — Tab goes entry to entry; Right and Left walk the entry's own buttons, Escape returns to the entry.
+    if (moveAmongRowControls(e, e.currentTarget, '.notification-entry__controls button')) return;
     // A key pressed in one of the entry's own buttons is that button's.
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Delete') {
@@ -293,6 +296,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                         className="notice__control"
                         testId={`notification-action-${entry.id}-${index}`}
                         title={action.label}
+                        tabIndex={-1}
                         onClick={() => runAction(action)}
                       />
                     ))}
@@ -301,6 +305,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                       className="notice__copy"
                       testId={`notification-copy-${entry.id}`}
                       title="Copy this notification"
+                      tabIndex={-1}
                       onClick={() => copy(withRaisedAt(entry.copyText, entry.raisedAt), { kind: 'none' })}
                     />
                     <IconButton
@@ -308,6 +313,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                       className="notice__dismiss"
                       testId={`notification-dismiss-${entry.id}`}
                       title="Dismiss"
+                      tabIndex={-1}
                       onClick={() => panel.dismiss(entry.id)}
                     />
                   </span>
