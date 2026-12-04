@@ -503,7 +503,9 @@ describe('closing with changes not yet stored (FR-174)', () => {
       await waitFor(() => expect(screen.getByTestId('external-programs-dialog')).toBeTruthy());
       expect(screen.queryByTestId('external-programs-unsaved')).toBeNull();
       expect(pathOf('git')).toBe('/ok/git');
-      expect(document.activeElement).toBe(screen.getByTestId('external-program-path-git'));
+      // The rows come back from a promise, outside act: the commit's autoFocus lands on a button first, and the
+      // entry's effect moves the keyboard to the field a task later. Wait for that, not for the commit.
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('external-program-path-git')));
       fireEvent.click(screen.getByTestId('external-programs-dialog-close'));
       fireEvent.keyDown(await screen.findByTestId('external-programs-unsaved'), { key: 'Escape' });
       await waitFor(() => expect(screen.getByTestId('external-programs-dialog')).toBeTruthy());
