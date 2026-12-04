@@ -20,6 +20,7 @@
  * itself, so neither caller passes it anything.
  */
 import { type ReactElement } from 'react';
+import { DESTRUCTIVE_ATTR } from '../common/destructive.js';
 import { firstBinding, type Keybindings } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { requestQuickOpen } from '../navigate/navigation-store.js';
@@ -155,7 +156,8 @@ export function ExplorerToolbar({
       </button>
       <button
         type="button"
-        className="explorer-toolbar__btn explorer-toolbar__btn--danger"
+        className="explorer-toolbar__btn"
+        {...DESTRUCTIVE_ATTR}
         title="Delete"
         aria-label="Delete"
         disabled={onDelete === undefined}

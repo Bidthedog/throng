@@ -73,6 +73,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   then the toolbar (FR-029).
 - Q: Should each side pane header be its own Tab stop? → A: Yes: Projects', Sub-workspaces', File Explorer's and
   Notifications' buttons are one stop each, walked with Left and Right; Tab goes on to the list below (FR-030).
+- Q: Only File Explorer's bin turns red on hover. Should every delete, remove and destroy control? → A: Yes, buttons
+  and context-menu rows alike, in the same colour (FR-031).
 
 ## Phases
 
@@ -264,6 +266,10 @@ focus lands on the target, then presses the way back.
   stopping at the ends, Home and End to the first and last; Tab moves on to the list or tree that follows. The header
   remembers the button last moved to or clicked; a disabled button is never the stop. Narrows FR-017's walk through
   a pane's controls and FR-020's "after the panel's header actions" to that one stop.
+- **FR-031**: Every control that destroys, deletes or removes something MUST turn the theme's danger colour on hover:
+  a button whole, a context-menu row's icon (also while the row has keyboard focus). What marks one is its action, a
+  title or label starting Destroy, Delete or Remove, or a control that removes a list entry, never its icon alone. A
+  disabled one stays as it is.
 
 ### Key Entities
 

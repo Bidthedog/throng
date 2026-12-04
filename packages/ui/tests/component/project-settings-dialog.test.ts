@@ -654,6 +654,9 @@ describe('the Hidden to Find & Replace list (FR-030, FR-035)', () => {
     expect(remove.querySelectorAll('.icon')).toHaveLength(1);
     expect(remove).toHaveAttribute('title', expect.stringContaining('src/old'));
     expect(screen.getByTestId('search-exclude-add').querySelectorAll('.icon')).toHaveLength(1);
+    // 083 FR-031 — it removes the entry, so it takes the danger hover; Add does not.
+    expect(remove).toHaveAttribute('data-destructive', 'true');
+    expect(screen.getByTestId('search-exclude-add')).not.toHaveAttribute('data-destructive');
   });
 });
 

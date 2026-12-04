@@ -2006,6 +2006,16 @@ textarea,
   cursor: default;
 }
 
+/* 083 FR-031 — one hover colour for every Destroy, Delete and Remove (`common/destructive.ts` marks them): the whole
+   control on a button, the icon on a menu row, whose text keeps the row's highlight colours. A disabled one stays as
+   it is. Gated on window focus like every hover here. */
+:where(body:not([data-window-blurred])) button[data-destructive='true']:hover:not(:disabled),
+:where(body:not([data-window-blurred])) .context-menu__item[data-destructive='true']:not([aria-disabled='true']):hover .context-menu__icon,
+.context-menu__item[data-destructive='true']:not([aria-disabled='true']):focus-visible .context-menu__icon {
+  color: var(--throng-colour-danger);
+  opacity: 1;
+}
+
 .context-menu__item--disabled:hover {
   background: transparent;
   color: var(--text-dim);
@@ -3467,9 +3477,6 @@ button.icon-button.help-link .icon {
 :where(body:not([data-window-blurred])) .subworkspace-item__controls button:hover {
   color: var(--text);
   background: var(--bg-raised);
-}
-.subworkspace-item__delete:hover {
-  color: var(--throng-colour-danger) !important;
 }
 
 /* Resizable vertical panel stack (left sidebar). Fills the sidebar body; panels
