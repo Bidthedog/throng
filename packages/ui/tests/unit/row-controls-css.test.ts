@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
  * controls, as they do on hover, and a control reached with Left or Right wears the row's focus ring. jsdom applies no
  * stylesheet, so the rules are read from `theme.css`.
  */
-const THEME = readFileSync(fileURLToPath(new URL('../../src/renderer/theme.css', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+const THEME = readFileSync(fileURLToPath(new URL('../../src/renderer/theme.css', import.meta.url)), 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** The selector list of the rule whose declarations contain `declaration`, for every rule naming `selector`. */
+/** The declaration block of every rule naming `selector`. */
 function rulesNaming(selector: string): string[] {
   const out: string[] = [];
   for (const m of THEME.matchAll(/([^{}]+)\{([^}]*)\}/g)) {

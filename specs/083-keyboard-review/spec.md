@@ -65,6 +65,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 - Q: What should Escape do while a colour picker is open? → A: Close it, everywhere in the app (FR-025).
 - Q: What should Enter do on a File Explorer toolbar button reached by Tab? → A: Press that button, acting on the
   selection as a click does, never open the tree's focused file (FR-026).
+- Q: Dismiss all is skipped by Tab with no notifications. Should it look unavailable too? → A: Yes, greyed out
+  (FR-027).
 
 ## Phases
 
@@ -243,6 +245,8 @@ focus lands on the target, then presses the way back.
   and return focus to the field that opened it. Only the picker closes: a form, dialog or Focus Mode around it stays.
 - **FR-026**: Enter or Space on a File Explorer toolbar button MUST press that button, as a click does. The tree's
   own Enter (open a file, toggle a folder, 006 FR-013) and its root-row Space MUST act only on keys from the tree.
+- **FR-027**: A disabled panel header action (Dismiss all with no notifications) MUST be drawn dimmed, as a disabled
+  icon button is, and show no hover highlight.
 
 ### Key Entities
 

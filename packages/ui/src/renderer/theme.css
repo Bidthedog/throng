@@ -516,6 +516,16 @@ textarea,
   color: var(--accent);
 }
 
+/* 083 FR-027 — a header action with nothing to act on (Dismiss all with no notifications) reads as unavailable: the
+   dimming `.icon-button:disabled` uses, and no hover highlight offering a press that does nothing. */
+.panel__action:disabled,
+.panel__action:disabled:hover {
+  opacity: 0.35;
+  cursor: default;
+  border-color: var(--border);
+  color: var(--text);
+}
+
 
 
 
