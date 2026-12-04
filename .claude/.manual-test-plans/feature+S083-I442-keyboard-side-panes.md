@@ -7,7 +7,8 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-01 | Projects pane and back | untested | | | |
 | MT-02 | File Explorer and back | untested | | | |
 | MT-03 | Quick Open and back | untested | | | |
-| MT-04 | Find in Files from anywhere | untested | | | |
+| MT-04 | Find in Files and back | untested | | | |
+| MT-05 | Tab stays in the panel or pane | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -47,12 +48,33 @@ Paths: `packages/ui/src/renderer/navigate`, `packages/ui/src/renderer/common/pic
 3. Click a row in the File Explorer, then repeat steps 1 and 2. Focus returns to that row.
 4. Repeat steps 1 to 3 on Linux. Same result each time.
 
-## MT-04: Find in Files from anywhere
+## MT-04: Find in Files and back
 
-Covers: FR-010
+Covers: FR-010, FR-018
 Paths: `packages/ui/src/renderer/find-in-files`
 
 ### Steps
 1. On Windows, select a word in an editor and press **Ctrl+Shift+F**. Find in Files opens with that word in its search input, selected.
-2. Click into a terminal and press **Ctrl+Shift+F**. The caret lands in Find in Files' search input.
-3. Repeat steps 1 and 2 on Linux. Same result each time.
+2. Press **Escape**. The caret is back in the editor, at the selection.
+3. Click into a terminal and press **Ctrl+Shift+F**, then **Escape**. The caret is back in the terminal, and typing reaches the shell.
+4. Press **Ctrl+Shift+H**, then **Escape** with the caret in the replacement box. The caret goes back to where you pressed **Ctrl+Shift+H**.
+5. Repeat steps 1 to 4 on Linux. Same result each time.
+
+### Negative cases
+- Open Find in Files from an editor with **Ctrl+Shift+F**, destroy that editor panel, then click into Find in Files' search box and press **Escape**. Nothing happens, and no error appears.
+
+## MT-05: Tab stays in the panel or pane
+
+Covers: FR-017
+Paths: `packages/ui/src/renderer/common/panel-tab-stop.ts`, `packages/ui/src/renderer/app.tsx`
+
+### Steps
+1. On Windows, click into Find in Files' search box and press **Tab** repeatedly. Focus walks through the panel's controls, including its header, then wraps to the first one; it never reaches another panel or the tab strip.
+2. Press **Shift+Tab** repeatedly. Focus walks the same controls backwards and wraps the other way.
+3. Click a row in the Projects pane and press **Tab** until you pass the last project. Focus moves into the Sub-workspaces section, and past its last control returns to the top of the Projects pane.
+4. Click into the File Explorer tree and press **Tab** repeatedly. Focus stays inside the File Explorer pane and wraps.
+5. Repeat steps 1 to 4 on Linux. Same result each time.
+
+### Negative cases
+- In an editor, **Tab** still indents and **Shift+Tab** outdents.
+- In a terminal, **Tab** still completes at the shell prompt.
