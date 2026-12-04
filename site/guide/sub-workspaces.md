@@ -54,11 +54,13 @@ You can also start with an empty window and fill it as you go. Name it after the
 Each sub-workspace has a row under its project. A closed one keeps its tabs and panels, ready for the next
 time you open it.
 
-1. Use the buttons on its row to reopen or destroy it.
+1. Use the buttons on its row to reopen or destroy it, or right-click it for **Open**, **Rename**,
+   **Change Colour** and **Destroy**.
 2. Double-click its name to rename it, or click its swatch to recolour it.
 3. Drag its grip to reorder the list.
 4. From the keyboard, **Tab** past the panel's buttons into the list, move with the arrow keys, **Home** and
-   **End**, and press **Enter** to open the highlighted sub-workspace.
+   **End**, and press **Enter** to open the highlighted sub-workspace. **Right** and **Left** move between its
+   swatch and buttons, and **Escape** goes back to the row.
 
 Destroying a sub-workspace asks twice, because its panels go with it. If an editor in it holds unsaved changes,
 throng asks to save, discard or cancel first, once for the whole action.

@@ -22,6 +22,8 @@ import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
 import { ColourField } from '../common/colour-picker.js';
+import { moveAmongRowControls } from '../common/row-controls.js';
+import { subWorkspaceMenu } from './subworkspace-menu.js';
 import { setActivePane, useActivePane } from '../workspace/active-pane.js';
 
 const dragId = (id: string): string => `subws|${id}`;
@@ -81,6 +83,17 @@ export function SubworkspacesPanel({
   const [createdId, setCreatedId] = useState<string | null>(null);
   // A name box ends once. Enter, Escape and the blur the box's removal can raise must not each act.
   const boxDone = useRef(false);
+
+  const startRename = (id: string): void => {
+    boxDone.current = false;
+    setCreatedId(null);
+    setRenamingId(id);
+  };
+
+  /** The row's swatch opens its picker: the one route Change Colour takes, from the menu or a click. */
+  const openColour = (id: string): void => {
+    rowRefs.current.get(id)?.querySelector<HTMLButtonElement>(`[data-testid="subworkspace-colour-${id}"]`)?.click();
+  };
 
   const startCreate = async (): Promise<void> => {
     const made = await create();
@@ -232,6 +245,8 @@ export function SubworkspacesPanel({
   const onListKeyDown = (e: KeyboardEvent<HTMLUListElement>): void => {
     const target = e.target as HTMLElement;
     if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+    // 083 FR-024 — Left and Right walk the row's own controls: its swatch, Open and Destroy.
+    if (moveAmongRowControls(e, target.closest<HTMLElement>('[data-subworkspace-id]'), '.subworkspace-item__swatch button, .subworkspace-item__controls button')) return;
     // Enter on a row's own button is that button's gesture, never the row's.
     if (target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
     const ids = subWorkspaces.map((s) => s.id);
@@ -258,20 +273,8 @@ export function SubworkspacesPanel({
       // 082 FR-172 — a focus target of its own, as the Projects panel above it is: the same highlight, by press and by focus.
       onPointerDown={() => setActivePane('subworkspaces')}
       onFocus={() => setActivePane('subworkspaces')}
-      // 068 FR-036 — every panel action has a menu item: Minimise / Restore is also in the panel's menu.
-      onContextMenu={(e) => {
-        if (!contextMenu || !onToggleMinimise) return;
-        // The list's own rows are not menu surfaces yet; the panel's menu is the whole panel.
-        e.preventDefault();
-        contextMenu.openMenu(e.clientX, e.clientY, [
-          {
-            label: minimised ? 'Restore' : 'Minimise',
-            icon: minimised ? 'restorePanel' : 'minimisePanel',
-            section: 'viewState',
-            onClick: onToggleMinimise,
-          },
-        ]);
-      }}
+      // 083 FR-023 (supersedes 068 FR-036 here) — no panel-wide menu: Minimise is the header's button, and a right-click
+      // on a row opens that sub-workspace's own menu.
     >
       <header
         {...hover}
@@ -360,6 +363,16 @@ export function SubworkspacesPanel({
                     if (el) rowRefs.current.set(sw.id, el);
                     else rowRefs.current.delete(sw.id);
                   }}
+                  onContextMenu={(e) => {
+                    if (!contextMenu) return;
+                    e.preventDefault();
+                    contextMenu.openMenu(e.clientX, e.clientY, subWorkspaceMenu({
+                      onOpen: () => open(sw.id),
+                      onRename: () => startRename(sw.id),
+                      onChangeColour: () => openColour(sw.id),
+                      onDestroy: () => void destroy(sw.id, sw.name),
+                    }));
+                  }}
                 >
                   <SubWorkspaceGrip id={sw.id} />
                   {/* The shared colour control (2026-11-29). stopPropagation so a click or a press in the field or its
@@ -369,7 +382,10 @@ export function SubworkspacesPanel({
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
+                    // The swatch's own arrow keys and Escape still reach the list (083 FR-024); the picker's never do.
+                    onKeyDown={(e) => {
+                      if (!(e.target instanceof HTMLButtonElement && e.target.dataset.testid === `subworkspace-colour-${sw.id}`)) e.stopPropagation();
+                    }}
                   >
                     <ColourField
                       value={sw.colour}
@@ -398,11 +414,7 @@ export function SubworkspacesPanel({
                         className="subworkspace-item__name"
                         data-testid={`subworkspace-name-${sw.id}`}
                         title="Double-click to rename"
-                        onDoubleClick={() => {
-                          boxDone.current = false;
-                          setCreatedId(null);
-                          setRenamingId(sw.id);
-                        }}
+                        onDoubleClick={() => startRename(sw.id)}
                       >
                         {sw.name}
                       </span>

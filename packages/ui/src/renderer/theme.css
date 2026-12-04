@@ -716,6 +716,14 @@ textarea,
   outline-offset: -2px;
 }
 
+/* 083 FR-024 — a row control reached with Left or Right wears the same ring. */
+.project-item__controls button:focus-visible,
+.subworkspace-item__controls button:focus-visible,
+.subworkspace-item__swatch button:focus-visible {
+  outline: 2px solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: -2px;
+}
+
 /*
  * #489 — the selected row is filled with its project's colour, edge to edge, so it can never be
  * mistaken for a category header (which shares `surfaceActive`). `--project-fill` and
@@ -816,7 +824,10 @@ textarea,
   transform: translateY(-50%);
 }
 
-.project-item:hover .project-item__controls {
+/* 083 FR-024 — and while the keyboard has the row or one of its controls, as on hover. */
+.project-item:hover .project-item__controls,
+.project-item:focus-visible .project-item__controls,
+.project-item:has(.project-item__controls :focus-visible) .project-item__controls {
   opacity: 1;
   position: static;
   transform: none;
@@ -3430,7 +3441,9 @@ button.icon-button.help-link .icon {
   gap: 2px;
   opacity: 0;
 }
-.subworkspace-item:hover .subworkspace-item__controls {
+.subworkspace-item:hover .subworkspace-item__controls,
+.subworkspace-item:focus-visible .subworkspace-item__controls,
+.subworkspace-item:has(:focus-visible) .subworkspace-item__controls {
   opacity: 1;
 }
 .subworkspace-item__controls button {

@@ -81,9 +81,13 @@ async function mount(server: ReturnType<typeof makeServer>) {
         ConfirmProvider,
         null,
         createElement(
-          SubWorkspacesProvider,
-          { client: new SubWorkspacesClient(server.bridge) },
-          createElement(SubworkspacesPanel),
+          ContextMenuProvider,
+          null,
+          createElement(
+            SubWorkspacesProvider,
+            { client: new SubWorkspacesClient(server.bridge) },
+            createElement(SubworkspacesPanel),
+          ),
         ),
       ),
     ),
@@ -392,19 +396,74 @@ describe('minimise and restore (068 FR-036)', () => {
     expect(onToggleMinimise).not.toHaveBeenCalled();
   });
 
-  it('has a context menu with Minimise, and Restore while minimised', async () => {
-    const onToggleMinimise = vi.fn();
-    await mountMinimisable({ minimised: false, onToggleMinimise });
+  // 083 FR-023 supersedes FR-036 here: the header's button minimises, and the panel has no menu of its own.
+  it('opens no menu on a right-click on the panel, open or minimised', async () => {
+    await mountMinimisable({ minimised: false, onToggleMinimise: vi.fn() });
     fireEvent.contextMenu(screen.getByTestId('subworkspaces-panel'));
-    fireEvent.click(await screen.findByTestId('menu-item-Minimise'));
-    expect(onToggleMinimise).toHaveBeenCalledTimes(1);
+    fireEvent.contextMenu(screen.getByTestId('subworkspace-item-sw1'));
+    await screen.findByTestId('menu-item-Open');
+    expect(screen.queryByTestId('menu-item-Minimise')).toBeNull();
   });
 
-  it('offers Restore from the menu while minimised', async () => {
+  it('offers no Restore from a right-click while minimised', async () => {
     await mountMinimisable({ minimised: true, onToggleMinimise: vi.fn() });
     fireEvent.contextMenu(screen.getByTestId('subworkspaces-panel'));
-    expect(await screen.findByTestId('menu-item-Restore')).toBeInTheDocument();
-    expect(screen.queryByTestId('menu-item-Minimise')).toBeNull();
+    await act(async () => {});
+    expect(screen.queryByTestId('menu-item-Restore')).toBeNull();
+  });
+});
+
+describe('a sub-workspace’s own menu (083 FR-023)', () => {
+  const rowMenu = async (id: string): Promise<void> => {
+    fireEvent.contextMenu(screen.getByTestId(`subworkspace-item-${id}`));
+    await screen.findByTestId('menu-item-Open');
+  };
+
+  it('lists Rename, Change Colour, Open and Destroy, and nothing else', async () => {
+    await mount(makeServer([sw('swA', 'A')]));
+    await screen.findByTestId('subworkspace-name-swA');
+    await rowMenu('swA');
+    const labels = [...document.querySelectorAll('[data-testid^="menu-item-"]')].map((el) => el.getAttribute('data-testid'));
+    expect(labels).toEqual(['menu-item-Rename', 'menu-item-Change Colour', 'menu-item-Open', 'menu-item-Destroy']);
+  });
+
+  it('Open opens it, as its Open button does', async () => {
+    const { user } = await mount(makeServer([sw('swA', 'A')]));
+    await screen.findByTestId('subworkspace-name-swA');
+    await user.click(screen.getByTestId('subworkspace-open-swA'));
+    const byButton = bridgeApi.open.mock.calls.at(-1);
+    expect(byButton).toBeDefined();
+    bridgeApi.open.mockClear();
+    await rowMenu('swA');
+    fireEvent.click(screen.getByTestId('menu-item-Open'));
+    expect(bridgeApi.open.mock.calls.at(-1)).toEqual(byButton);
+  });
+
+  it('Rename opens the name box a double-click opens', async () => {
+    await mount(makeServer([sw('swA', 'A')]));
+    await screen.findByTestId('subworkspace-name-swA');
+    await rowMenu('swA');
+    fireEvent.click(screen.getByTestId('menu-item-Rename'));
+    expect(await screen.findByTestId('subworkspace-rename-input-swA')).toBeInTheDocument();
+  });
+
+  it('Change Colour opens the row’s colour picker', async () => {
+    await mount(makeServer([sw('swA', 'A')]));
+    await screen.findByTestId('subworkspace-name-swA');
+    expect(screen.queryByTestId('subworkspace-colour-swA-picker')).toBeNull();
+    await rowMenu('swA');
+    fireEvent.click(screen.getByTestId('menu-item-Change Colour'));
+    expect(await screen.findByTestId('subworkspace-colour-swA-picker')).toBeInTheDocument();
+  });
+
+  it('Destroy asks first, as the Destroy button does', async () => {
+    const server = makeServer([sw('swA', 'A')]);
+    await mount(server);
+    await screen.findByTestId('subworkspace-name-swA');
+    await rowMenu('swA');
+    fireEvent.click(screen.getByTestId('menu-item-Destroy'));
+    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(/Destroy “A”/);
+    expect(server.invoke).not.toHaveBeenCalledWith('subworkspace.delete', expect.anything());
   });
 });
 
@@ -465,6 +524,27 @@ describe('the list from the keyboard (083 FR-020)', () => {
     await user.keyboard('{ArrowDown}');
     expect(row('swB')).toHaveAttribute('tabindex', '0');
     expect(row('swA')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('Left and Right walk a row’s swatch, Open and Destroy, and back to the row (083 FR-024)', async () => {
+    const { user } = await mount(makeServer([sw('swA', 'A'), sw('swB', 'B')]));
+    await waitFor(() => expect(names()).toEqual(['A', 'B']));
+    act(() => row('swA').focus());
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-colour-swA'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-open-swA'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-delete-swA'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-delete-swA')); // stops at the last
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    expect(document.activeElement).toBe(row('swA'));
+    await user.keyboard('{ArrowRight}{ArrowRight}{Escape}');
+    expect(document.activeElement).toBe(row('swA'));
+    // Down from a control moves to the next row.
+    await user.keyboard('{ArrowRight}{ArrowDown}');
+    expect(document.activeElement).toBe(row('swB'));
   });
 
   it('Enter opens the focused sub-workspace, as its Open button does', async () => {

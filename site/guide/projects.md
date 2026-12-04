@@ -60,6 +60,8 @@ Each project keeps its own tabs, panels and focus, so switching away and back pu
 2. Or press **Ctrl+Shift+Alt+PageDown** for the next project and **Ctrl+Shift+Alt+PageUp** for the previous
    one, from anywhere.
 3. Choosing from the list keeps focus there, so the arrow keys and **Enter** carry on from the keyboard.
+4. On a highlighted project, **Right** and **Left** move between its **Edit** and **Remove** buttons, and **Escape**
+   goes back to the project.
 
 ## Rename a project, change its colour or move its folder
 

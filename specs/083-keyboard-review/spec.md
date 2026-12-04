@@ -58,6 +58,10 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   should they reach? → A: The next real control: the panel's X, or the next control in the pane (FR-021).
 - Q: Should a marked project or category header open its attention popover when the keyboard reaches it? → A: No.
   No popover shows in keyboard mode (FR-022).
+- Q: What should a right-click on a sub-workspace offer? → A: Not Minimise, which the header's button does; the
+  sub-workspace's own actions: Open, Rename, Change Colour and Destroy (FR-023).
+- Q: How does the keyboard reach a project's or sub-workspace's own buttons? → A: Left and Right move between them
+  once the row is focused, Up and Down stay between rows, and the buttons show as soon as the row is focused (FR-024).
 
 ## Phases
 
@@ -225,6 +229,13 @@ focus lands on the target, then presses the way back.
   keyboard reached the row, and never while FR-019 holds hover popups back. Supersedes the keyboard-focus clause of
   057 FR-097 and FR-098: the row's accessible name already lists every marked panel, and FR-019 keeps popovers out
   of keyboard moves. The tab strip's overflow mark is its own Tab stop and keeps its focus route (057 FR-104).
+- **FR-023**: A right-click on a sub-workspace row MUST open that sub-workspace's menu: Open, Rename, Change Colour
+  and Destroy, each running what its button or gesture runs. The Sub-workspaces panel MUST have no panel-wide menu:
+  its header's button minimises and restores it. Supersedes 068 FR-036's Minimise / Restore menu item for this panel.
+- **FR-024**: With a project row or a sub-workspace row focused, Right and Left MUST move between the row's own
+  controls (a project's Edit and Remove; a sub-workspace's swatch, Open and Destroy), Left from the first and Escape
+  from any returning to the row; Up and Down move between rows from a control too. The row's controls MUST show while
+  the keyboard has the row or one of them, as on hover. The row stays the list's one Tab stop (FR-020).
 
 ### Key Entities
 
