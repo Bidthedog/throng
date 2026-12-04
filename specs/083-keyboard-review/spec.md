@@ -62,6 +62,7 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   sub-workspace's own actions: Open, Rename, Change Colour and Destroy (FR-023).
 - Q: How does the keyboard reach a project's or sub-workspace's own buttons? → A: Left and Right move between them
   once the row is focused, Up and Down stay between rows, and the buttons show as soon as the row is focused (FR-024).
+- Q: What should Escape do while a colour picker is open? → A: Close it, everywhere in the app (FR-025).
 
 ## Phases
 
@@ -236,6 +237,8 @@ focus lands on the target, then presses the way back.
   controls (a project's Edit and Remove; a sub-workspace's swatch, Open and Destroy), Left from the first and Escape
   from any returning to the row; Up and Down move between rows from a control too. The row's controls MUST show while
   the keyboard has the row or one of them, as on hover. The row stays the list's one Tab stop (FR-020).
+- **FR-025**: Escape MUST close the open colour picker wherever it is drawn, before any other handler takes the key,
+  and return focus to the field that opened it. Only the picker closes: a form, dialog or Focus Mode around it stays.
 
 ### Key Entities
 

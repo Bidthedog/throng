@@ -38,6 +38,19 @@ const ID = 'control-colours.accent';
  * Rendering it bare would leave the field unable to show a committed value, which is the same trap
  * `preferences-number-control.test.ts` records for `SettingControl`.
  */
+/** A field inside a parent whose React keydown handler is `onParentKeyDown`. */
+function mountInside(onParentKeyDown: (e: { stopPropagation: () => void }) => void) {
+  const user = userEvent.setup({ delay: null });
+  render(
+    createElement(
+      'div',
+      { onKeyDown: onParentKeyDown },
+      createElement(ColourField, { value: '#3b82f6', testId: ID, onCommit: () => {} }),
+    ),
+  );
+  return { user };
+}
+
 function mount(initial = '#3b82f6', clearable = false, alpha = false) {
   const onCommit = vi.fn();
   function Host() {
@@ -156,6 +169,38 @@ describe('the keyboard reaches it (FR-024)', () => {
       expect(screen.queryByTestId(`${ID}-picker`)).toBeNull();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  // 083 FR-025 — Escape closes the picker wherever it is drawn: a row that stops the key on its way up (the
+  // sub-workspace swatch's), or a handler that takes Escape for itself at the window's capture phase, never sees it.
+  it('closes on Escape inside a parent that stops the key, and hands focus back to the field', async () => {
+    const { user } = mountInside((e) => e.stopPropagation());
+    await user.click(screen.getByTestId(ID));
+    const picker = await screen.findByTestId(`${ID}-picker`);
+    fireEvent.keyDown(picker.querySelector<HTMLElement>('[tabindex]') ?? picker, { key: 'Escape', bubbles: true });
+    expect(screen.queryByTestId(`${ID}-picker`)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId(ID));
+  });
+
+  it('closes on Escape before a window capture handler that would take Escape for itself', async () => {
+    const taken = vi.fn();
+    const take = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') taken();
+    };
+    window.addEventListener('keydown', take, true);
+    try {
+      const { user } = mountInside(() => {});
+      await user.click(screen.getByTestId(ID));
+      await screen.findByTestId(`${ID}-picker`);
+      fireEvent.keyDown(document.body, { key: 'Escape', bubbles: true });
+      expect(screen.queryByTestId(`${ID}-picker`)).toBeNull();
+      expect(taken).not.toHaveBeenCalled();
+      // With no picker open, Escape is everyone else's again.
+      fireEvent.keyDown(document.body, { key: 'Escape', bubbles: true });
+      expect(taken).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', take, true);
     }
   });
 
