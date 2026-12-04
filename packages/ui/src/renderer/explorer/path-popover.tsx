@@ -9,6 +9,9 @@
  * row by the shared {@link useAnchoredPosition}, so it opens below the row and flips above it or clamps
  * where the window runs out, held invisible until placed, portaled to `document.body` so the tree's
  * own scroll box cannot clip it, and `pointer-events: none` so it never takes a click meant for the tree.
+ *
+ * #799 — for a file throng hands to the OS default program, the large icon carries the row's OS badge and a line under
+ * the path says so in words.
  */
 import { type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
@@ -25,10 +28,15 @@ export interface ExplorerPathPopoverProps {
   path: string;
   /** The row to anchor against. `null` renders nothing. */
   anchor: HTMLElement | null;
+  /** #799 — the file opens in the OS default program rather than in throng. */
+  opensInOs?: boolean;
 }
 
-export function ExplorerPathPopover({ id, token, path, anchor }: ExplorerPathPopoverProps): ReactElement | null {
-  const { ref, pos } = useAnchoredPosition<HTMLDivElement>(anchor, `${token}\n${path}`);
+/** #799 — the line under the path of a file throng hands to the OS default program. */
+export const OPENS_IN_OS_NOTE = 'This file will open in the registered OS program instead of throng';
+
+export function ExplorerPathPopover({ id, token, path, anchor, opensInOs = false }: ExplorerPathPopoverProps): ReactElement | null {
+  const { ref, pos } = useAnchoredPosition<HTMLDivElement>(anchor, `${token}\n${path}\n${opensInOs}`);
   if (!anchor) return null;
   return createPortal(
     <div
@@ -45,8 +53,20 @@ export function ExplorerPathPopover({ id, token, path, anchor }: ExplorerPathPop
         data-icon-category={fileIconCategory(token) ?? undefined}
       >
         <Icon token={token} />
+        {opensInOs ? (
+          <span className="explorer-path-popover__os-badge" data-testid="explorer-path-popover-os-badge">
+            <Icon token="opensInDefaultProgram" />
+          </span>
+        ) : null}
       </span>
-      <span className="explorer-path-popover__path">{path}</span>
+      <span className="explorer-path-popover__text">
+        <span className="explorer-path-popover__path">{path}</span>
+        {opensInOs ? (
+          <span className="explorer-path-popover__os-note" data-testid="explorer-path-popover-os-note">
+            {OPENS_IN_OS_NOTE}
+          </span>
+        ) : null}
+      </span>
     </div>,
     document.body,
   );

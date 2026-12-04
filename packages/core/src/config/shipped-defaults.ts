@@ -434,7 +434,11 @@ import { setAtPath } from './metadata.js';
 //
 // NOT bumped by #794, for the same reason: it retires `explorer.autoRevealActivePreview`, folded into
 // `explorer.autoRevealActiveFile`, and the per-field parse drops the persisted value on every read.
-export const SHIPPED_DEFAULTS_VERSION = 45;
+//
+// Bumped by #799 (45 → 46): a THEMES payload, additive. One colour token, `fileIconPdf`, the PDF icon's red, derived per
+// theme like the file icon categories (file-icon-colours.ts). A built-in fills from its shipped record, a custom theme
+// from the base `throng` theme, as every file icon category does. No existing value moves.
+export const SHIPPED_DEFAULTS_VERSION = 46;
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's

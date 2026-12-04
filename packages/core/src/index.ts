@@ -1438,6 +1438,8 @@ export {
   binaryProviderClaims,
 } from './preview/registry.js';
 export type { PreviewAffordance } from './preview/registry.js';
+// #799 — the File Explorer's badge on a file the OS default program opens.
+export { OS_ONLY_EXTENSIONS, opensInDefaultProgram } from './explorer/opens-in-os.js';
 export {
   SHIPPED_PREVIEW_PROVIDER_DESCRIPTORS,
   SHIPPED_PREVIEW_PROVIDERS,

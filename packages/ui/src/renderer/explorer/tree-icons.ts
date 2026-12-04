@@ -6,7 +6,8 @@
  * 069 FR-056 — every file and folder kind the default set draws has its names here: archives, scripts,
  * configuration, spreadsheets, databases, diffs, keys, audio, video, fonts, 3D models and packages, plus
  * the Git, settings and dependency folders. 069 FR-057 — each common programming language has its own key;
- * `fileCode` is the source file of any other language.
+ * `fileCode` is the source file of any other language. #799 — PDFs, word-processor documents and Mermaid diagrams have
+ * their own keys, and the image and spreadsheet kinds take every format throng previews or the OS opens.
  */
 import type { IconKey } from '@throng/core';
 
@@ -42,13 +43,20 @@ const BY_EXTENSION: Record<string, IconKey> = {
   ...kinds('filePowerShell', ['ps1', 'psm1', 'psd1']),
   ...kinds('fileJson', ['json']),
   ...kinds('fileMarkdown', ['md', 'markdown']),
+  ...kinds('fileMermaid', ['mmd', 'mermaid']),
+  ...kinds('filePdf', ['pdf']),
+  ...kinds('fileDocument', ['doc', 'docx', 'docm', 'dot', 'dotx', 'dotm', 'odt', 'ott', 'fodt', 'rtf', 'pages', 'wpd', 'wps']),
   ...kinds('fileText', ['txt', 'log']),
-  ...kinds('fileImage', ['png', 'apng', 'jpg', 'jpeg', 'jfif', 'pjpeg', 'pjp', 'gif', 'svg', 'webp', 'avif', 'bmp', 'dib', 'ico', 'cur']),
+  ...kinds('fileImage', ['png', 'apng', 'jpg', 'jpeg', 'jfif', 'pjpeg', 'pjp', 'gif', 'svg', 'webp', 'avif', 'bmp', 'dib', 'ico', 'cur',
+    'svgz', 'tif', 'tiff', 'psd', 'qoi', 'tga']),
   ...kinds('fileArchive', ['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', '7z', 'rar']),
   ...kinds('fileShell', ['sh', 'bash', 'zsh', 'fish', 'ksh', 'bat', 'cmd']),
   ...kinds('fileConfig', ['yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'env', 'properties']),
-  ...kinds('fileSpreadsheet', ['csv', 'tsv', 'xlsx', 'xls', 'ods']),
-  ...kinds('fileDatabase', ['db', 'sqlite', 'sqlite3', 'mdb', 'accdb']),
+  ...kinds('fileSpreadsheet', [
+    'csv', 'tsv', 'xlsx', 'xls', 'ods', 'xlsm', 'xlsb', 'xlt', 'xltx', 'xltm', 'fods', 'numbers', 'dif', 'wth', 'prn', 'slk',
+    'xlsdb', 'ots', 'eth',
+  ]),
+  ...kinds('fileDatabase', ['db', 'sqlite', 'sqlite3', 'mdb', 'accdb', 'dbf']),
   ...kinds('fileDiff', ['diff', 'patch']),
   ...kinds('fileKey', ['pem', 'key', 'crt', 'cer', 'pub', 'p12', 'pfx', 'gpg', 'asc']),
   ...kinds('fileAudio', ['mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac', 'opus']),

@@ -4,7 +4,8 @@
  *
  * Seven categories rather than a colour per language: about seven hues stay distinguishable from one
  * another; forty do not. An eighth, `other`, is the unknown file's: a neutral grey, so a file throng cannot
- * place reads apart both from the seven kinds and from the folders, which keep the Icon Colour (069 FR-064). Colour is a SECOND signal — every icon already differs by its art or label —
+ * place reads apart both from the seven kinds and from the folders, which keep the Icon Colour (069 FR-064). A ninth,
+ * `pdf`, is one file type's (#799): a PDF draws red, the colour readers already know it by. Colour is a SECOND signal — every icon already differs by its art or label —
  * so a reader who cannot tell two hues apart loses nothing (WCAG 2.1 SC 1.4.1), and no separate
  * colour-blind mode is needed.
  *
@@ -18,7 +19,17 @@
  */
 import { contrastRatio, hexToRgb, relativeLuminance } from './colour-math.js';
 
-export const FILE_ICON_CATEGORIES = ['code', 'markup', 'data', 'document', 'media', 'archive', 'script', 'other'] as const;
+export const FILE_ICON_CATEGORIES = [
+  'code',
+  'markup',
+  'data',
+  'document',
+  'media',
+  'archive',
+  'script',
+  'pdf',
+  'other',
+] as const;
 export type FileIconCategory = (typeof FILE_ICON_CATEGORIES)[number];
 
 /** The theme colour token each category paints with. */
@@ -30,6 +41,7 @@ export const FILE_ICON_CATEGORY_TOKENS: Readonly<Record<FileIconCategory, string
   media: 'fileIconMedia',
   archive: 'fileIconArchive',
   script: 'fileIconScript',
+  pdf: 'fileIconPdf',
   other: 'fileIconOther',
 });
 
@@ -68,6 +80,10 @@ export const FILE_ICON_KEY_CATEGORY: Readonly<Record<string, FileIconCategory>> 
   fileText: 'document',
   fileMarkdown: 'document',
   fileDiff: 'document',
+  fileDocument: 'document',
+  fileMermaid: 'document',
+  // #799 — a PDF reads red, the colour readers know it by, apart from the documents they can edit.
+  filePdf: 'pdf',
   fileImage: 'media',
   fileAudio: 'media',
   fileVideo: 'media',
@@ -88,7 +104,7 @@ export function fileIconCategory(key: string): FileIconCategory | null {
 /**
  * Each category's hue, in degrees: seven spread round the wheel so that neighbours in the tree differ
  * by hue as well as by art. Code is blue, markup red-orange, data teal, documents amber, media magenta,
- * archives violet, scripts and keys lime. `other` has no hue: it is drawn grey ({@link NEUTRAL_CATEGORIES}).
+ * archives violet, scripts and keys lime, PDFs red. `other` has no hue: it is drawn grey ({@link NEUTRAL_CATEGORIES}).
  */
 export const FILE_ICON_HUES: Readonly<Record<FileIconCategory, number>> = Object.freeze({
   code: 210,
@@ -98,8 +114,18 @@ export const FILE_ICON_HUES: Readonly<Record<FileIconCategory, number>> = Object
   media: 325,
   archive: 265,
   script: 95,
+  pdf: 354,
   other: 0,
 });
+
+/**
+ * #799 — the PDF's red sits between markup's red-orange and media's magenta, so at the categories' own saturation and
+ * starting lightness it lands within reach of both. Full saturation, started further from the background (lighter on
+ * a dark theme, deeper on a light one), keeps it at least 12 CIEDE2000 from each in every bundled theme.
+ */
+const CATEGORY_TUNING: Partial<Record<FileIconCategory, { saturation: number; lightnessShift: number }>> = {
+  pdf: { saturation: 1, lightnessShift: 0.15 },
+};
 
 /** Categories drawn with no saturation at all: a neutral grey at the same contrast as the hues. */
 const NEUTRAL_CATEGORIES: ReadonlySet<FileIconCategory> = new Set(['other']);
@@ -119,7 +145,7 @@ function hslToHex(h: number, s: number, l: number): string {
 }
 
 /**
- * The seven category colours for a theme, from the backgrounds a file icon sits on (the tree's pane,
+ * The category colours for a theme, from the backgrounds a file icon sits on (the tree's pane,
  * a hovered row, a selected row, the results list). On a dark theme each hue is lightened, and on a
  * light one darkened, a step at a time from a mid-tone until it clears the floor against every one of
  * them.
@@ -129,8 +155,10 @@ export function deriveFileIconColours(backgrounds: readonly string[]): Record<st
   const out: Record<string, string> = {};
   for (const category of FILE_ICON_CATEGORIES) {
     const hue = FILE_ICON_HUES[category];
-    const saturation = NEUTRAL_CATEGORIES.has(category) ? 0 : dark ? 0.7 : 0.8;
-    let lightness = dark ? 0.6 : 0.42;
+    const tuning = CATEGORY_TUNING[category];
+    const saturation = NEUTRAL_CATEGORIES.has(category) ? 0 : (tuning?.saturation ?? (dark ? 0.7 : 0.8));
+    const shift = tuning?.lightnessShift ?? 0;
+    let lightness = dark ? 0.6 + shift : 0.42 - shift;
     let colour = hslToHex(hue, saturation, lightness);
     const clears = (c: string): boolean => backgrounds.every((bg) => contrastRatio(c, bg) >= FILE_ICON_MIN_CONTRAST);
     while (!clears(colour) && lightness > 0.04 && lightness < 0.96) {

@@ -526,6 +526,8 @@ export const OPTIONAL_THEME_COLOUR_TOKENS: readonly string[] = Object.freeze([
   'fileIconMedia',
   'fileIconArchive',
   'fileIconScript',
+  // #799 — a PDF's icon, red where the theme allows.
+  'fileIconPdf',
   'fileIconOther',
   // 074 FR-027a, FR-027b (2026-11-19) — an Image or SVG preview's canvas, and the hatch drawn behind a picture's
   // transparent areas. Unset, both are mixed from the editor background and text colour (diagram.css), so every

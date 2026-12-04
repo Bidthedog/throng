@@ -267,8 +267,12 @@ export function closestPair(themes: readonly Theme[]): ClosestPair {
  *
  * Re-measured by #750, which made `linkUnderline` a translucent tint and so left it out of the mean (a tint repeats a
  * colour the mean already counts): 5.656250952178967 → 5.628548438111352. Same pair, threshold untouched.
+ *
+ * Re-measured by #799, which added `fileIconPdf`, the PDF icon's red, to every theme: 5.628548438111352 →
+ * 5.568670263237827. One more token that keeps its hue in every theme, so the mean moves down by construction; no
+ * existing colour changed, and the threshold is untouched at 4.3.
  */
-export const CLOSEST_LEGITIMATE_PAIR_DELTA = 5.628548438111352;
+export const CLOSEST_LEGITIMATE_PAIR_DELTA = 5.568670263237827;
 
 /**
  * Hard distinctness gate: no two bundled themes may be closer than this mean ΔE00. A

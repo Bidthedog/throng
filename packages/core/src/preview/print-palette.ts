@@ -97,6 +97,7 @@ export const PRINT_PALETTE: Readonly<Record<string, string>> = Object.freeze({
   fileIconMedia: '#c11579',
   fileIconArchive: '#5d15c1',
   fileIconScript: '#356e0c',
+  fileIconPdf: '#c11515',
   fileIconOther: '#666666',
   calloutNeutral: '#666666',
   calloutInfo: '#156dac',

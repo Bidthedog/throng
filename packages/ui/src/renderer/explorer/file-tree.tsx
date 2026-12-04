@@ -62,6 +62,7 @@ import {
   type TargetNode,
   type TerminalPanelConfig,
 } from '@throng/core';
+import { useOsBadge } from './use-os-badge.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { readPreviewOpenIn } from '../preview/preview-open-in.js';
 import { useFlavours } from '../panel-type/use-flavours.js';
@@ -92,12 +93,28 @@ function rootName(rootFolder: string): string {
   return i >= 0 ? trimmed.slice(i + 1) : trimmed;
 }
 
+/** How the active panel's file came to change, as far as the tree's own opens can tell (#800). */
+export type TreeOpenVerdict = 'landed' | 'pending' | 'none';
+
+/**
+ * #800 — how long an open the tree started counts as on its way. Only the follow's reveal is held back meanwhile; an
+ * open that never lands (a file refused, an unsaved-changes prompt cancelled) stops holding it back after this.
+ */
+export const TREE_OPEN_PENDING_MS = 3000;
+
 export interface FollowActiveFileOptions {
   ready: boolean;
   rootFolder: string;
   /** `explorer.autoRevealActiveFile`: follow the active panel's file, an editor's or a preview's (#188, #794). */
   follow: boolean;
   reveal: (relPath: string, opts: { focus: boolean; silent?: boolean }) => Promise<void>;
+  /**
+   * #800 — what the tree's own opens (a click, Enter, Open In, a preview from its menu) say about the active panel's
+   * file becoming `relPath`. `landed`: the tree opened it, and the answer consumes that open. `pending`: another open
+   * the tree started is still on its way, so this is a step along it (a reused preview made active while it still
+   * shows its old file). `none`: the change came from outside the tree. Only `none` is followed.
+   */
+  takeTreeOpen?: (relPath: string) => TreeOpenVerdict;
 }
 
 /*
@@ -132,6 +149,7 @@ export function useFollowActiveFile({
   rootFolder,
   follow,
   reveal,
+  takeTreeOpen,
 }: FollowActiveFileOptions): string | null {
   const activeEditorPath = useActiveEditorFilePath();
   const activePreviewPath = useActivePreviewFilePath();
@@ -147,16 +165,32 @@ export function useFollowActiveFile({
   const activePanelRel = activeEditorRel ?? activePreviewRel;
   const activeFileRel = follow ? activePanelRel : null;
   const revealRef = useRef(reveal);
+  const takeTreeOpenRef = useRef(takeTreeOpen);
   useEffect(() => {
     revealRef.current = reveal;
-  }, [reveal]);
+    takeTreeOpenRef.current = takeTreeOpen;
+  }, [reveal, takeTreeOpen]);
+  /*
+   * #800 — whether the active panel's file changed because of an open the tree started: the file it opened landing,
+   * or a step on the way to it. Taken on EVERY change of that file, whatever the follow setting says, so an open made
+   * while the follow was off is not left waiting and does not swallow the reveal the next time the follow is turned on.
+   * Declared before the reveal so it runs first in a commit.
+   */
+  const landedFromTree = useRef(false);
   useEffect(() => {
-    if (!ready || !activeFileRel) return;
+    landedFromTree.current = activePanelRel !== null && (takeTreeOpenRef.current?.(activePanelRel) ?? 'none') !== 'none';
+  }, [activePanelRel]);
+  useEffect(() => {
+    // A file the tree opened needs no reveal: its row is where the user clicked it, and scrolling it to the middle moves
+    // the rows under the pointer. An earlier click landing after a later one must not reselect it either.
+    const fromTree = landedFromTree.current;
+    landedFromTree.current = false;
+    if (!ready || !activeFileRel || fromTree) return;
     // #778 — SILENT: nobody asked for this listing. A preview or editor still showing a file whose folder went outside
     // throng would otherwise raise "Couldn't list the contents of …" every time the user clicked that panel. The panel
     // itself reports its missing file; the tree simply cannot show it.
     void revealRef.current(activeFileRel, { focus: false, silent: true });
-  }, [ready, activeFileRel]);
+  }, [ready, activeFileRel, activePanelRel]);
   return activePanelRel;
 }
 
@@ -352,12 +386,35 @@ export function FileTree({
   const previewSettingsRef = useRef(appSettings.editor.previews);
   previewSettingsRef.current = appSettings.editor.previews;
 
+  /*
+   * #800 — the files this tree has opened whose panels have not shown them yet, by compare key, with when each was
+   * asked for. The follow consumes each as its file becomes the active panel's, and leaves the tree alone for it and
+   * for every panel change on the way to it (081 FR-061b).
+   */
+  const treeOpens = useRef(new Map<string, number>());
+  const takeTreeOpen = useCallback((rel: string): TreeOpenVerdict => {
+    const opens = treeOpens.current;
+    const now = Date.now();
+    for (const [key, at] of opens) if (now - at > TREE_OPEN_PENDING_MS) opens.delete(key);
+    if (opens.delete(pathCompareKey(rel))) return 'landed';
+    return opens.size > 0 ? 'pending' : 'none';
+  }, []);
   const activeFileRel = useFollowActiveFile({
     ready,
     rootFolder,
     follow: explorerSettings.autoRevealActiveFile,
     reveal: revealInTree,
+    takeTreeOpen,
   });
+  const activeFileRelRef = useRef(activeFileRel);
+  activeFileRelRef.current = activeFileRel;
+  /** Record an open the tree raises. The active panel's own file changes nothing, so it is never waited for. */
+  const markTreeOpen = useCallback((rel: string): void => {
+    const key = pathCompareKey(rel);
+    const current = activeFileRelRef.current;
+    if (current !== null && pathCompareKey(current) === key) return;
+    treeOpens.current.set(key, Date.now());
+  }, []);
 
   // 067 FR-004 — the folder an OS file drag over the tree would drop into, for the highlight.
   const [inboundDropFolder, setInboundDropFolder] = useState<string | null>(null);
@@ -559,7 +616,10 @@ export function FileTree({
     // 044 FR-005 — `preview.open` for the selected FILE; a folder has no preview. Main decides the rest.
     openPreview: (node) => {
       const absPath = previewTargetFor(node, rootFolder);
-      if (absPath !== null) void requestPreviewOpen({ absPath, projectId });
+      if (absPath === null) return;
+      const rel = relPathUnderRoot(rootFolder, absPath);
+      if (rel) markTreeOpen(rel);
+      void requestPreviewOpen({ absPath, projectId });
     },
   });
 
@@ -692,7 +752,10 @@ export function FileTree({
           : openInMenuActions(
               describeOpenInTargets(readOpenInFacts(ws, absPath, alreadyOpen)),
               // 047 FR-083 — the editor it lands in flashes.
-              (target) => void performOpenIn({ ws, absPath, target, flash: true }),
+              (target) => {
+                markTreeOpen(node.data.relPath);
+                void performOpenIn({ ws, absPath, target, flash: true });
+              },
             );
         // 044 FR-003, FR-004, FR-062 — core decides; the menu draws. The live settings and the injected
         // registry are read through refs, so the answer is this moment's rather than the last render's.
@@ -709,8 +772,14 @@ export function FileTree({
           // 047 US2 — the two explicit overrides (T037): the `preview.open` request with an EXPLICIT
           // target. The plain, setting-driven Preview row is gone (FR-075). The preview flashes (FR-083).
           openLastActive: () =>
-            void requestPreviewOpen({ absPath, projectId, target: { mode: 'lastActive' }, flash: true }),
-          openNew: () => void requestPreviewOpen({ absPath, projectId, target: { mode: 'new' }, flash: true }),
+          {
+            markTreeOpen(node.data.relPath);
+            void requestPreviewOpen({ absPath, projectId, target: { mode: 'lastActive' }, flash: true });
+          },
+          openNew: () => {
+            markTreeOpen(node.data.relPath);
+            void requestPreviewOpen({ absPath, projectId, target: { mode: 'new' }, flash: true });
+          },
         };
       }
       const items = buildContextMenuItems({
@@ -734,7 +803,7 @@ export function FileTree({
       });
       openMenu(event.clientX, event.clientY, items);
     },
-    [programReason, selectedRelPaths, clipboard, pasteLabelText, beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, openProperties, explorerSettings.showOpenInOsDefaultProgram, onHide, onExcludeFromSearch, openMenu, ws, rootFolder, projectId, createFolder, createFile, keybindings, undoFileOp, redoFileOp, canUndoFileOp, canRedoFileOp, undoBlockedReason, flavours, openInTerminal, expandChildren, collapseChildren, searchFromTree],
+    [programReason, selectedRelPaths, clipboard, pasteLabelText, beginRename, cut, copy, paste, remove, reveal, openInDefaultProgram, openProperties, explorerSettings.showOpenInOsDefaultProgram, onHide, onExcludeFromSearch, openMenu, ws, rootFolder, projectId, createFolder, createFile, keybindings, undoFileOp, redoFileOp, canUndoFileOp, canRedoFileOp, undoBlockedReason, flavours, openInTerminal, expandChildren, collapseChildren, searchFromTree, markTreeOpen],
   );
 
   // Right-clicking empty space (below the rows) opens a menu targeting the ROOT —
@@ -786,13 +855,15 @@ export function FileTree({
   const openOnClick = useAppSettings().editor.openOnClick;
   const onOpenFile = useCallback(
     (relPath: string, gesture?: TreeOpenGesture) => {
+      // The extra event a double click raises only for the OS route opens nothing here.
+      if (gesture !== 'dblclickUnsupportedOnly') markTreeOpen(relPath);
       window.dispatchEvent(
         new CustomEvent('throng:open-file', {
           detail: { projectId, relPath, absPath: `${rootFolder}/${relPath}`, gesture },
         }),
       );
     },
-    [projectId, rootFolder],
+    [projectId, rootFolder, markTreeOpen],
   );
   // 067 FR-116 — the editor refused a file as binary on a double click: this project's tree hands it to the OS,
   // through the same route and the same notice as the menu's Open in OS Default Program (FR-018).
@@ -849,10 +920,31 @@ export function FileTree({
   const activeFilePath = useMemo(() => (activeFileRel == null ? null : pathCompareKey(activeFileRel)), [activeFileRel]);
 
   const popoverDelayMs = explorerSettings.popoverDelayMs;
+  // #799 — a file a double-click hands to the OS carries a badge.
+  const osBadge = useOsBadge({
+    ws,
+    rootFolder,
+    projectId,
+    registry: previewRegistry,
+    previews: appSettings.editor.previews,
+    enabled: explorerSettings.openUnsupportedInOs,
+  });
   const flashPath = useMemo(() => (flash ? pathCompareKey(flash.relPath) : null), [flash]);
   const rowCtx = useMemo(
-    () => ({ onContextMenu, cutPaths, openOnClick, onOpenFile, dirtyPaths, activeFilePath, flashPath, inboundDropFolder, popoverDelayMs }),
-    [onContextMenu, cutPaths, openOnClick, onOpenFile, dirtyPaths, activeFilePath, flashPath, inboundDropFolder, popoverDelayMs],
+    () => ({
+      onContextMenu,
+      cutPaths,
+      openOnClick,
+      onOpenFile,
+      dirtyPaths,
+      activeFilePath,
+      flashPath,
+      inboundDropFolder,
+      popoverDelayMs,
+      opensInDefaultProgram: osBadge.opensInDefaultProgram,
+      requestOsCheck: osBadge.requestOsCheck,
+    }),
+    [onContextMenu, cutPaths, openOnClick, onOpenFile, dirtyPaths, activeFilePath, flashPath, inboundDropFolder, popoverDelayMs, osBadge.opensInDefaultProgram, osBadge.requestOsCheck],
   );
 
   return (

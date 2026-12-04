@@ -223,6 +223,12 @@ export const ICON_KEYS = [
   'panelActions',
   // #794 — the File Explorer toolbar's Follow the active file toggle.
   'followActiveFile',
+  // #799 — File Explorer icons for PDFs, word-processor documents and Mermaid diagrams, and the badge on a file
+  // throng hands to the OS default program.
+  'filePdf',
+  'fileDocument',
+  'fileMermaid',
+  'opensInDefaultProgram',
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -629,6 +635,12 @@ export const ICON_KEY_DESCRIPTIONS: Readonly<Record<IconKey, string>> = {
   panelActions:
     'The icon on the menu button a narrow panel shows in place of its title-bar buttons and its close button, which lists every one of them when clicked.',
   followActiveFile: 'The icon on the File Explorer toolbar toggle that turns Follow the active file on and off.',
+  filePdf: 'The icon shown beside a PDF document in the tree.',
+  fileDocument:
+    'The icon shown beside a word-processor document in the tree, such as a Word, OpenDocument or rich text file.',
+  fileMermaid: 'The icon shown beside a Mermaid diagram file in the tree.',
+  opensInDefaultProgram:
+    'The badge on a file in the tree that throng cannot open itself, which opens in the program your operating system uses for it.',
 };
 
 /** Is `value` one of the icon keys? */
