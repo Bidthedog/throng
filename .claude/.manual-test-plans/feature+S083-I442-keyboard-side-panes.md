@@ -86,14 +86,16 @@ Paths: `packages/ui/src/renderer/common/panel-tab-stop.ts`, `packages/ui/src/ren
 
 ## MT-06: No popovers while moving by keyboard
 
-Covers: FR-019
-Paths: `packages/ui/src/renderer/common/hover-popup.ts`, `packages/ui/src/renderer/common/title-tooltips.tsx`, `packages/ui/src/renderer/sidebar/project-row-popover.tsx`, `packages/ui/src/renderer/workspace/tab-group.tsx`, `packages/ui/src/renderer/explorer/tree-node.tsx`
+Covers: FR-019, FR-022
+Paths: `packages/ui/src/renderer/common/hover-popup.ts`, `packages/ui/src/renderer/common/title-tooltips.tsx`, `packages/ui/src/renderer/sidebar/project-row-popover.tsx`, `packages/ui/src/renderer/workspace/tab-group.tsx`, `packages/ui/src/renderer/explorer/tree-node.tsx`, `packages/ui/src/renderer/attention/holder-marks.tsx`
 
 ### Steps
 1. On Windows, rest the mouse over the project list, click a project, then press **Down** and **Up** several times without touching the mouse. No popover or tooltip appears over the projects, the tabs or the File Explorer, however long you wait.
 2. Press **Ctrl+Shift+Alt+PageDown** to switch project with the mouse still resting over a tab. No tab popover appears.
 3. Nudge the mouse. Popovers come back: resting on a project or a tab shows its popover again.
-4. Repeat steps 1 to 3 on Linux. Same result each time.
+4. Mark a panel for attention so a project and its category header show the mark. Arrow onto that project, then onto the header. No attention popover appears on either.
+5. Rest the mouse on either mark. Its attention popover opens; **Escape** closes it.
+6. Repeat steps 1 to 5 on Linux. Same result each time.
 
 ### Negative cases
 - Over a Markdown link in a preview, holding **Ctrl** still changes its tooltip to the follow hint.
