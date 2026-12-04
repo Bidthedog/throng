@@ -11,9 +11,11 @@
  */
 import { useEffect, useLayoutEffect, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import { keepTabInPanel } from './panel-tab-stop.js';
+import { trackInputModality } from './input-modality.js';
 
 const GROUP = 'data-tab-group';
 const CURRENT = 'tabCurrent';
+const FOCUS = 'data-tab-group-focus';
 
 function groupOf(el: Element | null): string | null {
   return el?.closest(`[${GROUP}]`)?.getAttribute(GROUP) ?? null;
@@ -50,6 +52,18 @@ function makeCurrent(root: HTMLElement, button: HTMLButtonElement): void {
   for (const b of buttonsOf(root, group)) delete b.dataset[CURRENT];
   button.dataset[CURRENT] = 'true';
   normaliseTabGroups(root);
+}
+
+/**
+ * Mark every element of `group` (or of none) with `data-tab-group-focus`, which `theme.css` draws as the keyboard
+ * highlight (083 FR-032). One group spans several elements (File Explorer's header and toolbar); all are marked.
+ */
+function markKeyboardGroup(root: HTMLElement, group: string | null): void {
+  for (const el of root.querySelectorAll<HTMLElement>(`[${GROUP}]`)) {
+    const on = group !== null && el.getAttribute(GROUP) === group;
+    if (on) el.setAttribute(FOCUS, 'true');
+    else el.removeAttribute(FOCUS);
+  }
 }
 
 /**
@@ -98,13 +112,28 @@ export function useTabGroups(ref: RefObject<HTMLElement | null>): void {
     if (!root) return undefined;
     const observer = new MutationObserver(() => normaliseTabGroups(root));
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', GROUP] });
+    const modality = trackInputModality(root.ownerDocument);
     const onFocusIn = (e: FocusEvent): void => {
-      if (e.target instanceof HTMLButtonElement && groupOf(e.target) !== null && usable(e.target)) makeCurrent(root, e.target);
+      const group = e.target instanceof HTMLButtonElement ? groupOf(e.target) : null;
+      if (group !== null && usable(e.target as HTMLButtonElement)) makeCurrent(root, e.target as HTMLButtonElement);
+      // 083 FR-032 — a header the keyboard is in is drawn selected, as a focused row is; a click shows nothing.
+      markKeyboardGroup(root, group !== null && !modality.pointer() ? group : null);
     };
+    const onFocusOut = (e: FocusEvent): void => {
+      const next = e.relatedTarget instanceof Element ? e.relatedTarget : null;
+      if (next === null || !root.contains(next)) markKeyboardGroup(root, null);
+    };
+    // A press is the pointer's, even on the button that already has focus (no focusin then): the highlight goes.
+    const onPress = (): void => markKeyboardGroup(root, null);
     root.addEventListener('focusin', onFocusIn);
+    root.addEventListener('focusout', onFocusOut);
+    root.addEventListener('pointerdown', onPress, true);
     return () => {
       observer.disconnect();
+      modality.stop();
       root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+      root.removeEventListener('pointerdown', onPress, true);
     };
   }, [ref]);
 }

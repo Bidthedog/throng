@@ -2,6 +2,8 @@
  * 083 FR-030 — a side pane's header controls are one Tab stop each, walked with Left, Right, Home and End
  * (`common/tab-groups.ts`). Layer: component — Tab order, focus and tabindex inside one rendered pane.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, useRef, useState, type ReactElement } from 'react';
@@ -88,6 +90,36 @@ describe('a side pane header is one Tab stop (083 FR-030)', () => {
     expect(stops()[0]).toBe('Expand');
     await user.click(b('Hide'));
     expect(stops()[0]).toBe('Hide');
+  });
+
+  it('draws the group the keyboard is in as selected, across all its elements; a click draws nothing (083 FR-032)', async () => {
+    render(createElement(Host));
+    const user = userEvent.setup({ delay: null });
+    const marked = (): string[] =>
+      [...screen.getByTestId('pane').querySelectorAll('[data-tab-group-focus="true"]')].map((el) => el.textContent ?? '');
+    act(() => b('Project settings').focus());
+    await user.keyboard('{ArrowRight}');
+    expect(marked()).toEqual(['Project settings', 'Hide', 'ExpandCollapse all']); // header, Hide and toolbar: one group
+    await user.tab();
+    expect(marked()).toEqual([]); // the tree is not a header
+    await user.tab();
+    expect(marked()).toEqual(['OrderDismiss allMinimise']);
+    await user.click(b('Order'));
+    expect(marked()).toEqual([]);
+  });
+
+  it('is drawn in the focused row’s colour, File Explorer’s header and toolbar as one box', () => {
+    const theme = readFileSync(resolve(__dirname, '../../src/renderer/theme.css'), 'utf8');
+    const ring = /var\(--throng-colour-activePanelBorder/;
+    for (const selector of [
+      ":not(button)[data-tab-group-focus='true']",
+      ".explorer-panel > .panel__header[data-tab-group-focus='true']",
+      ".explorer-toolbar[data-tab-group-focus='true']",
+    ]) {
+      const at = theme.indexOf(`${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      expect(theme.slice(at, theme.indexOf('}', at)), selector).toMatch(ring);
+    }
   });
 
   it('hands the stop on when its button is disabled, and a newly enabled button joins the walk', async () => {

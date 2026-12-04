@@ -75,6 +75,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   Notifications' buttons are one stop each, walked with Left and Right; Tab goes on to the list below (FR-030).
 - Q: Only File Explorer's bin turns red on hover. Should every delete, remove and destroy control? → A: Yes, buttons
   and context-menu rows alike, in the same colour (FR-031).
+- Q: How does a pane header show that the keyboard is in it? → A: Its border takes the highlight colour; a header is
+  a selected element of its own, as a focused row is (FR-032).
 
 ## Phases
 
@@ -270,6 +272,9 @@ focus lands on the target, then presses the way back.
   a button whole, a context-menu row's icon (also while the row has keyboard focus). What marks one is its action, a
   title or label starting Destroy, Delete or Remove, or a control that removes a list entry, never its icon alone. A
   disabled one stays as it is.
+- **FR-032**: A side pane header the keyboard is in (FR-030) MUST draw a border in the focused-row highlight colour,
+  around the whole group: File Explorer's header and toolbar as one box. A header reached by a click draws none, and
+  the border goes when focus leaves the header or the pointer presses.
 
 ### Key Entities
 

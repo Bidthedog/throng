@@ -726,6 +726,25 @@ textarea,
   outline-offset: -2px;
 }
 
+/* 083 FR-032 — a pane header the keyboard is in is drawn selected, in the same colour as a focused row
+   (`common/tab-groups.ts` marks it). File Explorer's header and toolbar are one group, drawn as one box across the two
+   rows; a pane's Hide button is part of its header's box and draws none of its own. */
+:not(button)[data-tab-group-focus='true'] {
+  box-shadow: inset 0 0 0 2px var(--throng-colour-activePanelBorder, #6aa3ff);
+}
+.explorer-panel > .panel__header[data-tab-group-focus='true'] {
+  box-shadow:
+    inset 2px 0 0 var(--throng-colour-activePanelBorder, #6aa3ff),
+    inset -2px 0 0 var(--throng-colour-activePanelBorder, #6aa3ff),
+    inset 0 2px 0 var(--throng-colour-activePanelBorder, #6aa3ff);
+}
+.explorer-toolbar[data-tab-group-focus='true'] {
+  box-shadow:
+    inset 2px 0 0 var(--throng-colour-activePanelBorder, #6aa3ff),
+    inset -2px 0 0 var(--throng-colour-activePanelBorder, #6aa3ff),
+    inset 0 -2px 0 var(--throng-colour-activePanelBorder, #6aa3ff);
+}
+
 /* 083 FR-024 — a row control reached with Left or Right wears the same ring. */
 .project-item__controls button:focus-visible,
 .subworkspace-item__controls button:focus-visible,
