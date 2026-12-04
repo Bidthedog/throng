@@ -11,6 +11,8 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-05 | Tab stays in the panel or pane | untested | | | |
 | MT-06 | No popovers while moving by keyboard | untested | | | |
 | MT-07 | The sub-workspaces list from the keyboard | untested | | | |
+| MT-08 | A sub-workspace's own menu | untested | | | |
+| MT-09 | A row's buttons from the keyboard | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -114,3 +116,37 @@ Paths: `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/
 
 ### Negative cases
 - **Tab** never stops on a row's swatch, Open or Destroy button.
+
+## MT-08: A sub-workspace's own menu
+
+Covers: FR-023
+Paths: `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/sidebar/subworkspace-menu.ts`
+
+### Steps
+1. On Windows, right-click a sub-workspace in the Sub-workspaces panel. The menu offers **Rename**, **Change Colour**, **Open** (showing **Enter**) and **Destroy**, and no **Minimise**.
+2. Choose **Rename**. The name box opens on that row; type a name and press **Enter**.
+3. Right-click it again and choose **Change Colour**. The colour picker opens beside its swatch; pick a colour.
+4. Right-click it and choose **Open**. Its window opens.
+5. Right-click it and choose **Destroy**. The destroy confirmation appears; **Cancel** leaves it in place.
+6. Right-click the panel's header and the empty space below the list. No menu opens.
+7. Repeat steps 1 to 6 on Linux. Same result each time.
+
+### Negative cases
+- Minimise and restore still work from the header's button.
+
+## MT-09: A row's buttons from the keyboard
+
+Covers: FR-024
+Paths: `packages/ui/src/renderer/common/row-controls.ts`, `packages/ui/src/renderer/sidebar/projects-panel.tsx`, `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/theme.css`
+
+### Steps
+1. On Windows, **Tab** into the project list without touching the mouse. The highlighted project shows its **Edit** and **Remove** buttons straight away.
+2. Press **Right**. **Edit** has the focus ring; **Right** again moves it to **Remove**.
+3. Press **Left** twice. The ring is back on the project row. Press **Right**, then **Escape**: back on the row.
+4. Press **Right**, then **Down**. The next project is highlighted, with its buttons showing.
+5. Press **Right** until **Remove** is focused and press **Enter**. The remove confirmation appears; cancel it.
+6. **Tab** on into the sub-workspaces list. The highlighted sub-workspace shows its buttons; **Right** walks its swatch, **Open** and **Destroy**, and **Enter** on the swatch opens its colour picker.
+7. Repeat steps 1 to 6 on Linux. Same result each time.
+
+### Negative cases
+- Clicking a project with the mouse does not leave its buttons showing once the pointer moves away.
