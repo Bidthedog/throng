@@ -213,8 +213,8 @@ Paths: `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/rendere
 
 ## MT-14: One hover colour for every destroy, delete and remove
 
-Covers: FR-031
-Paths: `packages/ui/src/renderer/common/destructive.ts`, `packages/ui/src/renderer/common/icon-button.tsx`, `packages/ui/src/renderer/workspace/context-menu.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`, `packages/ui/src/renderer/project-settings/project-settings-dialog.tsx`, `packages/ui/src/renderer/theme.css`
+Covers: FR-031, FR-034
+Paths: `packages/ui/src/renderer/workspace/tab-group.tsx`, `packages/ui/src/renderer/common/destructive.ts`, `packages/ui/src/renderer/common/icon-button.tsx`, `packages/ui/src/renderer/workspace/context-menu.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`, `packages/ui/src/renderer/project-settings/project-settings-dialog.tsx`, `packages/ui/src/renderer/theme.css`
 
 ### Steps
 1. On Windows, rest the pointer on each of these. Each turns the same red as File Explorer's Delete: a project's **Remove**, a sub-workspace's **Destroy**, a tab's ✕, a panel's ✕ (titled Destroy panel), and in Project settings the ✕ beside a hidden path.
@@ -222,4 +222,5 @@ Paths: `packages/ui/src/renderer/common/destructive.ts`, `packages/ui/src/render
 3. Right-click a project, a category, a sub-workspace, a file in File Explorer, a tab and a panel header. On **Remove**, **Delete Category**, **Destroy**, **Delete**, **Destroy Tab** and **Destroy Panel**, the row's icon turns red under the pointer, and when you reach the row with the arrow keys.
 4. Rest on the editor status strip's language reset ✕, and on **Close Panel** in a synced panel's menu. Neither turns red.
 5. Put a panel in Focus Mode and rest on its ✕, which is disabled there. It stays as it is.
-6. Repeat steps 1 to 5 on Linux. Same result each time.
+6. With two tabs open, rest on a tab's ✕ for a few seconds. It stays red, and only its **Destroy Tab** title shows, never the tab popover. Move onto the tab's name: the tab popover appears. Move back onto the ✕: the popover goes.
+7. Repeat steps 1 to 6 on Linux. Same result each time.
