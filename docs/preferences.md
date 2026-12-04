@@ -711,8 +711,10 @@ Centre and select the active editor's or preview's file in File Explorer, openin
 Each time you move to another editor or preview, File Explorer opens the file's folders, scrolls the file to the
 middle line of the tree (unless it is near the top or bottom of the list), flashes it and selects it, while keyboard
 focus stays in the panel. Every panel that shows a file follows the same way, under this one setting. Off, the tree
-stays where you left it, and the open file still carries a quieter mark in the tree wherever focus is. A file outside
-the project leaves the tree as it is. The **Follow the active file** toggle at the right of the File Explorer toolbar
+stays where you left it, and the open file still carries a quieter mark in the tree while a panel has focus. While
+you work in File Explorer itself, only the files and folders you select are highlighted. A file outside
+the project leaves the tree as it is, and so does a file you open from File Explorer itself: its row stays where you
+clicked it. The **Follow the active file** toggle at the right of the File Explorer toolbar
 turns this same setting on and off.
 
 Changed in 1.0.0: this setting replaced the separate Follow the active editor and Follow the active preview settings.

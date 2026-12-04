@@ -31,6 +31,9 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Added
 
+- The File Explorer has icons for PDFs (in red), word-processor documents and Mermaid diagrams, and draws more image
+  and spreadsheet formats as images and spreadsheets. A badge on a file's icon marks one throng cannot open, which a
+  double-click opens in your operating system's program, and the row's popover says so under the path. ([guide](https://throng-ide.com/guide/files/#recognise-files-at-a-glance), [#799](https://github.com/Bidthedog/throng/issues/799))
 - In a CSV or a spreadsheet, double-click the edge of any selected column to fit every selected column, or the whole
   table after Select All. Every grid menu offers Auto Fit Columns, Column Width and Reset Column Widths for the selected columns. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#set-column-widths-and-edit-long-cells), [#769](https://github.com/Bidthedog/throng/issues/769))
 - A spreadsheet preview can wrap its cells and lock its first row and column, from buttons on its status bar and rows
@@ -67,6 +70,9 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- A file you open from the File Explorer no longer scrolls the tree to the middle and flashes, so the rows stay under
+  the pointer and a quick second click opens the file you aimed at. While you work in the File Explorer, only the files
+  and folders you select are highlighted; the mark on the file a panel shows returns when that panel has focus. ([guide](https://throng-ide.com/guide/files/#browse-your-projects-files), [#800](https://github.com/Bidthedog/throng/issues/800))
 - Double-clicking a file whose path has a full stop followed by a space (such as `A. B. Person - CV.docx`) opens it
   in its default program, rather than saying it is no longer there. ([#789](https://github.com/Bidthedog/throng/issues/789))
 - The attention count on the collapsed Projects rail sits centred under the rail's label. ([#786](https://github.com/Bidthedog/throng/issues/786))
