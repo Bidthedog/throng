@@ -35,7 +35,8 @@ export interface ExplorerRowCtx {
    * Deliberately not the same thing as the selection. The selection highlight belongs to the active
    * pane and vanishes when the keyboard is elsewhere (explorer.css) — which is exactly when the user
    * most wants to know which file they are in, since being in the editor is what put it there. So
-   * the active file carries its own quieter mark, shown wherever the focus happens to be.
+   * the active file carries its own quieter mark, shown while a panel has focus. While the tree's own pane is active the
+   * stylesheet draws nothing for it, so only the user's selection is highlighted there (081 FR-061c, #800).
    *
    * Independent of `explorer.autoRevealActiveFile` as well: turning the follow-the-editor behaviour
    * off asks the tree not to MOVE on its own, not to stop saying what is open.
@@ -47,6 +48,13 @@ export interface ExplorerRowCtx {
   inboundDropFolder: string | null;
   /** `explorer.popoverDelayMs`: how long the pointer rests on a row before its popover opens (069 FR-059). */
   popoverDelayMs: number;
+  /**
+   * #799 — whether the file called `name` at `relPath` opens in the OS default program rather than in throng
+   * (`use-os-badge.ts`). Its row badges the icon.
+   */
+  opensInDefaultProgram: (name: string, relPath: string) => boolean;
+  /** #799 — ask main whether a file its name does not decide is binary; the badge follows the answer. */
+  requestOsCheck?: (name: string, relPath: string) => void;
 }
 
 export const ExplorerRowContext = createContext<ExplorerRowCtx | null>(null);

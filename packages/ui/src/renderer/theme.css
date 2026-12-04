@@ -2564,6 +2564,11 @@ textarea,
   color: var(--throng-colour-fileIconScript, var(--throng-colour-iconColour, inherit));
 }
 
+/* #799 — a PDF, red where the theme sets it. */
+[data-icon-category='pdf'] .icon {
+  color: var(--throng-colour-fileIconPdf, var(--throng-colour-iconColour, inherit));
+}
+
 /* 069 FR-064 — the unknown file, in a neutral grey apart from the folders' Icon Colour. */
 [data-icon-category='other'] .icon {
   color: var(--throng-colour-fileIconOther, var(--throng-colour-iconColour, inherit));
@@ -2590,6 +2595,7 @@ textarea,
 }
 
 .explorer-path-popover__icon {
+  position: relative;
   display: inline-flex;
   flex: none;
 }
@@ -2603,6 +2609,37 @@ textarea,
 .explorer-path-popover__path {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* #799 — the row's OS badge, at the popover's doubled icon size, over the large icon's bottom-right corner and cut out
+   of it in the popover's own background. */
+.explorer-path-popover__os-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  display: inline-flex;
+  padding: 1px;
+  border-radius: 3px;
+  background: var(--throng-colour-surfaceActive);
+}
+
+.explorer-path-popover__os-badge .icon {
+  font-size: var(--throng-size-icon, 16px);
+  width: var(--throng-size-icon, 16px);
+  height: var(--throng-size-icon, 16px);
+  color: var(--throng-colour-iconColour, var(--throng-colour-textMuted));
+}
+
+.explorer-path-popover__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.explorer-path-popover__os-note {
+  font-style: italic;
+  color: var(--throng-colour-textMuted);
 }
 
 .tabstrip-popover__name {

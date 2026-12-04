@@ -170,7 +170,7 @@
   background: var(--throng-colour-surfaceActive);
 }
 
-/* #188 — the file the ACTIVE EDITOR is showing, marked wherever the keyboard happens to be.
+/* #188 — the file the ACTIVE EDITOR is showing, marked while a panel has the keyboard (081 FR-061c, below).
  *
  * The selection highlight above is scoped to the active pane on purpose, and that is right for what
  * it means: which row the next keystroke acts on. But it leaves the tree looking blank in precisely
@@ -185,6 +185,20 @@
 .tree-row--active-file {
   background: var(--throng-colour-explorerActiveFile);
   box-shadow: inset 2px 0 0 var(--throng-colour-accent);
+}
+
+/* 081 FR-061c (#800) — while the user works in the tree, only the rows they selected are highlighted. The mark
+   names the file the focused panel shows, so it draws only while a panel has focus; a file the user clicks that opens
+   nothing (one the OS opens) would otherwise sit under a second highlight on the file before it. The scope matches
+   the selection rule above: the pane is active, or holds the keyboard. A hovered row keeps its hover. */
+.pane-explorer__body[data-active-pane='true'] .tree-row--active-file:not(.tree-row--selected):not(:hover),
+.pane-explorer__body:focus-within .tree-row--active-file:not(.tree-row--selected):not(:hover) {
+  background: transparent;
+}
+
+.pane-explorer__body[data-active-pane='true'] .tree-row--active-file,
+.pane-explorer__body:focus-within .tree-row--active-file {
+  box-shadow: none;
 }
 
 /* #794 — the row a reveal just landed on (Follow the active file, Find in File Explorer) blinks
@@ -238,7 +252,7 @@
    not, so selection, hover, the active-file mark and a drop target keep their full strength behind it. The amount is
    the theme's Ignored Entry Opacity, which the 078 contrast gate measures on each of those backgrounds. The rename
    field and the unsaved mark are not the entry's look but something being done to it, and stay at full strength. */
-.tree-row--ignored > :is(.tree-twisty, .tree-icon, .tree-label, .tree-symlink) {
+.tree-row--ignored > :is(.tree-twisty, .tree-icon, .tree-os-badge, .tree-label, .tree-symlink) {
   opacity: var(--throng-explorer-ignored-opacity);
 }
 
@@ -256,6 +270,31 @@
   width: 16px;
   text-align: center;
   display: inline-block;
+}
+
+/*
+ * #799 — the badge on a file throng hands to the OS default program: a small icon over the file icon's bottom-right
+ * corner, drawn on the pane's background so the file icon's strokes do not run through it. It takes no width of its
+ * own, so every row's name starts at the same place with or without it.
+ */
+.tree-os-badge {
+  flex: 0 0 0;
+  width: 0;
+  position: relative;
+  align-self: stretch;
+}
+
+.tree-os-badge .icon {
+  position: absolute;
+  right: -1px;
+  bottom: 1px;
+  font-size: 10px;
+  width: 10px;
+  height: 10px;
+  padding: 1px;
+  border-radius: 2px;
+  background: var(--throng-colour-sidebarBg);
+  color: var(--throng-colour-iconColour, var(--throng-colour-textMuted));
 }
 
 .tree-twisty {

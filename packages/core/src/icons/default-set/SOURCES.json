@@ -9,6 +9,10 @@
     [
       "chevron",
       "foldPreviewCollapsed"
+    ],
+    [
+      "openInDefaultProgram",
+      "opensInDefaultProgram"
     ]
   ],
   "keys": {
@@ -623,6 +627,18 @@
     },
     "followActiveFile": {
       "lucide": "locate"
+    },
+    "filePdf": {
+      "throng": "Lucide has no PDF file; drawn as Lucide’s file with the label PDF in strokes inside it (scripts/draw-file-label-icons.mjs)"
+    },
+    "fileDocument": {
+      "lucide": "file-type"
+    },
+    "fileMermaid": {
+      "throng": "Lucide has no Mermaid file; drawn as Lucide’s file with the label MMD in strokes inside it (scripts/draw-file-label-icons.mjs)"
+    },
+    "opensInDefaultProgram": {
+      "lucide": "monitor-up"
     }
   }
 }

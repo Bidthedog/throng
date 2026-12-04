@@ -21,6 +21,9 @@ import { useExplorerRow } from './explorer-context.js';
 import { useHoverPopupSlot } from '../common/hover-popup.js';
 import type { TreeNodeData } from './use-explorer-data.js';
 
+/** #799 — what the badge on a file throng cannot open says, on hover and to a screen reader. */
+export const OPENS_IN_OS_LABEL = 'Opens in the OS default program';
+
 export function TreeRow({
   node,
   style,
@@ -46,6 +49,12 @@ export function TreeRow({
   const willDrop = node.willReceiveDrop || (row?.inboundDropFolder != null && row.inboundDropFolder === data.relPath);
   // The root is always open and is the project itself, never a Git or dependency folder (069 FR-056).
   const iconToken = isRoot ? 'folderOpen' : isFolder ? folderIconToken(data.name, node.isOpen) : fileIconToken(data.name);
+  // #799 — a file throng cannot open itself: a double-click hands it to the OS default program (067 FR-116).
+  const opensInOs = data.kind === 'file' && (row?.opensInDefaultProgram(data.name, data.relPath) ?? false);
+  const requestOsCheck = row?.requestOsCheck;
+  useEffect(() => {
+    if (data.kind === 'file') requestOsCheck?.(data.name, data.relPath);
+  }, [requestOsCheck, data.kind, data.name, data.relPath]);
 
   /*
    * 069 FR-059 — the hover popover: the row's icon, large, beside its path, once the pointer has rested
@@ -208,6 +217,21 @@ export function TreeRow({
       <span className="tree-icon" aria-hidden data-icon-category={fileIconCategory(iconToken) ?? undefined}>
         <Icon token={iconToken} />
       </span>
+      {/*
+        #799 — the OS badge sits over the icon's corner. Like the symlink marker (FR-006d), the marker carries the
+        meaning in its label and hover title, and the icon inside it stays decorative.
+      */}
+      {opensInOs ? (
+        <span
+          className="tree-os-badge"
+          role="img"
+          aria-label={OPENS_IN_OS_LABEL}
+          title={OPENS_IN_OS_LABEL}
+          data-testid="tree-os-badge"
+        >
+          <Icon token="opensInDefaultProgram" />
+        </span>
+      ) : null}
       {node.isEditing ? (
         <input
           className="tree-rename"
@@ -288,6 +312,7 @@ export function TreeRow({
           token={iconToken}
           path={isRoot ? data.name : data.relPath}
           anchor={rowEl.current}
+          opensInOs={opensInOs}
         />
       ) : null}
     </div>

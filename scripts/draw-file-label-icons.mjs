@@ -42,6 +42,9 @@ export const LABEL_ICONS = [
   ['fileSass', 'SAS'],
   ['filePowerShell', 'PS'],
   ['fileMarkdown', 'M↓'],
+  // #799
+  ['filePdf', 'PDF'],
+  ['fileMermaid', 'MMD'],
 ];
 
 /** Lucide 1.66.0 `file`, unchanged. */
@@ -59,6 +62,7 @@ const GLYPHS = {
   B: 'M0 2.5V0H1.6C2.3 0 2.8 0.5 2.8 1.25C2.8 2 2.3 2.5 1.6 2.5H0V5H1.8C2.5 5 3 4.5 3 3.75C3 3 2.5 2.5 1.8 2.5',
   C: 'M3 0.6C2.6 0.2 2.1 0 1.5 0C0.5 0 0 1 0 2.5C0 4 0.5 5 1.5 5C2.1 5 2.6 4.8 3 4.4',
   D: 'M0 0V5H1C2.4 5 3 4 3 2.5C3 1 2.4 0 1 0Z',
+  F: 'M3 0H0V5M0 2.5H2.2',
   G: 'M3 0.6C2.6 0.2 2.1 0 1.5 0C0.5 0 0 1 0 2.5C0 4 0.5 5 1.5 5C2.5 5 3 4.2 3 3.2V2.7H1.8',
   H: 'M0 0V5M3 0V5M0 2.5H3',
   J: 'M3 0V3.5C3 4.5 2.4 5 1.5 5C0.6 5 0 4.5 0 3.8',

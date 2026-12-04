@@ -215,7 +215,7 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
   'colours.fileIconDocument': {
     label: 'Document File Icons',
     description:
-      'Icons for plain text, Markdown and diffs. Empty takes the Icon Colour.',
+      'Icons for text, Markdown, diffs, documents and Mermaid diagrams. Empty takes the Icon Colour.',
   },
   'colours.fileIconMedia': {
     label: 'Media File Icons',
@@ -231,6 +231,10 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
     label: 'Script File Icons',
     description:
       'Icons for shell and PowerShell scripts, keys and certificates. Empty takes the Icon Colour.',
+  },
+  'colours.fileIconPdf': {
+    label: 'PDF File Icons',
+    description: 'The icon for a PDF document. Empty takes the Icon Colour.',
   },
   'colours.fileIconOther': {
     label: 'Other File Icons',
