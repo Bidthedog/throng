@@ -16,7 +16,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-10 | Escape closes a colour picker | untested | | | |
 | MT-11 | The File Explorer toolbar from the keyboard | untested | | | |
 | MT-12 | The right pane's order and notifications from the keyboard | untested | | | |
-| MT-13 | Each pane header is one Tab stop | untested | | | |
+| MT-13 | Each pane header is one Tab stop, drawn selected | untested | | | |
 | MT-14 | One hover colour for every destroy, delete and remove | untested | | | |
 
 ## MT-01: Projects pane and back
@@ -196,10 +196,10 @@ Paths: `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/panes/file-
 6. With a notification's **Dismiss** focused, press **Enter**. That notification goes.
 7. Repeat steps 1 to 6 on Linux. Same result each time.
 
-## MT-13: Each pane header is one Tab stop
+## MT-13: Each pane header is one Tab stop, drawn selected
 
-Covers: FR-030
-Paths: `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/sidebar/projects-panel.tsx`, `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`
+Covers: FR-030, FR-032
+Paths: `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/sidebar/projects-panel.tsx`, `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packages/ui/src/renderer/theme.css`
 
 ### Steps
 1. On Windows, with a project open, click **Project settings**, then press **Tab**. Focus goes into the file tree, not to Hide File Explorer.
@@ -207,7 +207,8 @@ Paths: `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/rendere
 3. **Tab** again. Focus is back on the File Explorer header, on **Project settings**. **Right** walks Hide File Explorer, then the toolbar's buttons, and stops at the last; **Home** and **End** jump to the ends.
 4. Move to **Collapse all**, **Tab** away and back. Focus returns to **Collapse all**.
 5. Press **Ctrl+Shift+Alt+B**, then **Shift+Tab**. The Projects header is focused; **Left** and **Right** move between **Hide** and **New project**. **Tab** goes to the project list, and **Tab** again to the Sub-workspaces header, whose **Right** moves to its **Minimise** button. The next **Tab** goes to the sub-workspaces list, or back to the Projects header when there are none.
-6. Repeat steps 1 to 5 on Linux. Same result each time.
+6. While the keyboard is in a header (steps 2, 3 and 5), its border is drawn in the highlight colour, File Explorer's header and toolbar as one box. Click a header button with the mouse: no border.
+7. Repeat steps 1 to 6 on Linux. Same result each time.
 
 ## MT-14: One hover colour for every destroy, delete and remove
 
