@@ -6,6 +6,7 @@ import type { NodeRendererProps } from 'react-arborist';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ICON_SET } from '@throng/core';
 import { TreeRow } from '../../src/renderer/explorer/tree-node.js';
+import { OPENS_IN_OS_NOTE } from '../../src/renderer/explorer/path-popover.js';
 import { ExplorerRowContext, type ExplorerRowCtx } from '../../src/renderer/explorer/explorer-context.js';
 import type { TreeNodeData } from '../../src/renderer/explorer/use-explorer-data.js';
 
@@ -25,7 +26,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mountRow(data: Partial<TreeNodeData> = {}): HTMLElement {
+function mountRow(data: Partial<TreeNodeData> = {}, opensInOs = false): HTMLElement {
   const node = {
     data: { id: 'src/app.py', name: 'app.py', kind: 'file', relPath: 'src/app.py', isSymlink: false, ...data },
     isOpen: false,
@@ -34,7 +35,13 @@ function mountRow(data: Partial<TreeNodeData> = {}): HTMLElement {
     isFocused: false,
     willReceiveDrop: false,
   } as unknown as NodeRendererProps<TreeNodeData>['node'];
-  const ctx = { popoverDelayMs: DELAY, cutPaths: new Set(), dirtyPaths: new Set(), activeFilePath: null } as unknown as ExplorerRowCtx;
+  const ctx = {
+    popoverDelayMs: DELAY,
+    cutPaths: new Set(),
+    dirtyPaths: new Set(),
+    activeFilePath: null,
+    opensInDefaultProgram: () => opensInOs,
+  } as unknown as ExplorerRowCtx;
   const { container } = render(
     createElement(
       ExplorerRowContext.Provider,
@@ -55,6 +62,22 @@ const rest = (row: HTMLElement, ms = DELAY): void => {
 const asDrawn = (markup: string): string => Object.assign(document.createElement('span'), { innerHTML: markup }).innerHTML;
 
 describe('the File Explorer row popover (069 FR-059)', () => {
+  it('badges the icon of a file the OS opens and says so under the path, in italics (#799)', () => {
+    rest(mountRow({ id: 'a.docx', name: 'a.docx', relPath: 'a.docx' }, true));
+    const badge = screen.getByTestId('explorer-path-popover-os-badge');
+    expect(badge.closest('.explorer-path-popover__icon')).not.toBeNull();
+    expect(badge.querySelector('.icon')!.innerHTML).toBe(asDrawn(DEFAULT_ICON_SET.opensInDefaultProgram));
+    const note = screen.getByTestId('explorer-path-popover-os-note');
+    expect(note.textContent).toBe(OPENS_IN_OS_NOTE);
+    expect(note.previousElementSibling!.textContent).toBe('a.docx');
+  });
+
+  it('shows no badge and no note for a file throng opens (#799)', () => {
+    rest(mountRow());
+    expect(screen.queryByTestId('explorer-path-popover-os-badge')).toBeNull();
+    expect(screen.queryByTestId('explorer-path-popover-os-note')).toBeNull();
+  });
+
   it('replaces the row’s plain title', () => {
     expect(mountRow().hasAttribute('title')).toBe(false);
   });
@@ -140,5 +163,9 @@ describe('the popover’s look (069 FR-059)', () => {
 
   it('draws the icon at twice the theme’s icon size', () => {
     expect(rule('.explorer-path-popover__icon .icon')).toMatch(/width:\s*calc\(var\(--throng-size-icon, 16px\) \* 2\)/);
+  });
+
+  it('writes the OS note in italics (#799)', () => {
+    expect(rule('.explorer-path-popover__os-note')).toMatch(/font-style:\s*italic/);
   });
 });

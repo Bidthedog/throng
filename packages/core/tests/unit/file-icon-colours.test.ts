@@ -31,7 +31,8 @@ describe('file icon categories (069 FR-061)', () => {
   });
 
   it('makes each category an optional theme colour, so an unset one falls back to the Icon Colour', () => {
-    expect(FILE_ICON_CATEGORIES).toHaveLength(8);
+    // #799 — plus `pdf`, the PDF icon's red.
+    expect(FILE_ICON_CATEGORIES).toHaveLength(9);
     for (const t of TOKENS) expect(OPTIONAL_THEME_COLOUR_TOKENS).toContain(t);
   });
 
