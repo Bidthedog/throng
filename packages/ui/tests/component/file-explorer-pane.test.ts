@@ -38,6 +38,8 @@
  * never mounts, and `findByRole('tree')` in `mountWithProject()` throws — failing its 4 tests
  * without any of them reaching an assertion.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
@@ -71,7 +73,7 @@ function emptyProjectsClient(): ProjectsClient {
   return new ProjectsClient(bridge);
 }
 
-async function mount() {
+async function mount(collapseControl?: ReturnType<typeof createElement>) {
   const user = userEvent.setup({ delay: null });
   render(
     // 068: the pane carries the Notifications panel, which needs the notice, confirm and menu providers.
@@ -86,7 +88,7 @@ async function mount() {
           createElement(
             ContextMenuProvider,
             null,
-            createElement(FileExplorerPane, { onResizeStart: vi.fn(), resizing: false }),
+            createElement(FileExplorerPane, { onResizeStart: vi.fn(), resizing: false, collapseControl }),
           ),
         ),
       ),
@@ -165,6 +167,23 @@ describe('the project-settings control with no project (US8, FR-041)', () => {
     expect(options).toHaveAttribute('title', expect.stringMatching(/.+/));
     expect(options.querySelectorAll('.icon')).toHaveLength(1);
     expect(options.textContent ?? '').not.toMatch(/settings/i);
+  });
+});
+
+describe('Tab order at the top of the pane (083 FR-029)', () => {
+  it('goes Project settings, then the pane’s Hide control, then the toolbar, as they are drawn', async () => {
+    await mount(createElement('button', { type: 'button', 'data-testid': 'pane-hide-right' }));
+    const settings = screen.getByTestId('project-settings-open');
+    const hide = screen.getByTestId('pane-hide-right');
+    const toolbar = screen.getByTestId('explorer-toolbar');
+    expect(settings.compareDocumentPosition(hide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hide.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('is handed the pane’s Hide control by the window shell while the pane is shown', () => {
+    const app = readFileSync(resolve(__dirname, '../../src/renderer/app.tsx'), 'utf8');
+    expect(app).toMatch(/<FileExplorerPane[^>]*collapseControl=\{rightCollapse\}/);
+    expect(app).toMatch(/\{rightShown \? null : rightCollapse\}/);
   });
 });
 

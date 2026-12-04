@@ -69,6 +69,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   (FR-027).
 - Q: How does the keyboard move through notifications? → A: Tab goes from notification to notification; Left and
   Right select a notification's actions (FR-028).
+- Q: In what order does Tab reach the top of the File Explorer? → A: Project settings, then the pane's Hide control,
+  then the toolbar (FR-029).
 
 ## Phases
 
@@ -253,6 +255,8 @@ focus lands on the target, then presses the way back.
   notification. With a notification focused, Right and Left MUST move between its buttons, Left from the first and
   Escape from any returning to the notification, as on a project row (FR-024). Its Enter, Delete and menu keys stay
   (068 FR-033).
+- **FR-029**: Tab MUST reach the top of the File Explorer in the order it is drawn: Project settings, then Hide File
+  Explorer, then the toolbar's buttons.
 
 ### Key Entities
 

@@ -515,6 +515,17 @@ export function App(): ReactElement {
       rightToggle.set(true);
     }
   };
+  const rightCollapse = (
+    <button
+      type="button"
+      className="pane-collapse pane-collapse--right"
+      data-testid={rightShown ? 'pane-hide-right' : 'pane-show-right'}
+      title={`${rightShown ? 'Hide' : 'Show'} File Explorer`}
+      onClick={toggleRight}
+    >
+      <CollapseIcon edge="right" collapsed={!rightShown} />
+    </button>
+  );
 
   return (
     <ThemeProvider theme={activeTheme}>
@@ -641,19 +652,14 @@ export function App(): ReactElement {
               data-testid="file-explorer-pane"
               onKeyDown={keepTabInPanel}
             >
-              <button
-                type="button"
-                className="pane-collapse pane-collapse--right"
-                data-testid={rightShown ? 'pane-hide-right' : 'pane-show-right'}
-                title={`${rightShown ? 'Hide' : 'Show'} File Explorer`}
-                onClick={toggleRight}
-              >
-                <CollapseIcon edge="right" collapsed={!rightShown} />
-              </button>
+              {/* 083 FR-029 — while the pane is shown, the explorer draws this control just after its header, so Tab reaches
+                  Project settings, then Hide File Explorer, then the toolbar: the order they are drawn in. */}
+              {rightShown ? null : rightCollapse}
               {rightShown ? (
                 <FileExplorerPane
                   onResizeStart={explorerWidth.start}
                   resizing={explorerWidth.dragging}
+                  collapseControl={rightCollapse}
                 />
               ) : (
                 <CollapsedRail testId="pane-rail-right" label="File Explorer & Notifications" onShow={toggleRight}>
