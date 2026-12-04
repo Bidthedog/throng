@@ -16,6 +16,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-10 | Escape closes a colour picker | untested | | | |
 | MT-11 | The File Explorer toolbar from the keyboard | untested | | | |
 | MT-12 | The right pane's order and notifications from the keyboard | untested | | | |
+| MT-13 | Each pane header is one Tab stop | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -174,8 +175,8 @@ Paths: `packages/ui/src/renderer/explorer/file-tree.tsx`, `packages/ui/src/rende
 
 ### Steps
 1. On Windows, open a folder in the File Explorer and click a file in it, so it is selected.
-2. Press **Shift+Tab** until a toolbar button has the focus ring, stopping on **Collapse all**. Press **Enter**. The tree collapses; no file opens.
-3. Select a folder, **Shift+Tab** to **New folder** and press **Enter**. A new folder's name box appears in that folder, as a click on New folder does.
+2. Press **Shift+Tab** to reach the File Explorer's header buttons, then **Left** or **Right** until **Collapse all** has the focus ring. Press **Enter**. The tree collapses; no file opens.
+3. Select a folder, **Shift+Tab** to the header buttons, move to **New folder** with **Left** or **Right**, and press **Enter**. A new folder's name box appears in that folder, as a click on New folder does.
 4. Repeat with **Space** instead of **Enter** on **Collapse all**. Same result.
 5. Back in the tree, press **Enter** on a file. It opens.
 6. Repeat steps 1 to 5 on Linux. Same result each time.
@@ -186,10 +187,23 @@ Covers: FR-027, FR-028, FR-029
 Paths: `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packages/ui/src/renderer/theme.css`
 
 ### Steps
-1. On Windows, with a project open, focus **Project settings** in the File Explorer header and press **Tab** three times. Focus goes to **Hide File Explorer**, then **Expand**, then **Collapse all**. The Hide button is drawn where it always was.
+1. On Windows, with a project open, focus **Project settings** in the File Explorer header and press **Right** three times. Focus goes to **Hide File Explorer**, then **Expand**, then **Collapse all**. The Hide button is drawn where it always was.
 2. Hide and show the File Explorer. The button stays in the same place in both states.
 3. With no notifications, look at **Dismiss all**. It is greyed out, and hovering it shows no highlight.
 4. With two or more notifications in the panel, **Tab** into the list: the first notification is focused, and **Tab** again goes to the second, not to the first one's buttons.
 5. On a focused notification, press **Right**. Its first button has the focus ring; **Right** and **Left** walk its buttons, **Left** from the first and **Escape** return to the notification.
 6. With a notification's **Dismiss** focused, press **Enter**. That notification goes.
 7. Repeat steps 1 to 6 on Linux. Same result each time.
+
+## MT-13: Each pane header is one Tab stop
+
+Covers: FR-030
+Paths: `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/sidebar/projects-panel.tsx`, `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`
+
+### Steps
+1. On Windows, with a project open, click **Project settings**, then press **Tab**. Focus goes into the file tree, not to Hide File Explorer.
+2. **Tab** again. Focus goes to the Notifications header's first button; **Right** moves along its buttons, skipping a greyed-out **Dismiss all**.
+3. **Tab** again. Focus is back on the File Explorer header, on **Project settings**. **Right** walks Hide File Explorer, then the toolbar's buttons, and stops at the last; **Home** and **End** jump to the ends.
+4. Move to **Collapse all**, **Tab** away and back. Focus returns to **Collapse all**.
+5. Press **Ctrl+Shift+Alt+B**, then **Shift+Tab**. The Projects header is focused; **Left** and **Right** move between **Hide** and **New project**. **Tab** goes to the project list, and **Tab** again to the Sub-workspaces header, whose **Right** moves to its **Minimise** button. The next **Tab** goes to the sub-workspaces list, or back to the Projects header when there are none.
+6. Repeat steps 1 to 5 on Linux. Same result each time.
