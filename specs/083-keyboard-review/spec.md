@@ -41,13 +41,18 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 - Q: Are the Phase 1 decisions approved? → A: Yes, all four rows of
   [phases/01-app/decisions.md](./phases/01-app/decisions.md).
 
+### Session 2026-12-04
+
+- Q: Are the Phase 2a decisions approved? → A: Yes, as written in
+  [phases/02a-side-panes/decisions.md](./phases/02a-side-panes/decisions.md): no chord changes, and the five routes.
+
 ## Phases
 
 | Phase | Scope | Holds | Status |
 |---|---|---|---|
 | 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Amendment approved; PR #796 |
-| 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Decisions approved; in progress |
-| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Not started |
+| 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Built; PR #797 |
+| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Decisions approved; in progress |
 | 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Not started |
 | 3 | Panel | Flag, panel zoom, panel menu | Not started |
 | 4a | Content: terminal | Scrolling, redraw, copy/paste, find; reserved-key check against every shell | Not started |

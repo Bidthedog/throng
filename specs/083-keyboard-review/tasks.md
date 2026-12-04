@@ -66,3 +66,13 @@ layout matrix pass, and the manual test plan is signed off.
 - [x] T024 [P] [US2] Update `docs/key-bindings.md`, `site/guide/preferences.md` and `site/guide/layout.md`
 - [x] T025 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-app-scope.md`
 - [ ] T026 [US3] Build FR-011's check that a phase's manual test plan matches its defaults difference
+
+## Phase 2a: Side panes (User Stories 3 and 4)
+
+**Goal**: the approved [phases/02a-side-panes/decisions.md](./phases/02a-side-panes/decisions.md) ships as a route
+table, with no chord changes. **Independent test**: every Phase 2a row of [routes.md](./routes.md) names a passing
+test, and the manual test plan is signed off.
+
+- [x] T027 [US4] Start the route table in `specs/083-keyboard-review/routes.md`, each Phase 2a route naming its test
+- [ ] T028 [US4] Settle Find in Files' way back with the maintainer, then give it a test and its routes.md row
+- [x] T029 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-side-panes.md`

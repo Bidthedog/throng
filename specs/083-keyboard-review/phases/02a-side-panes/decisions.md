@@ -1,6 +1,7 @@
 # Phase 2a decisions: side panes, Find in Files and Quick Open
 
-Status: **proposed**, awaiting the maintainer's approval (FR-007). Nothing here changes until it is approved.
+Status: **approved** by the maintainer, 2026-12-04. The Find in Files route's way back is open: see
+[routes.md](../../routes.md).
 
 Eight pane-scope commands. All eight fit the window family or a recorded exception, the layout matrix finds no gap,
 and each is the same chord on every platform (Cmd for Ctrl on macOS). The
