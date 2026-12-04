@@ -56,6 +56,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   and the arrow keys move between sub-workspaces with the project list's highlight (FR-020).
 - Q: Shift+Tab from Find in Files' search box, and Tab after Minimise Notifications, land on an empty-looking stop. What
   should they reach? → A: The next real control: the panel's X, or the next control in the pane (FR-021).
+- Q: Should a marked project or category header open its attention popover when the keyboard reaches it? → A: No.
+  No popover shows in keyboard mode (FR-022).
 
 ## Phases
 
@@ -219,6 +221,10 @@ focus lands on the target, then presses the way back.
   and Enter opens the focused one. A row's own controls leave the Tab order.
 - **FR-021**: Every Tab stop inside a panel or pane MUST be a control that acts when focused. A panel's header (the
   drag handle) and the Notifications list container are not stops; their buttons and entries are.
+- **FR-022**: A project row's or category header's attention popover MUST open on hover alone, never because the
+  keyboard reached the row, and never while FR-019 holds hover popups back. Supersedes the keyboard-focus clause of
+  057 FR-097 and FR-098: the row's accessible name already lists every marked panel, and FR-019 keeps popovers out
+  of keyboard moves. The tab strip's overflow mark is its own Tab stop and keeps its focus route (057 FR-104).
 
 ### Key Entities
 
