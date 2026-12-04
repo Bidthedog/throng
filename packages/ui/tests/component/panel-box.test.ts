@@ -573,6 +573,19 @@ describe('the editor file pill shows the containing folder (migrated from editor
  * buttons are glyphs with a title, and a test that read only the ✕ could not tell a correct title
  * from one applied to every button in the span.
  */
+describe('the header is no Tab stop of its own (083 FR-021)', () => {
+  it('leaves the drag handle out of the Tab order, and keeps its buttons in it', async () => {
+    mount();
+    const ws = await ready();
+    const [first] = panelsIn(ws).map((p) => p.id);
+
+    const header = screen.getByTestId(`panel-handle-${first}`);
+    expect(header.tabIndex).toBe(-1);
+    expect(header.getAttribute('role')).toBeNull();
+    expect(screen.getByTestId(`panel-close-${first}`).tabIndex).toBe(0);
+  });
+});
+
 describe('the header’s ✕ names what it will do (migrated from removal-verbs.e2e.ts:130)', () => {
   it('says Destroy for a project-owned panel in the main window, on both the title and the label', async () => {
     mount();

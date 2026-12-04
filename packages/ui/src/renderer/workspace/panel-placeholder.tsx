@@ -1015,6 +1015,10 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         // is maximised (FR-074 turns the drag off) every control in it, Exit Focus Mode included, read as
         // disabled to assistive tech. The drag being off is not the header being unavailable.
         aria-disabled={undefined}
+        // 083 FR-021 — dnd-kit also makes the handle a `role=button` Tab stop. No keyboard drag is wired, so the
+        // header did nothing when focused: an invisible stop between the panel's own controls. Its buttons stay stops.
+        role={undefined}
+        tabIndex={-1}
       >
         {/* Panel-type marker (012): a small themeable icon at the head of the title,
             replacing the former "TERMINAL/EDITOR PANEL" text pill. The type and

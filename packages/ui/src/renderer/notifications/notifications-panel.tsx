@@ -221,7 +221,8 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
           No notifications
         </p>
       ) : (
-        <ul className="notifications-panel__list" data-testid="notifications-list" aria-label="Notifications" tabIndex={0}>
+        <ul className="notifications-panel__list" data-testid="notifications-list" aria-label="Notifications">
+          {/* 083 FR-021 — no Tab stop on the list itself: each entry is one, and focusing one scrolls it into view. */}
           {panel.entries.map((entry) => {
             const actions = visibleActions(entry);
             const link = linkOf(entry);

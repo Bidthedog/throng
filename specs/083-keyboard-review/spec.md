@@ -54,6 +54,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   method (FR-019).
 - Q: How does the keyboard reach the sub-workspaces? → A: After the panel's action buttons, Tab moves to the list,
   and the arrow keys move between sub-workspaces with the project list's highlight (FR-020).
+- Q: Shift+Tab from Find in Files' search box, and Tab after Minimise Notifications, land on an empty-looking stop. What
+  should they reach? → A: The next real control: the panel's X, or the next control in the pane (FR-021).
 
 ## Phases
 
@@ -215,6 +217,8 @@ focus lands on the target, then presses the way back.
 - **FR-020**: The sub-workspaces list MUST be one Tab stop after the panel's header actions, as the project list
   is: the arrow keys, Home and End move between sub-workspaces with the same focus highlight as a project row,
   and Enter opens the focused one. A row's own controls leave the Tab order.
+- **FR-021**: Every Tab stop inside a panel or pane MUST be a control that acts when focused. A panel's header (the
+  drag handle) and the Notifications list container are not stops; their buttons and entries are.
 
 ### Key Entities
 

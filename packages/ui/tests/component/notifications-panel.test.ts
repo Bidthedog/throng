@@ -175,11 +175,12 @@ describe('entries and order (FR-027, FR-028)', () => {
     expect(screen.queryByTestId('notification-entry')).toBeNull();
   });
 
-  it('scrolls when the list overflows: a focusable, bounded region', async () => {
+  it('scrolls when the list overflows: a bounded region whose entries, not the list, are the Tab stops (083 FR-021)', async () => {
     snapshot = snap([entry('a')]);
     await mount();
     const list = screen.getByTestId('notifications-list');
-    expect(list.getAttribute('tabindex')).toBe('0');
+    expect(list.hasAttribute('tabindex')).toBe(false);
+    expect(screen.getByTestId('notification-entry').tabIndex).toBe(0);
     expect(list.getAttribute('aria-label')).toBe('Notifications');
   });
 
