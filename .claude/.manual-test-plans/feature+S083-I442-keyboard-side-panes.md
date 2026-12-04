@@ -14,6 +14,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-08 | A sub-workspace's own menu | untested | | | |
 | MT-09 | A row's buttons from the keyboard | untested | | | |
 | MT-10 | Escape closes a colour picker | untested | | | |
+| MT-11 | The File Explorer toolbar from the keyboard | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -163,4 +164,17 @@ Paths: `packages/ui/src/renderer/common/colour-picker.tsx`
 3. In Preferences › Themes, open a colour setting's picker and press **Escape**. The picker closes; Preferences stays open.
 4. In a diagram preview's backdrop settings, open a colour picker and press **Escape**. The picker closes; the settings stay open.
 5. Put that diagram preview in Focus Mode (**Shift+Alt+Enter**) and repeat step 4. The picker closes and Focus Mode stays.
+6. Repeat steps 1 to 5 on Linux. Same result each time.
+
+## MT-11: The File Explorer toolbar from the keyboard
+
+Covers: FR-026
+Paths: `packages/ui/src/renderer/explorer/file-tree.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`
+
+### Steps
+1. On Windows, open a folder in the File Explorer and click a file in it, so it is selected.
+2. Press **Shift+Tab** until a toolbar button has the focus ring, stopping on **Collapse all**. Press **Enter**. The tree collapses; no file opens.
+3. Select a folder, **Shift+Tab** to **New folder** and press **Enter**. A new folder's name box appears in that folder, as a click on New folder does.
+4. Repeat with **Space** instead of **Enter** on **Collapse all**. Same result.
+5. Back in the tree, press **Enter** on a file. It opens.
 6. Repeat steps 1 to 5 on Linux. Same result each time.
