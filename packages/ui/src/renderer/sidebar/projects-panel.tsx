@@ -1098,7 +1098,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       onPointerDown={() => setActivePane('projects')}
       onFocus={() => setActivePane('projects')}
     >
-      <header className="panel__header">
+      <header className="panel__header" data-tab-group="projects-head">
         <span className="panel__title">Projects</span>
         {/* #715 — the pane's total. No attention mark here: while the pane is open the rows show their
             own; the collapsed rail carries the total mark (`ProjectsRailSummary`). */}

@@ -71,6 +71,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   Right select a notification's actions (FR-028).
 - Q: In what order does Tab reach the top of the File Explorer? → A: Project settings, then the pane's Hide control,
   then the toolbar (FR-029).
+- Q: Should each side pane header be its own Tab stop? → A: Yes: Projects', Sub-workspaces', File Explorer's and
+  Notifications' buttons are one stop each, walked with Left and Right; Tab goes on to the list below (FR-030).
 
 ## Phases
 
@@ -255,8 +257,13 @@ focus lands on the target, then presses the way back.
   notification. With a notification focused, Right and Left MUST move between its buttons, Left from the first and
   Escape from any returning to the notification, as on a project row (FR-024). Its Enter, Delete and menu keys stay
   (068 FR-033).
-- **FR-029**: Tab MUST reach the top of the File Explorer in the order it is drawn: Project settings, then Hide File
-  Explorer, then the toolbar's buttons.
+- **FR-029**: The top of the File Explorer MUST be walked in the order it is drawn: Project settings, then Hide File
+  Explorer, then the toolbar's buttons (as one group, FR-030).
+- **FR-030**: Each side pane header MUST be one Tab stop: Projects' (Hide, New project), Sub-workspaces', File
+  Explorer's (Project settings, Hide, the toolbar) and Notifications'. Left and Right move between its enabled buttons,
+  stopping at the ends, Home and End to the first and last; Tab moves on to the list or tree that follows. The header
+  remembers the button last moved to or clicked; a disabled button is never the stop. Narrows FR-017's walk through
+  a pane's controls and FR-020's "after the panel's header actions" to that one stop.
 
 ### Key Entities
 

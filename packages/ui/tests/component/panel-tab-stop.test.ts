@@ -111,7 +111,7 @@ describe('a side pane is one loop across its sections (083 FR-017)', () => {
     const app = readFileSync(join(__dirname, '../../src/renderer/app.tsx'), 'utf8');
     for (const testId of ['sidebar-pane', 'file-explorer-pane']) {
       const at = app.indexOf(`data-testid="${testId}"`);
-      expect(app.slice(at, at + 200)).toMatch(/onKeyDown=\{keepTabInPanel\}/);
+      expect(app.slice(at, at + 200)).toMatch(/onKeyDown=\{sidePaneKeyDown\}/);
     }
   });
 });

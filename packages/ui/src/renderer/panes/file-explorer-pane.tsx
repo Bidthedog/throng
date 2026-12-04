@@ -111,7 +111,7 @@ export function FileExplorerPane({
           // drives) would lag one interaction behind the highlight it is meant to explain.
           onFocus={() => setActivePane('files')}
         >
-          <header className="panel__header">
+          <header className="panel__header" data-tab-group="explorer-head">
             <span className="panel__title">{FILE_EXPLORER_NAME}</span>
             <span className="panel__header-actions">
               {/* 018 / US8 (FR-041) — the way into the project settings dialog, and the only way back

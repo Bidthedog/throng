@@ -164,7 +164,9 @@ Every move between panels, panes and menus has a chord, so you can leave the mou
 
 **Tab** and **Shift+Tab** move between the controls of the panel you are in, and wrap from its last control back
 to its first; they never take you to another panel. In a side pane they run through the whole pane: from the end of
-the project list on into the sub-workspaces, then back to the top.
+the project list on into the sub-workspaces, then back to the top. Each pane and panel header's buttons are one stop:
+**Tab** reaches the header, **Left** and **Right** move between its buttons, and the next **Tab** goes on to the list
+or tree below it.
 
 See [Focus & Zoom](../../docs/key-bindings.md#focus--zoom) for the rest.
 

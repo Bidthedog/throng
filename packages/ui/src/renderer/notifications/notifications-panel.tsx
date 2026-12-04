@@ -170,6 +170,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
     >
       <header
         {...hover}
+        data-tab-group="notifications-head"
         className={`panel__header${hover.className ? ` ${hover.className}` : ''}`}
         // 068 FR-067: a click anywhere on a MINIMISED header restores the panel; an open header does nothing, so it never
         // competes with the resize handle. A press on a control inside it is that control's, never the header's.
