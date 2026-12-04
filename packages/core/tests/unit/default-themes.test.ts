@@ -42,7 +42,8 @@ const BUTTON_TOKENS = ['confirm', 'cancel', 'destroy'].flatMap((t) =>
 // 94 since 075 FR-022: the seven callout colour roles.
 // 133 since #750: thirty-nine new tints the stylesheets used to mix (TINT_RULES; the fortieth is `linkUnderline`).
 // 127 since #779: the JSON tab's six tints retired, its notices drawn by the shared panel banner.
-const EXPECTED_COLOUR_TOKEN_COUNT = 127;
+// 128 since #799: `fileIconPdf`, the PDF icon's red.
+const EXPECTED_COLOUR_TOKEN_COUNT = 128;
 /** Tokens removed AFTER the fixture was captured — stripped from the fixture before non-drift compare. */
 const REMOVED_SINCE_FIXTURE = ['activePaneHighlight'];
 /**
@@ -65,6 +66,8 @@ const ADDED_SINCE_FIXTURE = [
   'fileIconArchive',
   'fileIconScript',
   'fileIconOther',
+  // #799 — the PDF icon, derived per theme like the categories above.
+  'fileIconPdf',
   // 075 FR-022 — the callout colour roles, derived per theme (callout-theme-tokens.test.ts guards them).
   'calloutNeutral',
   'calloutInfo',

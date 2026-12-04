@@ -311,7 +311,7 @@ const ALLOWED: readonly Allowed[] = [
   {
     file: `${CORE_SRC}/config/theme-copy.ts`,
     kind: 'literal',
-    token: 'Icons for plain text, Markdown and diffs. Empty takes the Icon Colour.',
+    token: 'Icons for text, Markdown, diffs, documents and Mermaid diagrams. Empty takes the Icon Colour.',
     reason: 'user-facing copy for the Document File Icons colour, naming Markdown as one of the kinds it colours; it selects nothing',
   },
   ...allow(

@@ -198,6 +198,13 @@
         "colours.jsonExternalTint",
         "colours.jsonWarningTint"
       ]
+    },
+    {
+      "version": 46,
+      "added": [
+        "colours.fileIconPdf"
+      ],
+      "removed": []
     }
   ]
 }

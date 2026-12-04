@@ -52,6 +52,25 @@ const FILES: ReadonlyArray<readonly [string, IconKey]> = [
   ['site.css', 'fileCss'],
   ['site.scss', 'fileSass'],
   ['Install.ps1', 'filePowerShell'],
+  // #799 — PDFs, word-processor documents, Mermaid diagrams, and more image and spreadsheet formats.
+  ['paper.PDF', 'filePdf'],
+  ['letter.docx', 'fileDocument'],
+  ['notes.odt', 'fileDocument'],
+  ['memo.rtf', 'fileDocument'],
+  ['flow.mmd', 'fileMermaid'],
+  ['flow.mermaid', 'fileMermaid'],
+];
+
+/** #799 — the extensions the issue names, each with the icon it draws. */
+const ISSUE_799: ReadonlyArray<readonly [string, IconKey]> = [
+  ...['pdf'].map((e) => [e, 'filePdf'] as const),
+  ...['doc', 'docx', 'rtf'].map((e) => [e, 'fileDocument'] as const),
+  ...['tiff', 'tif', 'psd', 'qoi', 'tga', 'svgz'].map((e) => [e, 'fileImage'] as const),
+  ...['mmd', 'mermaid'].map((e) => [e, 'fileMermaid'] as const),
+  ...['dbf'].map((e) => [e, 'fileDatabase'] as const),
+  ...['dif', 'wth', 'fods', 'prn', 'slk', 'xlsdb', 'xlsx', 'xls', 'ods', 'xlsm', 'xlsb', 'numbers', 'ots', 'eth'].map(
+    (e) => [e, 'fileSpreadsheet'] as const,
+  ),
 ];
 
 describe('the tree’s file icons (069 FR-056, FR-057)', () => {
@@ -63,6 +82,12 @@ describe('the tree’s file icons (069 FR-056, FR-057)', () => {
     const fileKinds = ICON_KEYS.filter((k) => /^file[A-Z]/.test(k) && k !== 'fileImage') as IconKey[];
     const reached = new Set(FILES.map(([, key]) => key));
     expect(fileKinds.filter((k) => !reached.has(k))).toEqual([]);
+  });
+});
+
+describe('the tree draws each type #799 names with its own icon', () => {
+  it.each(ISSUE_799)('.%s draws %s', (ext, key) => {
+    expect(fileIconToken(`file.${ext}`)).toBe(key);
   });
 });
 

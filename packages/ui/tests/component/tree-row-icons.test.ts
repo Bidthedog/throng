@@ -3,7 +3,8 @@ import { createElement } from 'react';
 import type { NodeRendererProps } from 'react-arborist';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ICON_SET, type IconKey } from '@throng/core';
-import { TreeRow } from '../../src/renderer/explorer/tree-node.js';
+import { OPENS_IN_OS_LABEL, TreeRow } from '../../src/renderer/explorer/tree-node.js';
+import { ExplorerRowContext, type ExplorerRowCtx } from '../../src/renderer/explorer/explorer-context.js';
 import type { TreeNodeData } from '../../src/renderer/explorer/use-explorer-data.js';
 
 /**
@@ -13,7 +14,7 @@ import type { TreeNodeData } from '../../src/renderer/explorer/use-explorer-data
  */
 afterEach(cleanup);
 
-function mountRow(data: Partial<TreeNodeData>, isOpen = false): HTMLElement {
+function mountRow(data: Partial<TreeNodeData>, isOpen = false, ctx?: Partial<ExplorerRowCtx>): HTMLElement {
   const node = {
     data: { id: 'x', name: 'x', kind: 'file', relPath: 'x', isSymlink: false, ...data },
     isOpen,
@@ -22,8 +23,11 @@ function mountRow(data: Partial<TreeNodeData>, isOpen = false): HTMLElement {
     isFocused: false,
     willReceiveDrop: false,
   } as unknown as NodeRendererProps<TreeNodeData>['node'];
+  const row = createElement(TreeRow, { node, style: {}, dragHandle: undefined } as unknown as NodeRendererProps<TreeNodeData>);
   const { container } = render(
-    createElement(TreeRow, { node, style: {}, dragHandle: undefined } as unknown as NodeRendererProps<TreeNodeData>),
+    ctx === undefined
+      ? row
+      : createElement(ExplorerRowContext.Provider, { value: { cutPaths: new Set(), dirtyPaths: new Set(), ...ctx } as ExplorerRowCtx }, row),
   );
   return container;
 }
@@ -57,5 +61,29 @@ describe('tree row icons (069 FR-056)', () => {
     cleanup();
     const file = mountRow({ name: 'a.txt', kind: 'file', relPath: 'a.txt', isSymlink: true });
     expect(file.querySelector('.tree-symlink .icon')!.innerHTML).toBe(asDrawn('symlink'));
+  });
+
+  it('marks a PDF with its own colour category (#799)', () => {
+    expect(mountRow({ name: 'paper.pdf', relPath: 'paper.pdf' }).querySelector('.tree-icon')).toHaveAttribute('data-icon-category', 'pdf');
+  });
+});
+
+describe('the OS badge (#799)', () => {
+  const opens = (name: string): boolean => name.endsWith('.docx');
+
+  it('badges a file the OS default program opens, named on hover and to a screen reader', () => {
+    const badge = mountRow({ name: 'letter.docx', relPath: 'letter.docx' }, false, { opensInDefaultProgram: opens }).querySelector('.tree-os-badge')!;
+    expect(badge).toHaveAttribute('role', 'img');
+    expect(badge).toHaveAttribute('aria-label', OPENS_IN_OS_LABEL);
+    expect(badge).toHaveAttribute('title', OPENS_IN_OS_LABEL);
+    expect(badge.querySelector('.icon')!.innerHTML).toBe(asDrawn('opensInDefaultProgram'));
+  });
+
+  it('leaves a file throng opens, and every folder, unbadged', () => {
+    expect(mountRow({ name: 'app.ts', relPath: 'app.ts' }, false, { opensInDefaultProgram: opens }).querySelector('.tree-os-badge')).toBeNull();
+    cleanup();
+    expect(
+      mountRow({ name: 'old.docx', kind: 'folder', relPath: 'old.docx' }, false, { opensInDefaultProgram: () => true }).querySelector('.tree-os-badge'),
+    ).toBeNull();
   });
 });
