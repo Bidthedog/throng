@@ -9,6 +9,8 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-03 | Quick Open and back | untested | | | |
 | MT-04 | Find in Files and back | untested | | | |
 | MT-05 | Tab stays in the panel or pane | untested | | | |
+| MT-06 | No popovers while moving by keyboard | untested | | | |
+| MT-07 | The sub-workspaces list from the keyboard | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -71,10 +73,39 @@ Paths: `packages/ui/src/renderer/common/panel-tab-stop.ts`, `packages/ui/src/ren
 ### Steps
 1. On Windows, click into Find in Files' search box and press **Tab** repeatedly. Focus walks through the panel's controls, including its header, then wraps to the first one; it never reaches another panel or the tab strip.
 2. Press **Shift+Tab** repeatedly. Focus walks the same controls backwards and wraps the other way.
-3. Click a row in the Projects pane and press **Tab** until you pass the last project. Focus moves into the Sub-workspaces section, and past its last control returns to the top of the Projects pane.
+3. Click a row in the Projects pane and press **Tab**. Focus leaves the project list for the Sub-workspaces section's buttons, then its list; one more **Tab** returns to the top of the Projects pane.
 4. Click into the File Explorer tree and press **Tab** repeatedly. Focus stays inside the File Explorer pane and wraps.
 5. Repeat steps 1 to 4 on Linux. Same result each time.
 
 ### Negative cases
 - In an editor, **Tab** still indents and **Shift+Tab** outdents.
 - In a terminal, **Tab** still completes at the shell prompt.
+
+## MT-06: No popovers while moving by keyboard
+
+Covers: FR-019
+Paths: `packages/ui/src/renderer/common/hover-popup.ts`, `packages/ui/src/renderer/common/title-tooltips.tsx`, `packages/ui/src/renderer/sidebar/project-row-popover.tsx`, `packages/ui/src/renderer/workspace/tab-group.tsx`, `packages/ui/src/renderer/explorer/tree-node.tsx`
+
+### Steps
+1. On Windows, rest the mouse over the project list, click a project, then press **Down** and **Up** several times without touching the mouse. No popover or tooltip appears over the projects, the tabs or the File Explorer, however long you wait.
+2. Press **Ctrl+Shift+Alt+PageDown** to switch project with the mouse still resting over a tab. No tab popover appears.
+3. Nudge the mouse. Popovers come back: resting on a project or a tab shows its popover again.
+4. Repeat steps 1 to 3 on Linux. Same result each time.
+
+### Negative cases
+- Over a Markdown link in a preview, holding **Ctrl** still changes its tooltip to the follow hint.
+
+## MT-07: The sub-workspaces list from the keyboard
+
+Covers: FR-020
+Paths: `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/theme.css`
+
+### Steps
+1. With at least three sub-workspaces, click the Sub-workspaces **+** button, close the name box with **Escape**, then press **Tab**. The first sub-workspace shows the same focus outline a focused project row does.
+2. Press **Down**, **End** and **Home**. The outline moves to the next row, the last and the first.
+3. Press **Enter**. The highlighted sub-workspace opens in its window.
+4. Tab away and back. The outline returns to the row you last moved to.
+5. Repeat steps 1 to 4 on Linux. Same result each time.
+
+### Negative cases
+- **Tab** never stops on a row's swatch, Open or Destroy button.
