@@ -17,6 +17,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-11 | The File Explorer toolbar from the keyboard | untested | | | |
 | MT-12 | The right pane's order and notifications from the keyboard | untested | | | |
 | MT-13 | Each pane header is one Tab stop | untested | | | |
+| MT-14 | One hover colour for every destroy, delete and remove | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -206,4 +207,17 @@ Paths: `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/rendere
 3. **Tab** again. Focus is back on the File Explorer header, on **Project settings**. **Right** walks Hide File Explorer, then the toolbar's buttons, and stops at the last; **Home** and **End** jump to the ends.
 4. Move to **Collapse all**, **Tab** away and back. Focus returns to **Collapse all**.
 5. Press **Ctrl+Shift+Alt+B**, then **Shift+Tab**. The Projects header is focused; **Left** and **Right** move between **Hide** and **New project**. **Tab** goes to the project list, and **Tab** again to the Sub-workspaces header, whose **Right** moves to its **Minimise** button. The next **Tab** goes to the sub-workspaces list, or back to the Projects header when there are none.
+6. Repeat steps 1 to 5 on Linux. Same result each time.
+
+## MT-14: One hover colour for every destroy, delete and remove
+
+Covers: FR-031
+Paths: `packages/ui/src/renderer/common/destructive.ts`, `packages/ui/src/renderer/common/icon-button.tsx`, `packages/ui/src/renderer/workspace/context-menu.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`, `packages/ui/src/renderer/project-settings/project-settings-dialog.tsx`, `packages/ui/src/renderer/theme.css`
+
+### Steps
+1. On Windows, rest the pointer on each of these. Each turns the same red as File Explorer's Delete: a project's **Remove**, a sub-workspace's **Destroy**, a tab's ✕, a panel's ✕ (titled Destroy panel), and in Project settings the ✕ beside a hidden path.
+2. In Preferences, rest on a key binding's **Remove** and on a custom theme's **Delete**. Both turn red.
+3. Right-click a project, a category, a sub-workspace, a file in File Explorer, a tab and a panel header. On **Remove**, **Delete Category**, **Destroy**, **Delete**, **Destroy Tab** and **Destroy Panel**, the row's icon turns red under the pointer, and when you reach the row with the arrow keys.
+4. Rest on the editor status strip's language reset ✕, and on **Close Panel** in a synced panel's menu. Neither turns red.
+5. Rest on a disabled destroy control (a tab's ✕ in Focus Mode). It stays as it is.
 6. Repeat steps 1 to 5 on Linux. Same result each time.
