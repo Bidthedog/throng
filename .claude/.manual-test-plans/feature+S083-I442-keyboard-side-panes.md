@@ -67,17 +67,20 @@ Paths: `packages/ui/src/renderer/find-in-files`
 
 ## MT-05: Tab stays in the panel or pane
 
-Covers: FR-017
-Paths: `packages/ui/src/renderer/common/panel-tab-stop.ts`, `packages/ui/src/renderer/app.tsx`
+Covers: FR-017, FR-021
+Paths: `packages/ui/src/renderer/common/panel-tab-stop.ts`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/workspace/panel-placeholder.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`
 
 ### Steps
 1. On Windows, click into Find in Files' search box and press **Tab** repeatedly. Focus walks through the panel's controls, including its header, then wraps to the first one; it never reaches another panel or the tab strip.
 2. Press **Shift+Tab** repeatedly. Focus walks the same controls backwards and wraps the other way.
 3. Click a row in the Projects pane and press **Tab**. Focus leaves the project list for the Sub-workspaces section's buttons, then its list; one more **Tab** returns to the top of the Projects pane.
 4. Click into the File Explorer tree and press **Tab** repeatedly. Focus stays inside the File Explorer pane and wraps.
-5. Repeat steps 1 to 4 on Linux. Same result each time.
+5. Click into Find in Files' search box and press **Shift+Tab**. The panel's **X** is focused.
+6. With at least one notification, focus **Minimise Notifications** and press **Tab**. The first notification is focused.
+7. Repeat steps 1 to 6 on Linux. Same result each time.
 
 ### Negative cases
+- No **Tab** or **Shift+Tab** ever lands on a panel's title bar itself, or on an empty area with no visible control.
 - In an editor, **Tab** still indents and **Shift+Tab** outdents.
 - In a terminal, **Tab** still completes at the shell prompt.
 
