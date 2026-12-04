@@ -29,5 +29,7 @@ The Notifications panel keeps the notices you have not dismissed, across restart
 2. Click **Copy** on one to copy it as a report: the time it was raised, the part of throng it concerns, the
    message and the system error, one per line. A panel banner's **Copy details** writes the same layout.
 3. Dismiss them one by one, or click **Dismiss all**.
+4. From the keyboard, **Tab** moves from notice to notice. **Right** and **Left** move between a notice's buttons,
+   and **Escape** goes back to the notice.
 
 ![The Notifications panel under the File Explorer](images/notifications/keep-order-and-clear-the-notifications-panel.png)
