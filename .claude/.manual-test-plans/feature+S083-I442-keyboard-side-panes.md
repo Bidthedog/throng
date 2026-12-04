@@ -189,7 +189,7 @@ Paths: `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/panes/file-
 1. On Windows, with a project open, focus **Project settings** in the File Explorer header and press **Tab** three times. Focus goes to **Hide File Explorer**, then **Expand**, then **Collapse all**. The Hide button is drawn where it always was.
 2. Hide and show the File Explorer. The button stays in the same place in both states.
 3. With no notifications, look at **Dismiss all**. It is greyed out, and hovering it shows no highlight.
-4. Raise two notifications (for example, open a file the OS refuses). **Tab** into the list: the first notification is focused, and **Tab** again goes to the second, not to the first one's buttons.
+4. With two or more notifications in the panel, **Tab** into the list: the first notification is focused, and **Tab** again goes to the second, not to the first one's buttons.
 5. On a focused notification, press **Right**. Its first button has the focus ring; **Right** and **Left** walk its buttons, **Left** from the first and **Escape** return to the notification.
 6. With a notification's **Dismiss** focused, press **Enter**. That notification goes.
 7. Repeat steps 1 to 6 on Linux. Same result each time.
