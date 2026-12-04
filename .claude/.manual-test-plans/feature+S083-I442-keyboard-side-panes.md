@@ -219,5 +219,5 @@ Paths: `packages/ui/src/renderer/common/destructive.ts`, `packages/ui/src/render
 2. In Preferences, rest on a key binding's **Remove** and on a custom theme's **Delete**. Both turn red.
 3. Right-click a project, a category, a sub-workspace, a file in File Explorer, a tab and a panel header. On **Remove**, **Delete Category**, **Destroy**, **Delete**, **Destroy Tab** and **Destroy Panel**, the row's icon turns red under the pointer, and when you reach the row with the arrow keys.
 4. Rest on the editor status strip's language reset ✕, and on **Close Panel** in a synced panel's menu. Neither turns red.
-5. Rest on a disabled destroy control (a tab's ✕ in Focus Mode). It stays as it is.
+5. Put a panel in Focus Mode and rest on its ✕, which is disabled there. It stays as it is.
 6. Repeat steps 1 to 5 on Linux. Same result each time.
