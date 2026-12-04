@@ -60,6 +60,8 @@ Each project keeps its own tabs, panels and focus, so switching away and back pu
 2. Or press **Ctrl+Shift+Alt+PageDown** for the next project and **Ctrl+Shift+Alt+PageUp** for the previous
    one, from anywhere.
 3. Choosing from the list keeps focus there, so the arrow keys and **Enter** carry on from the keyboard.
+4. On a highlighted project, **Right** and **Left** move between its **Edit** and **Remove** buttons, and **Escape**
+   goes back to the project.
 
 ## Rename a project, change its colour or move its folder
 
@@ -71,7 +73,8 @@ You can rename a project, recolour it or point it at another folder at any time.
 2. For its colour or folder, right-click it and choose **Edit**.
 3. Change what you need and save.
 
-Rest the pointer on a project for its popover: full name, ID, path, and how many tabs and panels it has.
+Rest the pointer on a project for its popover: full name, ID, path, and how many tabs and panels it has. Popovers
+and tooltips stay away while you move by keyboard, until you move the pointer again.
 
 ## Group projects into categories
 

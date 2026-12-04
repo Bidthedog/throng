@@ -41,13 +41,54 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 - Q: Are the Phase 1 decisions approved? → A: Yes, all four rows of
   [phases/01-app/decisions.md](./phases/01-app/decisions.md).
 
+### Session 2026-12-04
+
+- Q: Are the Phase 2a decisions approved? → A: Yes, as written in
+  [phases/02a-side-panes/decisions.md](./phases/02a-side-panes/decisions.md): no chord changes, and the five routes.
+- Q: Find in Files is the active panel once opened, so `Ctrl+Shift+Alt+N` cannot take focus back out. What is its
+  way back? → A: Escape in its inputs returns to the panel it was opened from (FR-018). Find in Files is just
+  another panel, so the `Ctrl+Shift+Alt` panel moves (Phase 2b) reach it too.
+- Q: How should Tab move? → A: Only inside the current panel or pane, wrapping at the ends. The side panes are the
+  exception: the project list runs on into the sub-workspaces and back to the top (FR-017).
+- Q: Should tooltips show while moving through the project list by keyboard? → A: No, by keyboard or any other
+  method (FR-019).
+- Q: How does the keyboard reach the sub-workspaces? → A: After the panel's action buttons, Tab moves to the list,
+  and the arrow keys move between sub-workspaces with the project list's highlight (FR-020).
+- Q: Shift+Tab from Find in Files' search box, and Tab after Minimise Notifications, land on an empty-looking stop. What
+  should they reach? → A: The next real control: the panel's X, or the next control in the pane (FR-021).
+- Q: Should a marked project or category header open its attention popover when the keyboard reaches it? → A: No.
+  No popover shows in keyboard mode (FR-022).
+- Q: What should a right-click on a sub-workspace offer? → A: Not Minimise, which the header's button does; the
+  sub-workspace's own actions: Open, Rename, Change Colour and Destroy (FR-023).
+- Q: How does the keyboard reach a project's or sub-workspace's own buttons? → A: Left and Right move between them
+  once the row is focused, Up and Down stay between rows, and the buttons show as soon as the row is focused (FR-024).
+- Q: What should Escape do while a colour picker is open? → A: Close it, everywhere in the app (FR-025).
+- Q: What should Enter do on a File Explorer toolbar button reached by Tab? → A: Press that button, acting on the
+  selection as a click does, never open the tree's focused file (FR-026).
+- Q: Dismiss all is skipped by Tab with no notifications. Should it look unavailable too? → A: Yes, greyed out
+  (FR-027).
+- Q: How does the keyboard move through notifications? → A: Tab goes from notification to notification; Left and
+  Right select a notification's actions (FR-028).
+- Q: In what order does Tab reach the top of the File Explorer? → A: Project settings, then the pane's Hide control,
+  then the toolbar (FR-029).
+- Q: Should each side pane header be its own Tab stop? → A: Yes: Projects', Sub-workspaces', File Explorer's and
+  Notifications' buttons are one stop each, walked with Left and Right; Tab goes on to the list below (FR-030).
+- Q: Only File Explorer's bin turns red on hover. Should every delete, remove and destroy control? → A: Yes, buttons
+  and context-menu rows alike, in the same colour (FR-031).
+- Q: How does a pane header show that the keyboard is in it? → A: Its border takes the highlight colour; a header is
+  a selected element of its own, as a focused row is (FR-032).
+- Q: Should File Explorer's header and toolbar be one Tab group? → A: No, two. And Ctrl+Shift+Alt+M with no project
+  open must draw no stray line under the toolbar (FR-033).
+- Q: A tab's ✕ lost its danger hover once the tab popover appeared; which hover wins on the ✕? → A: On the ✕, only
+  its own "Destroy Tab" title and the danger colour; on the rest of the tab, only the tab popover (FR-034).
+
 ## Phases
 
 | Phase | Scope | Holds | Status |
 |---|---|---|---|
 | 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Amendment approved; PR #796 |
-| 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Decisions approved; in progress |
-| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Not started |
+| 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Built; PR #797 |
+| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Decisions approved; in progress |
 | 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Not started |
 | 3 | Panel | Flag, panel zoom, panel menu | Not started |
 | 4a | Content: terminal | Scrolling, redraw, copy/paste, find; reserved-key check against every shell | Not started |
@@ -184,6 +225,66 @@ focus lands on the target, then presses the way back.
 - **FR-015**: Every surface in the route table MUST reach every other by keyboard alone, and back.
 - **FR-016**: No default MUST depend on a numpad key, the Menu key or a dedicated navigation key without an
   alternative a compact or laptop keyboard types.
+
+**Phase 2a**
+
+- **FR-017**: Tab and Shift+Tab MUST stay inside the panel or side pane that holds focus, wrapping from its last
+  control to its first and back. A side pane is one loop across its sections: past the last sub-workspace, Tab
+  returns to the top of the project list. A surface that handles Tab itself (an editor indenting, a terminal, the
+  CSV grid) keeps it. Moving between panels and panes is the `focus.*` chords' job. *(Supersedes 044 FR-096b's
+  "past the last link, focus leaves the preview", and the v1 review's T11 (082), which stopped Tab at a panel's
+  edge without wrapping.)*
+- **FR-018**: Escape in Find in Files' search or replacement input MUST return focus to the panel Find in Files was
+  opened from, when that panel still exists; otherwise Escape does nothing there.
+- **FR-019**: No hover popup (a tooltip, a project, tab or tree row popover) MUST appear while the user moves by
+  keyboard, or after a project or tab switch, until the pointer really moves. Content changing under a still
+  pointer is not pointing. A lone modifier key does not count as moving (the follow modifier over a link, #755).
+- **FR-020**: The sub-workspaces list MUST be one Tab stop after the panel's header actions, as the project list
+  is: the arrow keys, Home and End move between sub-workspaces with the same focus highlight as a project row,
+  and Enter opens the focused one. A row's own controls leave the Tab order.
+- **FR-021**: Every Tab stop inside a panel or pane MUST be a control that acts when focused. A panel's header (the
+  drag handle) and the Notifications list container are not stops; their buttons and entries are.
+- **FR-022**: A project row's or category header's attention popover MUST open on hover alone, never because the
+  keyboard reached the row, and never while FR-019 holds hover popups back. Supersedes the keyboard-focus clause of
+  057 FR-097 and FR-098: the row's accessible name already lists every marked panel, and FR-019 keeps popovers out
+  of keyboard moves. The tab strip's overflow mark is its own Tab stop and keeps its focus route (057 FR-104).
+- **FR-023**: A right-click on a sub-workspace row MUST open that sub-workspace's menu: Open, Rename, Change Colour
+  and Destroy, each running what its button or gesture runs. The Sub-workspaces panel MUST have no panel-wide menu:
+  its header's button minimises and restores it. Supersedes 068 FR-036's Minimise / Restore menu item for this panel.
+- **FR-024**: With a project row or a sub-workspace row focused, Right and Left MUST move between the row's own
+  controls (a project's Edit and Remove; a sub-workspace's swatch, Open and Destroy), Left from the first and Escape
+  from any returning to the row; Up and Down move between rows from a control too. The row's controls MUST show while
+  the keyboard has the row or one of them, as on hover. The row stays the list's one Tab stop (FR-020).
+- **FR-025**: Escape MUST close the open colour picker wherever it is drawn, before any other handler takes the key,
+  and return focus to the field that opened it. Only the picker closes: a form, dialog or Focus Mode around it stays.
+- **FR-026**: Enter or Space on a File Explorer toolbar button MUST press that button, as a click does. The tree's
+  own Enter (open a file, toggle a folder, 006 FR-013) and its root-row Space MUST act only on keys from the tree.
+- **FR-027**: A disabled panel header action (Dismiss all with no notifications) MUST be drawn dimmed, as a disabled
+  icon button is, and show no hover highlight.
+- **FR-028**: Each notification MUST be one Tab stop, its buttons out of the Tab order, so Tab goes from notification to
+  notification. With a notification focused, Right and Left MUST move between its buttons, Left from the first and
+  Escape from any returning to the notification, as on a project row (FR-024). Its Enter, Delete and menu keys stay
+  (068 FR-033).
+- **FR-029**: The top of the File Explorer MUST be walked in the order it is drawn: Project settings, then Hide File
+  Explorer, then the toolbar's buttons (the header and the toolbar are two groups, FR-033).
+- **FR-030**: Each side pane header MUST be one Tab stop: Projects' (Hide, New project), Sub-workspaces', File
+  Explorer's (Project settings, Hide), File Explorer's toolbar (FR-033) and Notifications'. Left and Right move between its enabled buttons,
+  stopping at the ends, Home and End to the first and last; Tab moves on to the list or tree that follows. The header
+  remembers the button last moved to or clicked; a disabled button is never the stop. Narrows FR-017's walk through
+  a pane's controls and FR-020's "after the panel's header actions" to that one stop.
+- **FR-031**: Every control that destroys, deletes or removes something MUST turn the theme's danger colour on hover:
+  a button whole, a context-menu row's icon (also while the row has keyboard focus). What marks one is its action, a
+  title or label starting Destroy, Delete or Remove, or a control that removes a list entry, never its icon alone. A
+  disabled one stays as it is.
+- **FR-032**: A side pane header the keyboard is in (FR-030) MUST draw a border in the focused-row highlight colour,
+  around the whole group. A header reached by a click draws none, and the border goes when focus leaves the header or
+  the pointer presses.
+- **FR-033**: File Explorer's header (Project settings, Hide File Explorer) and its toolbar MUST be separate Tab stops,
+  each walked and highlighted on its own. With no project open, focusing the File Explorer MUST draw no focus ring on
+  its placeholder: the pane's active outline marks it.
+- **FR-034**: With the pointer on a tab's ✕, the tab popover (031 FR-051) MUST NOT show; it shows for the rest of the
+  tab only, and leaving the ✕ for the tab waits out its delay afresh. The ✕ keeps the danger hover (FR-031) whether or
+  not it has armed (FR-044f): no control's own hover rule may override that colour.
 
 ### Key Entities
 

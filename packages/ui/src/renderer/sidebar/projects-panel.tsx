@@ -59,6 +59,7 @@ import { projectMenu } from './project-menu.js';
 import { categoryMenu } from './category-menu.js';
 import { useUnloadProject } from './use-unload-project.js';
 import { ColourField } from '../common/colour-picker.js';
+import { moveAmongRowControls } from '../common/row-controls.js';
 import { ProjectRowPopover, useProjectRowPopover } from './project-row-popover.js';
 import {
   registerProjectsPanelCommands,
@@ -508,6 +509,8 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
         return;
       }
+      // 083 FR-024 — Left and Right walk a project row's own controls (Edit, Remove).
+      if (moveAmongRowControls(e, target.closest<HTMLElement>('.project-item'), '.project-item__controls button')) return;
       /*
        * Review finding 2 — the SAME bubbling problem, for a row's own Edit/Remove button (and the
        * drag grip): Enter/Space on a focused button is that button's own gesture, not the row's, so
@@ -1095,7 +1098,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       onPointerDown={() => setActivePane('projects')}
       onFocus={() => setActivePane('projects')}
     >
-      <header className="panel__header">
+      <header className="panel__header" data-tab-group="projects-head">
         <span className="panel__title">Projects</span>
         {/* #715 — the pane's total. No attention mark here: while the pane is open the rows show their
             own; the collapsed rail carries the total mark (`ProjectsRailSummary`). */}

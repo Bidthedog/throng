@@ -70,6 +70,7 @@ import { ExternalProgramsHost } from './external-programs/external-programs-dial
 import { PreferencesPanelHost } from './preferences/preferences-panel-host.js';
 import { AboutPanelHost } from './about/about-panel-host.js';
 import { ProgramNotices } from './external-programs/program-notices.js';
+import { sidePaneKeyDown, useTabGroups } from './common/tab-groups.js';
 
 
 /** The middle (workspace) pane never shrinks below this; the side panes yield to
@@ -429,6 +430,11 @@ export function App(): ReactElement {
   // therefore sticks (the workspace yields below its min if it must). State is read
   // through a ref so the observer always sees current values without re-subscribing.
   const shellRef = useRef<HTMLDivElement>(null);
+  // 083 FR-030 — each side pane's header controls are one Tab stop, walked with Left and Right.
+  const sidebarRef = useRef<HTMLElement>(null);
+  const explorerRef = useRef<HTMLElement>(null);
+  useTabGroups(sidebarRef);
+  useTabGroups(explorerRef);
   const coordRef = useRef({
     userLeft: leftVisible.value,
     userRight: rightToggle.value,
@@ -514,6 +520,18 @@ export function App(): ReactElement {
       rightToggle.set(true);
     }
   };
+  const rightCollapse = (
+    <button
+      type="button"
+      data-tab-group="explorer-head"
+      className="pane-collapse pane-collapse--right"
+      data-testid={rightShown ? 'pane-hide-right' : 'pane-show-right'}
+      title={`${rightShown ? 'Hide' : 'Show'} File Explorer`}
+      onClick={toggleRight}
+    >
+      <CollapseIcon edge="right" collapsed={!rightShown} />
+    </button>
+  );
 
   return (
     <ThemeProvider theme={activeTheme}>
@@ -546,9 +564,12 @@ export function App(): ReactElement {
               {...leftHover}
               className={`pane pane--sidebar${leftShown ? '' : ' pane--collapsed'}${leftHover.className ? ` ${leftHover.className}` : ''}`}
               data-testid="sidebar-pane"
+              ref={sidebarRef}
+              onKeyDown={sidePaneKeyDown}
             >
               <button
                 type="button"
+                data-tab-group="projects-head"
                 className="pane-collapse pane-collapse--left"
                 data-testid={leftShown ? 'pane-hide-left' : 'pane-show-left'}
                 title={`${leftShown ? 'Hide' : 'Show'} Projects & Sub-workspaces`}
@@ -637,20 +658,17 @@ export function App(): ReactElement {
               {...rightHover}
               className={`pane pane--explorer${rightShown ? '' : ' pane--collapsed'}${rightHover.className ? ` ${rightHover.className}` : ''}`}
               data-testid="file-explorer-pane"
+              ref={explorerRef}
+              onKeyDown={sidePaneKeyDown}
             >
-              <button
-                type="button"
-                className="pane-collapse pane-collapse--right"
-                data-testid={rightShown ? 'pane-hide-right' : 'pane-show-right'}
-                title={`${rightShown ? 'Hide' : 'Show'} File Explorer`}
-                onClick={toggleRight}
-              >
-                <CollapseIcon edge="right" collapsed={!rightShown} />
-              </button>
+              {/* 083 FR-029 — while the pane is shown, the explorer draws this control just after its header, so Tab reaches
+                  Project settings, then Hide File Explorer, then the toolbar: the order they are drawn in. */}
+              {rightShown ? null : rightCollapse}
               {rightShown ? (
                 <FileExplorerPane
                   onResizeStart={explorerWidth.start}
                   resizing={explorerWidth.dragging}
+                  collapseControl={rightCollapse}
                 />
               ) : (
                 <CollapsedRail testId="pane-rail-right" label="File Explorer & Notifications" onShow={toggleRight}>

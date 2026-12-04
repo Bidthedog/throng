@@ -18,6 +18,25 @@ import { IconButton } from './icon-button.js';
 import { clampToViewport } from './clamp-to-viewport.js';
 import './colour-picker.css';
 
+/*
+ * 083 FR-025 — Escape closes the open colour picker wherever it is, before anything else sees the key.
+ *
+ * The picker used to listen on the window in the bubble phase, so whatever handled Escape on the way there won: a
+ * sub-workspace row's swatch stopped the key, a form or Focus Mode took it for itself. One capture listener, added to
+ * the window when this module loads, runs ahead of every capture listener the app adds later (Focus Mode, the key
+ * dispatcher, a dialog), and closes the most recently opened picker alone. With none open it does nothing.
+ */
+const openPickers: Array<() => void> = [];
+
+function closeTopPickerOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || openPickers.length === 0) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  openPickers[openPickers.length - 1]();
+}
+
+if (typeof window !== 'undefined') window.addEventListener('keydown', closeTopPickerOnEscape, true);
+
 /**
  * THE colour control (018 / US4, FR-020 … FR-026), shared by every place in the app that picks a colour: the Themes
  * editor's colour settings and Icon Colour, the picture preview's backdrop, a project's accent colour and a
@@ -168,11 +187,10 @@ export function ColourPicker({
   // Escape closes and the last applied value stands (FR-024/AC-4). So does a click away — but not a click on the
   // field that opened it, whose own click toggles the picker (closing on its pointerdown would reopen it on click).
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
+    // Escape hands focus back to the field that opened the picker, so the keyboard carries on from there.
+    const onEscape = (): void => {
+      onClose();
+      anchor?.querySelector<HTMLElement>('button')?.focus();
     };
     const onDown = (e: PointerEvent): void => {
       if (!(e.target instanceof Node)) return;
@@ -181,13 +199,14 @@ export function ColourPicker({
     };
     // Escape arms at once: behind the timer, an Escape pressed before it ran did nothing (seen on a loaded runner).
     // Only click-away waits, so the click that opened the picker cannot close it.
-    window.addEventListener('keydown', onKey);
+    openPickers.push(onEscape);
     const handle = setTimeout(() => {
       window.addEventListener('pointerdown', onDown);
     }, 0);
     return () => {
       clearTimeout(handle);
-      window.removeEventListener('keydown', onKey);
+      const at = openPickers.lastIndexOf(onEscape);
+      if (at >= 0) openPickers.splice(at, 1);
       window.removeEventListener('pointerdown', onDown);
     };
   }, [onClose, anchor]);
@@ -402,10 +421,13 @@ export function ColourField({
   clearable = false,
   alpha = false,
   label,
+  tabIndex,
 }: {
   value: string;
   onCommit: (hex: string) => void;
   testId: string;
+  /** -1 takes the swatch out of the Tab order, where its row is the list's one stop (083 FR-020). */
+  tabIndex?: number;
   /** May this colour be UNSET? Only where its absence has a meaning (018); the picker then offers Clear. */
   clearable?: boolean;
   /** May it be translucent? The picker then offers an alpha strip. */
@@ -434,6 +456,7 @@ export function ColourField({
         aria-label={title}
         aria-haspopup="dialog"
         aria-expanded={open}
+        tabIndex={tabIndex}
         style={set ? { background: translucent(value) } : undefined}
         onClick={() => setOpen((o) => !o)}
       >

@@ -11,13 +11,15 @@
  * the folder context menu each ask. One opener rather than three that must be kept in step.
  */
 import { useEffect, type ReactElement } from 'react';
-import { defaultOpenActionFor, normaliseForCompare } from '@throng/core';
+import { collectPanels, defaultOpenActionFor, normaliseForCompare } from '@throng/core';
 import { useAppSettings } from '../config/config-store.js';
 import { requestPreviewOpen } from '../preview/open-preview.js';
 import { readPreviewOpenIn } from '../preview/preview-open-in.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { useProjects } from '../state/projects-store.js';
 import { useWorkspace } from '../state/workspace-store.js';
+import { requestPanelFocus } from '../workspace/panel-focus.js';
+import { registerFindInFilesReturner } from './find-in-files-origin.js';
 import {
   openFindInFiles,
   registerFindInFilesOpener,
@@ -176,6 +178,18 @@ export function FindInFilesChrome(): ReactElement | null {
     registerFindInFilesOpener(open);
     return () => registerFindInFilesOpener(null);
   }, [ws, projectId, projectRoot, openTarget, defaultGrouping]);
+
+  // 083 FR-018 — Escape's way back: the panel Find in Files was opened from, if it is still in its tab.
+  useEffect(() => {
+    registerFindInFilesReturner((tabId, panelId) => {
+      const tab = ws.layout?.tabs.find((t) => t.id === tabId);
+      if (!tab || !collectPanels(tab.root).some((p) => p.id === panelId)) return false;
+      ws.setActivePanel(tabId, panelId);
+      requestPanelFocus(panelId);
+      return true;
+    });
+    return () => registerFindInFilesReturner(null);
+  }, [ws]);
 
   return null;
 }

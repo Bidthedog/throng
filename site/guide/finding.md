@@ -57,7 +57,8 @@ expression; which files it leaves out; and how it groups the results.
 
 1. Press **Ctrl+Shift+F**. A search panel opens.
 2. Type your search. Results appear as you type, grouped by file or folder.
-3. Click a result to open the file at the match.
+3. Double-click a result, or arrow to it and press **Enter**, to open the file at the match.
+4. Press **Escape** in the search box to go back to the panel you were in.
 
 ![Find in Files, grouped by file](images/finding/search-the-whole-project.png)
 

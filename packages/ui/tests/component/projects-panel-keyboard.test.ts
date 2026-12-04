@@ -242,6 +242,27 @@ describe('keyboard — Arrow moves one row, Home/End jump, Enter switches a PROJ
     expect(document.activeElement).toBe(rowEl('project-item-p3'));
   });
 
+  it('Left and Right walk a project row’s Edit and Remove, and back to the row (083 FR-024)', async () => {
+    await mount();
+    rowEl('project-item-p1').focus();
+    press('ArrowRight');
+    expect(document.activeElement).toBe(rowEl('project-edit-p1'));
+    press('ArrowRight');
+    expect(document.activeElement).toBe(rowEl('project-delete-p1'));
+    press('ArrowRight');
+    expect(document.activeElement).toBe(rowEl('project-delete-p1')); // stops at the last
+    press('ArrowLeft');
+    press('ArrowLeft');
+    expect(document.activeElement).toBe(rowEl('project-item-p1'));
+    press('ArrowRight');
+    press('Escape');
+    expect(document.activeElement).toBe(rowEl('project-item-p1'));
+    // Down from a control moves to the next row; no project was switched on the way.
+    press('ArrowRight');
+    press('ArrowDown');
+    expect(document.activeElement).toBe(rowEl('project-item-p2'));
+  });
+
   it('ArrowUp moves back up, clamped at the top', async () => {
     await mount();
     rowEl('project-item-p2').focus();

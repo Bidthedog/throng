@@ -11,6 +11,7 @@
  * asked for and the "only this project" test fails.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { pauseHoverPopups, resumeHoverPopups } from '../../src/renderer/common/hover-popup.js';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AttentionPopover } from '../../src/renderer/attention/attention-popover.js';
@@ -26,7 +27,7 @@ function anchor(): HTMLElement {
   return el;
 }
 
-beforeEach(() => { __resetAttentionStore(); });
+beforeEach(() => { __resetAttentionStore(); resumeHoverPopups(); });
 afterEach(() => {
   __resetAttentionStore();
   for (const el of anchors.splice(0)) el.remove();
@@ -151,20 +152,33 @@ describe('opening it from a project row’s mark (FR-097)', () => {
     expect(screen.queryByTestId('attention-popover')).toBeNull();
   });
 
-  it('opens when the ROW takes keyboard focus, and closes when focus leaves or on Escape', () => {
+  // 083 FR-022 supersedes FR-097's keyboard-focus clause: arrowing through the list opens nothing.
+  it('does not open when the ROW takes keyboard focus', () => {
     act(() => setAttentionMarks([makeMark('p1', 'a', { title: 'Build' })]));
     row();
     const treeitem = screen.getByTestId('row');
     focusVisibleOn(treeitem, true);
     act(() => treeitem.focus());
-    expect(lines()).toHaveLength(1);
-    fireEvent.keyDown(treeitem, { key: 'Escape' });
     expect(screen.queryByTestId('attention-popover')).toBeNull();
-    act(() => treeitem.blur());
-    act(() => treeitem.focus());
+  });
+
+  it('closes a hover-opened popover on Escape in the row', () => {
+    act(() => setAttentionMarks([makeMark('p1', 'a', { title: 'Build' })]));
+    row();
+    fireEvent.mouseEnter(screen.getByTestId('attention-project-a'));
     expect(lines()).toHaveLength(1);
-    act(() => treeitem.blur());
+    fireEvent.keyDown(screen.getByTestId('row'), { key: 'Escape' });
     expect(screen.queryByTestId('attention-popover')).toBeNull();
+  });
+
+  it('opens nothing for a hover while hover popups are paused by a keyboard move (083 FR-019)', () => {
+    act(() => setAttentionMarks([makeMark('p1', 'a')]));
+    row();
+    act(() => pauseHoverPopups());
+    fireEvent.mouseEnter(screen.getByTestId('attention-project-a'));
+    expect(screen.queryByTestId('attention-popover')).toBeNull();
+    act(() => resumeHoverPopups());
+    expect(lines()).toHaveLength(1);
   });
 
   // The mark is deliberately NOT a tab stop: the project list is a roving-tabindex tree whose inner

@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import './panes.css';
 import '../explorer/explorer.css';
@@ -32,9 +33,12 @@ import { VerticalPanelStack } from './vertical-panel-stack.js';
 export function FileExplorerPane({
   onResizeStart,
   resizing,
+  collapseControl,
 }: {
   onResizeStart: (e: ReactPointerEvent) => void;
   resizing: boolean;
+  /** The pane's Hide control, drawn after the header so it is the second Tab stop, after Project settings (083 FR-029). */
+  collapseControl?: ReactNode;
 }): ReactElement {
   const notificationActions = useNotificationActions();
   const { activeProject, projects, setProjectHidden, setSearchExcludes } = useProjects();
@@ -107,7 +111,7 @@ export function FileExplorerPane({
           // drives) would lag one interaction behind the highlight it is meant to explain.
           onFocus={() => setActivePane('files')}
         >
-          <header className="panel__header">
+          <header className="panel__header" data-tab-group="explorer-head">
             <span className="panel__title">{FILE_EXPLORER_NAME}</span>
             <span className="panel__header-actions">
               {/* 018 / US8 (FR-041) — the way into the project settings dialog, and the only way back
@@ -130,6 +134,7 @@ export function FileExplorerPane({
               />
             </span>
           </header>
+          {collapseControl}
           {settingsOpen ? <ProjectSettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
           {activeProject ? (
             // key on the project id so a project switch fully remounts the tree

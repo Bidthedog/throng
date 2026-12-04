@@ -1,4 +1,5 @@
 import { useEffect, type ReactElement } from 'react';
+import { installHoverPause } from './hover-popup.js';
 
 /**
  * US10 / FR-035 — kill the STRANDED HOVER.
@@ -51,6 +52,8 @@ export function useHoverSuppression(): void {
     window.addEventListener('blur', onBlur);
     window.addEventListener('focus', onFocus);
     window.addEventListener('pointermove', onPointerMove, true);
+    // 083 FR-019 — keyboard navigation pauses hover popups until the pointer really moves.
+    const uninstallPause = installHoverPause(window);
 
     // The app-modal preferences window is a CHILD WINDOW whose opening blurs this one — and the OS
     // `blur` event is not delivered reliably to the disabled window, so the main process also tells us
@@ -64,6 +67,7 @@ export function useHoverSuppression(): void {
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('pointermove', onPointerMove, true);
+      uninstallPause();
       offBlurred?.();
     };
   }, []);

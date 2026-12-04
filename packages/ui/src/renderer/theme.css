@@ -516,6 +516,16 @@ textarea,
   color: var(--accent);
 }
 
+/* 083 FR-027 — a header action with nothing to act on (Dismiss all with no notifications) reads as unavailable: the
+   dimming `.icon-button:disabled` uses, and no hover highlight offering a press that does nothing. */
+.panel__action:disabled,
+.panel__action:disabled:hover {
+  opacity: 0.35;
+  cursor: default;
+  border-color: var(--border);
+  color: var(--text);
+}
+
 
 
 
@@ -710,7 +720,23 @@ textarea,
   flex: 1 1 auto;
 }
 
-.project-list [role='treeitem']:focus-visible {
+.project-list [role='treeitem']:focus-visible,
+.subworkspace-list [role='option']:focus-visible {
+  outline: 2px solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: -2px;
+}
+
+/* 083 FR-032 — a pane header (or File Explorer's toolbar) the keyboard is in is drawn selected, in the same colour as a
+   focused row (`common/tab-groups.ts` marks it). A pane's Hide button is part of its header's box and draws none of its
+   own. */
+:not(button)[data-tab-group-focus='true'] {
+  box-shadow: inset 0 0 0 2px var(--throng-colour-activePanelBorder, #6aa3ff);
+}
+
+/* 083 FR-024 — a row control reached with Left or Right wears the same ring. */
+.project-item__controls button:focus-visible,
+.subworkspace-item__controls button:focus-visible,
+.subworkspace-item__swatch button:focus-visible {
   outline: 2px solid var(--throng-colour-activePanelBorder, #6aa3ff);
   outline-offset: -2px;
 }
@@ -815,7 +841,10 @@ textarea,
   transform: translateY(-50%);
 }
 
-.project-item:hover .project-item__controls {
+/* 083 FR-024 — and while the keyboard has the row or one of its controls, as on hover. */
+.project-item:hover .project-item__controls,
+.project-item:focus-visible .project-item__controls,
+.project-item:has(.project-item__controls :focus-visible) .project-item__controls {
   opacity: 1;
   position: static;
   transform: none;
@@ -1982,6 +2011,17 @@ textarea,
 .context-menu__item--disabled {
   color: var(--text-dim);
   cursor: default;
+}
+
+/* 083 FR-031 — one hover colour for every Destroy, Delete and Remove (`common/destructive.ts` marks them): the whole
+   control on a button, the icon on a menu row, whose text keeps the row's highlight colours. A disabled one stays as
+   it is. Gated on window focus like every hover here. `!important` because a control's own, more specific hover rule
+   (a tab's armed ✕ paints `--text`) must not decide the colour: this one does, everywhere. */
+:where(body:not([data-window-blurred])) button[data-destructive='true']:hover:not(:disabled),
+:where(body:not([data-window-blurred])) .context-menu__item[data-destructive='true']:not([aria-disabled='true']):hover .context-menu__icon,
+.context-menu__item[data-destructive='true']:not([aria-disabled='true']):focus-visible .context-menu__icon {
+  color: var(--throng-colour-danger) !important;
+  opacity: 1;
 }
 
 .context-menu__item--disabled:hover {
@@ -3429,7 +3469,9 @@ button.icon-button.help-link .icon {
   gap: 2px;
   opacity: 0;
 }
-.subworkspace-item:hover .subworkspace-item__controls {
+.subworkspace-item:hover .subworkspace-item__controls,
+.subworkspace-item:focus-visible .subworkspace-item__controls,
+.subworkspace-item:has(:focus-visible) .subworkspace-item__controls {
   opacity: 1;
 }
 .subworkspace-item__controls button {
@@ -3443,9 +3485,6 @@ button.icon-button.help-link .icon {
 :where(body:not([data-window-blurred])) .subworkspace-item__controls button:hover {
   color: var(--text);
   background: var(--bg-raised);
-}
-.subworkspace-item__delete:hover {
-  color: var(--throng-colour-danger) !important;
 }
 
 /* Resizable vertical panel stack (left sidebar). Fills the sidebar body; panels

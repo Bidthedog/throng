@@ -20,6 +20,7 @@
  * itself, so neither caller passes it anything.
  */
 import { type ReactElement } from 'react';
+import { DESTRUCTIVE_ATTR } from '../common/destructive.js';
 import { firstBinding, type Keybindings } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { requestQuickOpen } from '../navigate/navigation-store.js';
@@ -53,7 +54,8 @@ export function ExplorerToolbar({
   const newFolderChord = firstBinding(keybindings, 'file.newFolder');
   const follow = useAppSettings().explorer.autoRevealActiveFile;
   return (
-    <div className="explorer-toolbar" data-testid="explorer-toolbar">
+    // 083 FR-030 — one Tab stop of its own, after File Explorer's header (`common/tab-groups.ts`).
+    <div className="explorer-toolbar" data-testid="explorer-toolbar" data-tab-group="explorer-toolbar">
       <button
         type="button"
         className="explorer-toolbar__btn"
@@ -154,7 +156,8 @@ export function ExplorerToolbar({
       </button>
       <button
         type="button"
-        className="explorer-toolbar__btn explorer-toolbar__btn--danger"
+        className="explorer-toolbar__btn"
+        {...DESTRUCTIVE_ATTR}
         title="Delete"
         aria-label="Delete"
         disabled={onDelete === undefined}

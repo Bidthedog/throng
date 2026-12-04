@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useWorkspaceOptional } from '../state/workspace-store.js';
 import { BusyGlyph } from '../common/busy-glyph.js';
+import { useHoverPopupsPaused } from '../common/hover-popup.js';
 import { AttentionMark } from './attention-mark.js';
 import { AttentionPopover } from './attention-popover.js';
 import { allProjectsCycleKey, categoryCycleKey, goToNextMarkedOf, projectCycleKey } from './mark-cycle.js';
@@ -161,14 +162,12 @@ function ListHolderMark({
 }
 
 /**
- * When the popover is open on a list holder (FR-097, FR-098): while the pointer is on the mark, or while
- * the keyboard has the holder's ROW.
+ * When the popover is open on a list holder (FR-097, FR-098): while the pointer is really on the mark.
  *
- * The keyboard route is the row rather than the mark. The projects list is a roving-tabindex tree whose
- * inner controls are `tabIndex={-1}` by design (`projects-panel-keyboard.test.ts`); a focusable mark
- * would add a tab stop to every marked row and break that. So the popover opens when the enclosing
- * `treeitem` itself takes `:focus-visible` focus — arrow-key navigation lands there, a pointer click's
- * script-focus does not match it — and closes on blur or Escape (WCAG 1.4.13: dismissible).
+ * Moving through the project list by keyboard opens no popover (083 FR-022, superseding FR-097 and FR-098's
+ * keyboard-focus clause): the row's accessible name already lists every marked panel, and a popover per row
+ * as the arrow keys pass is noise. A hover that is only content changing under a still pointer opens none
+ * either (083 FR-019). Escape on the row closes an open one (WCAG 1.4.13: dismissible).
  */
 /** Whether `el` has keyboard (`:focus-visible`) focus. An engine without the selector says yes, rather than leave the keyboard with no route. */
 function focusVisible(el: Element): boolean {
@@ -196,34 +195,21 @@ function useMarkPopover(options: { markFocusable?: boolean } = {}): {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [hovered, setHovered] = useState(false);
   const [rowFocused, setRowFocused] = useState(false);
+  const paused = useHoverPopupsPaused();
 
   useEffect(() => {
     const row = anchor?.closest('[role="treeitem"]') ?? null;
     if (row === null) return;
-    const onFocusIn = (e: Event): void => {
-      if (e.target === row && focusVisible(row)) setRowFocused(true);
-    };
-    const onFocusOut = (e: Event): void => {
-      if (e.target === row) setRowFocused(false);
-    };
     const onKeyDown = (e: Event): void => {
-      if ((e as KeyboardEvent).key !== 'Escape') return;
-      setRowFocused(false);
-      setHovered(false);
+      if ((e as KeyboardEvent).key === 'Escape') setHovered(false);
     };
-    row.addEventListener('focusin', onFocusIn);
-    row.addEventListener('focusout', onFocusOut);
     row.addEventListener('keydown', onKeyDown);
-    return () => {
-      row.removeEventListener('focusin', onFocusIn);
-      row.removeEventListener('focusout', onFocusOut);
-      row.removeEventListener('keydown', onKeyDown);
-    };
+    return () => row.removeEventListener('keydown', onKeyDown);
   }, [anchor]);
 
   return {
     anchor,
-    open: anchor !== null && (hovered || rowFocused),
+    open: anchor !== null && ((hovered && !paused) || rowFocused),
     props: {
       ref: setAnchor,
       onMouseEnter: () => setHovered(true),

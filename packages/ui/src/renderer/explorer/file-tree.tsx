@@ -884,6 +884,9 @@ export function FileTree({
     (e: ReactKeyboardEvent): void => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return; // rename input
+      // 083 FR-026 — Enter or Space on a toolbar button presses that button, as a click does. The toolbar sits inside
+      // this element, so without this its Enter opened the tree's focused file instead.
+      if (target.closest('button, [role="button"], a[href], select')) return;
       const node = treeRef.current?.focusedNode;
       if (!node) return;
       if ((e.key === 'ArrowLeft' || e.key === ' ') && node.data.relPath === '') {

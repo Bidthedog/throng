@@ -57,7 +57,7 @@
  * test goes through `mount()`, and no absence assertion below ("no rename call", "no open intent",
  * "no error notice") can be satisfied by an empty document.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -462,6 +462,29 @@ describe('Left arrow never collapses the root (004 FR-004, #448)', () => {
     await user.keyboard('{ArrowLeft}');
 
     await waitFor(() => expect(rowLabels(tree)).not.toContain('note.txt'));
+  });
+});
+
+describe('Enter on a toolbar button presses the button (083 FR-026)', () => {
+  it('collapses the tree from Collapse all, and opens nothing, with a file focused in the tree', async () => {
+    const { tree, user } = await mount();
+    const opens = openIntents();
+    try {
+      await user.click(twisty(tree, 'Docs'));
+      await waitFor(() => expect(rowLabels(tree)).toContain('note.txt'));
+      await user.click(within(tree).getByText('a.txt'));
+      await waitFor(() => expect(opens.detail).toHaveLength(1)); // PREMISE: the focused file opens on a click
+      opens.detail.length = 0;
+
+      const collapse = screen.getByRole('button', { name: 'Collapse all' });
+      act(() => collapse.focus());
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(rowLabels(tree)).not.toContain('note.txt'));
+      expect(opens.detail).toEqual([]);
+    } finally {
+      opens.stop();
+    }
   });
 });
 
