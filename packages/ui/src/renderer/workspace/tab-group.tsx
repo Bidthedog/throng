@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { registerTabDestroy } from './tab-destroy.js';
 import { holdPanelFocus, releasePanelFocus, requestPanelFocus } from './panel-focus.js';
 import { endSplitMode } from './split-mode.js';
@@ -376,20 +376,31 @@ function TabChip({
    */
   const [restedOn, setRestedOn] = useState(false);
   const [popoverSuppressed, setPopoverSuppressed] = useState(false);
+  /*
+   * 083 FR-034 — the pointer on the chip's ✕. The ✕ has its own hover title ("Destroy Tab"), so the tab's popover is
+   * for the rest of the chip only: two hover popups for one point is one too many, and the popover claiming the slot
+   * dismissed the ✕'s. Leaving the ✕ for the chip waits out the popover delay afresh.
+   */
+  const [overClose, setOverClose] = useState(false);
+  const trackClose = (e: ReactPointerEvent): void => {
+    const on = e.target instanceof Element && e.target.closest('.tab-chip__close') !== null;
+    setOverClose((was) => (was === on ? was : on));
+  };
+  const restingOnChip = hovered && !overClose;
   useEffect(() => {
-    if (!hovered) {
+    if (!restingOnChip) {
       setRestedOn(false);
       return;
     }
     setRestedOn(false);
     const timer = setTimeout(() => setRestedOn(true), popoverDelayMs);
     return () => clearTimeout(timer);
-  }, [hovered, popoverDelayMs]);
+  }, [restingOnChip, popoverDelayMs]);
 
   // 083 FR-019 — a switch or keyboard navigation pauses hover popups until the pointer really moves.
   const hoverPaused = useHoverPopupsPaused();
   const showPopover =
-    hovered &&
+    restingOnChip &&
     restedOn &&
     !hoverPaused &&
     !popoverSuppressed &&
@@ -437,7 +448,10 @@ function TabChip({
         clearTreeDrag();
         acceptTreeDrop(treeDrag.paths, treeDrag.singleFile);
       }}
-      onPointerEnter={() => setHovered(true)}
+      onPointerEnter={(e) => {
+        setHovered(true);
+        trackClose(e);
+      }}
       /*
        * A MOVE re-establishes the hover, and this matters now that something waits on it (FR-058).
        *
@@ -451,9 +465,13 @@ function TabChip({
        * Setting the same value costs nothing: React bails out of an identical state, so this is a
        * no-op on every move of an already-hovered chip and does NOT restart the delay.
        */
-      onPointerMove={() => setHovered(true)}
+      onPointerMove={(e) => {
+        setHovered(true);
+        trackClose(e);
+      }}
       onPointerLeave={() => {
         setHovered(false);
+        setOverClose(false);
         // FR-061a — leaving is the ONLY thing that lifts a right-click's suppression.
         setPopoverSuppressed(false);
       }}

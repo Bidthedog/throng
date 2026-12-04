@@ -81,7 +81,7 @@ describe('one hover colour for all of them', () => {
       ":where(body:not([data-window-blurred])) .context-menu__item[data-destructive='true']:not([aria-disabled='true']):hover .context-menu__icon",
       ".context-menu__item[data-destructive='true']:not([aria-disabled='true']):focus-visible .context-menu__icon",
     ]) {
-      expect(bodiesNaming(THEME, selector).join('\n'), selector).toMatch(/color:\s*var\(--throng-colour-danger\)/);
+      expect(bodiesNaming(THEME, selector).join('\n'), selector).toMatch(/color:\s*var\(--throng-colour-danger\) !important/);
     }
   });
 

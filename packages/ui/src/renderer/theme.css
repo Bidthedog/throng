@@ -2015,11 +2015,12 @@ textarea,
 
 /* 083 FR-031 — one hover colour for every Destroy, Delete and Remove (`common/destructive.ts` marks them): the whole
    control on a button, the icon on a menu row, whose text keeps the row's highlight colours. A disabled one stays as
-   it is. Gated on window focus like every hover here. */
+   it is. Gated on window focus like every hover here. `!important` because a control's own, more specific hover rule
+   (a tab's armed ✕ paints `--text`) must not decide the colour: this one does, everywhere. */
 :where(body:not([data-window-blurred])) button[data-destructive='true']:hover:not(:disabled),
 :where(body:not([data-window-blurred])) .context-menu__item[data-destructive='true']:not([aria-disabled='true']):hover .context-menu__icon,
 .context-menu__item[data-destructive='true']:not([aria-disabled='true']):focus-visible .context-menu__icon {
-  color: var(--throng-colour-danger);
+  color: var(--throng-colour-danger) !important;
   opacity: 1;
 }
 

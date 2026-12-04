@@ -79,6 +79,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   a selected element of its own, as a focused row is (FR-032).
 - Q: Should File Explorer's header and toolbar be one Tab group? → A: No, two. And Ctrl+Shift+Alt+M with no project
   open must draw no stray line under the toolbar (FR-033).
+- Q: A tab's ✕ lost its danger hover once the tab popover appeared; which hover wins on the ✕? → A: On the ✕, only
+  its own "Destroy Tab" title and the danger colour; on the rest of the tab, only the tab popover (FR-034).
 
 ## Phases
 
@@ -280,6 +282,9 @@ focus lands on the target, then presses the way back.
 - **FR-033**: File Explorer's header (Project settings, Hide File Explorer) and its toolbar MUST be separate Tab stops,
   each walked and highlighted on its own. With no project open, focusing the File Explorer MUST draw no focus ring on
   its placeholder: the pane's active outline marks it.
+- **FR-034**: With the pointer on a tab's ✕, the tab popover (031 FR-051) MUST NOT show; it shows for the rest of the
+  tab only, and leaving the ✕ for the tab waits out its delay afresh. The ✕ keeps the danger hover (FR-031) whether or
+  not it has armed (FR-044f): no control's own hover rule may override that colour.
 
 ### Key Entities
 
