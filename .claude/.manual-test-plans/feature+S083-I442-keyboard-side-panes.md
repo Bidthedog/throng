@@ -15,6 +15,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-09 | A row's buttons from the keyboard | untested | | | |
 | MT-10 | Escape closes a colour picker | untested | | | |
 | MT-11 | The File Explorer toolbar from the keyboard | untested | | | |
+| MT-12 | The right pane's order and notifications from the keyboard | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -178,3 +179,17 @@ Paths: `packages/ui/src/renderer/explorer/file-tree.tsx`, `packages/ui/src/rende
 4. Repeat with **Space** instead of **Enter** on **Collapse all**. Same result.
 5. Back in the tree, press **Enter** on a file. It opens.
 6. Repeat steps 1 to 5 on Linux. Same result each time.
+
+## MT-12: The right pane's order and notifications from the keyboard
+
+Covers: FR-027, FR-028, FR-029
+Paths: `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packages/ui/src/renderer/theme.css`
+
+### Steps
+1. On Windows, with a project open, focus **Project settings** in the File Explorer header and press **Tab** three times. Focus goes to **Hide File Explorer**, then **Expand**, then **Collapse all**. The Hide button is drawn where it always was.
+2. Hide and show the File Explorer. The button stays in the same place in both states.
+3. With no notifications, look at **Dismiss all**. It is greyed out, and hovering it shows no highlight.
+4. Raise two notifications (for example, open a file the OS refuses). **Tab** into the list: the first notification is focused, and **Tab** again goes to the second, not to the first one's buttons.
+5. On a focused notification, press **Right**. Its first button has the focus ring; **Right** and **Left** walk its buttons, **Left** from the first and **Escape** return to the notification.
+6. With a notification's **Dismiss** focused, press **Enter**. That notification goes.
+7. Repeat steps 1 to 6 on Linux. Same result each time.
