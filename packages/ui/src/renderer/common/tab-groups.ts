@@ -1,11 +1,11 @@
 /**
  * A side pane's header controls are ONE Tab stop each (083 FR-030): Projects', Sub-workspaces', File Explorer's
- * (Project settings, Hide File Explorer and the toolbar) and Notifications'. Tab reaches the group once; Left and
+ * (Project settings and Hide File Explorer), File Explorer's toolbar, and Notifications'. Tab reaches the group once; Left and
  * Right, Home and End move between its enabled buttons; the next Tab leaves for what follows (the project list, the
  * tree, the next header). The WAI-ARIA toolbar pattern, with a roving tabindex.
  *
  * A group is named by `data-tab-group` on the elements that hold its buttons (or on a button itself). One group may
- * span several elements in DOM order: File Explorer's header, its Hide control and its toolbar are one. The button
+ * span several elements in DOM order: File Explorer's header and its Hide control, drawn after it, are one. The button
  * last moved to (or clicked) keeps `tabIndex=0` and the rest `-1`; a disabled button is never the stop, so Dismiss
  * all with nothing to dismiss hands the stop to its neighbour.
  */
@@ -56,7 +56,7 @@ function makeCurrent(root: HTMLElement, button: HTMLButtonElement): void {
 
 /**
  * Mark every element of `group` (or of none) with `data-tab-group-focus`, which `theme.css` draws as the keyboard
- * highlight (083 FR-032). One group spans several elements (File Explorer's header and toolbar); all are marked.
+ * highlight (083 FR-032). A group may span several elements (a header and its pane's Hide control); all are marked.
  */
 function markKeyboardGroup(root: HTMLElement, group: string | null): void {
   for (const el of root.querySelectorAll<HTMLElement>(`[${GROUP}]`)) {

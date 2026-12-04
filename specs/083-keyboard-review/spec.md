@@ -77,6 +77,8 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   and context-menu rows alike, in the same colour (FR-031).
 - Q: How does a pane header show that the keyboard is in it? → A: Its border takes the highlight colour; a header is
   a selected element of its own, as a focused row is (FR-032).
+- Q: Should File Explorer's header and toolbar be one Tab group? → A: No, two. And Ctrl+Shift+Alt+M with no project
+  open must draw no stray line under the toolbar (FR-033).
 
 ## Phases
 
@@ -262,9 +264,9 @@ focus lands on the target, then presses the way back.
   Escape from any returning to the notification, as on a project row (FR-024). Its Enter, Delete and menu keys stay
   (068 FR-033).
 - **FR-029**: The top of the File Explorer MUST be walked in the order it is drawn: Project settings, then Hide File
-  Explorer, then the toolbar's buttons (as one group, FR-030).
+  Explorer, then the toolbar's buttons (the header and the toolbar are two groups, FR-033).
 - **FR-030**: Each side pane header MUST be one Tab stop: Projects' (Hide, New project), Sub-workspaces', File
-  Explorer's (Project settings, Hide, the toolbar) and Notifications'. Left and Right move between its enabled buttons,
+  Explorer's (Project settings, Hide), File Explorer's toolbar (FR-033) and Notifications'. Left and Right move between its enabled buttons,
   stopping at the ends, Home and End to the first and last; Tab moves on to the list or tree that follows. The header
   remembers the button last moved to or clicked; a disabled button is never the stop. Narrows FR-017's walk through
   a pane's controls and FR-020's "after the panel's header actions" to that one stop.
@@ -273,8 +275,11 @@ focus lands on the target, then presses the way back.
   title or label starting Destroy, Delete or Remove, or a control that removes a list entry, never its icon alone. A
   disabled one stays as it is.
 - **FR-032**: A side pane header the keyboard is in (FR-030) MUST draw a border in the focused-row highlight colour,
-  around the whole group: File Explorer's header and toolbar as one box. A header reached by a click draws none, and
-  the border goes when focus leaves the header or the pointer presses.
+  around the whole group. A header reached by a click draws none, and the border goes when focus leaves the header or
+  the pointer presses.
+- **FR-033**: File Explorer's header (Project settings, Hide File Explorer) and its toolbar MUST be separate Tab stops,
+  each walked and highlighted on its own. With no project open, focusing the File Explorer MUST draw no focus ring on
+  its placeholder: the pane's active outline marks it.
 
 ### Key Entities
 

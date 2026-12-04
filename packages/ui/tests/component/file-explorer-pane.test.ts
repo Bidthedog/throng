@@ -180,6 +180,19 @@ describe('Tab order at the top of the pane (083 FR-029)', () => {
     expect(hide.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('keeps the header and the toolbar as separate Tab groups (083 FR-033)', async () => {
+    await mount();
+    const header = screen.getByTestId('project-settings-open').closest('[data-tab-group]');
+    const toolbar = screen.getByTestId('explorer-toolbar');
+    expect(header?.getAttribute('data-tab-group')).toBe('explorer-head');
+    expect(toolbar.getAttribute('data-tab-group')).toBe('explorer-toolbar');
+  });
+
+  it('draws no focus ring on the no-project placeholder that Ctrl+Shift+Alt+M focuses (083 FR-033)', () => {
+    const css = readFileSync(resolve(__dirname, '../../src/renderer/panes/panes.css'), 'utf8');
+    expect(css).toMatch(/\.pane-explorer__empty:focus \{\s*outline: none;/);
+  });
+
   it('is handed the pane’s Hide control by the window shell while the pane is shown', () => {
     const app = readFileSync(resolve(__dirname, '../../src/renderer/app.tsx'), 'utf8');
     expect(app).toMatch(/<FileExplorerPane[^>]*collapseControl=\{rightCollapse\}/);

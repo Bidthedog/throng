@@ -65,6 +65,12 @@
   position: relative;
 }
 
+/* 083 FR-033 — Ctrl+Shift+Alt+M with no project open focuses this placeholder; the pane's active outline already says
+   where focus is, and the browser's own ring, clipped by the pane to its top edge, drew a stray line under the toolbar. */
+.pane-explorer__empty:focus {
+  outline: none;
+}
+
 .pane-explorer__empty {
   display: flex;
   align-items: center;

@@ -54,8 +54,8 @@ export function ExplorerToolbar({
   const newFolderChord = firstBinding(keybindings, 'file.newFolder');
   const follow = useAppSettings().explorer.autoRevealActiveFile;
   return (
-    // 083 FR-030 — one Tab stop with File Explorer's header buttons (`common/tab-groups.ts`).
-    <div className="explorer-toolbar" data-testid="explorer-toolbar" data-tab-group="explorer-head">
+    // 083 FR-030 — one Tab stop of its own, after File Explorer's header (`common/tab-groups.ts`).
+    <div className="explorer-toolbar" data-testid="explorer-toolbar" data-tab-group="explorer-toolbar">
       <button
         type="button"
         className="explorer-toolbar__btn"
