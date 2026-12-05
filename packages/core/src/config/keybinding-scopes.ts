@@ -172,7 +172,7 @@ const EDITOR_CARRIED = 'Recorded exceptions: the chords every editor a user arri
  */
 export const CHORD_FAMILY_EXCEPTIONS: readonly ChordFamilyException[] = [
   { action: 'help.open', chord: 'F1', clause: FUNCTION_KEYS },
-  { action: 'app.settings', chord: 'Ctrl+,', clause: 'Recorded exceptions: app.settings, VS Code’s Settings chord (083 Phase 1)' },
+  { action: 'app.settings', chord: 'Ctrl+,', clause: 'Recorded exceptions: app.settings, VS Code’s Settings chord' },
   { action: 'view.fullscreen', chord: 'F11', clause: FUNCTION_KEYS },
   { action: 'menu.open', chord: 'Shift+F10', clause: FUNCTION_KEYS },
   { action: 'menu.open', chord: 'ContextMenu', clause: 'Recorded exceptions: menu.open, the one-chord rule’s exception' },
@@ -181,7 +181,7 @@ export const CHORD_FAMILY_EXCEPTIONS: readonly ChordFamilyException[] = [
   { action: 'navigate.quickOpen', chord: 'Ctrl+Shift+T', clause: EDITOR_CARRIED },
   { action: 'search.findInFiles', chord: 'Ctrl+Shift+F', clause: EDITOR_CARRIED },
   { action: 'search.replaceInFiles', chord: 'Ctrl+Shift+H', clause: EDITOR_CARRIED },
-  { action: 'panel.toggleMaximise', chord: 'Shift+Alt+Enter', clause: 'Recorded exceptions: panel.toggleMaximise (spec 054)' },
+  { action: 'panel.toggleMaximise', chord: 'Shift+Alt+Enter', clause: 'Recorded exceptions: panel.toggleMaximise' },
   { action: 'editor.saveAll', chord: 'Ctrl+Shift+S', clause: 'Recorded exceptions: the Save pair' },
   { action: 'editor.saveAs', chord: 'Ctrl+Alt+S', clause: 'Recorded exceptions: the Save pair' },
   { action: 'search.replaceAll', chord: 'Ctrl+Alt+Enter', clause: 'Recorded exceptions: search.replaceAll' },
@@ -190,9 +190,9 @@ export const CHORD_FAMILY_EXCEPTIONS: readonly ChordFamilyException[] = [
   { action: 'editor.columnSelectLeft', chord: 'Shift+Alt+ArrowLeft', clause: 'Recorded exceptions: editor.columnSelect*' },
   { action: 'editor.columnSelectRight', chord: 'Shift+Alt+ArrowRight', clause: 'Recorded exceptions: editor.columnSelect*' },
   // 083 R6: tier 2 allowed `Ctrl+Shift` until the families narrowed it to `Ctrl+Alt`. Kept until 083 Phase 4d / 4a.
-  { action: 'file.newFolder', chord: 'Ctrl+Shift+N', clause: 'Recorded exceptions: kept from tier 2 (083 Phase 4d)' },
-  { action: 'terminal.scrollLineUp', chord: 'Ctrl+Shift+ArrowUp', clause: 'Recorded exceptions: kept from tier 2 (083 Phase 4a)' },
-  { action: 'terminal.scrollLineDown', chord: 'Ctrl+Shift+ArrowDown', clause: 'Recorded exceptions: kept from tier 2 (083 Phase 4a)' },
+  { action: 'file.newFolder', chord: 'Ctrl+Shift+N', clause: 'Recorded exceptions: kept from tier 2 until the keyboard review (#442) settles it' },
+  { action: 'terminal.scrollLineUp', chord: 'Ctrl+Shift+ArrowUp', clause: 'Recorded exceptions: kept from tier 2 until the keyboard review (#442) settles it' },
+  { action: 'terminal.scrollLineDown', chord: 'Ctrl+Shift+ArrowDown', clause: 'Recorded exceptions: kept from tier 2 until the keyboard review (#442) settles it' },
 ];
 
 /** The modifier set a single-stroke token carries, honouring the `+` key's own literal `+`. */

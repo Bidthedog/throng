@@ -143,7 +143,7 @@ function rootHoldsEntries(root: string): boolean {
   try {
     return statSync(root).isDirectory() && readdirSync(root).length > 0;
   } catch (error) {
-    logExpected('document-service: check project root', 'a root that cannot be read is treated as unreachable and nothing is pruned (082 FR-032)', error);
+    logExpected('document-service: check project root', 'a root that cannot be read is treated as unreachable and nothing is pruned', error);
     return false;
   }
 }

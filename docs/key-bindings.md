@@ -411,7 +411,7 @@ Switch to the previous project, skipping the hidden projects of a minimised cate
 
 `menu.open`
 
-Open the focused item’s context menu from the keyboard (024 US6).
+Open the focused item’s context menu from the keyboard.
 
 **Default:** `Shift+F10`, `ContextMenu` · **Scope:** Everywhere
 
@@ -831,7 +831,7 @@ Extend a rectangular selection one column to the right.
 
 `editor.toggleWordWrap`
 
-Wrap or unwrap long lines in the focused editor's document (024 US1).
+Wrap or unwrap long lines in the focused editor's document.
 
 **Default:** `Ctrl+E,W` · **Scope:** Editor
 

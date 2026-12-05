@@ -104,7 +104,7 @@ function typesetSource(source: string, displayMode: boolean, sanitise: MathSanit
   try {
     result = { fragment: sanitise(katex.renderToString(source, { ...KATEX_OPTIONS, displayMode })) };
   } catch (error) {
-    logExpected('math-typeset: typeset an expression', 'a malformed expression is shown as its source with the error in its hover (075 FR-044)', error);
+    logExpected('math-typeset: typeset an expression', 'a malformed expression is shown as its source with the error in its hover', error);
     result = { error: error instanceof Error ? error.message.replace(/^KaTeX parse error:\s*/, '') : String(error) };
   }
   cache.set(key, result);

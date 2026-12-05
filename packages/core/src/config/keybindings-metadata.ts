@@ -202,7 +202,7 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'menu.open',
     'View',
     'Open context menu',
-    'Open the focused item’s context menu from the keyboard (024 US6).',
+    'Open the focused item’s context menu from the keyboard.',
   ),
 
   // Application (070 FR-027, FR-024a) — the macOS app menu's commands, each rebindable here (Principle VI). The two
@@ -404,7 +404,7 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'editor.toggleWordWrap',
     'Editor',
     'Toggle word wrap',
-    "Wrap or unwrap long lines in the focused editor's document (024 US1).",
+    "Wrap or unwrap long lines in the focused editor's document.",
   ),
   // 044 FR-122d — beside the other view toggle, and in the menu item's own words, so the key binder
   // and the four menus name one command once.

@@ -88,7 +88,7 @@ export function createHelpProtocolHandler({ root, log, websiteRoot = WEBSITE_ROO
     if (file !== top && !file.startsWith(top + sep)) return notFound();
 
     const bundle = await stat(top).catch((error: unknown) => {
-      logExpected('help-protocol: stat bundle', 'a copy built without the guide shows how to build it (FR-052)', error);
+      logExpected('help-protocol: stat bundle', 'a copy built without the guide shows how to build it', error);
       return null;
     });
     if (!bundle?.isDirectory()) {

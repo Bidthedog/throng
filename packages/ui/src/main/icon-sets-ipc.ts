@@ -89,7 +89,7 @@ export function registerIconSetsIpc(ipc: IconSetsIpcMain, deps: IconSetsIpcDeps)
     return act(async () => {
       const verdict = deps.validateName(name, listed());
       if (!verdict.ok) {
-        logExpected('icon-sets: create', 'the user chose a name FR-025 refuses', verdict.reason);
+        logExpected('icon-sets: create', 'the user chose a name the icon-set naming rules refuse', verdict.reason);
         return refuse('invalid-name', verdict.reason);
       }
       return deps.service.create(name, from);
@@ -134,7 +134,7 @@ export function registerIconSetsIpc(ipc: IconSetsIpcMain, deps: IconSetsIpcDeps)
       // The set's own name is not a clash: a change of case alone is a rename too.
       const verdict = deps.validateName(to, listed().filter((n) => n !== from));
       if (!verdict.ok) {
-        logExpected('icon-sets: rename', 'the user chose a name FR-025 refuses', verdict.reason);
+        logExpected('icon-sets: rename', 'the user chose a name the icon-set naming rules refuse', verdict.reason);
         return refuse('invalid-name', verdict.reason);
       }
       const result = await deps.service.rename(from as string, to);
