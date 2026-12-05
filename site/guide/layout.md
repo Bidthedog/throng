@@ -155,18 +155,24 @@ On a narrow window the panes fold away by themselves. Each project remembers whi
 
 **Anywhere**
 
-Every move between panels, panes and menus has a chord, so you can leave the mouse alone.
+The window is a ring of sections, and **Tab** walks it. Each section draws a highlight round itself while the
+keyboard is in it, and nothing takes focus away from it until you press **Enter** or an arrow key. The ring runs:
+the Projects header, the project list, the Sub-workspaces header, the sub-workspace list, the tab strip, the
+workspace body, the File Explorer header, its toolbar, the file tree, the Notifications header, the notification
+list, the status bar and the window controls (settings, help, minimise, maximise, close), then back to the
+Projects header. A pane you have hidden, or a panel you have minimised, drops out of the ring.
 
-1. Press **Ctrl+Shift+Alt+Arrows** to move to the panel in that direction.
-2. Press **Ctrl+`** to cycle through panels.
-3. Press **Ctrl+Shift+Alt+B**, **N** or **M** to jump to Projects, the workspace or the File Explorer.
-4. Press **Shift+F10** to open the menu for whatever has focus.
-
-**Tab** and **Shift+Tab** move between the controls of the panel you are in, and wrap from its last control back
-to its first; they never take you to another panel. In a side pane they run through the whole pane: from the end of
-the project list on into the sub-workspaces, then back to the top. In the side panes, each header's buttons are one
-stop, and so is the File Explorer's toolbar: **Tab** reaches it, **Left** and **Right** move between its buttons, and
-the next **Tab** goes on to what follows.
+1. Press **Tab** to go to the next section, **Shift+Tab** for the one before.
+2. Inside a section, use the arrow keys. **Left** and **Right** move between a header's buttons, and between the
+   tabs and then the strip's own buttons. **Up** and **Down** move through a list.
+3. In the tab strip, press **Enter** to open the highlighted tab.
+4. On the workspace body, the active panel is highlighted. Press **Ctrl+Shift+Alt+Arrows** to move the highlight to
+   the panel in that direction (the arrow keys alone do nothing here). Press **Enter** to go into the panel.
+5. Inside a panel, **Tab** belongs to the panel: a terminal completes with it and an editor indents with it. Press
+   **Ctrl+Shift+Alt+S** to go on to the next section, or **Ctrl+Shift+Alt+A** to go back to the one before. Both work
+   from anywhere in the window.
+6. Press **Ctrl+Shift+Alt+B**, **N** or **M** to jump straight to Projects, the workspace or the File Explorer, and
+   **Shift+F10** to open the menu for whatever has focus.
 
 See [Focus & Zoom](../../docs/key-bindings.md#focus--zoom) for the rest.
 

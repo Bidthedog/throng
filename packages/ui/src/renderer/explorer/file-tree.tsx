@@ -976,7 +976,7 @@ export function FileTree({
       {/* 082 FR-014b1: ignored files are not dimmed while git cannot start; the tree says so, with the way to the setting. */}
       <ProgramReason reason={programs.surface({ kind: 'ignoredFading' })} programId={programs.surfaceProgram({ kind: 'ignoredFading' })} testId="explorer-git-reason" />
       {/* 018 / FR-051 — the second of four copy-pasted error strips. Now the shared model. */}
-      <div className="explorer__body" ref={ref} onContextMenu={onEmptyContextMenu} {...middlePan}>
+      <div className="explorer__body" data-section="explorer-list" ref={ref} onContextMenu={onEmptyContextMenu} {...middlePan}>
         {!ready && (
           <PanelSkeleton
             testId="explorer-skeleton"

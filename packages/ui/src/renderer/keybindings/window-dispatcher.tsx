@@ -13,6 +13,8 @@
  * `panel.split*` commands, `Ctrl+Shift+Alt+End` then an arrow — run through it BEFORE single-stroke
  * resolution, so a pending split mode wins over `focus.*` on `Ctrl+Shift+Alt+Arrow` (FR-020a).
  */
+import { onPanelFrame, panelFrame } from '../workspace/panel-frame.js';
+import { moveToSection } from '../common/app-sections.js';
 import { useEffect, useRef, type ReactElement } from 'react';
 import {
   COMMAND_SCOPES,
@@ -481,10 +483,13 @@ export function WindowDispatcher({
       if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
     };
     const goToPanel = (tabId: string, target: string): void => {
+      // 083 FR-037 — from a panel's frame (the Workspace body's Tab stop), a move lands on the next frame, not in it.
+      const fromFrame = onPanelFrame();
       leaveTransientState();
       wsRef.current.setActivePanel(tabId, target);
       setActivePane('workspace'); // a workspace Panel is now active (gates Ctrl+S etc.)
-      focusPanel(target); // move the caret / input into the target view
+      if (fromFrame) panelFrame(target)?.focus();
+      else focusPanel(target); // move the caret / input into the target view
     };
     const dispatchMove = (dir: Direction): void => {
       // 046 FR-122 — the directional chords act only while the workspace holds the active pane.
@@ -790,6 +795,13 @@ export function WindowDispatcher({
          */
         case 'focus.nextMarkedPanel':
           requestNextMarkedPanel();
+          break;
+        // 083 FR-037 — the window's Tab cycle, from anywhere: the way out of a panel's content.
+        case 'focus.nextSection':
+          moveToSection(1);
+          break;
+        case 'focus.previousSection':
+          moveToSection(-1);
           break;
         case 'view.fullscreen':
           window.throng?.fullscreenToggle?.();

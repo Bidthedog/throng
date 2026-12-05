@@ -1,17 +1,19 @@
 /**
- * 083 FR-030 — a side pane's header controls are one Tab stop each, walked with Left, Right, Home and End
- * (`common/tab-groups.ts`). Layer: component — Tab order, focus and tabindex inside one rendered pane.
+ * 083 FR-030, FR-032, FR-037 — the main window's Tab cycle: Tab and Shift+Tab walk the window's sections in a fixed
+ * order and wrap; Left, Right, Home and End walk a group's controls; a panel's content keeps Tab; the section the
+ * keyboard is in is drawn selected (`common/app-sections.ts`, `common/tab-groups.ts`). Layer: component — Tab order,
+ * focus and tabindex inside one rendered miniature window.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement, useRef, useState, type ReactElement } from 'react';
+import { createElement as h, useRef, useState, type ReactElement } from 'react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { sidePaneKeyDown, useTabGroups } from '../../src/renderer/common/tab-groups.js';
+import { useTabGroups } from '../../src/renderer/common/tab-groups.js';
+import { moveToSection, SECTIONS_ROOT, SECTION_ORDER, useAppSections } from '../../src/renderer/common/app-sections.js';
 
-// jsdom has no layout: report a box for every element, as `panel-tab-stop.test.ts` does, so the pane's Tab
-// containment (FR-017) sees its stops.
+// jsdom has no layout: report a box for every element, so a section counts as shown.
 const original = HTMLElement.prototype.getClientRects;
 beforeAll(() => {
   HTMLElement.prototype.getClientRects = function () {
@@ -22,117 +24,199 @@ afterAll(() => {
   HTMLElement.prototype.getClientRects = original;
 });
 
-const btn = (label: string, disabled = false): ReactElement =>
-  createElement('button', { key: label, type: 'button', disabled }, label);
+const btn = (label: string, disabled = false): ReactElement => h('button', { key: label, type: 'button', disabled }, label);
+const row = (label: string, stop: boolean): ReactElement => h('li', { key: label, role: 'treeitem', tabIndex: stop ? 0 : -1 }, label);
 
-/** A right pane in miniature: a header group spanning the header and the pane's Hide, a toolbar group, a tree, then a
- * second header group. */
-function Pane({ dismissDisabled }: { dismissDisabled: boolean }): ReactElement {
-  const ref = useRef<HTMLElement>(null);
+/** The window in miniature, one element per section, in the order the real window draws them. */
+function Window({ dismissDisabled, subworkspaces }: { dismissDisabled: boolean; subworkspaces: boolean }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
   useTabGroups(ref);
-  return createElement(
-    'section',
-    { ref, onKeyDown: sidePaneKeyDown, 'data-testid': 'pane' },
-    createElement('header', { 'data-tab-group': 'explorer-head' }, btn('Project settings')),
-    createElement('button', { type: 'button', 'data-tab-group': 'explorer-head' }, 'Hide'),
-    createElement('div', { 'data-tab-group': 'explorer-toolbar' }, btn('Expand'), btn('Collapse all')),
-    createElement('div', { role: 'tree', tabIndex: 0, 'data-testid': 'tree' }, 'tree'),
-    createElement('header', { 'data-tab-group': 'notifications-head' }, btn('Order'), btn('Dismiss all', dismissDisabled), btn('Minimise')),
+  useAppSections(ref);
+  return h(
+    'div',
+    { ref, [SECTIONS_ROOT]: '', 'data-testid': 'window' },
+    h('header', { 'data-tab-group': 'projects-head' }, btn('Hide projects'), btn('New project')),
+    h('ul', { 'data-section': 'projects-list' }, row('Project A', true), row('Project B', false)),
+    h('header', { 'data-tab-group': 'subworkspaces-head' }, btn('New sub-workspace')),
+    subworkspaces ? h('ul', { 'data-section': 'subworkspaces-list' }, row('Sub A', true)) : null,
+    h(
+      'div',
+      { 'data-tab-group': 'workspace-tabs' },
+      h('div', { role: 'button', tabIndex: -1, 'data-tab-current': 'true' }, 'Tab 1'),
+      h('div', { role: 'button', tabIndex: -1 }, 'Tab 2', h('button', { type: 'button', 'data-tab-skip': 'true' }, 'Destroy Tab')),
+      btn('New tab'),
+    ),
+    h(
+      'div',
+      { 'data-section': 'workspace-body' },
+      h(
+        'div',
+        { 'data-section-content': '', 'data-section-stop': 'true', 'data-panel-host': 'p1', tabIndex: -1, 'data-testid': 'frame' },
+        h('textarea', { 'data-testid': 'terminal', 'aria-label': 'terminal' }),
+        btn('Split right'),
+      ),
+    ),
+    h('header', { 'data-tab-group': 'explorer-head' }, btn('Project settings')),
+    h('button', { type: 'button', 'data-tab-group': 'explorer-head' }, 'Hide explorer'),
+    h('div', { 'data-tab-group': 'explorer-toolbar' }, btn('Expand'), btn('Collapse all')),
+    h('div', { 'data-section': 'explorer-list' }, h('div', { role: 'tree', tabIndex: 0 }, 'tree')),
+    h('header', { 'data-tab-group': 'notifications-head' }, btn('Order'), btn('Dismiss all', dismissDisabled), btn('Minimise')),
+    h('ul', { 'data-section': 'notifications-list' }, row('Notice 1', true)),
+    h('footer', { 'data-tab-group': 'status-bar' }, btn('Resources')),
+    h('div', { 'data-tab-group': 'window-controls' }, btn('Settings'), btn('Help'), btn('Close')),
   );
 }
 
-function Host(): ReactElement {
+function Host({ subworkspaces = true }: { subworkspaces?: boolean }): ReactElement {
   const [disabled, setDisabled] = useState(true);
-  return createElement(
+  return h(
     'div',
     null,
-    createElement(Pane, { dismissDisabled: disabled }),
-    createElement('button', { type: 'button', onClick: () => setDisabled((d) => !d) }, 'toggle'),
+    h(Window, { dismissDisabled: disabled, subworkspaces }),
+    h('button', { type: 'button', onClick: () => setDisabled((d) => !d) }, 'toggle'),
   );
 }
 
-const b = (name: string): HTMLElement => screen.getByRole('button', { name });
-const stops = (): string[] =>
-  [...screen.getByTestId('pane').querySelectorAll<HTMLElement>('button, [role="tree"]')]
-    .filter((el) => el.tabIndex === 0 && !(el as HTMLButtonElement).disabled)
-    .map((el) => el.textContent ?? '');
+const b = (label: string): HTMLElement => screen.getByRole('button', { name: label });
+const name = (): string => {
+  const el = document.activeElement as HTMLElement;
+  if (el === screen.queryByTestId('frame')) return 'frame';
+  return el.getAttribute('aria-label') ?? el.firstChild?.textContent ?? el.textContent ?? '';
+};
 
-describe('a side pane header is one Tab stop (083 FR-030)', () => {
-  it('leaves each group one Tab stop, its first usable button', () => {
-    render(createElement(Host));
-    expect(stops()).toEqual(['Project settings', 'Expand', 'tree', 'Order']);
+/** Where each Tab lands, starting from the first section's stop. */
+const WALK = [
+  'Hide projects',
+  'Project A',
+  'New sub-workspace',
+  'Sub A',
+  'Tab 1',
+  'frame', // the active panel's frame
+  'Project settings',
+  'Expand',
+  'tree',
+  'Order',
+  'Notice 1',
+  'Resources',
+  'Settings',
+];
+
+describe('the window’s Tab cycle (083 FR-037)', () => {
+  it('walks every section once, in the window’s order, and wraps; Shift+Tab walks back', async () => {
+    render(h(Host));
+    const user = userEvent.setup({ delay: null });
+    act(() => b('Hide projects').focus());
+    const seen = [name()];
+    for (let i = 1; i < WALK.length; i++) {
+      await user.tab();
+      seen.push(name());
+    }
+    expect(seen).toEqual(WALK);
+    expect(SECTION_ORDER).toHaveLength(WALK.length);
+    await user.tab();
+    expect(name()).toBe('Hide projects'); // past the window controls, back to the Projects header
+    await user.tab({ shift: true });
+    expect(name()).toBe('Settings');
   });
 
-  it('Tab goes header, toolbar, tree, next header; Left and Right walk a group, stopping at its ends', async () => {
-    render(createElement(Host));
+  it('skips a section with nothing to stop on', async () => {
+    render(h(Host, { subworkspaces: false }));
     const user = userEvent.setup({ delay: null });
-    act(() => b('Project settings').focus());
+    act(() => b('New sub-workspace').focus());
+    await user.tab();
+    expect(name()).toBe('Tab 1');
+  });
+
+  it('leaves Tab to a panel’s content, and Ctrl+Shift+Alt+S’s move takes focus out of it', async () => {
+    render(h(Host));
+    const user = userEvent.setup({ delay: null });
+    const terminal = screen.getByTestId('terminal');
+    act(() => terminal.focus());
+    expect(fireEvent.keyDown(terminal, { key: 'Tab' })).toBe(true); // not prevented: the terminal's
+    const split = b('Split right'); // a button, so only the content rule keeps its Tab inside the panel
+    act(() => split.focus());
+    expect(fireEvent.keyDown(split, { key: 'Tab' })).toBe(true);
+    act(() => terminal.focus());
+    act(() => moveToSection(1));
+    expect(name()).toBe('Project settings');
+    act(() => moveToSection(-1));
+    expect(name()).toBe('frame');
+    await user.tab({ shift: true });
+    expect(name()).toBe('Tab 1');
+  });
+
+  it('Left and Right walk a group: the tab strip’s tabs, then its controls, never a chip’s ✕', async () => {
+    render(h(Host));
+    const user = userEvent.setup({ delay: null });
+    act(() => screen.getByText('Tab 1').focus());
     await user.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(b('Hide')); // the pane's Hide is part of the header's group
+    expect(name()).toBe('Tab 2');
     await user.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(b('Hide')); // …and its last: the toolbar is a group of its own (FR-033)
+    expect(name()).toBe('New tab');
+    await user.keyboard('{ArrowRight}');
+    expect(name()).toBe('New tab'); // stops at the end
     await user.keyboard('{Home}');
-    expect(document.activeElement).toBe(b('Project settings'));
-    await user.keyboard('{End}');
-    expect(document.activeElement).toBe(b('Hide'));
-    await user.tab();
-    expect(document.activeElement).toBe(b('Expand'));
-    await user.keyboard('{End}');
-    expect(document.activeElement).toBe(b('Collapse all'));
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByTestId('tree'));
-    await user.tab();
-    expect(document.activeElement).toBe(b('Order'));
-    await user.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(b('Minimise')); // the disabled Dismiss all is skipped
+    expect(name()).toBe('Tab 1');
   });
 
-  it('comes back to the button last moved to, and a click makes the clicked button the stop', async () => {
-    render(createElement(Host));
+  it('keeps the header and the toolbar as separate groups, and remembers each one’s stop', async () => {
+    render(h(Host));
     const user = userEvent.setup({ delay: null });
-    act(() => b('Expand').focus());
-    await user.keyboard('{ArrowRight}');
-    expect(stops()[1]).toBe('Collapse all');
-    await user.click(b('Hide'));
-    expect(stops()[0]).toBe('Hide');
-  });
-
-  it('draws the group the keyboard is in as selected, across all its elements; a click draws nothing (083 FR-032)', async () => {
-    render(createElement(Host));
-    const user = userEvent.setup({ delay: null });
-    const marked = (): string[] =>
-      [...screen.getByTestId('pane').querySelectorAll('[data-tab-group-focus="true"]')].map((el) => el.textContent ?? '');
     act(() => b('Project settings').focus());
-    await user.keyboard('{ArrowRight}');
-    expect(marked()).toEqual(['Project settings', 'Hide']); // the header and the pane's Hide: one group
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(name()).toBe('Hide explorer'); // the pane's Hide is the header group's last
     await user.tab();
-    expect(marked()).toEqual(['ExpandCollapse all']); // the toolbar, a group of its own
+    await user.keyboard('{End}');
+    expect(name()).toBe('Collapse all');
+    await user.tab({ shift: true });
     await user.tab();
-    expect(marked()).toEqual([]); // the tree is not a header
-    await user.tab();
-    expect(marked()).toEqual(['OrderDismiss allMinimise']);
-    await user.click(b('Order'));
-    expect(marked()).toEqual([]);
+    expect(name()).toBe('Collapse all');
   });
 
-  it('is drawn in the focused row’s colour, one box per group element', () => {
-    const theme = readFileSync(resolve(__dirname, '../../src/renderer/theme.css'), 'utf8');
-    const selector = ":not(button)[data-tab-group-focus='true']";
-    const at = theme.indexOf(`${selector} {`);
-    expect(at).toBeGreaterThan(-1);
-    expect(theme.slice(at, theme.indexOf('}', at))).toMatch(/inset 0 0 0 2px var\(--throng-colour-activePanelBorder/);
-    // The header and toolbar were once drawn as one box across two rows; now each is its own (FR-033).
-    expect(theme).not.toMatch(/\.explorer-toolbar\[data-tab-group-focus/);
-  });
-
-  it('hands the stop on when its button is disabled, and a newly enabled button joins the walk', async () => {
-    render(createElement(Host));
+  it('hands a group’s stop on when its control is disabled, and an enabled one joins the walk', async () => {
+    render(h(Host));
     const user = userEvent.setup({ delay: null });
     await user.click(b('toggle')); // Dismiss all enabled
     act(() => b('Order').focus());
     await user.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(b('Dismiss all'));
+    expect(name()).toBe('Dismiss all');
     await user.click(b('toggle')); // …and disabled again while it is the stop
-    await waitFor(() => expect(stops()[3]).toBe('Order'));
+    await waitFor(() => expect(b('Order').tabIndex).toBe(0));
+  });
+});
+
+describe('the section the keyboard is in is drawn selected (083 FR-032, FR-037)', () => {
+  const marked = (): string[] =>
+    [...screen.getByTestId('window').querySelectorAll('[data-section-focus="true"]')].map((el) => el.textContent ?? '');
+
+  it('marks the whole section, each one on its own; a click marks nothing', async () => {
+    render(h(Host));
+    const user = userEvent.setup({ delay: null });
+    act(() => b('Project settings').focus());
+    await user.keyboard('{ArrowRight}');
+    expect(marked()).toEqual(['Project settings', 'Hide explorer']);
+    await user.tab();
+    expect(marked()).toEqual(['ExpandCollapse all']);
+    await user.tab();
+    expect(marked()).toEqual(['tree']);
+    await user.click(b('Order'));
+    expect(marked()).toEqual([]);
+  });
+
+  it('marks nothing while focus is in a panel’s content', () => {
+    render(h(Host));
+    act(() => screen.getByTestId('terminal').focus());
+    expect(marked()).toEqual([]);
+  });
+
+  it('is drawn in the focused row’s colour, and on the active panel’s frame for the Workspace body', () => {
+    const theme = readFileSync(resolve(__dirname, '../../src/renderer/theme.css'), 'utf8');
+    const body = (selector: string): string => {
+      const at = theme.indexOf(`${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      return theme.slice(at, theme.indexOf('}', at));
+    };
+    expect(body(":not(button)[data-section-focus='true']")).toMatch(/outline: 2px solid var\(--throng-colour-activePanelBorder/);
+    expect(body(".tab-body[data-section-focus='true'] .panel-box--active::after")).toMatch(/--throng-colour-activePanelBorder/);
   });
 });

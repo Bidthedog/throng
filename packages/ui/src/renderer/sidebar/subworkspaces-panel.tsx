@@ -328,6 +328,7 @@ export function SubworkspacesPanel({
         <ul
           className="subworkspace-list"
           data-testid="subworkspace-list"
+          data-section="subworkspaces-list"
           ref={listRef}
           role="listbox"
           aria-label="Sub-workspaces"

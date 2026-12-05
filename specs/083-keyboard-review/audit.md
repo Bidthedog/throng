@@ -24,7 +24,7 @@ family; **keypad on Linux**, reached on Linux from the keypad only; **unbound**,
 | `zoom.out` | `Ctrl+Shift+Alt+-` | = | `Shift+Alt+Meta+-` | – | Ctrl+- |  |
 | `zoom.reset` | `Ctrl+Shift+Alt+Numpad0` `Ctrl+Shift+Alt+0` | = | `Shift+Alt+Meta+Numpad0` `Shift+Alt+Meta+0` | – | Ctrl+Numpad0 |  |
 
-## Pane (23): `Ctrl+Shift+Alt`
+## Pane (25): `Ctrl+Shift+Alt`
 
 | Command | Windows | Linux | macOS | Menu | VS Code | Flags |
 |---|---|---|---|---|---|---|
@@ -34,6 +34,8 @@ family; **keypad on Linux**, reached on Linux from the keypad only; **unbound**,
 | `focus.explorer` | `Ctrl+Shift+Alt+M` | = | `Shift+Alt+Meta+M` | – | Ctrl+Shift+E |  |
 | `focus.left` | `Ctrl+Shift+Alt+ArrowLeft` | = | `Shift+Alt+Meta+ArrowLeft` | – | Ctrl+K,Ctrl+ArrowLeft | keypad on Linux |
 | `focus.nextMarkedPanel` | `Ctrl+Shift+Alt+G` | = | `Shift+Alt+Meta+G` | Projects pane ▸ project context menu ▸ Go to Next Marked Panel (this project only) | – |  |
+| `focus.nextSection` | `Ctrl+Shift+Alt+S` | = | `Shift+Alt+Meta+S` | – | F6 |  |
+| `focus.previousSection` | `Ctrl+Shift+Alt+A` | = | `Shift+Alt+Meta+A` | – | Shift+F6 |  |
 | `focus.projects` | `Ctrl+Shift+Alt+B` | = | `Shift+Alt+Meta+B` | – | – |  |
 | `focus.right` | `Ctrl+Shift+Alt+ArrowRight` | = | `Shift+Alt+Meta+ArrowRight` | – | Ctrl+K,Ctrl+ArrowRight | keypad on Linux |
 | `focus.up` | `Ctrl+Shift+Alt+ArrowUp` | = | `Shift+Alt+Meta+ArrowUp` | – | Ctrl+K,Ctrl+ArrowUp | keypad on Linux |

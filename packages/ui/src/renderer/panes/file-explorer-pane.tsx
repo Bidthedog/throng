@@ -183,6 +183,7 @@ export function FileExplorerPane({
               />
               <div
                 className="pane-explorer__empty pane-empty"
+                data-section="explorer-list"
                 data-testid="file-explorer-empty"
                 ref={emptyRef}
                 tabIndex={-1}

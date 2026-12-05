@@ -1,3 +1,4 @@
+import { enterPanel } from './panel-frame.js';
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { dragFromNonInteractive } from './drag-handle.js';
@@ -690,6 +691,11 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
          names. Same value, so nothing downstream needs a second read. */
       data-panel-host={panel.id}
       data-active={isActive}
+      // 083 FR-037 — the active panel's frame is the Workspace body's Tab stop. What is inside it is the panel's own: Tab
+      // there belongs to its content. Enter goes in; Ctrl+Shift+Alt+arrows move frame to frame.
+      data-section-content=""
+      data-section-stop={isActive ? 'true' : undefined}
+      tabIndex={-1}
       data-active-dimmed={isActiveDimmed}
       data-zoom={panelZoomLevel(panel)}
       onPointerDown={() => {
@@ -717,8 +723,20 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
        * `focusin` from the frame element (`providers/html/frame-input.ts`, from the frame document's own focusin), so that activates the panel instead.
        */
       // T11 — Tab and Shift+Tab never move focus out of the panel on their own.
-      onKeyDown={keepTabInPanel}
+      // 083 FR-037 — Enter on the frame itself (the Workspace body's Tab stop) goes into the panel's content.
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+          e.preventDefault();
+          enterPanel(e.currentTarget, panel.id);
+          return;
+        }
+        keepTabInPanel(e);
+      }}
       onFocus={(e) => {
+        if (e.target === e.currentTarget) {
+          setActivePane('workspace');
+          return;
+        }
         if (!(e.target instanceof HTMLIFrameElement)) return;
         ws.setActivePanel(tabId, panel.id);
         setActivePane('workspace');

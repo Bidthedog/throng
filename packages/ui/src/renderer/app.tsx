@@ -1,3 +1,4 @@
+import { consumeHoldOnTabSwitch } from './workspace/panel-frame.js';
 import { PaneEmptyMessage } from './common/pane-empty.js';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { effectiveActivePanelId } from '@throng/core';
@@ -71,7 +72,8 @@ import { ExternalProgramsHost } from './external-programs/external-programs-dial
 import { PreferencesPanelHost } from './preferences/preferences-panel-host.js';
 import { AboutPanelHost } from './about/about-panel-host.js';
 import { ProgramNotices } from './external-programs/program-notices.js';
-import { sidePaneKeyDown, useTabGroups } from './common/tab-groups.js';
+import { useTabGroups } from './common/tab-groups.js';
+import { SECTIONS_ROOT, useAppSections } from './common/app-sections.js';
 
 
 /** The middle (workspace) pane never shrinks below this; the side panes yield to
@@ -195,6 +197,8 @@ export function PanelFocusSync(): null {
      * whatever activeTabId change came next.
      */
     if (consumeProjectSwitchPendingFor(layout?.projectId ?? null)) return;
+    // 083 FR-037 — a tab opened with Enter in the tab strip leaves focus on its chip; consumed by the switch it was for.
+    if (prev !== activeTabId && consumeHoldOnTabSwitch()) return;
     if (activeTabId !== null && prev !== activeTabId && activePanelId) {
       /*
        * US2 fix round 1 (review finding 1, FR-014/FR-015) — the same pairing `open-in-editor.ts`,
@@ -259,7 +263,7 @@ export function WorkspacePane(): ReactElement {
   if (!layout) {
     return (
       <main className="pane pane--workspace" data-testid="workspace-pane">
-        <div className="workspace-empty pane-empty" data-testid="workspace-no-project">
+        <div className="workspace-empty pane-empty" data-testid="workspace-no-project" data-section="workspace-body">
           <PaneEmptyMessage
             text="Open a project to see its workspace here."
             help={{ page: 'layout', anchor: 'understand-panes-tabs-and-panels' }}
@@ -437,10 +441,10 @@ export function App(): ReactElement {
   // through a ref so the observer always sees current values without re-subscribing.
   const shellRef = useRef<HTMLDivElement>(null);
   // 083 FR-030 — each side pane's header controls are one Tab stop, walked with Left and Right.
-  const sidebarRef = useRef<HTMLElement>(null);
-  const explorerRef = useRef<HTMLElement>(null);
-  useTabGroups(sidebarRef);
-  useTabGroups(explorerRef);
+  // 083 FR-030, FR-037 — one Tab cycle over the whole window: its sections, and the groups among them.
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  useTabGroups(sectionsRef);
+  useAppSections(sectionsRef);
   const coordRef = useRef({
     userLeft: leftVisible.value,
     userRight: rightToggle.value,
@@ -551,7 +555,7 @@ export function App(): ReactElement {
         <DetachProvider>
         <SidePanesBridge onSync={setPaneSync} />
         <FocusModeBridge onChange={setFocusActive} />
-        <div className="throng-root" data-modal-inert-root="">
+        <div className="throng-root" data-modal-inert-root="" ref={sectionsRef} {...{ [SECTIONS_ROOT]: '' }}>
           <AppTitleBar />
           {!appReady ? <AppLoading /> : null}
           <div
@@ -570,8 +574,6 @@ export function App(): ReactElement {
               {...leftHover}
               className={`pane pane--sidebar${leftShown ? '' : ' pane--collapsed'}${leftHover.className ? ` ${leftHover.className}` : ''}`}
               data-testid="sidebar-pane"
-              ref={sidebarRef}
-              onKeyDown={sidePaneKeyDown}
             >
               <button
                 type="button"
@@ -664,8 +666,6 @@ export function App(): ReactElement {
               {...rightHover}
               className={`pane pane--explorer${rightShown ? '' : ' pane--collapsed'}${rightHover.className ? ` ${rightHover.className}` : ''}`}
               data-testid="file-explorer-pane"
-              ref={explorerRef}
-              onKeyDown={sidePaneKeyDown}
             >
               {/* 083 FR-029 — while the pane is shown, the explorer draws this control just after its header, so Tab reaches
                   Project settings, then Hide File Explorer, then the toolbar: the order they are drawn in. */}

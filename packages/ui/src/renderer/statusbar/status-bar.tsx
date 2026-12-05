@@ -26,7 +26,7 @@ export function StatusBar(): ReactElement {
   const { activeProject } = useProjects();
 
   return (
-    <footer className="throng-status-bar" data-testid="status-bar">
+    <footer className="throng-status-bar" data-testid="status-bar" data-tab-group="status-bar">
       <span className="throng-status-bar__left" data-testid="status-project">
         {activeProject ? (
           <span className="throng-status-bar__path" data-testid="status-project-path">

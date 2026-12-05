@@ -48,6 +48,8 @@ export const CHORD_SCOPE: Readonly<Record<ActionId, ChordScope>> = {
   'focus.projects': 'pane',
   'focus.workspace': 'pane',
   'focus.nextMarkedPanel': 'pane',
+  'focus.nextSection': 'pane',
+  'focus.previousSection': 'pane',
   'focus.cycle': 'pane',
   'focus.cycleBack': 'pane',
   'view.toggleProjects': 'pane',

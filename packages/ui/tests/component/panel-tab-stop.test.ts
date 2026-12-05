@@ -83,35 +83,22 @@ describe('keepTabInPanel (T11)', () => {
   });
 });
 
-describe('a side pane is one loop across its sections (083 FR-017)', () => {
-  function pane(): void {
-    render(
-      h(
-        'aside',
-        { onKeyDown: keepTabInPanel },
-        h('section', null, h('button', null, 'Project 1'), h('button', null, 'Project 2')),
-        h('section', null, h('button', null, 'Sub-workspace 1')),
-      ),
-    );
-  }
-
-  it('Tab at the end of the project list moves into the sub-workspaces', () => {
-    pane();
-    expect(tab(screen.getByText('Project 2'))).toBe(true);
-  });
-
-  it('Tab at the last sub-workspace goes back to the top of the project list', () => {
-    pane();
-    screen.getByText('Sub-workspace 1').focus();
-    tab(screen.getByText('Sub-workspace 1'));
-    expect(document.activeElement).toBe(screen.getByText('Project 1'));
-  });
-
-  it('both side panes carry the handler', () => {
+// 083 FR-037 supersedes FR-017 for the side panes: Tab walks the window's sections (`tab-groups.test.ts`), and only a
+// panel keeps Tab inside itself.
+describe('the window, not each side pane, owns Tab (083 FR-037)', () => {
+  it('runs one section cycle from the window root, and no side pane keeps Tab to itself', () => {
     const app = readFileSync(join(__dirname, '../../src/renderer/app.tsx'), 'utf8');
+    expect(app).toMatch(/useAppSections\(sectionsRef\)/);
+    expect(app).toMatch(/className="throng-root"[^>]*ref=\{sectionsRef\}/);
     for (const testId of ['sidebar-pane', 'file-explorer-pane']) {
       const at = app.indexOf(`data-testid="${testId}"`);
-      expect(app.slice(at, at + 200)).toMatch(/onKeyDown=\{sidePaneKeyDown\}/);
+      expect(app.slice(at, at + 200)).not.toMatch(/onKeyDown=/);
     }
+  });
+
+  it('keeps Tab inside a panel’s content, and Enter on its frame goes in', () => {
+    const panel = readFileSync(join(__dirname, '../../src/renderer/workspace/panel-placeholder.tsx'), 'utf8');
+    expect(panel).toMatch(/enterPanel\(e\.currentTarget, panel\.id\)/);
+    expect(panel).toMatch(/keepTabInPanel\(e\)/);
   });
 });

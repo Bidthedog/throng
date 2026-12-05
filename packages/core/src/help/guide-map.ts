@@ -131,7 +131,7 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('layout', 'concentrate-on-one-panel', 'Concentrate on one panel', { commands: ['panel.toggleMaximise'] }),
   task('layout', 'zoom-text-in-panels-or-the-whole-window', 'Zoom text in panels or the whole window', { commands: ['panel.zoomIn', 'panel.zoomOut', 'panel.zoomReset', 'zoom.in', 'zoom.out', 'zoom.reset', 'view.fullscreen'] }),
   task('layout', 'show-and-hide-the-side-panes', 'Show and hide the side panes', { commands: ['view.toggleProjects', 'view.toggleExplorer'] }),
-  task('layout', 'move-around-with-the-keyboard', 'Move around with the keyboard', { commands: ['focus.up', 'focus.down', 'focus.left', 'focus.right', 'focus.cycle', 'focus.cycleBack', 'focus.projects', 'focus.workspace', 'focus.explorer', 'menu.open'] }),
+  task('layout', 'move-around-with-the-keyboard', 'Move around with the keyboard', { commands: ['focus.up', 'focus.down', 'focus.left', 'focus.right', 'focus.cycle', 'focus.cycleBack', 'focus.projects', 'focus.workspace', 'focus.explorer', 'focus.nextSection', 'focus.previousSection', 'menu.open'] }),
   task('layout', 'close-a-panel', 'Close a panel', { commands: ['panel.destroy'] }),
   task('layout', 'read-a-panels-header', "Read a panel's header"),
   task('layout', 'when-a-panel-fails', 'When a panel fails'),

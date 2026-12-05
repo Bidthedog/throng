@@ -85,6 +85,12 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   to that pane's guide section (FR-035).
 - Q: How does the Notifications panel reach its settings? → A: A cog, left of its other buttons, opening Preferences at
   Settings → Notifications, unfolded, its heading at the top of the view (FR-036).
+- Q: What does Tab do across the window? → A: It walks the window's sections in one fixed ring, each highlighted on
+  its own; arrows move inside a section; nothing takes focus from a section until Enter or an arrow (FR-037).
+- Q: How does Tab leave a terminal or an editor, which use Tab themselves? → A: The Workspace body's stop is the
+  active panel's frame and Enter goes in. A window chord that no panel uses, Ctrl+Shift+Alt+S (next) and
+  Ctrl+Shift+Alt+A (previous), moves on from anywhere. On the frame, the arrow keys alone do nothing; only the
+  Ctrl+Shift+Alt arrows move between panels (FR-037).
 
 ## Phases
 
@@ -298,6 +304,24 @@ focus lands on the target, then presses the way back.
 - **FR-036**: The Notifications panel header MUST carry a cog, **Notification settings**, left of its other buttons,
   opening Preferences at Settings → Notifications with the group unfolded and its heading at the top of the view. The
   panel-limit warning's link (077) takes the same route.
+- **FR-037**: Tab and Shift+Tab MUST walk the main window's sections in this ring, wrapping at both ends: the Projects
+  header, the project list, the Sub-workspaces header, the sub-workspace list, the workspace tab strip, the workspace
+  body, the File Explorer header, its toolbar (FR-033), the file tree, the Notifications header, the notification
+  list, the status bar and the window controls. A section with nothing to stop on (a hidden pane's list, a minimised
+  panel) is skipped. Each section MUST be drawn selected on its own while the keyboard is in it, and nothing may move
+  focus out of a section until the user presses Enter or an arrow key.
+  - Inside a section the arrow keys move: Left and Right along a header, the toolbar, the status bar, the window
+    controls and the tab strip (its tabs, then its own buttons, never a tab's ✕); Up and Down along a list. Enter on a
+    tab opens it and leaves focus on the tab.
+  - The workspace body's stop is the active panel's frame. On it the arrow keys alone do nothing, the
+    Ctrl+Shift+Alt arrows (`focus.left` … `focus.down`) move the frame highlight to the neighbouring panel, and
+    Enter goes into the panel. Inside a panel Tab belongs to the panel (FR-017 holds there).
+  - `focus.nextSection` (Ctrl+Shift+Alt+S) and `focus.previousSection` (Ctrl+Shift+Alt+A) MUST move to the next or
+    previous section from anywhere in the window, a terminal or an editor included. Physical-key window-family
+    chords; where AltGr+Shift types a character on S or A (Polish `Ś`, `Ą`), the chord takes that character.
+  - *Supersedes FR-017 for the side panes (each pane looping Tab inside itself), FR-028's Tab from notification to
+    notification (now Up and Down) and FR-030's "Tab moves on to the list or tree that follows" only where the ring
+    orders it differently. Maintainer, 2026-12-05.*
 
 ### Key Entities
 

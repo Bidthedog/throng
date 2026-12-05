@@ -1180,6 +1180,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
         <ul
           className="project-list"
           data-testid="project-list"
+          data-section="projects-list"
           ref={listRef}
           role="tree"
           aria-label="Projects"

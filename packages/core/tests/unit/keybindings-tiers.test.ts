@@ -195,6 +195,8 @@ describe('the chord-family guard (083 FR-001)', () => {
       'focus.projects': ['Ctrl+Shift+Alt+B'],
       'focus.workspace': ['Ctrl+Shift+Alt+N'],
       'focus.nextMarkedPanel': ['Ctrl+Shift+Alt+G'], // 057 (R15)
+      'focus.nextSection': ['Ctrl+Shift+Alt+S'], // 083 FR-037
+      'focus.previousSection': ['Ctrl+Shift+Alt+A'], // 083 FR-037
       'menu.open': ['Shift+F10', 'ContextMenu'],
       'tabs.openPicker': ['Ctrl+Shift+Alt+T'],
       'tabs.rename': ['Ctrl+Shift+Alt+F2'],

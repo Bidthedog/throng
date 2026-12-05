@@ -1,3 +1,4 @@
+import { holdFocusOnNextTabSwitch } from './panel-frame.js';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { registerTabDestroy } from './tab-destroy.js';
 import { holdPanelFocus, releasePanelFocus, requestPanelFocus } from './panel-focus.js';
@@ -490,6 +491,18 @@ function TabChip({
       }}
       {...(renaming ? {} : dragFromNonInteractive(drag.listeners))}
       {...drag.attributes}
+      // 083 FR-037 — the strip is one Tab stop (`common/tab-groups.ts` keeps one chip at 0); the active tab starts as it.
+      tabIndex={-1}
+      data-tab-current={active ? 'true' : undefined}
+      onKeyDown={(e) => {
+        // Enter or Space on the chip itself opens the tab, as a click does; the rename box's keys are its own.
+        if (e.target !== e.currentTarget || renaming) return;
+        if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+          e.preventDefault();
+          if (!active) holdFocusOnNextTabSwitch();
+          ws.setActiveTab(tab.id);
+        }
+      }}
     >
       {renaming ? (
         <NameLimitField
@@ -542,6 +555,8 @@ function TabChip({
           showClose && !armed ? ' tab-chip__close--inert' : ''
         }`}
         testId={`tabstrip-close-${tab.id}`}
+        // 083 FR-037 — never a Tab stop: the strip is one, walked by its chips; Destroy Tab has its menu and key.
+        tabIndex={-1}
         disabled={closeDisabled}
         /*
          * The arming state, made READABLE (FR-057/FR-059).
@@ -551,7 +566,8 @@ function TabChip({
          * until you have rested on it" and "nothing arms during a drag" be asserted on the state
          * rather than on a stylesheet, or worse, on a stopwatch.
          */
-        dataAttrs={{ 'data-armed': armed ? 'true' : 'false' }}
+        // `data-tab-skip`: not a stop of the strip's Left/Right walk (083 FR-037); Destroy Tab has its menu and key.
+        dataAttrs={{ 'data-armed': armed ? 'true' : 'false', 'data-tab-skip': 'true' }}
         // Never reaches the chip: it must not activate the tab (P8) and a double-click on it must
         // not open the rename box.
         onMouseDown={(event) => event.stopPropagation()}
@@ -1776,6 +1792,8 @@ export function TabGroup(): ReactElement {
         <div
           className="tab-strip"
           data-testid="tab-strip"
+          // 083 FR-037 — one section of the window's Tab cycle: Left and Right walk the tabs, then the strip's controls.
+          data-tab-group="workspace-tabs"
           data-fade-left={fades.left ? 'true' : 'false'}
           data-fade-right={fades.right ? 'true' : 'false'}
           // FR-050 — the width cap in force, in characters, for anything that needs to state it.
@@ -1786,6 +1804,8 @@ export function TabGroup(): ReactElement {
           // somewhere else, and two surfaces claimed to be current at once. Panels already do this
           // on pointerdown; the strip above them was the gap.
           onPointerDown={() => setActivePane('workspace')}
+          // 083 FR-037 — keyboard focus arriving in the strip claims the workspace as a press does.
+          onFocus={() => setActivePane('workspace')}
           /*
            * Two measurements the stylesheet cannot make for itself.
            *
@@ -1939,7 +1959,7 @@ export function TabGroup(): ReactElement {
           />
         ) : null}
         {/* 054 FR-072 — `data-maximised` names the panel lifted over the body; the CSS does the rest. */}
-        <div className="tab-body" data-testid="tab-body" data-maximised={maximisedPanelId ?? undefined}>
+        <div className="tab-body" data-testid="tab-body" data-maximised={maximisedPanelId ?? undefined} data-section="workspace-body">
           {activeTab ? <SplitTree node={activeTab.root} tabId={activeTab.id} path={[]} /> : null}
           {activeTab ? <OuterEdgeZones tabId={activeTab.id} panelCount={countPanels(activeTab.root)} /> : null}
           {activeTab ? <MaximiseLayer tabId={activeTab.id} /> : null}

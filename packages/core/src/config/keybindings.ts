@@ -87,6 +87,8 @@ export type ActionId =
    * projects and tabs. A window command, so it fires from a focused terminal.
    */
   | 'focus.nextMarkedPanel'
+  | 'focus.nextSection'
+  | 'focus.previousSection'
   // File Explorer tree operations (004, FR-021). Resolved only while the
   // File Explorer Pane has focus (research D8).
   | 'file.rename'
@@ -428,6 +430,9 @@ export const COMMAND_SCOPES: CommandScopes = {
   'focus.workspace': EVERYWHERE,
   // 057 (R15) — the `focus.` prefix makes it a window command; a mark can be waiting while a terminal has focus.
   'focus.nextMarkedPanel': EVERYWHERE,
+  // 083 FR-037 — from anywhere, a terminal or an editor included: the way out of a panel's content.
+  'focus.nextSection': EVERYWHERE,
+  'focus.previousSection': EVERYWHERE,
   // 024 US6: the keyboard "open context menu" works wherever a focusable item has one (explorer,
   // editor, terminal) — EVERYWHERE covers those three scopes.
   'menu.open': EVERYWHERE,
@@ -680,6 +685,9 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     'focus.workspace': ['Ctrl+Shift+Alt+N'],
     // 057 (R15) — G for "go": tier 1, in neither the reserved nor the shadowable terminal tier.
     'focus.nextMarkedPanel': ['Ctrl+Shift+Alt+G'],
+    // 083 FR-037 — the window's sections, as Tab and Shift+Tab walk them; S and the key left of it.
+    'focus.nextSection': ['Ctrl+Shift+Alt+S'],
+    'focus.previousSection': ['Ctrl+Shift+Alt+A'],
     'menu.open': ['Shift+F10', 'ContextMenu'],
     // 083 Phase 1 (decision 1): VS Code's Ctrl+, — the chord macOS already ships as Cmd+, (its override). A recorded
     // exception to the window family. It supersedes 070's unbound row here.
@@ -1478,6 +1486,8 @@ export const WINDOW_HANDLED_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'focus.projects',
   'focus.workspace',
   'focus.nextMarkedPanel',
+  'focus.nextSection',
+  'focus.previousSection',
   'tabs.openPicker',
   'navigate.quickOpen',
   'navigate.gotoLine',

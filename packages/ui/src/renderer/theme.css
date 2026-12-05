@@ -720,11 +720,20 @@ textarea,
   outline-offset: -2px;
 }
 
-/* 083 FR-032 — a pane header (or File Explorer's toolbar) the keyboard is in is drawn selected, in the same colour as a
-   focused row (`common/tab-groups.ts` marks it). A pane's Hide button is part of its header's box and draws none of its
-   own. */
-:not(button)[data-tab-group-focus='true'] {
-  box-shadow: inset 0 0 0 2px var(--throng-colour-activePanelBorder, #6aa3ff);
+/* 083 FR-032, FR-037 — the section of the window the keyboard is in is drawn selected, in the same colour as a focused
+   row (`common/app-sections.ts` marks it): a header, a toolbar, a list, the tab strip, the status bar, the window
+   controls. A pane's Hide button is part of its header's section and draws no box of its own. The Workspace body is
+   drawn on the active panel's frame, the section's stop, below. */
+:not(button)[data-section-focus='true'] {
+  outline: 2px solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: -2px;
+}
+.tab-body[data-section-focus='true'] {
+  outline: none;
+}
+.tab-body[data-section-focus='true'] .panel-box--active::after {
+  border-width: 2px;
+  border-color: var(--throng-colour-activePanelBorder, #6aa3ff);
 }
 
 /* 083 FR-024 — a row control reached with Left or Right wears the same ring. */

@@ -12,7 +12,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationActionDescriptor, NotificationEntry } from '@throng/core';
@@ -358,14 +357,24 @@ describe('the keyboard (FR-033)', () => {
     expect(await screen.findByTestId('menu-item-Copy')).toBeInTheDocument();
   });
 
-  it('Tab goes from entry to entry, past the entries’ own buttons (083 FR-028)', async () => {
-    snapshot = snap([entry('a'), entry('b')]);
+  // 083 FR-037 supersedes FR-028's Tab: the list is one section of the window's Tab ring, walked with Up and Down.
+  it('is one Tab stop, the entry last focused; Up, Down, Home and End move entry to entry, past their buttons (083 FR-037)', async () => {
+    snapshot = snap([entry('a'), entry('b'), entry('c')]);
     await mount();
-    const user = userEvent.setup({ delay: null });
-    const [first, second] = screen.getAllByTestId('notification-entry');
+    const [first, second, third] = screen.getAllByTestId('notification-entry');
+    expect([first, second, third].map((e) => e.tabIndex)).toEqual([0, -1, -1]);
     act(() => first.focus());
-    await user.tab();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(second);
+    expect([first, second, third].map((e) => e.tabIndex)).toEqual([-1, 0, -1]);
+    fireEvent.keyDown(second, { key: 'End' });
+    expect(document.activeElement).toBe(third);
+    fireEvent.keyDown(third, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(third); // stops at the end
+    fireEvent.keyDown(third, { key: 'Home' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(first);
     for (const id of ['a', 'b']) {
       expect(screen.getByTestId(`notification-copy-${id}`).tabIndex).toBe(-1);
       expect(screen.getByTestId(`notification-dismiss-${id}`).tabIndex).toBe(-1);
