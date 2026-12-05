@@ -298,7 +298,7 @@ export function parse(json: string | null | undefined): FileOpUndoStack {
   try {
     raw = JSON.parse(json);
   } catch (error) {
-    logExpected('undo-stack: parse stored stack', 'a corrupt stored undo stack degrades to empty rather than failing the project load (FR-010a)', error);
+    logExpected('undo-stack: parse stored stack', 'a corrupt stored undo stack degrades to empty rather than failing the project load', error);
     return emptyStack();
   }
   if (typeof raw !== 'object' || raw === null) return emptyStack();

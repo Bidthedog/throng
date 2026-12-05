@@ -138,7 +138,7 @@ let shuttingDown = false;
 function shutdown(): void {
   if (shuttingDown) return;
   shuttingDown = true;
-  log('shutdown: ending every terminal, escalating any that resist (051 FR-015a), then exiting 0');
+  log('shutdown: ending every terminal, escalating any that resist, then exiting 0');
   if (heartbeat) clearInterval(heartbeat);
   void pty
     .dispose()
