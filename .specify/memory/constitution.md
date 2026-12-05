@@ -1,30 +1,52 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.2.0 → 9.3.0
-Bump rationale: MINOR. Spec 083 Phase 1 (#442), the app scope, approved by the maintainer 2026-12-03: Settings takes
-                VS Code's `Ctrl+,` off macOS, the window zoom reset gains the main-row `0` beside the keypad zero, and
-                the window family matches the `=` and `-` keys physically.
+Version change: 9.3.0 → 9.4.0
+Bump rationale: MINOR. #804, at the maintainer's request 2026-12-05: specs are records, not canon. The skills, agents,
+                hooks and CLAUDE.md files describe throng as it is; they, the repository documentation, the site and
+                the Help built from it, and every string the application shows cite no spec.
                 Argued against the project's own test:
-                - Not MAJOR: no default that complied with 9.2.0 fails 9.3.0, and no guarantee is withdrawn. The
-                  keypad zero stays `zoom.reset`'s first chord; the main-row `0` is added, as 046 FR-127 added it to
-                  `panel.zoomReset` under 7.x without a MAJOR bump. The typed-character guard on `=` and `-` stays
-                  for the panel family, where AltGr types; the window family already matched every other key
-                  physically and already accepted that cost.
-                - MINOR, which decides it: two entries join exhaustive lists (the recorded exceptions gain
-                  `app.settings` `Ctrl+,`; the one-chord rule's exceptions gain `zoom.reset`'s main-row `0`), as
-                  7.6.0 (`help.open`) and 5.10.0 (`panel.toggleMaximise`) did.
-Modified principles: IV. One keyboard chord per command: the exceptions name `zoom.reset`'s `Ctrl+Shift+Alt+0`. Recorded
-                exceptions: `app.settings` `Ctrl+,`. Detail in .claude/skills/throng-config-preferences/references/
-                constitution-chords.md (the keypad `0` bullet, and a new bullet on the window family's physical
-                `=` and `-`).
-Added sections: none. Removed sections: none.
-Enforcement: packages/core/src/config/keybinding-scopes.ts (CHORD_FAMILY_EXCEPTIONS gains `app.settings|Ctrl+,`);
-                packages/core/tests/unit/keybindings-tiers.test.ts (MULTI_CHORD_EXCEPTIONS gains `zoom.reset`);
-                packages/core/tests/unit/keybindings-083-app-scope.test.ts, chord-capture.test.ts and
-                packages/ui/tests/unit/window-zoom-physical-keys.test.ts (new cases).
-Templates requiring updates: none.
-Follow-up TODOs: none.
+                - Not MAJOR: no guarantee is withdrawn. A skill reference this constitution names is part of it
+                  (Governance), and five places in those files left binding detail to a spec. Each now states that
+                  detail itself, in its own words, in the same change, so nothing that bound before binds less:
+                  constitution-configuration.md (installers run only their own payload and the OS's tools, by
+                  absolute path, never a program from their own or the current folder); constitution-terminals.md
+                  (a shell gives up only the CSI 1;8 arrows, and how to check a default chord against readline and
+                  PSReadLine before it ships); constitution-ux.md (the link hover wording and the link target
+                  popup's corner; a menu row moved into a submenu leaves its old place); and the
+                  throng-failure-notices skill's raw-error rules (Copy and the log get the raw error exactly once
+                  each; a consolidated notice inherits the raw error of the notice it supersedes).
+                - Not PATCH: a new obligation that the shipped material failed, about two hundred citations across
+                  some fifty files and nine strings in packages/*/src, two of them key-binding descriptions shown in
+                  Preferences. A new constraint the codebase fails is the ordinary MINOR case.
+                - MINOR, which decides it: an additive governance rule with its own enforcing test, as 7.4.1 moved
+                  rule detail into skills and named them part of the constitution.
+Modified principles: none.
+Added sections: Governance gains the bullet "Specs are records, not canon".
+Removed sections: none.
+Enforcement: packages/ui/tests/unit/no-spec-references.test.ts (unit) reads every covered file and every string literal
+                and JSX text in packages/*/src, and fails on a spec number, FR/SC/US/T id or specs/NNN path. Outside
+                its reach by design: comments in code, templates and workflows; packages/*/src/testing (contract
+                suites); the Spec Kit-managed block of CLAUDE.md; the upstream speckit-* skills; specs/ and .specify/.
+                scripts/ci-changes.mjs no longer lists the skills, hooks or CLAUDE.md as inert, so a pull request that
+                changes only those still runs the unit job and this test.
+Templates reviewed:
+                ✅ .specify/templates/plan-template.md: the Constitution Check reads this document at run time.
+                ✅ .specify/templates/spec-template.md, tasks-template.md: a spec still numbers and cites its own and
+                   other specs' requirements; the rule covers the material outside specs.
+                ⚠ CLAUDE.md's SPECKIT block names the current plan's path. Spec Kit rewrites it, so the rule and its
+                   test exclude that block rather than fight the tool.
+Artifacts swept in this change: .claude/skills (README.md and every throng-* skill, a new
+                throng-release/references/linux-packaging.md carrying the Linux packaging rationale),
+                CLAUDE.md, CONTRIBUTING.md, CHANGELOG.md, docs/ (releasing, threat-model, environment, architecture,
+                key-bindings), site/guide/images/screens.json, and nine strings in packages/core, packages/daemon and
+                packages/ui.
+Follow-up TODOs:
+                - This document's own Principle IV still names specs beside its recorded chord exceptions. It is a
+                  Spec Kit artifact and outside the rule; dropping those names is a PATCH for a later amendment.
+                - The keybinding audit table, which scripts/keybinding-audit.mjs writes and keybinding-audit.test.ts
+                  reads, lives under specs/083-keyboard-review/. constitution-chords.md no longer names its path;
+                  moving the file out of specs/ is follow-up work.
 -->
 
 # throng Constitution
@@ -669,6 +691,17 @@ Rationale: an installed build has no console, so the log is the only thing a use
 - This constitution supersedes other development practices where they conflict.
 - A skill reference a rule here names (`.claude/skills/<skill>/references/constitution-*.md`) is
   part of this constitution: it binds as this document does, and it changes only by amendment.
+- **Specs are records, not canon.** A spec, and every Spec Kit artifact under `specs/`, is an
+  immutable record of one piece of work: later work supersedes it, and it stays in the repository for
+  reference only. The canonical description of how throng is built is the skills (with every file a
+  skill or hook uses), the agents, the hooks and the `CLAUDE.md` files. None of these, no repository
+  documentation that is not a spec (`README.md`, `docs/`, `CONTRIBUTING.md`, `SECURITY.md`,
+  `CHANGELOG.md`), nothing under `site/` (the website, the user guide and the Help built from it),
+  and no text the application shows a user MAY reference a spec: no spec number, no FR, SC, US or task
+  id, no path into a spec's directory. Where one of them needs a rule a spec states, it MUST state the
+  rule itself, in its own words. Issue numbers are allowed. Comments in code, templates and workflows,
+  the Spec Kit-managed block of `CLAUDE.md` and the upstream `speckit-*` skills are outside the
+  rule. `packages/ui/tests/unit/no-spec-references.test.ts` enforces it.
 - Amendments MUST be made by editing this document, MUST state the rationale, and MUST update the
   version and dates below per the versioning policy.
 - Versioning policy (semantic):
@@ -682,4 +715,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.3.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-03
+**Version**: 9.4.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-05
