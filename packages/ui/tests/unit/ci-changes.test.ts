@@ -18,9 +18,7 @@ describe('which paths can affect a PR CI job (072 FR-004a)', () => {
       'specs/076-terminal-status-bar-toggles/spec.md',
       'specs/076-terminal-status-bar-toggles/contracts/status-bar-and-menu.md',
       '.claude/.manual-test-plans/feature+S076-I669-terminal-status-bar-toggles.md',
-      '.claude/skills/throng-testing/SKILL.md',
       '.claude/settings.json',
-      'CLAUDE.md',
       '.github/PULL_REQUEST_TEMPLATE.md',
       '.github/ISSUE_TEMPLATE/bug_report.yml',
     ]) {
@@ -50,6 +48,12 @@ describe('which paths can affect a PR CI job (072 FR-004a)', () => {
 
   it('treats the docs a test reads as able to affect a job: docs-currency.test.ts and others read them', () => {
     for (const path of ['docs/preferences.md', 'README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SECURITY.md']) {
+      expect(affectsCi(path), path).toBe(true);
+    }
+  });
+
+  it('treats the skills and CLAUDE.md as able to affect a job: no-spec-references.test.ts reads them', () => {
+    for (const path of ['.claude/skills/throng-testing/SKILL.md', '.claude/skills/README.md', 'CLAUDE.md']) {
       expect(affectsCi(path), path).toBe(true);
     }
   });

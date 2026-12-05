@@ -28,14 +28,11 @@ export const INERT_PATHS = Object.freeze([
   /^\.specify\//,
   // Spec artifacts: read by people and by Spec Kit, never by a test or the build.
   /^specs\//,
-  // Agent material: manual test plans, skills, hooks, memory and settings. Lint-ignored, and no test reads them.
-  // (.claude/worktree-prep.json is NOT here: clear-dev-state.integration.test.ts reads it.)
+  // Agent material: manual test plans and settings. Lint-ignored, and no test reads them. (The skills, hooks and
+  // CLAUDE.md are NOT here: no-spec-references.test.ts reads them; nor is .claude/worktree-prep.json:
+  // clear-dev-state.integration.test.ts reads it.)
   /^\.claude\/\.manual-test-plans\//,
-  /^\.claude\/skills\//,
-  /^\.claude\/hooks\//,
-  /^\.claude\/agent-memory\//,
   /^\.claude\/settings(\.local)?\.json$/,
-  /^CLAUDE\.md$/,
   // GitHub's issue and pull request templates: read by GitHub, never by a test.
   /^\.github\/ISSUE_TEMPLATE\//,
   /^\.github\/PULL_REQUEST_TEMPLATE\.md$/,
