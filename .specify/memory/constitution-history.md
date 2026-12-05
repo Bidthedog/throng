@@ -12,6 +12,35 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.2.0 → 9.3.0
+Bump rationale: MINOR. Spec 083 Phase 1 (#442), the app scope, approved by the maintainer 2026-12-03: Settings takes
+                VS Code's `Ctrl+,` off macOS, the window zoom reset gains the main-row `0` beside the keypad zero, and
+                the window family matches the `=` and `-` keys physically.
+                Argued against the project's own test:
+                - Not MAJOR: no default that complied with 9.2.0 fails 9.3.0, and no guarantee is withdrawn. The
+                  keypad zero stays `zoom.reset`'s first chord; the main-row `0` is added, as 046 FR-127 added it to
+                  `panel.zoomReset` under 7.x without a MAJOR bump. The typed-character guard on `=` and `-` stays
+                  for the panel family, where AltGr types; the window family already matched every other key
+                  physically and already accepted that cost.
+                - MINOR, which decides it: two entries join exhaustive lists (the recorded exceptions gain
+                  `app.settings` `Ctrl+,`; the one-chord rule's exceptions gain `zoom.reset`'s main-row `0`), as
+                  7.6.0 (`help.open`) and 5.10.0 (`panel.toggleMaximise`) did.
+Modified principles: IV. One keyboard chord per command: the exceptions name `zoom.reset`'s `Ctrl+Shift+Alt+0`. Recorded
+                exceptions: `app.settings` `Ctrl+,`. Detail in .claude/skills/throng-config-preferences/references/
+                constitution-chords.md (the keypad `0` bullet, and a new bullet on the window family's physical
+                `=` and `-`).
+Added sections: none. Removed sections: none.
+Enforcement: packages/core/src/config/keybinding-scopes.ts (CHORD_FAMILY_EXCEPTIONS gains `app.settings|Ctrl+,`);
+                packages/core/tests/unit/keybindings-tiers.test.ts (MULTI_CHORD_EXCEPTIONS gains `zoom.reset`);
+                packages/core/tests/unit/keybindings-083-app-scope.test.ts, chord-capture.test.ts and
+                packages/ui/tests/unit/window-zoom-physical-keys.test.ts (new cases).
+Templates requiring updates: none.
+Follow-up TODOs: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 9.1.1 → 9.2.0
 Bump rationale: MINOR. Spec 083 (#442), scope model approved by the maintainer 2026-12-03: one chord convention per
                 scope (app, pane, panel, content), with the modifiers taken from what ships "by the route of least
