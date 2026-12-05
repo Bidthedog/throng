@@ -1,6 +1,53 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { PDF_RESOURCE_DIR, PDF_RESOURCE_FOLDERS } from './src/renderer/preview/pdf-resources.js';
+
+/**
+ * PDF.js's standard fonts and CMaps, copied from `pdfjs-dist` into the output under `PDF_RESOURCE_DIR`, where
+ * `pdf-resources.ts` points every `getDocument` call. Without them PDF.js warns on every page that names a
+ * non-embedded standard font and draws it with a fallback.
+ */
+export function shipPdfJsResources(): Plugin {
+  const pdfjsRoot = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+  return {
+    name: 'throng:pdfjs-resources',
+    apply: 'build',
+    generateBundle() {
+      for (const folder of PDF_RESOURCE_FOLDERS) {
+        const from = join(pdfjsRoot, folder);
+        const files = readdirSync(from, { withFileTypes: true }).filter((entry) => entry.isFile());
+        if (files.length === 0) this.error(`pdfjs-dist ships no ${folder} at ${from}`);
+        for (const file of files) {
+          this.emitFile({ type: 'asset', fileName: `${PDF_RESOURCE_DIR}/${folder}/${file.name}`, source: readFileSync(join(from, file.name)) });
+        }
+      }
+    },
+  };
+}
+
+/** The module react-arborist's drag hook reaches `getEmptyImage` through, and the one that replaces it. */
+const LIBRARY_EMPTY_IMAGE = { source: './getEmptyImage.js', importer: /[\\/]react-dnd-html5-backend[\\/]dist[\\/]index\.js$/ };
+const EMPTY_DRAG_IMAGE = fileURLToPath(new URL('./src/renderer/explorer/empty-drag-image.ts', import.meta.url));
+
+/**
+ * `react-dnd-html5-backend`'s `getEmptyImage` loads a `data:image/gif` URI, which the renderer CSP's `img-src` blocks;
+ * react-arborist calls it for every tree row. This resolves the library's own `./getEmptyImage.js` to
+ * `explorer/empty-drag-image.ts`, the same transparent image from a `blob:` URL, rather than widening `img-src`.
+ */
+export function emptyDragImageFromBlob(): Plugin {
+  return {
+    name: 'throng:empty-drag-image',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source !== LIBRARY_EMPTY_IMAGE.source || importer === undefined) return null;
+      return LIBRARY_EMPTY_IMAGE.importer.test(importer) ? EMPTY_DRAG_IMAGE : null;
+    },
+  };
+}
 
 /**
  * Vite's "Some chunks are larger than 500 kB" is only a WARNING, so it scrolled past on every build
@@ -211,7 +258,14 @@ const SHARED_LEZER = new Set(['common', 'lr', 'highlight']);
 export default defineConfig({
   root: fileURLToPath(new URL('./src/renderer', import.meta.url)),
   base: './',
-  plugins: [react(), failOnOversizedChunks(), failOnEagerPreview(), failOnHeavyMonitor()],
+  plugins: [
+    react(),
+    emptyDragImageFromBlob(),
+    shipPdfJsResources(),
+    failOnOversizedChunks(),
+    failOnEagerPreview(),
+    failOnHeavyMonitor(),
+  ],
   // Force a single React/ReactDOM instance regardless of how npm hoists the
   // workspace tree. Without this, a stale nested `react` in a package's
   // node_modules bundles a second React copy, leaving hook consumers (e.g.
@@ -298,6 +352,8 @@ function chunkFor(rawId: string): string | null {
   // `failOnHeavyMonitor`). They ride with the app that mounts them.
   if (/\/src\/renderer\/resources\/(use-estimates-reporter|estimates-sources)\.ts$/.test(id)) return null;
   if (/\/src\/renderer\/resources\//.test(id)) return 'app-resources';
+  // The drag backend's empty image stands in for a module of `react-dnd-html5-backend`, so it rides with it.
+  if (/\/src\/renderer\/explorer\/empty-drag-image\.ts$/.test(id)) return 'arborist';
   if (!id.includes('node_modules')) return null;
   if (id.includes('@xterm')) return 'xterm';
   if (/\/(react|react-dom|scheduler)\//.test(id)) return 'react';

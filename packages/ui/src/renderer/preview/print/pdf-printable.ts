@@ -16,6 +16,7 @@
 import { PRINT_DOCUMENT_MAX_LENGTH, PRINT_PALETTE, type PrintableOutput } from '@throng/core';
 import { PrintTooLarge } from '../../print/print-failure.js';
 import { loadPdfJs } from '../pdf-library.js';
+import { pdfResourceParams } from '../pdf-resources.js';
 import { escapeHtml } from '@throng/core';
 
 /** How finely a PDF's page is drawn for printing. */
@@ -70,6 +71,7 @@ export async function drawPdfPages(bytes: Uint8Array, limit = PRINT_DOCUMENT_MAX
     worker,
     // A copy: PDF.js transfers the buffer it is given to its worker.
     data: bytes.slice(),
+    ...pdfResourceParams(),
     enableXfa: false,
     useWasm: false,
     useSystemFonts: false,

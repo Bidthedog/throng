@@ -8,10 +8,12 @@
  *
  * ══ NOTHING IN A PDF RUNS OR FETCHES (FR-066) ══
  *
- * - The bytes arrive from main (`preview.readSource`), passed as `data`: PDF.js is given no URL, and with no
- *   `cMapUrl`, `standardFontDataUrl`, `iccUrl` or `wasmUrl` it has nowhere to fetch from. `useWasm: false` keeps
- *   it from trying (the WASM decoders would also need `wasm-unsafe-eval`, which the renderer CSP does not grant —
- *   plan Complexity Tracking: JPX/JBIG2 images are absent).
+ * - The bytes arrive from main (`preview.readSource`), passed as `data`: PDF.js is given no URL for the document.
+ *   The only places it may read from are the app's own copies of its standard fonts and CMaps
+ *   (`../../pdf-resources.ts`), by names PDF.js takes from its own fixed lists, never from the PDF. With no
+ *   `iccUrl` or `wasmUrl` it has nowhere else to fetch from. `useWasm: false` keeps it from trying (the WASM
+ *   decoders would also need `wasm-unsafe-eval`, which the renderer CSP does not grant — plan Complexity
+ *   Tracking: JPX/JBIG2 images are absent).
  * - Only the core display API is used: it has no scripting (that is the viewer's sandbox, never loaded), and
  *   `enableXfa: false` keeps XFA forms out. Pages are painted to a canvas; no annotation layer is built, so no
  *   form field is live — `AnnotationMode.ENABLE` paints their static appearance onto the canvas. The one DOM a page
@@ -26,6 +28,7 @@
 import { exclusiveTextLayer } from './text-layer-guard.js';
 import { logExpected } from '@throng/core';
 import { loadPdfJs } from '../../pdf-library.js';
+import { pdfResourceParams } from '../../pdf-resources.js';
 
 /** One page, at scale 1 in CSS pixels. */
 export interface PdfPage {
@@ -100,6 +103,7 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfOpenResult> {
     worker,
     // A copy: PDF.js transfers the buffer it is given to its worker.
     data: bytes.slice(),
+    ...pdfResourceParams(),
     enableXfa: false,
     useWasm: false,
     useSystemFonts: false,
