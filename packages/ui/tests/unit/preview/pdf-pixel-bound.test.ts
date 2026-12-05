@@ -45,6 +45,12 @@ vi.mock('../../../src/renderer/preview/pdf-library.js', () => ({
   }),
 }));
 
+// The font and CMap URLs resolve against the page's `document`, which this node test has none of; they play no part
+// in the bound (`pdf-resources.test.ts` covers them).
+vi.mock('../../../src/renderer/preview/pdf-resources.js', () => ({
+  pdfResourceParams: () => ({ standardFontDataUrl: 'file:///r/pdfjs/standard_fonts/', cMapUrl: 'file:///r/pdfjs/cmaps/', cMapPacked: true }),
+}));
+
 import { PDF_PAGE_PIXEL_MAX, openPdf } from '../../../src/renderer/preview/providers/pdf/pdf-renderer.js';
 
 const canvases = (): FakeCanvas => ({ width: 0, height: 0, getContext: () => ({ drawImage: () => undefined }) });

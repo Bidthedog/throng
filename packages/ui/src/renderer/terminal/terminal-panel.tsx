@@ -48,6 +48,7 @@ import {
 import { peekTerminalCwd, useTerminalCwd } from './cwd-store.js';
 import { ensureAppTerminatingBridge, isAppTerminating, onAppCloseCancelled } from './app-terminating.js';
 import { setTerminalDebugLogging, terminalDebug } from './debug-log.js';
+import { reportToLog } from '../diagnostics-log.js';
 import { useActiveTheme, useKeybindings, useAppSettings } from '../config/config-store.js';
 import { TerminalStatusBar } from './terminal-status-bar.js';
 import { useTerminalLinkReadout } from './terminal-link-readout-store.js';
@@ -703,7 +704,7 @@ export function TerminalPanel({
     // tracking was supposed to save it. A stranded `observedCommand` on mount therefore means the
     // previous terminal died without ending cleanly; resolve it through the ordinary rule now.
     if (recovered !== null) {
-      console.info(captureLogLine(panel.id, recovered));
+      reportToLog('info', 'terminal', captureLogLine(panel.id, recovered));
       ws.setTerminalMemory(panel.id, {
         observedCommand: undefined,
         ...(recovered.save ? { startupCommand: recovered.value } : {}),
@@ -800,7 +801,7 @@ export function TerminalPanel({
       // FR-026a: every outcome is logged, including the no-ops, so "it forgot my command" is
       // answerable from the log alone. FR-026d: this is fire-and-forget — nothing here may delay
       // the terminal's teardown.
-      console.info(captureLogLine(panel.id, decision));
+      reportToLog('info', 'terminal', captureLogLine(panel.id, decision));
       if (shouldNotifyCaptureOutcome(decision)) {
         // FR-026b: the only failure the terminal itself never reports — a command WAS running and
         // could not be stored. Anything the shell already printed on screen is deliberately not
