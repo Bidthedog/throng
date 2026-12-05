@@ -8,7 +8,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-02 | File Explorer and back | untested | | | |
 | MT-03 | Quick Open and back | untested | | | |
 | MT-04 | Find in Files and back | untested | | | |
-| MT-05 | Tab stays in the panel or pane | untested | | | |
+| MT-05 | Tab stays in a panel | untested | | | |
 | MT-06 | No popovers while moving by keyboard | untested | | | |
 | MT-07 | The sub-workspaces list from the keyboard | untested | | | |
 | MT-08 | A sub-workspace's own menu | untested | | | |
@@ -20,6 +20,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-14 | One hover colour for every destroy, delete and remove | untested | | | |
 | MT-15 | Empty panes say so, centred, with a (?) | untested | | | |
 | MT-16 | The Notifications cog opens its settings | untested | | | |
+| MT-17 | Tab walks the window, section by section | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -74,7 +75,7 @@ Paths: `packages/ui/src/renderer/find-in-files`
 ### Negative cases
 - Open Find in Files from an editor with **Ctrl+Shift+F**, destroy that editor panel, then click into Find in Files' search box and press **Escape**. Nothing happens, and no error appears.
 
-## MT-05: Tab stays in the panel or pane
+## MT-05: Tab stays in a panel
 
 Covers: FR-017, FR-021
 Paths: `packages/ui/src/renderer/common/panel-tab-stop.ts`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/workspace/panel-placeholder.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`
@@ -82,11 +83,8 @@ Paths: `packages/ui/src/renderer/common/panel-tab-stop.ts`, `packages/ui/src/ren
 ### Steps
 1. On Windows, click into Find in Files' search box and press **Tab** repeatedly. Focus walks through the panel's controls, including its header, then wraps to the first one; it never reaches another panel or the tab strip.
 2. Press **Shift+Tab** repeatedly. Focus walks the same controls backwards and wraps the other way.
-3. Click a row in the Projects pane and press **Tab**. Focus leaves the project list for the Sub-workspaces section's buttons, then its list; one more **Tab** returns to the top of the Projects pane.
-4. Click into the File Explorer tree and press **Tab** repeatedly. Focus stays inside the File Explorer pane and wraps.
-5. Click into Find in Files' search box and press **Shift+Tab**. The panel's **X** is focused.
-6. With at least one notification, focus **Minimise Notifications** and press **Tab**. The first notification is focused.
-7. Repeat steps 1 to 6 on Linux. Same result each time.
+3. Click into Find in Files' search box and press **Shift+Tab**. The panel's **X** is focused.
+4. Repeat steps 1 to 3 on Linux. Same result each time.
 
 ### Negative cases
 - No **Tab** or **Shift+Tab** ever lands on a panel's title bar itself, or on an empty area with no visible control.
@@ -186,29 +184,29 @@ Paths: `packages/ui/src/renderer/explorer/file-tree.tsx`, `packages/ui/src/rende
 
 ## MT-12: The right pane's order and notifications from the keyboard
 
-Covers: FR-027, FR-028, FR-029
+Covers: FR-027, FR-028, FR-029, FR-037
 Paths: `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packages/ui/src/renderer/theme.css`
 
 ### Steps
 1. On Windows, with a project open, focus **Project settings** in the File Explorer header and press **Right**. Focus goes to **Hide File Explorer**. **Tab** goes to the toolbar's **Expand**, and **Right** to **Collapse all**. The Hide button is drawn where it always was.
 2. Hide and show the File Explorer. The button stays in the same place in both states.
 3. With no notifications, look at **Dismiss all**. It is greyed out, and hovering it shows no highlight.
-4. With two or more notifications in the panel, **Tab** into the list: the first notification is focused, and **Tab** again goes to the second, not to the first one's buttons.
+4. With two or more notifications in the panel, **Tab** into the list: the first notification is focused, and **Down** goes to the second, not to the first one's buttons. **Tab** leaves the list for the status bar.
 5. On a focused notification, press **Right**. Its first button has the focus ring; **Right** and **Left** walk its buttons, **Left** from the first and **Escape** return to the notification.
 6. With a notification's **Dismiss** focused, press **Enter**. That notification goes.
 7. Repeat steps 1 to 6 on Linux. Same result each time.
 
 ## MT-13: Each pane header and the toolbar is one Tab stop, drawn selected
 
-Covers: FR-030, FR-032, FR-033
+Covers: FR-030, FR-032, FR-033, FR-037
 Paths: `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/sidebar/projects-panel.tsx`, `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/explorer/toolbar.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packages/ui/src/renderer/theme.css`, `packages/ui/src/renderer/panes/panes.css`
 
 ### Steps
 1. On Windows, with a project open, click **Project settings**, then press **Tab**. Focus goes to the toolbar's first button, not to Hide File Explorer.
-2. **Tab** again. Focus goes into the file tree. **Tab** again: the Notifications header's first button; **Right** moves along its buttons, skipping a greyed-out **Dismiss all**.
-3. **Tab** again. Focus is back on the File Explorer header, on **Project settings**. **Right** moves to Hide File Explorer and stops there; **Tab** goes to the toolbar, where **Right**, **Home** and **End** walk its buttons.
-4. Move to **Collapse all**, **Tab** away and back to the toolbar. Focus returns to **Collapse all**.
-5. Press **Ctrl+Shift+Alt+B**, then **Shift+Tab**. The Projects header is focused; **Left** and **Right** move between **Hide** and **New project**. **Tab** goes to the project list, and **Tab** again to the Sub-workspaces header, whose **Right** moves to its **Minimise** button. The next **Tab** goes to the sub-workspaces list, or back to the Projects header when there are none.
+2. **Tab** again. Focus goes into the file tree. **Tab** again: the Notifications header's first button, the cog; **Right** moves along its buttons, skipping a greyed-out **Dismiss all**.
+3. **Shift+Tab** back to the File Explorer header, on **Project settings**. **Right** moves to Hide File Explorer and stops there; **Tab** goes to the toolbar, where **Right**, **Home** and **End** walk its buttons.
+4. Move to **Collapse all**, **Tab** away and **Shift+Tab** back to the toolbar. Focus returns to **Collapse all**.
+5. Tab round to the Projects header. **Left** and **Right** move between **Hide** and **New project**. **Tab** goes to the project list, and **Tab** again to the Sub-workspaces header, whose **Right** moves to its **Minimise** button.
 6. While the keyboard is in a header or the toolbar (steps 1 to 5), that one is drawn with a border in the highlight colour, the header and the toolbar each on their own. Click a header button with the mouse: no border.
 7. With no project open, press **Ctrl+Shift+Alt+M**. The File Explorer takes the active outline, and no line is drawn under its toolbar.
 8. Repeat steps 1 to 7 on Linux. Same result each time.
@@ -249,3 +247,22 @@ Paths: `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packag
 2. Click it. Preferences opens on Settings with **Notifications** unfolded and its heading at the very top of the view.
 3. Scroll Preferences elsewhere and leave it open, then click the cog again. It returns to the Notifications heading.
 4. Repeat steps 1 to 3 on Linux. Same result each time.
+
+## MT-17: Tab walks the window, section by section
+
+Covers: FR-037
+Paths: `packages/ui/src/renderer/common/app-sections.ts`, `packages/ui/src/renderer/common/tab-groups.ts`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/workspace/tab-group.tsx`, `packages/ui/src/renderer/workspace/panel-placeholder.tsx`, `packages/ui/src/renderer/workspace/panel-frame.ts`, `packages/ui/src/renderer/keybindings/window-dispatcher.tsx`, `packages/ui/src/renderer/statusbar/status-bar.tsx`, `packages/ui/src/renderer/title-bar/title-bar.tsx`, `packages/ui/src/renderer/theme.css`, `packages/core/src/config/keybindings.ts`
+
+### Steps
+1. On Windows, open a project with two tabs, one holding two panels side by side and one a terminal. Focus **Hide** in the Projects header.
+2. Press **Tab** thirteen times. Focus visits, in order: the project list, the Sub-workspaces header, the sub-workspace list, the tab strip, the active panel, the File Explorer header, its toolbar, the file tree, the Notifications header, the notification list, the status bar, the window controls, and back to the Projects header. Each draws its own highlight and no other does. **Shift+Tab** walks the ring backwards.
+3. Tab to the tab strip. **Left** and **Right** move between the tabs and then the strip's buttons, never onto a tab's ✕. Press **Enter** on another tab: it opens, and focus stays on its tab.
+4. Tab to the workspace body. The active panel's border is highlighted. Press the arrow keys alone: nothing moves. Press **Ctrl+Shift+Alt+Right** and **Left**: the highlight moves between the two panels, and focus stays off their content.
+5. Press **Enter** on a panel. Focus goes into it. On the terminal's tab, **Tab** completes at the prompt.
+6. From inside the terminal, press **Ctrl+Shift+Alt+S**. Focus goes to the File Explorer header. Press **Ctrl+Shift+Alt+A**: back to the panel's frame.
+7. Hide the left pane and Tab round. The ring skips the project and sub-workspace lists, stopping on the pane's Show button.
+8. Repeat steps 1 to 7 on Linux. Same result each time.
+
+### Negative cases
+- Landing on a section never opens anything or moves focus by itself: a project is not opened, a terminal does not take focus.
+- A click on a section's control draws no keyboard highlight.
