@@ -31,5 +31,7 @@ The Notifications panel keeps the notices you have not dismissed, across restart
 3. Dismiss them one by one, or click **Dismiss all**.
 4. From the keyboard, **Tab** moves from notice to notice. **Right** and **Left** move between a notice's buttons,
    and **Escape** goes back to the notice.
+5. Click the cog, **Notification settings**, at the left of the panel's buttons to open Preferences at its
+   **Notifications** settings.
 
 ![The Notifications panel under the File Explorer](images/notifications/keep-order-and-clear-the-notifications-panel.png)

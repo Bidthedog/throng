@@ -1,3 +1,4 @@
+import { PaneEmptyMessage } from './common/pane-empty.js';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { effectiveActivePanelId } from '@throng/core';
 import { useActiveContextLabel } from './workspace/use-panel-display-names.js';
@@ -258,8 +259,13 @@ export function WorkspacePane(): ReactElement {
   if (!layout) {
     return (
       <main className="pane pane--workspace" data-testid="workspace-pane">
-        <div className="workspace-empty" data-testid="workspace-no-project">
-          <p>No project selected. Create a project to open its workspace.</p>
+        <div className="workspace-empty pane-empty" data-testid="workspace-no-project">
+          <PaneEmptyMessage
+            text="Open a project to see its workspace here."
+            help={{ page: 'layout', anchor: 'understand-panes-tabs-and-panels' }}
+            helpLabel="Panes, tabs and panels"
+            testId="workspace-no-project"
+          />
         </div>
       </main>
     );

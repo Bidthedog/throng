@@ -71,16 +71,6 @@
   outline: none;
 }
 
-.pane-explorer__empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 auto;
-  padding: var(--throng-notice-padding);
-  text-align: center;
-  color: var(--throng-colour-textMuted);
-  /* font from the paneText typography role (theme.css) */
-}
 
 /* Resize handle on a pane's leading (inner-left) edge — the File Explorer. */
 .resize-handle--leading {

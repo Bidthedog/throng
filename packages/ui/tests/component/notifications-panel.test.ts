@@ -170,10 +170,26 @@ describe('entries and order (FR-027, FR-028)', () => {
     expect(card.className).toContain('notification-entry--error');
   });
 
-  it('says "No notifications" when it is empty', async () => {
+  it('says so, centred, with a (?) to its guide section, when it is empty (083 FR-035)', async () => {
     await mount();
-    expect(screen.getByTestId('notifications-empty').textContent).toBe('No notifications');
+    const empty = screen.getByTestId('notifications-empty');
+    expect(empty.textContent?.trim()).toBe('You have no notifications yet!');
+    expect(empty.className).toContain('pane-empty');
+    const help = screen.getByTestId('notifications-empty-help');
+    expect(help.closest('sup')).not.toBeNull();
+    expect(help.getAttribute('data-help-link-url')).toMatch(/guide\/notifications\/#read-and-act-on-notifications$/);
     expect(screen.queryByTestId('notification-entry')).toBeNull();
+  });
+
+  it('opens Settings → Notifications from a cog, the header’s first button (083 FR-036)', async () => {
+    const openPreferences = vi.fn();
+    Reflect.set(window, 'throng', { ...(Reflect.get(window, 'throng') as object), openPreferences });
+    await mount();
+    const cog = screen.getByTestId('notifications-settings');
+    expect(cog.closest('.panel__header-actions')?.querySelector('button')).toBe(cog);
+    expect(cog.getAttribute('title')).toBe('Notification settings');
+    fireEvent.click(cog);
+    expect(openPreferences).toHaveBeenCalledWith('settings', 'Notifications');
   });
 
   it('scrolls when the list overflows: a bounded region whose entries, not the list, are the Tab stops (083 FR-021)', async () => {

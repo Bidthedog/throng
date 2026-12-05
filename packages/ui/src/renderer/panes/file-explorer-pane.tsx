@@ -1,3 +1,4 @@
+import { PaneEmptyMessage } from '../common/pane-empty.js';
 import {
   useEffect,
   useRef,
@@ -181,12 +182,17 @@ export function FileExplorerPane({
                 findInFilesEnabled={false}
               />
               <div
-                className="pane-explorer__empty"
+                className="pane-explorer__empty pane-empty"
                 data-testid="file-explorer-empty"
                 ref={emptyRef}
                 tabIndex={-1}
               >
-                <p>No files to display yet.</p>
+                <PaneEmptyMessage
+                  text="Open a project to see its files here."
+                  help={{ page: 'files', anchor: 'browse-your-projects-files' }}
+                  helpLabel="Browse your project's files"
+                  testId="file-explorer-empty"
+                />
               </div>
             </>
           )}

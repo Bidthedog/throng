@@ -1,3 +1,5 @@
+import { openNotificationSettings } from './open-notification-settings.js';
+import { PaneEmptyMessage } from '../common/pane-empty.js';
 import { useCallback, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement } from 'react';
 import { moveAmongRowControls } from '../common/row-controls.js';
 import {
@@ -191,6 +193,14 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
         <span className="panel__header-actions">
           {minimised ? null : (
             <>
+              {/* 083 FR-036 — first in the header: the panel's own settings. */}
+              <IconButton
+                token="settings"
+                className="panel__action panel__action--icon panel__action--neutral"
+                testId="notifications-settings"
+                title="Notification settings"
+                onClick={openNotificationSettings}
+              />
               <IconButton
                 token="sortOrder"
                 className="panel__action panel__action--icon panel__action--neutral"
@@ -221,9 +231,14 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
         </span>
       </header>
       {minimised ? null : panel.entries.length === 0 ? (
-        <p className="notifications-panel__empty" data-testid="notifications-empty">
-          No notifications
-        </p>
+        <div className="notifications-panel__empty pane-empty" data-testid="notifications-empty">
+          <PaneEmptyMessage
+            text="You have no notifications yet!"
+            help={{ page: 'notifications', anchor: 'read-and-act-on-notifications' }}
+            helpLabel="Notifications"
+            testId="notifications-empty"
+          />
+        </div>
       ) : (
         <ul className="notifications-panel__list" data-testid="notifications-list" aria-label="Notifications">
           {/* 083 FR-021 — no Tab stop on the list itself: each entry is one, and focusing one scrolls it into view. */}

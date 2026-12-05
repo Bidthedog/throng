@@ -1,3 +1,4 @@
+import { PaneEmptyMessage } from '../common/pane-empty.js';
 import {
   useCallback,
   useEffect,
@@ -1194,8 +1195,13 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
             />
           ) : null}
           {projects.length === 0 ? (
-            <li className="project-list__empty" data-testid="projects-empty">
-              No projects yet — create one to begin.
+            <li className="project-list__empty pane-empty" data-testid="projects-empty">
+              <PaneEmptyMessage
+                text="No projects created. Choose “New project” above to start."
+                help={{ page: 'projects', anchor: 'add-a-project' }}
+                helpLabel="Add a project"
+                testId="projects-empty"
+              />
             </li>
           ) : (
             rows.map((row) => {

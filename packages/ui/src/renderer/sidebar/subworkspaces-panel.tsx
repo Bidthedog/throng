@@ -1,3 +1,4 @@
+import { PaneEmptyMessage } from '../common/pane-empty.js';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import {
   DndContext,
@@ -341,8 +342,13 @@ export function SubworkspacesPanel({
             />
           ) : null}
           {subWorkspaces.length === 0 ? (
-            <li className="subworkspace-list__empty" data-testid="subworkspaces-empty">
-              No sub-workspaces. Use New sub-workspace to create one.
+            <li className="subworkspace-list__empty pane-empty" data-testid="subworkspaces-empty">
+              <PaneEmptyMessage
+                text="No sub-workspaces. Choose “New sub-workspace” or tear off a tab or panel from the main window to create one."
+                help={{ page: 'sub-workspaces', anchor: 'create-and-name-a-sub-workspace' }}
+                helpLabel="Create a sub-workspace"
+                testId="subworkspaces-empty"
+              />
             </li>
           ) : (
             subWorkspaces.map((sw) => {

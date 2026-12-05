@@ -81,6 +81,10 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   open must draw no stray line under the toolbar (FR-033).
 - Q: A tab's ✕ lost its danger hover once the tab popover appeared; which hover wins on the ✕? → A: On the ✕, only
   its own "Destroy Tab" title and the danger colour; on the rest of the tab, only the tab popover (FR-034).
+- Q: How does an empty pane say so? → A: One message per pane, centred across and down it, ending in a superscript (?)
+  to that pane's guide section (FR-035).
+- Q: How does the Notifications panel reach its settings? → A: A cog, left of its other buttons, opening Preferences at
+  Settings → Notifications, unfolded, its heading at the top of the view (FR-036).
 
 ## Phases
 
@@ -285,6 +289,15 @@ focus lands on the target, then presses the way back.
 - **FR-034**: With the pointer on a tab's ✕, the tab popover (031 FR-051) MUST NOT show; it shows for the rest of the
   tab only, and leaving the ✕ for the tab waits out its delay afresh. The ✕ keeps the danger hover (FR-031) whether or
   not it has armed (FR-044f): no control's own hover rule may override that colour.
+- **FR-035**: An empty Projects, Sub-workspaces, Workspace, File Explorer or Notifications pane MUST show its one
+  message centred across and down the pane, in the muted text colour, ending in a superscript (?) to that pane's guide
+  section. Projects: "No projects created. Choose “New project” above to start." Sub-workspaces: "No sub-workspaces.
+  Choose “New sub-workspace” or tear off a tab or panel from the main window to create one." Workspace: "Open a project
+  to see its workspace here." File Explorer: "Open a project to see its files here." Notifications: "You have no
+  notifications yet!"
+- **FR-036**: The Notifications panel header MUST carry a cog, **Notification settings**, left of its other buttons,
+  opening Preferences at Settings → Notifications with the group unfolded and its heading at the top of the view. The
+  panel-limit warning's link (077) takes the same route.
 
 ### Key Entities
 

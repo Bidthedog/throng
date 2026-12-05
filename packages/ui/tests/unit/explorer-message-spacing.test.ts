@@ -45,7 +45,9 @@ describe('the explorer messages', () => {
     expect(r).toContain('border-radius: var(--throng-notice-radius)');
   });
 
+  // 083 FR-035 — the empty explorer now shares every pane's empty-state rule.
   it('give the empty-explorer message the notice padding', () => {
-    expect(rule(panes, '.pane-explorer__empty')).toContain('padding: var(--throng-notice-padding)');
+    expect(rule(read('theme.css'), '.pane-empty')).toContain('padding: var(--throng-notice-padding)');
+    expect(panes).not.toMatch(/\.pane-explorer__empty \{/);
   });
 });

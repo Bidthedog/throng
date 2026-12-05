@@ -610,12 +610,6 @@ textarea,
   flex: 0 0 auto;
 }
 
-.project-list__empty {
-  padding: 12px;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
 .project-item {
   position: relative;
   display: flex;
@@ -914,16 +908,50 @@ textarea,
   background: var(--bg-raised);
 }
 
-/* --- Workspace empty state ------------------------------------------- */
-.workspace-empty {
+/* --- Empty panes ------------------------------------------------------ */
+/* 083 FR-035 — every pane with nothing to show says so the same way: its message centred across and down the pane, in
+   the muted text colour, closed by a superscript (?) (`common/pane-empty.tsx`). A list that holds only its empty
+   message fills its pane, so the message can centre in it. */
+.pane-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--throng-notice-padding);
   text-align: center;
-  color: var(--text-dim);
-  padding: 24px;
+  color: var(--throng-colour-textMuted);
+}
+.workspace-empty {
+  height: 100%;
+}
+.pane-empty__text {
+  margin: 0;
+}
+.pane-empty__tail {
+  white-space: nowrap;
+}
+/* The (?) is out of the line box, so it raises no line, at the height of a superscript beside the last word. */
+.pane-empty__help {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  vertical-align: baseline;
+}
+.pane-empty__help > .help-link {
+  position: absolute;
+  left: 2px;
+  bottom: 0.1em;
+}
+.project-list:has(> .pane-empty),
+.subworkspace-list:has(> .pane-empty) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
 }
 
 
@@ -3297,10 +3325,7 @@ button.icon-button.help-link .icon {
    an inherited font on its own. */
 .panel-box__placeholder,
 .panel-type-form,
-.workspace-empty,
-.pane-explorer__empty,
-.project-list__empty,
-.subworkspace-list__empty,
+.pane-empty,
 .fif-panel {
   font-family: var(--throng-font-paneText-family);
   font-size: var(--throng-font-paneText-size);
@@ -3387,12 +3412,6 @@ button.icon-button.help-link .icon {
   border-radius: 1px;
   pointer-events: none;
   z-index: 2;
-}
-
-.subworkspace-list__empty {
-  padding: 8px 12px;
-  color: var(--text-dim);
-  font-size: 12px;
 }
 
 .subworkspace-item {

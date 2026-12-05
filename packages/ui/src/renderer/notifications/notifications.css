@@ -24,12 +24,6 @@
   margin-left: auto;
 }
 
-.notifications-panel__empty {
-  margin: 0;
-  padding: 12px;
-  color: var(--text-dim);
-}
-
 /* The one scroll region: it takes the height the stack gives it and scrolls when the entries overflow. */
 .notifications-panel__list {
   flex: 1 1 auto;
