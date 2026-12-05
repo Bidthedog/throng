@@ -531,6 +531,34 @@ Focus the next panel marked as needing you, switching project if it is in anothe
 
 Focus the next panel marked as needing you, switching project if it is in another. Does nothing when no panel is marked. Works from a focused terminal. Also in the right-click menu of a project that has a marked panel, where it goes to that project's next marked panel.
 
+### Go to next section
+
+**Cog › Key Bindings › Navigate**
+
+`focus.nextSection`
+
+Move focus to the next section of the window, as Tab does outside a panel; works from inside one.
+
+**Default:** `Ctrl+Shift+Alt+S` · **Scope:** Everywhere
+
+Move focus to the next section of the window's Tab ring: the headers, lists, tab strip, workspace body, status bar
+and window controls, in the order **Tab** walks them. Inside a panel **Tab** belongs to the panel, so this is the
+way out of a terminal or an editor. Works from a focused terminal. See
+[Move around with the keyboard](../site/guide/layout.md#move-around-with-the-keyboard).
+
+### Go to previous section
+
+**Cog › Key Bindings › Navigate**
+
+`focus.previousSection`
+
+Move focus to the previous section of the window, as Shift+Tab does outside a panel.
+
+**Default:** `Ctrl+Shift+Alt+A` · **Scope:** Everywhere
+
+Move focus to the previous section of the window's Tab ring, as **Shift+Tab** does outside a panel. Works from a
+focused terminal.
+
 ### Open Preview
 
 **Cog › Key Bindings › Navigate**
