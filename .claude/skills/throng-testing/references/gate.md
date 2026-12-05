@@ -1,6 +1,6 @@
 # `npm run gate` in detail
 
-Read when you need the reasoning behind the gate — its stage order, why it runs hosted, why the self-hosted VM was retired, and what it clears. On CI the gate is `pipeline.yml` (spec 072): the same stages, one job per stage and platform. The dispatch-and-watch loop itself is in SKILL.md.
+Read when you need the reasoning behind the gate — its stage order, why it runs hosted, why the self-hosted VM was retired, and what it clears. On CI the gate is `pipeline.yml`: the same stages, one job per stage and platform. The dispatch-and-watch loop itself is in SKILL.md.
 
 Part of the `throng-testing` skill; the contributor overview is [`docs/testing.md`](../../../../docs/testing.md).
 
@@ -27,7 +27,8 @@ gh workflow run pipeline.yml --ref <branch> -f stages=contract -f platforms=wind
 ```
 
 The inputs (`stages`, `platforms`, `e2e_filter`, `test_filter`, `shards`, `stress_*`, `hand_tests`,
-`trace`, `run_to_completion`) are in `specs/072-ci-pipelines/contracts/pipeline-dispatch.md`. A run with every stage and
+`trace`, `run_to_completion`) are declared, each with its description, under `workflow_dispatch:
+inputs` in `.github/workflows/pipeline.yml`. A run with every stage and
 platform and no filter is named `pipeline (full)`, and only that run says done.
 
 **Fail fast or run to completion — choose per dispatch.**
@@ -81,7 +82,7 @@ the most expensive stage to be told something a cheap command already knew.
 
 **Component sits fifth, not last among the cheap stages**, and its position is a decision rather
 than an accident: it is the second-cheapest layer in the repo — jsdom, no app, no daemon, no shell —
-and after spec 034 it carries assertions that each used to cost an Electron launch. Putting it after
+and it now carries many assertions that each used to cost an Electron launch. Putting it after
 the OS-heavy layers would spend minutes to learn something available in seconds, which is the same
 argument the whole ordering rests on.
 

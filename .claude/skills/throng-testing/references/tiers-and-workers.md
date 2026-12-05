@@ -27,7 +27,7 @@ Three different mechanisms, all in `parallel-plan.json`:
   starve at high worker counts and time out.
 - **Timing.** It asserts a wall-clock ceiling that is *about the product*, so
   contention breaks it without anything having regressed. `daemon-status-bar`
-  asserts SC-002's two seconds from killing the daemon to the notice appearing, and
+  asserts the two-second requirement from killing the daemon to the notice appearing, and
   1200ms of that budget is the reconnect grace by design. A wall-clock assertion
   cannot tell contention from a regression, so it must not be asked the question
   under load.
@@ -51,8 +51,7 @@ Focus contention is per-desktop, so workers are the lever within a machine; rais
 runner reintroduces RPC-budget timeouts, launch-SLA misses and EPERM teardown races (see `ci.yml`),
 which is the CPU mechanism above, not the focus one.
 
-**Sharding is back (spec 072), across runners and per tier.** Spec 034 removed it when the gating
-lane was a 50-test `@core` run that could not pay a shard's fixed `npm ci` + build toll. The full
+**Sharding is back, across runners and per tier.** It was once removed, when the gating lane was a 50-test `@core` run that could not pay a shard's fixed `npm ci` + build toll. The full
 suite on one Windows runner took 46 minutes, which does. Each shard runs the parallel tier and then
 the serial tier on its share, so focus-stealing specs still never share a desktop; each tier writes
 its own JSON report (`<name>.parallel.json`, `<name>.serial.json`).
@@ -69,7 +68,7 @@ Sets Playwright's worker count for the E2E layer.
 A single spec run on the workstation passes `--workers=1`; that is the only E2E the workstation runs.
 
 **Elevated runners are capped to 2 workers** (unless `THRONG_E2E_WORKERS` is set).
-An elevated daemon routes terminals through the de-elevated agent (FR-025c), which
+An elevated daemon routes terminals through the de-elevated agent, which
 — with slower app/watcher teardown under contention — isn't robust at high
 parallelism.
 

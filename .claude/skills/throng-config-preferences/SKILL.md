@@ -15,7 +15,7 @@ Configuration is a constitutional area, not a convenience. Two rules govern ever
    and theme token MUST be exposed and editable through the **visual** preference editors. Nothing is
    editable only by hand-editing JSON. This is enforced mechanically by a descriptor registry plus
    completeness tests — a new key without a descriptor fails the build. The reverse is enforced
-   too (071): a Settings descriptor that nothing outside the configuration layer reads fails
+   too: a Settings descriptor that nothing outside the configuration layer reads fails
    `packages/core/tests/unit/no-inert-settings.test.ts`. Read a setting through the typed settings
    object (a key-path string is not a reader). The configuration-layer list and the allowlist live in
    `packages/core/tests/unit/inert-settings-policy.ts`.
@@ -65,7 +65,7 @@ config root, `THRONG_HOTRELOAD_DEBOUNCE_MS` tightens the watcher for tests.
 **Sending the user to a setting, key binding or theme setting** — always
 `window.throng.openPreferences(tab, key)` from a renderer, or `openPreferences(tab, deps, key)` in main: the
 key is a setting key, an action id or a theme setting key (or a group name). The tab unfolds the row's
-sections and scrolls to it through `use-reveal-row.ts` (080 FR-064). Never open Preferences bare and leave
+sections and scrolls to it through `use-reveal-row.ts`. Never open Preferences bare and leave
 the user to find the row, and never write a second reveal.
 
 **Generated** — `npm run generate:defaults` runs `scripts/generate-shipped-defaults.mjs`; regenerate

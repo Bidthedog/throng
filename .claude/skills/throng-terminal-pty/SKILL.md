@@ -61,7 +61,7 @@ Privilege-dependent behaviour is tagged `@admin`, skipped when the process is no
 verified under an elevated run. **A developer machine is normally not elevated; GitHub's runners
 always are** — so this is one of the few areas where CI genuinely knows something local runs cannot.
 `E2E (@admin, elevated)` runs on every ready PR, so push and mark the PR ready — the `[ci-admin-only]` marker that used
-to select it alone is gone (034 FR-057), along with the shards whose runner-minutes it saved.
+to select it alone is gone, along with the shards whose runner-minutes it saved.
 
 ## Windows traps this repo has already been bitten by
 

@@ -33,8 +33,8 @@ case for a user, but **not** how CI runs (CI is elevated; see [tiers-and-workers
 daemon runs each terminal directly, so its
 `conhost.exe` is the daemon's own child, the "run as admin" control is disabled,
 and re-typing a panel gets a fresh direct PTY. **If you run the suite from an
-elevated shell**, the app respawns an elevated daemon (FR-025b) that routes every
-terminal through the de-elevated agent (FR-025c) — a different, less parallel-robust
+elevated shell**, the app respawns an elevated daemon that routes every
+terminal through the de-elevated agent — a different, less parallel-robust
 process tree those assertions don't hold for. Such specs call `skipIfElevated()`
 (see `packages/ui/tests/e2e/admin.ts`) and **skip when elevated**, so an elevated
 run stays green.

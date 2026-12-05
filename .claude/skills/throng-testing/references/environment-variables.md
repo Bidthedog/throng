@@ -40,7 +40,8 @@ The harness also sets the app's own `THRONG_CONFIG_ROOT`, `THRONG_DATABASE_PATH`
 `THRONG_PIPE_NAME` for every launch; those are app variables, documented in `docs/environment.md`.
 
 `THRONG_E2E_GROUP`, `THRONG_E2E_SHARDS` and `THRONG_E2E_BLOB_OUT` no longer exist — they went with
-sharding (spec 034; see the comment in `playwright.config.ts`).
+the old hand-maintained shard plan (see the comment in `playwright.config.ts`). CI shards today
+through `THRONG_E2E_SHARD=i/N`.
 
 ## `THRONG_TEST_SHELL_HISTORY` — the shells a run opens keep no history
 

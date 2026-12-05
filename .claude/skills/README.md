@@ -38,19 +38,23 @@ issue mechanics belong to the user-level `git-workflow` and `github-workflow` sk
 ## When delegating anyway
 
 A subagent that works in an area loads that area's skill first; say so in its brief. These were
-agents until 046, each with its own model, and the reasoning still holds when choosing `model` for
+once agents, each with its own model, and the reasoning still holds when choosing `model` for
 the Agent call:
 
 - **Opus** for terminal-pty, daemon-persistence, core-architecture, editor-documents,
   config-preferences, spec-governance and E2E harness work. Their failures are silent: orphaned
   processes, migrations, layering, document authority, keybinding upgrades and chord matching,
-  flake races, governance judgement. Config-preferences moved to Opus in 046 after its
+  flake races, governance judgement. Config-preferences moved to Opus after its
   saved-bindings upgrade and chord-capture work produced two Critical review findings on Sonnet.
 - **Sonnet** is enough for renderer-ui, explorer-fileops, failure-notices and build work. It is
   high-volume and checklist-shaped, and build-failing tests or the installer verification gate
   guard it.
 
 ## Maintaining them
+
+A skill states its rules in full and cites no spec: no spec number, FR/SC/US/T id or `specs/0NN…` path.
+Specs are records that later work supersedes; when a skill needs a spec's detail, carry it in, in the
+skill's own words. `packages/ui/tests/unit/no-spec-references.test.ts` fails the build on a citation.
 
 A skill is only worth loading if it is true. When an area's rules change — a constitution amendment,
 a new enforced test, a trap discovered the hard way — update the owning skill in the same change.

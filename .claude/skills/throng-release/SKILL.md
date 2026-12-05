@@ -13,7 +13,7 @@ overview.
 ## A release runs unattended
 
 **The maintainer asks once, and the next thing they hear is a published release or a stop report.**
-Nobody signs off, approves a merge, or answers a question on the way (spec 065). The request is the
+Nobody signs off, approves a merge, or answers a question on the way. The request is the
 authorisation for every run this skill starts — `pipeline.yml` dispatches, the tag's `release.yml` run,
 re-runs, `release-discard.mjs` — and every PR
 it opens and merges, the dependency PR and fix PRs included.
@@ -51,7 +51,7 @@ what decision is needed.
 and four values must agree at publish time — installer filename, package version, the version the
 installed app reports, and the tag.
 
-Never ask. The rule (065 FR-006):
+Never ask. The rule:
 
 | Request | Version |
 |---|---|
@@ -94,23 +94,26 @@ node scripts/release-preflight.mjs   # exit 0, or a line for each thing to fix
 ```
 
 - **Every line `release-preflight` prints is yours to fix, before the version is settled. Do not ask.**
-  (065 FR-013.) Exit 2 means it could not read the facts: an outside fault, retried once.
+  Exit 2 means it could not read the facts: an outside fault, retried once.
   - `[master]` is a red latest full pipeline on master, a green only on a re-run, or an open
     "Nightly pipeline failed on master" issue. Treat it as a [failure to fix](#12-fix-and-go-again); a
     flake gets a real fix, with the issue closed by its PR. Then `gh workflow run pipeline.yml --ref master`,
     wait for it (a full green run on master's head closes the issue), and run the preflight again.
-  - `[environment]` means the `release` Environment drifted from 065 FR-005. Apply it yourself: `PUT`
+  - `[environment]` means the `release` Environment drifted from its required shape: no required
+    reviewers, deployments from `v*` tags only. Apply it yourself: `PUT`
     `repos/{owner}/{repo}/environments/release` with no reviewers and `custom_branch_policies: true`,
     then `POST` `v*` (type `tag`) to its `deployment-branch-policies`. A guard refusing that is a
     [stop](#when-to-stop). Never approve a waiting deployment.
-  - `[ruleset]` means the repository has no tag rule limiting who can create, update or delete a `v*` tag
-    (082 FR-071, FR-072). Apply it yourself, the same way: `POST` `.github/rulesets/release-tags.json` to
+  - `[ruleset]` means the repository's tag rule is missing, does not cover every `v*` tag, or lets anyone
+    beyond the maintainer role create, update, delete or bypass it. The rule backs the on-`master` refusal
+    with a setting no commit can change, so a tagged commit that edits `release.yml` still cannot sign or
+    publish. Apply it yourself, the same way: `POST` `.github/rulesets/release-tags.json` to
     `repos/{owner}/{repo}/rulesets` (`gh api --input`), or `PUT` it to `rulesets/<id>` when a ruleset of that
     name exists with drifted content. It adds no reviewer and no human act. A guard refusing that is a
     [stop](#when-to-stop). Run the preflight again.
   - `[ruleset]` naming master means no branch rule makes master take only pull requests whose `CI verdict`
-    passed, merged without a merge commit, with the admin role able to skip it only on a pull request (072 US1
-    AC3). Apply `.github/rulesets/master.json` the same way, by `POST`, or `PUT` to the "Master branch"
+    passed, merged without a merge commit, with the admin role able to skip it only on a pull request.
+    Apply `.github/rulesets/master.json` the same way, by `POST`, or `PUT` to the "Master branch"
     ruleset's id when it has drifted.
 - The tree must be clean. Uncommitted work belongs to the user — never stash or discard it to make a
   release tidy; stop and report it.
@@ -193,11 +196,11 @@ why the two differ: [references/versioning.md](references/versioning.md).
 ## 5. Sweep the dependencies — the release branch's first commit
 
 **Run this straight after cutting the release branch** — it is numbered 5 for history, not order.
-Every release sweeps (065 FR-007): an advisory found after the tag costs the whole pipeline.
+Every release sweeps: an advisory found after the tag costs the whole pipeline.
 
 The sweep is a **commit of its own** on `release/v<version>`, before the release commit, and reaches
-master in the release PR — never a PR of its own, so a release waits on one PR, not several (065
-FR-007, amended 2026-11-12). Keeping it a separate commit is what stops a dependency failure reading as
+master in the release PR — never a PR of its own, so a release waits on one PR, not several.
+Keeping it a separate commit is what stops a dependency failure reading as
 a release failure: the release PR rebase-merges, so the sweep lands on master as its own commit.
 
 On the release branch:
@@ -220,7 +223,7 @@ one to make the list empty.
 **Fix every advisory.** `npm audit fix` where it stays in range; a minor or patch upgrade where it does
 not.
 
-**An advisory whose only fix is a major: attempt the major, and prove it** (065 FR-007a). For a
+**An advisory whose only fix is a major: attempt the major, and prove it.** For a
 transitive package, a version-scoped `overrides` entry lifts only the affected line —
 `"minimatch@>=7.0.0 <11.0.1": "^11.0.5"` was alpha15's (PR #595). Read the major's changelog for
 removed APIs and grep the consumers for them, run the local checks, and compare before and after
@@ -228,7 +231,7 @@ whatever the package governs: for a packaging tool, build the Linux unpacked tre
 and diff the file lists (`stage:runtime` needs an official Node — the installed throng's
 `resources/runtime/node` will do). If it holds, it ships in this sweep.
 
-**If it fails, or the advisory has no fix** (065 FR-007b), ask what reaches it:
+**If it fails, or the advisory has no fix**, ask what reaches it:
 `npm ls <package> --omit=dev`.
 
 - **Empty — development tooling only**: roll the attempt back, accept the advisory, carry on, and
@@ -354,7 +357,7 @@ already become slow. Do it on the release branch, alongside the docs audit, **be
 
 ```sh
 npm run build                                                   # release-notes.mjs imports @throng/core
-node scripts/release-notes.mjs render --version <version> --runtime "$(node -p process.versions.node)" --guide-links  # exit 0, and READ what it prints; exit 5 names an Added/Changed entry with no guide link (080 FR-019): link it to its guide task
+node scripts/release-notes.mjs render --version <version> --runtime "$(node -p process.versions.node)" --guide-links  # exit 0, and READ what it prints; exit 5 names an Added/Changed entry with no guide link: link it to its guide task, or the release does not tag
 npx vitest run --project contract product-version
 npx vitest run --project unit release-notes-cli
 npm run lint
@@ -383,8 +386,8 @@ gh pr create --title "chore(release): <version>" --body-file <file>      # PR CI
 
 Merge once the PR's `CI verdict` passes on the head commit: `gh pr merge <n> --rebase` (merge commits are
 disabled). A red `CI verdict` is a [failure to fix](#12-fix-and-go-again). **Dispatch no `pipeline.yml` run
-for the release branch**: the tag's `release.yml` run is the release's full pipeline (072 FR-022, which
-withdrew 065 FR-008's pre-tag gate), and a PR never waits on a run that is invisible to it.
+for the release branch**: the tag's `release.yml` run is the release's full pipeline, run in
+full on the tagged tree before anything is signed or published, so no pre-tag gate exists, and a PR never waits on a run that is invisible to it.
 
 ## 10. Tag
 
@@ -398,12 +401,12 @@ git push origin v<version>
 ```
 
 Never force-push a tag, and never move one that has published. The tagged commit must be on `master`:
-`sign-index` and `publish` refuse any other (065 FR-003).
+`sign-index` and `publish` refuse any other, before either reads a secret.
 
 ### Re-cutting an unpublished tag
 
 **A tag is immutable only once its run has published.** A tag whose `release.yml` run failed **before
-`publish` created the release** was never released, so the version is still free (065 FR-011, 072 FR-031),
+`publish` created the release** was never released, so the version is still free,
 and it is deleted and cut again on the fixed master commit as many times as it takes. No question, no
 new version. What to do depends on the failure:
 
@@ -472,7 +475,7 @@ cancels the run.
    indexes, validates the `.deb` and `.rpm` names and hands them on as job outputs.
 7. **Sign the repository indexes** `sign-index` [on-master, pipeline, index-build] — the first job that can read the
    signing key. Refuses a tag not on `master`, re-checks the names, then signs and uploads the `repo-index-bundle`
-   run artifact. It installs nothing and runs only Node built-ins and `gpg` (082 FR-073). No approval.
+   run artifact. It runs no third-party package code at any step: no package install, no tool fetched from npm, only Node built-ins and `gpg`. No approval.
 8. **Publish** [on-master, pipeline, index-build, sign-index] — the same on-`master` check, then ~3 min to
    compute the checksums, compose the body and create the release with the signed
    `throng-repo-index-<version>.tar.gz` attached. It has to go in at creation: the repository has immutable releases
@@ -509,7 +512,7 @@ each verification step proves, and the four-outcome verdict model, is
 ## 12. Fix and go again
 
 **Any failure — a local check, `CI verdict`, a `release.yml` job — is diagnosed, fixed through its own PR,
-and the release resumes** (065 FR-009). Nothing is handed back unless a
+and the release resumes**, until a release publishes. Nothing is handed back unless a
 [stop condition](#when-to-stop) holds.
 
 1. **Read the failure from its log**, not its summary: `gh run view <id> --log-failed`, captured to a
@@ -521,7 +524,7 @@ and the release resumes** (065 FR-009). Nothing is handed back unless a
 3. **Fix it on its own branch** from `origin/master` (**branch-naming**; a bug gets **replicating-bugs**'
    failing test first, without waiting for confirmation — the release request is the go-ahead), PR it
    as a non-draft, wait on its required checks, and `gh pr merge --squash` once green. Its PR CI is its
-   proof: a changed E2E spec runs there (072 FR-006a). Dispatch a stress run only to show a flake no
+   proof: a changed E2E spec runs there. Dispatch a stress run only to show a flake no
    longer fails on demand. Never fix it on the release branch: the release commit carries only the
    release.
 4. **Resume from the earliest step the fix invalidates.** Before the merge: rebase the release branch on
@@ -625,7 +628,7 @@ gh workflow run pipeline.yml --ref <branch> -f stages=package,verify   # install
   E2E spec files they change, on Linux; the release's own pipeline call is what makes that a reduction
   rather than a hole.
 - **A fix PR for a test proves itself on the PR.** A changed E2E spec runs in PR CI's `E2E (changed specs)`
-  job (072 FR-006a); dispatch a stress run (`-f stress_spec=… -f platforms=<where it flaked>`, macOS
+  job; dispatch a stress run (`-f stress_spec=… -f platforms=<where it flaked>`, macOS
   included) only to show a flake no longer fails on demand.
 - **Never run Prettier in this repo.** There is no config, so it rewrites every string delimiter it
   touches. ESLint is the formatter.
@@ -664,13 +667,13 @@ set or a step in this runbook.
   - [publishing.md](references/publishing.md) — how the gates are evaluated, what publication
     does, what runs where, what only a real release proves, adding a reviewer.
   - [signing-and-reproducibility.md](references/signing-and-reproducibility.md) — why a checksum
-    and not a signature; the SC-008 claim.
+    and not a signature; the component-set reproducibility claim.
 - [constitution-ci-lanes.md](references/constitution-ci-lanes.md) — the static-analysis gate and
   what pull-request CI and the full pipeline must run (binding: constitution, Development Workflow &
   Quality Gates).
 - [build-and-packaging.md](references/build-and-packaging.md) — packaging constraints (`npmRebuild: false`,
   `asar: false`, the bundled host-Node runtime) and the CI shape.
-- `specs/020-application-packaging/`, `specs/042-release-notes-and-artifacts/` — the requirements
-  behind every refusal above.
+- [linux-packaging.md](references/linux-packaging.md) — the Linux version folders, launcher, sandbox and
+  downgrade refusal, and why each has its shape.
 - **throng-testing** for a failing or flaky suite; **git-commit** for the commit; **branch-sync**
   for the PR mechanics; **milestone-planning** for the target milestone's description.

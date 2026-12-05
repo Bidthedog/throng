@@ -10,8 +10,8 @@ Part of the `throng-testing` skill; the contributor overview is [`docs/testing.m
 renderer↔main bridge name the same channels, for all ~98 of them, in milliseconds and
 without launching anything.
 
-It exists because "this proves the wiring is live" was the largest single reason 035's
-census found for keeping a test at E2E — and the wiring decomposes into three spans, two
+It exists because "this proves the wiring is live" was the largest single reason a census
+of the E2E suite found for keeping a test at E2E — and the wiring decomposes into three spans, two
 of which already had a home:
 
 | Span | Layer that owns it |

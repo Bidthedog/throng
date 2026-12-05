@@ -8,9 +8,7 @@ fix.
 throng's release artifacts are **not code-signed**. Code signing was considered and dropped for a
 solo open-source project: it needs a paid, identity-validated publisher certificate held in hardware,
 and (for the affordable automatable route) admits individual developers only in a limited set of
-countries. See the decision record in
-[`spec.md`](../../../../specs/020-application-packaging/spec.md) and
-[research D7](../../../../specs/020-application-packaging/research.md). The open issue that would
+countries. The open issue that would
 revisit it is [#118](https://github.com/Bidthedog/throng/issues/118).
 
 In its place, every release publishes a **SHA-256 checksum** so a downloader can confirm the file
@@ -21,7 +19,7 @@ checksum**, and never tell anyone to disable a security feature. What the user s
 about it, is
 [Installing on Windows → the unrecognised-app warning](../../../../docs/install-windows.md#the-unrecognised-app-warning).
 
-## Reproducibility (SC-008)
+## Reproducibility
 
 A release records the two inputs that pin what it built: the **exact source revision** (the commit
 SHA, written into the GitHub Release notes by the publish job) and the **exact bundled-runtime

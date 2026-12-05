@@ -41,16 +41,16 @@ reads the setting.
 - This is an **end-state requirement** under the Incremental Delivery rule, binding on new work
   immediately. Known violations: **none open.** The five audited on 2026-11-20 (the preview and
   editor too-large notices, the drop refusal, the capture-interval and maximum-file-size
-  descriptions, the media previews' "5 MB steps") were fixed by spec 077. The 2026-11-21 re-check
+  descriptions, the media previews' "5 MB steps") are fixed. The 2026-11-21 re-check
   missed a sixth: a Markdown, CSV or Mermaid preview refused by **Max open file size** said only
   that the file was too large (`packages/ui/src/main/preview-service.ts`, the editor loader's
-  refusal); 077 T055 fixed it the same day. A newly found one is listed here, with its file, until
+  refusal), and was fixed the same day. A newly found one is listed here, with its file, until
   it is fixed.
 
 ## Principle X — external programs are the user's to confirm (known gaps included)
 
 **External programs are the user's to confirm.** A program throng runs for the user is one the
-user has seen and chosen. Added at v8.5.0, extended at v8.6.0 and v8.7.0 (2026-11-30, spec 082, #694) and reshaped at v9.0.0 (2026-12-01).
+user has seen and chosen. Added at v8.5.0, extended at v8.6.0 and v8.7.0 (2026-11-30, #694) and reshaped at v9.0.0 (2026-12-01).
 
 - **Scope.** Every external program throng, its background component, its terminal hosts or its
   in-app actions start: helper programs (version control, the OS's shell and registry tools, font
@@ -58,7 +58,9 @@ user has seen and chosen. Added at v8.5.0, extended at v8.6.0 and v8.7.0 (2026-1
   the rule: throng's own binaries (the background component, the terminal host, the resource
   collector, the runtime throng ships), handing a file to the OS's own open action (Open in OS
   Default Program, OS file-manager reveal), and installer actions, which run before Preferences
-  exist and use only the operating system's own tools by absolute path (spec 082 FR-017).
+  exist. Installers and uninstallers, at every scope and in silent runs, run only their own payload
+  and the operating system's own tools by absolute path, never a program found in the folder the
+  installer runs from or in the current folder.
 - **Detection.** When a program has no stored path (see Later finds), throng detects one from the operating
   system's own folders and absolute search-path entries, skipping relative entries, the folder
   throng was launched from and every opened project folder. Detection never runs the program it
@@ -103,12 +105,12 @@ user has seen and chosen. Added at v8.5.0, extended at v8.6.0 and v8.7.0 (2026-1
   external program, what throng uses it for, and what fails without it.
 - This is an **end-state requirement** under the Incremental Delivery rule, binding on new work
   immediately. Known violations: **none open.** The audit of 2026-11-30 found every helper and detected shell
-  started by bare name or an unconfirmed path, and spec 082 FR-014 to FR-014e (#694) closed them: helpers and shells
+  started by bare name or an unconfirmed path, and #694 closed them: helpers and shells
   now start through the confirmed-path resolver (`packages/core/src/config/external-programs.ts`); the Windows
   elevation check asks the OS for the process token and starts no program, the Linux clock-tick read uses `/proc`,
   the background component's bare-`node` fallback is gone, and the Windows installer's PATH edit starts the OS's own
   PowerShell by absolute path. A program the background component or its terminal host finds not set or gone is
-  reported to UI main (`externalPrograms.problem`, 082 T227) and raises the same one notice as one UI main finds. A newly found one is listed here, with its file, until it is fixed.
+  reported to UI main (`externalPrograms.problem`) and raises the same one notice as one UI main finds. A newly found one is listed here, with its file, until it is fixed.
 
 ## Quality gate — configuration editors stay in sync with all configurable options
 

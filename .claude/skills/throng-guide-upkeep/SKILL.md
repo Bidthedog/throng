@@ -7,7 +7,7 @@ description: Keep throng's help current as the product changes — the user guid
 
 Help that lags the product is worse than none: it tells the user something false with confidence. So
 every user-visible change carries its help in the **same pull request**, and the checks below refuse
-one that does not (080 FR-018, FR-019, FR-032).
+one that does not.
 
 ## What each change needs
 

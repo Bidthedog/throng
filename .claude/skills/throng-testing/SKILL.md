@@ -30,7 +30,7 @@ runs.
 | Never run locally | Run this instead |
 |---|---|
 | `npm run gate` | `gh workflow run pipeline.yml --ref <branch>` |
-| `npm run test:e2e`, a tier (`THRONG_E2E_TIER`), or any batch of specs | push: PR CI runs the spec files the PR changes (072 FR-006a). For anything wider, dispatch `pipeline.yml` with `-f stages=e2e` (and `-f e2e_filter=…` to narrow it) |
+| `npm run test:e2e`, a tier (`THRONG_E2E_TIER`), or any batch of specs | push: PR CI runs the spec files the PR changes. For anything wider, dispatch `pipeline.yml` with `-f stages=e2e` (and `-f e2e_filter=…` to narrow it) |
 | `npm run test:e2e:raw`, `npm run test:e2e:admin` | as above |
 | Any `vitest run --project <p>` with **no path** | the same command with the file under the cursor |
 
@@ -43,7 +43,7 @@ is the preferred form; it records the telemetry `td audit` and `td rank` read.
 
 **Every vitest run that does reach the workstation passes `--maxWorkers=50%`.** Vitest defaults to a
 worker per core, so even a narrow run of a few component files pins the whole machine while it starts
-— the maintainer saw every core max out mid-session (049, 2026-10-02) from runs this table allows.
+— the maintainer saw every core max out mid-session (2026-10-02) from runs this table allows.
 Half the cores leaves the desktop and every other session usable; the gate runner is unaffected.
 This is throng's rule, not a general one — no other repo here spikes like it.
 
@@ -234,8 +234,9 @@ not reported late — **it was never reported at all**. Not a delay, a silent dr
 On the reference workstation the open answers well inside 300 ms, so it passed everywhere it was ever
 run. On the gate runner (~2.5× slower, cold disk) two restored editors were both still loading when
 the scan fired: the user got a banner in each panel and the file tree's own notice, and the
-consolidated notice that 030 FR-034a requires to **supersede** the tree's was never raised — the exact
-duplicate-notice storm FR-029 exists to end. `notice-a11y.e2e.ts:115` (since merged into
+consolidated notice that must **supersede** the tree's was never raised. That is the exact
+duplicate-notice storm consolidation exists to end: one cause that defeats several panels raises one
+notice per project, not one per panel. `notice-a11y.e2e.ts:115` (since merged into
 `notice-consolidation.e2e.ts`) failed 3/3, waiting the full 90 s for an element that could no longer appear. Filed as #369.
 
 ### How to spot it before a slow machine does
@@ -260,13 +261,13 @@ wrong tool.**
 ### The trap when fixing it
 
 The obvious repair is to subscribe to the state and report whatever breaks. That reintroduces the
-rule the component exists for: **FR-105 forbids reporting a file deleted under a tab the user is
-already looking at.** The watch has to be scoped to the panels that were *still pending when the scan
+rule the component exists for: **it must never report a file deleted under a tab the user is
+already looking at** (that editor's own banner reports it). The watch has to be scoped to the panels that were *still pending when the scan
 sampled*, each leaving the set as it answers — so a settled panel is never looked at again.
 
 Write the anti-vacuity control for that in the same commit. Without it, "watch the pending ones" and
-"watch everything" are indistinguishable, and the test proving the fix passes under a fix that breaks
-FR-105.
+"watch everything" are indistinguishable, and the test proving the fix passes under a fix that reports
+the file the user is looking at.
 
 ## The thing that catches everyone
 
@@ -457,13 +458,13 @@ failed.
 
 This list used to name seven: `editor-feedback3`, `editor-move-repoint` (AC6),
 `editor-undo-recovery`, `error-dismiss`, `terminal-persistence`, `terminal-reattach` and
-`titlebar-chrome`. Spec 034 measured the suite and all seven pass; the two that had an issue (#251)
+`titlebar-chrome`. A measured baseline run of the suite found all seven pass; the two that had an issue (#251)
 were failing to resource starvation, and the other five had no issue at all — they existed only
 here, in a file a developer was expected to consult before believing a red.
 
 That is why the list is gone rather than merely corrected. **A register of reds you are supposed to
 ignore is not documentation, it is a habit**, and the cost is not the seven specs — it is that a
-real failure lands inside a bar people have learned to look past. The 034 baseline found 18 false
+real failure lands inside a bar people have learned to look past. That baseline found 18 false
 results in one run, so the register had never been the true list anyway.
 
 **When a spec fails, it is a defect until measured otherwise.** The measurement is cheap and the

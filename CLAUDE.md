@@ -13,13 +13,13 @@ run, a passing spec, green PR CI or "the tests I changed pass" is progress, not 
 the exception to dispatching one: its PR merges on `CI verdict`, and the tag's `release.yml` run is its
 full pipeline (`throng-release`).
 
-Three workflows, nothing else (spec 072; *The three pipelines* in `docs/testing.md`):
+Three workflows, nothing else (*The three pipelines* in `docs/testing.md`):
 
 - **`ci.yml`** — every push to a PR, drafts included: build, lint, typecheck, unit, component,
   contract and the `critical-path` integration subset, on Linux, every job to completion; plus the
   E2E spec files the PR changes (one worker, retries off, stops at the first failure; skipped when
-  none changed, 072 FR-006a). One required check, `CI verdict`. Target 5 minutes. A PR that changes
-  only files no job reads skips the jobs and passes the verdict (072 FR-004a; the list is
+  none changed). One required check, `CI verdict`. Target 5 minutes. A PR that changes
+  only files no job reads skips the jobs and passes the verdict (the list is
   `scripts/ci-changes.mjs`).
 - **`pipeline.yml`** — nightly on master and on dispatch: every layer on Windows, Linux and macOS,
   every E2E test sharded, `@admin`, calibration, every artifact built and verified. Never publishes.
@@ -85,7 +85,7 @@ for the inner loop; `td audit` and `td rank` read the recorded telemetry.
 ## E2E on CI
 
 **A pull request runs only the E2E spec files it changes**, on Linux, in PR CI's `E2E (changed specs)`
-job (072 FR-006a). That is the proof for a written or fixed E2E test: push, and watch the PR's checks
+job. That is the proof for a written or fixed E2E test: push, and watch the PR's checks
 like any other red; do not dispatch `pipeline.yml` for it. The whole suite runs in `pipeline.yml` only —
 nightly, on dispatch and inside every release — on all three platforms. Narrow a dispatch with
 `-f stages=e2e -f e2e_filter=<grep, spec path or @category>`; dispatch one for Windows- or
@@ -126,10 +126,18 @@ git grep -n "<the observable>" -- packages/*/tests
 ```
 
 Search especially when the behaviour looks like an oversight rather than a decision, or when you are
-reasoning from a guarantee you just wrote. Cite the right spec and FR — a wrong citation sends the
-next reader to a requirement that says something else. An older requirement that should change is a
-**supersession**, stated in the new spec with what it replaces and why (021 FR-042 over 007's
-modality is the worked example). (Origin: 032 contradicted 019 FR-023 on a retired settings key.)
+reasoning from a guarantee you just wrote. Inside a spec, cite the right spec and FR: a wrong citation
+sends the next reader to a requirement that says something else. An older requirement that should
+change is a **supersession**, stated in the new spec with what it replaces and why. (Origin: a spec
+once contradicted an older requirement on a settings key that had already been retired.)
+
+## Specs are records, not canon
+
+A spec under `specs/` is an immutable record that later work supersedes. The skills (and every file
+they use), hooks, agents and `CLAUDE.md` files describe throng as it is, so they, the docs, the site
+and every string the app shows cite no spec: no spec number, FR/SC/US/T id or `specs/0NN…` path.
+State the rule itself. `packages/ui/tests/unit/no-spec-references.test.ts` fails the build on one.
+Comments in code, templates and workflows may still cite specs.
 
 ## One condition, one notice
 
@@ -159,7 +167,7 @@ maintainer-only sections blank". Anyone else's issue still needs the maintainer'
 
 **Load the `throng-release` skill** the moment a release is in play, before touching a file. It
 owns the running order, the refusal conditions and the past failures, and supersedes the generic
-`github-workflow:release` skill and `release-manager` agent. A release runs unattended (spec 065): no
+`github-workflow:release` skill and `release-manager` agent. A release runs unattended: no
 sign-off, no questions, failures fixed through their own PRs until it publishes or hits one of the
 skill's stop conditions. `docs/releasing.md` is the overview.
 

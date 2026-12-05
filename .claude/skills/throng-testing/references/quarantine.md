@@ -16,8 +16,9 @@ THRONG_E2E_INCLUDE_QUARANTINE=1 npx playwright test --grep @quarantine --list
 
 (A bare `--grep @quarantine` lists nothing: a CLI `--grep` does not clear a config `grepInvert`.)
 
-Every quarantined test carries a written justification in
-`specs/017-icon-tooltip-flake-fixes/e2e-audit.md`.
+Every quarantined test carries a written justification in a comment directly above it: what fails,
+why it cannot be made deterministic, and why the assertion is not weakened instead.
+`terminal-altscreen-parity.e2e.ts` is the worked example.
 
 **A quarantine is not an environment guard.** `@admin` / `skipIfElevated()` skip a test because the
 environment *cannot run it*, and its coverage lives elsewhere — a dedicated elevated runner verifies

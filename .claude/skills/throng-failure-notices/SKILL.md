@@ -5,9 +5,8 @@ description: Load before working on how failures reach the user — the shared f
 
 # throng — failure presentation and diagnostics
 
-Spec **029 (failure-path-integrity)** established the model; spec **030 (failure-presentation)**
-builds on it. Read `packages/core/src/failure/cause.ts` first — its header explains the whole design
-in twenty lines.
+Two layers: the failure-cause model, and the notice model that presents it. Read
+`packages/core/src/failure/cause.ts` first: its header explains the whole design in twenty lines.
 
 ## The failure-cause model
 
@@ -31,7 +30,7 @@ Do not add a sixth kind casually; widening a closed set is a spec-level decision
 ## Where presentation lives
 
 - `packages/core/src/failure/` — `cause.ts`, `daemon-state.ts`.
-- `packages/core/src/notice/` — the pure notice model 030 added, and the first place to look before
+- `packages/core/src/notice/` — the pure notice model, and the first place to look before
   writing anything about what a notice *says*: `display-mode.ts` (the three modes, the 3000–30000 ms
   bounds and the total `parseNotificationSettings`), `subject.ts` (`NoticeSubject` and the one
   `formatSubject` every rendered name goes through), `grouping.ts` (which failures are one notice),
@@ -43,10 +42,10 @@ Do not add a sixth kind casually; widening a closed set is a spec-level decision
   `use-hover-suppression.ts`.
 - `packages/ui/src/renderer/workspace/panel-failure-notice.ts` — where a defeated panel is reported;
   it is what turns one panel into a row of a consolidated notice.
-- Panel-level surfaces — every panel type's failure state IS the shared banner (030 US4), so there is
+- Panel-level surfaces — every panel type's failure state IS the shared banner, so there is
   no per-type banner component any more; `unloadable-banner.tsx` was deleted with the markup it
   named. What remains is the editor's `editor-notice-store.ts` / `editor-notice-dialog.tsx` (kept
-  deliberately — 030 FR-035 removed the *missing-file* path from the dialog, not the dialog) /
+  deliberately: the *missing-file* path left the dialog, the dialog stayed) /
   `file-changed-notice.ts` / `editor-missing-notice.ts`, and the terminal's exit notices.
 - `packages/ui/src/main/diagnostics.ts` and `packages/core/src/diagnostics/`
   (`log-format`, `log-level`, `rotation`), driven by `THRONG_LOG_DIR` / `THRONG_LOG_LEVEL` /
@@ -56,7 +55,7 @@ Tests that pin the behaviour. The pure model is proven at the unit layer, in
 `packages/core/tests/unit/notice/` — `subject`, `display-mode`, `grouping`, `affected`, `log-level`,
 `log-record` — because by the time a notice reaches the renderer there is nothing left to decide
 about it but which elements to emit. The renderer's own: `notice-models`, `notice-suppression`,
-`notice-subject-required` (the FR-058 source guard), `exit-notice-severity`, `exit-store`,
+`notice-subject-required` (the subject source guard), `exit-notice-severity`, `exit-store`,
 `file-changed-notice`, `panel-retry`. E2E: `daemon-death-notice`, `notice-stacking`,
 `notice-consolidation`, `notice-logging`, `panel-failure-banner`, `failure-copy`,
 `notification-prefs`.
@@ -78,10 +77,12 @@ constitution Principle XIII).
   that it was written to the diagnostics log is an **integration test**. Reserve E2E for a notice
   whose behaviour needs a real window — and if such a spec is clickable or focus-stealing, check the
   parallel-plan rules in `throng-testing` (its `references/e2e-harness.md`).
-- **Never dump a raw thrown string into a notice** as a shortcut. That is the exact defect 029 was
-  written to close. The raw error still reaches the user — through Copy and the diagnostics log
-  (030 FR-034/FR-048a) — but never through the rendered text.
-- **A notice names what it is about, and the name goes through `formatSubject`** (030 FR-058). A
+- **Never dump a raw thrown string into a notice** as a shortcut. The cause model exists to close that
+  defect. The raw error still reaches the user, exactly once each through Copy and the diagnostics
+  log, never through the rendered text. Where affected panels carry raw errors of their own, each
+  reaches the clipboard with its row; a consolidated notice that supersedes a surface-level one
+  inherits the raw error that one carried.
+- **A notice names what it is about, and the name goes through `formatSubject`**. A
   source guard enforces it: `notice-subject-required.test.ts` compiles fixtures with `tsc` and fails
   the build on a raise that names no subject, or on a placeholder phrase like "this item". Truncation
   lives in `subject.ts` and nowhere else, so a row rendering `panelName` straight to the DOM bypasses

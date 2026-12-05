@@ -46,7 +46,7 @@ rule named is not here.
   else its first focusable control (an untyped Panel: its type picker; Find in Files: its
   search box). Focus MUST NOT stay behind in a Panel that is no longer active. A new Panel
   type is not done until it meets this. A switch made from the Projects list is the
-  exception: focus stays on the list (046 FR-082).
+  exception: focus stays on the list.
 - **A loaded Panel keeps its state.** A Panel's state — its view state (caret, selection, scroll
   position, folds, per-panel zoom, a terminal's viewport) and its transient UI state (an open find
   bar's query, options, current match and highlights) — MUST NOT change when the Panel is hidden
