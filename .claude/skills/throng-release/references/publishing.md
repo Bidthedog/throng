@@ -10,7 +10,7 @@ file holds how they are evaluated, what a publish does once they hold, and which
 `npm run publish:check` runs it as a local dry-run. It exits 0 when publishing is allowed and
 non-zero, naming the unmet condition, when refused. There is **no override path**.
 
-Publishing runs only for a `v*` tag, and nobody approves it (spec 065). `render-body` asks the gate
+Publishing runs only for a `v*` tag, and nobody approves it. `render-body` asks the gate
 every condition but "already published" and fails on any refusal, so `sign-index` and `publish` never
 start on a release that would be refused. Each of those two jobs then refuses a tag whose commit is not
 on `master` (`git merge-base --is-ancestor`) before reading a secret. That check stands in for the
@@ -27,12 +27,14 @@ variables are documented in [`docs/environment.md`](../../../../docs/environment
 
 ## Adding a reviewer to the `release` Environment
 
-Releases have no reviewer on purpose (065 FR-001, FR-005). Adding one is a change of that decision, so
-it takes three things together, or the next release stops at preflight:
+Releases have no reviewer on purpose: publication waits for no human act, and the `release`
+Environment has no required reviewers. Adding one reverses that decision, so it takes three things
+together, or the next release stops at preflight:
 
-1. **Supersede the requirement.** Amend 065 FR-001 and FR-005, recording why.
+1. **Record the decision.** A new spec supersedes the no-reviewer requirement and says why, and this
+   skill's *A release runs unattended* changes with it.
 2. **Change what the preflight expects.** `scripts/release-preflight.mjs` refuses any required
-   reviewer, and `SKILL.md`'s preflight re-applies 065 FR-005 when it finds one: change both, with
+   reviewer, and `SKILL.md`'s preflight strips one when it finds it: change both, with
    `release-preflight.test.ts`, and drop *Never ask mid-release* for this wait. A release then ends
    its turn at the approval and resumes after it.
 3. **Apply the setting.** The maintainer runs this; `PUT` replaces the whole configuration, so the tag
@@ -94,12 +96,4 @@ The publish job runs only on a version tag, so the `gh release create` call itse
 check and the prerelease flag are not reachable from an ordinary push. Everything upstream of them is
 — a `pipeline.yml` dispatch builds, reconciles, verifies every artifact and renders the body, and never
 publishes. Use that as the rehearsal (the command is in
-[`SKILL.md`](../SKILL.md#when-something-breaks)); see
-[spec 042's plan](../../../../specs/042-release-notes-and-artifacts/plan.md) for the full breakdown
-of what each tier can and cannot establish.
-
-## Requirements behind it
-
-020 FR-028 / FR-031 / FR-034 in
-[`specs/020-application-packaging/spec.md`](../../../../specs/020-application-packaging/spec.md);
-[`specs/042-release-notes-and-artifacts/`](../../../../specs/042-release-notes-and-artifacts/).
+[`SKILL.md`](../SKILL.md#when-something-breaks)).

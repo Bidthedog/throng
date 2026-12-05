@@ -10,7 +10,7 @@ Part of the `throng-testing` skill; the contributor overview is [`docs/testing.m
 everywhere else.**
 
 A performance ceiling compares the product against a requirement, and it can only do that on
-hardware the requirement describes. 001 SC-001 says so in as many words: *"in under 5 seconds on a
+hardware the requirement describes. The launch requirement says so in as many words: *"in under 5 seconds on a
 typical modern Windows machine."* Asked on a contended runner or a deliberately slow test VM, the
 same assertion does not report a slow product. It reports a slow computer, in the shape of a test
 failure, and nothing downstream can tell those apart.
@@ -32,10 +32,20 @@ checks something it stopped checking.
 contention — wide enough to pass essentially anything, so it defended nothing while looking like it
 did. Two budgets for one requirement also means nobody can say which one the requirement made.
 
-The seven SLAs currently under this rule: **NFR-002** (shell opens), **001 SC-001** (launch to
-painted panel), **SC-002** (daemon-death notice), **SC-003** (first highlight), **SC-007** (find on a
-10k-line file), **SC-012** (main-thread stall switching to a tab of four terminals), and **FR-008**
-(keystroke into a 10 MiB document, and no long task at all).
+Every spec that calls `expectWithinSla` or `noteSlaNotMeasured` is under this rule. The founding
+set, with the budgets they assert:
+
+| spec | what it times | budget |
+|---|---|---|
+| `app-shell` | the shell opens | 5 s |
+| `performance` | launch to a painted panel | 5 s |
+| `daemon-status-bar` | daemon killed to its notice | 2 s |
+| `editor-highlight-perf` | first syntax highlight; a keystroke into a 10 MiB document | 200 ms; one 16 ms frame, and no long task at all |
+| `editor-find` | find on a 10k-line file | 1 s |
+| `terminal-activation-cost` | main-thread stall switching to a tab of four terminals | 250 ms |
+
+The preview, resource-monitor and terminal-lifecycle performance specs use the same helper. Each
+budget is the `budgetMs` at its call site.
 
 **Every one of them lives in the SERIAL tier, and that is a requirement rather than an accident.**
 `workers === 1` is one of the three conditions above, so an SLA spec in the parallel tier asserts
@@ -45,7 +55,7 @@ why `parallel-plan.json` carries a TIMING mechanism: a wall-clock ceiling and a 
 mutually exclusive by construction.
 
 **The consequence, which is the point rather than a side effect:** if the full suite only ever runs
-on non-reference hardware, these seven are never adjudicated. Taking the reading is therefore a
+on non-reference hardware, none of them is ever adjudicated. Taking the reading is therefore a
 deliberate act on a reference machine:
 
 ```bash

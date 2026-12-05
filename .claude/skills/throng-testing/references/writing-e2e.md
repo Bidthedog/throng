@@ -14,7 +14,7 @@ git grep -n "<old value>" -- packages/ui/tests/e2e
 
 Update every hit in the same commit, then run **only the specs that search found**, one at a time at one worker (`npx playwright test <spec> --workers=1`), as the minimal proof that the change works where they look. Never a tier or the full lane for this: CI runs those once the PR is ready. Found nothing → say so, and run nothing.
 
-(Spec 067: FR-134 added full stops to the status bar readouts. The unit and component tests were updated, `editor-status-bar.e2e.ts` still expected `Col 1`, and both `@core` lanes failed on CI.)
+(When full stops were added to the status bar readouts, the unit and component tests were updated, `editor-status-bar.e2e.ts` still expected `Col 1`, and both `@core` lanes failed on CI.)
 
 ## Writing a running app's config root
 
@@ -118,7 +118,7 @@ most of the flakes we found. Use them:
 - **`commitTabRename(win)`** — commit the inline rename that `tab-add` opens the new tab in. It waits
   for the input, asserts it holds focus, presses Enter and returns only once it is gone.
 - **`splitPanelViaMenu(win, panelId, dir)`** — click a panel's **+** and choose a split from its
-  menu (048); panels no longer open in a rename box. `addPanels(win, n)` builds on it.
+  menu; panels no longer open in a rename box. `addPanels(win, n)` builds on it.
 - **`focusEditor(win, panelId)`** — click into a panel's editor and wait until it *actually* has
   focus. A click resolves when the event is dispatched; CodeMirror adds `.cm-focused` a beat later,
   and keys sent in that gap go nowhere.

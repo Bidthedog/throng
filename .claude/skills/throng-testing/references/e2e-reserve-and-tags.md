@@ -38,14 +38,14 @@ Two traps worth naming, because both have happened here:
 
 ## Replacing an E2E test rather than deleting it
 
-FR-046: write the replacement FIRST, prove it goes red when the behaviour breaks,
+Write the replacement FIRST, prove it goes red when the behaviour breaks,
 and only then remove the E2E. The Red proof is not optional and it has a failure mode
 of its own — **assert that the mutation actually applied before believing the
 result.** A mutation that silently edited a comment, or that a resync effect
 immediately overwrote, reports "not coupled" and proves nothing; that has happened
 four times in this repo's own migration work.
 
-FR-047: a partial replacement is not a replacement. If the component test covers four
+A partial replacement is not a replacement. If the component test covers four
 of a test's five claims, the test is NARROWED to the fifth — it is not deleted.
 
 ## Paying for a new declaration
@@ -67,9 +67,9 @@ existing one under the replacement rule above.
 
 ## The third tag: which reserve entry makes this irreducible
 
-Spec 035 added a third class of tag. A significance tag says which lane a test runs in
-and a category says what area it covers; **neither can tell you whether a test still
-needs the running application at all.** 035's census read all 229 spec files (the suite as it then stood) and found
+A significance tag says which lane a test runs in and a category says what area it
+covers; **neither can tell you whether a test still needs the running application at
+all.** A census of the whole E2E suite (229 spec files at the time) found
 that class repeatedly: `tree-drop-open.e2e.ts` justified all five of its tests by the OS
 drag-and-drop reserve while dispatching a synthetic in-page `CustomEvent` that jsdom
 reproduces identically, and `subtree-expand-collapse.e2e.ts` claimed the native-menu

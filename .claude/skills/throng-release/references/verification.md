@@ -6,15 +6,16 @@ like on a real release run is in [`SKILL.md`](../SKILL.md) step 10.
 
 ## Linux
 
-The Linux artifacts have their own harness, `scripts/verify-linux-package.mjs`, over the same step vocabulary and verdict
-(063 research D8). It runs on `ubuntu-24.04`, and the `.rpm` in a privileged Fedora container, as a non-root account.
-Nothing in it may be `unproven`. `in-use-upgrade` installs the `linux-upgrade-fixture` artifact, this tree packaged as
-0.9.0, and upgrades over it while it runs. The sections below describe the Windows harness.
+The Linux artifacts have their own harness, `scripts/verify-linux-package.mjs`, over the same step vocabulary and verdict,
+so Windows verdicts keep their shape. It runs on `ubuntu-24.04`, and the `.rpm` in a privileged Fedora container, as
+a non-root account because throng refuses to start as root. Nothing in it may be `unproven`. `in-use-upgrade` installs
+the `linux-upgrade-fixture` artifact, this tree packaged as 0.9.0, never declared and never published, and upgrades
+over it while it runs. The sections below describe the Windows harness.
 
 ## macOS
 
 The macOS copies have their own harness, `scripts/verify-macos-package.mjs`, over the same step vocabulary and verdict
-(070 FR-010, `MACOS_PACKAGE_STEPS` in `release-artifacts.ts`). It runs once per copy per runner label in
+(`MACOS_PACKAGE_STEPS` in `release-artifacts.ts`). It runs once per copy per runner label in
 `.github/macos-runners.json`, each its own combination (`dmg-current`, `dmg-previous`, …), and copies the app into
 the runner account's `~/Applications` as a user would. `gatekeeper-first-launch` is the one step allowed `unproven`
 (`GATEKEEPER_UNPROVEN_REASON`: a hosted runner cannot click Open Anyway); the release body names it. The translocation
@@ -79,8 +80,8 @@ summary and in the release body, every run.
 On `not-applicable`: An archive has no install step and no uninstaller, and
 both of the two-state answers are wrong: running the installer's step list against it would fail a
 perfectly good release, and marking those steps *passed* would make the verdict assert an uninstall
-that never ran. Spec 020's FR-027 already refuses to conflate absence with success for a missing
-verdict; this says the same thing about a step, in the verdict, where a human reading it can see
+that never ran. A missing verdict already counts as a failure, never a pass; this says the same
+thing about a step, in the verdict, where a human reading it can see
 which checks were actually run.
 
 The rule has teeth in both directions. A verdict marking a step `not-applicable` for a role that
@@ -106,14 +107,15 @@ Measured 2026-09-03 on a developer workstation, from launch to a window on scree
 | **Archive** | 58.1 s to extract | **1.6 s** |
 
 **The portable build pays its cost on every launch, not once.** throng is deliberately not
-asar-packed (020 FR-009), so a self-extracting build unpacks a ~135 MB tree each time it starts —
+asar-packed (the daemon's native modules must exist as real files), so a self-extracting build unpacks a ~135 MB tree each time it starts —
 and the warm figure being no better than the cold one is that fact measured rather than assumed. The
 archive front-loads the same work: one 58-second extraction, then launches as fast as an installed
 copy.
 
-Both are comfortably inside SC-005's three-minute download-to-terminal bar, so this is a trade to
-tell users about (`docs/install-windows.md` does), not a reason to drop either. The measurement was
-042's T047.
+Both sit inside the bar a portable artifact must meet: a person with no development tools on a clean
+Windows 11 machine goes from download to a live terminal in under three minutes, with no administrator
+password and no prerequisite installed. So this is a trade to tell users about
+(`docs/install-windows.md` does), not a reason to drop either.
 
 ## Running it on a developer machine
 

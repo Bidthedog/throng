@@ -8,11 +8,11 @@ holds how the set is declared and enforced, and what every artifact contains. Pa
 
 ## Declared, not discovered
 
-Nine roles: `setup`, `msi`, `portable`, `archive` on Windows, `deb`, `rpm`, `tarball` on Linux (063), `dmg`,
-`macarchive` on macOS, Apple silicon only (070), each carrying its `platform`. A build is held to its own platform's files (`reconcile --platform`); the publish gate reads the whole
+Nine roles: `setup`, `msi`, `portable`, `archive` on Windows, `deb`, `rpm`, `tarball` on Linux, `dmg`,
+`macarchive` on macOS, Apple silicon only, each carrying its `platform`. A build is held to its own platform's files (`reconcile --platform`); the publish gate reads the whole
 set. The two Windows installers each carry two **install
-scopes** (`per-user`, `machine`) — spec 058 superseded 020 FR-040 and, for the machine-wide path
-only, FR-012 — and the declaration derives one **verification combination** per artifact and scope
+scopes** (`per-user`, `machine`). A per-user install needs no administrator, and an install that makes no
+choice, interactive or silent, is per-user; only the machine-wide install elevates. The declaration derives one **verification combination** per artifact and scope
 (`combinationsOf`): `setup-user`, `setup-machine`, `msi-user`, `msi-machine`, `portable`, `archive`, `deb`, `rpm`, `tarball`.
 An artifact verified in two scopes is still one file with one checksum.
 
@@ -90,9 +90,3 @@ Both installers refuse a **downgrade** of the copy they replace, in its own scop
 MSI: `MajorUpgrade`, exit `1603`); installing an older version as a *separate* copy is allowed. The
 message tells the user to uninstall first (the user's side is
 [Installing on Windows → Downgrading](../../../../docs/install-windows.md#downgrading)).
-
-## Requirements behind it
-
-[`specs/020-application-packaging/`](../../../../specs/020-application-packaging/),
-[`specs/042-release-notes-and-artifacts/`](../../../../specs/042-release-notes-and-artifacts/),
-[`specs/058-machine-wide-install-msi/`](../../../../specs/058-machine-wide-install-msi/).

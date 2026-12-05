@@ -73,8 +73,8 @@ pointing at it is a withdrawn guarantee (MAJOR).
 
 ## Writing requirements
 
-- Number FRs and keep them stable; later clarifications append (`FR-023B`, `FR-049a–d`) rather than
-  renumbering.
+- Number FRs and keep them stable; later clarifications append a suffix (`FR-NNNb`, `FR-NNNa–d`)
+  rather than renumbering.
 - Record clarification sessions in the spec with their date and the question answered.
 - A UI story carries a test task at the lowest layer that can prove it (Principle V) — a component
   task for rendered output and in-component behaviour, an E2E task only where a real window is what

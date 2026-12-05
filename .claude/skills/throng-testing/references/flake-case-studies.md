@@ -24,7 +24,7 @@ if (!opened) return;
 if (remember) rememberQuickOpenQuery(query, root);    // …and the query is recorded HERE
 ```
 
-That ordering is deliberate and required by 033's FR-061 — "accepted" means a file actually opened,
+That ordering is deliberate: Quick Open remembers only a query it accepted, and "accepted" means a file actually opened,
 so a route the user cancels at the unsaved-changes prompt must record nothing. The helper returned
 between the two, and the caller then read the remembered value with a plain, non-retrying `expect`.
 
@@ -160,7 +160,7 @@ Both surfaced in `preferences-reset.e2e.ts` chasing [#341](https://github.com/Bi
 and both turned out to be product defects that cost a user real work rather than harness problems.
 
 - **A broadcast can be older than the write it lands after.** A watcher read is not instantaneous —
-  it opens three documents and enumerates the icon-pack directory, and 032 FR-008 makes it retry for
+  it opens three documents and enumerates the icon-pack directory, and it retries for
   up to ~100 ms when it catches a partial write. A config write can commit inside that window, so the
   payload describes a file that has stopped saying it, and it reaches the renderer *after* the
   renderer adopted the write that superseded it. The renderer cannot defend itself: `onChange`

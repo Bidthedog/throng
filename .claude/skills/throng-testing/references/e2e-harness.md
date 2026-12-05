@@ -35,7 +35,7 @@ Only the infra class has a bounded, evidenced retry path in CI; the test gate ne
 
 `packages/ui/tests/unit/tier-plan.test.ts` (formerly `shard-plan.test.ts`) fails the build on a stale
 or duplicated tier entry, and on a focus-stealing spec left in the parallel tier. There is no shard
-plan to register in: 034 FR-057 removed it, and the tier filter now reads the spec universe from disk.
+plan to register in: it was removed, and the tier filter now reads the spec universe from disk.
 
 ## Writing a spec that does not flake
 
@@ -52,7 +52,7 @@ plan to register in: 034 FR-057 removed it, and the tier filter now reads the sp
 - `focusEditor(win, panelId)` before typing into an editor — CodeMirror adds `.cm-focused` a beat
   after the click lands.
 - `commitTabRename(win)` instead of a bare `Enter`; `splitPanelViaMenu(win, panelId, dir)` or
-  `addPanels(win, n)` to add panels (the **+** opens a split menu, 048).
+  `addPanels(win, n)` to add panels (the **+** opens a split menu).
 - **Never send a key at a control you have not asserted is there.** A blind `Enter` goes to whatever
   holds focus — typically inserting a newline into the fixture — and the test then dies on an
   assertion that names the feature under test. That failure is a lie and will cost you an hour in the
@@ -75,8 +75,8 @@ There is **no headless mode** — Electron specs open real windows.
 
 `@admin` and `skipIfElevated()` mean the environment cannot run it here; the coverage lives elsewhere
 (the elevated CI lane). `@quarantine` means the coverage lives **nowhere** — excluded from the default
-run, never deleted, never `test.skip`-ped, with a written justification in
-`specs/017-icon-tooltip-flake-fixes/e2e-audit.md`. Only quarantine counts as lost coverage.
+run, never deleted, never `test.skip`-ped, with a written justification in a
+comment above the test ([quarantine.md](quarantine.md)). Only quarantine counts as lost coverage.
 
 ## Temp files
 

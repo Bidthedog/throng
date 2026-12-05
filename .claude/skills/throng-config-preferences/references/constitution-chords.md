@@ -10,8 +10,8 @@ rule named is not here.
 ## Three chord families over four scopes
 
 **Three chord families over four scopes: `Ctrl+Shift+Alt` for the window, `Ctrl+Alt` for a
-panel, one modifier for the content.** (Amended at 9.2.0 by spec 083; specs before it call the
-families tier 1, tier 2 and tier 3.) A user who knows what a command does should be able to guess
+panel, one modifier for the content.** (Amended at 9.2.0; older records call the families
+tier 1, tier 2 and tier 3.) A user who knows what a command does should be able to guess
 its modifiers. Every command has one scope, and the scope names its family:
 
 | Scope | What the command changes | Family |
@@ -27,7 +27,7 @@ its modifiers. Every command has one scope, and the scope names its family:
   so a command without a scope fails to compile, and `packages/core/tests/unit/keybindings-tiers.test.ts`
   fails a default outside its family that is not on the exceptions.
 - `Ctrl+Shift+<key>` belongs to no family. The old tier 2 allowed it; the defaults that used it are
-  recorded exceptions until spec 083 reviews them.
+  recorded exceptions until the keyboard review (#442) settles them.
 
 ## The window family is matched on the physical key
 
@@ -52,10 +52,10 @@ its modifiers. Every command has one scope, and the scope names its family:
 - A default that is keypad-only or unreachable on a reference layout MUST be on the matrix's
   recorded list (`packages/ui/tests/shared/layout-matrix-known.json`). The test fails a new gap
   and a closed gap that stays listed, so the list only shrinks.
-- **The audit table** (`specs/083-keyboard-review/audit.md`) lists every command with its scope,
-  its default per platform, its menu route and VS Code's chord. `node scripts/keybinding-audit.mjs`
-  writes it after a core build, and `packages/ui/tests/unit/keybinding-audit.test.ts` fails when it
-  and the defaults disagree.
+- **The audit table** lists every command with its scope, its default per platform, its menu
+  route and VS Code's chord. `node scripts/keybinding-audit.mjs` writes it after a core build (the
+  script's output path names the file), and `packages/ui/tests/unit/keybinding-audit.test.ts` fails
+  when it and the defaults disagree.
 
 ## One chord per command, the keypad, and command groups
 
@@ -74,12 +74,12 @@ its modifiers. Every command has one scope, and the scope names its family:
   every command, never folded into the main-row `0`, and is written with its name
   (`Ctrl+Alt+Numpad0`). Both zoom resets ship the keypad zero first and the main-row `0` beside
   it, the one-chord rule's exceptions after `menu.open`: `panel.zoomReset` ships `Ctrl+Alt+Numpad0`
-  and `Ctrl+Alt+0` (046 FR-114, FR-127), the latter matched on the produced `0`, so an AltGr+0 that
+  and `Ctrl+Alt+0`, the latter matched on the produced `0`, so an AltGr+0 that
   types a character never fires it; `zoom.reset` ships `Ctrl+Shift+Alt+Numpad0` and
-  `Ctrl+Shift+Alt+0` (083 Phase 1), the latter matched on the physical digit like every
+  `Ctrl+Shift+Alt+0`, the latter matched on the physical digit like every
   window-family key, so a keyboard without a keypad can reset the window zoom.
-- **In the window family, the `=` and `-` keys are matched physically** like every other key
-  (083 Phase 1): `Ctrl+Shift+Alt++` fires from the key in the US `=` position whatever the layout
+- **In the window family, the `=` and `-` keys are matched physically** like every other key:
+  `Ctrl+Shift+Alt++` fires from the key in the US `=` position whatever the layout
   types there. The typed-character guard stays for the panel family, where AltGr types.
 - **A group of related commands uses one set of modifiers.** Zoom in, zoom out and zoom
   reset MUST share modifiers within each zoom, so that learning one teaches the other two.

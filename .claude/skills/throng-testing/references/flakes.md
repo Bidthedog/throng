@@ -20,7 +20,7 @@ produces a green *run*, of a suite that is still broken, and somebody will trust
 
 The constitution (Principle V, v3.14.0) already said so: a test that fails and then passes with no
 code change is *"flaky, not fixed"* and must never be *"absorbed into a green bar by repetition"*.
-Nothing enforced it until feature 017.
+Nothing enforced it until `failOnFlakyTests` was switched on.
 
 The accepted cost: a genuinely transient infrastructure fault now fails a run. The remedy is to fix
 the test or quarantine it — never to relax the gate.

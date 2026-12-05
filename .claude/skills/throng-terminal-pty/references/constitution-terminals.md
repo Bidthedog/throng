@@ -61,9 +61,10 @@ rule named is not here.
 
 - **The families never override the terminal tiers above.** A reserved chord stays untakeable
   whatever family it is in, and a shadowable chord still needs a recorded exception. A
-  window-family chord is captured before the terminal sees it. No default readline or PSReadLine binding
-  uses a `1;8` sequence *(046 research R22; the live check against each hosted flavour is
-  owed at implementation, as FR-021 requires)*.
+  window-family chord is captured before the terminal sees it. No default readline binding or PSReadLine
+  handler is known to use a `1;8` sequence, so a shell gives up only the `CSI 1;8` arrows. Before a
+  default chord ships, check that it means nothing to any hosted flavour's line editor:
+  `bind -p | grep '1;8'` in Git Bash and `Get-PSReadLineKeyHandler` in PowerShell 7.
   `Ctrl+Shift` with an arrow, `Home`, `End`, `Delete`, a function key or `Tab` carries a
   modifier-encoded sequence that a line editor can bind, and stays subject to the terminal
   tiers.

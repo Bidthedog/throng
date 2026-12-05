@@ -40,11 +40,11 @@ Versioning → packaging → **reconcile** → **verification** (one verdict per
 `master`. There is a published **checksum instead of code signing** — that is a
 deliberate, documented choice, not an omission to fix.
 
-**A release is a DECLARED SET of artifacts, not a file the pipeline finds** (042). The declaration
+**A release is a DECLARED SET of artifacts, not a file the pipeline finds**. The declaration
 is `packages/core/src/config/release-artifacts.ts` — seven roles (`setup`, `msi`, `portable`,
 `archive`, `deb`, `rpm`, `tarball`), the two Windows installers each with two install scopes. The Linux layout (version
 folders of hard links, the launcher, the maintainer scripts in `packaging/linux/`) and why it is that shape are
-`specs/063-linux-packaging/research.md`. Every step resolves by **role** through
+[linux-packaging.md](linux-packaging.md). Every step resolves by **role** through
 `scripts/artifact-set.mjs` (`list`, `list --combinations`, `resolve`, `reconcile`, `checksums`).
 How the setup and the MSI are customised is in [artifact-set.md](artifact-set.md#how-the-installers-are-customised). Nothing globs, and nothing
 resolves by file extension: `nsis` and `portable` both produce a `.exe`, which is exactly why
@@ -65,7 +65,7 @@ resolves by file extension: `nsis` and `portable` both produce a `.exe`, which i
   another version's notes. Publication is refused when the notes are missing, empty, or headed with
   a different version.
 - **The gate has five conditions**, none of them human: real version → artifact set reconciles →
-  verified → notes bind to this version → the tag is on `master` (spec 065).
+  verified → notes bind to this version → the tag is on `master`.
 
 When running `verify-installer.mjs` on a developer machine, two things look like product bugs and
 are not: every launch the probe makes needs its own `THRONG_PIPE_NAME` (the one-running-throng lock
@@ -92,7 +92,7 @@ fault, and launching a portable throng normally opens a window every time.
 `residue-scan` must come back `failed`. A pass there means the scan is looking somewhere the app
 never was, and its ordinary green is worthless.
 
-## CI — three workflows (spec 072)
+## CI — three workflows
 
 - **`ci.yml`** — pull requests only, Linux: **lint** (lint + type-check), **unit**, **component** (two
   shards), **contract** (builds first, for the daemon's `BUILD_ID`), **integration** (the
@@ -102,9 +102,9 @@ never was, and its ordinary green is worthless.
   release by default), `@admin` in its own elevated job, calibration, then every build and verify job.
 - **`release.yml`** — a `v*` tag only: `on-master`, the `pipeline` call, then sign, publish, deploy.
 
-**Sharding came back across runners (072).** Spec 034 removed it (FR-057) when the gating lane was a
-≤50-test `@core` run that could not pay a shard's `npm ci` + build toll (#103). The full suite on one
-Windows runner took 46 minutes, which does. Each shard runs both tiers on its share of the files.
+**E2E is sharded across runners because the full suite pays for it.** A shard costs an `npm ci` and a
+build; a ≤50-test `@core` lane could not pay that (#103), while the full suite on one Windows runner
+took 46 minutes. Each shard runs both tiers on its share of the files.
 
 `scripts/ci-e2e-run.ps1` implements the constitution's infrastructure-fault rule: retry the lane once
 **only** when its report shows 0 unexpected and 0 flaky, comment the retry on issue #75, stay red
@@ -114,14 +114,14 @@ the shard script.
 ## Spending runner minutes well
 
 **E2E runs on CI, not on the workstation before a push.** A pull request runs the E2E spec files it
-changes, on Linux (072 FR-006a); every E2E test runs in `pipeline.yml` — nightly, on dispatch, and inside
+changes, on Linux, at one worker with retries off; every E2E test runs in `pipeline.yml` — nightly, on dispatch, and inside
 every release. Locally, run at most the one spec covering the
 change, at one worker, when a lower layer cannot show the failure — the root `CLAUDE.md`'s *Running
 tests locally* owns that rule. Elevation is the thing only CI can answer either way: a developer
 machine is normally not elevated, GitHub's runners always are.
 
 There is **no way to skip a CI job any more** — the `[ci-admin-only]` marker and the `plan` job that
-read it are gone (034 FR-057). The marker existed to avoid paying for three shards; there are no
+read it are gone. The marker existed to avoid paying for three shards; there are no
 shards, so it would now skip one short job while making the gating lane something a commit message
 could switch off.
 

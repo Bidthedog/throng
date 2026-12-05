@@ -35,7 +35,3 @@ The suffix is part of the version's identity: the four-way match at publish time
 filename, package version, the version the installed app reports, the tag) compares it exactly, so a
 stable build cannot be published under a prerelease tag or the reverse. It does **not** affect
 upgrade/downgrade ordering, which compares the `MAJOR.MINOR.PATCH` core only.
-
-## Requirements behind it
-
-[`specs/020-application-packaging/`](../../../../specs/020-application-packaging/).

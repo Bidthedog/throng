@@ -101,7 +101,7 @@ user guessing, and a link that ignores a preference the others honour makes the 
   NOT navigate**: it keeps its ordinary meaning on that surface — placing the caret, starting
   a selection, or nothing — and a modified click that drags is a selection, not an
   activation.
-- A **plain click on a link MUST show the plain-click hint** (045 FR-165): one hint per window,
+- A **plain click on a link MUST show the plain-click hint**: one hint per window,
   in every window kind, naming the gesture and where the link goes.
 - Where a surface gives a link a **keyboard position** — a focused link, a caret inside a
   detected reference — the key bound to **`preview.followLink`** (Ctrl+Enter by default) MUST follow
@@ -118,7 +118,10 @@ user guessing, and a link that ignores a preference the others honour makes the 
   `ctrlKey || metaKey`), the click rule (`linkClick`), the plain-click hint (`showPlainClickHint`),
   the bound follow key (`isBoundFollowKey`) and the external route (`openExternalLink`). A link
   throng's own UI draws is a `renderer/links/content-link.tsx`. The hover wording comes from core's
-  `linkFollowHint` / `linkHoverText`, and the popup and link popup from 045 FR-169c.
+  `linkFollowHint` / `linkHoverText`: the hover popup reads "<chord>+Click/<Enter key> to follow
+  (internal)" or "(external)", leaving out the Enter half where no key follows the link (a terminal, or
+  the key unbound), and the hovered or focused link's full target shows in a link target popup
+  at the panel's bottom-left.
 - **The same preferences.** An external address — a web page, `mailto:`, a protocol — MUST open
   through `openExternalLink`, under `editor.links.protocolAllowlist`, the refused schemes and
   `confirmations.openExternalLink`, whichever surface drew it. A file link MUST follow under
@@ -149,7 +152,8 @@ trip to Settings is a default they cannot trust.
   it MUST run the preference's current choice and MUST be labelled for the **action**, never
   for a variant: "Copy", not "Copy as Rich Text". Labelled that way it is a different command
   from every variant row, so this rule does not put two rows naming one command on a menu,
-  which 006 FR-030 and 043's clarification on the *Open In → Search* row forbid.
+  which the menu rules forbid: a row moved into a submenu (as *Open In → Search → Find* took
+  over the folder's **Find in Files**) leaves its old place, never sits duplicated beside it.
 - Where no preference chooses between variants — a submenu of explicit targets with no
   default, such as **Copy Path ▸** or **Send to Tab ▸** — this rule adds nothing.
 - **A copy in named formats** (8.3.0) is offered as one **Copy as ▸** submenu, built by

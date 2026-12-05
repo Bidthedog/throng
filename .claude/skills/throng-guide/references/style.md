@@ -8,7 +8,7 @@ person, as the maintainer would if they were sat next to them.
 The maintainer's own, adapted to instructions. Every page, reference section and in-app description is
 also written by the **stop-slop** skill's rules (load it before writing): its phrases, structures and
 quick checks apply here, and this file does not repeat them. `docs-currency.test.ts` refuses "says so",
-"you can never", "no one noticed" and "silently fail(s)" (080 FR-058).
+"you can never", "no one noticed" and "silently fail(s)".
 
 
 - **Direct "you", imperative steps.** "Open the cog menu and choose **Help**." Never "the user can…" or
@@ -60,7 +60,7 @@ One to three sentences describing the feature: what it is, what it does and what
 
 - **One task per `##`**, headed by the task in the user's words: a verb phrase ("Split the
   workspace"), never a feature name ("Splits").
-- **A bold breadcrumb first** (080 FR-059): the whole paragraph in bold, the route through the UI as the user
+- **A bold breadcrumb first**: the whole paragraph in bold, the route through the UI as the user
   meets it, separated by ` › `, with no label. A chord that works anywhere: `**Anywhere (Ctrl+Alt+P)**`. A
   file on disk: `**Your config folder (settings.json)**`. No `**Where:**` or `*Why you'd use this:*` line.
 - **Then the description**, in prose: what the feature is and does. Describe it; do not sell it.
