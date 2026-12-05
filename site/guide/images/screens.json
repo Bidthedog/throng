@@ -1,5 +1,5 @@
 {
-  "$comment": "080 FR-067: which screen each guide screenshot shows, as the source it is drawn from. A folder ends in /. scripts/guide-screens-stale.mjs reports an image whose screen changed since a release while the image did not. everyScreen is drawn in every shot.",
+  "$comment": "Which screen each guide screenshot shows, as the source it is drawn from. A folder ends in /. scripts/guide-screens-stale.mjs reports an image whose screen changed since a release while the image did not. everyScreen is drawn in every shot.",
   "everyScreen": [
     "packages/core/src/config/default-themes/",
     "packages/ui/src/renderer/theme.css",

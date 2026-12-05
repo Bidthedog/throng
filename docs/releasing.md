@@ -24,7 +24,7 @@ dependencies  →  version  →  release notes  →  tag  →  full pipeline: ev
 
 Nothing about a release is done by hand copying files around, and no step has an override. What
 stands in for a person's review is that a release can only come from a commit already on `master`,
-so it went through a pull request and its required checks. Why: [spec 065](../specs/065-unattended-releases/spec.md).
+so it went through a pull request and its required checks.
 
 ## A dependency no sweep updates
 
@@ -32,8 +32,7 @@ SheetJS CE (`xlsx`, the workbook reader behind the spreadsheet preview) is insta
 tarball, not the npm registry, whose copy is abandoned with known vulnerabilities. Nothing that reads the
 registry sees a new SheetJS release, so it is checked by hand at release time against
 [cdn.sheetjs.com](https://cdn.sheetjs.com/): a newer version means changing the tarball URL in
-`packages/ui/package.json` and reinstalling, which records its integrity in `package-lock.json`. Why:
-[spec 073](../specs/073-csv-spreadsheet-previews/research.md).
+`packages/ui/package.json` and reinstalling, which records its integrity in `package-lock.json`.
 
 ## Versions
 
@@ -176,14 +175,13 @@ in the repository. Each index points at its release's assets.
 
 `verify-repositories` proves the route before publication: install, upgrade through a newer index, channel separation, and
 refusal of tampered and unsigned indexes. `scripts/repo-signing-key.sh` creates the key, once. Replacing it means every
-repository user adds the new one by hand. Why it is built this way:
-[spec 064's research](../specs/064-website-and-package-repos/research.md).
+repository user adds the new one by hand. The packages themselves stay on the GitHub release; only the signed
+indexes are on Pages. apt reaches the release assets through its `mirror+https` transport and checks each package
+against the hash in the signed index; dnf checks signed repository metadata, which carries each package's digest, so
+the packages need no signature of their own. The private key signs in a job of its own, behind the `release`
+Environment, and the job that deploys never holds it.
 
 ---
 
 **See also:** [Installation](installation.md) (the user's side of this) ·
-[Testing](testing.md) · [Contributing](../CONTRIBUTING.md) ·
-[spec 020 — packaging](../specs/020-application-packaging/) ·
-[spec 042 — release notes and artifacts](../specs/042-release-notes-and-artifacts/) ·
-[spec 058 — machine-wide installation and the MSI](../specs/058-machine-wide-install-msi/) ·
-[spec 065 — unattended releases](../specs/065-unattended-releases/).
+[Testing](testing.md) · [Contributing](../CONTRIBUTING.md).

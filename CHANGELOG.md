@@ -8,7 +8,7 @@ What changed in each release of throng, written for someone deciding whether to 
   The release pipeline reads the section for the version being published and puts it at the top of
   the GitHub Release body, above the fixed footer (the unrecognised-app warning, the checksum table
   and the source commit). Publication is REFUSED, with no override, when the section for that
-  version is missing, empty, or headed with a different version. See specs/042 FR-005.
+  version is missing, empty, or headed with a different version.
 
   So: add to `## Unreleased` as work merges, and rename that heading to the version at release
   preparation time, BEFORE the tag is pushed. The review that matters happens on this file's diff.

@@ -106,7 +106,7 @@ binds the pipe, and both connect to that one.
 each test run another. A launch that cannot listen connects instead, sends its executable path and
 version, and quits; the running instance brings its window forward and, when the launch came from a
 different install folder, raises one inline notice naming the copy that is running. The guard also
-holds Electron's userData-keyed `requestSingleInstanceLock()`, the only lock releases before 058 hold,
+holds Electron's userData-keyed `requestSingleInstanceLock()`, the only lock older releases hold,
 so an older copy and a newer one never run together either.
 
 **Retiring a daemon.** The daemon build is stamped with a content hash (`dist/BUILD_ID`, see
@@ -298,7 +298,7 @@ terminal, and the component that can see every panel in every project.
 
 **Code.**
 
-- `packages/daemon/src/main.ts`: the entry point, small on purpose: it installs the output guard (`early-output-guard.ts`) and then loads `daemon-main.ts` with a dynamic import, so a module that fails to load writes through the guard (082 FR-154). `daemon-main.ts` composes the container, reaps orphaned helper
+- `packages/daemon/src/main.ts`: the entry point, small on purpose: it installs the output guard (`early-output-guard.ts`) and then loads `daemon-main.ts` with a dynamic import, so a module that fails to load writes through the guard. `daemon-main.ts` composes the container, reaps orphaned helper
   processes left by a previous daemon, opens and migrates the store, and starts the IPC server. On
   SIGINT or SIGTERM it ends every terminal first, then releases the pipe and closes the database.
 - `ipc-server.ts` handles the transport only. `rpc-router.ts` is the method registry and maps domain

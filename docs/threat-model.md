@@ -134,7 +134,7 @@ exists to keep that content from running script in a renderer document.
   functions; no raw `ipcRenderer` reaches the page. Handlers in main coerce arguments to their types
   (`asStr`, `asStrArr` in `files-ipc.ts`) and take the calling window from `event.sender`, not from the payload
   (`file-search-ipc.ts`, `file-index-ipc.ts`). Main decides ownership from its own state, not the renderer's
-  (`editor-ipc.ts`, `openInto`, 041 FR-013).
+  (`editor-ipc.ts`, `openInto`).
 - **Content Security Policy.** `packages/ui/src/renderer/index.html` sets `script-src 'self'`, `object-src 'none'`,
   `base-uri 'none'`, `form-action 'none'` and a `frame-src` limited to the HTML preview's follow route, pinned by
   `packages/ui/tests/unit/renderer-csp.test.ts`. Printables and the HTML preview frame add stricter policies of
@@ -156,8 +156,7 @@ exists to keep that content from running script in a renderer document.
   pass the link prompt (`external-link-prompt.ts`, `confirmations.openExternalLink`, on by default).
 - **File links and executables.** A Ctrl+click on a path goes to main's file-link resolver, which classifies
   executables with one fixed rule shipped with throng (`packages/core/src/links/executable.ts`, over the
-  `IExecutableProbe` seam), the same on every machine. The link contracts (045 FR-111, FR-039) say a Ctrl+click
-  never executes a file. Explorer's **Open in default program** is an explicit user action, confined to the
+  `IExecutableProbe` seam), the same on every machine. A Ctrl+click never executes a file. Explorer's **Open in default program** is an explicit user action, confined to the
   project root (`files-service.ts`).
 - **Custom protocols.** `throng-preview:` is registered without `bypassCSP` and without `fetch()` or CORS, resolves
   only panel ids main already knows rather than a path the renderer names, and decides containment twice: on the
@@ -185,7 +184,7 @@ exists to keep that content from running script in a renderer document.
 
 ### Controls
 
-- **Per-user endpoint.** `packages/core/src/config/pipe-endpoint.ts` (020 FR-013) derives the daemon's pipe name
+- **Per-user endpoint.** `packages/core/src/config/pipe-endpoint.ts` derives the daemon's pipe name
   from a per-user token, so each account uses its own name. `THRONG_PIPE_NAME` overrides it for tests and dev
   instances.
 - **Owner-only socket folder on Linux and macOS.** Sockets live under `$XDG_RUNTIME_DIR/throng`, or a
@@ -238,8 +237,8 @@ exists to keep that content from running script in a renderer document.
 
 ## Untrusted content in previews
 
-[044's security policy](../specs/044-file-previews/contracts/security-policy.md) is the governing contract: four
-independent layers, so that one defect alone cannot run code or make a request.
+Four independent layers guard every preview, so that one defect alone cannot run code or make a request: the
+renderer's pipeline, the sanitiser profile, the renderer's Content Security Policy, and main's request filter.
 
 ### Controls
 
@@ -277,7 +276,7 @@ independent layers, so that one defect alone cannot run code or make a request.
 
 - **Remote images** in Markdown load by default. A document can learn that someone opened it, and from which
   address. The setting turns this off, and main's filter honours it per request.
-- The HTML frame shares the renderer's origin (`allow-same-origin`, 074 FR-074a). Its safety rests on the absence
+- The HTML frame shares the renderer's origin (`allow-same-origin`). Its safety rests on the absence
   of `allow-scripts` together with the sanitiser and frame CSP; any change to the frame's sandbox flags needs a
   security review.
 - Resource bounds on hostile input: parser and pattern complexity on long lines, workbook expansion, and the
