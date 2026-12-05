@@ -14,6 +14,8 @@ Thumbs.db
 .vault-mcp/
 .claude/worktrees/
 .claude/settings.local.json
+# Per-machine memory of the subagents a maintainer has installed; other contributors do not have those agents.
+.claude/agent-memory/
 .remember/
 # Per-working-copy Spec Kit state, not project source: which feature THIS checkout is on.
 # Tracking it made every feature branch collide on the same file. It is recreated on demand
