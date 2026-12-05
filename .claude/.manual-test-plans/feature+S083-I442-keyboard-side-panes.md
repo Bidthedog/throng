@@ -18,6 +18,8 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-12 | The right pane's order and notifications from the keyboard | untested | | | |
 | MT-13 | Each pane header and the toolbar is one Tab stop, drawn selected | untested | | | |
 | MT-14 | One hover colour for every destroy, delete and remove | untested | | | |
+| MT-15 | Empty panes say so, centred, with a (?) | untested | | | |
+| MT-16 | The Notifications cog opens its settings | untested | | | |
 
 ## MT-01: Projects pane and back
 
@@ -224,3 +226,26 @@ Paths: `packages/ui/src/renderer/workspace/tab-group.tsx`, `packages/ui/src/rend
 5. Put a panel in Focus Mode and rest on its ✕, which is disabled there. It stays as it is.
 6. With two tabs open, rest on a tab's ✕ for a few seconds. It stays red, and only its **Destroy Tab** title shows, never the tab popover. Move onto the tab's name: the tab popover appears. Move back onto the ✕: the popover goes.
 7. Repeat steps 1 to 6 on Linux. Same result each time.
+
+## MT-15: Empty panes say so, centred, with a (?)
+
+Covers: FR-035
+Paths: `packages/ui/src/renderer/common/pane-empty.tsx`, `packages/ui/src/renderer/app.tsx`, `packages/ui/src/renderer/sidebar/projects-panel.tsx`, `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, `packages/ui/src/renderer/panes/file-explorer-pane.tsx`, `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packages/ui/src/renderer/theme.css`
+
+### Steps
+1. On Windows, start throng with no projects (or remove them all) and dismiss every notification. Each of Projects, Sub-workspaces, the Workspace pane, File Explorer and Notifications shows its message centred across and down its area, in the same muted colour.
+2. Read each message: Projects "No projects created. Choose “New project” above to start.", Sub-workspaces "No sub-workspaces. Choose “New sub-workspace” or tear off a tab or panel from the main window to create one.", Workspace "Open a project to see its workspace here.", File Explorer "Open a project to see its files here.", Notifications "You have no notifications yet!".
+3. Each ends in a small raised (?), never alone on a line, and the line spacing is even. Narrow the left pane until the Sub-workspaces message wraps: the (?) stays beside the last word.
+4. Click each (?). Help opens at that pane's section: Add a project, Create and name a sub-workspace, Understand panes, tabs and panels, Browse your project's files, Read and act on notifications.
+5. Repeat steps 1 to 4 on Linux. Same result each time.
+
+## MT-16: The Notifications cog opens its settings
+
+Covers: FR-036
+Paths: `packages/ui/src/renderer/notifications/notifications-panel.tsx`, `packages/ui/src/renderer/notifications/open-notification-settings.ts`, `packages/ui/src/renderer/notifications/limit-warning.tsx`
+
+### Steps
+1. On Windows, find the cog at the left of the Notifications panel's buttons. Its hover title reads **Notification settings**.
+2. Click it. Preferences opens on Settings with **Notifications** unfolded and its heading at the very top of the view.
+3. Scroll Preferences elsewhere and leave it open, then click the cog again. It returns to the Notifications heading.
+4. Repeat steps 1 to 3 on Linux. Same result each time.
