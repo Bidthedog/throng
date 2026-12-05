@@ -8,7 +8,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-02 | Window zoom from the main keys on a German layout | signed off | cf94984914d6 | 2026-12-03 | |
 | MT-03 | Reset the window zoom from the main row | signed off | cf94984914d6 | 2026-12-03 | |
 | MT-04 | The Key Bindings editor shows the new defaults | signed off | cf94984914d6 | 2026-12-03 | |
-| MT-05 | An existing install gains the new defaults | signed off | cf94984914d6 | 2026-12-03 | |
+| MT-05 | An existing install gains the new defaults | signed off | bcfb25ef747e | 2026-12-05 | |
 
 ## MT-01: Open Settings with Ctrl+,
 
