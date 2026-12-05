@@ -263,7 +263,9 @@ renderer's pipeline, the sanitiser profile, the renderer's Content Security Poli
   (`providers/markdown/math-typeset.ts`).
 - **PDF.** PDF.js core display API only, in a worker, from bytes main supplies: no URL, `enableXfa: false`,
   `disableAutoFetch`, no WASM, no annotation layer, text set with `textContent`, and only in-document,
-  `http(s)` and `mailto:` link actions kept (`providers/pdf/pdf-renderer.ts`, `preview/pdf-library.ts`).
+  `http(s)` and `mailto:` link actions kept (`providers/pdf/pdf-renderer.ts`, `preview/pdf-library.ts`). The one
+  read PDF.js makes is of the standard fonts and CMaps the app ships beside the renderer, by names from PDF.js's own
+  fixed lists (`preview/pdf-resources.ts`).
 - **CSV and spreadsheets.** Workers parse them (`providers/csv/csv-parse-worker.ts`,
   `providers/spreadsheet/spreadsheet-worker.ts`) and the renderer draws cells as text. Size caps apply before
   main reads the bytes (`maxFileBytesFor`, `preview-protocol.ts`).
