@@ -1,9 +1,11 @@
 name: CI
 
-# PR CI (072): a verdict on a pull request in minutes. It runs on every pull request to master, draft or ready, on Linux
-# only. Of the end-to-end tests it runs only the spec files the pull request changes (FR-006a), and none when it changes
-# none. The slow proof (every test of every layer on every platform, every artifact built and verified) is pipeline.yml's,
-# nightly and on demand, and again inside every release run.
+# PR CI (072): a verdict on a pull request in minutes. It runs on every pull request to master that is ready for review,
+# on Linux only. A draft holds an unfinished feature and gets no run: the change check and the verdict skip on one, so
+# every job does, and marking it ready (ready_for_review) starts the run. Of the end-to-end tests it runs only the spec
+# files the pull request changes (FR-006a), and none when it changes none. The slow proof (every test of every layer
+# on every platform, every artifact built and verified) is pipeline.yml's, nightly and on demand, and again inside every
+# release run.
 #
 # It runs on nothing else: no push, no dispatch, no schedule. A merge to master is not re-tested, because the pull
 # request's run on its head commit already tested that tree and the merge needs that run green.
@@ -44,6 +46,8 @@ jobs:
   # pull request's own change against the base it would merge into. Node is on the runner image; the script needs no install.
   changes:
     name: Changed inputs
+    # A draft gets no run; every work job waits on this one, so it skips them all.
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -257,7 +261,7 @@ jobs:
   verdict:
     name: CI verdict
     needs: [changes, lint, unit, component, contract, integration, e2e]
-    if: always()
+    if: always() && github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

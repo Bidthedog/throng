@@ -54,8 +54,13 @@ describe('the trigger (FR-001, FR-009, FR-010)', () => {
     expect(ci.on.pull_request?.types?.slice().sort()).toEqual(['opened', 'ready_for_review', 'reopened', 'synchronize']);
   });
 
-  it('has no draft guard: a draft gets a verdict too', () => {
-    expect(text).not.toMatch(/\.draft/);
+  it('runs nothing on a draft: the change check and the verdict skip, so every job does, and ready_for_review starts the run', () => {
+    const notDraft = 'github.event.pull_request.draft == false';
+    expect((ci.jobs.changes as Job).if).toBe(notDraft);
+    expect((ci.jobs.verdict as Job).if).toBe(`always() && ${notDraft}`);
+    // Every other job waits on the change check, so it skips with it.
+    for (const id of WORK) expect(needsOf(ci.jobs[id] as Job), id).toContain('changes');
+    expect(ci.on.pull_request?.types).toContain('ready_for_review');
   });
 
   it('cancels an older run of the same pull request', () => {
@@ -169,7 +174,7 @@ describe('the CI verdict (FR-004)', () => {
   it('is named CI verdict, waits for every other job and runs whatever happened', () => {
     expect(verdict.name).toBe('CI verdict');
     expect(needsOf(verdict).slice().sort()).toEqual(ids.filter((i) => i !== 'verdict').sort());
-    expect(verdict.if).toBe('always()');
+    expect(verdict.if).toMatch(/^always\(\)/);
   });
 
   it('fails on anything but success: a failed, cancelled or skipped job', () => {
