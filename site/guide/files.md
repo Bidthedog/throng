@@ -51,6 +51,9 @@ A selection of several items moves, copies or deletes as one batch, and undoes a
 
 1. Click the first item.
 2. **Ctrl**-click to add more one at a time, or **Shift**-click to take a whole range.
+3. From the keyboard, **Shift+Up** and **Shift+Down** extend the selection a row at a time, and **Shift+Home** and
+   **Shift+End** extend it to the first or last row shown.
+4. Type the start of a name to jump to it. Case does not matter, and a pause starts a new search.
 
 ## Open a file
 

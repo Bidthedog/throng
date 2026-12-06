@@ -40,8 +40,10 @@ import { JsonEditGateProvider, useJsonEditGate } from './json-edit-gate.js';
 import { reloadConfig, settleConfigWrites } from '../config/write-config.js';
 import { ALL_BINDINGS, holdBindingEdits } from './binding-reset-gate.js';
 import {
+  PREFS_TABPANEL_ID,
   PreferencesToolbar,
   editorLabel,
+  prefsTabId,
   type PreferencesTab as Tab,
 } from './preferences-toolbar.js';
 import './preferences.css';
@@ -504,6 +506,8 @@ function PreferencesShell({
           <div
             className="prefs-tabpanel"
             role="tabpanel"
+            id={PREFS_TABPANEL_ID}
+            aria-labelledby={prefsTabId(tab)}
             data-testid={`prefs-panel-${tab}`}
             // 082 FR-181: F1 with nothing focused opens the top of this tab's page; FR-183: or the hovered row's (?).
             {...{ [HELP_URL_ATTR]: tabHelpUrl(tab) }}

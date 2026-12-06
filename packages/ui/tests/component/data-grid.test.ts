@@ -15,6 +15,7 @@ import {
   type DataGridHandle,
   type DataGridProps,
 } from '../../src/renderer/grid/data-grid.js';
+import { asKeyboardMenu } from '../../src/renderer/workspace/keyboard-menu.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -460,10 +461,15 @@ describe('DataGrid context menu', () => {
     expect(outer).not.toHaveBeenCalled();
   });
 
-  it('Shift+F10 and the ContextMenu key open it on the active cell, once', () => {
+  it('the keyboard menu (menu.open’s contextmenu) opens it on the active cell, once; the grid matches no key itself', () => {
     const g = setup();
     g.key('ArrowDown');
+    // 083 re-plan row 23 — the keys are menu.open's (keyboard-menu-binding.test.ts), never the grid's own.
     g.key('F10', { shiftKey: true });
+    g.key('ContextMenu');
+    expect(g.onContextMenu).not.toHaveBeenCalled();
+    // What the window's menu.open does: a contextmenu at the focused root, at stand-in coordinates.
+    asKeyboardMenu(() => fireEvent.contextMenu(g.root, { clientX: 1, clientY: 1 }));
     expect(g.onContextMenu).toHaveBeenCalledOnce();
     expect(g.onContextMenu.mock.calls[0]![0]).toEqual({ kind: 'cell', row: 1, col: 0 });
     // The native contextmenu the chord then raises on the root must not open a second one.

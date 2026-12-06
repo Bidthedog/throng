@@ -351,10 +351,17 @@ describe('the keyboard (FR-033)', () => {
     expect(api.dismiss).toHaveBeenCalledWith('a');
   });
 
-  it('opens an entry’s menu from the keyboard (the ContextMenu key)', async () => {
+  // 083 re-plan row 23 supersedes the entry's own ContextMenu / Shift+F10 match: the window's menu.open re-dispatches a
+  // contextmenu at the focused entry, so a rebound chord reaches it and the shipped keys alone do not.
+  it('opens an entry’s menu from the keyboard menu event, and matches no menu key of its own', async () => {
     snapshot = snap([entry('a')]);
     await mount();
-    fireEvent.keyDown(screen.getByTestId('notification-entry'), { key: 'ContextMenu' });
+    const row = screen.getByTestId('notification-entry');
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    expect(screen.queryByTestId('menu-item-Copy')).toBeNull();
+    const { asKeyboardMenu } = await import('../../src/renderer/workspace/keyboard-menu.js');
+    act(() => asKeyboardMenu(() => fireEvent.contextMenu(row)));
     expect(await screen.findByTestId('menu-item-Copy')).toBeInTheDocument();
   });
 

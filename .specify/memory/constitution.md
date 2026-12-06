@@ -1,21 +1,22 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.5.0 → 9.6.0 (amendment approved by the maintainer, 2026-12-06)
-Bump rationale: MINOR. Spec 083 (#442), the maintainer's keyboard modes of 2026-12-06: the keyboard works in four
-                named modes, App, Workspace, Panel and Panel Body, with Enter one mode in and Esc (where the content
-                leaves it unused) or Select panel one mode out, and every surface names them the same way.
+Version change: 9.6.0 → 9.7.0 (proposed 2026-12-06 with spec 083's re-plan; awaiting the maintainer's sign-off)
+Bump rationale: MINOR. Spec 083's re-plan (#442), approved by the maintainer 2026-12-06: the terminal's own chords
+                settle on Ctrl+Shift, as Windows Terminal and the Linux terminals ship them. Scroll to top and bottom
+                move from Ctrl+Home / Ctrl+End, on which PSReadLine's Windows mode and cmd delete typed input, to
+                Ctrl+Shift+Home / Ctrl+Shift+End; paste moves to Ctrl+Shift+V so Ctrl+V always reaches the shell; line
+                scroll keeps Ctrl+Shift+Arrow. New Folder keeps Ctrl+Shift+N, Windows' own New Folder chord.
                 Argued against the project's own test:
-                - Not MAJOR: no rule is removed or redefined. "Focus follows the active Panel" still holds: a keyboard
-                  route that makes a panel active still moves focus to it, now to its frame in Workspace Mode where
-                  the route started outside the panel's content.
-                - MINOR, which decides it: Principle XI gains a binding rule (the four modes, their keys and their
-                  names), as 9.3.0 gained the window family's physical match.
-Modified principles: XI. Dockable Workspace: a new bullet, the keyboard's four modes. Detail in the
-                throng-keyboard-navigation skill (the model).
+                - Not MAJOR: no guarantee is withdrawn. The two "kept until spec 083 reviews them" entries become
+                  settled entries; every chord they named still ships.
+                - MINOR, which decides it: three chords join the exhaustive family exceptions.
+Modified principles: IV. Native Terminal Support, the family exceptions. Detail in the throng-config-preferences
+                skill (references/constitution-chords.md).
 Added sections: none. Removed sections: none.
-Enforcement: packages/ui/src/renderer/common/keyboard-mode.ts (the modes, Esc and Select panel one mode out);
-                packages/ui/tests/component/keyboard-mode.test.ts, section-chords.test.ts and tab-groups.test.ts.
+Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (families and exceptions);
+                packages/core/tests/unit/terminal-line-editor-keys.test.ts (a terminal-live default may not take a
+                hosted shell's line-editor key unrecorded); packages/core/tests/unit/keybindings-compact-keyboard.test.ts.
 Templates requiring updates: none.
 Follow-up TODOs: none.
 -->
@@ -232,9 +233,12 @@ modifiers. The binding detail of the rules below is in the `throng-config-prefer
     by the maintainer's decision; its terminal-tier entry is above.
   - **`help.open` `F1`** (spec 080), the standard Help key, by the maintainer's decision. It is never
     live in a terminal, so it needs no terminal-tier entry.
-  - **`file.newFolder` `Ctrl+Shift+N` and `terminal.scrollLineUp` / `terminal.scrollLineDown`
-    `Ctrl+Shift+ArrowUp` / `ArrowDown`**, kept from the old tier 2, which allowed `Ctrl+Shift`, until
-    spec 083 reviews them (Phases 4d and 4a).
+  - **`file.newFolder` `Ctrl+Shift+N`**, Windows' own New Folder chord, by the maintainer's decision (spec 083).
+  - **The terminal's `Ctrl+Shift` chords**: `terminal.scrollLineUp` / `terminal.scrollLineDown`
+    `Ctrl+Shift+ArrowUp` / `ArrowDown`, `terminal.scrollToTop` / `terminal.scrollToBottom` `Ctrl+Shift+Home` /
+    `Ctrl+Shift+End`, and `terminal.paste` `Ctrl+Shift+V` (spec 083's re-plan), as Windows Terminal and the Linux
+    terminals ship them. Each is live only in a terminal, and none takes a key a hosted shell's line editor binds;
+    `Ctrl+Home`, `Ctrl+End` and `Ctrl+V` stay with the shell.
   - **`tabs.next` `Ctrl+Shift+PageDown` and `tabs.previous` `Ctrl+Shift+PageUp`** (spec 083 Phases 2b and 3), by
     the maintainer's decision: VS Code's `Ctrl+PageDown` / `Ctrl+PageUp` belong to the terminal (PowerShell on
     Windows, Vim, Emacs), and with Shift added no default line editor reads them, so they need no terminal-tier entry.
@@ -699,4 +703,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.6.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-06
+**Version**: 9.7.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-06

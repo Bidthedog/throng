@@ -340,17 +340,21 @@ describe('a tier-1 chord fires through every resolver, whatever the layout produ
  */
 describe('Shift genuinely changes the chord at every resolver, not only the window listener (fix round IMPORTANT)', () => {
 
-  it('search-actions.ts: Ctrl+Shift+Home is not reserved as terminal.scrollToTop', () => {
+  /*
+   * 083 re-plan row 14 swapped the pair: terminal.scrollToTop ships Ctrl+Shift+Home, and plain Ctrl+Home is the
+   * shell's. The claim is unchanged: Shift decides which of the two chords the key is.
+   */
+  it('search-actions.ts: plain Ctrl+Home is not reserved as terminal.scrollToTop (Ctrl+Shift+Home)', () => {
     // terminalReservesKeydown builds its own resolveKeydown(e, (ev) => resolveAction(keybindings, ev, 'terminal')) call.
-    const plain = new KeyboardEvent('keydown', { key: 'Home', code: 'Home', ctrlKey: true });
-    expect(terminalReservesKeydown(DEFAULT_KEYBINDINGS, plain, false, false)).toBe(true);
     const shifted = new KeyboardEvent('keydown', {
       key: 'Home',
       code: 'Home',
       ctrlKey: true,
       shiftKey: true,
     });
-    expect(terminalReservesKeydown(DEFAULT_KEYBINDINGS, shifted, false, false)).toBe(false);
+    expect(terminalReservesKeydown(DEFAULT_KEYBINDINGS, shifted, false, false)).toBe(true);
+    const plain = new KeyboardEvent('keydown', { key: 'Home', code: 'Home', ctrlKey: true });
+    expect(terminalReservesKeydown(DEFAULT_KEYBINDINGS, plain, false, false)).toBe(false);
   });
 
 

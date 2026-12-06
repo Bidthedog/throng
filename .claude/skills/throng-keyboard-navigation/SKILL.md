@@ -66,7 +66,8 @@ bar, window controls.
 - **A list** (`data-section`) is walked with Up and Down (Home, End) by its own component, one row the stop. On a
   project or sub-workspace row, Right and Left move through the row's buttons and Escape returns to the row. On a
   project category header, Left collapses it and Right expands it (a direction, never a toggle); the default category
-  never collapses, so the keys do nothing there.
+  never collapses, so the keys do nothing there. F2 on a project or sub-workspace row renames it and Delete
+  removes it, through the same calls as its menu (confirmations included); a category header takes neither.
 - **Panel content** (`data-section-content` on a panel root) is not part of the ring. Inside it Tab belongs to the
   panel (an editor indents, a terminal completes), and Tab past the panel's last control wraps inside it.
 
@@ -103,6 +104,11 @@ bar, window controls.
    Workspace Mode too, not in the content: the opener calls `preferPanelFrameFocus()` (`workspace/panel-focus.ts`),
    and the next panel focus request, or `claimPanelFrameFocus()` after an open that asks for none, selects the frame
    and holds it while the panel mounts. The preference lapses after a few seconds or on a pointer press.
+   - **No surface matches a menu key itself.** The keyboard menu is the window's bindable `menu.open`, which
+     re-dispatches a `contextmenu` at the focused element with `isKeyboardMenu()` true (`workspace/keyboard-menu.ts`);
+     a grid opens on its active cell, a notification entry on itself, and a same-origin page (HTML Preview) on its own
+     focused element (`frameMenuTarget`). A surface that matched Shift+F10 or ContextMenu in its own keydown ignored a
+     rebind.
    - Shift+F10 in the File Explorer opens the menu of the row DOM focus is on (`explorer/tree-menu-target.ts`):
      after a menu closes, react-arborist no longer marks the row it returns to as focused.
    - **Panel Mode** (`common/panel-chrome.ts`): Enter on the frame lands on the body stop; the header, body and
@@ -167,6 +173,9 @@ bar, window controls.
    element's handler. Any new dialog, panel or window opened from a control follows the same rule. `Modal` does it
    for every dialog: it returns to what held focus when it opened, and when that is gone (a menu item) or will not
    take focus, to `settledFocus()` (`common/settled-focus.ts`), the last control focused outside a menu or dialog.
+   It skips the notice stack and keeps the last few settled places, returning the newest still on the page, since the
+   opener that vanished was usually the last one too. A toast is a surface of its own: **Esc** anywhere on its card
+   sends focus back where it came from, and a focused toast removed for any reason (Dismiss, a clear, an update) hands focus back first.
 8. **A disabled control is not a stop.** With nothing to act on, draw it disabled (Principle VI), and let the ring skip
    a section whose controls are all disabled. Never leave one live control among dead ones: with no project open the
    whole File Explorer toolbar is disabled, Follow the active file included.
@@ -215,6 +224,11 @@ bar, window controls.
     PowerShell on Windows, switch Vim's tabs and scroll Emacs sideways) and the tab menu's
     rows call one function, `stepTab`; the menu steps from the tab it opened on. A step is a tab switch like a
     click, so focus goes into the new tab's active panel through the panel-focus sync.
+18. **A key a shell or editor needs is taken only where neither is reading it.** The find bar's Match case and Whole
+    word chords (`Alt+C` / `Alt+W`) are handled by a keydown on the bar itself (`search/find-bar.tsx`), so a shell or
+    the editor behind it keeps them. Terminal paste and the pager keys resolve in the terminal's own key handler
+    (`terminalKeyCommand` in `search/search-actions.ts`), not the window listener: `Ctrl+Shift+V` in a terminal's find bar
+    pastes into the bar, and `PageUp` / `PageDown` scroll only while no program owns the keyboard.
 
 ## Adding something the keyboard must reach
 
@@ -262,6 +276,8 @@ bar, window controls.
 | Space on a Markdown preview's task box dropped the keyboard to App Mode | Toggling rewrites the source and the re-render replaces the box, so focus fell to the page | `mode-keeper.ts` focuses the box drawn in its place (same tag and `data-task-line`, `id`, test id or label), else keeps the mode in the panel; a rendered control that can be redrawn carries one of those |
 | Tab in a PDF stopped at the last link of the pages drawn so far | Pages, and their links, are drawn only near the view | The PDF body handles Tab itself (`pdf-link-tab.ts`): past the last drawn link it reads the next pages' links, draws them and focuses the next one. A virtualised view with tabbable content needs the same |
 | A stylesheet guard matched the wrong rule | `indexOf('.x::after {')` also matches a longer selector ending in it | Anchor the lookup at a line start |
+| Typing a capital in the file tree made a folder, and a lone Shift broke type-ahead | react-arborist runs its own search on every key, Shift named as "Shift", case-sensitive, and binds some letters | The tree's keydown capture runs throng's type-ahead (`explorer/tree-type-ahead.ts`): named keys ignored, case folded, 600 ms reset; printable keys never reach react-arborist |
+| A shell lost a line-editor key to a terminal default (Ctrl+Home/Ctrl+End deleted input in PowerShell and cmd) | The reserved and shadowable tiers list only the Ctrl-letter aliases | `packages/core/tests/unit/terminal-line-editor-keys.test.ts` holds each hosted shell's bindings; a terminal-live default on one fails unless accepted there with its reason |
 
 ## Seeing it in the built app
 

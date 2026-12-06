@@ -65,7 +65,7 @@ layout matrix pass, and the manual test plan is signed off.
 - [x] T023 [US2] Amend the constitution to 9.3.0 and `constitution-chords.md`
 - [x] T024 [P] [US2] Update `docs/key-bindings.md`, `site/guide/preferences.md` and `site/guide/layout.md`
 - [x] T025 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-app-scope.md`
-- [ ] T026 [US3] Build FR-011's check that a phase's manual test plan matches its defaults difference
+- [x] T026 [US3] ~~Build FR-011's check that a phase's manual test plan matches its defaults difference~~ Withdrawn 2026-12-06 (re-plan D4)
 
 ## Phase 2a: Side panes (User Stories 3 and 4)
 

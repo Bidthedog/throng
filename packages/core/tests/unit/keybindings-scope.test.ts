@@ -304,6 +304,10 @@ describe('registered commands (FR-017c — the absence is the requirement)', () 
     'editor.convertLineEndingsToCrlf',
     // Print… for the editor's document: opens Print Preview, never a terminal's Ctrl+P.
     'editor.print',
+    // 083 re-plan rows 18 and 20: Set Language and the duplicate-line pair, which column select's chord shadows.
+    'editor.setLanguage',
+    'editor.copyLineUp',
+    'editor.copyLineDown',
   ];
 
   it('registers EXACTLY the expected editor commands (016, word-wrap, 059’s four), no more', () => {

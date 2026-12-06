@@ -8,10 +8,15 @@
  * a find session to take it for.
  */
 import { describe, expect, it } from 'vitest';
-import { COMMAND_SCOPES, DEFAULT_KEYBINDINGS, type ActionId, type OsName } from '@throng/core';
+import { COMMAND_SCOPES, DEFAULT_KEYBINDINGS, type ActionId, type Keybindings, type OsName } from '@throng/core';
 import { withHostTraits } from '@throng/core/testing';
 import type { ChordEventLike } from '../../src/renderer/config/chord-key.js';
-import { reservedByTerminal, terminalReservesKeydown } from '../../src/renderer/search/search-actions.js';
+import {
+  reservedByTerminal,
+  terminalKeyCommand,
+  terminalReservesKeydown,
+  type TerminalKeyCommand,
+} from '../../src/renderer/search/search-actions.js';
 
 describe('reservedByTerminal', () => {
   it('always takes the find chord and the scrollback keys', () => {
@@ -160,10 +165,97 @@ describe('the Cmd scroll chords under the kitty keyboard protocol (070 FR-031a)'
     expect(reserves('macos', key('ArrowUp', { metaKey: true, shiftKey: true }), true, false)).toBe(false);
   });
 
-  it('still hands Ctrl+Home / Ctrl+End to a kitty program on Windows and Linux', () => {
+  // 083 re-plan row 14 moved the Windows and Linux scroll chords to Ctrl+Shift+Home / Ctrl+Shift+End.
+  it('still hands the scroll-to-top and scroll-to-bottom chords to a kitty program on Windows and Linux', () => {
     for (const os of ['windows', 'linux'] as const) {
-      expect(reserves(os, key('Home', { ctrlKey: true }), true, true), `${os} Ctrl+Home`).toBe(false);
-      expect(reserves(os, key('End', { ctrlKey: true }), true, true), `${os} Ctrl+End`).toBe(false);
+      const shift = { ctrlKey: true, shiftKey: true };
+      expect(reserves(os, key('Home', shift), true, true), `${os} Ctrl+Shift+Home`).toBe(false);
+      expect(reserves(os, key('End', shift), true, true), `${os} Ctrl+Shift+End`).toBe(false);
     }
+  });
+});
+
+/**
+ * 083 re-plan rows 14, 15, 16 and D3 — the terminal's scroll, paste and pager keys follow the registry.
+ *
+ * Supersedes the shipped Ctrl+Home / Ctrl+End scroll pair (PSReadLine and cmd delete typed input on them) and the
+ * hard-coded paste (Ctrl+V / Shift+Insert / Cmd+V) and pager keys. A key neither function below claims is encoded by
+ * xterm and written to the pty.
+ */
+describe('the terminal keys the re-plan moved (083 rows 14 to 16, D3)', () => {
+  const key = (k: string, mods: Partial<ChordEventLike> = {}): ChordEventLike => ({
+    code: k.length === 1 ? `Key${k.toUpperCase()}` : k,
+    key: k,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+    ...mods,
+  });
+  const reserves = (os: OsName, e: ChordEventLike, owns = false): boolean =>
+    withHostTraits(os, () => terminalReservesKeydown(DEFAULT_KEYBINDINGS, e, false, owns, false));
+  const command = (os: OsName, e: ChordEventLike, owns = false, kb: Keybindings = DEFAULT_KEYBINDINGS): TerminalKeyCommand | null =>
+    withHostTraits(os, () => terminalKeyCommand(kb, e, owns));
+  /** A key the program receives: throng neither reserves it nor runs a command for it. */
+  const reachesProgram = (os: OsName, e: ChordEventLike, owns = false): boolean =>
+    !reserves(os, e, owns) && command(os, e, owns) === null;
+
+  it('scrolls to top and bottom on Ctrl+Shift+Home / Ctrl+Shift+End on Windows and Linux', () => {
+    for (const os of ['windows', 'linux'] as const) {
+      expect(reserves(os, key('Home', { ctrlKey: true, shiftKey: true })), `${os} Ctrl+Shift+Home`).toBe(true);
+      expect(reserves(os, key('End', { ctrlKey: true, shiftKey: true })), `${os} Ctrl+Shift+End`).toBe(true);
+    }
+  });
+
+  it('hands plain Ctrl+Home / Ctrl+End to the program on Windows and Linux, even with no program reading', () => {
+    for (const os of ['windows', 'linux'] as const) {
+      expect(reachesProgram(os, key('Home', { ctrlKey: true })), `${os} Ctrl+Home`).toBe(true);
+      expect(reachesProgram(os, key('End', { ctrlKey: true })), `${os} Ctrl+End`).toBe(true);
+    }
+  });
+
+  it('pastes on Ctrl+Shift+V on Windows and Linux, and on Cmd+V on macOS', () => {
+    for (const os of ['windows', 'linux'] as const) {
+      expect(command(os, key('V', { ctrlKey: true, shiftKey: true })), `${os} Ctrl+Shift+V`).toBe('terminal.paste');
+    }
+    expect(command('macos', key('v', { metaKey: true }))).toBe('terminal.paste');
+  });
+
+  it('pastes whether or not a program owns the keyboard', () => {
+    expect(command('windows', key('V', { ctrlKey: true, shiftKey: true }), true)).toBe('terminal.paste');
+  });
+
+  it('hands Ctrl+V and Shift+Insert to the program on every platform', () => {
+    for (const os of ['windows', 'linux', 'macos'] as const) {
+      for (const owns of [false, true]) {
+        expect(reachesProgram(os, key('v', { ctrlKey: true }), owns), `${os} Ctrl+V, program owns: ${owns}`).toBe(true);
+        expect(reachesProgram(os, key('Insert', { shiftKey: true }), owns), `${os} Shift+Insert, owns: ${owns}`).toBe(true);
+      }
+    }
+  });
+
+  it('scrolls a page on PageUp / PageDown while no program owns the keyboard', () => {
+    for (const os of ['windows', 'linux', 'macos'] as const) {
+      expect(command(os, key('PageUp')), `${os} PageUp`).toBe('terminal.pageUp');
+      expect(command(os, key('PageDown')), `${os} PageDown`).toBe('terminal.pageDown');
+    }
+  });
+
+  it('hands PageUp / PageDown to a program that owns the keyboard', () => {
+    for (const os of ['windows', 'linux', 'macos'] as const) {
+      expect(reachesProgram(os, key('PageUp'), true), `${os} PageUp`).toBe(true);
+      expect(reachesProgram(os, key('PageDown'), true), `${os} PageDown`).toBe(true);
+    }
+  });
+
+  it('follows a rebind: the new chord runs the command and the old one no longer does', () => {
+    const rebound: Keybindings = {
+      ...DEFAULT_KEYBINDINGS,
+      bindings: { ...DEFAULT_KEYBINDINGS.bindings, 'terminal.paste': ['Shift+Insert'], 'terminal.pageUp': ['Alt+PageUp'] },
+    };
+    expect(command('windows', key('Insert', { shiftKey: true }), false, rebound)).toBe('terminal.paste');
+    expect(command('windows', key('V', { ctrlKey: true, shiftKey: true }), false, rebound)).toBeNull();
+    expect(command('windows', key('PageUp', { altKey: true }), false, rebound)).toBe('terminal.pageUp');
+    expect(command('windows', key('PageUp'), false, rebound)).toBeNull();
   });
 });

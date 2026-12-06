@@ -779,7 +779,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
           colour: project.colour,
           rootFolder: project.rootFolder,
         }),
-      onRename: () => setRenamingId(project.id),
+      onRename: () => startRename(project.id),
       onRemove: () => void confirmDelete(project.id, project.name),
       onUnload: (variant) => runUnloadProject(project, variant),
       // #681 — by ID: main looks the root up, because `files.reveal('')` resolves against the ACTIVE
@@ -1091,6 +1091,44 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
     void reorderCategories(withoutDragged);
   };
 
+  /*
+   * Where focus goes when the name box closes by Enter or Escape: the row it renamed (the keyboard rules' name-box
+   * hand-off). A click away leaves focus where the user put it.
+   */
+  const renameReturn = useRef<string | null>(null);
+  useEffect(() => {
+    if (renamingId !== null) return;
+    const id = renameReturn.current;
+    renameReturn.current = null;
+    if (id !== null) focusRow(`project:${id}`);
+  }, [renamingId, focusRow]);
+  // The one way into a project's name box: the row menu's Rename, a double-click and F2.
+  const startRename = (id: string): void => {
+    renameReturn.current = null;
+    setRenamingId(id);
+  };
+
+  /*
+   * 083 re-plan row 21 — F2 on a project row renames it and Delete asks to remove it, as in the File Explorer: the
+   * row menu's own Rename and Remove, so the confirmation and the focus hand-off are theirs.
+   */
+  const onListKeyDown = (e: ReactKeyboardEvent<HTMLUListElement>): void => {
+    const target = e.target as HTMLElement;
+    const editing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+    const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    if (!editing && plain && (e.key === 'F2' || e.key === 'Delete')) {
+      const key = target.closest<HTMLElement>('[data-row-key]')?.dataset.rowKey ?? '';
+      const project = key.startsWith('project:') ? projects.find((p) => p.id === key.slice('project:'.length)) : undefined;
+      if (project) {
+        e.preventDefault();
+        if (e.key === 'F2') startRename(project.id);
+        else void confirmDelete(project.id, project.name);
+        return;
+      }
+    }
+    onTreeKeyDown(e);
+  };
+
   // Double-click a project to rename it inline (alongside the edit form). Keep the
   // inline editor OPEN when the rename is rejected (e.g. a duplicate name) so the
   // user can fix it in place instead of losing their edit; an empty value cancels.
@@ -1243,7 +1281,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
           ref={listRef}
           role="tree"
           aria-label="Projects"
-          onKeyDown={onTreeKeyDown}
+          onKeyDown={onListKeyDown}
           onFocus={onTreeFocus}
         >
           {draggingId !== null && indicatorY !== null ? (
@@ -1453,10 +1491,18 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                     // FR-075 — a drag started inside the open rename field must not move the project.
                     onPointerDown={(e) => e.stopPropagation()}
                     onFocus={(e) => e.target.select()}
-                    onBlur={(e) => void commitRename(project.id, e.target.value)}
+                    onBlur={(e) => {
+                      // Focus moved somewhere on purpose: it stays there.
+                      if (e.relatedTarget !== null) renameReturn.current = null;
+                      void commitRename(project.id, e.target.value);
+                    }}
                     onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+                      // Taken here, so the row focus returns to never reads it and Escape steps out of no mode.
+                      e.preventDefault();
+                      renameReturn.current = project.id;
                       if (e.key === 'Enter') void commitRename(project.id, e.currentTarget.value);
-                      if (e.key === 'Escape') setRenamingId(null);
+                      else setRenamingId(null);
                     }}
                   />
                 ) : (
@@ -1473,7 +1519,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                       focusRow(key);
                       switchProject(project.id);
                     }}
-                    onDoubleClick={() => setRenamingId(project.id)}
+                    onDoubleClick={() => startRename(project.id)}
                   >
                     {/* 057 FR-092 — the mark takes the colour dot's place while the project is marked. */}
                     <ProjectRowLead

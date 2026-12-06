@@ -8,6 +8,7 @@ import {
   firstPanelId,
   cleanupTemp,
   quiesced,
+  pressAction,
   TERMINAL_OUTPUT_TIMEOUT_MS,
 } from './harness.js';
 
@@ -308,7 +309,7 @@ for (const flavour of FLAVOURS) {
           console.log(`[word] ${flavour.label}: Ctrl+Right landed as "${landed}"`);
         });
 
-        await test.step('Ctrl+Home and Ctrl+End scroll the buffer, not the line', async () => {
+        await test.step('scroll to top and bottom scroll the buffer, not the line', async () => {
           /*
            * These are throng's scrollback chords, not line editing: top of buffer and bottom of
            * buffer. An earlier version of this asserted they moved the CURSOR, which is a different
@@ -332,15 +333,16 @@ for (const flavour of FLAVOURS) {
             'the newest output should be on screen before scrolling',
           ).toContain('SCROLLMARK120');
 
-          await win.keyboard.press('Control+Home');
-          await quiesced(term, { what: 'buffer scrolled to top (Ctrl+Home)' });
-          expect(await rows(win, pid), 'Ctrl+Home should show the TOP of the buffer').not.toContain(
+          // 083 re-plan row 14 supersedes Ctrl+Home / Ctrl+End: the scroll commands ship Ctrl+Shift+Home / End.
+          await pressAction(win, 'terminal.scrollToTop');
+          await quiesced(term, { what: 'buffer scrolled to top (terminal.scrollToTop)' });
+          expect(await rows(win, pid), 'scroll to top should show the TOP of the buffer').not.toContain(
             'SCROLLMARK120',
           );
 
-          await win.keyboard.press('Control+End');
-          await quiesced(term, { what: 'buffer scrolled back to bottom (Ctrl+End)' });
-          expect(await rows(win, pid), 'Ctrl+End should return to the newest output').toContain(
+          await pressAction(win, 'terminal.scrollToBottom');
+          await quiesced(term, { what: 'buffer scrolled back to bottom (terminal.scrollToBottom)' });
+          expect(await rows(win, pid), 'scroll to bottom should return to the newest output').toContain(
             'SCROLLMARK120',
           );
         });

@@ -10,7 +10,6 @@ import {
   rectangularSelection,
   type ViewUpdate,
 } from '@codemirror/view';
-import { defaultKeymap } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import {
   caretPosition,
@@ -145,6 +144,8 @@ import {
   columnSelectUp,
   clipboardEventHandlers,
   commandKeymapCompartment,
+  copyLineDownCommand,
+  copyLineUpCommand,
   cutLineCommand,
   editorCommandKeymap,
   gutterCompartment,
@@ -153,7 +154,9 @@ import {
   indentLinesCommand,
   wrapCompartment,
   outdentLinesCommand,
+  panelPickerCommands,
   pasteCommand,
+  throngDefaultKeymap,
 } from './commands.js';
 import { getPanelLanguage } from './editor-language.js';
 import {
@@ -366,6 +369,7 @@ interface FormatCommands {
 }
 
 function commandsFor(deps: {
+  panelId: string;
   lineEnding: () => LineEndingId;
   indent: () => IndentProfile;
   toggleWrap: () => void;
@@ -404,9 +408,14 @@ function commandsFor(deps: {
           'editor.toggleWhitespace': run(() => format.toggleWhitespace()),
         }
       : {}),
+    // 083 re-plan row 20 — Set Language…, shipped unbound.
+    ...panelPickerCommands(deps.panelId),
     'editor.cutLine': cutLineCommand(deps.lineEnding),
     'editor.indentLines': indentLinesCommand(deps.indent),
     'editor.outdentLines': outdentLinesCommand(deps.indent),
+    // 083 re-plan row 18 — shipped unbound; the body menu's Copy Line Up / Down run the same commands.
+    'editor.copyLineUp': copyLineUpCommand,
+    'editor.copyLineDown': copyLineDownCommand,
     'editor.columnSelectUp': columnSelectUp,
     'editor.columnSelectDown': columnSelectDown,
     'editor.columnSelectLeft': columnSelectLeft,
@@ -1938,6 +1947,8 @@ export function useEditor(params: UseEditorParams): void {
           editorFormat: {
             panelId,
             languageName: languageName(getPanelLanguage(panelId)?.languageId ?? 'plaintext'),
+            // 083 re-plan row 20
+            languageChord: firstBinding(kb, 'editor.setLanguage'),
             // 055 FR-024b
             resetLanguage: {
               enabled: getPanelLanguage(panelId)?.source === 'override',
@@ -2012,6 +2023,7 @@ export function useEditor(params: UseEditorParams): void {
           // keymap, so Tab and Shift+Tab threw the moment the user changed ANY keybinding. Nothing
           // caught it: the renderer is compiled by Vite, which strips types without checking them.
           commandsFor({
+            panelId,
             lineEnding: currentLineEnding,
             indent: currentIndent,
             toggleWrap,
@@ -2021,7 +2033,7 @@ export function useEditor(params: UseEditorParams): void {
         ),
       ),
     });
-  }, [keybindings, currentLineEnding, currentIndent, toggleWrap, markdownFoldDeps, formatCommands]);
+  }, [keybindings, panelId, currentLineEnding, currentIndent, toggleWrap, markdownFoldDeps, formatCommands]);
 
   // Mount the CodeMirror view and initialise content.
   useEffect(() => {
@@ -2230,6 +2242,7 @@ export function useEditor(params: UseEditorParams): void {
             editorCommandKeymap(
               keybindingsRef.current,
               commandsFor({
+                panelId,
                 lineEnding: currentLineEnding,
                 indent: currentIndent,
                 toggleWrap,
@@ -2328,6 +2341,10 @@ export function useEditor(params: UseEditorParams): void {
                     open: () => setNavigationModal({ kind: 'gotoLine', panelId }),
                     chord: firstBinding(keybindingsRef.current, 'navigate.gotoLine'),
                   },
+                  copyLineChords: {
+                    up: firstBinding(keybindingsRef.current, 'editor.copyLineUp'),
+                    down: firstBinding(keybindingsRef.current, 'editor.copyLineDown'),
+                  },
                   /*
                    * v1 review (#732) — Find and Replace, the same store actions the chords run (`search.find`,
                    * `search.replace`).
@@ -2397,7 +2414,8 @@ export function useEditor(params: UseEditorParams): void {
               return true;
             },
           }),
-          keymap.of(defaultKeymap),
+          // 083 re-plan row 17 — CodeMirror's keymap, with `Mod-[` / `Mod-]` running throng's outdent and indent.
+          keymap.of(throngDefaultKeymap(currentIndent)),
           // 024 US1: word wrap in a compartment so the toggle/menu/chord flip it live (per document).
           wrapCompartment.of(
             documentWordWrap(wrapDocKey, metaRef.current.settings.defaultWordWrap)

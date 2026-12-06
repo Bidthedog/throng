@@ -99,6 +99,7 @@ export type ActionId =
   | 'file.delete'
   // v1 review (2026-11-28): New Folder, where the toolbar's New folder makes one (004 FR-031).
   | 'file.newFolder'
+  | 'file.newFile'
   // 024 US3 (#85): undo/redo the last file OPERATION — a move, a rename, a delete. Explorer-scoped,
   // so Ctrl+Z means "put that file back" in the tree and "undo my typing" in an editor, which is
   // exactly what a user means by it in each place.
@@ -118,6 +119,8 @@ export type ActionId =
   | 'search.findNext'
   | 'search.findPrevious'
   | 'search.close'
+  | 'search.toggleCaseSensitive'
+  | 'search.toggleWholeWord'
   | 'search.replace'
   | 'search.replaceCurrent'
   | 'search.replaceAll'
@@ -136,6 +139,9 @@ export type ActionId =
   | 'terminal.scrollPageDown'
   | 'terminal.scrollToTop'
   | 'terminal.scrollToBottom'
+  | 'terminal.pageUp'
+  | 'terminal.pageDown'
+  | 'terminal.paste'
   /**
    * 028 (#163) — redraw the focused terminal deliberately. The user's only cure for a mis-rendered
    * terminal used to be dragging a panel divider a pixel or two: an accidental discovery, dependent
@@ -166,6 +172,9 @@ export type ActionId =
   // or its line endings converted. Panel actions with menu items (FR-040); unbound by default.
   | 'editor.reopenWithEncoding'
   | 'editor.changeEncoding'
+  | 'editor.setLanguage'
+  | 'editor.copyLineUp'
+  | 'editor.copyLineDown'
   | 'editor.convertLineEndingsToCr'
   | 'editor.insertLineBreakLf'
   | 'editor.insertLineBreakCr'
@@ -483,6 +492,7 @@ export const COMMAND_SCOPES: CommandScopes = {
   'file.paste': EXPLORER_ONLY,
   'file.delete': EXPLORER_ONLY,
   'file.newFolder': EXPLORER_ONLY,
+  'file.newFile': EXPLORER_ONLY,
   'file.undo': EXPLORER_ONLY,
   'file.redo': EXPLORER_ONLY,
   // Save acts on the active panel's document; it is inert, not wrong, in a terminal.
@@ -499,6 +509,9 @@ export const COMMAND_SCOPES: CommandScopes = {
   'search.findNext': FIND_SURFACES,
   'search.findPrevious': FIND_SURFACES,
   'search.close': FIND_SURFACES,
+  // 083 re-plan row 19: live only while focus is in a find bar, so a shell or editor never loses Alt+C / Alt+W.
+  'search.toggleCaseSensitive': FIND_SURFACES,
+  'search.toggleWholeWord': FIND_SURFACES,
   'search.replace': PANELS,
   'search.replaceCurrent': PANELS,
   'search.replaceAll': PANELS,
@@ -520,6 +533,9 @@ export const COMMAND_SCOPES: CommandScopes = {
   'terminal.scrollPageDown': TERMINAL_ONLY,
   'terminal.scrollToTop': TERMINAL_ONLY,
   'terminal.scrollToBottom': TERMINAL_ONLY,
+  'terminal.pageUp': TERMINAL_ONLY,
+  'terminal.pageDown': TERMINAL_ONLY,
+  'terminal.paste': TERMINAL_ONLY,
   // TERMINAL_ONLY, not PANELS: a redraw has no meaning in an editor or the file tree, and a chord
   // throng consumes never reaches the shell — so the shadow is kept to the one surface that earns it.
   'terminal.redraw': TERMINAL_ONLY,
@@ -538,6 +554,9 @@ export const COMMAND_SCOPES: CommandScopes = {
   'editor.toggleWordWrap': EDITOR_ONLY,
   'editor.reopenWithEncoding': EDITOR_ONLY,
   'editor.changeEncoding': EDITOR_ONLY,
+  'editor.setLanguage': EDITOR_ONLY,
+  'editor.copyLineUp': EDITOR_ONLY,
+  'editor.copyLineDown': EDITOR_ONLY,
   'editor.convertLineEndingsToCr': EDITOR_ONLY,
   'editor.insertLineBreakLf': EDITOR_ONLY,
   'editor.insertLineBreakCr': EDITOR_ONLY,
@@ -815,6 +834,8 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     // Tier 2, Ctrl+Shift+<key>: it acts on the focused pane. A saved file that lacks the action is filled from here on
     // read, so an existing install gets it with no upgrade step. macOS derives Cmd+Shift+N.
     'file.newFolder': ['Ctrl+Shift+N'],
+    // 083 re-plan row 22: VS Code ships New File unbound in its explorer, and so does throng.
+    'file.newFile': [],
     'file.undo': ['Ctrl+Z'],
     'file.redo': ['Ctrl+Y'],
     'editor.save': ['Ctrl+S'],
@@ -826,6 +847,9 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     'search.findNext': ['F3'],
     'search.findPrevious': ['Shift+F3'],
     'search.close': ['Escape'],
+    // 083 re-plan row 19: VS Code's find-widget toggles, handled only while focus is in a find bar.
+    'search.toggleCaseSensitive': ['Alt+C'],
+    'search.toggleWholeWord': ['Alt+W'],
     'search.replace': ['Ctrl+H'],
     'search.replaceCurrent': ['Alt+Enter'],
     'search.replaceAll': ['Ctrl+Alt+Enter'],
@@ -847,8 +871,17 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     'terminal.scrollLineDown': ['Ctrl+Shift+ArrowDown'],
     'terminal.scrollPageUp': ['Shift+PageUp'],
     'terminal.scrollPageDown': ['Shift+PageDown'],
-    'terminal.scrollToTop': ['Ctrl+Home'],
-    'terminal.scrollToBottom': ['Ctrl+End'],
+    /*
+     * 083 re-plan row 14: Ctrl+Home / Ctrl+End delete typed input at a PowerShell prompt (PSReadLine's Windows mode:
+     * BackwardDeleteInput / ForwardDeleteInput) and in cmd, so the scroll moves to Windows Terminal's Ctrl+Shift form.
+     */
+    'terminal.scrollToTop': ['Ctrl+Shift+Home'],
+    'terminal.scrollToBottom': ['Ctrl+Shift+End'],
+    // The plain pager keys, registered so they can be rebound; they scroll only while no program reads input.
+    'terminal.pageUp': ['PageUp'],
+    'terminal.pageDown': ['PageDown'],
+    // 083 re-plan D3: paste on Ctrl+Shift+V, the Linux terminals' chord, so Ctrl+V always reaches the shell or program.
+    'terminal.paste': ['Ctrl+Shift+V'],
     /*
      * Ctrl+F5 — "hard refresh" in every browser and Visual Studio, so users guess it.
      *
@@ -884,6 +917,10 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     // enough to spend a chord on by default.
     'editor.reopenWithEncoding': [],
     'editor.changeEncoding': [],
+    // 083 re-plan rows 18 and 20: unbound, reached from the menus; VS Code's duplicate-line chord is column select's.
+    'editor.setLanguage': [],
+    'editor.copyLineUp': [],
+    'editor.copyLineDown': [],
     'editor.convertLineEndingsToCr': [],
     'editor.insertLineBreakLf': [],
     'editor.insertLineBreakCr': [],
@@ -1053,6 +1090,13 @@ export const MACOS_BINDING_OVERRIDES: Readonly<Record<string, readonly string[]>
   'markdown.collapseAllInside': ['Ctrl+M,Shift+S'],
   'markdown.expandAllInside': ['Ctrl+M,Shift+E'],
   'terminal.redraw': ['Shift+Meta+F5'],
+  // Cmd never reaches the shell, so macOS keeps Cmd+Home / Cmd+End and pastes on Cmd+V.
+  'terminal.scrollToTop': ['Meta+Home'],
+  'terminal.scrollToBottom': ['Meta+End'],
+  'terminal.paste': ['Meta+V'],
+  // Option+C and Option+W type characters on macOS; VS Code's find toggles there are Option+Cmd+C and Option+Cmd+W.
+  'search.toggleCaseSensitive': ['Alt+Meta+C'],
+  'search.toggleWholeWord': ['Alt+Meta+W'],
   'navigate.back': ['Meta+['],
   'navigate.forward': ['Meta+]'],
   'editor.columnSelectUp': ['Ctrl+Shift+Alt+ArrowUp'],

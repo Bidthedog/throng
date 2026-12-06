@@ -133,7 +133,8 @@ A program that sets its own title always wins over the template.
 Copy and paste keep clear of the keys your shell uses, so moving text in and out never interrupts the running program.
 
 1. Select text and right-click it, then choose **Copy**. **Ctrl+C** stays the interrupt key.
-2. Paste with your system's terminal paste chord. A middle click never pastes.
+2. Paste with [Ctrl+Shift+V](../../docs/key-bindings.md#terminal.paste) (Cmd+V on a Mac). **Ctrl+V** goes to the shell or the
+   running program, as it does in other Linux terminals. A middle click never pastes.
 3. Drag a file from the File Explorer into the terminal to type its path. The path reaches the shell as one
    argument whatever the name holds, and a drop never runs a command.
 4. When the program in the terminal has not turned on bracketed paste, pasting text that holds a line break shows
@@ -162,7 +163,8 @@ Find reads the scrollback and types nothing at the shell.
 A terminal keeps the mouse wheel and the keys your shell needs. throng takes a few chords of its own, all listed in the reference.
 
 1. Scroll with the mouse wheel, or **Shift+PageUp** and **Shift+PageDown** a screen at a time.
-2. Jump to the oldest line with **Ctrl+Home** and back to the newest with **Ctrl+End**.
+2. Jump to the oldest line with **Ctrl+Shift+Home** and back to the newest with **Ctrl+Shift+End**. At an idle prompt
+   **PageUp** and **PageDown** scroll too.
 3. In full-screen programs such as `vim` and `htop`, the program owns the keys and the wheel.
 
 The reserved keys always reach the shell: see [Terminal bindings](../../docs/key-bindings.md#terminal) and

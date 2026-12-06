@@ -92,7 +92,7 @@ How much gets logged is a [Logging setting](../../docs/preferences.md#logging).
 
 A report with the version, the steps and the logs is the one that gets fixed fastest.
 
-1. Click the cog and choose **About throng**; note the version.
+1. Click the cog and choose **About throng**; note the version. **Esc** closes it.
 2. Grab the logs (see the previous task).
 3. [Open an issue](https://github.com/Bidthedog/throng/issues) with the version, what you did, what you
    expected and what happened, and attach the logs.
