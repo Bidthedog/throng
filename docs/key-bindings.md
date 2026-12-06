@@ -40,7 +40,7 @@ terminal needs them: `Ctrl+Shift+T` Quick Open,
 `Ctrl+Shift+F` / `Ctrl+Shift+H` Find / Replace in Files, `Ctrl+Shift+S` Save All, `Ctrl+Alt+S`
 Save As, `Ctrl+Alt+Enter` Replace All, `` Ctrl+` `` / `` Ctrl+Shift+` `` panel cycling,
 `Shift+Alt+Enter` maximise, `Shift+Alt+Arrow` column selection, `Ctrl+Shift+N` New Folder,
-`Ctrl+Shift+Up` / `Down` terminal line scrolling, the function keys (`F1`, `F2`, `F3`, `F11`,
+`Ctrl+Shift+Up` / `Down`, `Ctrl+Shift+Home` / `End` and `Ctrl+Shift+V` in a terminal (Windows Terminal's chords), the function keys (`F1`, `F2`, `F3`, `F11`,
 `Shift+F10`) and the Menu key. Two-key chords such as `Ctrl+E,W` word wrap sit outside the pattern
 too.
 
@@ -48,6 +48,11 @@ too.
 `Ctrl+U`, `Ctrl+K`, `Ctrl+R`, `Ctrl+L` and `Ctrl+Q` are never bound where a terminal is live. Where a
 default uses one of them (`Ctrl+C`/`Ctrl+Z` in File Explorer, `Ctrl+G` and `Ctrl+E,W` in an editor),
 its scope keeps it out of every terminal, so the shell still receives the key.
+
+**A laptop keyboard types every default**, with **Fn** for Home, End, Page Up and Page Down. Only these commands
+need one of those keys: the split commands (`End`, then an arrow), next and previous tab and project (`Page Down` /
+`Page Up`), and a terminal's paging and scroll-to-top and bottom keys. Every keypad and Menu-key default has a twin
+on the main keys.
 
 **Where a chord names `+`, it means the `+` key.** `Ctrl+Shift+Alt++` is Ctrl, Shift and Alt held
 with the key that shares `=` on a UK or US keyboard. The keypad `+` and `-` are the same binding as
@@ -710,6 +715,18 @@ Create a folder in the selected folder, or beside the selected file.
 
 The folder is made where the toolbar's New folder makes one: inside the selected folder, beside a selected file, or at the project's root with nothing selected. It opens for its name straight away, and the File Explorer's right-click menu shows the key beside New Folder.
 
+### New file
+
+**Cog › Key Bindings › File Explorer**
+
+`file.newFile`
+
+Create a file in the selected folder, or beside the selected file. Unbound by default.
+
+**Default:** *(unbound)* · **Scope:** File Explorer
+
+The file is made where the right-click menu's New File makes one, and opens for its name straight away.
+
 ### Undo file operation
 
 **Cog › Key Bindings › File Explorer**
@@ -846,6 +863,8 @@ Indent every line the selection touches, or insert one level of indentation at t
 
 **Default:** `Tab` · **Scope:** Editor
 
+`Ctrl+]` (Cmd+] on a Mac) indents the same way.
+
 ### Outdent
 
 **Cog › Key Bindings › Editor**
@@ -855,6 +874,8 @@ Indent every line the selection touches, or insert one level of indentation at t
 Remove one level of indentation from every line the selection touches.
 
 **Default:** `Shift+Tab` · **Scope:** Editor
+
+`Ctrl+[` (Cmd+[ on a Mac) outdents the same way.
 
 ### Column select up
 
@@ -943,6 +964,40 @@ Choose the encoding throng saves the focused editor's document in. Unbound by de
 **Default:** *(unbound)* · **Scope:** Editor
 
 Choose the encoding the focused editor's document is saved in. The document is marked changed and you can undo it; nothing is written until you save.
+
+### Set Language…
+
+**Cog › Key Bindings › Editor**
+
+`editor.setLanguage`
+
+Choose the language the focused editor highlights its file as. Unbound by default.
+
+**Default:** *(unbound)* · **Scope:** Editor
+
+Opens the same list as the language button on the editor's status bar.
+
+### Copy line up
+
+**Cog › Key Bindings › Editor**
+
+`editor.copyLineUp`
+
+Duplicate the current line or selection above it. Unbound by default.
+
+**Default:** *(unbound)* · **Scope:** Editor
+
+### Copy line down
+
+**Cog › Key Bindings › Editor**
+
+`editor.copyLineDown`
+
+Duplicate the current line or selection below it. Unbound by default.
+
+**Default:** *(unbound)* · **Scope:** Editor
+
+VS Code duplicates a line on `Shift+Alt+ArrowUp` / `ArrowDown`, which throng gives to [column select](#editor.columnSelectUp); bind these two to whatever suits you. Both are on the editor's right-click menu.
 
 ### Convert to LF
 
@@ -1313,6 +1368,30 @@ Close the find bar and clear its highlights.
 
 **Default:** `Escape` · **Scope:** Editor · Terminal · Preview
 
+### Toggle match case
+
+**Cog › Key Bindings › Search**
+
+`search.toggleCaseSensitive`
+
+Turn match case on or off while focus is in a find bar.
+
+**Default:** `Alt+C` · **Scope:** Editor · Terminal · Preview
+
+Works only while focus is in a find bar, so a shell or an editor never loses `Alt+C`.
+
+### Toggle whole word
+
+**Cog › Key Bindings › Search**
+
+`search.toggleWholeWord`
+
+Turn whole-word matching on or off while focus is in a find bar.
+
+**Default:** `Alt+W` · **Scope:** Editor · Terminal · Preview
+
+Works only while focus is in a find bar, so a shell or an editor never loses `Alt+W`.
+
 ### Replace
 
 **Cog › Key Bindings › Search**
@@ -1425,7 +1504,9 @@ Scroll the terminal view down by one screen.
 
 Jump to the oldest retained line of scrollback.
 
-**Default:** `Ctrl+Home` · **Scope:** Terminal
+**Default:** `Ctrl+Shift+Home` · **Scope:** Terminal
+
+`Ctrl+Home` stays with the shell: PowerShell and cmd delete what you have typed back to the start of the line on it.
 
 ### Scroll to bottom
 
@@ -1435,7 +1516,45 @@ Jump to the oldest retained line of scrollback.
 
 Jump to the newest output and resume following it.
 
-**Default:** `Ctrl+End` · **Scope:** Terminal
+**Default:** `Ctrl+Shift+End` · **Scope:** Terminal
+
+`Ctrl+End` stays with the shell: PowerShell and cmd delete what you have typed to the end of the line on it.
+
+### Page up
+
+**Cog › Key Bindings › Terminal**
+
+`terminal.pageUp`
+
+Scroll the scrollback up a page while no program is reading input.
+
+**Default:** `PageUp` · **Scope:** Terminal
+
+At an idle prompt `PageUp` scrolls the terminal, as in Windows Terminal; while a program reads input (an editor, a pager, Claude Code), it goes to that program.
+
+### Page down
+
+**Cog › Key Bindings › Terminal**
+
+`terminal.pageDown`
+
+Scroll the scrollback down a page while no program is reading input.
+
+**Default:** `PageDown` · **Scope:** Terminal
+
+The same rule as Page up.
+
+### Paste
+
+**Cog › Key Bindings › Terminal**
+
+`terminal.paste`
+
+Paste the clipboard into the focused terminal.
+
+**Default:** `Ctrl+Shift+V` · **Scope:** Terminal
+
+`Ctrl+V` always reaches the shell or the running program: quoted insert at a bash prompt, visual block in vim.
 
 ### Refresh / redraw terminal
 
@@ -1517,6 +1636,11 @@ different:
 | Collapse all inside section | `markdown.collapseAllInside` | `Ctrl+M,Shift+S` | macOS keeps Cmd+M |
 | Expand all inside section | `markdown.expandAllInside` | `Ctrl+M,Shift+E` | macOS keeps Cmd+M |
 | Redraw terminal | `terminal.redraw` | `Shift+Cmd+F5` | macOS keeps Cmd+F5 for VoiceOver |
+| Scroll to top | `terminal.scrollToTop` | `Cmd+Home` | Cmd never reaches the shell, so no Shift is needed |
+| Scroll to bottom | `terminal.scrollToBottom` | `Cmd+End` | Cmd never reaches the shell |
+| Paste | `terminal.paste` | `Cmd+V` | The Mac convention; Cmd never reaches the shell |
+| Toggle match case | `search.toggleCaseSensitive` | `Option+Cmd+C` | Option+C types a character; VS Code's Mac chord |
+| Toggle whole word | `search.toggleWholeWord` | `Option+Cmd+W` | Option+W types a character; VS Code's Mac chord |
 | Back | `navigate.back` | `Cmd+[` | The Mac convention |
 | Forward | `navigate.forward` | `Cmd+]` | The Mac convention |
 | Column select up | `editor.columnSelectUp` | `Ctrl+Option+Shift+ArrowUp` | Option+Arrow keeps moving by word |

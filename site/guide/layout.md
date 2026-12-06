@@ -231,7 +231,8 @@ Projects header. A pane you have hidden, or a panel you have minimised, drops ou
    and leave focus where it is, unless it was inside the pane they hid. A panel's Focus Mode button
    works the same way: focus stays on it in Focus Mode and out.
 8. On a project, sub-workspace or notification, **Right** and **Left** move between its buttons, and the row stays
-   highlighted, so you can see which one they act on.
+   highlighted, so you can see which one they act on. On a project or sub-workspace, **F2** renames it and **Delete**
+   removes the project or destroys the sub-workspace, after the same confirmations as its menu.
 9. Cancel a new project or sub-workspace with **Esc**, or finish with the File Explorer toolbar's **New folder**,
    **Delete**, **Quick Open** or **Find in Files** (Esc in its search box), and focus goes back to the button you started from. Tab back into a header or toolbar
    and focus lands on the button you last left it on.
