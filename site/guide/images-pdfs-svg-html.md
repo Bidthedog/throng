@@ -32,7 +32,9 @@ long manual opens fast.
 2. Choose a page layout and zoom.
 3. Press **Ctrl+G** to go to a page, or **Ctrl+F** to find text.
 
-You can select text and follow links as you would in any PDF reader.
+You can select text and follow links as you would in any PDF reader. Working inside the PDF from the keyboard,
+**Tab** goes from link to link through the whole document, turning to each link's page as it reaches it. Past the
+last link it goes to the view's buttons, and from the last button back to the first link.
 
 ## View an SVG
 

@@ -22,7 +22,7 @@ and its **scope**: where the chord is live. The **?** beside a command in the Ke
 A command live in several places lists each of them. throng acts on a chord only where its command
 is live. Anywhere else, the key goes to whatever has focus, a shell included.
 
-These are the defaults on Windows and Linux. [The focus moves need the keypad on Linux](linux.md#key-bindings), because the desktop keeps the arrow keys. On a Mac, Cmd takes Ctrl's place in every application chord: see [On macOS](#on-macos).
+These are the defaults on Windows and Linux. [On Linux the panel moves have no arrow chord](linux.md#key-bindings), because the desktop keeps the arrow keys. On a Mac, Cmd takes Ctrl's place in every application chord: see [On macOS](#on-macos).
 
 ## How the defaults are laid out
 
@@ -208,9 +208,9 @@ Focus Mode: let the focused panel fill its tab's middle section (Enter Focus Mod
 
 Mark the focused panel for attention, or clear its mark.
 
-**Default:** `Ctrl+Alt+G` · **Scope:** Everywhere
+**Default:** `Ctrl+Alt+F` (`Option+Cmd+G` on a Mac) · **Scope:** Everywhere
 
-Does what the panel menu's **Flag** row does, or its **Unflag** row when the panel already holds a mark; both rows show the key. A blank panel has nothing to flag, and with a side pane focused the key does nothing. On a Czech or Hungarian layout AltGr+G types `]`, so rebind it there.
+Does what the panel menu's **Flag** row does, or its **Unflag** row when the panel already holds a mark; both rows show the key. A blank panel has nothing to flag, and with a side pane focused the key does nothing. On a Czech or Hungarian layout AltGr+F types `[`, so rebind it there. In a terminal it takes the place of bash's Ctrl+Alt+F (forward one shell word) and Emacs's (forward one expression).
 
 ### Focus panel to the left
 
@@ -220,9 +220,9 @@ Does what the panel menu's **Flag** row does, or its **Unflag** row when the pan
 
 Move the active panel focus to the adjacent panel on the left.
 
-**Default:** `Ctrl+Shift+Alt+ArrowLeft` · **Scope:** Everywhere
+**Default:** `Ctrl+Shift+Alt+J`, `Ctrl+Shift+Alt+ArrowLeft` · **Scope:** Everywhere
 
-Move focus to the adjacent panel on the left.
+Move focus to the adjacent panel on the left. I, J, K and L sit like the arrow keys. Linux ships the letter alone: the desktop keeps `Ctrl+Shift+Alt` with the arrows.
 
 ### Focus panel to the right
 
@@ -232,9 +232,9 @@ Move focus to the adjacent panel on the left.
 
 Move the active panel focus to the adjacent panel on the right.
 
-**Default:** `Ctrl+Shift+Alt+ArrowRight` · **Scope:** Everywhere
+**Default:** `Ctrl+Shift+Alt+L`, `Ctrl+Shift+Alt+ArrowRight` · **Scope:** Everywhere
 
-Move focus to the adjacent panel on the right.
+Move focus to the adjacent panel on the right. I, J, K and L sit like the arrow keys. Linux ships the letter alone: the desktop keeps `Ctrl+Shift+Alt` with the arrows.
 
 ### Focus panel above
 
@@ -244,9 +244,9 @@ Move focus to the adjacent panel on the right.
 
 Move the active panel focus to the adjacent panel above.
 
-**Default:** `Ctrl+Shift+Alt+ArrowUp` · **Scope:** Everywhere
+**Default:** `Ctrl+Shift+Alt+I`, `Ctrl+Shift+Alt+ArrowUp` · **Scope:** Everywhere
 
-Move focus to the adjacent panel above.
+Move focus to the adjacent panel above. I, J, K and L sit like the arrow keys. Linux ships the letter alone: the desktop keeps `Ctrl+Shift+Alt` with the arrows.
 
 ### Focus panel below
 
@@ -256,9 +256,9 @@ Move focus to the adjacent panel above.
 
 Move the active panel focus to the adjacent panel below.
 
-**Default:** `Ctrl+Shift+Alt+ArrowDown` · **Scope:** Everywhere
+**Default:** `Ctrl+Shift+Alt+K`, `Ctrl+Shift+Alt+ArrowDown` · **Scope:** Everywhere
 
-Move focus to the adjacent panel below.
+Move focus to the adjacent panel below. I, J, K and L sit like the arrow keys. Linux ships the letter alone: the desktop keeps `Ctrl+Shift+Alt` with the arrows.
 
 ### Cycle focus forward
 
@@ -355,9 +355,9 @@ Enter or leave fullscreen mode.
 
 Show or hide the Projects & Sub-workspaces sidebar pane.
 
-**Default:** `Ctrl+Shift+Alt+J` · **Scope:** Everywhere
+**Default:** `Ctrl+Shift+Alt+U` · **Scope:** Everywhere
 
-Show or hide the Projects & Sub-workspaces pane.
+Show or hide the Projects & Sub-workspaces pane. U sits left of I, on the side the pane is.
 
 ### Toggle File Explorer
 
@@ -367,7 +367,9 @@ Show or hide the Projects & Sub-workspaces pane.
 
 Show or hide the File Explorer pane.
 
-**Default:** `Ctrl+Shift+Alt+K` · **Scope:** Everywhere
+**Default:** `Ctrl+Shift+Alt+O` · **Scope:** Everywhere
+
+Show or hide the File Explorer pane. O sits right of I, on the side the pane is.
 
 ### Resource Monitor
 
@@ -493,6 +495,30 @@ Open a searchable list of every tab in the window and jump to the one you choose
 
 Open a searchable list of every tab in the window: type to filter, **Up**/**Down** to move, **Enter** to choose. Works at any tab count, from a focused terminal too.
 
+### Next tab
+
+**Cog › Key Bindings › Tabs**
+
+`tabs.next`
+
+Show the tab to the right of the active one, wrapping round to the first.
+
+**Default:** `Ctrl+Shift+PageDown` · **Scope:** Everywhere
+
+Show the tab to the right of the active one, wrapping round to the first. A tab's menu has it as **Next Tab**, stepping from that tab. VS Code's `Ctrl+PageDown` is left to the terminal: PowerShell scrolls the console with it on Windows, Vim switches its own tabs and Emacs scrolls sideways. With Shift added, no shell or common terminal program reads it.
+
+### Previous tab
+
+**Cog › Key Bindings › Tabs**
+
+`tabs.previous`
+
+Show the tab to the left of the active one, wrapping round to the last.
+
+**Default:** `Ctrl+Shift+PageUp` · **Scope:** Everywhere
+
+Show the tab to the left of the active one, wrapping round to the last. A tab's menu has it as **Previous Tab**. `Ctrl+PageUp` is left to the terminal, for the same reason as Next tab.
+
 ## Navigate
 
 ### Quick Open
@@ -552,15 +578,16 @@ way out of a terminal or an editor. Works from a focused terminal. See
 
 `focus.panel`
 
-Step out one level: from a panel's content to its body, then to the whole panel.
+Step out one keyboard mode: from Panel Body Mode to Panel Mode, to Workspace Mode, to App Mode.
 
 **Default:** `Ctrl+Shift+Alt+Z` · **Scope:** Everywhere
 
-From a panel's content, an editor or a terminal, selects the panel's body; there **Tab** moves between the panel's
-title bar, body and status bar, and **Enter** on the body goes back in. Pressed again, selects the whole panel, where
-**Tab** moves on to the next part of the window and **Enter** returns to the body. Outside a panel, selects the
-active panel. Works from a focused terminal. See
-[Move around with the keyboard](../site/guide/layout.md#move-around-with-the-keyboard).
+From a panel's content (Panel Body Mode), an editor or a terminal, highlights the panel's body (Panel Mode); there
+**Tab** moves between the panel's title bar, body and status bar, and **Enter** on the body goes back in. Pressed
+again, highlights the whole panel (Workspace Mode), where the arrows and **Tab** move between the tab's panels. Pressed
+again, highlights the whole workspace (App Mode), where **Tab** moves on to the next part of the window. Outside the
+workspace, highlights the active panel. Works from a focused terminal, where **Esc** stays the program's. See
+[Work inside a panel: Panel Body Mode](../site/guide/layout.md#work-inside-a-panel-panel-body-mode).
 
 ### Go to previous section
 
@@ -1479,6 +1506,7 @@ different:
 | Cycle focus forward | `focus.cycle` | `` Ctrl+` `` | macOS keeps `` Cmd+` `` for switching windows |
 | Cycle focus backward | `focus.cycleBack` | `` Ctrl+Shift+` `` | macOS keeps `` Shift+Cmd+` `` |
 | Replace | `search.replace` | `Option+Cmd+F` | macOS keeps Cmd+H for Hide |
+| Flag or unflag the panel | `panel.toggleFlag` | `Option+Cmd+G` | `Option+Cmd+F` is Replace |
 | Toggle fullscreen | `view.fullscreen` | `Ctrl+Cmd+F` | The Mac's own full-screen chord; F11 shows the desktop |
 | Toggle section | `markdown.toggleSection` | `Ctrl+M,M` | macOS keeps Cmd+M for Minimise |
 | Toggle all sections | `markdown.toggleAll` | `Ctrl+M,L` | macOS keeps Cmd+M |
@@ -1529,8 +1557,9 @@ does nothing visible: throng waits for the next key.
 the same way on every layout. Three consequences:
 
 - **Letters are the key in the US position.** On a French AZERTY keyboard, `Ctrl+Shift+Alt+M` (Focus
-  File Explorer) is the key labelled **,**. B, G, N, J, K and V sit in the same place on AZERTY and
-  QWERTZ as on a UK or US keyboard, so the three focus chords still run left to right.
+  File Explorer) is the key labelled **,**. B, G, N, I, J, K, L, U, O and V sit in the same place on
+  AZERTY and QWERTZ as on a UK or US keyboard, so the three focus chords still run left to right and
+  I, J, K and L still sit like the arrows.
 - **The window zoom's + and - are the two keys right of 0**, whatever they are labelled: on a
   German keyboard, `Ctrl+Shift+Alt` with **ß** zooms out and with **´** zooms in. On Nordic layouts
   the key labelled **+** is in the US **-** position, so Ctrl+Shift+Alt with it zooms **out**. The
@@ -1538,19 +1567,21 @@ the same way on every layout. Three consequences:
   row.
 - **A few AltGr+Shift characters are taken.** Where AltGr+Shift types a character on a key a
   Ctrl+Shift+Alt chord uses, the chord wins and the character doesn't type: **Ń** (N) on Polish
-  (programmer's); **Ñ** (N) and **Þ** (T) on US-International; and **Ț** (T) on Romanian
-  (Programmers). On Windows the window zoom's three keys can take one too where a layout puts an
-  AltGr+Shift character there, such as **—** on the Polish **-** key. B, G, M, J, K and V
-  carry no AltGr+Shift character on any of these layouts, and no default uses P or F, so
-  US-International's **Ö** (P) types. If you type one of these, rebind the chord. Characters typed
+  (programmer's), with **Ł** (L, Focus panel to the right) and **Ó** (O, Toggle File Explorer) on
+  the same layout; **Ñ** (N), **Þ** (T), **Í** (I), **Ú** (U), **Ø** (L) and **Ó** (O) on
+  US-International; and **Ț** (T) and **Î** (I) on Romanian (Programmers). On Windows the window
+  zoom's three keys can take one too where a layout puts an AltGr+Shift character there, such as
+  **—** on the Polish **-** key. B, G, M, J, K and V carry no AltGr+Shift character on any of these
+  layouts, and no default uses P or F, so US-International's **Ö** (P) types. If you type one of these, rebind the chord. Characters typed
   with AltGr *without* Shift (**€**, **@**, **{**, **µ** and the rest) still type.
 
-**The Ctrl+Alt panel chords follow the character**, so they never take an AltGr character. On a
-layout where AltGr makes `Ctrl+Alt+-` type something, use **Ctrl+Wheel** over the panel instead. On a
-UK or US keyboard `Ctrl+Alt++` also fires from the **=** key without Shift, so stepping the panel
-zoom needs no keypad, and neither does resetting it: `Ctrl+Alt+0` on the main row, or
-`Ctrl+MiddleClick`. Where AltGr+0 types a character (`}` on German, `@` on AZERTY), it keeps typing
-it; use `Ctrl+MiddleClick` there.
+**The Ctrl+Alt panel chords follow the key's position too, unless AltGr types a character there.**
+`Ctrl+Alt++` and `Ctrl+Alt+-` are the two keys right of 0, `Ctrl+Alt+0` is the 0 key whether or not
+it needs Shift for the digit (French, Czech), and `Ctrl+Alt+F` is the F key. On Linux, where AltGr
+is a key of its own, that holds on every layout. On Windows, `Ctrl+Alt` is AltGr, so where AltGr
+types a character on the key (`\` on the German **ß**, `}` on German 0, `@` on AZERTY 0) the
+character types and the chord does nothing. Use the keypad **+**, **-** and **0**, **Ctrl+Wheel** or
+`Ctrl+MiddleClick` over the panel there, or rebind the chord.
 
 **NumLock makes no difference.** Windows reports a keypad key pressed with Shift and NumLock on as a
 different key with Shift released; throng restores the Shift, so `Ctrl+Shift+Alt+Numpad0` resets

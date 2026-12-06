@@ -30,6 +30,19 @@ tree itself stays where you clicked it, so the rows never move under the pointer
 the **Follow the active file** toggle at the right of the File Explorer toolbar, or the
 [Follow the active file](../../docs/preferences.md#explorer.autoRevealActiveFile) setting.
 
+## Use the File Explorer toolbar
+
+**The row of buttons under the File Explorer's header**
+
+The toolbar acts on the tree and on the files you have selected in it.
+
+1. **Expand** opens the next level of folders under the selection; **Collapse all** folds the whole tree.
+2. **Quick Open** finds a file by name; **Find in Files** searches the project's text.
+3. **New folder** creates a folder in the selected folder; **Delete** sends the selection to the bin.
+4. **Follow the active file**, at the right, turns on and off the tree following the file you work in.
+5. From the keyboard, Tab to the toolbar, move along it with **Left** and **Right**, and press **Enter** on a
+   button. When what it opened closes, focus comes back to the button.
+
 ## Select several files
 
 **File Explorer**

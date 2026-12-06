@@ -38,6 +38,21 @@ the panel and open one there. Any other file makes the panel flash and opens not
 
 To start again, choose **Clear panel type** from the panel's menu; it goes back to blank.
 
+## Use the tab strip
+
+**The strip along the top of the workspace**
+
+The tab strip holds the project's tabs, each its own arrangement of panels, and the buttons that manage them.
+
+1. Click a tab to open it. Drag it along the strip to reorder it, and click its ✕ to destroy it.
+2. Click **New tab** at the end of the strip to add a tab. Drop a panel's header on it to move that panel into a
+   new tab.
+3. When there are more tabs than fit, the arrows at each end scroll to the hidden ones, and **Show all tabs** (▾)
+   lists every tab.
+4. From the keyboard, Tab to the strip, move along its tabs and buttons with **Left** and **Right**, and press
+   **Enter** to open a tab. **Ctrl+Shift+PageDown** and **Ctrl+Shift+PageUp** go to the next and previous tab
+   from anywhere.
+
 ## Add, rename, reorder and close tabs
 
 **The tab strip along the top of the workspace**
@@ -65,6 +80,8 @@ The tab list finds any tab by name, however many the strip holds.
 1. Click **▾** at the end of the tab strip, or press **Ctrl+Shift+Alt+T**.
 2. Type part of the tab's name.
 3. Pick it with the arrow keys and **Enter**. Opened from **▾** with the keyboard, focus stays on **▾**.
+4. To step to the neighbouring tab, press **Ctrl+Shift+PageDown** or **Ctrl+Shift+PageUp**, from anywhere, a
+   terminal included. Or right-click a tab and choose **Next Tab** or **Previous Tab**. They wrap round at the ends.
 
 A crowded strip also scrolls, with arrows and counts at either end, and resting on a tab shows its popover.
 
@@ -145,21 +162,52 @@ Every zoom chord is in the [Zoom reference](../../docs/key-bindings.md#zoom).
 
 ## Show and hide the side panes
 
-**Each pane's arrow button, or anywhere (Ctrl+Shift+Alt+J / K)**
+**Each pane's arrow button, or anywhere (Ctrl+Shift+Alt+U / O)**
 
 Each side pane folds to a slim rail, leaving its width to the workspace.
 
-1. Click the arrow on a side pane to collapse it, or press **Ctrl+Shift+Alt+J** (Projects) or
-   **Ctrl+Shift+Alt+K** (File Explorer).
+1. Click the arrow on a side pane to collapse it, or press **Ctrl+Shift+Alt+U** (Projects) or
+   **Ctrl+Shift+Alt+O** (File Explorer).
 2. A collapsed pane becomes a slim rail with a summary; click it to open the pane again.
 
 On a narrow window the panes fold away by themselves. Each project remembers which are open.
+
+## Read the status bar
+
+**The strip along the bottom of the window**
+
+The status bar shows the state of throng at a glance: where you are working, which keyboard mode you are in, and
+what throng is using.
+
+1. On the left, read the active project's folder.
+2. In the middle, read the keyboard mode: outlined in App Mode, filled in the others. The modes are explained in
+   [Move around with the keyboard](#move-around-with-the-keyboard).
+3. On the right, read throng's own CPU, memory, GPU and disk use. Click the figures to open the Resource Monitor
+   ([See what throng is using](resources.md#see-what-throng-is-using)).
+4. If throng's terminal service stops, a warning appears at the right-hand end. Click it to restart the service.
+
+## Use the title bar's buttons
+
+**The right-hand end of the title bar**
+
+The buttons at the right of the title bar reach throng's settings and help, and size the window.
+
+1. Click the cog for throng's menu: **Settings**, **Key Bindings**, **Themes**, the logs folder, the Resource
+   Monitor, help and **About throng**.
+2. Click **?** to open this guide at the page for whatever has focus. **F1** does the same from anywhere.
+3. Minimise, maximise or close the window with the last three buttons.
+4. From the keyboard, Tab to the buttons and move along them with **Left** and **Right**.
 
 ## Move around with the keyboard
 
 **Anywhere**
 
-The window is a ring of sections, and **Tab** walks it. Each section draws a highlight round itself while the
+The keyboard works in four modes, one inside the next: **App Mode** walks the window, **Workspace Mode** moves
+between the panels of a tab, **Panel Mode** moves round one panel, and **Panel Body Mode** works inside it. **Enter**
+goes one mode in and **Esc** one mode out. The middle of the status bar names the mode you are in, outlined in App
+Mode and filled in the others. This section is App Mode; the three after it cover the others.
+
+In App Mode the window is a ring of sections, and **Tab** walks it. Each section draws a highlight round itself while the
 keyboard is in it, and nothing takes focus away from it until you press **Enter** or an arrow key. The ring runs:
 the Projects header, the project list, the Sub-workspaces header, the sub-workspace list, the tab strip, the
 workspace body, the File Explorer header, its toolbar, the file tree, the Notifications header, the notification
@@ -172,15 +220,15 @@ Projects header. A pane you have hidden, or a panel you have minimised, drops ou
    through a list. On a project category's header,
    **Left** folds the category and **Right** unfolds it.
 3. In the tab strip, press **Enter** to open the highlighted tab.
-4. On the workspace body, the active panel is highlighted. Press **Ctrl+Shift+Alt+Arrows** to move the highlight to
-   the panel in that direction (the arrow keys alone do nothing here). Press **Enter** to work inside the panel.
-5. Inside a panel, **Tab** belongs to the panel: a terminal completes with it and an editor indents with it. Press
-   **Ctrl+Shift+Alt+S** to go on to the next section, or **Ctrl+Shift+Alt+A** to go back to the one before. Both work
-   from anywhere in the window.
+4. On the workspace, the whole of it is highlighted. Press **Enter** to move between its panels in
+   [Workspace Mode](#move-between-panels-workspace-mode).
+5. Press **Ctrl+Shift+Alt+S** to go on to the next section, or **Ctrl+Shift+Alt+A** to go back to the one before.
+   Both work from anywhere in the window, inside a panel too.
 6. Press **Ctrl+Shift+Alt+B**, **N** or **M** to jump straight to Projects, the workspace or the File Explorer, and
    **Shift+F10** to open the menu for whatever has focus.
-7. Hide or show a side pane from the keyboard (its Hide or Show button, **Ctrl+Shift+Alt+J** or **Ctrl+Shift+Alt+K**)
-   and focus lands on the button that undoes it, so **Enter** toggles it straight back. A panel's Focus Mode button
+7. Press **Enter** on a side pane's Hide or Show button and focus lands on the button that undoes it, so **Enter**
+   toggles it straight back. **Ctrl+Shift+Alt+U** and **Ctrl+Shift+Alt+O** hide or show Projects and the File Explorer
+   and leave focus where it is, unless it was inside the pane they hid. A panel's Focus Mode button
    works the same way: focus stays on it in Focus Mode and out.
 8. On a project, sub-workspace or notification, **Right** and **Left** move between its buttons, and the row stays
    highlighted, so you can see which one they act on.
@@ -188,16 +236,58 @@ Projects header. A pane you have hidden, or a panel you have minimised, drops ou
    **Delete**, **Quick Open** or **Find in Files** (Esc in its search box), and focus goes back to the button you started from. Tab back into a header or toolbar
    and focus lands on the button you last left it on.
 10. In any dialog, **Left** and **Right** move between its buttons, and the focused one is ringed clear of its fill.
-11. Open a file with **Enter** in the File Explorer or Quick Open and its panel is selected. Press **Enter** to select
-    its body, and **Enter** again to work in it.
-12. Inside a panel, **Tab** moves between its title bar, body and status bar, each highlighted on its own, and stays
-    in the panel. **Left** and **Right** move along the title bar's or status bar's buttons. Press **Enter** on the
-    body to go into it. From inside, **Ctrl+Shift+Alt+Z** brings you back to the body, and pressed again selects the
-    whole panel, where **Tab** moves on to the rest of the window.
-13. Close a dialog with **Esc** and focus returns to where you were before it opened, even when you opened it from a
+11. Open a file with **Enter** in the File Explorer or Quick Open and its panel is highlighted in Workspace Mode.
+    Press **Enter** twice to work in it.
+12. Close a dialog with **Esc** and focus returns to where you were before it opened, even when you opened it from a
     menu.
 
 See [Focus & Zoom](../../docs/key-bindings.md#focus--zoom) for the rest.
+
+## Move between panels: Workspace Mode
+
+**The workspace › Enter**
+
+Workspace Mode highlights one panel of the tab at a time, its whole border drawn in the highlight colour. Moving the
+highlight makes that panel the active one, and leaves what is inside it alone.
+
+1. In App Mode, press **Enter** on the workspace. The active panel is highlighted.
+2. Press an arrow key to move the highlight to the panel in that direction. **Ctrl+Shift+Alt** with **I**, **J**, **K**
+   or **L** (up, left, down, right) does the same from anywhere, and on Windows and macOS so do the
+   **Ctrl+Shift+Alt+Arrows**.
+3. Press **Tab** to go to the tab's next panel, **Shift+Tab** to the one before, going round at the ends.
+4. Press **Enter** to go into the highlighted panel in [Panel Mode](#work-with-one-panel-panel-mode), or **Esc** to go
+   back to App Mode with the workspace highlighted.
+
+## Work with one panel: Panel Mode
+
+**A highlighted panel › Enter**
+
+Panel Mode moves round one panel's title bar, body and status bar, each highlighted on its own. **Tab** never leaves
+the panel here.
+
+1. In Workspace Mode, press **Enter**. The panel's body is highlighted.
+2. Press **Tab** or **Shift+Tab** to move between the title bar, the body and the status bar.
+3. On the title bar or the status bar, **Left** and **Right** move along its buttons. **Shift+F10** opens the menu of
+   whatever is highlighted.
+4. On the body, press **Enter** to work inside the panel in
+   [Panel Body Mode](#work-inside-a-panel-panel-body-mode).
+5. Press **Esc** to go back to Workspace Mode with the panel highlighted. The panel moves
+   (**Ctrl+Shift+Alt** with **I**, **J**, **K** or **L**) also go there, highlighting the next panel.
+
+## Work inside a panel: Panel Body Mode
+
+**A panel's highlighted body › Enter**
+
+In Panel Body Mode every key is the panel's own: a terminal completes with **Tab** and an editor indents with it, and
+**Tab** never takes you out of the body. In a table, a PDF, a page or a picture, the arrow keys work at once.
+
+1. In Panel Mode, press **Enter** on the body.
+2. Work as usual. The panel moves take you into the next panel's content, so you can keep typing.
+3. Press **Esc** to go back to Panel Mode with the body highlighted, where the panel leaves **Esc** unused: a preview,
+   Find in Files, or an editor with no find bar open and one cursor. A terminal always keeps **Esc** for the program
+   running in it.
+4. Press **Ctrl+Shift+Alt+Z** to go back one mode from anywhere, a terminal included. Each press goes one mode
+   further out, as far as App Mode.
 
 ## Close a panel
 
