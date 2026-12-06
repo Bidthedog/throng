@@ -14,7 +14,7 @@ export function CollapsedRail({
 }: {
   testId: string;
   label: string;
-  onShow: () => void;
+  onShow: (event: { detail: number }) => void;
   children?: ReactNode;
 }): ReactElement {
   return (

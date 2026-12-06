@@ -1,3 +1,4 @@
+import { PaneEmptyMessage } from '../common/pane-empty.js';
 import {
   useCallback,
   useEffect,
@@ -59,6 +60,7 @@ import { projectMenu } from './project-menu.js';
 import { categoryMenu } from './category-menu.js';
 import { useUnloadProject } from './use-unload-project.js';
 import { ColourField } from '../common/colour-picker.js';
+import { moveAmongRowControls } from '../common/row-controls.js';
 import { ProjectRowPopover, useProjectRowPopover } from './project-row-popover.js';
 import {
   registerProjectsPanelCommands,
@@ -376,6 +378,21 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   const rowRefs = useRef(new Map<RowKey, HTMLLIElement>());
   const newButtonRef = useRef<HTMLButtonElement>(null);
   const [focusedKey, setFocusedKey] = useState<RowKey | null>(null);
+  /*
+   * Where focus goes once a removed project's row (`gone`) has left the list: the row that moved into its place, or the
+   * one above it for the last row, or New project when no row is left. Set only when focus had left with the row or its
+   * confirmation; focus the user has put elsewhere stays there.
+   */
+  const focusAfterRemove = useRef<{ gone: RowKey; target: RowKey | null } | null>(null);
+  const placeFocusAfterRemove = (): void => {
+    const pending = focusAfterRemove.current;
+    if (pending === null || rowRefs.current.has(pending.gone)) return;
+    const el = pending.target === null ? newButtonRef.current : rowRefs.current.get(pending.target);
+    if (!el) return;
+    focusAfterRemove.current = null;
+    if (pending.target !== null) setFocusedKey(pending.target);
+    el.focus();
+  };
   const isProjectsActive = useActivePane() === 'projects';
 
   /** The row a fresh `focus.projects` (or Home) lands on: the active project's, else the first. */
@@ -447,6 +464,8 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
     setFocusedKey(fallback);
     if (hadDomFocusOnVanish && fallback) rowRefs.current.get(fallback)?.focus();
   }, [rows, vanishingFocusedRowKey, hadDomFocusOnVanish, projects, defaultRowKey]);
+  // After the effect above, so a removed project hands focus to the row that took its place, not to the fallback.
+  useEffect(placeFocusAfterRemove, [rows]);
 
   const focusRow = useCallback((key: RowKey | null) => {
     setFocusedKey(key);
@@ -474,12 +493,13 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
    * instead), so the `.focus()` landed on an unmounted ref and focus went nowhere. `projects.length`
    * is the exact condition that JSX renders on, so the two can never disagree again.
    */
-  const focusActiveRow = useCallback(() => {
+  const focusActiveRow = useCallback((projectId?: string) => {
     if (projects.length === 0) {
       newButtonRef.current?.focus();
       return;
     }
-    focusRow(defaultRowKey);
+    const named: RowKey | null = projectId === undefined ? null : `project:${projectId}`;
+    focusRow(named !== null && rowRefs.current.has(named) ? named : defaultRowKey);
   }, [projects, defaultRowKey, focusRow]);
 
   useEffect(() => {
@@ -508,6 +528,8 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
         return;
       }
+      // 083 FR-024 — Left and Right walk a project row's own controls (Edit, Remove).
+      if (moveAmongRowControls(e, target.closest<HTMLElement>('.project-item'), '.project-item__controls button')) return;
       /*
        * Review finding 2 — the SAME bubbling problem, for a row's own Edit/Remove button (and the
        * drag grip): Enter/Space on a focused button is that button's own gesture, not the row's, so
@@ -531,6 +553,17 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
         (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-row-key]')
           ?.dataset.rowKey ?? null;
       const currentIndex = activeKey ? rows.findIndex((r) => rowKey(r) === activeKey) : -1;
+      // On a category header, Left collapses it and Right expands it, as in any tree. The default category never
+      // collapses, so the keys do nothing there.
+      const focused = currentIndex >= 0 ? rows[currentIndex] : undefined;
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && focused?.kind === 'category') {
+        e.preventDefault();
+        const collapse = e.key === 'ArrowLeft';
+        if (focused.collapsible && focused.category.minimised !== collapse) {
+          void setCategoryMinimised(focused.category.id, collapse);
+        }
+        return;
+      }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         focusRow(rowKey(rows[Math.min(rows.length - 1, currentIndex + 1)]));
@@ -565,7 +598,19 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   );
 
   const open = (next: DraftState): void => setDraft(next);
-  const close = (): void => setDraft(null);
+  /*
+   * Cancel the form. Focus goes back to the control the form was opened for: New project for a new one, the project's
+   * Edit button on its row for an edit (the row keeps its ring while the keyboard is on its button), so the keyboard
+   * carries on where it started. Focus the user has put outside the form stays put.
+   */
+  const close = (): void => {
+    const row = draft?.mode === 'edit' && draft.id !== undefined ? rowRefs.current.get(`project:${draft.id}`) : undefined;
+    const back = row ? (row.querySelector<HTMLElement>(`[data-testid="project-edit-${draft?.id ?? ''}"]`) ?? row) : newButtonRef.current;
+    const now = document.activeElement;
+    const inForm = now === null || now === document.body || Boolean(now.closest('[data-testid="project-form"]'));
+    setDraft(null);
+    if (inForm) back?.focus();
+  };
 
   // Auto-name source + name field ref so an auto-filled name can be selected for
   // immediate overtyping (FR-026).
@@ -694,7 +739,15 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       });
       if (!sure) return;
     }
-    void deleteProject(id);
+    const gone: RowKey = `project:${id}`;
+    const at = rows.findIndex((r) => rowKey(r) === gone);
+    const neighbour = at < 0 ? undefined : (rows[at + 1] ?? rows[at - 1]);
+    await deleteProject(id);
+    const now = document.activeElement;
+    if (now === null || now === document.body || listRef.current?.closest('[data-testid="projects-panel"]')?.contains(now)) {
+      focusAfterRemove.current = { gone, target: neighbour ? rowKey(neighbour) : null };
+      placeFocusAfterRemove();
+    }
   };
 
   /** 046 US4 — Unload, routed through the orchestrator (contracts/unload.md §6). `variant` is the
@@ -1095,7 +1148,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       onPointerDown={() => setActivePane('projects')}
       onFocus={() => setActivePane('projects')}
     >
-      <header className="panel__header">
+      <header className="panel__header" data-tab-group="projects-head">
         <span className="panel__title">Projects</span>
         {/* #715 — the pane's total. No attention mark here: while the pane is open the rows show their
             own; the collapsed rail carries the total mark (`ProjectsRailSummary`). */}
@@ -1126,7 +1179,17 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
           `useErrorNotice` above), and its identifiers are preserved. */}
 
       {draft ? (
-        <form className="project-form" data-testid="project-form" onSubmit={submit}>
+        <form
+          className="project-form"
+          data-testid="project-form"
+          onSubmit={submit}
+          // Esc cancels, as Cancel does, unless something inside (an open colour picker) took the key first.
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            close();
+          }}
+        >
           <div className="project-form__row">
             <FolderPicker
               value={draft.rootFolder}
@@ -1176,6 +1239,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
         <ul
           className="project-list"
           data-testid="project-list"
+          data-section="projects-list"
           ref={listRef}
           role="tree"
           aria-label="Projects"
@@ -1191,8 +1255,13 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
             />
           ) : null}
           {projects.length === 0 ? (
-            <li className="project-list__empty" data-testid="projects-empty">
-              No projects yet — create one to begin.
+            <li className="project-list__empty pane-empty" data-testid="projects-empty">
+              <PaneEmptyMessage
+                text="No projects created. Choose “New project” above to start."
+                help={{ page: 'projects', anchor: 'add-a-project' }}
+                helpLabel="Add a project"
+                testId="projects-empty"
+              />
             </li>
           ) : (
             rows.map((row) => {

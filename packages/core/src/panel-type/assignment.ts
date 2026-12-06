@@ -47,7 +47,7 @@ export function setPanelType(
   return updatePanel(layout, panelId, (p) => {
     if (p.kind !== undefined) return p;
     // 002 FR-016a — a typed panel has no former type to offer.
-    const { formerKind: _formerKind, ...rest } = p;
+    const { formerKind: _formerKind, formerProviderId: _formerProviderId, ...rest } = p;
     return { ...rest, kind, config };
   });
 }
@@ -99,9 +99,15 @@ export function clearPanelType(layout: WorkspaceLayout, panelId: string): Worksp
     // exactly when a Panel must remember what it was running, so the memory rides through on
     // `rest` while kind and config are dropped. Removing it here would silently disable command
     // memory and leave the pre-filled form with nothing to read.
-    const { kind: _kind, config: _config, ...rest } = p;
-    // 002 FR-016a — remember the type, so the blank form can offer it again.
-    return { ...rest, type: 'panel', ...(_kind !== undefined ? { formerKind: _kind } : {}) };
+    const { kind: _kind, config: _config, formerProviderId: _formerProviderId, ...rest } = p;
+    // 002 FR-016a — remember the type, so the blank form can offer it again; 083 FR-070 — a preview's provider too.
+    const providerId = (_config as { providerId?: unknown } | undefined)?.providerId;
+    return {
+      ...rest,
+      type: 'panel',
+      ...(_kind !== undefined ? { formerKind: _kind } : {}),
+      ...(_kind === 'preview' && typeof providerId === 'string' ? { formerProviderId: providerId } : {}),
+    };
   });
 }
 

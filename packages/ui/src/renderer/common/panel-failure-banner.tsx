@@ -413,7 +413,7 @@ export function PanelFailureBanner({
           token="copy"
           title="Copy details"
           className="panel-failure__control"
-          onClick={() =>
+          onClick={(event) =>
             // #782 — the shared copied layout: when this banner was last raised, the panel, the headline with
             // its path and note, and the system error it never shows.
             copy(
@@ -425,6 +425,7 @@ export function PanelFailureBanner({
                 raisedAt,
               }),
               subject,
+              event.currentTarget,
             )
           }
         />

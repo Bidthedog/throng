@@ -1,3 +1,6 @@
+import { focusHeld } from './workspace/focus-hold.js';
+import { useFocusPaneToggle } from './panes/use-focus-pane-toggle.js';
+import { PaneEmptyMessage } from './common/pane-empty.js';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { effectiveActivePanelId } from '@throng/core';
 import { useActiveContextLabel } from './workspace/use-panel-display-names.js';
@@ -70,6 +73,8 @@ import { ExternalProgramsHost } from './external-programs/external-programs-dial
 import { PreferencesPanelHost } from './preferences/preferences-panel-host.js';
 import { AboutPanelHost } from './about/about-panel-host.js';
 import { ProgramNotices } from './external-programs/program-notices.js';
+import { useTabGroups } from './common/tab-groups.js';
+import { SECTIONS_ROOT, useAppSections } from './common/app-sections.js';
 
 
 /** The middle (workspace) pane never shrinks below this; the side panes yield to
@@ -193,6 +198,8 @@ export function PanelFocusSync(): null {
      * whatever activeTabId change came next.
      */
     if (consumeProjectSwitchPendingFor(layout?.projectId ?? null)) return;
+    // 083 FR-037 — a tab opened with Enter in the tab strip leaves focus on its chip; consumed by the switch it was for.
+    if (prev !== activeTabId && focusHeld()) return;
     if (activeTabId !== null && prev !== activeTabId && activePanelId) {
       /*
        * US2 fix round 1 (review finding 1, FR-014/FR-015) — the same pairing `open-in-editor.ts`,
@@ -257,8 +264,13 @@ export function WorkspacePane(): ReactElement {
   if (!layout) {
     return (
       <main className="pane pane--workspace" data-testid="workspace-pane">
-        <div className="workspace-empty" data-testid="workspace-no-project">
-          <p>No project selected. Create a project to open its workspace.</p>
+        <div className="workspace-empty pane-empty" data-testid="workspace-no-project" data-section="workspace-body">
+          <PaneEmptyMessage
+            text="Open a project to see its workspace here."
+            help={{ page: 'layout', anchor: 'understand-panes-tabs-and-panels' }}
+            helpLabel="Panes, tabs and panels"
+            testId="workspace-no-project"
+          />
         </div>
       </main>
     );
@@ -429,6 +441,11 @@ export function App(): ReactElement {
   // therefore sticks (the workspace yields below its min if it must). State is read
   // through a ref so the observer always sees current values without re-subscribing.
   const shellRef = useRef<HTMLDivElement>(null);
+  // 083 FR-030 — each side pane's header controls are one Tab stop, walked with Left and Right.
+  // 083 FR-030, FR-037 — one Tab cycle over the whole window: its sections, and the groups among them.
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  useTabGroups(sectionsRef);
+  useAppSections(sectionsRef);
   const coordRef = useRef({
     userLeft: leftVisible.value,
     userRight: rightToggle.value,
@@ -479,7 +496,10 @@ export function App(): ReactElement {
   // minimum window size (the workspace simply gets smaller).
   // #635 — during Focus Mode a toggle or reveal shows or hides the pane for that Focus Mode only, so the
   // stored preference (067 FR-056) still holds the entry state for the exit to restore.
-  const toggleLeft = (): void => {
+  // A pane hidden or shown from the keyboard hands focus to the button that undoes it (`use-focus-pane-toggle.ts`).
+  const noteToggle = useFocusPaneToggle(leftShown, rightShown);
+  const toggleLeft = (event?: { detail: number }): void => {
+    noteToggle('left', event);
     if (focusPanes.active) focusPanes.set('projects', !leftShown);
     else if (leftShown) leftVisible.set(false);
     else {
@@ -487,7 +507,8 @@ export function App(): ReactElement {
       leftVisible.set(true);
     }
   };
-  const toggleRight = (): void => {
+  const toggleRight = (event?: { detail: number }): void => {
+    noteToggle('right', event);
     if (focusPanes.active) focusPanes.set('files', !rightShown);
     else if (rightShown) rightToggle.set(false);
     else {
@@ -514,6 +535,18 @@ export function App(): ReactElement {
       rightToggle.set(true);
     }
   };
+  const rightCollapse = (
+    <button
+      type="button"
+      data-tab-group="explorer-head"
+      className="pane-collapse pane-collapse--right"
+      data-testid={rightShown ? 'pane-hide-right' : 'pane-show-right'}
+      title={`${rightShown ? 'Hide' : 'Show'} File Explorer`}
+      onClick={(e) => toggleRight(e)}
+    >
+      <CollapseIcon edge="right" collapsed={!rightShown} />
+    </button>
+  );
 
   return (
     <ThemeProvider theme={activeTheme}>
@@ -527,7 +560,7 @@ export function App(): ReactElement {
         <DetachProvider>
         <SidePanesBridge onSync={setPaneSync} />
         <FocusModeBridge onChange={setFocusActive} />
-        <div className="throng-root" data-modal-inert-root="">
+        <div className="throng-root" data-modal-inert-root="" ref={sectionsRef} {...{ [SECTIONS_ROOT]: '' }}>
           <AppTitleBar />
           {!appReady ? <AppLoading /> : null}
           <div
@@ -549,10 +582,11 @@ export function App(): ReactElement {
             >
               <button
                 type="button"
+                data-tab-group="projects-head"
                 className="pane-collapse pane-collapse--left"
                 data-testid={leftShown ? 'pane-hide-left' : 'pane-show-left'}
                 title={`${leftShown ? 'Hide' : 'Show'} Projects & Sub-workspaces`}
-                onClick={toggleLeft}
+                onClick={(e) => toggleLeft(e)}
               >
                 <CollapseIcon edge="left" collapsed={!leftShown} />
               </button>
@@ -622,8 +656,8 @@ export function App(): ReactElement {
             <NavigationChrome />
             <SearchKeybindings />
             <KeybindingsHandler
-              onToggleProjects={toggleLeft}
-              onToggleExplorer={toggleRight}
+              onToggleProjects={() => toggleLeft()}
+              onToggleExplorer={() => toggleRight()}
               onRevealLeft={revealLeft}
               onRevealRight={revealRight}
             />
@@ -638,19 +672,14 @@ export function App(): ReactElement {
               className={`pane pane--explorer${rightShown ? '' : ' pane--collapsed'}${rightHover.className ? ` ${rightHover.className}` : ''}`}
               data-testid="file-explorer-pane"
             >
-              <button
-                type="button"
-                className="pane-collapse pane-collapse--right"
-                data-testid={rightShown ? 'pane-hide-right' : 'pane-show-right'}
-                title={`${rightShown ? 'Hide' : 'Show'} File Explorer`}
-                onClick={toggleRight}
-              >
-                <CollapseIcon edge="right" collapsed={!rightShown} />
-              </button>
+              {/* 083 FR-029 — while the pane is shown, the explorer draws this control just after its header, so Tab reaches
+                  Project settings, then Hide File Explorer, then the toolbar: the order they are drawn in. */}
+              {rightShown ? null : rightCollapse}
               {rightShown ? (
                 <FileExplorerPane
                   onResizeStart={explorerWidth.start}
                   resizing={explorerWidth.dragging}
+                  collapseControl={rightCollapse}
                 />
               ) : (
                 <CollapsedRail testId="pane-rail-right" label="File Explorer & Notifications" onShow={toggleRight}>

@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import {
+  FIND_IN_FILES_KIND,
   GUIDE_MAP,
+  PREVIEW_KIND,
   defaultPanelTypeRegistry,
+  previewPanelTypeLabel,
   helpUrl,
   type PanelKind,
   type PanelTypeContext,
@@ -11,6 +14,7 @@ import { useWorkspace } from '../state/workspace-store.js';
 import { useAppSettings } from '../config/config-store.js';
 import {
   selectKind,
+  setValue,
   canConfirm,
   confirmConfig,
   type FormDeps,
@@ -32,6 +36,7 @@ import { effectiveHelpBase } from '../help/help-opener.js';
 import { terminalSubject, usePanelPlace } from '../common/panel-subject.js';
 import { panelExitNoticeInput } from '../terminal/panel-exit-notice.js';
 import { requestPanelFocusAfterRetype, usePanelFocusTarget } from '../workspace/panel-focus.js';
+import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import './panel-type.css';
 
 /**
@@ -46,12 +51,33 @@ import './panel-type.css';
  * flow is shared, so future types plug in by registering a descriptor and adding
  * their inputs component.
  */
+/** The list's value for an empty preview of `providerId`. */
+const previewChoice = (providerId: string): string => `${PREVIEW_KIND}:${providerId}`;
+
+/** The list's value for a draft: its type, or for a preview its provider's choice. */
+function choiceOf(state: ReturnType<typeof getDraft>): string | null {
+  if (state.selectedKind === PREVIEW_KIND && state.values.providerId) return previewChoice(state.values.providerId);
+  return state.selectedKind;
+}
+
+/** Choose a list value: a type's own defaults, or the preview type naming the chosen provider. */
+function selectChoice(state: ReturnType<typeof getDraft>, choice: string, deps: FormDeps): ReturnType<typeof getDraft> {
+  const prefix = `${PREVIEW_KIND}:`;
+  if (!choice.startsWith(prefix)) return selectKind(state, choice, deps);
+  const chosen = selectKind(state, PREVIEW_KIND, deps);
+  return chosen.selectedKind === PREVIEW_KIND ? setValue(chosen, 'providerId', choice.slice(prefix.length)) : chosen;
+}
+
+/** Drafts the form seeded itself, not the reader's: across mounts, so a returning panel can be re-seeded. */
+const SEEDED = new WeakSet<object>();
+
 export function PanelTypeForm({
   panelId,
   projectRoot,
   rootless = false,
   terminalMemory,
   formerKind,
+  formerProviderId,
 }: {
   panelId: string;
   projectRoot: string | null;
@@ -66,6 +92,8 @@ export function PanelTypeForm({
   terminalMemory?: TerminalMemory;
   /** 002 FR-016a — the type the panel had before it returned to this form; preselected when the form offers it. */
   formerKind?: PanelKind;
+  /** With `formerKind` `preview`, the provider that preview was for: the form starts on that preview. */
+  formerProviderId?: string;
 }): ReactElement {
   const ws = useWorkspace();
   const focusTarget = usePanelFocusTarget(panelId);
@@ -135,23 +163,52 @@ export function PanelTypeForm({
    * re-filled whenever the context changes.
    */
   const seeded = useRef<ReturnType<typeof getDraft> | null>(null);
+  /*
+   * The choices the list offers: the offerable types, then one empty preview per enabled preview provider (each a
+   * `preview:<provider>` choice). A panel with no project root (a sub-workspace's own) gets neither Find in Files
+   * nor a preview, which search and show only a project's files.
+   */
+  const { registry: previewRegistry } = usePreviewProviders();
+  const projectBound = projectRoot !== null;
+  const choices = useMemo(
+    () => [
+      ...types
+        .filter((t) => projectBound || t.id !== FIND_IN_FILES_KIND)
+        .map((t) => ({ id: t.id as string, label: t.label })),
+      ...(projectBound
+        ? previewRegistry
+            .list()
+            .filter((p) => settings.editor.previews.providers[p.id]?.enabled === true)
+            .map((p) => ({ id: previewChoice(p.id), label: previewPanelTypeLabel(p) }))
+        : []),
+    ],
+    [types, projectBound, previewRegistry, settings.editor.previews.providers],
+  );
+  // There is no "no type": the form starts on the type the panel last had, where it offers that type, else Terminal.
+  const formerChoice = formerKind === PREVIEW_KIND && formerProviderId !== undefined ? previewChoice(formerProviderId) : formerKind;
+  const defaultKind: string =
+    formerChoice !== undefined && choices.some((c) => c.id === formerChoice) ? formerChoice : (choices[0]?.id ?? 'terminal');
   useEffect(() => {
-    if (formerKind === undefined) return;
     const current = getDraft(panelId);
-    if (current !== EMPTY_DRAFT && current !== seeded.current) return;
-    if (!types.some((t) => t.id === formerKind)) return;
-    const next = selectKind(EMPTY_DRAFT, formerKind, deps);
+    // A draft this form seeded and nobody touched is re-seeded: a panel returning to the form with another former type
+    // starts on that one, though an earlier form for it seeded Terminal.
+    if (current !== EMPTY_DRAFT && current !== seeded.current && !SEEDED.has(current)) return;
+    const next = selectChoice(EMPTY_DRAFT, defaultKind, deps);
     seeded.current = next;
+    SEEDED.add(next);
     setDraft(panelId, next, { broadcast: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panelId, formerKind, deps]);
+  }, [panelId, defaultKind, deps]);
   const confirmable = canConfirm(state, deps);
   // 080 FR-017 — the topic page's task that teaches the chosen type, not the Quick start's tour of it.
+  const previewProviderId = state.selectedKind === PREVIEW_KIND ? state.values.providerId : undefined;
+  const coversChoice = (t: (typeof GUIDE_MAP)[number]): boolean =>
+    previewProviderId !== undefined
+      ? t.previewTypes.includes(previewProviderId)
+      : state.selectedKind !== null && t.panelTypes.includes(state.selectedKind);
   const guideTask =
     state.selectedKind === null
       ? undefined
-      : (GUIDE_MAP.find((t) => t.panelTypes.includes(state.selectedKind as string) && t.page !== 'quick-start') ??
-        GUIDE_MAP.find((t) => t.panelTypes.includes(state.selectedKind as string)));
+      : (GUIDE_MAP.find((t) => coversChoice(t) && t.page !== 'quick-start') ?? GUIDE_MAP.find(coversChoice));
   const historyEnabled = settings.terminals.formHistory.enabled;
 
   const onConfirm = (): void => {
@@ -234,9 +291,26 @@ export function PanelTypeForm({
     notify(panelExitNoticeInput(panelId, lastExit, exitSubjectRef.current, () => dismissPanelExit(panelId)));
   }, [lastExit, panelId, notify]);
 
+  /*
+   * Enter in a text box or on a checkbox moves to the next control, so the form fills in from the keyboard top to
+   * bottom and Enter on the last one reaches Confirm. A history list picking a value spends its Enter first.
+   */
+  const enterMovesOn = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'Enter' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !['text', 'search', 'checkbox', ''].includes(target.type)) return;
+    const controls = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>('input, select, textarea, button, a[href]'),
+    ].filter((el) => !(el as HTMLInputElement).disabled && el.tabIndex >= 0 && el.closest('[hidden]') === null);
+    const next = controls[controls.indexOf(target) + 1];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
+
   return (
     // 046 FR-125 — the untyped panel's focus target: its type picker, or the control last focused here.
-    <div className="panel-type-form" data-testid={`panel-type-form-${panelId}`} {...focusTarget}>
+    <div className="panel-type-form" data-testid={`panel-type-form-${panelId}`} {...focusTarget} onKeyDown={enterMovesOn}>
       {/* 018 / FR-051 — the last of the four copy-pasted error strips. It is the shared notification
           model now (see the effect above), and its per-panel identifiers are preserved. */}
       <label className="panel-type-form__field">
@@ -254,19 +328,13 @@ export function PanelTypeForm({
         </span>
         <select
           data-testid={`panel-type-select-${panelId}`}
-          value={state.selectedKind ?? ''}
-          onChange={(e) =>
-            setDraft(
-              panelId,
-              e.target.value ? selectKind(state, e.target.value, deps) : EMPTY_DRAFT,
-              { broadcast: true },
-            )
-          }
+          data-panel-focus-first=""
+          value={choiceOf(state) ?? defaultKind}
+          onChange={(e) => setDraft(panelId, selectChoice(state, e.target.value, deps), { broadcast: true })}
         >
-          <option value="">Choose a type…</option>
-          {types.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
+          {choices.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
             </option>
           ))}
         </select>
@@ -281,6 +349,15 @@ export function PanelTypeForm({
         />
       ) : state.selectedKind === 'editor' ? (
         <EditorInputs rootless={rootless} />
+      ) : state.selectedKind === FIND_IN_FILES_KIND ? (
+        <p className="panel-type-form__hint" data-testid="find-in-files-inputs-hint">
+          Find in Files opens when you confirm, to search and replace across this project.
+        </p>
+      ) : previewProviderId !== undefined ? (
+        <p className="panel-type-form__hint" data-testid="preview-inputs-hint">
+          An empty {previewRegistry.get(previewProviderId)?.displayName ?? ''} Preview opens when you confirm. Drag a
+          file it shows onto it from the File Explorer, or select it and open one there.
+        </p>
       ) : null}
 
       <div className="panel-type-form__actions">
@@ -292,7 +369,7 @@ export function PanelTypeForm({
             // Clear resets ONLY the form fields (011, US1) — it MUST NOT clear the
             // exit notice or any error state. Clearing the form leaves a visible
             // exit notice visible; dismissing the notice is a separate control.
-            setDraft(panelId, EMPTY_DRAFT, { broadcast: true });
+            setDraft(panelId, selectChoice(EMPTY_DRAFT, defaultKind, deps), { broadcast: true });
           }}
         >
           Clear

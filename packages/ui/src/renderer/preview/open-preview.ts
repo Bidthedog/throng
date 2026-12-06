@@ -109,6 +109,8 @@ export interface PreviewPlacementWorkspace {
    */
   addPanelBeside(targetId: string, edge: 'left' | 'right', originProjectId?: string): string | null;
   setPanelType(panelId: string, kind: PanelKind, config: PanelConfig): void;
+  /** 083 FR-069 — an empty preview a file is placed into is cleared first, since `setPanelType` types only an untyped panel. */
+  clearPanelType?(panelId: string): void;
   setActiveTab(tabId: string): void;
   setActivePanel(tabId: string, panelId: string): void;
 }
@@ -198,6 +200,11 @@ export function focusLocalPanel(
  * never to the layout's. A sub-workspace window's layout belongs to `subworkspace:<id>`, and a preview
  * owned by that attaches as outside every project, is refused, and vanishes (adversarial review I-1).
  */
+/** 083 FR-069 — a preview panel showing no file: confirmed from the blank form, waiting for one. */
+export function isEmptyPreview(panel: { kind?: PanelKind; config?: PanelConfig }): boolean {
+  return panel.kind === PREVIEW_KIND && previewPathOf(panel.config as PreviewPanelConfig | undefined) === undefined;
+}
+
 function placePreview(
   ws: PreviewPlacementWorkspace,
   absPath: string,
@@ -214,7 +221,11 @@ function placePreview(
   let panelId: string | null;
   let tabId: string | undefined;
   // 047 FR-077 — an empty panel a file was dropped on takes the preview itself: no panel is added.
-  const intoPanel = into === null ? undefined : panelsOf(layout).find((p) => p.id === into && p.kind === undefined);
+  // 083 FR-069 — and so does an empty preview, one confirmed from the blank form that shows no file yet.
+  const intoPanel =
+    into === null
+      ? undefined
+      : panelsOf(layout).find((p) => p.id === into && (p.kind === undefined || isEmptyPreview(p)));
   // 054 FR-074 — a panel added to a maximised tab would land hidden: the tab is restored first.
   const restoring = (id: string | undefined): string | undefined => {
     if (id !== undefined) restoreAll(id);
@@ -222,6 +233,7 @@ function placePreview(
   };
   if (intoPanel !== undefined) {
     panelId = intoPanel.id;
+    if (intoPanel.kind !== undefined) ws.clearPanelType?.(intoPanel.id);
     tabId = tabHolding(layout, intoPanel.id)?.id;
     ensurePanelVisible(intoPanel.id);
   } else if (beside !== null) {
@@ -296,7 +308,8 @@ export interface OpenPreviewArgs {
  */
 const isLivePreviewIn = (layout: WorkspaceLayout, tabId: string, panelId: string): boolean => {
   const tab = layout.tabs.find((t) => t.id === tabId);
-  return tab !== undefined && collectPanels(tab.root).some((p) => p.id === panelId && p.kind === PREVIEW_KIND);
+  // 083 FR-069 — an empty preview has no run to navigate, so it is never the Last Active one.
+  return tab !== undefined && collectPanels(tab.root).some((p) => p.id === panelId && p.kind === PREVIEW_KIND && !isEmptyPreview(p));
 };
 
 /**

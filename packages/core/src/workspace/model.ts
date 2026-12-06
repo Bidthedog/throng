@@ -289,6 +289,11 @@ export interface Panel {
    */
   formerKind?: PanelKind;
   /**
+   * 083 FR-070 — with {@link formerKind} `preview`, the provider that preview was for, so the form starts on that
+   * preview rather than on Terminal. Written and dropped with `formerKind`.
+   */
+  formerProviderId?: string;
+  /**
    * 039 FR-022/FR-027 (#293) — this Terminal Panel has NOT been reloaded, and is waiting to be.
    *
    * Set when a project is opened while `terminals.reloadMode` is `'manual'`; cleared when the user

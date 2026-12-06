@@ -25,13 +25,17 @@ export function trackInputModality(doc: Document): InputModality {
   };
   doc.addEventListener('pointerdown', onPress, true);
   doc.addEventListener('mousedown', onPress, true);
-  doc.addEventListener('keydown', onKey, true);
+  // On the window, not the document: a window capture listener registered after this one (`app-sections.ts`'s Tab) runs
+  // before any document listener, and moved focus while this still said "pointer", so the first Tab after a click drew no
+  // section highlight.
+  const keys: Document | Window = doc.defaultView ?? doc;
+  keys.addEventListener('keydown', onKey, true);
   return {
     pointer: () => pointer,
     stop: () => {
       doc.removeEventListener('pointerdown', onPress, true);
       doc.removeEventListener('mousedown', onPress, true);
-      doc.removeEventListener('keydown', onKey, true);
+      keys.removeEventListener('keydown', onKey, true);
     },
   };
 }

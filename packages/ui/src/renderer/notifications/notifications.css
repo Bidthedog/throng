@@ -24,12 +24,6 @@
   margin-left: auto;
 }
 
-.notifications-panel__empty {
-  margin: 0;
-  padding: 12px;
-  color: var(--text-dim);
-}
-
 /* The one scroll region: it takes the height the stack gives it and scrolls when the entries overflow. */
 .notifications-panel__list {
   flex: 1 1 auto;
@@ -56,9 +50,12 @@
   min-width: 0;
 }
 
-.notification-entry:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+.notification-entry:focus-visible,
+/* The entry keeps its ring while the keyboard is on one of its buttons, so it is plain which entry the button acts on. */
+.notification-entry:has(button:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 1px;
+  border-radius: var(--focus-ring-radius);
 }
 
 /* 068 FR-071 — the entry's background is a pastel, understated tint of its type's colour: its translucent tint setting
@@ -211,8 +208,9 @@
   cursor: pointer;
 }
 .notice__link:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 1px;
+  border-radius: var(--focus-ring-radius);
 }
 
 /* The Notifications title and its count (FR-060): one row, vertically centred, one character apart. */

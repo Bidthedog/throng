@@ -16,7 +16,7 @@ import { copyLinkAddress, performLinkTarget, resolveLinkForMenu, type LinkAction
 import { linkMenuActions, type LinkMenuPerformers } from './link-menu.js';
 import { currentLinkOpenInEditors, performLinkEditorTarget, performLinkOpenIn } from './link-open-in-perform.js';
 import { openLinkMenu, type LinkMenuOpener } from './open-link-or-panel-menu.js';
-import { binaryProviderClaims, logCaught, previewIconOf, relPathUnderRoot, resourceClass } from '@throng/core';
+import { binaryProviderClaims, logCaught, previewIconOf, relPathUnderRoot, resourceClass, samePath } from '@throng/core';
 import { editorRefusesAsBinary } from '../editor/open-into-panel.js';
 import { readOpenInFacts } from '../editor/open-in-perform.js';
 import { describeOpenInTargets, openInMenuActions } from '../editor/open-in-targets.js';
@@ -126,8 +126,9 @@ export function openFileLinkMenu(args: {
   const { request, position, positionText, projectRoot, ws, deps } = args;
   const folderByGrammar = folderByGrammarByName(request.text, projectRoot);
   // #714 — a folder by grammar is never resolved (FR-158d), so where it lies is read by name: its first
-  // reading, without the separator that marked it, and whether that is strictly inside the project.
-  // The root itself is not: the tree IS the root, and has no row to reveal.
+  // reading, without the separator that marked it, and whether it is the project's folder or inside it. The
+  // root counts: the tree reveals it as its first row, as it does for the same link written without the
+  // separator, which main resolves.
   const folderPath = folderByGrammar
     ? linkFirstReadingByName({ text: request.text, baseDirectory: request.baseDirectory, projectRoot }).replace(
         /(?<=.)[\\/]+$/,
@@ -135,7 +136,9 @@ export function openFileLinkMenu(args: {
       )
     : null;
   const folderInProject =
-    folderPath !== null && projectRoot !== null && relPathUnderRoot(projectRoot, folderPath) !== null;
+    folderPath !== null &&
+    projectRoot !== null &&
+    (relPathUnderRoot(projectRoot, folderPath) !== null || samePath(projectRoot, folderPath));
   let applicable: LinkMenuApplicable = {
     inProjectByName: clickTargetByName(request.text, projectRoot, request.baseDirectory) !== 'osExplorer',
     previewByExtension: previewStateByExtension(args.previewRegistry, args.previewSettings, request.text),

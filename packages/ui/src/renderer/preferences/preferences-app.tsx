@@ -164,6 +164,28 @@ function PreferencesShell({
    */
   const leaveJson = (): boolean => jsonGate.tryLeave();
 
+  /*
+   * Esc closes Preferences, panel or window, unless something inside already took it (a dialog, a menu, a field).
+   * Focus then returns to whatever opened it: the panel host hands it back, and the main window keeps it. In its own
+   * window nothing need hold focus, and a key on the page body never reaches the root's handler, so the window listens
+   * for itself; the panel's root holds focus and listens there.
+   */
+  const closeOnEscape = (e: { key: string; defaultPrevented: boolean; target: EventTarget | null }): void => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]')) return;
+    if (mode === 'json' && !leaveJson()) return;
+    if (panel) panel.onClose();
+    else window.close();
+  };
+  const closeOnEscapeRef = useRef(closeOnEscape);
+  closeOnEscapeRef.current = closeOnEscape;
+  useEffect(() => {
+    if (panel) return undefined;
+    const onKey = (e: KeyboardEvent): void => closeOnEscapeRef.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panel]);
+
   // Per-tab scroll position. The three editors share ONE scrolling element (the tab panel is a
   // single DOM node whose children swap), so without this the browser carries one tab's scroll
   // offset over to the next — scrolled deep into Settings, you land mid-way down Themes. Each
@@ -422,17 +444,7 @@ function PreferencesShell({
         data-modal-inert-root=""
         tabIndex={panel ? -1 : undefined}
         // In the main window F1 is the window dispatcher's: it finds this root and asks `preferencesHelpUrl` (082 FR-181).
-        onKeyDown={
-          panel
-            ? (e) => {
-                // Esc closes the panel unless something inside already took it (a dialog, a menu, a field).
-                if (e.key !== 'Escape' || e.defaultPrevented) return;
-                if ((e.target as Element).closest('[role="dialog"], [role="menu"]')) return;
-                if (mode === 'json' && !leaveJson()) return;
-                panel.onClose();
-              }
-            : undefined
-        }
+        onKeyDown={panel ? (e) => closeOnEscape(e) : undefined}
       >
         <HoverSuppression />
         {panel ? (

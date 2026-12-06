@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { NoticeSubject } from '@throng/core';
 
 import { copyToClipboard } from './clipboard-copy.js';
+import { showCopiedFlyout } from './copied-flyout.js';
 import { useNotify } from './notification.js';
 
 /**
@@ -15,11 +16,14 @@ import { useNotify } from './notification.js';
  * function from inside the provider, and a hook next to it reaching back for `useNotify` would make
  * the two modules import each other at run time.
  */
-export function useCopyToClipboard(): (text: string, subject: NoticeSubject) => void {
+export function useCopyToClipboard(): (text: string, subject: NoticeSubject, anchor?: Element | null) => void {
   const { notify } = useNotify();
   return useCallback(
-    (text: string, subject: NoticeSubject) => {
-      void copyToClipboard(text, subject, { write: window.throng?.clipboard?.write, notify });
+    (text: string, subject: NoticeSubject, anchor?: Element | null) => {
+      // A Copy button names itself as the anchor: "Copied to clipboard" rises over it once the write succeeds.
+      void copyToClipboard(text, subject, { write: window.throng?.clipboard?.write, notify }).then((copied) => {
+        if (copied && anchor) showCopiedFlyout(anchor);
+      });
     },
     [notify],
   );

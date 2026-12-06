@@ -112,8 +112,9 @@
 
 .panel-failure__control:focus-visible,
 .panel-failure__action:focus-visible {
-  outline: 1px solid currentColor;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 1px;
+  border-radius: var(--focus-ring-radius);
 }
 
 .panel-failure__action--destroy {

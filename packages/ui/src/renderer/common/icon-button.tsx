@@ -13,6 +13,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { isDestructiveLabel } from './destructive.js';
 import type { IconKey } from '@throng/core';
 import { Icon } from './icon.js';
 
@@ -165,6 +166,8 @@ export function IconButton({
       title={noTitle ? undefined : title}
       role={role}
       aria-label={ariaLabel ?? title}
+      // 083 FR-031 — a Destroy, Delete or Remove control turns the danger colour on hover (`destructive.ts`).
+      data-destructive={isDestructiveLabel(ariaLabel ?? title) ? 'true' : undefined}
       aria-pressed={ariaPressed}
       aria-haspopup={ariaHasPopup}
       aria-expanded={ariaExpanded}

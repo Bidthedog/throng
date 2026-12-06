@@ -13,6 +13,10 @@
  * `panel.split*` commands, `Ctrl+Shift+Alt+End` then an arrow — run through it BEFORE single-stroke
  * resolution, so a pending split mode wins over `focus.*` on `Ctrl+Shift+Alt+Arrow` (FR-020a).
  */
+import { onPanelFrame, panelFrame } from '../workspace/panel-frame.js';
+import { treeMenuTarget } from '../explorer/tree-menu-target.js';
+import { selectPanelLevelOut } from '../common/panel-chrome.js';
+import { moveToSection } from '../common/app-sections.js';
 import { useEffect, useRef, type ReactElement } from 'react';
 import {
   COMMAND_SCOPES,
@@ -481,10 +485,13 @@ export function WindowDispatcher({
       if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
     };
     const goToPanel = (tabId: string, target: string): void => {
+      // 083 FR-037 — from a panel's frame (the Workspace body's Tab stop), a move lands on the next frame, not in it.
+      const fromFrame = onPanelFrame();
       leaveTransientState();
       wsRef.current.setActivePanel(tabId, target);
       setActivePane('workspace'); // a workspace Panel is now active (gates Ctrl+S etc.)
-      focusPanel(target); // move the caret / input into the target view
+      if (fromFrame) panelFrame(target)?.focus();
+      else focusPanel(target); // move the caret / input into the target view
     };
     const dispatchMove = (dir: Direction): void => {
       // 046 FR-122 — the directional chords act only while the workspace holds the active pane.
@@ -791,6 +798,18 @@ export function WindowDispatcher({
         case 'focus.nextMarkedPanel':
           requestNextMarkedPanel();
           break;
+        // 083 FR-037 — the window's Tab cycle, from anywhere: the way out of a panel's content.
+        case 'focus.nextSection':
+          moveToSection(1);
+          break;
+        case 'focus.previousSection':
+          moveToSection(-1);
+          break;
+        // One level out: from a panel's content to its body stop (panel level), from panel level to its frame (app
+        // level). Outside a panel, the active panel's frame.
+        case 'focus.panel':
+          selectPanelLevelOut();
+          break;
         case 'view.fullscreen':
           window.throng?.fullscreenToggle?.();
           break;
@@ -976,17 +995,8 @@ export function WindowDispatcher({
           // for all three. No focused element with a menu → nothing happens.
           {
             let el = document.activeElement as HTMLElement | null;
-            // File Explorer: react-arborist keeps DOM focus on the tree CONTAINER (roving focus),
-            // so a synthetic contextmenu on activeElement would open the ROOT menu even when a row is
-            // highlighted (#157 follow-up). Redirect to the highlighted row; when nothing is
-            // highlighted, to the root row — so the menu still comes off the root folder, not mid-pane.
-            const tree = el?.closest?.('[data-testid="file-explorer-tree"]') ?? null;
-            if (tree) {
-              el =
-                (tree.querySelector('[data-tree-focused="true"]') as HTMLElement | null) ??
-                (tree.querySelector('.tree-row--root') as HTMLElement | null) ??
-                el;
-            }
+            // File Explorer: the row the menu is for, not the element focus happens to be on (tree-menu-target.ts).
+            el = treeMenuTarget(el) ?? el;
             if (el && el !== document.body) {
               const target = el;
               // Anchor to the CARET where there is one (an editor's selection), else to the focused

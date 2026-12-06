@@ -18,6 +18,39 @@ import { IconButton } from './icon-button.js';
 import { clampToViewport } from './clamp-to-viewport.js';
 import './colour-picker.css';
 
+/*
+ * 083 FR-025 — Escape closes the open colour picker wherever it is, before anything else sees the key.
+ *
+ * The picker used to listen on the window in the bubble phase, so whatever handled Escape on the way there won: a
+ * sub-workspace row's swatch stopped the key, a form or Focus Mode took it for itself. One capture listener, added to
+ * the window when this module loads, runs ahead of every capture listener the app adds later (Focus Mode, the key
+ * dispatcher, a dialog), and closes the most recently opened picker alone. With none open it does nothing.
+ *
+ * Enter inside the picker closes it the same way, the colour applied so far standing, so the keyboard user confirms
+ * with Enter as in any other field. In the hex box Enter commits what was typed first; a value that is not a colour
+ * keeps the picker open with the box outlined.
+ */
+interface OpenPicker {
+  close: () => void;
+  /** Enter pressed on `target`: true when the key was the picker's. */
+  enter: (target: EventTarget | null) => boolean;
+}
+const openPickers: OpenPicker[] = [];
+
+function closeTopPickerOnKey(event: KeyboardEvent): void {
+  const top = openPickers[openPickers.length - 1];
+  if (top === undefined) return;
+  if (event.key === 'Escape') top.close();
+  else if (event.key !== 'Enter' || !top.enter(event.target)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
+// A test that stubs `window` with a bare object still imports this module, so check for the method, not the global.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('keydown', closeTopPickerOnKey, true);
+}
+
 /**
  * THE colour control (018 / US4, FR-020 … FR-026), shared by every place in the app that picks a colour: the Themes
  * editor's colour settings and Icon Colour, the picture preview's backdrop, a project's accent colour and a
@@ -168,26 +201,35 @@ export function ColourPicker({
   // Escape closes and the last applied value stands (FR-024/AC-4). So does a click away — but not a click on the
   // field that opened it, whose own click toggles the picker (closing on its pointerdown would reopen it on click).
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
+    // Escape hands focus back to the field that opened the picker, so the keyboard carries on from there.
+    const onEscape = (): void => {
+      onClose();
+      anchor?.querySelector<HTMLElement>('button')?.focus();
     };
     const onDown = (e: PointerEvent): void => {
       if (!(e.target instanceof Node)) return;
       if (ref.current?.contains(e.target) || anchor?.contains(e.target)) return;
       onClose();
     };
+    const entry: OpenPicker = {
+      close: onEscape,
+      enter: (target) => {
+        if (!(target instanceof Node) || !ref.current?.contains(target)) return false;
+        if (target === hexRef.current && !enterInHex.current(hexRef.current.value)) return true;
+        onEscape();
+        return true;
+      },
+    };
     // Escape arms at once: behind the timer, an Escape pressed before it ran did nothing (seen on a loaded runner).
     // Only click-away waits, so the click that opened the picker cannot close it.
-    window.addEventListener('keydown', onKey);
+    openPickers.push(entry);
     const handle = setTimeout(() => {
       window.addEventListener('pointerdown', onDown);
     }, 0);
     return () => {
       clearTimeout(handle);
-      window.removeEventListener('keydown', onKey);
+      const at = openPickers.lastIndexOf(entry);
+      if (at >= 0) openPickers.splice(at, 1);
       window.removeEventListener('pointerdown', onDown);
     };
   }, [onClose, anchor]);
@@ -227,24 +269,32 @@ export function ColourPicker({
   useEffect(() => {
     if (!editing.current) setText(shown);
   }, [shown]);
-  const commitText = (raw: string, report: boolean): void => {
+  /** Take the hex box's text: true when it was a colour (or an empty box that may be cleared) and was applied. */
+  const commitText = (raw: string, report: boolean): boolean => {
     if (raw.trim() === '') {
       if (clearable) {
         setInvalid(false);
         onCommit('');
-      } else if (report) setInvalid(true);
-      return;
+        return true;
+      }
+      if (report) setInvalid(true);
+      return false;
     }
     const next = parse(raw, alpha);
     if (!next) {
       if (report) setInvalid(true);
-      return;
+      return false;
     }
     setInvalid(false);
     const hsv = rgbToHsv(next);
     setPicked({ hsv: hsv.s === 0 || hsv.v === 0 ? { ...hsv, h: picked.hsv.h } : hsv, a: next.a });
     onCommit(alpha ? toHexAlpha(next) : toHex(next));
+    return true;
   };
+  const hexRef = useRef<HTMLInputElement>(null);
+  // Enter in the hex box, read by the picker's key listener: the latest render's commit, so it sees the current props.
+  const enterInHex = useRef<(raw: string) => boolean>(() => true);
+  enterInHex.current = (raw) => commitText(raw, true);
 
   const rgb = hsvToRgb(picked.hsv);
   const channels = { r: Math.round(rgb.r), g: Math.round(rgb.g), b: Math.round(rgb.b) };
@@ -329,6 +379,7 @@ export function ColourPicker({
           style={{ background: isSet ? translucent(format(picked, alpha)) : 'transparent' }}
         />
         <input
+          ref={hexRef}
           type="text"
           className={`colour-picker__hex${invalid ? ' colour-picker__hex--invalid' : ''}`}
           data-testid={`${testId}-hex`}
@@ -348,9 +399,6 @@ export function ColourPicker({
           onBlur={(e) => {
             editing.current = false;
             commitText(e.currentTarget.value, true);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commitText(e.currentTarget.value, true);
           }}
         />
       </div>
@@ -402,10 +450,13 @@ export function ColourField({
   clearable = false,
   alpha = false,
   label,
+  tabIndex,
 }: {
   value: string;
   onCommit: (hex: string) => void;
   testId: string;
+  /** -1 takes the swatch out of the Tab order, where its row is the list's one stop (083 FR-020). */
+  tabIndex?: number;
   /** May this colour be UNSET? Only where its absence has a meaning (018); the picker then offers Clear. */
   clearable?: boolean;
   /** May it be translucent? The picker then offers an alpha strip. */
@@ -434,6 +485,7 @@ export function ColourField({
         aria-label={title}
         aria-haspopup="dialog"
         aria-expanded={open}
+        tabIndex={tabIndex}
         style={set ? { background: translucent(value) } : undefined}
         onClick={() => setOpen((o) => !o)}
       >

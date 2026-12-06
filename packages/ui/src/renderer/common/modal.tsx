@@ -48,7 +48,11 @@ import { dialogHost } from './dialog-host.js';
 import { useFocusTrap } from './focus-trap.js';
 import { IconButton } from './icon-button.js';
 import { noteModalFocus, openAppModal, openPanelModal, usePanelModalHost } from './modal-store.js';
+import { installSettledFocusTracker, settledFocus } from './settled-focus.js';
 import './modal.css';
+
+// Recording from the first import, so the control a menu was opened from is known before any dialog it opens.
+if (typeof document !== 'undefined') installSettledFocusTracker(document);
 
 export type ModalScope = 'panel' | 'app';
 
@@ -104,6 +108,16 @@ export interface ModalProps {
    * F1, or whatever is bound to `help.open`, anywhere in the modal. Absent for a modal with no section, which draws no (?).
    */
   help?: { url: string; label: string };
+  /**
+   * Icon controls that act on what the whole dialog shows (083 FR-040: Properties' Show in file manager), drawn in the
+   * header between the (?) and the ✕.
+   */
+  headerActions?: ReactNode;
+  /**
+   * Controls drawn in the title bar, left of the (?): settings for what the whole dialog lists rather than one field in
+   * its body (Quick Open's hidden-files toggle). Absent, the title bar holds the title, the (?) and the ✕ only.
+   */
+  titleActions?: ReactNode;
   /** The box element, for a caller that must reach it (CodeMirror focus, a measure). */
   boxRef?(el: HTMLDivElement | null): void;
   children: ReactNode;
@@ -120,6 +134,31 @@ function firstControl(box: HTMLElement): HTMLElement | null {
     content?.querySelector<HTMLElement>(ANY_CONTROL) ??
     box.querySelector<HTMLElement>('.throng-modal__close button, button.throng-modal__close')
   );
+}
+
+/** Where Left and Right already mean something of their own: text entry, lists, menus, radio sets, tab rows, groups. */
+const ARROWS_TAKEN = 'input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"], [role="radiogroup"], [role="tablist"], [role="slider"], [data-tab-group]';
+
+/**
+ * Left and Right on a button in any modal move to the previous or next enabled button beside it (the buttons sharing
+ * its row), wrapping at the ends. Returns whether it moved. A control that handles the arrows itself keeps them.
+ */
+function moveAmongButtons(event: ReactKeyboardEvent<HTMLElement>): boolean {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target.closest(ARROWS_TAKEN) !== null) return false;
+  if (!target.matches('button, [role="button"], a[href]')) return false;
+  const row = target.parentElement;
+  if (!row) return false;
+  const buttons = [...row.querySelectorAll<HTMLElement>(':scope > :is(button, [role="button"], a[href])')].filter(
+    (b) => !(b as HTMLButtonElement).disabled && b.getAttribute('aria-disabled') !== 'true' && b.offsetParent !== null,
+  );
+  const at = buttons.indexOf(target);
+  if (at < 0 || buttons.length < 2) return false;
+  event.preventDefault();
+  buttons[(at + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]!.focus();
+  return true;
 }
 
 export function Modal({
@@ -143,6 +182,8 @@ export function Modal({
   onKeyDownCapture,
   onBlurCapture,
   help,
+  headerActions,
+  titleActions,
   boxRef,
   children,
 }: ModalProps): ReactElement {
@@ -166,7 +207,12 @@ export function Modal({
   // What held focus when the modal opened, read during the first render: an `autoFocus` field inside has already
   // taken it by the time any effect runs (the picker's original reason).
   const openedOver = useRef<Element | null | undefined>(undefined);
-  if (openedOver.current === undefined && typeof document !== 'undefined') openedOver.current = document.activeElement;
+  // And where the keyboard was before any menu the modal was opened from: the item it was opened over is gone by close.
+  const openedFrom = useRef<HTMLElement | null | undefined>(undefined);
+  if (openedOver.current === undefined && typeof document !== 'undefined') {
+    openedOver.current = document.activeElement;
+    openedFrom.current = settledFocus();
+  }
 
   // Initial focus is declared BEFORE the trap: it has no cleanup to order, and the trap's own "take the keyboard"
   // would otherwise land on the ✕, the first control in the box.
@@ -207,7 +253,13 @@ export function Modal({
         return;
       }
       const previous = openedOver.current;
-      if (previous instanceof HTMLElement && previous !== document.body && previous.isConnected) previous.focus();
+      if (previous instanceof HTMLElement && previous !== document.body && previous.isConnected) {
+        previous.focus();
+        if (document.activeElement === previous) return;
+      }
+      // Opened from a menu item (gone now) or over nothing: back to the control the keyboard was on before.
+      const from = openedFrom.current;
+      if (from && from.isConnected && from !== document.body) from.focus();
     };
   }, [scope, panelId]);
 
@@ -217,6 +269,7 @@ export function Modal({
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     onKeyDown?.(event);
     if (event.defaultPrevented) return;
+    if (moveAmongButtons(event)) return;
     // 082 FR-162 — F1 opens the section the (?) opens, and the modal stays.
     if (help && isHelpKey(event.nativeEvent, liveBindings.current)) {
       event.preventDefault();
@@ -290,7 +343,9 @@ export function Modal({
           ) : (
             <span className="throng-modal__title" aria-hidden="true" />
           )}
+          {titleActions}
           {help ? <HelpLink url={help.url} label={help.label} testId={`${testId}-help`} full className="icon-button throng-modal__help" /> : null}
+          {headerActions ? <div className="throng-modal__header-actions">{headerActions}</div> : null}
           {(dismissable || closeButton) && (
             <IconButton
               token="dismiss"

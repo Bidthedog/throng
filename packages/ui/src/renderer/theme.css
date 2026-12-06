@@ -2,6 +2,9 @@
    The active project's dominant colour is applied at runtime as --accent. */
 
 :root {
+  /* The keyboard focus ring and section box: one width and one corner radius for every one of them. */
+  --focus-ring-width: 1px;
+  --focus-ring-radius: 3px;
   /* App-wide semantic vars draw from the active theme's tokens (FR-030), so the
      whole UI re-themes (and hot-reloads) from themes/<name>.json. Literals are
      fallbacks for before the ThemeProvider applies the tokens. --accent is the
@@ -186,10 +189,26 @@ select::picker(select) {
   color: var(--text);
 }
 
-/* throng's 2px focus convention, as the Resource Monitor's controls draw it (055 FR-089). */
+/* 083 FR-039 — every control the keyboard reaches draws the 2px highlight ring, in the theme's highlight colour, unless
+   a rule of its own draws its focus another way (a text field's border, a menu row's fill). Without this the browser's
+   own ring showed, white in a dark theme. Text entry and panel content (an editor, a terminal) are left alone. Early in
+   the sheet, and as specific as one class, so any later rule for a control still wins. */
+:where(button, a[href], summary, [role='button'], [role='tab'], [role='treeitem'], [role='option'], [role='link'], [tabindex]):where(:not(
+    input,
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false'])
+  )):focus-visible {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
+}
+
+/* throng's focus convention, as the Resource Monitor's controls draw it (055 FR-089). */
 .icon-button:focus-visible {
-  outline: 2px solid var(--throng-colour-activePanelBorder);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 .icon-button:disabled {
@@ -516,6 +535,16 @@ textarea,
   color: var(--accent);
 }
 
+/* 083 FR-027 — a header action with nothing to act on (Dismiss all with no notifications) reads as unavailable: the
+   dimming `.icon-button:disabled` uses, and no hover highlight offering a press that does nothing. */
+.panel__action:disabled,
+.panel__action:disabled:hover {
+  opacity: 0.35;
+  cursor: default;
+  border-color: var(--border);
+  color: var(--text);
+}
+
 
 
 
@@ -593,17 +622,13 @@ textarea,
   flex-direction: column;
 }
 
+/* 083 FR-037 — fills the pane below its header, as every other list does, so its section box frames the pane rather
+   hugging the rows with a gap under the last. */
 .project-list {
   list-style: none;
   margin: 0;
   padding: 6px 0;
-  flex: 0 0 auto;
-}
-
-.project-list__empty {
-  padding: 12px;
-  color: var(--text-dim);
-  font-size: 12px;
+  flex: 1 0 auto;
 }
 
 .project-item {
@@ -710,9 +735,109 @@ textarea,
   flex: 1 1 auto;
 }
 
-.project-list [role='treeitem']:focus-visible {
-  outline: 2px solid var(--throng-colour-activePanelBorder, #6aa3ff);
-  outline-offset: -2px;
+.project-list [role='treeitem']:focus-visible,
+.subworkspace-list [role='option']:focus-visible {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
+}
+
+/* 083 FR-032, FR-037 — the section of the window the keyboard is in is drawn selected, in the same colour as a focused
+   row (`common/app-sections.ts` marks it): a header, a toolbar, a list, the tab strip, the status bar, the window
+   controls. A pane's Hide button is part of its header's section and draws no box of its own. The Workspace body is
+   drawn on the active panel's frame, the section's stop, below. */
+:not(button)[data-section-focus='true'] {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
+}
+/* A list whose rows are positioned (the file tree's absolutely, a project or sub-workspace row relatively) paints them
+   OVER its own outline, so the selected row's fill covered the box (the same defect 046 FR-071 fixed for the active
+   pane's frame). These draw the box as an overlay above the rows instead. The notification list scrolls itself, and an
+   overlay inside a scroller scrolls away with it; its entries are not positioned, so it keeps the outline. */
+:is(.explorer__body, .pane-explorer__empty, .project-list, .subworkspace-list)[data-section-focus='true'] {
+  position: relative;
+  outline: none;
+}
+:is(.explorer__body, .pane-explorer__empty, .project-list, .subworkspace-list)[data-section-focus='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  pointer-events: none;
+  z-index: 40;
+  border-radius: var(--focus-ring-radius);
+}
+/* The tab strip's tabs and the status bar's items are positioned or layered, so they painted over the bottom and top of
+   their section's outline. Both draw the box as an overlay above their contents instead: the strip on a ring element of
+   its own (its pseudo-elements are the overflow fades), the status bar on its pseudo-element, inside the layer it
+   already is. */
+.tab-strip[data-section-focus='true'],
+.throng-status-bar[data-section-focus='true'] {
+  outline: none;
+}
+.tab-strip__ring {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  pointer-events: none;
+  z-index: 40;
+  border-radius: var(--focus-ring-radius);
+}
+.tab-strip[data-section-focus='true'] > .tab-strip__ring {
+  display: block;
+}
+.throng-status-bar[data-section-focus='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  pointer-events: none;
+  z-index: 40;
+  border-radius: var(--focus-ring-radius);
+}
+.tab-body[data-section-focus='true'] {
+  outline: none;
+}
+/* A panel's body at panel level is drawn on its own. Its content (an editor, a terminal) fills it and would paint over
+   an outline, so the box is an overlay above it. */
+.panel-box__body[data-section-focus='true'] {
+  position: relative;
+  outline: none;
+}
+.panel-box__body[data-section-focus='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 var(--panel-body-box-bottom, 0) 0;
+  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  pointer-events: none;
+  z-index: 40;
+  border-radius: var(--focus-ring-radius);
+}
+.tab-body[data-section-focus='true'] .panel-box--active {
+  border-color: var(--throng-colour-activePanelBorder, #6aa3ff);
+}
+
+/* 083 FR-024 — a row control reached with Left or Right wears the same ring. */
+.project-item__controls button:focus-visible,
+.subworkspace-item__controls button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
+}
+/* The swatch is filled with the colour, so its ring stands clear of it, in the room the swatch's padding leaves. */
+.subworkspace-item__swatch button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: 2px;
+  border-radius: var(--focus-ring-radius);
+}
+/* The row keeps its own ring while the keyboard is on one of its controls, so it is plain which row the control acts on. */
+.project-item:has(button:focus-visible),
+.subworkspace-item:has(button:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 /*
@@ -815,7 +940,10 @@ textarea,
   transform: translateY(-50%);
 }
 
-.project-item:hover .project-item__controls {
+/* 083 FR-024 — and while the keyboard has the row or one of its controls, as on hover. */
+.project-item:hover .project-item__controls,
+.project-item:focus-visible .project-item__controls,
+.project-item:has(.project-item__controls :focus-visible) .project-item__controls {
   opacity: 1;
   position: static;
   transform: none;
@@ -885,16 +1013,45 @@ textarea,
   background: var(--bg-raised);
 }
 
-/* --- Workspace empty state ------------------------------------------- */
-.workspace-empty {
+/* --- Empty panes ------------------------------------------------------ */
+/* 083 FR-035 — every pane with nothing to show says so the same way: its message centred across and down the pane, in
+   the muted text colour, closed by an inline (?) (`common/pane-empty.tsx`). A list that holds only its empty
+   message fills its pane, so the message can centre in it. It fills by flex, never by a 100% height: 100% of the pane
+   ran past the pane's bottom edge by its header and toolbar, into the panel below, and so did its section box. */
+.pane-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--throng-notice-padding);
   text-align: center;
-  color: var(--text-dim);
-  padding: 24px;
+  color: var(--throng-colour-textMuted);
+}
+.workspace-empty {
+  height: 100%;
+}
+.pane-empty__text {
+  margin: 0;
+}
+.pane-empty__tail {
+  white-space: nowrap;
+}
+/* The (?) sits in the line beside the last word, centred on the text; raised as a superscript it covered the line above. */
+.pane-empty__help {
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: middle;
+  line-height: 0;
+}
+.project-list:has(> .pane-empty),
+.subworkspace-list:has(> .pane-empty) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
 }
 
 
@@ -1113,12 +1270,12 @@ textarea,
 .tab-chip--active {
   color: var(--text);
   background: var(--throng-colour-surfaceActive);
-  border-top: 2px solid var(--accent);
+  border-top: var(--focus-ring-width) solid var(--accent);
 }
 
 .tab-chip--over {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 /*
@@ -1189,8 +1346,8 @@ textarea,
   color: var(--throng-colour-accent, #6aa3ff);
   border-color: var(--throng-colour-accent, #6aa3ff);
   background: var(--throng-colour-tabDropTarget);
-  outline: 2px solid var(--throng-colour-accent, #6aa3ff);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-accent, #6aa3ff);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .tab-body {
@@ -1733,8 +1890,9 @@ textarea,
 }
 
 .terminal-dormant__reload:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 1px;
+  border-radius: var(--focus-ring-radius);
 }
 
 /* --- Edge drop zones (shown while dragging) -------------------------- */
@@ -1779,8 +1937,9 @@ textarea,
 
 .edge-zone--over {
   background: var(--throng-colour-dropZoneHover);
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 /* --- Outer-edge drop bands (048 FR-060) ------------------------------- */
@@ -1826,7 +1985,8 @@ textarea,
 .outer-edge-preview {
   position: absolute;
   pointer-events: none;
-  border: 2px dashed var(--accent);
+  border: var(--focus-ring-width) dashed var(--accent);
+  border-radius: var(--focus-ring-radius);
   background: var(--throng-colour-dropZonePreview);
   box-sizing: border-box;
 }
@@ -1984,6 +2144,17 @@ textarea,
   cursor: default;
 }
 
+/* 083 FR-031 — one hover colour for every Destroy, Delete and Remove (`common/destructive.ts` marks them): the whole
+   control on a button, the icon on a menu row, whose text keeps the row's highlight colours. A disabled one stays as
+   it is. Gated on window focus like every hover here. `!important` because a control's own, more specific hover rule
+   (a tab's armed ✕ paints `--text`) must not decide the colour: this one does, everywhere. */
+:where(body:not([data-window-blurred])) button[data-destructive='true']:hover:not(:disabled),
+:where(body:not([data-window-blurred])) .context-menu__item[data-destructive='true']:not([aria-disabled='true']):hover .context-menu__icon,
+.context-menu__item[data-destructive='true']:not([aria-disabled='true']):focus-visible .context-menu__icon {
+  color: var(--throng-colour-danger) !important;
+  opacity: 1;
+}
+
 .context-menu__item--disabled:hover {
   background: transparent;
   color: var(--text-dim);
@@ -2103,8 +2274,9 @@ textarea,
 }
 
 .app-closing__block:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 2px;
+  border-radius: var(--focus-ring-radius);
 }
 
 .app-closing__summary,
@@ -2178,6 +2350,18 @@ textarea,
   color: var(--text-dim);
   font-size: 13px;
   line-height: 1.5;
+}
+/* The paths a confirmation acts on (Delete in the File Explorer), one to a line under its question, in full. */
+.confirm-paths {
+  display: block;
+  margin-top: 8px;
+  max-height: 160px;
+  overflow-y: auto;
+  color: var(--throng-colour-text);
+  overflow-wrap: anywhere;
+}
+.confirm-paths__path {
+  display: block;
 }
 
 /* Scrollable list of files in the aggregated "cannot open N files" notice (FR-100).
@@ -2582,7 +2766,9 @@ textarea,
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 560px;
+  /* #803 follow-up — narrow enough to sit beside a row in the File Explorer, the path wrapping inside it (400px, the
+     maintainer's width). */
+  max-width: 400px;
   padding: 8px 10px;
   background: var(--throng-colour-surfaceActive);
   border: 1px solid var(--border);
@@ -2640,6 +2826,12 @@ textarea,
 .explorer-path-popover__os-note {
   font-style: italic;
   color: var(--throng-colour-textMuted);
+}
+
+/* #803 — where a link points, under its own path; a long target wraps rather than widening the popover past the window. */
+.explorer-path-popover__link {
+  color: var(--throng-colour-textMuted);
+  overflow-wrap: anywhere;
 }
 
 .tabstrip-popover__name {
@@ -2932,40 +3124,18 @@ textarea,
   z-index: 2;
 }
 
-/* Active (highlighted) Panel — FR-002 / 012. The Tab's active Panel is outlined in
-   the active-panel token with a subtly raised header so the focused Panel is
-   unambiguous. When this window is NOT the foreground OS window the outline
-   switches to the dimmed inactive token (it persists, never disappears — SC-001a). */
+/* Active (highlighted) Panel — FR-002 / 012. The Tab's active Panel's own border takes the highlight: the project
+   colour while the window is foreground (`--panel-border-colour`, set on the panel), the active-panel token otherwise,
+   the dimmed inactive token in a background window (it persists, never disappears — SC-001a); the header is subtly
+   raised. Its border, at the highlight width, rather than an outline or an overlay: the panel clips its content to
+   the padding box, so nothing inside can paint over it, on any platform. An outline was painted under the positioned
+   body and, on Windows Chromium, 1px further out than on Linux (the alpha17 release gate, B8); the overlay that
+   redrew it drew a second pixel inside the border, so the ring read 2px. */
 .panel-box--active {
-  outline: 2px solid var(--throng-colour-activePanelBorder);
-  outline-offset: -2px;
-}
-
-/* The ring again, as an overlay above the panel's content: the outline is painted under positioned
-   descendants, and an editor's or a preview's body is positioned, so beside the body its inner pixel was
-   covered and the ring read 1px against the title's 2px (MT-04 retest, 2026-10-13). Content never reaches the
-   panel's 1px border, so the outline's outer pixel always shows; this overlay draws the inner one, as a 1px
-   border on the padding box, above every overlay inside the panel. A border, not a copy of the outline: on
-   Windows Chromium placed the inherited negative-offset outline 1px further out than on Linux, so it painted
-   only the border pixel and CodeMirror's line-number gutter showed through beside an editor's body (the alpha17
-   release gate, B8: 20 of 20 on hosted Windows). Its colour follows the outline's: the project colour while the
-   window is foreground, the active token otherwise, the dimmed token in a background window. */
-.panel-box--active::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 35;
-  border: 1px solid var(--panel-border-colour, var(--throng-colour-activePanelBorder));
-  /* The panel's 6px corner, less its 1px border: the padding box's own curve. */
-  border-radius: 5px;
-  pointer-events: none;
+  border: var(--focus-ring-width) solid var(--panel-border-colour, var(--throng-colour-activePanelBorder));
 }
 
 .panel-box--active-dimmed {
-  outline-color: var(--throng-colour-activePanelBorderInactive);
-}
-
-.panel-box--active-dimmed::after {
   border-color: var(--throng-colour-activePanelBorderInactive);
 }
 
@@ -3052,7 +3222,7 @@ textarea,
 .panel-box__flash {
   position: absolute;
   inset: 0;
-  border: 3px solid var(--accent);
+  border: var(--focus-ring-width) solid var(--accent);
   border-radius: inherit;
   pointer-events: none;
   z-index: 5;
@@ -3084,7 +3254,7 @@ textarea,
 .panel-box__split-mode {
   position: absolute;
   inset: 0;
-  border: 3px solid var(--accent);
+  border: var(--focus-ring-width) solid var(--accent);
   border-radius: inherit;
   pointer-events: none;
   z-index: 5;
@@ -3257,10 +3427,7 @@ button.icon-button.help-link .icon {
    an inherited font on its own. */
 .panel-box__placeholder,
 .panel-type-form,
-.workspace-empty,
-.pane-explorer__empty,
-.project-list__empty,
-.subworkspace-list__empty,
+.pane-empty,
 .fif-panel {
   font-family: var(--throng-font-paneText-family);
   font-size: var(--throng-font-paneText-size);
@@ -3349,12 +3516,6 @@ button.icon-button.help-link .icon {
   z-index: 2;
 }
 
-.subworkspace-list__empty {
-  padding: 8px 12px;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
 .subworkspace-item {
   display: flex;
   align-items: center;
@@ -3365,6 +3526,8 @@ button.icon-button.help-link .icon {
 .subworkspace-item__swatch {
   display: inline-flex;
   flex: 0 0 auto;
+  /* Room for the keyboard ring drawn 2px outside the swatch. */
+  padding: 4px;
   cursor: pointer;
 }
 /* The shared colour field, small enough for the row. */
@@ -3429,7 +3592,9 @@ button.icon-button.help-link .icon {
   gap: 2px;
   opacity: 0;
 }
-.subworkspace-item:hover .subworkspace-item__controls {
+.subworkspace-item:hover .subworkspace-item__controls,
+.subworkspace-item:focus-visible .subworkspace-item__controls,
+.subworkspace-item:has(:focus-visible) .subworkspace-item__controls {
   opacity: 1;
 }
 .subworkspace-item__controls button {
@@ -3443,9 +3608,6 @@ button.icon-button.help-link .icon {
 :where(body:not([data-window-blurred])) .subworkspace-item__controls button:hover {
   color: var(--text);
   background: var(--bg-raised);
-}
-.subworkspace-item__delete:hover {
-  color: var(--throng-colour-danger) !important;
 }
 
 /* Resizable vertical panel stack (left sidebar). Fills the sidebar body; panels
@@ -3634,8 +3796,9 @@ button.icon-button.help-link .icon {
   cursor: default;
 }
 .notice--activatable:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 /* An ERROR gets its OWN CARD, not a stripe on the usual one.
@@ -3785,8 +3948,9 @@ button.icon-button.help-link .icon {
 }
 
 .notice__affected:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 2px;
+  border-radius: var(--focus-ring-radius);
 }
 
 .notice__affected-group + .notice__affected-group {
@@ -3871,8 +4035,9 @@ button.icon-button.help-link .icon {
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
 :is(.notice__control, .notice__copy, .notice__dismiss):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 /* 069 FR-050, FR-051 — a toast's ONE control group at its top-right: the notice's own controls, then
@@ -4063,8 +4228,9 @@ button.icon-button.help-link .icon {
 }
 
 .picker__header-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 .picker__header-button:disabled {
@@ -4122,8 +4288,9 @@ button.icon-button.help-link .icon {
 }
 
 .status-resources:focus-visible {
-  outline: 2px solid var(--throng-colour-activePanelBorder);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 .status-resources__figure,
@@ -4922,8 +5089,9 @@ canvas.status-popover__plot {
  * control added later is covered without anyone remembering to (FR-089, D7).
  */
 .resource-monitor :is(button, input, select, textarea, a[href], [tabindex]):focus-visible {
-  outline: 2px solid var(--throng-colour-activePanelBorder);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 /* The filter's clear and the toolbar's buttons are the shared `.icon-button` (069 FR-054); a pressed toggle's

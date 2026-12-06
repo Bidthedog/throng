@@ -10,17 +10,19 @@
  */
 export interface ProjectsPanelCommands {
   /** Focus the active row — the first row with no active project, the create control with none. */
-  focusActiveRow: () => void;
+  /** Focus the active project's row, or the named project's when given. */
+  focusActiveRow: (projectId?: string) => void;
 }
 
 let current: ProjectsPanelCommands | null = null;
-let pendingFocus = false;
+let pendingFocus: { projectId?: string } | null = null;
 
 export function registerProjectsPanelCommands(commands: ProjectsPanelCommands): void {
   current = commands;
   if (pendingFocus) {
-    pendingFocus = false;
-    commands.focusActiveRow();
+    const { projectId } = pendingFocus;
+    pendingFocus = null;
+    commands.focusActiveRow(projectId);
   }
 }
 
@@ -35,13 +37,13 @@ export function getProjectsPanelCommands(): ProjectsPanelCommands | null {
 }
 
 /** Focus the pane NOW if it is mounted, else the instant it (re)registers. */
-export function requestProjectsFocus(): void {
-  if (current) current.focusActiveRow();
-  else pendingFocus = true;
+export function requestProjectsFocus(projectId?: string): void {
+  if (current) current.focusActiveRow(projectId);
+  else pendingFocus = projectId === undefined ? {} : { projectId };
 }
 
 /** Tests only: no registration and no focus request left parked. */
 export function __resetProjectsPanelCommands(): void {
   current = null;
-  pendingFocus = false;
+  pendingFocus = null;
 }

@@ -52,8 +52,9 @@
 .notice__affected[data-focusable='true']:focus-visible {
   border-left-style: solid;
   border-left-color: var(--accent, #4c8dff);
-  outline: 1px solid var(--accent, #4c8dff);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 1px;
+  border-radius: var(--focus-ring-radius);
 }
 
 @keyframes notice-pulse {

@@ -15,18 +15,24 @@
  * a handler that is absent is an action with nothing to act on, and its control is disabled. That is
  * why the props are `?` — not because a caller may forget them.
  *
- * #794 — Follow the active file is a setting toggle, not a tree action: it is drawn and ENABLED in both states,
- * because the setting holds whether or not a project is open. It reads and writes the window's config store
- * itself, so neither caller passes it anything.
+ * #794 — Follow the active file is a setting toggle, not a tree action. It reads and writes the window's config store
+ * itself. 083 FR-038: with no project open it is drawn and disabled like every other button here, so the toolbar never
+ * offers one live control among five dead ones.
  */
 import { type ReactElement } from 'react';
+import { DESTRUCTIVE_ATTR } from '../common/destructive.js';
 import { firstBinding, type Keybindings } from '@throng/core';
 import { Icon } from '../common/icon.js';
+import { returnFocusWhenDone } from '../common/return-focus-when-done.js';
+import { openFindInFilesFromControl } from '../find-in-files/find-in-files-origin.js';
 import { requestQuickOpen } from '../navigate/navigation-store.js';
 import { requestFindInFiles } from '../find-in-files/open-find-in-files.js';
 import { SettingToggleButton } from '../common/setting-toggle-button.js';
 import { useAppSettings } from '../config/config-store.js';
 import { FOLLOW_ACTIVE_FILE_LABEL, toggleFollowActiveFile } from './follow-active-file-toggle.js';
+
+/** The tree the toolbar's actions work on: focus settling there means an action's box or dialog has ended. */
+const TREE = '[data-testid="file-explorer-tree"]';
 
 export function ExplorerToolbar({
   onExpand,
@@ -36,6 +42,7 @@ export function ExplorerToolbar({
   keybindings,
   quickOpenEnabled,
   findInFilesEnabled,
+  followEnabled = true,
 }: {
   onExpand?: () => void;
   onCollapseAll?: () => void;
@@ -47,13 +54,16 @@ export function ExplorerToolbar({
   quickOpenEnabled: boolean;
   /** 043 FR-029a/FR-029e — the same, for Find in Files. Drawn and disabled, never hidden. */
   findInFilesEnabled: boolean;
+  /** 083 FR-038 — false with no project open: the Follow the active file toggle is drawn, and disabled. */
+  followEnabled?: boolean;
 }): ReactElement {
   const chord = firstBinding(keybindings, 'navigate.quickOpen');
   const findInFilesChord = firstBinding(keybindings, 'search.findInFiles');
   const newFolderChord = firstBinding(keybindings, 'file.newFolder');
   const follow = useAppSettings().explorer.autoRevealActiveFile;
   return (
-    <div className="explorer-toolbar" data-testid="explorer-toolbar">
+    // 083 FR-030 — one Tab stop of its own, after File Explorer's header (`common/tab-groups.ts`).
+    <div className="explorer-toolbar" data-testid="explorer-toolbar" data-tab-group="explorer-toolbar">
       <button
         type="button"
         className="explorer-toolbar__btn"
@@ -100,8 +110,9 @@ export function ExplorerToolbar({
          */
         aria-label="Quick Open"
         disabled={!quickOpenEnabled}
-        onClick={() => {
+        onClick={(e) => {
           requestQuickOpen();
+          if (e.detail === 0) returnFocusWhenDone(e.currentTarget, TREE);
         }}
       >
         <Icon token="quickOpen" />
@@ -130,14 +141,17 @@ export function ExplorerToolbar({
         }
         aria-label="Find in Files"
         disabled={!findInFilesEnabled}
-        onClick={() => {
+        onClick={(e) => {
           // FR-031b — the toolbar route SEEDS NOTHING. It is not invoked from a text selection, and
           // seeding from a stale one would overwrite the live term of a panel being reused.
           //
           // FR-029a — and it searches the WHOLE PROJECT, which is what `''` says. It used to send no
           // scope at all, which the opener reads as "leave it alone": a panel last scoped to a folder
           // from the tree went on searching that folder with nothing on screen saying so.
-          requestFindInFiles({ route: 'toolbar', replace: false, scopeSubPath: '' });
+          const open = (): boolean => requestFindInFiles({ route: 'toolbar', replace: false, scopeSubPath: '' });
+          // From the keyboard, Escape in the search box gives focus straight back to this button.
+          if (e.detail === 0) openFindInFilesFromControl(e.currentTarget, open);
+          else open();
         }}
       >
         <Icon token="findInFiles" />
@@ -148,17 +162,26 @@ export function ExplorerToolbar({
         title={`New folder${newFolderChord === undefined ? '' : ` (${newFolderChord})`}`}
         aria-label="New folder"
         disabled={onNewFolder === undefined}
-        onClick={onNewFolder}
+        onClick={(e) => {
+          onNewFolder?.();
+          // From the keyboard, focus comes back here once the new folder's name box ends with Enter or Escape.
+          if (e.detail === 0) returnFocusWhenDone(e.currentTarget, TREE);
+        }}
       >
         <Icon token="newFolder" />
       </button>
       <button
         type="button"
-        className="explorer-toolbar__btn explorer-toolbar__btn--danger"
+        className="explorer-toolbar__btn"
+        {...DESTRUCTIVE_ATTR}
         title="Delete"
         aria-label="Delete"
         disabled={onDelete === undefined}
-        onClick={onDelete}
+        onClick={(e) => {
+          onDelete?.();
+          // From the keyboard, focus comes back here once the confirmation is answered and the tree has settled.
+          if (e.detail === 0) returnFocusWhenDone(e.currentTarget, TREE);
+        }}
       >
         {/* 069 FR-055 — a rubbish bin of its own, not `destroy`'s ✕, which closes and discards elsewhere. */}
         <Icon token="deleteFile" />
@@ -171,6 +194,8 @@ export function ExplorerToolbar({
         onToggle={() => void toggleFollowActiveFile(follow)}
         testId="explorer-follow-active-file"
         className="explorer-toolbar__btn"
+        disabled={!followEnabled}
+        disabledTitle={`${FOLLOW_ACTIVE_FILE_LABEL} — no project is open`}
       />
     </div>
   );

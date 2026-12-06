@@ -117,6 +117,14 @@
   flex: 0 0 auto;
 }
 
+/* 083 FR-040 — a dialog's own icon controls, between the (?) and the ✕, spaced as the header spaces them. */
+.throng-modal__header-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
 .throng-modal__body {
   display: flex;
   flex: 1 1 auto;
@@ -125,4 +133,10 @@
   min-height: 0;
   max-width: 100%;
   overflow: auto;
+}
+
+/* In a dialog, a focused button's ring stands clear of it: a default button is filled with the highlight colour, and a
+   ring drawn on its edge vanished into the fill. */
+.throng-modal :is(button, [role='button'], a[href]):focus-visible {
+  outline-offset: 2px;
 }

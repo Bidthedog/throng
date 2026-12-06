@@ -7,7 +7,7 @@
  */
 import { osDragRefusalMessage, type RefusedOsDrag } from './os-drag-notice.js';
 import { requestOpenInOs } from '../links/use-open-in-os.js';
-import { hostTraits, logCaught, normaliseForCompare, pathCompareKey } from '@throng/core';
+import { hostTraits, logCaught, normaliseForCompare, pathCompareKey, samePath } from '@throng/core';
 import {
   useCallback,
   useEffect,
@@ -69,11 +69,12 @@ import { useFlavours } from '../panel-type/use-flavours.js';
 import { ProgramReason, showProgramSetting, useProgramAvailability } from '../external-programs/use-program-availability.js';
 import { requestFindInFiles } from '../find-in-files/open-find-in-files.js';
 import { requestPreviewOpen } from '../preview/open-preview.js';
-import { focusPanel, requestPanelFocus } from '../workspace/panel-focus.js';
+import { focusPanel, preferPanelFrameFocus, requestPanelFocus } from '../workspace/panel-focus.js';
 import type { MenuAction } from '../workspace/context-menu.js';
 import { guardVisibleRowScroll } from './visible-row-scroll.js';
 import { useMiddleDragPan } from '../common/use-middle-drag-scroll.js';
 import { REVEAL_IN_TREE_EVENT } from './reveal-in-tree.js';
+import { moveToSection } from '../common/app-sections.js';
 
 /** The File Explorer's name as the UI shows it: its pane title, and the place its notices name (068 FR-061). */
 export const FILE_EXPLORER_NAME = 'File Explorer';
@@ -285,10 +286,12 @@ export function FileTree({
       const rel = relPathUnderRoot(rootFolder, abs);
       // Focus travels with this one: the user asked to be taken to the file.
       if (rel) void revealInTree(rel);
+      // The project's own folder (a link to the root): its row, the tree's first, selected and focused.
+      else if (samePath(rootFolder, abs)) treeRef.current?.select(ROOT_ID, { focus: true, align: 'center' });
     };
     window.addEventListener(REVEAL_IN_TREE_EVENT, handler);
     return () => window.removeEventListener(REVEAL_IN_TREE_EVENT, handler);
-  }, [rootFolder, revealInTree]);
+  }, [rootFolder, revealInTree, treeRef]);
 
   // 018 / FR-051 — was an inline strip; now the one notification model.
   // 030 T033a — the explorer is THE surface #195 was filed about: "this item could not be renamed"
@@ -884,6 +887,20 @@ export function FileTree({
     (e: ReactKeyboardEvent): void => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return; // rename input
+      // 083 FR-026 — Enter or Space on a toolbar button presses that button, as a click does. The toolbar sits inside
+      // this element, so without this its Enter opened the tree's focused file instead.
+      if (target.closest('button, [role="button"], a[href], select')) return;
+      // Tab leaves the tree through the window's section ring, as from any other section. react-arborist would move focus
+      // to the next or previous focusable element in the page itself, tabindex -1 or not, so a header or toolbar came back
+      // on its first or last button instead of the one the user left it on.
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // The window's ring has usually moved focus already (its listener runs first) and says so by preventing the key.
+        e.stopPropagation();
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        moveToSection(e.shiftKey ? -1 : 1);
+        return;
+      }
       const node = treeRef.current?.focusedNode;
       if (!node) return;
       if ((e.key === 'ArrowLeft' || e.key === ' ') && node.data.relPath === '') {
@@ -897,6 +914,8 @@ export function FileTree({
       if (node.data.kind === 'folder') {
         if (node.data.relPath !== '') node.toggle();
       } else {
+        // The file's panel is selected, not entered: a second Enter takes the user into its content.
+        preferPanelFrameFocus();
         onOpenFile(node.data.relPath);
       }
     },
@@ -973,7 +992,7 @@ export function FileTree({
       {/* 082 FR-014b1: ignored files are not dimmed while git cannot start; the tree says so, with the way to the setting. */}
       <ProgramReason reason={programs.surface({ kind: 'ignoredFading' })} programId={programs.surfaceProgram({ kind: 'ignoredFading' })} testId="explorer-git-reason" />
       {/* 018 / FR-051 — the second of four copy-pasted error strips. Now the shared model. */}
-      <div className="explorer__body" ref={ref} onContextMenu={onEmptyContextMenu} {...middlePan}>
+      <div className="explorer__body" data-section="explorer-list" ref={ref} onContextMenu={onEmptyContextMenu} {...middlePan}>
         {!ready && (
           <PanelSkeleton
             testId="explorer-skeleton"

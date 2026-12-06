@@ -30,6 +30,7 @@ import {
 import { headingRevealTarget, revealRangeInEditor, type RevealTarget } from './reveal-range.js';
 import type { PreviewEditorOpen } from '../preview/open-in-editor.js';
 import { openFromTree } from './open-router.js';
+import { claimPanelFrameFocus } from '../workspace/panel-focus.js';
 import type { TreeOpenGesture } from '../explorer/explorer-context.js';
 import { requestPanelFlash } from '../workspace/panel-flash.js';
 import { maximisedPanelOf } from '../workspace/maximise-store.js';
@@ -243,7 +244,8 @@ export function EditorOpenListener(): null {
     // 044 FR-052 — through the default open action router: a file whose provider says Preview opens its
     // preview. The link case above can never be one (main sends it here only with no enabled provider).
     const routeOpen = (absPath: string, projectId: string | undefined, headingFragment: string | undefined): void => {
-      void openFromTree(
+      void (async () => {
+        const opened = await openFromTree(
         ws,
         absPath,
         openTarget,
@@ -256,7 +258,10 @@ export function EditorOpenListener(): null {
           openInOs: (path) => routeRef.current.openInOs(path, projectId),
         },
         headingRevealTarget(absPath, headingFragment),
-      );
+        );
+        // Opened with Enter in the File Explorer: the file's panel is selected, one Enter away from its content.
+        if (opened) claimPanelFrameFocus();
+      })();
     };
     window.addEventListener('throng:open-file', handler);
     // UI main raised this window to focus an already-open file's editor (FR-011a).

@@ -203,8 +203,8 @@
   inset: 0;
   z-index: 2;
   /* The panel's own ring colour — its project's, where it has one (054 FR-078) — so the two rings read as one. */
-  border: 2px solid var(--panel-border-colour, var(--throng-colour-activePanelBorder));
-  border-radius: inherit;
+  border: var(--focus-ring-width) solid var(--panel-border-colour, var(--throng-colour-activePanelBorder));
+  border-radius: var(--focus-ring-radius);
   pointer-events: none;
 }
 

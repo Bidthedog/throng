@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
+import { DESTRUCTIVE_ATTR } from '../common/destructive.js';
 import { htmlSafeSourcesFrom, isExcluded, normaliseSafeSource, parseExcludeBox, safeSourceFault } from '@throng/core';
 
 import { IconButton } from '../common/icon-button.js';
@@ -266,6 +267,8 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
                         hover. */}
                     <IconButton
                       token="destroy"
+                      // 083 FR-031 — removes the entry: the danger hover, though its title says "Stop …".
+                      dataAttrs={DESTRUCTIVE_ATTR}
                       className="icon-button hidden-path__remove"
                       testId={`hidden-path-remove-${path}`}
                       title={`Stop hiding ${path}`}
@@ -322,6 +325,8 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
                   <span className="hidden-path__path">{glob}</span>
                   <IconButton
                     token="destroy"
+                    // 083 FR-031 — removes the entry: the danger hover, though its title says "Stop …".
+                    dataAttrs={DESTRUCTIVE_ATTR}
                     className="icon-button hidden-path__remove"
                     testId={`search-exclude-remove-${glob}`}
                     title={`Stop hiding ${glob} from Find in Files`}
@@ -375,6 +380,8 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
                   <span className="hidden-path__path">{source}</span>
                   <IconButton
                     token="destroy"
+                    // 083 FR-031 — removes the entry: the danger hover, though its title says "Stop …".
+                    dataAttrs={DESTRUCTIVE_ATTR}
                     className="icon-button hidden-path__remove"
                     testId={`html-source-remove-${source}`}
                     title={`Stop allowing HTML previews to load from ${source}`}

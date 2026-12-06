@@ -31,11 +31,27 @@ const loadContent = (): Promise<PanelContent> => (loading ??= import('./preferen
 
 const viewport = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
 
+/*
+ * The control Preferences was opened from, for focus to go back to when it closes. Tracked as the last control focused
+ * outside a menu and outside Preferences: opened from a menu (the title bar's cog menu), the request can arrive while
+ * focus is still on the menu's item, which is gone by the time Preferences closes, and the control the user went to
+ * is the menu's button. Opened by a chord, it is wherever the user was.
+ */
+const AWAY = '[role="menu"], [data-testid="preferences-window"]';
+let lastFocused: HTMLElement | null = null;
+const noteFocus = (e: FocusEvent): void => {
+  const t = e.target;
+  if (t instanceof HTMLElement && t !== document.body && !t.closest(AWAY)) lastFocused = t;
+};
+
 export function PreferencesPanelHost(): ReactElement | null {
   const [shown, setShown] = useState<{ initial: Request; request?: Request & { nonce: number } } | null>(null);
   const nonce = useRef(0);
   // 082 FR-176: it expands from the cog, however Preferences was asked for; read when the request arrives.
   const origin = useRef<DOMRect | null>(null);
+  // Focus goes back here when Preferences closes, so the control that opened it is the keyboard's focus again and its
+  // section is drawn as selected. Taken on the first open only: a second request while open is the same visit.
+  const opener = useRef<HTMLElement | null>(null);
   const [Content, setContent] = useState<PanelContent | null>(null);
   useEffect(() => {
     let live = true;
@@ -51,11 +67,17 @@ export function PreferencesPanelHost(): ReactElement | null {
     nonce.current += 1;
     origin.current = cogRect();
     // A closed panel opens at the request; an open one is told, and keeps what the user has typed and where it is.
-    setShown((previous) =>
-      previous === null ? { initial: request } : { initial: previous.initial, request: { ...request, nonce: nonce.current } },
-    );
+    setShown((previous) => {
+      if (previous === null) opener.current = lastFocused;
+      return previous === null ? { initial: request } : { initial: previous.initial, request: { ...request, nonce: nonce.current } };
+    });
     // The request is delivered; main need not hold it any longer.
     void window.throng?.takePreferencesPanelRequest?.();
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener('focusin', noteFocus, true);
+    return () => document.removeEventListener('focusin', noteFocus, true);
   }, []);
 
   useEffect(() => {
@@ -68,6 +90,12 @@ export function PreferencesPanelHost(): ReactElement | null {
   }, [receive]);
 
   const close = useCallback(() => setShown(null), []);
+  useEffect(() => {
+    if (shown !== null) return;
+    const el = opener.current;
+    opener.current = null;
+    if (el?.isConnected) el.focus();
+  }, [shown]);
   if (shown === null || Content === null) return null;
   return <PreferencesPanel key="prefs-panel" shown={shown} onClose={close} Content={Content} origin={origin.current} />;
 }

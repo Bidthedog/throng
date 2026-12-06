@@ -224,6 +224,7 @@ import {
 } from './document-format-store.js';
 import { requestEncodingPicker, type EncodingPickerMode } from './picker-request.js';
 import { logExpected } from '@throng/core';
+import { focusHeld } from '../workspace/focus-hold.js';
 
 /**
  * Marks a transaction as coming FROM the document's authority (016, FR-028f).
@@ -2916,7 +2917,8 @@ export function useEditor(params: UseEditorParams): void {
       // Also gated on being the active panel so a background tab / inactive split never
       // steals focus. And gated on the workspace holding the active pane: a switch made from the
       // Projects list keeps focus on the chosen row (046 FR-082), so a restore under it stays quiet.
-      if (savedView && isActivePanelRef.current && getActivePane() === 'workspace') view.focus();
+      // 083 FR-037: nor while a tab opened with Enter holds focus in the tab strip.
+      if (savedView && isActivePanelRef.current && getActivePane() === 'workspace' && !focusHeld()) view.focus();
     };
 
     /*

@@ -1,3 +1,5 @@
+import { enterPanel } from './panel-frame.js';
+import { enterPanelLevel, isBodyStop, panelBody, panelChrome } from '../common/panel-chrome.js';
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { dragFromNonInteractive } from './drag-handle.js';
@@ -41,6 +43,7 @@ import { splitMenuItems, splitSubmenu } from './split-menu.js';
 import { readPanelTitleExtras } from './panel-title-extras.js';
 import { useSplitMode } from './split-mode.js';
 import { getMaximiseStack, toggleMaximisePanel, useTabMaximise } from './maximise-store.js';
+import { refocusAndHold } from './focus-hold.js';
 import { registerPanelDestroy } from './panel-destroy.js';
 import { registerPanelFlagToggle } from './panel-flag-registry.js';
 import { usePreviewFailure, usePreviewState } from '../preview/preview-store.js';
@@ -690,6 +693,11 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
          names. Same value, so nothing downstream needs a second read. */
       data-panel-host={panel.id}
       data-active={isActive}
+      // 083 FR-037 — the active panel's frame is the Workspace body's Tab stop. What is inside it is the panel's own: Tab
+      // there belongs to its content. Enter goes in; Ctrl+Shift+Alt+arrows move frame to frame.
+      data-section-content=""
+      data-section-stop={isActive ? 'true' : undefined}
+      tabIndex={-1}
       data-active-dimmed={isActiveDimmed}
       data-zoom={panelZoomLevel(panel)}
       onPointerDown={() => {
@@ -717,8 +725,26 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
        * `focusin` from the frame element (`providers/html/frame-input.ts`, from the frame document's own focusin), so that activates the panel instead.
        */
       // T11 — Tab and Shift+Tab never move focus out of the panel on their own.
-      onKeyDown={keepTabInPanel}
+      // Enter on the frame (app level) moves into panel level, on the body; Enter on the body stop goes into the content.
+      onKeyDown={(e) => {
+        const plainEnter = e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+        if (plainEnter && e.target === e.currentTarget) {
+          e.preventDefault();
+          if (!enterPanelLevel(panel.id)) enterPanel(e.currentTarget, panel.id);
+          return;
+        }
+        if (plainEnter && isBodyStop(e.target as Element)) {
+          e.preventDefault();
+          enterPanel(e.currentTarget, panel.id);
+          return;
+        }
+        keepTabInPanel(e);
+      }}
       onFocus={(e) => {
+        if (e.target === e.currentTarget) {
+          setActivePane('workspace');
+          return;
+        }
         if (!(e.target instanceof HTMLIFrameElement)) return;
         ws.setActivePanel(tabId, panel.id);
         setActivePane('workspace');
@@ -750,7 +776,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       // 054 FR-078 — and the same colour, as `--panel-border-colour`, for a Focus Mode status strip to paint with.
       style={
         showsActive && windowForeground && activeColour
-          ? ({ outlineColor: activeColour, '--panel-border-colour': activeColour } as CSSProperties)
+          ? ({ '--panel-border-colour': activeColour } as CSSProperties)
           : undefined
       }
     >
@@ -1015,6 +1041,13 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         // is maximised (FR-074 turns the drag off) every control in it, Exit Focus Mode included, read as
         // disabled to assistive tech. The drag being off is not the header being unavailable.
         aria-disabled={undefined}
+        // 083 FR-021 — dnd-kit also makes the handle a `role=button` Tab stop. No keyboard drag is wired, so the
+        // header did nothing when focused: an invisible stop between the panel's own controls. Its buttons stay stops.
+        role={undefined}
+        tabIndex={-1}
+        // The panel's header is a stop of its own in panel focus: Left and Right move between its buttons, and Tab moves
+        // on to the body and the status bar (`common/panel-chrome.ts`).
+        {...panelChrome('head', panel.id)}
       >
         {/* Panel-type marker (012): a small themeable icon at the head of the title,
             replacing the former "TERMINAL/EDITOR PANEL" text pill. The type and
@@ -1180,8 +1213,12 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             ariaLabel={isMaximisedPanel ? 'Exit Focus Mode' : 'Enter Focus Mode'}
             className=""
             testId={`panel-maximise-${panel.id}`}
-            // The box's own pointer-down has already made this panel the active one.
-            onClick={() => toggleMaximisePanel(tabId, panel.id)}
+            // The box's own pointer-down has already made this panel the active one. Pressed from the keyboard (a click
+            // with no pointer detail), focus stays on this button, drawn again in or out of Focus Mode, as the panel remounts.
+            onClick={(e) => {
+              toggleMaximisePanel(tabId, panel.id);
+              if (e.detail === 0) refocusAndHold(`panel-maximise-${panel.id}`);
+            }}
           />
           ) : null}
           {!headerFold ? (
@@ -1308,6 +1345,8 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       <div
         className="panel-box__body"
         data-testid={`panel-body-${panel.id}`}
+        // The body's panel-level stop: Enter here goes into the content (`common/panel-chrome.ts`).
+        {...panelBody(panel.id)}
         inert={modalOpen || undefined}
         data-panel-modal-inert={panel.id}
         /*

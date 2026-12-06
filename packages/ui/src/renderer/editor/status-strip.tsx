@@ -1,3 +1,4 @@
+import { panelChrome } from '../common/panel-chrome.js';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useStripMeasure } from './status-strip-measure.js';
 import { FOCUS_MODE_STRIP_CLASS, FocusModeBadge, usePanelInFocusMode } from '../workspace/focus-mode-badge.js';
@@ -621,9 +622,11 @@ export function StatusStrip({
     <div
       className={focusMode ? `editor-status-strip ${FOCUS_MODE_STRIP_CLASS}` : 'editor-status-strip'}
       data-testid={`editor-status-strip-${panelId}`}
+      {...panelChrome('status', panelId)}
       ref={stripRef}
       tabIndex={-1}
-      onKeyDown={trap.onKeyDown}
+      // The trap holds Tab only while a picker is open; otherwise Tab is the window's, which walks the panel's stops.
+      onKeyDown={pickerOpen ? trap.onKeyDown : undefined}
     >
       <FocusModeBadge panelId={panelId} active={focusMode} />
       {/* 040 FR-013 — the bar is split by ALIGNMENT: the readouts lead, the controls trail. The

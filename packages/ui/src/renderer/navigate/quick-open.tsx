@@ -42,7 +42,8 @@ import { openFromQuickOpen } from '../editor/open-router.js';
 import { requestOpenInOs } from '../links/use-open-in-os.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { getLastActiveEditor } from '../editor/last-active-editor.js';
-import { requestPanelFocus } from '../workspace/panel-focus.js';
+import { preferPanelFrameFocus, requestPanelFocus } from '../workspace/panel-focus.js';
+import { cancelReturnFocus } from '../common/return-focus-when-done.js';
 import { rememberQuickOpenQuery, rememberedInput } from './navigation-store.js';
 import type { FileIndexView } from './use-file-index.js';
 import { QuickOpenTarget } from './quick-open-target.js';
@@ -132,8 +133,26 @@ export function QuickOpen({
     remember ? (rememberedInput().quickOpenQuery ?? '') : '',
   );
 
+  /*
+   * Where focus goes as Quick Open closes. Dismissed, back to the control the user came from. A file chosen, nowhere
+   * yet: its panel takes focus once it opens, and handing it to the opener first showed that control focused for a
+   * moment on the way (a toolbar button from the keyboard). The opener is read at the first render, before the input
+   * takes focus.
+   */
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  const chosen = useRef(false);
+  const backToOpener = (): void => {
+    if (opener && opener !== document.body && opener.isConnected) opener.focus();
+  };
+  const returnFocus = (): void => {
+    if (!chosen.current) backToOpener();
+  };
+
   const choose = (entry: PickerEntry, query: string): void => {
     const tabId = ws.layout?.activeTabId;
+    chosen.current = true;
+    // A toolbar control waiting to take focus back steps aside: the file's panel takes it.
+    cancelReturnFocus();
     // Q5 — the modal's job ends with the choice, and it closes BEFORE the open is routed: a dirty
     // target raises the shipped unsaved-changes prompt (Q3), and two focus traps on screen at once
     // is a fight neither wins.
@@ -209,7 +228,11 @@ export function QuickOpen({
        * resurfaces one from before the switch — which is the same promise FR-063 makes in the other
        * direction, and the one a user who has just changed their mind about this would expect.
        */
-      if (!opened) return;
+      // Nothing opened (the unsaved-changes prompt cancelled): focus goes back where a dismissal leaves it.
+      if (!opened) {
+        backToOpener();
+        return;
+      }
       if (remember) rememberQuickOpenQuery(query, root);
 
       /*
@@ -226,13 +249,18 @@ export function QuickOpen({
        * dismissal leaves it — nothing opened, so nothing moves.
        */
       const landed = getLastActiveEditor(tabId);
-      if (landed) requestPanelFocus(landed);
+      // Chosen with Enter, the file's panel is selected rather than entered, as from the File Explorer.
+      if (landed) {
+        preferPanelFrameFocus();
+        requestPanelFocus(landed);
+      }
     })();
   };
 
   return (
     <Picker
       title="Quick Open"
+      returnFocus={returnFocus}
       help={helpFor('quickOpen', 'Quick Open')}
       /*
        * `quickopen`, one word — matching `tabpicker`'s precedent (031) and leaving
@@ -280,29 +308,18 @@ export function QuickOpen({
         )
       }
       /*
-       * The header row, built UNCONDITIONALLY (FR-069).
-       *
-       * It used to be `undefined` whenever the chord did not come from an editor, because the target
-       * control was its only occupant. The exclusion toggle is drawn ALWAYS — a project's hidden
-       * files are no more relevant from an editor than from the tree — so the row exists whenever
-       * the modal does, and FR-011 now governs one control inside it rather than the row itself.
+       * The exclusion toggle acts on the whole search, so it sits in the title bar beside the (?), drawn
+       * whenever the modal is. The body's header row holds only the target control.
+       */
+      titleActions={<QuickOpenHidden includeHidden={includeHidden} onChange={onIncludeHiddenChange} />}
+      /*
+       * The target control's row. "The currently active editor" has no meaning from a terminal or the
+       * tree, so the row is drawn only when the chord came from an editor. It stays above the input, so
+       * `Shift+Tab` from the query still reaches it.
        */
       header={
-        <div className="picker__header">
-          {/*
-           * The toggle is FIRST, and the order is a keyboard decision rather than a visual one.
-           *
-           * `Shift+Tab` from the query input reaches the LAST control in the header, and E5 / AS-11b
-           * fix that as the target button — a shipped behaviour with a shipped assertion. Drawing the
-           * new control after it would have quietly re-pointed that chord at something else, which is
-           * the sort of change that passes review because nobody thinks of tab order as an interface.
-           * Reading order follows: scope first ("which files am I searching?"), destination second
-           * ("where does the one I pick land?").
-           */}
-          <QuickOpenHidden includeHidden={includeHidden} onChange={onIncludeHiddenChange} />
-          {/* T3 / FR-011 — "the currently active editor" has no meaning from a terminal or the
-              tree, so this half stays conditional. */}
-          {invokedFrom === null ? null : (
+        invokedFrom === null ? undefined : (
+          <div className="picker__header">
             <QuickOpenTarget
               initial={openTarget}
               // FR-068 — the button names its destination panel, so it needs to know which one.
@@ -311,8 +328,8 @@ export function QuickOpen({
                 target.current = next;
               }}
             />
-          )}
-        </div>
+          </div>
+        )
       }
       onChoose={choose}
       onDismiss={onDismiss}
