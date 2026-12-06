@@ -16,17 +16,16 @@ const text = (value) => (value === null || value === undefined ? '–' : String(
 
 /**
  * @param {object} core the @throng/core module: CHORD_SCOPE, FAMILY_OF_SCOPE, CHORD_FAMILY_EXCEPTIONS,
- *   SHIPPED_KEYBINDINGS_BY_PLATFORM, KEYPAD_REACHABLE_CHORDS, normalizeToken
+ *   SHIPPED_KEYBINDINGS_BY_PLATFORM, normalizeToken
  * @param {Record<string, {menu: string | null, vscode: string | null}>} notes audit-notes.json
  * @returns {string} the whole audit.md
  */
 export function renderKeybindingAudit(core, notes) {
-  const { CHORD_SCOPE, FAMILY_OF_SCOPE, CHORD_FAMILY_EXCEPTIONS, SHIPPED_KEYBINDINGS_BY_PLATFORM, KEYPAD_REACHABLE_CHORDS, normalizeToken } = core;
+  const { CHORD_SCOPE, FAMILY_OF_SCOPE, CHORD_FAMILY_EXCEPTIONS, SHIPPED_KEYBINDINGS_BY_PLATFORM, normalizeToken } = core;
   const win = SHIPPED_KEYBINDINGS_BY_PLATFORM.windows.bindings;
   const lin = SHIPPED_KEYBINDINGS_BY_PLATFORM.linux.bindings;
   const mac = SHIPPED_KEYBINDINGS_BY_PLATFORM.macos.bindings;
   const excepted = new Set(CHORD_FAMILY_EXCEPTIONS.map((e) => `${e.action}|${e.chord}`));
-  const keypadOnLinux = new Set(KEYPAD_REACHABLE_CHORDS.linux ?? []);
   const actions = Object.keys(CHORD_SCOPE).sort();
 
   const missing = actions.filter((a) => !(a in notes));
@@ -40,7 +39,7 @@ export function renderKeybindingAudit(core, notes) {
     '`packages/ui/tests/unit/keybinding-audit.test.ts` fails when this file and the defaults disagree.',
     '',
     'Linux shows `=` where it ships the Windows chord. Flags: **exception**, a recorded exception to the scope\'s',
-    'family; **keypad on Linux**, reached on Linux from the keypad only; **unbound**, no default on any platform.',
+    'family; **unbound**, no default on any platform.',
   ];
 
   for (const scope of SCOPE_ORDER) {
@@ -53,7 +52,6 @@ export function renderKeybindingAudit(core, notes) {
       const m = mac[action] ?? [];
       const flags = [];
       if (w.some((c) => excepted.has(`${action}|${normalizeToken(c)}`))) flags.push('exception');
-      if (l.some((c) => keypadOnLinux.has(normalizeToken(c)))) flags.push('keypad on Linux');
       if (w.length + l.length + m.length === 0) flags.push('unbound');
       const linux = JSON.stringify(l) === JSON.stringify(w) ? '=' : cell(l);
       const note = notes[action];
