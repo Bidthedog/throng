@@ -30,13 +30,18 @@ export interface ExplorerPathPopoverProps {
   anchor: HTMLElement | null;
   /** #799 — the file opens in the OS default program rather than in throng. */
   opensInOs?: boolean;
+  /** #803 — the row is a symbolic link or junction: where it points. */
+  linkTarget?: string;
 }
+
+/** #803 — the line under a link's path naming where it points. */
+export const linkTargetLine = (target: string): string => `Links to ${target}`;
 
 /** #799 — the line under the path of a file throng hands to the OS default program. */
 export const OPENS_IN_OS_NOTE = 'This file will open in the registered OS program instead of throng';
 
-export function ExplorerPathPopover({ id, token, path, anchor, opensInOs = false }: ExplorerPathPopoverProps): ReactElement | null {
-  const { ref, pos } = useAnchoredPosition<HTMLDivElement>(anchor, `${token}\n${path}\n${opensInOs}`);
+export function ExplorerPathPopover({ id, token, path, anchor, opensInOs = false, linkTarget }: ExplorerPathPopoverProps): ReactElement | null {
+  const { ref, pos } = useAnchoredPosition<HTMLDivElement>(anchor, `${token}\n${path}\n${opensInOs}\n${linkTarget ?? ''}`);
   if (!anchor) return null;
   return createPortal(
     <div
@@ -61,6 +66,11 @@ export function ExplorerPathPopover({ id, token, path, anchor, opensInOs = false
       </span>
       <span className="explorer-path-popover__text">
         <span className="explorer-path-popover__path">{path}</span>
+        {linkTarget !== undefined ? (
+          <span className="explorer-path-popover__link" data-testid="explorer-path-popover-link">
+            {linkTargetLine(linkTarget)}
+          </span>
+        ) : null}
         {opensInOs ? (
           <span className="explorer-path-popover__os-note" data-testid="explorer-path-popover-os-note">
             {OPENS_IN_OS_NOTE}

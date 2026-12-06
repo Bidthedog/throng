@@ -18,6 +18,8 @@ export interface FileNode {
   relPath: string;
   /** Symlink/junction — shown with an indicator, never followed out of root (FR-037). */
   isSymlink: boolean;
+  /** #803 — a link's target, for display only ({@link DirEntry.linkTarget}). */
+  linkTarget?: string;
   /** Folders only — whether a chevron should show. */
   hasChildren: boolean;
   /** Lazily loaded children; `undefined` = not yet read. */
@@ -50,6 +52,7 @@ export function toNodes(
       relPath,
       isSymlink: e.isSymlink,
       hasChildren: e.kind === 'folder' ? (e.hasChildren ?? false) : false,
+      ...(e.isSymlink && e.linkTarget !== undefined ? { linkTarget: e.linkTarget } : {}),
     };
   });
   return sortNodes(nodes, order);
