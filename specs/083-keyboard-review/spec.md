@@ -142,7 +142,7 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 | 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Built; PR #802, merged |
 | 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Built with Phase 3; PR #818, merged |
 | 3 | Panel | Flag, panel zoom, panel menu | Built with Phase 2b; PR #818, merged |
-| 4–6 | Everything left, re-planned | Phases 4a–4e, 5 and 6 (#26), replaced by three slices in [phases/04-remaining/plan.md](./phases/04-remaining/plan.md): what a keyboard user cannot do, chords that harm a shell or disagree, and the guards, docs and records | Re-planned 2026-12-06; decisions D1–D4 settled, plan awaiting approval |
+| 4–6 | Everything left, re-planned | Phases 4a–4e, 5 and 6 (#26), replaced by three slices in [phases/04-remaining/plan.md](./phases/04-remaining/plan.md): what a keyboard user cannot do, chords that harm a shell or disagree, and the guards, docs and records | Re-planned and approved 2026-12-06; slice 2 in progress |
 
 A phase that grows past roughly 15 commands or 25 manual test rows splits again before it starts.
 

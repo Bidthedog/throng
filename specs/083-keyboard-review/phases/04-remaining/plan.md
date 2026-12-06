@@ -1,6 +1,6 @@
 # Keyboard review, re-planned: what is left after the centre pane and panel
 
-Status: **draft**; the maintainer settled decisions D1–D4 on 2026-12-06 (below). The plan as a whole awaits approval. It replaces the per-surface Phases 4a–4e, 5 and the
+Status: **approved** by the maintainer, 2026-12-06, with decisions D1–D5 below. It replaces the per-surface Phases 4a–4e, 5 and the
 #26 phase in [spec.md](../../spec.md#phases), which predate the four keyboard modes and the Panel Body Mode Tab
 loops.
 
@@ -71,7 +71,6 @@ needed: each row above is its decision.
 - **D3**: terminal paste on `Ctrl+Shift+V` on every platform but macOS (`Cmd+V`); `Ctrl+V` always reaches the shell.
   Copy on `Ctrl+Shift+C` while text is selected.
 - **D4**: FR-011's manual-plan check is withdrawn; T026 closes.
-- **D5** (proposed, not yet answered): no chord moves between throng's windows; the OS's window switcher does it.
+- **D5**: no chord moves between throng's windows; the OS's window switcher does it.
 
-Open for the build: whether `Shift+Insert` stays as a second paste chord. The one-chord rule allows one chord per
-command, so it goes unless the maintainer records it as an exception.
+- **Shift+Insert** is dropped from terminal paste: one command, one chord.
