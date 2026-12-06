@@ -20,11 +20,11 @@ other command keeps its chord.
 | 3 | `panel.zoomIn`, `panel.zoomOut`, `panel.zoomReset`, `panel.toggleFlag` | `Ctrl+Alt++`, `-`, `0`, `G`: on Windows non-US layouts AltGr takes them, or only the keypad reaches `+` and `-` | **No chord change.** Match the panel family on the physical key, as Phase 1 did for window zoom; where a layout types a character on AltGr with that key, the character wins | Keeps the panel family. A user whose layout types a character there rebinds the chord, as the window family's cost already reads |
 | 4 | `panel.splitDown` … `panel.splitLeft`, `panel.destroy`, `tabs.rename` | `Ctrl+Shift+Alt+End,Arrow`, `Ctrl+Shift+Alt+F4`, `Ctrl+Shift+Alt+F2` | **Keep.** Laptops reach End and the F-keys through Fn | FR-016 flags End; recorded as an accepted dependency, like project cycling's PageUp and PageDown in Phase 1. VS Code's `Ctrl+W` is a reserved terminal key |
 
-## Bindings the new navigation makes removable
+## Bindings the new navigation could remove
 
 | # | Command | Today | Proposed | Why |
 |---|---|---|---|---|
-| 5 | `view.toggleProjects`, `view.toggleExplorer` | `Ctrl+Shift+Alt+J` / `K` | **Unbind** (the commands stay in the menus and the Key Bindings editor) | Each side pane's header is now a ring stop with its Hide button, and `focus.projects` and `focus.explorer` show a hidden pane. Frees J and K for row 1 |
+| 5 | `view.toggleProjects`, `view.toggleExplorer` | `Ctrl+Shift+Alt+J` / `K` | **`Ctrl+Shift+Alt+U` / `O`** | Frees J and K for row 1. U and O sit either side of I, on the side of the pane each one toggles, and no default binding uses either. The layout matrix checks both keys with row 1's four |
 | 6 | `focus.workspace` | `Ctrl+Shift+Alt+N` | **Keep** | Select panel goes to the active panel's frame; Go to Workspace goes straight into its content, one key instead of three |
 | 7 | `focus.cycle`, `focus.cycleBack` | `` Ctrl+` `` / `` Ctrl+Shift+` `` | **Keep** | Layout order, which the directional moves and the section ring do not give |
 
