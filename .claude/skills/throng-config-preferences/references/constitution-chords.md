@@ -29,7 +29,7 @@ its modifiers. Every command has one scope, and the scope names its family:
 - `Ctrl+Shift+<key>` belongs to no family. The old tier 2 allowed it; the defaults that used it are
   recorded exceptions until the keyboard review (#442) settles them.
 
-## The window family is matched on the physical key
+## The window and panel families are matched on the physical key
 
 - **The window family is matched on the physical key.** Every `Ctrl+Shift+Alt` chord MUST be
   matched on the physical key (`KeyboardEvent.code`), never on the character the keypress
@@ -39,6 +39,14 @@ its modifiers. Every command has one scope, and the scope names its family:
   - What it costs: where AltGr+Shift types a character on a key that carries a window-family
     default, the chord can take that character. The spec that ships a window-family default
     MUST name those losses on the ten reference layouts below.
+- **The panel family is matched on the physical key too, and a character AltGr types wins.**
+  Every `Ctrl+Alt` chord without Shift MUST be matched on the physical key in every resolver and
+  in the capture modal: a letter by its US position, a digit by the digit whether or not the
+  layout needs Shift for it, the `=` and `-` keys as the same-binding `+` and `-`, and the
+  keypad as below. On Windows `Ctrl+Alt` IS AltGr, so where it types a character or a dead key on
+  the key, the character types and the chord does not fire. Linux keeps AltGr a key of its own,
+  so there every press is physical. The one rule lives in `panelPhysicalKey`
+  (`packages/core/src/config/chord-capture.ts`).
 
 ## The ten reference layouts and the layout matrix
 
@@ -62,8 +70,10 @@ its modifiers. Every command has one scope, and the scope names its family:
 - **One keyboard chord per command, plus at most one mouse gesture.** A second keyboard chord
   for the same command is a second thing to learn and a second thing to collide. The exceptions
   are `menu.open`, which keeps both `Shift+F10` and the dedicated Menu key (`ContextMenu`): the
-  Menu key is a single-purpose hardware key, not a second chord; and the two zoom resets' main-row
-  `0`, below.
+  Menu key is a single-purpose hardware key, not a second chord; the two zoom resets' main-row
+  `0`, below; and the four panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`),
+  which ship Ctrl+Shift+Alt with J, L, I and K first and the matching arrow second, on Windows and
+  macOS. Linux ships the letter alone, since the desktop reserves Ctrl+Shift+Alt with the arrows.
 - **The keypad `+` and `-` are the same binding as the main-row key**, never a second chord:
   every binding on `+` or `-` fires from the keypad key with the same modifiers. Every
   resolver, and the capture modal, MUST treat these keys identically wherever they sit, so a
@@ -74,13 +84,14 @@ its modifiers. Every command has one scope, and the scope names its family:
   every command, never folded into the main-row `0`, and is written with its name
   (`Ctrl+Alt+Numpad0`). Both zoom resets ship the keypad zero first and the main-row `0` beside
   it, the one-chord rule's exceptions after `menu.open`: `panel.zoomReset` ships `Ctrl+Alt+Numpad0`
-  and `Ctrl+Alt+0`, the latter matched on the produced `0`, so an AltGr+0 that
-  types a character never fires it; `zoom.reset` ships `Ctrl+Shift+Alt+Numpad0` and
+  and `Ctrl+Alt+0`, the latter matched on the physical digit unless AltGr types a character
+  there, so an AltGr+0 that types a character never fires it; `zoom.reset` ships `Ctrl+Shift+Alt+Numpad0` and
   `Ctrl+Shift+Alt+0`, the latter matched on the physical digit like every
   window-family key, so a keyboard without a keypad can reset the window zoom.
 - **In the window family, the `=` and `-` keys are matched physically** like every other key:
   `Ctrl+Shift+Alt++` fires from the key in the US `=` position whatever the layout
-  types there. The typed-character guard stays for the panel family, where AltGr types.
+  types there. The panel family matches them physically too, unless AltGr types a character
+  there (above).
 - **A group of related commands uses one set of modifiers.** Zoom in, zoom out and zoom
   reset MUST share modifiers within each zoom, so that learning one teaches the other two.
   A group MUST NOT mix families.
