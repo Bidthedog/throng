@@ -9,7 +9,7 @@
  * folders-first sort come from the pure core.
  */
 import { pathCompareKey, pathSegments, toForwardSlashes, trashTerm, watchFailureMessage } from '@throng/core';
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { NodeApi, TreeApi } from 'react-arborist';
 import { FLASH_DURATION_MS } from '../workspace/panel-flash.js';
 
@@ -80,6 +80,8 @@ export interface TreeNodeData {
   kind: 'file' | 'folder';
   relPath: string;
   isSymlink: boolean;
+  /** #803 — a link's target, shown in the row's popover. */
+  linkTarget?: string;
   children?: TreeNodeData[];
   /** 081 FR-070 — git ignores this entry, or a folder above it: drawn faded. Absent until git has answered. */
   ignored?: boolean;
@@ -207,7 +209,12 @@ function loadPersisted(projectId: string): Persisted {
 function sameEntries(a: TreeNodeData[] | undefined, b: TreeNodeData[]): boolean {
   if (!a || a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) {
-    if (a[i].name !== b[i].name || a[i].kind !== b[i].kind || a[i].isSymlink !== b[i].isSymlink) {
+    if (
+      a[i].name !== b[i].name ||
+      a[i].kind !== b[i].kind ||
+      a[i].isSymlink !== b[i].isSymlink ||
+      a[i].linkTarget !== b[i].linkTarget // issue 803: a link now points elsewhere
+    ) {
       return false;
     }
   }
@@ -621,6 +628,7 @@ export function useExplorerData(
           kind: n.kind,
           relPath: n.relPath,
           isSymlink: n.isSymlink,
+          ...(n.linkTarget !== undefined ? { linkTarget: n.linkTarget } : {}),
         }));
     },
     [globs, projectId, sortOrder],
@@ -1773,12 +1781,22 @@ export function useExplorerData(
       const items = relPaths.filter((r) => r !== '');
       if (items.length === 0) return;
       const what = items.length === 1 ? 'this item' : `these ${items.length} items`;
+      // The question names what goes: each item's full path, under the sentence, so the user can check before answering.
       const ok = await confirm({
         title: 'Delete',
-        message:
+        message: createElement(
+          Fragment,
+          null,
           deleteMode === 'permanent'
             ? `Permanently delete ${what}? This cannot be undone.`
             : `Delete ${what}? It will be moved to the ${trashTerm()}.`,
+          // Spans, drawn as lines: the message sits in a paragraph, which may not hold a list.
+          createElement(
+            'span',
+            { className: 'confirm-paths', 'data-testid': 'confirm-paths' },
+            items.map((rel) => createElement('span', { key: rel, className: 'confirm-paths__path' }, toAbs(rel))),
+          ),
+        ),
         confirmLabel: 'Delete',
         danger: true,
       });
@@ -1830,6 +1848,13 @@ export function useExplorerData(
           setChildrenMap(beforeDelete);
         }
         void reloadDirs(parents);
+        // The tree drops a deleted row without a select event, so the selection would go on naming it: the toolbar's
+        // Delete then asked about it again. What went, and anything under it, leaves the selection.
+        if (outcome.removed.length > 0) {
+          const gone = (rel: string): boolean => outcome.removed.some((r) => rel === r || rel.startsWith(`${r}/`));
+          setSelectedRelPaths((prev) => prev.filter((rel) => !gone(rel)));
+          setSelectedId((prev) => (prev !== null && gone(prev) ? null : prev));
+        }
         // Only a RECYCLED delete is undoable — a permanent one has nothing to restore from, and
         // recording it would offer the user an undo that could not possibly work (FR-007).
         if (outcome.removed.length > 0 && deleteMode === 'recycle') {

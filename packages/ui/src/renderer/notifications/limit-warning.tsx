@@ -1,3 +1,4 @@
+import { openNotificationSettings } from './open-notification-settings.js';
 import { useEffect, useRef } from 'react';
 import { ContentLink } from '../links/content-link.js';
 import { formatGrouped, logCaught } from '@throng/core';
@@ -40,7 +41,7 @@ export function LimitWarning(): null {
 
     const follow = (): void => {
       followed.current = true;
-      window.throng?.openPreferences?.('settings', 'Notifications');
+      openNotificationSettings();
       // Not a refusal: main arms the warning again, so the raised limit warns when it is filled (FR-031g).
       api.followLimitWarning?.();
       if (liveId.current) dismiss(liveId.current);

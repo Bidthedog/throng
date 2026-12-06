@@ -22,10 +22,23 @@ export interface SettingToggleButtonProps {
   testId: string;
   /** The surface's own layout class, beside `setting-toggle`. */
   className: string;
+  /** Drawn and unavailable; `disabledTitle` then says why, in place of the setting's state. */
+  disabled?: boolean;
+  disabledTitle?: string;
 }
 
-export function SettingToggleButton({ token, label, on, chord, onToggle, testId, className }: SettingToggleButtonProps): ReactElement {
-  const name = settingToggleTitle(label, on, chord);
+export function SettingToggleButton({
+  token,
+  label,
+  on,
+  chord,
+  onToggle,
+  testId,
+  className,
+  disabled = false,
+  disabledTitle,
+}: SettingToggleButtonProps): ReactElement {
+  const name = disabled && disabledTitle !== undefined ? disabledTitle : settingToggleTitle(label, on, chord);
   return (
     <IconButton
       token={token}
@@ -34,6 +47,7 @@ export function SettingToggleButton({ token, label, on, chord, onToggle, testId,
       title={name}
       ariaLabel={name}
       ariaPressed={on}
+      disabled={disabled}
       onClick={() => onToggle()}
     />
   );

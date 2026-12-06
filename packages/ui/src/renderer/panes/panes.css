@@ -53,9 +53,19 @@
   inset: 0;
   /* 046 iterate round 1 (FR-073) — as thin as the panes' own default border (1px, `.pane--explorer`'s
    * `border-left` below), not the 2px the workspace panels' active outline uses (theme.css). */
-  border: 1px solid var(--active-pane-colour, var(--throng-colour-activePanelBorder, #6aa3ff));
+  border: var(--focus-ring-width) solid var(--active-pane-colour, var(--throng-colour-activePanelBorder, #6aa3ff));
+  border-radius: var(--focus-ring-radius);
   pointer-events: none;
   z-index: 5;
+}
+
+/* 083 FR-037 — while Tab walks the window's sections, only the section the keyboard is in is drawn selected
+   (`common/app-sections.ts` sets the attribute): the active pane's frame round the whole panel would be a second box. */
+[data-section-walk] .explorer-panel--active::after,
+[data-section-walk] .projects-panel--active::after,
+[data-section-walk] .subworkspaces-panel--active::after,
+[data-section-walk] .notifications-panel--active::after {
+  display: none;
 }
 
 .projects-panel,
@@ -65,16 +75,12 @@
   position: relative;
 }
 
-.pane-explorer__empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 auto;
-  padding: var(--throng-notice-padding);
-  text-align: center;
-  color: var(--throng-colour-textMuted);
-  /* font from the paneText typography role (theme.css) */
+/* 083 FR-033 — Ctrl+Shift+Alt+M with no project open focuses this placeholder; the pane's active outline already says
+   where focus is, and the browser's own ring, clipped by the pane to its top edge, drew a stray line under the toolbar. */
+.pane-explorer__empty:focus {
+  outline: none;
 }
+
 
 /* Resize handle on a pane's leading (inner-left) edge — the File Explorer. */
 .resize-handle--leading {

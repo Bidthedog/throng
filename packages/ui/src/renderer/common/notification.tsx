@@ -46,6 +46,7 @@ import { useAppSettings } from '../config/config-store.js';
 import './notification.css';
 import { useAppModalOpen } from './modal-store.js';
 import { copyToClipboard } from './clipboard-copy.js';
+import { showCopiedFlyout } from './copied-flyout.js';
 import { effectiveToastDurationMs, toastPointerHoldEnabled } from './toast-duration.js';
 import { IconButton } from './icon-button.js';
 import { useHoverIntent } from './use-hover-intent.js';
@@ -1588,13 +1589,17 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
               className="notice__copy"
               testId={n.testId ? `${n.testId}-copy` : `notice-${n.severity}-copy`}
               title="Copy this message"
-              onClick={() => {
+              onClick={(event) => {
                 // Through the shared copy path, so a clipboard that refused the write is REPORTED
                 // rather than looking exactly like one that accepted it (FR-055). `notify` is this
                 // provider's own — the notice about the failed copy is a notice like any other.
+                const button = event.currentTarget;
                 void copyToClipboard(withRaisedAt(noticeToText(n), n.raisedAt), n.subject ?? { kind: 'none' }, {
                   write: window.throng?.clipboard?.write,
                   notify,
+                }).then((copied) => {
+                  // "Copied to clipboard" rises over the button, clicked or pressed.
+                  if (copied) showCopiedFlyout(button);
                 });
               }}
             />

@@ -35,19 +35,15 @@ export function QuickOpenHidden({
   onChange: (next: boolean) => void;
 }): ReactElement {
   /*
-   * The title says BOTH what is true now and what pressing it does.
-   *
-   * FR-068 exists because the target control stated the first and never the second, and a control
-   * that only names its current value tells a user nothing about the choice available to them.
-   * The same mistake is available here for free, so the sentence is written to close it.
+   * The title names what pressing it does; the icon shows what is true now (`showHidden` while the
+   * hidden files are in the list, `hide` while they are left out). The control sits in the modal's
+   * title bar beside the (?), so the title is kept short.
    */
-  const title = includeHidden
-    ? 'Showing files this project hides — press to leave them out'
-    : 'Leaving out files this project hides — press to show them';
+  const title = includeHidden ? 'Hide project-scoped hidden files' : 'Show project-scoped hidden files';
   return (
     <IconButton
       token={includeHidden ? 'showHidden' : 'hide'}
-      className="picker__header-button"
+      className="icon-button throng-modal__action"
       testId="quickopen-hidden"
       title={title}
       /*

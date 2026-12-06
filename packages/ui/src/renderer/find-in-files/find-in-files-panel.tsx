@@ -96,6 +96,7 @@ import {
   useFindInFilesPanel,
   type FindInFilesPanelState,
 } from './find-in-files-store.js';
+import { returnFromFindInFiles } from './find-in-files-origin.js';
 import { findInFilesConfigOf, findInFilesQueryFrom } from './panel-config.js';
 import { usePanelFocusTarget } from '../workspace/panel-focus.js';
 import './find-in-files.css';
@@ -749,7 +750,19 @@ export function FindInFilesPanel({
   // #391 — and never while the scan is running: the list it would act on has not finished arriving.
   const canReplaceAll = !running && state.replaceEnabled && pendingRows().length > 0;
 
+  /**
+   * 083 FR-018 — Escape takes the caret back to the panel Find in Files was opened from. With no recorded origin
+   * the key is left alone.
+   */
+  const onEscapeReturn = (event: ReactKeyboardEvent<HTMLInputElement>): boolean => {
+    if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return false;
+    if (!returnFromFindInFiles(panelId)) return false;
+    event.preventDefault();
+    return true;
+  };
+
   const onTermKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>): void => {
+    if (onEscapeReturn(event)) return;
     // `Enter` is an explicit run (FR-043a) and the near-universal find idiom, not a rebindable
     // chord — the run COMMAND is the rebindable route to the same thing.
     if (event.key !== 'Enter' || event.altKey || event.ctrlKey) return;
@@ -1103,6 +1116,7 @@ export function FindInFilesPanel({
               placeholder="Replace with"
               aria-label="Replace with"
               onChange={(e) => setFindInFilesReplacement(panelId, e.target.value)}
+              onKeyDown={onEscapeReturn}
             />
             {/* FR-046a — an empty replacement is a DELETION being previewed, not an unfinished
                 edit, so clearing this field changes what the rows show and nothing else. */}

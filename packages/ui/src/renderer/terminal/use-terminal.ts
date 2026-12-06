@@ -95,6 +95,7 @@ import { registerTerminalBuffer, unregisterTerminalBuffer } from './buffer-regis
 import { styledLineCount } from './styled-lines.js';
 import { getActivePane } from '../workspace/active-pane.js';
 import { logCaught, logExpected, TERMINAL_REPLAY_SLICE_CHARS, TERMINAL_RETAINED_LINES } from '@throng/core';
+import { focusHeld } from '../workspace/focus-hold.js';
 
 /*
  * 045 round five — the terminal's own floating hover tooltip is GONE, and with it
@@ -398,7 +399,8 @@ export function useTerminal(opts: UseTerminalOptions): void {
    * it must not take the caret; the workspace's own routes (#144) still hand it over.
    */
   const focusIfActive = (term: Terminal): void => {
-    if ((isActiveRef.current?.() ?? true) && getActivePane() === 'workspace') term.focus();
+    // 083 FR-037: nor while a tab opened with Enter holds focus in the tab strip.
+    if ((isActiveRef.current?.() ?? true) && getActivePane() === 'workspace' && !focusHeld()) term.focus();
   };
 
   const termRef = useRef<Terminal | null>(null);

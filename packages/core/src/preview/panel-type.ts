@@ -27,7 +27,8 @@ import type { PreviewProviderDescriptor, PreviewProviderRegistry } from './provi
 export const PREVIEW_KIND = 'preview';
 
 /** The Preview type's form values — none (no configuration inputs). */
-export type PreviewValues = Record<string, never>;
+/** The blank panel form's one value: the provider the empty preview is for (083 FR-069). */
+export type PreviewValues = { providerId?: string };
 
 export const previewPanelType: PanelTypeDescriptor<PreviewValues> = {
   id: PREVIEW_KIND,
@@ -41,10 +42,13 @@ export const previewPanelType: PanelTypeDescriptor<PreviewValues> = {
   // A preview shows a file inside a project and may read nothing outside it (FR-004, FR-074); a
   // rootless context names no project to confine it to. Never reached through the form, which does
   // not offer the type — stated for any caller that validates a descriptor generically.
-  validate: (_values: PreviewValues, ctx: PanelTypeContext): ValidationResult =>
-    ctx.projectRoot !== null ? { ok: true } : { ok: false, errors: {} },
+  // 083 FR-069 — the form offers one preview per provider, so a confirm names the provider it is for.
+  validate: (values: PreviewValues, ctx: PanelTypeContext): ValidationResult =>
+    ctx.projectRoot !== null && (values.providerId ?? '') !== '' ? { ok: true } : { ok: false, errors: {} },
   // The file and the history are written by the preview as it opens and navigates, not by a form.
-  buildConfig: (): PreviewPanelConfig => ({}),
+  // A preview confirmed from the form names only its provider and shows no file until one is dropped or opened on it.
+  buildConfig: (values: PreviewValues): PreviewPanelConfig =>
+    values.providerId !== undefined && values.providerId !== '' ? { providerId: values.providerId } : {},
 };
 
 /**

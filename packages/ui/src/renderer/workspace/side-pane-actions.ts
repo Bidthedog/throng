@@ -46,7 +46,13 @@ export function useSidePaneActions(onRevealLeft: () => void, onRevealRight: () =
   const dispatch = (action: SidePaneActionId): void => {
     if (action === 'project.next' || action === 'project.previous') {
       const target = stepProject(reachable, activeId, action === 'project.next' ? 1 : -1);
-      if (target) void switchProject(target);
+      if (!target) return;
+      // Focus goes to the new project's row in the project list, from wherever the chord was pressed: the list is
+      // the active pane before the switch, so the switch never claims the workspace for itself.
+      onRevealLeft();
+      setActivePane('projects');
+      requestProjectsFocus(target);
+      void switchProject(target);
       return;
     }
     if (action === 'focus.explorer') {

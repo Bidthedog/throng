@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { holdFocus, refocusAndHold, reserveFocus } from './focus-hold.js';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { registerTabDestroy } from './tab-destroy.js';
 import { holdPanelFocus, releasePanelFocus, requestPanelFocus } from './panel-focus.js';
 import { endSplitMode } from './split-mode.js';
@@ -84,7 +85,7 @@ import {
   NEW_TAB_DROP_ID,
 } from './drag-state.js';
 import { dragFromNonInteractive } from './drag-handle.js';
-import { useHoverPopupSlot } from '../common/hover-popup.js';
+import { useHoverPopupSlot, useHoverPopupsPaused } from '../common/hover-popup.js';
 
 /** Joins tab ids into the by-value key `hiddenSides` holds; ids never contain it. */
 const TAB_ID_SEP = '\n';
@@ -376,19 +377,33 @@ function TabChip({
    */
   const [restedOn, setRestedOn] = useState(false);
   const [popoverSuppressed, setPopoverSuppressed] = useState(false);
+  /*
+   * 083 FR-034 — the pointer on the chip's ✕. The ✕ has its own hover title ("Destroy Tab"), so the tab's popover is
+   * for the rest of the chip only: two hover popups for one point is one too many, and the popover claiming the slot
+   * dismissed the ✕'s. Leaving the ✕ for the chip waits out the popover delay afresh.
+   */
+  const [overClose, setOverClose] = useState(false);
+  const trackClose = (e: ReactPointerEvent): void => {
+    const on = e.target instanceof Element && e.target.closest('.tab-chip__close') !== null;
+    setOverClose((was) => (was === on ? was : on));
+  };
+  const restingOnChip = hovered && !overClose;
   useEffect(() => {
-    if (!hovered) {
+    if (!restingOnChip) {
       setRestedOn(false);
       return;
     }
     setRestedOn(false);
     const timer = setTimeout(() => setRestedOn(true), popoverDelayMs);
     return () => clearTimeout(timer);
-  }, [hovered, popoverDelayMs]);
+  }, [restingOnChip, popoverDelayMs]);
 
+  // 083 FR-019 — a switch or keyboard navigation pauses hover popups until the pointer really moves.
+  const hoverPaused = useHoverPopupsPaused();
   const showPopover =
-    hovered &&
+    restingOnChip &&
     restedOn &&
+    !hoverPaused &&
     !popoverSuppressed &&
     !renaming &&
     !treeOver &&
@@ -434,7 +449,10 @@ function TabChip({
         clearTreeDrag();
         acceptTreeDrop(treeDrag.paths, treeDrag.singleFile);
       }}
-      onPointerEnter={() => setHovered(true)}
+      onPointerEnter={(e) => {
+        setHovered(true);
+        trackClose(e);
+      }}
       /*
        * A MOVE re-establishes the hover, and this matters now that something waits on it (FR-058).
        *
@@ -448,9 +466,13 @@ function TabChip({
        * Setting the same value costs nothing: React bails out of an identical state, so this is a
        * no-op on every move of an already-hovered chip and does NOT restart the delay.
        */
-      onPointerMove={() => setHovered(true)}
+      onPointerMove={(e) => {
+        setHovered(true);
+        trackClose(e);
+      }}
       onPointerLeave={() => {
         setHovered(false);
+        setOverClose(false);
         // FR-061a — leaving is the ONLY thing that lifts a right-click's suppression.
         setPopoverSuppressed(false);
       }}
@@ -469,6 +491,18 @@ function TabChip({
       }}
       {...(renaming ? {} : dragFromNonInteractive(drag.listeners))}
       {...drag.attributes}
+      // 083 FR-037 — the strip is one Tab stop (`common/tab-groups.ts` keeps one chip at 0); the active tab starts as it.
+      tabIndex={-1}
+      data-tab-current={active ? 'true' : undefined}
+      onKeyDown={(e) => {
+        // Enter or Space on the chip itself opens the tab, as a click does; the rename box's keys are its own.
+        if (e.target !== e.currentTarget || renaming) return;
+        if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+          e.preventDefault();
+          if (!active) holdFocus(e.currentTarget);
+          ws.setActiveTab(tab.id);
+        }
+      }}
     >
       {renaming ? (
         <NameLimitField
@@ -521,6 +555,8 @@ function TabChip({
           showClose && !armed ? ' tab-chip__close--inert' : ''
         }`}
         testId={`tabstrip-close-${tab.id}`}
+        // 083 FR-037 — never a Tab stop: the strip is one, walked by its chips; Destroy Tab has its menu and key.
+        tabIndex={-1}
         disabled={closeDisabled}
         /*
          * The arming state, made READABLE (FR-057/FR-059).
@@ -530,7 +566,8 @@ function TabChip({
          * until you have rested on it" and "nothing arms during a drag" be asserted on the state
          * rather than on a stylesheet, or worse, on a stopwatch.
          */
-        dataAttrs={{ 'data-armed': armed ? 'true' : 'false' }}
+        // `data-tab-skip`: not a stop of the strip's Left/Right walk (083 FR-037); Destroy Tab has its menu and key.
+        dataAttrs={{ 'data-armed': armed ? 'true' : 'false', 'data-tab-skip': 'true' }}
         // Never reaches the chip: it must not activate the tab (P8) and a double-click on it must
         // not open the rename box.
         onMouseDown={(event) => event.stopPropagation()}
@@ -880,6 +917,8 @@ export function TabGroup(): ReactElement {
    * `panel-placeholder.tsx` `endRename`'s reason), when focus moves into the new tab's panel.
    */
   const createdTabId = useRef<string | null>(null);
+  /** Show all tabs, when it opened the tab list from the keyboard: the control a choice leaves focus on. */
+  const pickerFromButton = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (createdTabId.current === null || renamingTabId === createdTabId.current) return;
     createdTabId.current = null;
@@ -1705,6 +1744,12 @@ export function TabGroup(): ReactElement {
    * from it — the case where doing nothing would look broken.
    */
   const chooseTab = (tabId: string): void => {
+    const button = pickerFromButton.current;
+    pickerFromButton.current = null;
+    if (button?.isConnected) {
+      reserveFocus(button);
+      refocusAndHold('tabstrip-show-all');
+    }
     setPickerOpen(false);
     ws.setActiveTab(tabId);
     const index = layout.tabs.findIndex((t) => t.id === tabId);
@@ -1755,6 +1800,8 @@ export function TabGroup(): ReactElement {
         <div
           className="tab-strip"
           data-testid="tab-strip"
+          // 083 FR-037 — one section of the window's Tab cycle: Left and Right walk the tabs, then the strip's controls.
+          data-tab-group="workspace-tabs"
           data-fade-left={fades.left ? 'true' : 'false'}
           data-fade-right={fades.right ? 'true' : 'false'}
           // FR-050 — the width cap in force, in characters, for anything that needs to state it.
@@ -1765,6 +1812,8 @@ export function TabGroup(): ReactElement {
           // somewhere else, and two surfaces claimed to be current at once. Panels already do this
           // on pointerdown; the strip above them was the gap.
           onPointerDown={() => setActivePane('workspace')}
+          // 083 FR-037 — keyboard focus arriving in the strip claims the workspace as a press does.
+          onFocus={() => setActivePane('workspace')}
           /*
            * Two measurements the stylesheet cannot make for itself.
            *
@@ -1892,7 +1941,11 @@ export function TabGroup(): ReactElement {
                 testId="tabstrip-show-all"
                 title={`Show all tabs (${counts.total})`}
                 badge={counts.total}
-                onClick={() => setPickerOpen(true)}
+                onClick={(e) => {
+                  // From the keyboard, a choice leaves focus here rather than in the chosen tab's panel.
+                  pickerFromButton.current = e.detail === 0 && e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+                  setPickerOpen(true);
+                }}
               />
             </div>
           ) : null}
@@ -1905,6 +1958,8 @@ export function TabGroup(): ReactElement {
               setRenamingTabId(id);
             }}
           />
+          {/* The keyboard's section box, drawn above the tabs (the stylesheet shows it while the strip is the section). */}
+          <span className="tab-strip__ring" data-testid="tab-strip-ring" aria-hidden />
         </div>
         {/* T5 — opens at ANY tab count, including when nothing overflows, because the chord can ask
             for it. Rendered outside the strip: it is a full-viewport overlay, not strip chrome. */}
@@ -1918,7 +1973,7 @@ export function TabGroup(): ReactElement {
           />
         ) : null}
         {/* 054 FR-072 — `data-maximised` names the panel lifted over the body; the CSS does the rest. */}
-        <div className="tab-body" data-testid="tab-body" data-maximised={maximisedPanelId ?? undefined}>
+        <div className="tab-body" data-testid="tab-body" data-maximised={maximisedPanelId ?? undefined} data-section="workspace-body">
           {activeTab ? <SplitTree node={activeTab.root} tabId={activeTab.id} path={[]} /> : null}
           {activeTab ? <OuterEdgeZones tabId={activeTab.id} panelCount={countPanels(activeTab.root)} /> : null}
           {activeTab ? <MaximiseLayer tabId={activeTab.id} /> : null}

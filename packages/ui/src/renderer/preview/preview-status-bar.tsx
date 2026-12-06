@@ -45,6 +45,7 @@ import { SyncScrollButton } from './sync-scroll-button.js';
 import { ReadOnlyMarker } from './read-only-marker.js';
 import { SettingToggleButton } from '../common/setting-toggle-button.js';
 import { BAR_GAP, readoutText, type Readout } from '../editor/status-strip.js';
+import { panelChrome } from '../common/panel-chrome.js';
 import { fitReadouts, labelShortens, type LabelForm, type ReadoutId, type SegmentId, type SegmentWidth } from '../editor/status-strip-fit.js';
 import { useStripMeasure } from '../editor/status-strip-measure.js';
 import type { DocumentMetrics } from '../editor/document-metrics-store.js';
@@ -197,6 +198,7 @@ function PreviewStatusBarView({
       <div
         className={`editor-status-strip preview-status-bar${focusMode ? ` ${FOCUS_MODE_STRIP_CLASS}` : ''}`}
         data-testid={`preview-status-bar-${panelId}`}
+        {...panelChrome('status', panelId)}
       >
         <FocusModeBadge panelId={panelId} active={focusMode} />
         <div className="editor-status-strip__group editor-status-strip__group--readouts">
@@ -232,6 +234,7 @@ function PreviewStatusBarView({
     <div
       className={`editor-status-strip preview-status-bar${focusMode ? ` ${FOCUS_MODE_STRIP_CLASS}` : ''}`}
       data-testid={`preview-status-bar-${panelId}`}
+      {...panelChrome('status', panelId)}
       ref={barRef}
     >
       <FocusModeBadge panelId={panelId} active={focusMode} />

@@ -222,6 +222,18 @@ export function PropertiesDialog({
       onDismiss={close}
       testId="properties-dialog"
       help={helpFor('properties', 'Properties')}
+      /* 083 FR-040 — in the header, between the (?) and the ✕: it acts on the item the whole dialog describes. */
+      headerActions={
+        <IconButton
+          token="folderOpen"
+          title={single ? 'Show in file manager' : 'Select one item to show it in the file manager'}
+          testId="properties-reveal"
+          disabled={!single}
+          onClick={() => {
+            if (single) void window.throng?.files?.reveal(relPaths[0]!);
+          }}
+        />
+      }
       overlayTestId="properties-overlay"
       closeTestId="properties-dismiss"
       className="modal modal--wide properties-dialog"
@@ -348,17 +360,8 @@ export function PropertiesDialog({
         </p>
       ) : null}
 
-      <div className="properties-dialog__actions">
-        <IconButton
-          token="folderOpen"
-          title={single ? 'Show in file manager' : 'Select one item to show it in the file manager'}
-          testId="properties-reveal"
-          disabled={!single}
-          onClick={() => {
-            if (single) void window.throng?.files?.reveal(relPaths[0]!);
-          }}
-        />
-        {showOs ? (
+      {showOs ? (
+        <div className="properties-dialog__actions">
           <IconButton
             token="settings"
             title={osTitle}
@@ -368,8 +371,8 @@ export function PropertiesDialog({
               if (osUsable && item !== null) void window.throng?.properties?.showOsProperties(item.path);
             }}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </Modal>
   );
 }

@@ -164,6 +164,27 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Focus the next panel marked as needing you, switching project if it is in another.',
   ),
 
+  // 083 FR-037 — the keyboard way out of a terminal or an editor, where Tab is the content's.
+  chord(
+    'focus.nextSection',
+    'Navigate',
+    'Go to next section',
+    'Move focus to the next section of the window, as Tab does outside a panel; works from inside one.',
+  ),
+  // One level out: a panel's content, its panel-level stops, the panel at app level.
+  chord(
+    'focus.panel',
+    'Navigate',
+    'Select panel',
+    'Step out one level: from a panel\'s content to its body, then to the whole panel.',
+  ),
+  chord(
+    'focus.previousSection',
+    'Navigate',
+    'Go to previous section',
+    'Move focus to the previous section of the window, as Shift+Tab does outside a panel.',
+  ),
+
   // View
   chord('view.fullscreen', 'View', 'Toggle fullscreen', 'Enter or leave fullscreen mode.'),
   chord(

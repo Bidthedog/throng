@@ -35,8 +35,7 @@ export const findInFilesPanelType: PanelTypeDescriptor<FindInFilesValues> = {
   help: { page: 'finding', anchor: 'search-the-whole-project' }, // 082 FR-164: F1 over a search
   label: 'Find in Files',
   icon: 'findInFiles',
-  // FR-017 — registered, so the header resolves; absent from the New Panel dialog.
-  offered: false,
+  // Offered by the blank panel form, which opens it on an empty search (083 FR-069 supersedes 043 FR-017).
   inputs: [],
   defaults: (): FindInFilesValues => ({}),
   /*

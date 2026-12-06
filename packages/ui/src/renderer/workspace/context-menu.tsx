@@ -8,6 +8,7 @@ import {
   type ReactElement,
   type Ref,
 } from 'react';
+import { isDestructiveLabel } from '../common/destructive.js';
 import { chordLabel, eventToToken, normalizeToken, type IconKey, type MenuSection } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { clampToViewport } from '../common/clamp-to-viewport.js';
@@ -415,6 +416,8 @@ function MenuLevel({
             role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
             aria-checked={item.checked}
             title={item.title}
+            // 083 FR-031 — a Destroy, Delete or Remove row's icon turns the danger colour on hover and focus.
+            data-destructive={isDestructiveLabel(item.label) ? 'true' : undefined}
             aria-disabled={item.disabled ?? false}
             aria-haspopup={hasSub || undefined}
             // Roving tabindex: one item is reachable, and it is the one that has focus.

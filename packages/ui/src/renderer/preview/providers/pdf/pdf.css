@@ -51,8 +51,9 @@
 }
 
 .preview-pdf:focus-visible {
-  outline: 2px solid var(--throng-colour-activePanelBorder);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 /* FR-062c — the layout control's group, set apart from the zoom controls. */
@@ -217,5 +218,6 @@
 
 .preview-pdf__link:hover,
 .preview-pdf__link:focus-visible {
-  outline: 1px solid var(--throng-colour-activePanelBorder);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  border-radius: var(--focus-ring-radius);
 }

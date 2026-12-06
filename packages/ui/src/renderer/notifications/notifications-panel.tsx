@@ -1,4 +1,7 @@
+import { openNotificationSettings } from './open-notification-settings.js';
+import { PaneEmptyMessage } from '../common/pane-empty.js';
 import { useCallback, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement } from 'react';
+import { moveAmongRowControls } from '../common/row-controls.js';
 import {
   ENTRY_TYPE_ICON_TOKEN,
   ENTRY_TYPE_LABEL,
@@ -134,9 +137,29 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
     setMenuOf({ entryId: entry.id, opId });
   };
 
+  /*
+   * 083 FR-037 — the list is ONE section of the window's Tab cycle: one entry is its stop (the one last focused, else
+   * the first), Up and Down, Home and End move between entries.
+   */
+  const [rovingId, setRovingId] = useState<string | null>(null);
+  const stopId = panel.entries.some((en) => en.id === rovingId) ? rovingId : (panel.entries[0]?.id ?? null);
+
   const onEntryKeyDown = (entry: NotificationEntry) => (e: ReactKeyboardEvent<HTMLLIElement>): void => {
+    // 083 FR-028 — Right and Left walk the entry's own buttons, Escape returns to the entry.
+    if (moveAmongRowControls(e, e.currentTarget, '.notification-entry__controls button')) return;
     // A key pressed in one of the entry's own buttons is that button's.
     if (e.target !== e.currentTarget) return;
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      const rows = Array.from(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>(':scope > .notification-entry') ?? []);
+      const at = rows.indexOf(e.currentTarget);
+      const next =
+        e.key === 'Home' ? rows[0]
+        : e.key === 'End' ? rows[rows.length - 1]
+        : rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+      e.preventDefault();
+      next?.focus();
+      return;
+    }
     if (e.key === 'Delete') {
       e.preventDefault();
       panel.dismiss(entry.id);
@@ -167,6 +190,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
     >
       <header
         {...hover}
+        data-tab-group="notifications-head"
         className={`panel__header${hover.className ? ` ${hover.className}` : ''}`}
         // 068 FR-067: a click anywhere on a MINIMISED header restores the panel; an open header does nothing, so it never
         // competes with the resize handle. A press on a control inside it is that control's, never the header's.
@@ -187,6 +211,14 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
         <span className="panel__header-actions">
           {minimised ? null : (
             <>
+              {/* 083 FR-036 — first in the header: the panel's own settings. */}
+              <IconButton
+                token="settings"
+                className="panel__action panel__action--icon panel__action--neutral"
+                testId="notifications-settings"
+                title="Notification settings"
+                onClick={openNotificationSettings}
+              />
               <IconButton
                 token="sortOrder"
                 className="panel__action panel__action--icon panel__action--neutral"
@@ -217,11 +249,17 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
         </span>
       </header>
       {minimised ? null : panel.entries.length === 0 ? (
-        <p className="notifications-panel__empty" data-testid="notifications-empty">
-          No notifications
-        </p>
+        <div className="notifications-panel__empty pane-empty" data-testid="notifications-empty" data-section="notifications-list">
+          <PaneEmptyMessage
+            text="You have no notifications yet!"
+            help={{ page: 'notifications', anchor: 'read-and-act-on-notifications' }}
+            helpLabel="Notifications"
+            testId="notifications-empty"
+          />
+        </div>
       ) : (
-        <ul className="notifications-panel__list" data-testid="notifications-list" aria-label="Notifications" tabIndex={0}>
+        <ul className="notifications-panel__list" data-testid="notifications-list" aria-label="Notifications" data-section="notifications-list">
+          {/* 083 FR-021, FR-037 — no Tab stop on the list itself: one entry is, and focusing one scrolls it into view. */}
           {panel.entries.map((entry) => {
             const actions = visibleActions(entry);
             const link = linkOf(entry);
@@ -246,12 +284,15 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                   hoverIntent.cancel(entry.id);
                   setPointedId((cur) => (cur === entry.id ? null : cur));
                 }}
-                onFocus={() => setFocusedId(entry.id)}
+                onFocus={() => {
+                  setFocusedId(entry.id);
+                  setRovingId(entry.id);
+                }}
                 onBlur={(e) => {
                   if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
                   setFocusedId((cur) => (cur === entry.id ? null : cur));
                 }}
-                tabIndex={0}
+                tabIndex={entry.id === stopId ? 0 : -1}
                 onClick={
                   link
                     ? (e) => {
@@ -292,6 +333,7 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                         className="notice__control"
                         testId={`notification-action-${entry.id}-${index}`}
                         title={action.label}
+                        tabIndex={-1}
                         onClick={() => runAction(action)}
                       />
                     ))}
@@ -300,13 +342,15 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
                       className="notice__copy"
                       testId={`notification-copy-${entry.id}`}
                       title="Copy this notification"
-                      onClick={() => copy(withRaisedAt(entry.copyText, entry.raisedAt), { kind: 'none' })}
+                      tabIndex={-1}
+                      onClick={(event) => copy(withRaisedAt(entry.copyText, entry.raisedAt), { kind: 'none' }, event.currentTarget)}
                     />
                     <IconButton
                       token="dismiss"
                       className="notice__dismiss"
                       testId={`notification-dismiss-${entry.id}`}
                       title="Dismiss"
+                      tabIndex={-1}
                       onClick={() => panel.dismiss(entry.id)}
                     />
                   </span>

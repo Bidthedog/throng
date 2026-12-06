@@ -43,6 +43,7 @@ import {
   type SnippetView,
 } from '@throng/core';
 import { forgetFindInFilesPanel } from './last-active-find-in-files.js';
+import { forgetFindInFilesOrigin } from './find-in-files-origin.js';
 import { logCaught } from '@throng/core';
 
 /**
@@ -1060,6 +1061,7 @@ export function destroyFindInFilesPanel(panelId: string): void {
   // The tab's "last active" memory must not outlive the panel: a destroyed id handed a search
   // would open nothing and report nothing (043 FR-021).
   forgetFindInFilesPanel(panelId);
+  forgetFindInFilesOrigin(panelId);
   emit();
 }
 

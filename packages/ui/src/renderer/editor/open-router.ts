@@ -38,13 +38,16 @@
  * also keeps this file free of the workspace store.
  */
 import {
+  collectPanels,
   defaultOpenActionFor,
+  enabledProviderFor,
+  type PreviewPanelConfig,
   type EditorOpenTarget,
   type PreviewProviderRegistry,
   type PreviewSettings,
 } from '@throng/core';
 import type { WorkspaceContextValue } from '../state/workspace-store.js';
-import { requestPreviewOpen } from '../preview/open-preview.js';
+import { isEmptyPreview, requestPreviewOpen } from '../preview/open-preview.js';
 import type { RevealTarget } from './reveal-range.js';
 
 /** `openFileInTab`'s shape — the editor route every gesture falls back to. */
@@ -103,6 +106,28 @@ async function openedAsPreview(absPath: string, route: OpenRoute, keepFocus = fa
  * `true` when something was opened: a preview request counts, since main places or focuses it
  * (a refusal there is main's to report, as for every other `preview.open`).
  */
+/**
+ * 083 FR-069 — a file activated in File Explorer while the active panel is an empty preview for that file's provider
+ * fills that panel. Any other file takes the ordinary route.
+ */
+async function openedIntoEmptyPreview(ws: WorkspaceContextValue, absPath: string, route: OpenRoute): Promise<boolean> {
+  const layout = ws.layout;
+  if (!layout || !route.projectId) return false;
+  const tab = layout.tabs.find((t) => t.id === layout.activeTabId);
+  const active = tab === undefined ? undefined : collectPanels(tab.root).find((p) => p.id === tab.activePanelId);
+  if (active === undefined || !isEmptyPreview(active)) return false;
+  const providerId = (active.config as PreviewPanelConfig | undefined)?.providerId;
+  if (providerId === undefined || enabledProviderFor(route.registry, route.previews, absPath)?.id !== providerId) return false;
+  return requestPreviewOpen({
+    absPath,
+    projectId: route.projectId,
+    target: { mode: 'new' },
+    intoPanelId: active.id,
+    keepFocus: true,
+    flash: true,
+  });
+}
+
 export async function openFromTree(
   ws: WorkspaceContextValue,
   absPath: string,
@@ -111,6 +136,7 @@ export async function openFromTree(
   range?: RevealTarget,
 ): Promise<boolean> {
   // 047 FR-081 — the tree keeps the keyboard, whether the file opens as a preview or in an editor.
+  if (await openedIntoEmptyPreview(ws, absPath, route)) return true;
   if (await openedAsPreview(absPath, route, true)) return true;
   const tabId = ws.layout?.activeTabId;
   if (!tabId) return false;

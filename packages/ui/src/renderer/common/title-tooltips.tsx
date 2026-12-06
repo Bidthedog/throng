@@ -67,7 +67,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { createPortal } from 'react-dom';
 import { primaryModifierHeld, primaryModifierKey } from '../config/host-modifiers.js';
 import { placeHover } from './hover-placement.js';
-import { claimHoverPopup } from './hover-popup.js';
+import { claimHoverPopup, hoverPopupsPaused } from './hover-popup.js';
 import { installLinkHintDismissals, useLinkHint } from '../links/link-hint-store.js';
 
 /** How long the pointer rests before the tooltip shows — the OS's own delay. */
@@ -384,6 +384,11 @@ export function installTitleTooltips(
     if (pressed !== null) {
       if (pressed.contains(asNode(e.target))) return;
       pressed = null;
+    }
+    // 083 FR-019 — no tooltip arms while keyboard navigation or a switch has hover popups paused.
+    if (hoverPopupsPaused()) {
+      if (current !== null) release();
+      return;
     }
     const target = titledAncestor(e.target, current);
     if (target === current) return;

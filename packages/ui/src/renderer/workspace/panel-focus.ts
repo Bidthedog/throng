@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, type FocusEvent, type RefCallback } from 'react';
 import { logExpected } from '@throng/core';
 import { focusPanelModal } from '../common/modal-store.js';
+import { holdFocus } from './focus-hold.js';
 
 const registry = new Map<string, () => void>();
 
@@ -106,7 +107,69 @@ export function unregisterPanelFocus(panelId: string): void {
  * `view.focus()` fired inside the async mount is lost in that churn; parking the request until the
  * panel registers is what makes it stick.
  */
+/**
+ * Until this time, the next panel focus request lands on the panel's frame, selected, rather than in its content: a
+ * file opened with Enter (the File Explorer, Quick Open) leaves the user one Enter away from the content, as the
+ * workspace body's stop does.
+ */
+let frameFocusUntil = 0;
+const FRAME_FOCUS_WINDOW_MS = 3000;
+
+/** The next panel focus request, within a few seconds, selects the panel's frame instead of focusing its content. */
+export function preferPanelFrameFocus(): void {
+  frameFocusUntil = Date.now() + FRAME_FOCUS_WINDOW_MS;
+  // The user moving on with the pointer before the open lands (or an open that asks for no focus) ends it.
+  document.addEventListener('pointerdown', () => {
+    frameFocusUntil = 0;
+  }, { capture: true, once: true });
+}
+
+/**
+ * Focus `panelId`'s frame and hold it there while the panel mounts (an editor restoring its caret, a terminal
+ * attaching), over the next frames: a panel created for the file has no frame yet.
+ */
+/** Bumped by every focus request: a frame focus still settling stops when the user asks for focus elsewhere. */
+let focusGeneration = 0;
+
+function focusFrameOf(panelId: string): void {
+  let tries = 30;
+  const generation = ++focusGeneration;
+  const step = (): void => {
+    if (generation !== focusGeneration) return;
+    const frame = document.querySelector<HTMLElement>(`[data-panel-host="${CSS.escape(panelId)}"]`);
+    if (frame) {
+      if (document.activeElement !== frame) frame.focus();
+      holdFocus(frame);
+    }
+    tries -= 1;
+    // A few frames past the first focus too: the panel's content may take focus as it mounts.
+    if (tries > 0 && (frame === null || tries > 24)) requestAnimationFrame(step);
+  };
+  step();
+}
+
+/**
+ * An open that asks for no focus of its own (the File Explorer keeps the keyboard on a click) lands, when Enter asked
+ * for it, on the active panel's frame once the open has settled. Does nothing without that request.
+ */
+export function claimPanelFrameFocus(): void {
+  if (Date.now() >= frameFocusUntil) return;
+  frameFocusUntil = 0;
+  requestAnimationFrame(() => {
+    const frame = document.querySelector<HTMLElement>('[data-panel-host][data-section-stop="true"]');
+    const id = frame?.getAttribute('data-panel-host');
+    if (id) focusFrameOf(id);
+  });
+}
+
 export function requestPanelFocus(panelId: string): void {
+  if (Date.now() < frameFocusUntil) {
+    frameFocusUntil = 0;
+    pendingFocusPanelId = null;
+    focusFrameOf(panelId);
+    return;
+  }
+  focusGeneration += 1;
   pendingFocusPanelId = panelId;
   if (focusHeld) return; // delivered on release (see `focusHeld`)
   if (focusPanel(panelId)) pendingFocusPanelId = null;
@@ -179,7 +242,8 @@ export function usePanelFocusTarget(panelId: string): {
         last.focus();
         return;
       }
-      const first = container.querySelector<HTMLElement>(FOCUSABLE);
+      // A control the content names as its first stop (the blank form's type picker) before the first in DOM order.
+      const first = container.querySelector<HTMLElement>('[data-panel-focus-first]') ?? container.querySelector<HTMLElement>(FOCUSABLE);
       if (first) {
         first.focus();
         return;
@@ -199,6 +263,7 @@ export function usePanelFocusTarget(panelId: string): {
  * can then fall back to focusing its container).
  */
 export function focusPanel(panelId: string): boolean {
+  focusGeneration += 1;
   // #732 — a panel with a modal open is inert but for the modal: coming back to it returns to the modal.
   if (focusPanelModal(panelId)) return true;
   const focus = registry.get(panelId);

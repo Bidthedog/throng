@@ -13,13 +13,14 @@ import { TreeDropTarget } from '../editor/tree-drop-target.js';
 import { openFileInPanel, openFileInTab, previewEditorOpen } from '../editor/editor-open.js';
 import { openDroppedFiles } from '../editor/open-dropped-files.js';
 import { findEditorPanelByPath } from '../editor/editor-state.js';
-import { collectPanels, FIND_IN_FILES_KIND, PREVIEW_KIND } from '@throng/core';
+import { collectPanels, FIND_IN_FILES_KIND, PREVIEW_KIND, previewPathOf, type PreviewPanelConfig } from '@throng/core';
 import { openFileInEmptyPanel, previewProjectForDrop } from './open-dropped-file.js';
 import { useAppSettings } from '../config/config-store.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { focusPanel } from './panel-focus.js';
 import { currentPanelTitle } from './use-panel-display-names.js';
 import { PreviewPanel } from '../preview/preview-panel.js';
+import { EmptyPreviewPanel } from '../preview/empty-preview-panel.js';
 import { releasePreviewView } from '../preview/forget-preview-panel.js';
 import { runPreviewEditorRoute } from '../preview/open-in-editor.js';
 
@@ -184,6 +185,12 @@ export function PanelBody({
          */
         onConfigChange={(config) => ws.updatePanelConfig(panel.id, config)}
       />
+    );
+  }
+  if (panel.kind === PREVIEW_KIND && previewPathOf(panel.config as PreviewPanelConfig | undefined) === undefined) {
+    // 083 FR-069 — a preview confirmed from the blank form shows no file until one is dropped or opened on it.
+    return (
+      <EmptyPreviewPanel panel={panel} projectId={originProject?.id ?? activeProject?.id ?? null} dropCtx={dropCtx} />
     );
   }
   if (panel.kind === PREVIEW_KIND) {
@@ -368,6 +375,7 @@ function UntypedPanelBody({
           rootless={ownedBySub}
           terminalMemory={panel.terminalMemory}
           formerKind={panel.formerKind}
+          formerProviderId={panel.formerProviderId}
         />
       </PanelDropTarget>
     </TreeDropTarget>

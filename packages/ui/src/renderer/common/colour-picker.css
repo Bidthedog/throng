@@ -48,8 +48,9 @@
 }
 
 .ctl__colour-swatch:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 1px;
+  border-radius: var(--focus-ring-radius);
 }
 
 /* Portaled to the body and placed against its field (fixed, from clampToViewport), above any drop-down it opens from. */
@@ -83,8 +84,9 @@
    A control that steals focus owes the user a mark saying so. */
 .colour-picker__sv:focus,
 .colour-picker__sv:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 2px;
+  border-radius: var(--focus-ring-radius);
 }
 
 .colour-picker__sv-white,
@@ -134,8 +136,9 @@
 
 .colour-picker__hue:focus,
 .colour-picker__hue:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 2px;
+  border-radius: var(--focus-ring-radius);
 }
 
 .colour-picker__hue::-webkit-slider-thumb {
@@ -160,8 +163,9 @@
 
 .colour-picker__alpha:focus,
 .colour-picker__alpha:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 2px;
+  border-radius: var(--focus-ring-radius);
 }
 
 .colour-picker__alpha::-webkit-slider-thumb {

@@ -346,8 +346,9 @@
 }
 
 .fold-heading__button:focus-visible {
-  outline: 1px solid var(--throng-colour-accent, var(--accent));
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 1px;
+  border-radius: var(--focus-ring-radius);
 }
 
 /* The chevron points right when folded and rotates open, as the 046 category header's does. */
@@ -1247,8 +1248,9 @@
 }
 
 .ctl__slider:focus-visible {
-  outline: 2px solid var(--throng-colour-accent);
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: 4px;
+  border-radius: var(--focus-ring-radius);
 }
 
 /* 077 FR-007 — the box holds a value off the slider's grid: the slider is drawn greyed, and still moves. */

@@ -68,9 +68,6 @@
   color: var(--throng-colour-text);
 }
 
-.explorer-toolbar__btn--danger:hover:not(:disabled) {
-  color: var(--throng-colour-danger);
-}
 
 /* #794 — Follow the active file is a setting toggle (`setting-toggle.css` draws on and off). On the toolbar it takes the
    toolbar's own surfaces: the pressed and hover background of the buttons beside it, and the off line's outline cut
@@ -259,9 +256,9 @@
 /* The folder that would receive the current drag-drop is highlighted (FR-091). */
 .tree-row--drop-target {
   background: var(--throng-colour-explorerDropTarget);
-  outline: 1px solid var(--throng-colour-accent);
-  outline-offset: -1px;
-  border-radius: 3px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-accent);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 .tree-twisty,
@@ -326,8 +323,9 @@ button.tree-twisty {
 }
 
 button.tree-twisty:focus-visible {
-  outline: 1px solid var(--throng-colour-accent);
-  outline-offset: -1px;
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
 }
 
 .tree-twisty--open {

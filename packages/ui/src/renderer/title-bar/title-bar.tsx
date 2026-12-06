@@ -62,7 +62,8 @@ export function TitleBar({
           <span className="title-bar__identity-text">{identity}</span>
         </div>
       </div>
-      <div className="title-bar__actions">
+      {/* 083 FR-037 — the last section of the window's Tab cycle. */}
+      <div className="title-bar__actions" data-tab-group="window-controls">
         {showCog ? <CogMenu /> : null}
         {help ? <HelpLink url={help.url} label={help.label} testId="title-bar-help" full className="title-bar__action" /> : null}
         {trafficLights ? null : (

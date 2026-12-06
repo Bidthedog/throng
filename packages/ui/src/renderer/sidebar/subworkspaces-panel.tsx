@@ -1,3 +1,4 @@
+import { PaneEmptyMessage } from '../common/pane-empty.js';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import {
   DndContext,
@@ -22,6 +23,8 @@ import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
 import { ColourField } from '../common/colour-picker.js';
+import { moveAmongRowControls } from '../common/row-controls.js';
+import { subWorkspaceMenu } from './subworkspace-menu.js';
 import { setActivePane, useActivePane } from '../workspace/active-pane.js';
 
 const dragId = (id: string): string => `subws|${id}`;
@@ -38,6 +41,8 @@ function SubWorkspaceGrip({ id }: { id: string }): ReactElement {
       title="Drag to reorder"
       {...listeners}
       {...attributes}
+      // 083 FR-020 — out of the Tab order, as the project grip is: the row is the list's one stop.
+      tabIndex={-1}
     >
       <Icon token="dragHandle" />
     </span>
@@ -75,16 +80,49 @@ export function SubworkspacesPanel({
   const workspace = useWorkspaceOptional();
   const settings = useAppSettings();
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  // 067 FR-124 — the sub-workspace this panel just made: Enter in its name box also opens it.
-  const [createdId, setCreatedId] = useState<string | null>(null);
   // A name box ends once. Enter, Escape and the blur the box's removal can raise must not each act.
   const boxDone = useRef(false);
+  /*
+   * Where focus goes when the name box ends by Enter or Escape: the control that was focused when a new sub-workspace's
+   * box opened (the New sub-workspace button), or the row being renamed. A blur leaves focus where the user put it.
+   */
+  const boxReturn = useRef<HTMLElement | null>(null);
+  // Where focus goes once a destroyed row (`gone`) has left the list: a row's id, or 'new' for New sub-workspace.
+  const focusAfterDestroy = useRef<{ gone: string; target: string } | null>(null);
+  const placeFocusAfterDestroy = (): void => {
+    const pending = focusAfterDestroy.current;
+    if (pending === null || rowRefs.current.has(pending.gone)) return;
+    const el = pending.target === 'new' ? document.querySelector<HTMLElement>('[data-testid="subworkspace-new"]') : rowRefs.current.get(pending.target);
+    if (!el) return;
+    focusAfterDestroy.current = null;
+    el.focus();
+  };
+  useEffect(placeFocusAfterDestroy, [subWorkspaces]);
+  const focusAfterBox = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (renamingId !== null) return;
+    const el = focusAfterBox.current;
+    focusAfterBox.current = null;
+    if (el?.isConnected) el.focus();
+  }, [renamingId]);
+
+  const startRename = (id: string): void => {
+    boxDone.current = false;
+    boxReturn.current = rowRefs.current.get(id) ?? null;
+    setRenamingId(id);
+  };
+
+  /** The row's swatch opens its picker: the one route Change Colour takes, from the menu or a click. */
+  const openColour = (id: string): void => {
+    rowRefs.current.get(id)?.querySelector<HTMLButtonElement>(`[data-testid="subworkspace-colour-${id}"]`)?.click();
+  };
 
   const startCreate = async (): Promise<void> => {
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const made = await create();
     if (made === null) return;
     boxDone.current = false;
-    setCreatedId(made.id);
+    boxReturn.current = opener ?? document.querySelector<HTMLElement>('[data-testid="subworkspace-new"]');
     setRenamingId(made.id);
   };
 
@@ -98,21 +136,19 @@ export function SubworkspacesPanel({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   /**
-   * Leave the name box: keep what was typed unless it is empty or the name it already had (FR-124: an
-   * emptied box keeps the default), and open the sub-workspace only for Enter in a new one's box.
+   * Leave the name box: keep what was typed unless it is empty or the name it already had (an emptied box keeps the
+   * default). Enter commits and Escape cancels, and both hand focus back to where the box was opened from; neither opens
+   * the sub-workspace, which its Open button and Enter on its row do. Clicking away commits and leaves focus alone.
    */
-  const finishRename = (id: string, current: string, value: string, how: 'commit' | 'cancel' | 'commitAndOpen'): void => {
+  const finishRename = (id: string, current: string, value: string, how: 'commit' | 'cancel' | 'blur'): void => {
     if (boxDone.current) return;
     boxDone.current = true;
     const trimmed = value.trim();
-    const wasCreated = createdId === id;
+    if (how !== 'blur') focusAfterBox.current = boxReturn.current;
+    boxReturn.current = null;
     setRenamingId(null);
-    setCreatedId(null);
     const renamed = how !== 'cancel' && trimmed.length > 0 && trimmed !== current;
-    void (async () => {
-      if (renamed) await rename(id, trimmed);
-      if (how === 'commitAndOpen' && wasCreated) open(id);
-    })();
+    if (renamed) void rename(id, trimmed);
   };
 
   const destroy = async (id: string, name: string): Promise<void> => {
@@ -149,10 +185,22 @@ export function SubworkspacesPanel({
       });
       if (!sure) return;
     }
+    // The row that takes the destroyed one's place: the next, or the previous for the last row.
+    const ids = subWorkspaces.map((s) => s.id);
+    const at = ids.indexOf(id);
+    const neighbour = ids[at + 1] ?? ids[at - 1] ?? null;
     // The daemon ends the owned sessions with the delete, the window open or closed (FR-122); what the panels
     // hold here and in main is released with it.
     await remove(id);
     releaseSubWorkspacePanels(owned, id);
+    // Focus left with the destroyed row (or with the dialog that confirmed it): it goes to the row that moved into its
+    // place, or to New sub-workspace when none is left. Focus the user has put elsewhere stays there.
+    const now = document.activeElement;
+    const panel = listRef.current?.closest('[data-testid="subworkspaces-panel"]');
+    if (now === null || now === document.body || panel?.contains(now)) {
+      focusAfterDestroy.current = { gone: id, target: neighbour ?? 'new' };
+      placeFocusAfterDestroy();
+    }
   };
 
   const trackReorder = (id: string) => (e: PointerEvent): void => {
@@ -219,6 +267,38 @@ export function SubworkspacesPanel({
 
   const active = useActivePane() === 'subworkspaces';
 
+  /*
+   * 083 FR-020 — the list is ONE Tab stop, as the project list is (046 T040): the row last moved to holds
+   * `tabIndex={0}`, every other row and every control inside a row `-1`. The arrow keys, Home and End move between
+   * rows; Enter opens the focused one through the same `open` its Open button calls.
+   */
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const rovingId = focusedId !== null && subWorkspaces.some((s) => s.id === focusedId) ? focusedId : (subWorkspaces[0]?.id ?? null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const onListKeyDown = (e: KeyboardEvent<HTMLUListElement>): void => {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+    // 083 FR-024 — Left and Right walk the row's own controls: its swatch, Open and Destroy.
+    if (moveAmongRowControls(e, target.closest<HTMLElement>('[data-subworkspace-id]'), '.subworkspace-item__swatch button, .subworkspace-item__controls button')) return;
+    // Enter on a row's own button is that button's gesture, never the row's.
+    if (target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+    const ids = subWorkspaces.map((s) => s.id);
+    if (ids.length === 0) return;
+    const current = ids.indexOf(target.closest<HTMLElement>('[data-subworkspace-id]')?.dataset.subworkspaceId ?? '');
+    const go = (index: number): void => {
+      e.preventDefault();
+      rowRefs.current.get(ids[index])?.focus();
+    };
+    if (e.key === 'ArrowDown') go(Math.min(ids.length - 1, current + 1));
+    else if (e.key === 'ArrowUp') go(Math.max(0, current - 1));
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(ids.length - 1);
+    else if (e.key === 'Enter' && current >= 0) {
+      e.preventDefault();
+      open(ids[current]);
+    }
+  };
+
   return (
     <div
       className={`panel subworkspaces-panel${minimised ? ' panel--minimised' : ''}${active ? ' subworkspaces-panel--active' : ''}`}
@@ -226,23 +306,12 @@ export function SubworkspacesPanel({
       // 082 FR-172 — a focus target of its own, as the Projects panel above it is: the same highlight, by press and by focus.
       onPointerDown={() => setActivePane('subworkspaces')}
       onFocus={() => setActivePane('subworkspaces')}
-      // 068 FR-036 — every panel action has a menu item: Minimise / Restore is also in the panel's menu.
-      onContextMenu={(e) => {
-        if (!contextMenu || !onToggleMinimise) return;
-        // The list's own rows are not menu surfaces yet; the panel's menu is the whole panel.
-        e.preventDefault();
-        contextMenu.openMenu(e.clientX, e.clientY, [
-          {
-            label: minimised ? 'Restore' : 'Minimise',
-            icon: minimised ? 'restorePanel' : 'minimisePanel',
-            section: 'viewState',
-            onClick: onToggleMinimise,
-          },
-        ]);
-      }}
+      // 083 FR-023 (supersedes 068 FR-036 here) — no panel-wide menu: Minimise is the header's button, and a right-click
+      // on a row opens that sub-workspace's own menu.
     >
       <header
         {...hover}
+        data-tab-group="subworkspaces-head"
         className={`panel__header${hover.className ? ` ${hover.className}` : ''}`}
         // 068 FR-067: a click anywhere on a MINIMISED header restores the panel; an open header does nothing, so it never
         // competes with the resize handle. A press on a control inside it is that control's, never the header's.
@@ -288,7 +357,15 @@ export function SubworkspacesPanel({
           block was a verbatim copy of the Projects panel's, hard-coded #3a1d22 on #ff9aa6 and all. */}
       {minimised ? null : (
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
-        <ul className="subworkspace-list" data-testid="subworkspace-list" ref={listRef}>
+        <ul
+          className="subworkspace-list"
+          data-testid="subworkspace-list"
+          data-section="subworkspaces-list"
+          ref={listRef}
+          role="listbox"
+          aria-label="Sub-workspaces"
+          onKeyDown={onListKeyDown}
+        >
           {draggingId !== null && indicatorY !== null ? (
             <div
               className="subworkspace-insert"
@@ -298,8 +375,13 @@ export function SubworkspacesPanel({
             />
           ) : null}
           {subWorkspaces.length === 0 ? (
-            <li className="subworkspace-list__empty" data-testid="subworkspaces-empty">
-              No sub-workspaces. Use New sub-workspace to create one.
+            <li className="subworkspace-list__empty pane-empty" data-testid="subworkspaces-empty">
+              <PaneEmptyMessage
+                text="No sub-workspaces. Choose “New sub-workspace” or tear off a tab or panel from the main window to create one."
+                help={{ page: 'sub-workspaces', anchor: 'create-and-name-a-sub-workspace' }}
+                helpLabel="Create a sub-workspace"
+                testId="subworkspaces-empty"
+              />
             </li>
           ) : (
             subWorkspaces.map((sw) => {
@@ -310,6 +392,27 @@ export function SubworkspacesPanel({
                   className={`subworkspace-item${loaded ? '' : ' subworkspace-item--unloaded'}${draggingId === sw.id ? ' subworkspace-item--dragging' : ''}`}
                   data-testid={`subworkspace-item-${sw.id}`}
                   data-loaded={loaded ? 'true' : 'false'}
+                  data-subworkspace-id={sw.id}
+                  role="option"
+                  aria-selected={rovingId === sw.id}
+                  tabIndex={rovingId === sw.id ? 0 : -1}
+                  onFocus={(e) => {
+                    if (e.target === e.currentTarget) setFocusedId(sw.id);
+                  }}
+                  ref={(el) => {
+                    if (el) rowRefs.current.set(sw.id, el);
+                    else rowRefs.current.delete(sw.id);
+                  }}
+                  onContextMenu={(e) => {
+                    if (!contextMenu) return;
+                    e.preventDefault();
+                    contextMenu.openMenu(e.clientX, e.clientY, subWorkspaceMenu({
+                      onOpen: () => open(sw.id),
+                      onRename: () => startRename(sw.id),
+                      onChangeColour: () => openColour(sw.id),
+                      onDestroy: () => void destroy(sw.id, sw.name),
+                    }));
+                  }}
                 >
                   <SubWorkspaceGrip id={sw.id} />
                   {/* The shared colour control (2026-11-29). stopPropagation so a click or a press in the field or its
@@ -319,12 +422,16 @@ export function SubworkspacesPanel({
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
+                    // The swatch's own arrow keys and Escape still reach the list (083 FR-024); the picker's never do.
+                    onKeyDown={(e) => {
+                      if (!(e.target instanceof HTMLButtonElement && e.target.dataset.testid === `subworkspace-colour-${sw.id}`)) e.stopPropagation();
+                    }}
                   >
                     <ColourField
                       value={sw.colour}
                       testId={`subworkspace-colour-${sw.id}`}
                       label="Sub-workspace colour"
+                      tabIndex={-1}
                       onCommit={(colour) => void recolour(sw.id, colour)}
                     />
                   </span>
@@ -335,10 +442,12 @@ export function SubworkspacesPanel({
                       defaultValue={sw.name}
                       autoFocus
                       onFocus={(e) => e.target.select()}
-                      onBlur={(e) => finishRename(sw.id, sw.name, e.target.value, 'commit')}
+                      onBlur={(e) => finishRename(sw.id, sw.name, e.target.value, 'blur')}
                       onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                        if (e.key === 'Enter') finishRename(sw.id, sw.name, e.currentTarget.value, 'commitAndOpen');
-                        if (e.key === 'Escape') finishRename(sw.id, sw.name, e.currentTarget.value, 'cancel');
+                        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+                        // Focus goes back to New sub-workspace or the row: the key must not go on to press that button.
+                        e.preventDefault();
+                        finishRename(sw.id, sw.name, e.currentTarget.value, e.key === 'Enter' ? 'commit' : 'cancel');
                       }}
                     />
                   ) : (
@@ -347,11 +456,7 @@ export function SubworkspacesPanel({
                         className="subworkspace-item__name"
                         data-testid={`subworkspace-name-${sw.id}`}
                         title="Double-click to rename"
-                        onDoubleClick={() => {
-                          boxDone.current = false;
-                          setCreatedId(null);
-                          setRenamingId(sw.id);
-                        }}
+                        onDoubleClick={() => startRename(sw.id)}
                       >
                         {sw.name}
                       </span>
@@ -378,6 +483,7 @@ export function SubworkspacesPanel({
                       className=""
                       testId={`subworkspace-open-${sw.id}`}
                       title="Open"
+                      tabIndex={-1}
                       onClick={() => open(sw.id)}
                     />
                     <IconButton
@@ -385,6 +491,7 @@ export function SubworkspacesPanel({
                       className="subworkspace-item__delete"
                       testId={`subworkspace-delete-${sw.id}`}
                       title="Destroy sub-workspace"
+                      tabIndex={-1}
                       onClick={() => void destroy(sw.id, sw.name)}
                     />
                   </span>

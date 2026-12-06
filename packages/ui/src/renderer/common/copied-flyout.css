@@ -1,0 +1,51 @@
+/* "Copied to clipboard" over a Copy button: placed and clamped by its module, then it rises and fades. Above the
+   toasts and dialogs it rises from; below only the closing overlay. */
+.copied-flyout {
+  position: fixed;
+  z-index: 2900;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--throng-colour-surfaceActive);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  animation: copied-flyout-rise 1100ms ease-out forwards;
+}
+
+@keyframes copied-flyout-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copied-flyout {
+    animation-name: copied-flyout-fade;
+  }
+}
+
+@keyframes copied-flyout-fade {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

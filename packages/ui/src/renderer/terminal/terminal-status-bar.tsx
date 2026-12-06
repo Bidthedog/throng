@@ -1,3 +1,4 @@
+import { panelChrome } from '../common/panel-chrome.js';
 import type { ReactElement } from 'react';
 import type { IconKey, TerminalToggleId } from '@throng/core';
 import { SettingToggleButton } from '../common/setting-toggle-button.js';
@@ -44,6 +45,7 @@ export function TerminalStatusBar({ panelId, flavourLabel, toggles = [] }: Termi
     <div
       className={`terminal-status-bar${focusMode ? ` ${FOCUS_MODE_STRIP_CLASS}` : ''}`}
       data-testid={`terminal-status-bar-${panelId}`}
+      {...panelChrome('status', panelId)}
     >
       <FocusModeBadge panelId={panelId} active={focusMode} />
       <span className="terminal-status-bar__flavour">{flavourLabel}</span>
