@@ -164,9 +164,9 @@ scan is looking somewhere the app never was.
 
 ## The manual test plan on runners (`hand_tests`)
 
-A dispatch with `-f hand_tests=true` also runs the branch's manual test plan (MT-01..MT-08,
-`.claude/.manual-test-plans/`) on one fresh runner per group, so sign-off rests on evidence rather than
-a person at a VM:
+A dispatch with `-f hand_tests=true` also runs the machine-wide installer's manual test groups
+(`GROUPS` in `scripts/hand-tests-model.mjs`) on one fresh runner per group, so sign-off rests on
+evidence rather than a person at a VM:
 
 ```sh
 gh workflow run pipeline.yml --ref <branch> -f stages=package,verify -f hand_tests=true

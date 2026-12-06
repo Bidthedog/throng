@@ -63,7 +63,7 @@ on:
         type: number
         default: 20
       hand_tests:
-        description: 'Also run the manual test plan (MT-01..MT-08) on runners and upload the evidence. Never in a nightly or a release.'
+        description: 'Also run the installer''s manual test groups (scripts/hand-tests-model.mjs) on runners and upload the evidence. Never in a nightly or a release.'
         type: boolean
         default: false
       trace:
@@ -1518,7 +1518,7 @@ jobs:
           token: ${{ github.token }}
 
   # ── On demand only ──────────────────────────────────────────────────────────────────────────────────────────────────
-  # THE MANUAL TEST PLAN, ON RUNNERS (058; .claude/.manual-test-plans/). Enabled by the `hand_tests` dispatch input, which
+  # THE INSTALLER'S MANUAL TEST GROUPS, ON RUNNERS (scripts/hand-tests-model.mjs). Enabled by the `hand_tests` dispatch input, which
   # the plan never sets on a schedule or a call. One fresh runner per MT group; each drives the real installers' dialogs
   # through Windows UI Automation (scripts/verify-hand-tests.mjs) and uploads `hand-test-MT-0N.json`.
   #   node scripts/verify-hand-tests.mjs --list     shows every step a run will claim
