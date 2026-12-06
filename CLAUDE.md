@@ -1,9 +1,3 @@
-<!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at specs/046-side-panes-and-project-list/plan.md
-<!-- SPECKIT END -->
-
 `docs/architecture.md` is the standing overview.
 
 ## Verifying done-ness
