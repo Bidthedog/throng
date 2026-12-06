@@ -121,3 +121,35 @@ The maintainer's hand testing of Phase 2a added FR-021 to FR-074, each built wit
 - [x] T049 [US4] Select panel and a panel's two keyboard levels (FR-068, FR-073, FR-074) in `common/panel-chrome.ts`
 - [x] T050 [P] [US4] Key bindings docs, the user guide, the keyboard skill and manual test groups MT-04 to MT-44 for
   FR-021 to FR-074
+
+## Phases 2b and 3: Centre pane and panel (User Stories 2, 3 and 4)
+
+**Goal**: the approved [phases/02b-03-centre-and-panel/decisions.md](./phases/02b-03-centre-and-panel/decisions.md)
+ships, tested, with a hand-test plan. **Independent test**: `keybindings-083-centre-and-panel.test.ts`,
+`centre-and-panel-chords.test.ts` and the layout matrix pass, and the manual test plan is signed off.
+
+- [x] T051 [US2] Write tests for the I/J/K/L panel moves, the U/O toggles, the unbound tab commands, version 48 and its
+  upgrade, and the panel family's physical key in `packages/core/tests/unit/keybindings-083-centre-and-panel.test.ts`
+- [x] T052 [US2] Ship the moves and the toggles in `packages/core/src/config/keybindings.ts`, the Linux letters in
+  `LINUX_BINDING_OVERRIDES`, and an empty `KEYPAD_REACHABLE_CHORDS`
+- [x] T053 [US2] Bump shipped defaults to 48 with the `V47_KEYBINDINGS` and `V47_MACOS_KEYBINDINGS` guard sources
+- [x] T054 [US2] Run the terminal tier check on `Ctrl+PageDown` / `Ctrl+PageUp`: PSReadLine binds them on Windows, so
+  `tabs.next` and `tabs.previous` ship unbound (the decision's fallback)
+- [x] T055 [US4] Add `tabs.next` and `tabs.previous` (register, scope, metadata, window dispatcher) and the tab menu's
+  Next Tab and Previous Tab, both through `packages/ui/src/renderer/workspace/tab-step.ts`
+- [x] T056 [US2] Match the panel family on the physical key unless AltGr types there, in `panelPhysicalKey`
+  (`packages/core/src/config/chord-capture.ts`), shared by `chord-key.ts` and the capture modal; shrink
+  `layout-matrix-known.json` by its two Linux rows
+- [x] T057 [US2] Re-pin every test asserting the old values (version pins, the J/K toggles, the arrow-only moves, the
+  070 digest, the 048 window set), each as a supersession, and drop the audit's keypad flag
+- [x] T058 [US4] Write the route tests in `packages/ui/tests/component/centre-and-panel-chords.test.ts` and add the
+  Phases 2b and 3 rows to [routes.md](./routes.md)
+- [x] T059 [US2] Amend the constitution to 9.5.0 and `constitution-chords.md`
+- [x] T060 [P] [US2] Update `docs/key-bindings.md`, `docs/linux.md`, `site/guide/layout.md`, `site/guide/quick-start.md`,
+  the guide map and the keyboard skill; regenerate `audit.md`
+- [x] T062 [US2] Run the terminal tier check on `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` (PSReadLine in all three
+  edit modes, cmd, readline, zsh, fish, reedline, Vim, Neovim, tmux: none reads them) and ship them for `tabs.next` /
+  `tabs.previous`, a recorded exception, through shipped-defaults version 49 (maintainer, 2026-12-06)
+- [x] T063 [US2] Move `panel.toggleFlag` to `Ctrl+Alt+F` on Windows and Linux, macOS keeping `Option+Cmd+G`, through
+  shipped-defaults version 50 (maintainer, 2026-12-06)
+- [x] T061 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-centre-and-panel.md`

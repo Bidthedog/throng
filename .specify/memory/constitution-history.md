@@ -12,6 +12,95 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.4.0 → 9.5.0 (amendment approved by the maintainer, 2026-12-06)
+Bump rationale: MINOR. Spec 083 Phases 2b and 3 (#442), the centre pane and the panel, approved by the maintainer
+                2026-12-06: the panel moves take Ctrl+Shift+Alt+I/J/K/L on every platform and keep the arrows as a
+                second chord where the desktop leaves them; the panel family is matched on the physical key unless
+                AltGr types a character there; and no default may lean on the keypad to reach a chord the desktop
+                reserves, which retires the keypad route the 9.2.0 report scheduled for this phase.
+                Argued against the project's own test:
+                - Not MAJOR: no default that complied with 9.4.0 fails 9.5.0. The one default that used the keypad
+                  route (the Linux panel moves on the arrows) moves in the same change, so the narrowed platform rule
+                  catches nothing that ships. The panel family's physical match keeps the guarantee the typed-character
+                  guard gave: a character AltGr types still types, on every layout and platform.
+                - MINOR, which decides it: exhaustive lists gain entries (the one-chord rule's exceptions gain the
+                  four panel moves' arrow chord; the recorded exceptions gain `tabs.next` / `tabs.previous`
+                  Ctrl+Shift+PageDown / PageUp), and two rules gain obligations (the panel family's physical match in
+                  every resolver and the capture modal; the platform rule without the keypad route), as 9.3.0 did for
+                  the window family's `=` and `-`.
+Modified principles: IV. Three chord families: the panel family is matched on the physical key, the character winning
+                where Ctrl+Alt types one (Windows); one keyboard chord per command: the exceptions name the panel
+                moves' arrows; a default chord is the same on every platform: the keypad is no longer a route that
+                lets a default sit on a reserved chord. Detail in .claude/skills/throng-config-preferences/references/
+                constitution-chords.md (the window family heading now covers the panel family, the one-chord
+                exceptions, and the `=`/`-` bullet).
+Added sections: none. Removed sections: none.
+Enforcement: packages/core/src/config/chord-capture.ts (`panelPhysicalKey`, shared by the resolvers and the capture
+                modal); packages/core/tests/unit/keybindings-tiers.test.ts (MULTI_CHORD_EXCEPTIONS gains the four
+                moves); packages/core/tests/unit/keybindings-linux.test.ts (KEYPAD_REACHABLE_CHORDS stays empty);
+                packages/core/tests/unit/keybindings-083-centre-and-panel.test.ts and
+                packages/ui/tests/unit/keybinding-layout-matrix.test.ts (new cases).
+Templates requiring updates: none.
+Follow-up TODOs: none. `tabs.next` / `tabs.previous` take Ctrl+Shift+PageDown / PageUp, outside the window family:
+                VS Code's Ctrl+PageDown / Ctrl+PageUp are PSReadLine's ScrollDisplayDownLine / ScrollDisplayUpLine on
+                Windows, Vim's tab switch and Emacs's sideways scroll, and no default line editor or common TUI reads
+                the Shift form.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 9.3.0 → 9.4.0
+Bump rationale: MINOR. #804, at the maintainer's request 2026-12-05: specs are records, not canon. The skills, agents,
+                hooks and CLAUDE.md files describe throng as it is; they, the repository documentation, the site and
+                the Help built from it, and every string the application shows cite no spec.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn. A skill reference this constitution names is part of it
+                  (Governance), and five places in those files left binding detail to a spec. Each now states that
+                  detail itself, in its own words, in the same change, so nothing that bound before binds less:
+                  constitution-configuration.md (installers run only their own payload and the OS's tools, by
+                  absolute path, never a program from their own or the current folder); constitution-terminals.md
+                  (a shell gives up only the CSI 1;8 arrows, and how to check a default chord against readline and
+                  PSReadLine before it ships); constitution-ux.md (the link hover wording and the link target
+                  popup's corner; a menu row moved into a submenu leaves its old place); and the
+                  throng-failure-notices skill's raw-error rules (Copy and the log get the raw error exactly once
+                  each; a consolidated notice inherits the raw error of the notice it supersedes).
+                - Not PATCH: a new obligation that the shipped material failed, about two hundred citations across
+                  some fifty files and nine strings in packages/*/src, two of them key-binding descriptions shown in
+                  Preferences. A new constraint the codebase fails is the ordinary MINOR case.
+                - MINOR, which decides it: an additive governance rule with its own enforcing test, as 7.4.1 moved
+                  rule detail into skills and named them part of the constitution.
+Modified principles: none.
+Added sections: Governance gains the bullet "Specs are records, not canon".
+Removed sections: none.
+Enforcement: packages/ui/tests/unit/no-spec-references.test.ts (unit) reads every covered file and every string literal
+                and JSX text in packages/*/src, and fails on a spec number, FR/SC/US/T id or specs/NNN path. Outside
+                its reach by design: comments in code, templates and workflows; packages/*/src/testing (contract
+                suites); the Spec Kit-managed block of CLAUDE.md; the upstream speckit-* skills; specs/ and .specify/.
+                scripts/ci-changes.mjs no longer lists the skills, hooks or CLAUDE.md as inert, so a pull request that
+                changes only those still runs the unit job and this test.
+Templates reviewed:
+                ✅ .specify/templates/plan-template.md: the Constitution Check reads this document at run time.
+                ✅ .specify/templates/spec-template.md, tasks-template.md: a spec still numbers and cites its own and
+                   other specs' requirements; the rule covers the material outside specs.
+                ⚠ CLAUDE.md's SPECKIT block names the current plan's path. Spec Kit rewrites it, so the rule and its
+                   test exclude that block rather than fight the tool.
+Artifacts swept in this change: .claude/skills (README.md and every throng-* skill, a new
+                throng-release/references/linux-packaging.md carrying the Linux packaging rationale),
+                CLAUDE.md, CONTRIBUTING.md, CHANGELOG.md, docs/ (releasing, threat-model, environment, architecture,
+                key-bindings), site/guide/images/screens.json, and nine strings in packages/core, packages/daemon and
+                packages/ui.
+Follow-up TODOs:
+                - This document's own Principle IV still names specs beside its recorded chord exceptions. It is a
+                  Spec Kit artifact and outside the rule; dropping those names is a PATCH for a later amendment.
+                - The keybinding audit table, which scripts/keybinding-audit.mjs writes and keybinding-audit.test.ts
+                  reads, lives under specs/083-keyboard-review/. constitution-chords.md no longer names its path;
+                  moving the file out of specs/ is follow-up work.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 9.2.0 → 9.3.0
 Bump rationale: MINOR. Spec 083 Phase 1 (#442), the app scope, approved by the maintainer 2026-12-03: Settings takes
                 VS Code's `Ctrl+,` off macOS, the window zoom reset gains the main-row `0` beside the keypad zero, and

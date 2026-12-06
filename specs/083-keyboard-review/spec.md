@@ -4,8 +4,8 @@
 
 **Created**: 2026-11-30
 
-**Status**: Phases 0 and 1 built (PRs #796, #797); Phase 2a built, in hand testing (PR #802); Phases 2b and 3
-decisions approved, not started; Phases 4 and 5 not started
+**Status**: Phases 0, 1 and 2a built (PRs #796, #797, #802); Phases 2b and 3 built, not merged; Phases 4 to 6
+not started
 
 **Input**: User description: "Issue #442, Keyboard review: audit every default key binding (command, scope, chord,
 menu equivalent), resolve conflicts/shadowing, one modifier scheme per spec 046's chord families, layout matrix
@@ -15,6 +15,8 @@ feature/S083-I442-keyboard-review. The maintainer must hand-test every shortcut 
 
 Issue [#442](https://github.com/Bidthedog/throng/issues/442) holds the intent and acceptance criteria. It blocks
 v1.0.0 under the 2026-11-23 freeze, so this spec reviews, corrects and verifies what ships, and adds no feature.
+Issue [#26](https://github.com/Bidthedog/throng/issues/26), full keyboard-only support, is folded in as Phase 6
+(session 2026-12-06).
 
 The work runs as a **phase per scope**. This file stays short: it holds the phase list, the rules every phase
 follows, and the decisions as they are approved. The scope model lives in [scope-model.md](./scope-model.md). Each
@@ -93,21 +95,55 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
   Ctrl+Shift+Alt+A (previous), moves on from anywhere. On the frame, the arrow keys alone do nothing; only the
   Ctrl+Shift+Alt arrows move between panels (FR-037).
 
+### Session 2026-12-06
+
+- Q: Are the Phase 2b and 3 decisions approved? → A: Yes, as written in
+  [phases/02b-03-centre-and-panel/decisions.md](./phases/02b-03-centre-and-panel/decisions.md), with the side-pane
+  toggles moved to Ctrl+Shift+Alt+U and O rather than unbound.
+- Q: Does #26 (full keyboard-only support) stay a separate issue? → A: No. It folds into this spec as Phase 6, after
+  the chord phases, and ships in v1.0.0 (FR-075 to FR-080).
+- Q: Where does focus go when Ctrl+Shift+Alt+U or O hides or shows a side pane? → A: Nowhere: it stays where it was,
+  so moving between panels with I, J, K and L and toggling the panes do not interrupt each other. Only when the
+  focused control goes with the hidden pane does focus move, to its Show button (FR-081, superseding part of FR-041
+  and FR-047).
+- Q: Do Next Tab and Previous Tab ship a chord, now that PSReadLine holds Ctrl+PageDown / Ctrl+PageUp? → A: Yes,
+  Ctrl+Shift+PageDown / Ctrl+Shift+PageUp on every platform, a recorded exception. No hosted shell or common TUI reads
+  them (FR-082).
+- Q: Is the constitution 9.5.0 amendment approved? → A: Yes, including the Ctrl+Shift+PageDown / PageUp exception.
+- Q: Does the panel flag stay on Ctrl+Alt+G? → A: No. Ctrl+Alt+F, F for flag, on Windows and Linux; macOS keeps
+  Option+Cmd+G, because Option+Cmd+F is Replace there (FR-083).
+- Q: Where does a panel move land when it is pressed at panel level? → A: On the neighbour's frame, at app level, so
+  Tab goes on round the window (FR-084).
+- Q: What are the keyboard's levels called, and how does the user move between them? → A: Four modes, named the same
+  in code, comments, the constitution, skills, docs and the user guide: **App Mode**, **Workspace Mode**, **Panel
+  Mode** and **Panel Body Mode** (FR-085 to FR-091).
+- Q: How does Panel Body Mode end, given Esc already means something in a terminal and an editor? → A: Esc returns to
+  Panel Mode wherever the content leaves Esc unused (previews, Find in Files, a blank panel, an editor with no find bar
+  and one cursor); a terminal never loses Esc. Ctrl+Shift+Alt+Z steps out one mode from anywhere.
+- Q: What do Tab and the plain arrows do in Workspace Mode? → A: The arrows move the highlight to the panel in that
+  direction, as the panel moves do; Tab and Shift+Tab step through the tab's panels in layout order, wrapping.
+- Q: Where does F1 go in each mode? → A: One guide page, *Keyboard modes*, with a section per mode, scrolled to the
+  current mode's section; the top of the page when no section fits. A more specific page (the focused panel's own
+  section in Panel Body Mode) still wins.
+- Q: Where does a panel move land from each mode? → A: From App, Workspace or Panel Mode, on the neighbour in Workspace
+  Mode; from Panel Body Mode, in the neighbour's content, so typing flow is kept.
+
 ## Phases
 
 | Phase | Scope | Holds | Status |
 |---|---|---|---|
 | 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Amendment approved; PR #796 |
 | 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Built; PR #797 |
-| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Built; PR #802, in hand testing |
-| 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Decisions approved, with Phase 3; not started |
-| 3 | Panel | Flag, panel zoom, panel menu | Decisions approved, with Phase 2b; not started |
+| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Built; PR #802 |
+| 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Built with Phase 3; not merged |
+| 3 | Panel | Flag, panel zoom, panel menu | Built with Phase 2b; not merged |
 | 4a | Content: terminal | Scrolling, redraw, copy/paste, find; reserved-key check against every shell | Not started |
 | 4b | Content: editor | Save family, editing, selection, go to, word wrap, outlining, the editor's built-in keys | Not started |
 | 4c | Content: previews | Markdown, CSV grid, Mermaid, PDF, print, follow link | Not started |
 | 4d | Content: File Explorer and Projects list | File operations, tree keys | Not started |
 | 4e | Content: find bars, notices, menus, dialogs, Preferences | Transient surfaces and the way back out | Not started |
 | 5 | Close-out | Route table end to end, docs and user guide, follow-up issues, full pipeline | Not started |
+| 6 | Keyboard-only support (#26) | Every interactive control focusable, operable, named and ringed; the reachability test | Not started |
 
 A phase that grows past roughly 15 commands or 25 manual test rows splits again before it starts.
 
@@ -229,13 +265,28 @@ focus lands on the target, then presses the way back.
 - **FR-013**: A phase MUST update the key bindings docs, the user guide and the in-app help for every binding it
   changes.
 - **FR-014**: Every finding a phase does not fix MUST become a filed issue linked from its decisions file.
-  Findings for #26, #148 or #170 go to those issues.
+  Findings for #148 or #170 go to those issues; findings for #26 go to Phase 6.
 
 **Phase 5**
 
 - **FR-015**: Every surface in the route table MUST reach every other by keyboard alone, and back.
 - **FR-016**: No default MUST depend on a numpad key, the Menu key or a dedicated navigation key without an
   alternative a compact or laptop keyboard types.
+
+**Phase 6** (issue #26, folded in 2026-12-06)
+
+- **FR-075**: Every interactive control in every window MUST take keyboard focus in a sensible order and MUST be
+  operable from the keyboard: Enter or Space activates, the arrow keys move within menus, lists and trees, and Esc
+  dismisses and returns focus to the control that opened it. This covers the surfaces Phases 2a to 4e leave
+  untouched, among them the editor's language indicator and picker, the Settings, Key Bindings and Themes editors,
+  their pickers and pill editors, and drag and tear-off affordances.
+- **FR-076**: Every context menu MUST open from the keyboard with Shift+F10, and with the Menu key where the keyboard
+  has one (FR-016).
+- **FR-077**: Every interactive control MUST expose an accessible name and role.
+- **FR-078**: The keyboard focus ring (FR-058) MUST be legible on every bundled theme.
+- **FR-079**: No surface MUST trap the keyboard; opening and closing a modal, picker or menu MUST move focus into it
+  and back out.
+- **FR-080**: A test MUST fail when an interactive control cannot be reached by keyboard or has no accessible name.
 
 **Phase 2a**
 
@@ -342,8 +393,9 @@ focus lands on the target, then presses the way back.
   2026-12-05.
 - **FR-041**: On a focused project category header, Left MUST collapse it and Right expand it, each a direction rather
   than a toggle; on the default category neither does anything. A side pane hidden from the keyboard (Enter or Space on
-  its Hide button, or its toggle chord) MUST hand focus to the pane's Show button once it has collapsed, drawn as
-  keyboard focus; a mouse click leaves focus where it was. Maintainer, 2026-12-05.
+  its Hide button) MUST hand focus to the pane's Show button once it has collapsed, drawn as keyboard focus; a mouse
+  click leaves focus where it was. Maintainer, 2026-12-05. *Superseded in part 2026-12-06*: the toggle chord leaves
+  focus where it was, and hands it to Show only when the focused control was inside the pane it hid (FR-081).
 - **FR-042**: Esc MUST close Preferences, both as a panel in the main window and as a window of its own, unless a
   dialog, menu or field inside took the key; the JSON tab's unsaved-document gate still applies. When it closes, focus
   MUST return to the control that opened it (the menu's button when opened from a menu item), drawn as keyboard focus
@@ -363,7 +415,8 @@ focus lands on the target, then presses the way back.
   focus delivery into the new project's panel, and 046's rule that they change neither pane's visibility; Go to
   Workspace still focuses that panel. Maintainer, 2026-12-05.
 - **FR-047**: Showing a side pane from the keyboard MUST focus its Hide button, as hiding it focuses Show (FR-041).
-  Maintainer, 2026-12-05.
+  Maintainer, 2026-12-05. *Superseded in part 2026-12-06*: Enter or Space on Show still does; the toggle chord does
+  not (FR-081).
 - **FR-048**: Entering or leaving Focus Mode from a panel's title-bar button with the keyboard MUST leave keyboard focus on
   that button. Maintainer, 2026-12-05.
 - **FR-049**: While the keyboard is on one of a project, sub-workspace or notification row's buttons, the row MUST stay
@@ -451,6 +504,72 @@ focus lands on the target, then presses the way back.
   Supersedes FR-073's Tab walk out of the panel and its landing on the header, FR-037's Enter on the frame going into
   the content, and FR-064's second Enter going into the content (it now reaches the body stop). Maintainer, 2026-12-05.
 
+**Phases 2b and 3**
+
+- **FR-081**: Hiding or showing a side pane with its toggle chord (Ctrl+Shift+Alt+U or O) MUST leave focus on the
+  control that had it. Only when that control went with the hidden pane MUST focus move, to the pane's Show button.
+  Supersedes the toggle chord's part of FR-041 and FR-047. Maintainer, 2026-12-06.
+- **FR-082**: Next Tab and Previous Tab MUST ship `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp`, live everywhere, a
+  recorded exception to the window family; an existing install gains them where its saved rows are still unbound and
+  nothing else holds the chord. Supersedes decision 2's fallback to no chord. Maintainer, 2026-12-06.
+- **FR-083**: Flag or unflag MUST ship `Ctrl+Alt+F` on Windows and Linux and keep `Option+Cmd+G` on macOS, where
+  `Option+Cmd+F` is Replace; an existing install moves where its saved row is still `Ctrl+Alt+G` and nothing else
+  holds `Ctrl+Alt+F`. Supersedes decision 3's keeping of the flag's G. Maintainer, 2026-12-06.
+- **FR-084**: A panel move (`focus.left` … `focus.down`) pressed on a panel-level stop (header, body or status bar)
+  MUST land on the neighbouring panel's frame, as a move from a frame does; a move from inside the content still goes
+  into the neighbour's content. Maintainer, 2026-12-06.
+- **FR-085**: The keyboard MUST work in four modes, and every surface, comment, document and the user guide MUST name
+  them so: **App Mode** (Tab walks the window's sections, the workspace among them; the arrows move inside a section),
+  **Workspace Mode** (the active tab's panels, one highlighted at a time), **Panel Mode** (one panel's header, body and
+  status bar) and **Panel Body Mode** (the panel's content, with every key the panel's own). Supersedes FR-074's two
+  levels. Maintainer, 2026-12-06.
+- **FR-086**: In App Mode the workspace's stop MUST be the tab body, drawn as one box round the whole workspace; Enter
+  on it MUST enter Workspace Mode on the active panel. Supersedes FR-037's active-panel frame as the workspace's stop
+  and FR-064's landing on the frame (an open with Enter now lands in Workspace Mode on the opened panel). Maintainer,
+  2026-12-06.
+- **FR-087**: In Workspace Mode the highlighted panel's frame MUST hold focus and be drawn selected; the plain arrows and
+  the panel moves MUST move the highlight to the panel in that direction, Tab and Shift+Tab MUST step through the tab's
+  panels in layout order, wrapping, Enter MUST enter Panel Mode and Esc MUST return to App Mode on the tab body. The
+  highlighted panel becomes the active panel. Maintainer, 2026-12-06.
+- **FR-088**: In Panel Mode, Tab and Shift+Tab MUST cycle the panel's header, body and status bar and never leave the
+  panel; Left and Right MUST move along the header's and status bar's controls; Enter on the body MUST enter Panel Body
+  Mode; Esc MUST return to Workspace Mode on the panel. Maintainer, 2026-12-06.
+- **FR-089**: In Panel Body Mode every key MUST be the panel's, and Tab MUST NOT leave the panel. Esc MUST return to
+  Panel Mode where the content leaves it unused; a terminal MUST keep Esc. `focus.panel` (Ctrl+Shift+Alt+Z) MUST step
+  out one mode from any of them: Panel Body to Panel, Panel to Workspace, Workspace to App. Maintainer, 2026-12-06.
+- **FR-090**: A panel move pressed in App, Workspace or Panel Mode MUST land on the neighbour in Workspace Mode; pressed
+  in Panel Body Mode it MUST land in the neighbour's content. Restates FR-084 in the modes' terms. Maintainer,
+  2026-12-06.
+- **FR-091**: F1 in Workspace Mode or Panel Mode MUST open the guide's *Keyboard modes* page at that mode's section; in
+  Panel Body Mode it MUST open the focused panel's own section, or the page's Panel Body Mode section where the panel has
+  none. App Mode keeps today's targets. A target with no fitting section opens the page at its top. Maintainer,
+  2026-12-06.
+- **FR-092**: A content control's keyboard focus ring (a data grid, an HTML preview's page, a PDF's pages, a diagram or
+  picture) MUST be drawn above the content it surrounds, never under it. Maintainer, 2026-12-06.
+- **FR-093**: PR CI MUST NOT run on a draft pull request: a draft holds an unfinished feature. A pull request marked
+  ready for review gets its run, and so does every push to it while ready. **Supersedes** 072 FR-001's "draft or
+  ready" and its User Story 1 scenario 1 ("a draft or ready pull request"). Raised while this branch's draft PR ran CI
+  on every push; it lands here because the request was made on this branch. Maintainer, 2026-12-06.
+- **FR-094**: The window status bar MUST show the keyboard mode focus is in, by its name (App Mode, Workspace Mode,
+  Panel Mode, Panel Body Mode), in a pill centred in the bar. The pill MUST be outlined in App Mode and filled in every
+  other mode, in the theme's accent and the text colour drawn on it. It is not a Tab stop. Maintainer, 2026-12-06.
+- **FR-095**: Only Esc, Select panel or a click elsewhere MAY take the keyboard out of its mode. A re-render that
+  removes the focused element (a Markdown task box toggled with Space, a redrawn title bar button) MUST put focus on
+  the element drawn in its place, or else keep the same mode in the same panel. A panel that closed with the element
+  is exempt. Maintainer, 2026-12-06.
+- **FR-096**: In a PDF preview in Panel Body Mode, Tab and Shift+Tab MUST move through every link in the document in
+  reading order, including links on pages not drawn yet: the view draws the page's links and scrolls to the one
+  focused. Past the last link, Tab wraps to the view's first control. Maintainer, 2026-12-06.
+- **FR-097**: F1 MUST open the guide section closest to the part of the window focus is on, read from the focused
+  element, not the active pane: a side pane's header or list its pane's page; the tab strip, the File Explorer
+  toolbar, the window status bar and the title bar's buttons each a section of their own; the workspace in App Mode
+  the section on panes, tabs and panels. Every section of the window's Tab ring MUST have one. Extends FR-091.
+  Maintainer, 2026-12-06.
+- **FR-098**: In Panel Body Mode, Tab MUST go round the body as one loop: the view's own controls, then the document's
+  stops from first to last (every link of a PDF, every stop of an HTML page), then the controls again; Shift+Tab
+  the other way. Tab past the last control MUST go to the document's first stop, and Shift+Tab before the first
+  control to its last. Refines FR-096. Maintainer, 2026-12-06.
+
 ### Key Entities
 
 - **Scope**: app, pane, panel or content; its modifiers; its allowed exceptions.
@@ -469,6 +588,7 @@ focus lands on the target, then presses the way back.
   gap list with the phase that removes it.
 - **SC-004**: Every route in the route table is tested both ways.
 - **SC-005**: Every phase's manual test plan has 25 rows or fewer and is fully signed off.
+- **SC-006**: The reachability test (FR-080) covers every window and passes, and #26's acceptance criteria are met.
 
 ## Assumptions
 
@@ -478,4 +598,4 @@ focus lands on the target, then presses the way back.
 - Nordic means Swedish/Finnish, plus Norwegian or Danish where a bound key sits elsewhere.
 - The layout matrix simulates each layout's key events; it does not install system layouts.
 - Keys the editor and terminal components handle themselves join the audit in Phases 4a and 4b.
-- Per-control focusability, ARIA and focus-visible styling stay with #26.
+- Per-control focusability, ARIA and focus-visible styling are Phase 6 (#26), after the chord phases.

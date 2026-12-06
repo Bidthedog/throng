@@ -1,6 +1,9 @@
 # Phases 2b and 3 decisions: the centre pane and the panel
 
-Status: **approved** by the maintainer, 2026-12-06.
+Status: **approved** by the maintainer, 2026-12-06. Built the same day. Row 2 took its fallback at first: PSReadLine binds
+`Ctrl+PageDown` / `Ctrl+PageUp` to ScrollDisplayDownLine / ScrollDisplayUpLine on Windows. The maintainer then chose
+`Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` (2026-12-06), which no hosted shell or common TUI reads. The same day
+the flag moved from `Ctrl+Alt+G` to `Ctrl+Alt+F` on Windows and Linux (row 3), macOS keeping `Option+Cmd+G`.
 
 Phase 2a already built most of the keyboard routes these phases would have added: the section ring reaches the tab
 strip and the workspace body (FR-037), a panel has an app level and a panel level (FR-074), Select panel steps out
@@ -36,7 +39,7 @@ ring reaches it only after several presses.
 | From | To | Keys | Back |
 |---|---|---|---|
 | A panel's frame | The neighbouring panel's frame | `Ctrl+Shift+Alt+I` / `J` / `K` / `L` (and the arrows, not on Linux) | The opposite key |
-| Anywhere | The next or previous tab | `Ctrl+PageDown` / `Ctrl+PageUp` | The other key |
+| Anywhere | The next or previous tab | `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` | The other key |
 | A panel-level stop (header, body, status bar) | That part's menu | `Shift+F10` | `Escape`, to the stop |
 | A panel's content | Its frame | `Ctrl+Shift+Alt+Z`, twice | `Enter`, twice |
 
