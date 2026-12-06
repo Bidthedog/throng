@@ -391,7 +391,7 @@ Switch to the next project in the Projects pane, skipping any minimised category
 
 **Default:** `Ctrl+Shift+Alt+PageDown` · **Scope:** Everywhere
 
-Switch to the next project in the Projects pane, skipping the hidden projects of a minimised category (its loaded projects stay listed and are included) and stopping at the end.
+Switch to the next project in the Projects pane, skipping the hidden projects of a minimised category (its loaded projects stay listed and are included) and stopping at the end. Focus moves to the project's row in the Projects pane, which opens if it was hidden.
 
 ### Previous Project
 
@@ -403,7 +403,7 @@ Switch to the previous project in the Projects pane, skipping any minimised cate
 
 **Default:** `Ctrl+Shift+Alt+PageUp` · **Scope:** Everywhere
 
-Switch to the previous project, skipping the hidden projects of a minimised category and stopping at the start.
+Switch to the previous project, skipping the hidden projects of a minimised category and stopping at the start. Focus moves to the project's row in the Projects pane, which opens if it was hidden.
 
 ### Open context menu
 
@@ -530,6 +530,50 @@ Focus the next panel marked as needing you, switching project if it is in anothe
 **Default:** `Ctrl+Shift+Alt+G` · **Scope:** Everywhere
 
 Focus the next panel marked as needing you, switching project if it is in another. Does nothing when no panel is marked. Works from a focused terminal. Also in the right-click menu of a project that has a marked panel, where it goes to that project's next marked panel.
+
+### Go to next section
+
+**Cog › Key Bindings › Navigate**
+
+`focus.nextSection`
+
+Move focus to the next section of the window, as Tab does outside a panel; works from inside one.
+
+**Default:** `Ctrl+Shift+Alt+S` · **Scope:** Everywhere
+
+Move focus to the next section of the window's Tab ring: the headers, lists, tab strip, workspace body, status bar
+and window controls, in the order **Tab** walks them. Inside a panel **Tab** belongs to the panel, so this is the
+way out of a terminal or an editor. Works from a focused terminal. See
+[Move around with the keyboard](../site/guide/layout.md#move-around-with-the-keyboard).
+
+### Select panel
+
+**Cog › Key Bindings › Navigate**
+
+`focus.panel`
+
+Step out one level: from a panel's content to its body, then to the whole panel.
+
+**Default:** `Ctrl+Shift+Alt+Z` · **Scope:** Everywhere
+
+From a panel's content, an editor or a terminal, selects the panel's body; there **Tab** moves between the panel's
+title bar, body and status bar, and **Enter** on the body goes back in. Pressed again, selects the whole panel, where
+**Tab** moves on to the next part of the window and **Enter** returns to the body. Outside a panel, selects the
+active panel. Works from a focused terminal. See
+[Move around with the keyboard](../site/guide/layout.md#move-around-with-the-keyboard).
+
+### Go to previous section
+
+**Cog › Key Bindings › Navigate**
+
+`focus.previousSection`
+
+Move focus to the previous section of the window, as Shift+Tab does outside a panel.
+
+**Default:** `Ctrl+Shift+Alt+A` · **Scope:** Everywhere
+
+Move focus to the previous section of the window's Tab ring, as **Shift+Tab** does outside a panel. Works from a
+focused terminal.
 
 ### Open Preview
 
@@ -1281,6 +1325,8 @@ Replace every match in the file as a single undoable step.
 Search every file in the project and show the matches in a results panel.
 
 **Default:** `Ctrl+Shift+F` · **Scope:** Everywhere
+
+`Escape` in the search or replacement box takes you back to the panel you opened Find in Files from.
 
 ### Replace in files
 

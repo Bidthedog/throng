@@ -58,8 +58,10 @@ Each project keeps its own tabs, panels and focus, so switching away and back pu
 
 1. Click a project in the Projects pane.
 2. Or press **Ctrl+Shift+Alt+PageDown** for the next project and **Ctrl+Shift+Alt+PageUp** for the previous
-   one, from anywhere.
-3. Choosing from the list keeps focus there, so the arrow keys and **Enter** carry on from the keyboard.
+   one, from anywhere. Focus moves to that project in the list, and the Projects pane opens if it was hidden.
+3. Either way focus stays in the list, so the arrow keys and **Enter** carry on from the keyboard.
+4. On a highlighted project, **Right** and **Left** move between its **Edit** and **Remove** buttons, and **Escape**
+   goes back to the project.
 
 ## Rename a project, change its colour or move its folder
 
@@ -71,7 +73,8 @@ You can rename a project, recolour it or point it at another folder at any time.
 2. For its colour or folder, right-click it and choose **Edit**.
 3. Change what you need and save.
 
-Rest the pointer on a project for its popover: full name, ID, path, and how many tabs and panels it has.
+Rest the pointer on a project for its popover: full name, ID, path, and how many tabs and panels it has. Popovers
+and tooltips stay away while you move by keyboard, until you move the pointer again.
 
 ## Group projects into categories
 
@@ -91,7 +94,8 @@ Every project starts in **In Progress**.
 
 A category folds to its header, so a long list stays short. Each header has a menu for folding, renaming and deleting.
 
-1. Open the category header's menu to fold, rename or delete it.
+1. Open the category header's menu to fold, rename or delete it. From the keyboard, with a header selected, press
+   **Left** to fold it and **Right** to unfold it.
 2. Drag a header up or down to reorder the categories.
 
 A folded category still lists the projects you have loaded, so open work stays one click away.
@@ -125,7 +129,7 @@ The default is a [Projects setting](../../docs/preferences.md#projects).
 Removing a project takes it out of throng, with its saved layout.
 
 1. Right-click the project.
-2. Choose **Remove** and confirm.
+2. Choose **Remove** and confirm. Focus moves to the project that takes its place in the list.
 
 > [!NOTE]
 > Removing a project deletes nothing on disk. Its folder stays where it was.

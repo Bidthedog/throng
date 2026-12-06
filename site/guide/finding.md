@@ -21,7 +21,8 @@ so `src/app` finds `src/renderer/app.tsx`, and it ranks the closest matches firs
 3. Choose whether it opens in this editor or a new one, then press **Enter**. **Esc**, the **✕** or a click on the
    dimmed window closes it.
 
-Tick the option to include excluded files when the one you want sits in, say, `dist`.
+When the file you want sits in a folder the project hides, say `dist`, press **Show project-scoped hidden files**
+beside the **?** in the title bar. It holds for that one search.
 
 ## Find and replace in a file
 
@@ -57,7 +58,8 @@ expression; which files it leaves out; and how it groups the results.
 
 1. Press **Ctrl+Shift+F**. A search panel opens.
 2. Type your search. Results appear as you type, grouped by file or folder.
-3. Click a result to open the file at the match.
+3. Double-click a result, or arrow to it and press **Enter**, to open the file at the match.
+4. Press **Escape** in the search box to go back to the panel you were in.
 
 ![Find in Files, grouped by file](images/finding/search-the-whole-project.png)
 

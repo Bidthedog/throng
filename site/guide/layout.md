@@ -26,11 +26,15 @@ throng uses three words for the parts of its window, and the menus and this guid
 
 **A blank panel › Panel Type**
 
-A new panel is blank until you give it a job: a terminal, an editor, a preview or a search.
+A new panel is blank until you give it a job: a terminal, an editor, Find in Files, or a preview of one kind of
+file. **Panel Type** starts on Terminal, or on the type the panel had before it went blank.
 
 1. Open the **Panel Type** drop-down on a **Blank Panel**.
-2. Choose what it should be.
+2. Choose what it should be. In a text box or on a checkbox, **Enter** moves to the next control.
 3. Click **Confirm**.
+
+A preview chosen here opens empty and names the files it shows. Drag one onto it from the File Explorer, or select
+the panel and open one there. Any other file makes the panel flash and opens nothing.
 
 To start again, choose **Clear panel type** from the panel's menu; it goes back to blank.
 
@@ -60,7 +64,7 @@ The tab list finds any tab by name, however many the strip holds.
 
 1. Click **▾** at the end of the tab strip, or press **Ctrl+Shift+Alt+T**.
 2. Type part of the tab's name.
-3. Pick it with the arrow keys and **Enter**.
+3. Pick it with the arrow keys and **Enter**. Opened from **▾** with the keyboard, focus stays on **▾**.
 
 A crowded strip also scrolls, with arrows and counts at either end, and resting on a tab shows its popover.
 
@@ -155,15 +159,43 @@ On a narrow window the panes fold away by themselves. Each project remembers whi
 
 **Anywhere**
 
-Every move between panels, panes and menus has a chord, so you can leave the mouse alone.
+The window is a ring of sections, and **Tab** walks it. Each section draws a highlight round itself while the
+keyboard is in it, and nothing takes focus away from it until you press **Enter** or an arrow key. The ring runs:
+the Projects header, the project list, the Sub-workspaces header, the sub-workspace list, the tab strip, the
+workspace body, the File Explorer header, its toolbar, the file tree, the Notifications header, the notification
+list, the status bar and the window controls (settings, help, minimise, maximise, close), then back to the
+Projects header. A pane you have hidden, or a panel you have minimised, drops out of the ring.
 
-1. Press **Ctrl+Shift+Alt+Arrows** to move to the panel in that direction.
-2. Press **Ctrl+`** to cycle through panels.
-3. Press **Ctrl+Shift+Alt+B**, **N** or **M** to jump to Projects, the workspace or the File Explorer.
-4. Press **Shift+F10** to open the menu for whatever has focus.
-
-**Tab** and **Shift+Tab** move between the controls of the panel you are in and stop at its edges; they never
-take you to another panel.
+1. Press **Tab** to go to the next section, **Shift+Tab** for the one before.
+2. Inside a section, use the arrow keys. **Left** and **Right** move between a header's buttons, and between the
+   tabs and then the strip's own buttons, going round from the last to the first and back. **Up** and **Down** move
+   through a list. On a project category's header,
+   **Left** folds the category and **Right** unfolds it.
+3. In the tab strip, press **Enter** to open the highlighted tab.
+4. On the workspace body, the active panel is highlighted. Press **Ctrl+Shift+Alt+Arrows** to move the highlight to
+   the panel in that direction (the arrow keys alone do nothing here). Press **Enter** to work inside the panel.
+5. Inside a panel, **Tab** belongs to the panel: a terminal completes with it and an editor indents with it. Press
+   **Ctrl+Shift+Alt+S** to go on to the next section, or **Ctrl+Shift+Alt+A** to go back to the one before. Both work
+   from anywhere in the window.
+6. Press **Ctrl+Shift+Alt+B**, **N** or **M** to jump straight to Projects, the workspace or the File Explorer, and
+   **Shift+F10** to open the menu for whatever has focus.
+7. Hide or show a side pane from the keyboard (its Hide or Show button, **Ctrl+Shift+Alt+J** or **Ctrl+Shift+Alt+K**)
+   and focus lands on the button that undoes it, so **Enter** toggles it straight back. A panel's Focus Mode button
+   works the same way: focus stays on it in Focus Mode and out.
+8. On a project, sub-workspace or notification, **Right** and **Left** move between its buttons, and the row stays
+   highlighted, so you can see which one they act on.
+9. Cancel a new project or sub-workspace with **Esc**, or finish with the File Explorer toolbar's **New folder**,
+   **Delete**, **Quick Open** or **Find in Files** (Esc in its search box), and focus goes back to the button you started from. Tab back into a header or toolbar
+   and focus lands on the button you last left it on.
+10. In any dialog, **Left** and **Right** move between its buttons, and the focused one is ringed clear of its fill.
+11. Open a file with **Enter** in the File Explorer or Quick Open and its panel is selected. Press **Enter** to select
+    its body, and **Enter** again to work in it.
+12. Inside a panel, **Tab** moves between its title bar, body and status bar, each highlighted on its own, and stays
+    in the panel. **Left** and **Right** move along the title bar's or status bar's buttons. Press **Enter** on the
+    body to go into it. From inside, **Ctrl+Shift+Alt+Z** brings you back to the body, and pressed again selects the
+    whole panel, where **Tab** moves on to the rest of the window.
+13. Close a dialog with **Esc** and focus returns to where you were before it opened, even when you opened it from a
+    menu.
 
 See [Focus & Zoom](../../docs/key-bindings.md#focus--zoom) for the rest.
 
