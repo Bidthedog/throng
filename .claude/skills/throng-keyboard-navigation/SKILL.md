@@ -18,7 +18,10 @@ lost to the next session.
 
 | Piece | File (under `packages/ui/src/renderer/`) |
 |---|---|
-| The section ring, its stops, the highlight, the window Tab handler | `common/app-sections.ts` |
+| The four keyboard modes: which one focus is in, Enter into Workspace Mode, Esc and Select panel one mode out | `common/keyboard-mode.ts` |
+| The section ring, its stops, the highlight, the window Tab and Esc handlers | `common/app-sections.ts` |
+| A re-render that removes the focused element keeps the mode: its replacement, else the same mode in the panel | `common/mode-keeper.ts` |
+| The window status bar's pill naming the mode focus is in (outlined in App Mode, filled otherwise) | `statusbar/keyboard-mode-pill.tsx` |
 | Roving groups: one Tab stop per header/toolbar/strip, arrows inside | `common/tab-groups.ts` |
 | Panel frame: Enter into a panel, frame-to-frame moves | `workspace/panel-frame.ts` |
 | Enter on a tab keeps focus on its chip | `workspace/focus-hold.ts` |
@@ -26,11 +29,28 @@ lost to the next session.
 | Tab inside a panel's content wraps within the panel | `common/panel-tab-stop.ts` (`keepTabInPanel`) |
 | Hover popups paused while the keyboard moves | `common/hover-popup.ts` |
 | Section chords, `focus.left` … `focus.down` | `keybindings/window-dispatcher.tsx`; ids in `@throng/core` `config/keybindings.ts` |
+| Next and previous tab (`tabs.next`, `tabs.previous`, the tab menu's rows) | `workspace/tab-step.ts` (`stepTab`) |
 | Highlight and ring CSS | `theme.css` (section box, default ring), `panes/panes.css` (side-pane frames) |
 
 ## The model
 
-The main window is a **ring of sections**, walked by Tab and Shift+Tab and wrapping at both ends. The order is
+The keyboard works in **four modes**, one inside the next. Name them exactly so in code, comments, docs, the guide and
+the app's own text (`common/keyboard-mode.ts` owns the vocabulary):
+
+| Mode | Focus is on | Tab | Arrows | Enter | Esc |
+|---|---|---|---|---|---|
+| **App Mode** | a section's stop; the workspace's is the tab body (`data-workspace-stop`), one box round the whole workspace | the next section | inside the section | into the section (on the tab body: Workspace Mode) | nothing |
+| **Workspace Mode** | a panel's frame (`data-panel-host`), its border in the highlight colour | the tab's next panel, layout order, wrapping | the panel in that direction | Panel Mode | App Mode, on the tab body |
+| **Panel Mode** | the panel's header, body or status bar (`panel-chrome.ts`), each boxed on its own | the panel's next stop, never out of it | along a header's or status bar's buttons | on the body: Panel Body Mode | Workspace Mode, on the frame |
+| **Panel Body Mode** | inside the body: the content | the content's own, wrapping inside the body: never to the title bar or a status bar | the panel's own | the panel's own | Panel Mode, where the content leaves Esc unused; a terminal keeps it |
+
+Select panel (`focus.panel`, Ctrl+Shift+Alt+Z) steps out one mode from any of them, a terminal included. The panel
+moves (`focus.left` … `focus.down`) land in Workspace Mode on the neighbour from App, Workspace or Panel Mode, and in
+the neighbour's content from Panel Body Mode. F1 in Workspace Mode or Panel Mode opens that mode's guide section; in
+Panel Body Mode, the panel's own; in App Mode, the section for the part of the window focus is on (`SECTION_HELP`
+in `help/help-focus.ts`, typed by `SECTION_ORDER`: a new section in the ring does not typecheck until it has help).
+
+In App Mode the main window is a **ring of sections**, walked by Tab and Shift+Tab and wrapping at both ends. The order is
 `SECTION_ORDER` in `app-sections.ts`: Projects header, project list, Sub-workspaces header, sub-workspace list, tab
 strip, workspace body, File Explorer header, its toolbar, file tree, Notifications header, notification list, status
 bar, window controls.
@@ -73,36 +93,54 @@ bar, window controls.
      opener focused on the way: the picker gets a `returnFocus` that does nothing after a choice, and the choice calls
      `cancelReturnFocus()` so a toolbar control waiting in `returnFocusWhenDone` steps aside. Dismissed, focus goes
      back to the opener as before.
-4. **The workspace body's stop is the active panel's frame.** On the frame the arrow keys alone do nothing; the
-   Ctrl+Shift+Alt arrows (`focus.left` … `focus.down`) move to the neighbouring frame; Enter moves to panel level
-   (below); Tab and Shift+Tab move on round the ring. A file opened with Enter (the File Explorer, Quick
-   Open) lands there too, not in the content: the opener calls `preferPanelFrameFocus()` (`workspace/panel-focus.ts`),
+4. **The workspace's App Mode stop is the tab body; Enter on it is Workspace Mode on the active panel's frame.** In
+   Workspace Mode the plain arrows and the panel moves (`focus.left` … `focus.down`, Ctrl+Shift+Alt with J, L, I, K,
+   and the arrows too on Windows and macOS) move to the neighbouring frame, and Tab and Shift+Tab step through the
+   tab's panels; both run the window dispatcher's own moves through `workspaceNavigator()`, never a copy. Linux has no
+   arrow chord for the moves: GNOME takes Ctrl+Shift+Alt with the arrows, and no default may depend on the keypad.
+   Enter on the frame is Panel Mode (below). The active frame carries `data-active-frame`; never look a frame up by
+   `data-section-stop`, which is the tab body's. A file opened with Enter (the File Explorer, Quick Open) lands in
+   Workspace Mode too, not in the content: the opener calls `preferPanelFrameFocus()` (`workspace/panel-focus.ts`),
    and the next panel focus request, or `claimPanelFrameFocus()` after an open that asks for none, selects the frame
    and holds it while the panel mounts. The preference lapses after a few seconds or on a pointer press.
    - Shift+F10 in the File Explorer opens the menu of the row DOM focus is on (`explorer/tree-menu-target.ts`):
      after a menu closes, react-arborist no longer marks the row it returns to as focused.
-   - **A panel has two keyboard levels** (`common/panel-chrome.ts`). *App level*: the frame is one stop, the whole
-     panel drawn selected, and Tab moves on to the next section. *Panel level*: Enter on the frame lands on the body
-     stop; the header, body and status bar are stops, each drawn as its own box, and Tab and Shift+Tab cycle them
-     without leaving the panel. Left and Right move along the header's and status bar's buttons, wrapping inside them.
-     Enter on the body goes into the content (`enterPanel`, searching the body only). Select panel
-     (Ctrl+Shift+Alt+Z) steps out one level: content → body stop → frame.
+   - **Panel Mode** (`common/panel-chrome.ts`): Enter on the frame lands on the body stop; the header, body and
+     status bar are stops, each drawn as its own box, and Tab and Shift+Tab cycle them without leaving the panel. Left
+     and Right move along the header's and status bar's buttons, wrapping inside them. Enter on the body enters Panel
+     Body Mode (`enterPanel`, searching the body only). It lands on the content's own surface where the content marks
+     one with `data-panel-focus-first` (`PANEL_FOCUS_FIRST`): a data grid (its active cell), a PDF's pages, an HTML
+     page's frame, a drawing that fills its panel. Without one it uses the panel's registered surface, which for a
+     preview is its outer body host: the arrows reach nothing there and no ring is drawn.
+   - **Tab in Panel Body Mode loops inside the body** (`keepTabInPanel`), skipping a status bar drawn inside it. An
+     HTML page's frame is its own document, whose keys never reach the panel: `frame-input.ts` sends Tab past the
+     page's edges to the body's other controls (`bodyTabStops`), or wraps inside the page when there are none, and
+     replays a plain Esc on the frame element. A wrap that lands on the frame enters the page at its first or last stop
+     (`focusTabStop`). The loop is the view's controls, then the document, then the controls: the PDF view handles
+     both edges itself, because its links run on past the pages drawn.
+   - **Esc is heard last** (a bubbling window listener in `app-sections.ts`): anything that uses Esc (a dialog, a
+     menu, the find bar while open, CodeMirror with several cursors or a completion list, Find in Files' return to its
+     origin) prevents it first, and only an unused Esc steps out. A terminal (`.xterm`) never loses it. Content that
+     takes Esc for itself must `preventDefault` it. Esc aimed at a menu or dialog never steps out: the context menu
+     hears Esc on the window too, after the mode handler, so the handler skips `[role="menu"]` and dialogs outright.
    - Mark a header or status bar with `panelChrome(part, panelId)` (a `data-tab-group` plus the chrome marker) and
      the body with `panelBody(panelId)`. The body is no tab group (its buttons are the content's) and takes a
      tabindex only while it holds focus as a stop, so a click in the content never lands on it. Its box is an
      overlay that stops above a status bar drawn inside it. Stops are found by panel id, because Focus Mode lifts the
-     status bar out of its panel. The section chords step on from the frame when focus is on a panel-level stop.
+     status bar out of its panel. The section chords step on from the frame when focus is on a Panel Mode stop.
    - A panel's own form names its first stop with `data-panel-focus-first` when DOM order would put something else
      first (the blank form's type picker sits after its guide link). In that form Enter in a text box or on a
      checkbox moves to the next control.
 5. **Leaving a panel's content uses the section chords**: `focus.nextSection` Ctrl+Shift+Alt+S and
    `focus.previousSection` Ctrl+Shift+Alt+A (macOS Shift+Alt+Cmd), window family, matched on the physical key. They
    were chosen because no panel uses them; any new panel binding must leave them alone. `focus.panel`
-   Ctrl+Shift+Alt+Z steps out one level: from the content to the body stop, from panel level to the frame, and from
-   outside a panel to the active panel's frame. The same rule holds for it.
-6. **A toggle from the keyboard lands focus on the control that undoes it.** Enter or Space on a side pane's Hide or
-   Show, or the toggle chord, focuses `pane-show-<side>` or `pane-hide-<side>` once the pane has changed
-   (`panes/use-focus-pane-toggle.ts`); a mouse click leaves focus where it was. A panel's minimise button is one
+   Ctrl+Shift+Alt+Z steps out one mode (`stepOutOneMode`), and from outside the workspace goes to the active panel in
+   Workspace Mode. The same rule holds for it.
+6. **A toggle button pressed from the keyboard lands focus on the control that undoes it.** Enter or Space on a side
+   pane's Hide or Show focuses `pane-show-<side>` or `pane-hide-<side>` once the pane has changed
+   (`panes/use-focus-pane-toggle.ts`); a mouse click leaves focus where it was. A toggle **chord** leaves focus where
+   it was, so the panel moves and the pane toggles can be mixed without losing your place; only a focused control that
+   went with the hidden pane hands focus to Show. A panel's minimise button is one
    element in both states, so focus stays on it. Anything else that removes the focused control must likewise hand
    focus on, never drop it to the window:
    - a removed row (a destroyed sub-workspace, a removed project) hands focus to the row that moves into its place,
@@ -172,6 +210,11 @@ bar, window controls.
     `data-tab-group` keeps its own arrows, and a dialog's own `onKeyDown` that prevents them wins. A focused button's
     ring in a dialog stands 2px clear of it (`common/modal.css`): a default button is filled with the highlight
     colour, and a ring on its edge vanished into the fill.
+17. **Next Tab and Previous Tab step through the strip in order and wrap at its ends.** The chords
+    (Ctrl+Shift+PageDown / PageUp, a recorded exception: VS Code's Ctrl+PageDown / Ctrl+PageUp scroll the console in
+    PowerShell on Windows, switch Vim's tabs and scroll Emacs sideways) and the tab menu's
+    rows call one function, `stepTab`; the menu steps from the tab it opened on. A step is a tab switch like a
+    click, so focus goes into the new tab's active panel through the panel-focus sync.
 
 ## Adding something the keyboard must reach
 
@@ -190,7 +233,8 @@ bar, window controls.
    for any new command, this skill when a rule changed, and a manual test group (test-discipline's
    **planning-manual-tests**). A new command also needs its row in the keybinding audit (`node
    scripts/keybinding-audit.mjs` fails until it has one), a `COVERED_IN_COMPONENT` line in
-   `tests/shared/window-chords.ts` with the literal key on one line, and `npx tsc -b packages/core` before the renderer
+   `tests/shared/window-chords.ts` with the literal key on one line (once it ships a chord: the manifest calls a
+   claim for an unbound command stale), and `npx tsc -b packages/core` before the renderer
    sees its id.
 
 ## Traps already hit
@@ -210,6 +254,13 @@ bar, window controls.
 | Tab out of a panel's status bar snapped back to its button | The strip's `useFocusTrap` `onKeyDown` handles Tab whether or not the trap is active, and ignores `defaultPrevented` | Wire a trap's `onKeyDown` only while it is active |
 | Esc on a dialog opened from a panel's menu left focus nowhere | The dialog opened over the menu item, which was gone when it closed | `Modal` falls back to `settledFocus()` (rule 7) |
 | A blank panel's first stop was its guide link, not its type picker | The (?) link now drawn beside the label comes first in the DOM | `data-panel-focus-first` on the picker (rule 4) |
+| A new Ctrl+Alt default fired from one layout and not the next | The panel family once matched the typed character | `panelPhysicalKey` (core `chord-capture.ts`): the physical key, unless Ctrl+Alt is AltGr (Windows) and types a character or a dead key there |
+| Ctrl+Shift+Alt+I opened DevTools in a dev instance instead of moving to the panel above | The main process's DevTools check tested for Ctrl, Shift and I and ignored the other modifiers | Match a hard-coded main-process chord exactly: every modifier it does not name must be up (`devtools-toggle.ts`) |
+| A `Ctrl+Shift+PageDown` binding never fired; the window read it as `Ctrl+PageDown` | The window listener's produced token drops Shift for keys whose character already carries it, and PageUp and PageDown were not on the keep list | `chordCandidates` keeps Shift on any key that types no character it could encode (letters, arrows, F-keys, Enter, PageUp, PageDown); a new chord on another such key goes on the list |
+| Enter on a CSV, PDF or drawing's body left the arrows dead and drew no ring; Tab then reached the page's links or the title bar | `enterPanel` asked the preview's registered surface first, its outer body host, and the Tab loop was the whole panel | The content marks its own surface `data-panel-focus-first`; the Panel Body Mode Tab loop is the body |
+| Esc in an editor's language or encoding picker, opened from its status bar button, put focus in the editor | The strip handed focus to the editor whenever a picker closed | The strip records what held focus when the picker opened; a Panel Mode status bar button gets it back, anything else the editor (rule 7) |
+| Space on a Markdown preview's task box dropped the keyboard to App Mode | Toggling rewrites the source and the re-render replaces the box, so focus fell to the page | `mode-keeper.ts` focuses the box drawn in its place (same tag and `data-task-line`, `id`, test id or label), else keeps the mode in the panel; a rendered control that can be redrawn carries one of those |
+| Tab in a PDF stopped at the last link of the pages drawn so far | Pages, and their links, are drawn only near the view | The PDF body handles Tab itself (`pdf-link-tab.ts`): past the last drawn link it reads the next pages' links, draws them and focuses the next one. A virtualised view with tabbable content needs the same |
 | A stylesheet guard matched the wrong rule | `indexOf('.x::after {')` also matches a longer selector ending in it | Anchor the lookup at a line start |
 
 ## Seeing it in the built app
