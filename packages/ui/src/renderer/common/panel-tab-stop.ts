@@ -43,14 +43,41 @@ function stopsBeyond(stops: readonly HTMLElement[], from: HTMLElement, back: boo
   });
 }
 
+/** A panel body's own Tab stops in Panel Body Mode: its content, never a status bar drawn inside it. */
+export function bodyTabStops(body: HTMLElement): HTMLElement[] {
+  return tabStops(body).filter((el) => el.closest('[data-panel-chrome="status"]') === null);
+}
+
+/**
+ * Focus a Tab stop. A page's frame (an HTML preview's) is entered at its first stop, or (`last`) its last, as Tab
+ * into it from either side enters it: focusing the frame element alone lands on no element of the page.
+ */
+export function focusTabStop(el: HTMLElement, last: boolean): void {
+  const page = el instanceof HTMLIFrameElement ? el.contentDocument : null;
+  if (page?.body) {
+    const inner = tabStops(page.body);
+    const target = last ? inner[inner.length - 1] : inner[0];
+    if (target) {
+      target.focus();
+      return;
+    }
+  }
+  el.focus();
+}
+
 /** Compose into a panel root's `onKeyDown`. */
 export function keepTabInPanel(event: ReactKeyboardEvent<HTMLElement>): void {
   if (event.key !== 'Tab' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
-  const root = event.currentTarget;
+  const panel = event.currentTarget;
   const from = event.target;
-  if (!(from instanceof HTMLElement) || !root.contains(from)) return;
-  const stops = tabStops(root);
+  if (!(from instanceof HTMLElement) || !panel.contains(from)) return;
+  // In Panel Body Mode the loop is the body's content alone: never the title bar, nor a status bar drawn inside it.
+  const body = from.closest<HTMLElement>('[data-panel-chrome="body"]');
+  const inBody = body !== null && body !== from && panel.contains(body) && from.closest('[data-panel-chrome="status"]') === null;
+  const root = inBody ? body : panel;
+  const stops = inBody ? bodyTabStops(root) : tabStops(root);
   if (stopsBeyond(stops, from, event.shiftKey)) return;
   event.preventDefault();
-  (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+  const next = event.shiftKey ? stops[stops.length - 1] : stops[0];
+  if (next) focusTabStop(next, event.shiftKey);
 }

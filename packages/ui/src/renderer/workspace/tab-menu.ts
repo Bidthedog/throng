@@ -6,7 +6,7 @@
  * the extraction takes what it needs as arguments. Nothing about what the menu draws changed — no
  * label, no icon, no action, no condition (N6, FR-053).
  *
- * Sections: Content (Rename) · Destroy (Destroy Tab, Destroy other tabs) · Navigate (Sync to).
+ * Sections: Content (Rename) · Destroy (Destroy Tab, Destroy other tabs) · Navigate (Next Tab, Previous Tab, Sync to).
  * *Sync to* therefore moves from second to LAST. That is FR-047's fixed order — the constitution's
  * own example of a Navigate item — and FR-053 protects order **within** a section, not across them.
  */
@@ -32,6 +32,8 @@ export interface TabMenuArgs {
   destroyTabDisabled: boolean;
   /** There are no OTHER tabs to destroy. */
   destroyOthersDisabled: boolean;
+  /** 083 Phases 2b and 3 — there is no other tab to step to, so Next Tab and Previous Tab are drawn disabled. */
+  stepDisabled: boolean;
   /**
    * Sub-workspace targets. `null` inside a sub-workspace window (no detach context), where the item
    * is absent rather than disabled — an empty Navigate group draws no divider.
@@ -43,11 +45,13 @@ export interface TabMenuArgs {
     rename: (tabId: string) => void;
     destroyTab: (tabId: string) => void;
     destroyOthers: (tabId: string) => void;
+    /** 083 Phases 2b and 3 — show the tab after (1) or before (-1) this one, wrapping: `stepTab`, as the chords run. */
+    step: (tabId: string, step: 1 | -1) => void;
   };
 }
 
 export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
-  const { tabId, destroyTabDisabled, destroyOthersDisabled, detach, actions, keybindings } = args;
+  const { tabId, destroyTabDisabled, destroyOthersDisabled, stepDisabled, detach, actions, keybindings } = args;
 
   const items: MenuAction[] = [
     {
@@ -58,6 +62,27 @@ export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
       onClick: () => actions.rename(tabId),
     },
   ];
+
+  // 083 Phases 2b and 3 (decision 2) — the menu route for `tabs.next` / `tabs.previous` (Principle VI), stepping from
+  // the tab the menu opened on. Navigate: they take the user to another tab and change nothing.
+  items.push(
+    {
+      label: 'Next Tab',
+      icon: 'chevronRight' as const,
+      section: 'navigate',
+      ...(keybindings ? { shortcut: firstBinding(keybindings, 'tabs.next') } : {}),
+      onClick: () => actions.step(tabId, 1),
+      disabled: stepDisabled,
+    },
+    {
+      label: 'Previous Tab',
+      icon: 'chevronLeft' as const,
+      section: 'navigate',
+      ...(keybindings ? { shortcut: firstBinding(keybindings, 'tabs.previous') } : {}),
+      onClick: () => actions.step(tabId, -1),
+      disabled: stepDisabled,
+    },
+  );
 
   // Sync (clone) this Tab into a sub-workspace (US7). Hidden in a sub-workspace
   // window (no detach context). "New Window" creates a new sub-workspace; an

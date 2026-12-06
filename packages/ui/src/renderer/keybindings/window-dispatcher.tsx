@@ -15,7 +15,8 @@
  */
 import { onPanelFrame, panelFrame } from '../workspace/panel-frame.js';
 import { treeMenuTarget } from '../explorer/tree-menu-target.js';
-import { selectPanelLevelOut } from '../common/panel-chrome.js';
+import { panelLevelOf } from '../common/panel-chrome.js';
+import { registerWorkspaceNavigator, stepOutOneMode, workspaceStop } from '../common/keyboard-mode.js';
 import { moveToSection } from '../common/app-sections.js';
 import { useEffect, useRef, type ReactElement } from 'react';
 import {
@@ -70,6 +71,7 @@ import { getActivePane, setActivePane } from '../workspace/active-pane.js';
 import { asKeyboardMenu } from '../workspace/keyboard-menu.js';
 import { requestTabPicker } from '../workspace/tab-picker.js';
 import { requestTabRename } from '../workspace/tab-rename.js';
+import { stepTab } from '../workspace/tab-step.js';
 import { requestNextMarkedPanel } from '../attention/attention-navigation.js';
 import { requestPanelDestroy } from '../workspace/panel-destroy.js';
 import { getMaximiseStack, isPanelHidden, isPanelTabMaximised, toggleMaximisePanel } from '../workspace/maximise-store.js';
@@ -485,8 +487,10 @@ export function WindowDispatcher({
       if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
     };
     const goToPanel = (tabId: string, target: string): void => {
-      // 083 FR-037 — from a panel's frame (the Workspace body's Tab stop), a move lands on the next frame, not in it.
-      const fromFrame = onPanelFrame();
+      // 083 FR-090 — a move pressed in App Mode (the tab body), Workspace Mode (a frame) or Panel Mode (a header, body
+      // or status bar stop) lands on the neighbour in Workspace Mode; only Panel Body Mode goes into its content.
+      const fromFrame =
+        onPanelFrame() || panelLevelOf(document.activeElement) !== null || document.activeElement === workspaceStop();
       leaveTransientState();
       wsRef.current.setActivePanel(tabId, target);
       setActivePane('workspace'); // a workspace Panel is now active (gates Ctrl+S etc.)
@@ -512,6 +516,8 @@ export function WindowDispatcher({
       const target = nextInCycle(visible, f.activeId, step);
       if (target !== f.activeId) goToPanel(f.tabId, target);
     };
+    // Workspace Mode's plain arrows and Tab run the same moves as the chords (`common/keyboard-mode.ts`).
+    registerWorkspaceNavigator({ move: dispatchMove, cycle: dispatchCycle });
 
     /*
      * ══ THE WINDOW CHORD ENGINE (048 R4) — split mode ══
@@ -805,10 +811,10 @@ export function WindowDispatcher({
         case 'focus.previousSection':
           moveToSection(-1);
           break;
-        // One level out: from a panel's content to its body stop (panel level), from panel level to its frame (app
-        // level). Outside a panel, the active panel's frame.
+        // One mode out (`common/keyboard-mode.ts`): Panel Body Mode to Panel Mode, Panel Mode to Workspace Mode,
+        // Workspace Mode to App Mode. From App Mode, Workspace Mode on the active panel.
         case 'focus.panel':
-          selectPanelLevelOut();
+          stepOutOneMode();
           break;
         case 'view.fullscreen':
           window.throng?.fullscreenToggle?.();
@@ -839,6 +845,17 @@ export function WindowDispatcher({
          */
         case 'tabs.rename':
           requestTabRename(destroyTarget(document.activeElement, activePanelId()));
+          break;
+        /*
+         * 083 Phases 2b and 3 (decision 2) — the next or previous tab, wrapping, from wherever focus is. The tab menu's
+         * Next Tab and Previous Tab rows call the same `stepTab`. With one tab there is nowhere to go: the chord is
+         * consumed and nothing happens, as for the tab picker.
+         */
+        case 'tabs.next':
+          stepTab(wsRef.current, null, 1);
+          break;
+        case 'tabs.previous':
+          stepTab(wsRef.current, null, -1);
           break;
         /*
          * 033 (FR-001, FR-018, A5) — Quick Open. `requestQuickOpen` returns whether it opened, and
@@ -1072,6 +1089,7 @@ export function WindowDispatcher({
       unsubscribe();
       engineRef.current = null;
       engine.destroy();
+      registerWorkspaceNavigator(null);
     };
   }, [keybindings]);
 

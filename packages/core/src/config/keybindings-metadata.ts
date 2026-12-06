@@ -171,12 +171,12 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Go to next section',
     'Move focus to the next section of the window, as Tab does outside a panel; works from inside one.',
   ),
-  // One level out: a panel's content, its panel-level stops, the panel at app level.
+  // One keyboard mode out, from wherever focus is (the renderer's `common/keyboard-mode.ts`).
   chord(
     'focus.panel',
     'Navigate',
     'Select panel',
-    'Step out one level: from a panel\'s content to its body, then to the whole panel.',
+    'Step out one keyboard mode: from Panel Body Mode to Panel Mode, to Workspace Mode, to App Mode.',
   ),
   chord(
     'focus.previousSection',
@@ -264,6 +264,9 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Open tab picker',
     'Open a searchable list of every tab in the window and jump to the one you choose.',
   ),
+  // 083 Phases 2b and 3 (decision 2) — unbound by default; the tab menu's Next Tab and Previous Tab rows run them too.
+  chord('tabs.next', 'Tabs', 'Next tab', 'Show the tab to the right of the active one, wrapping round to the first.'),
+  chord('tabs.previous', 'Tabs', 'Previous tab', 'Show the tab to the left of the active one, wrapping round to the last.'),
 
   /*
    * Navigate (033, FR-064) — getting to a place, rather than changing what is there.

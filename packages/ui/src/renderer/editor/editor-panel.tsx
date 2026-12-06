@@ -10,6 +10,7 @@ import { PanelSkeleton, useDelayedFlag } from '../common/loading.js';
 import { useAppSettings } from '../config/config-store.js';
 import { LinkTargetPopover } from '../common/link-target-popover.js';
 import { useEditorCaretLinkTarget, useEditorLinkTarget } from './editor-hovered-link-store.js';
+import { useRemeasureOnZoom } from './use-remeasure-on-zoom.js';
 import './editor.css';
 
 /**
@@ -44,9 +45,11 @@ export function EditorPanel({
   // Per-panel editor zoom (012, per-instance): this panel's own zoom factor scales
   // only its CodeMirror text (editor.css `calc(... * var(--throng-zoom-editor))`).
   // Presentation only — file content, encoding and line endings are untouched.
+  const zoom = zoomFactor(panelZoomLevel(panel));
   const zoomStyle = {
-    ['--throng-zoom-editor']: String(zoomFactor(panelZoomLevel(panel))),
+    ['--throng-zoom-editor']: String(zoom),
   } as CSSProperties;
+  useRemeasureOnZoom(panel.id, zoom);
   const filePath = (panel.config as { filePath?: string } | undefined)?.filePath ?? null;
   const showStatusBar = useAppSettings().editor.showStatusBar;
   // 024 US1 follow-up: with the status bar hidden, "Set Language…" had nowhere to open — the strip

@@ -588,7 +588,9 @@ export function ContextMenu({
       onClose();
     };
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') closeAndRestore(); // keyboard close → focus back to the opener
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); // the menu used it: nothing else steps out on it
+      closeAndRestore(); // keyboard close → focus back to the opener
     };
     // FR-017a — close when the window loses focus.
     //

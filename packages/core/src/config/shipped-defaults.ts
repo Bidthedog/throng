@@ -442,7 +442,18 @@ import { setAtPath } from './metadata.js';
 // `zoom.reset` gains the main-row `0` beside the keypad zero. Every earlier version wrote both rows into
 // keybindings.json, so they move only through the guarded rewrite: {@link V46_KEYBINDINGS} and, for the macOS zoom
 // reset, {@link V46_MACOS_KEYBINDINGS}.
-export const SHIPPED_DEFAULTS_VERSION = 47;
+// Bumped by 083 Phases 2b and 3 (47 → 48): a KEYBINDINGS payload. The panel moves take I, J, K and L on every
+// platform, the arrows staying a second chord off Linux, and the side-pane toggles move from J and K to U and O. Every
+// earlier version wrote these six rows into keybindings.json, so they move only through the guarded rewrite:
+// {@link V47_KEYBINDINGS} and {@link V47_MACOS_KEYBINDINGS}. The new `tabs.next` / `tabs.previous` ship unbound, so
+// the per-read fill supplies them.
+// Bumped by 083 Phases 2b and 3 (48 → 49): a KEYBINDINGS payload. `tabs.next` / `tabs.previous` take
+// Ctrl+Shift+PageDown / PageUp. Version 48 wrote both rows as `[]`, so they move only through the guarded rewrite:
+// {@link V48_KEYBINDINGS}, one source for every platform.
+// Bumped by 083 Phases 2b and 3 (49 → 50): a KEYBINDINGS payload. `panel.toggleFlag` moves from Ctrl+Alt+G to
+// Ctrl+Alt+F on Windows and Linux; macOS keeps Option+Cmd+G, as Option+Cmd+F is Replace. Every earlier version since
+// the v1 review wrote the row, so it moves only through the guarded rewrite: {@link V49_KEYBINDINGS}.
+export const SHIPPED_DEFAULTS_VERSION = 50;
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's
@@ -1025,6 +1036,48 @@ export const V46_MACOS_KEYBINDINGS: Readonly<Record<string, readonly string[]>> 
   'zoom.reset': ['Shift+Alt+Meta+Numpad0'],
 });
 
+/**
+ * 083 Phases 2b and 3's version-47 guard source, Windows and Linux: the panel moves on the arrows alone and the
+ * side-pane toggles on J and K. A frozen COPY, for {@link V13_KEYBINDINGS}'s reason. Linux shipped the same arrows (it
+ * reached them from the keypad), so one source serves both; each moves to its own platform's value.
+ */
+export const V47_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'focus.left': ['Ctrl+Shift+Alt+ArrowLeft'],
+  'focus.right': ['Ctrl+Shift+Alt+ArrowRight'],
+  'focus.up': ['Ctrl+Shift+Alt+ArrowUp'],
+  'focus.down': ['Ctrl+Shift+Alt+ArrowDown'],
+  'view.toggleProjects': ['Ctrl+Shift+Alt+J'],
+  'view.toggleExplorer': ['Ctrl+Shift+Alt+K'],
+});
+
+/** The same version-47 rows on macOS, in their Cmd form. */
+export const V47_MACOS_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'focus.left': ['Shift+Alt+Meta+ArrowLeft'],
+  'focus.right': ['Shift+Alt+Meta+ArrowRight'],
+  'focus.up': ['Shift+Alt+Meta+ArrowUp'],
+  'focus.down': ['Shift+Alt+Meta+ArrowDown'],
+  'view.toggleProjects': ['Shift+Alt+Meta+J'],
+  'view.toggleExplorer': ['Shift+Alt+Meta+K'],
+});
+
+/**
+ * 083 Phases 2b and 3's version-48 guard source, every platform: next and previous tab unbound. A frozen COPY, for
+ * {@link V13_KEYBINDINGS}'s reason. Neither ever shipped a chord, so a saved `[]` reads as the default, as
+ * {@link V46_KEYBINDINGS}' Settings row does.
+ */
+export const V48_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'tabs.next': [],
+  'tabs.previous': [],
+});
+
+/**
+ * 083 Phases 2b and 3's version-49 guard source, Windows and Linux: the flag on Ctrl+Alt+G. A frozen COPY, for
+ * {@link V13_KEYBINDINGS}'s reason. macOS shipped Option+Cmd+G and keeps it, so it needs no source.
+ */
+export const V49_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'panel.toggleFlag': ['Ctrl+Alt+G'],
+});
+
 /** The command FR-116 adds — the one FR-118's new-action fill rule guards. */
 const FOCUS_WORKSPACE = 'focus.workspace';
 
@@ -1167,6 +1220,10 @@ function planFR108Rows(
     ...Object.entries(V41_KEYBINDINGS),
     ...Object.entries(V46_KEYBINDINGS),
     ...Object.entries(V46_MACOS_KEYBINDINGS),
+    ...Object.entries(V47_KEYBINDINGS),
+    ...Object.entries(V47_MACOS_KEYBINDINGS),
+    ...Object.entries(V48_KEYBINDINGS),
+    ...Object.entries(V49_KEYBINDINGS),
   ];
   const shippedBindings = d.keybindings.bindings as Record<string, string[]>;
 

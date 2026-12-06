@@ -1,5 +1,6 @@
 import { enterPanel } from './panel-frame.js';
 import { enterPanelLevel, isBodyStop, panelBody, panelChrome } from '../common/panel-chrome.js';
+import { workspaceArrow, workspaceNavigator } from '../common/keyboard-mode.js';
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { dragFromNonInteractive } from './drag-handle.js';
@@ -693,10 +694,10 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
          names. Same value, so nothing downstream needs a second read. */
       data-panel-host={panel.id}
       data-active={isActive}
-      // 083 FR-037 — the active panel's frame is the Workspace body's Tab stop. What is inside it is the panel's own: Tab
-      // there belongs to its content. Enter goes in; Ctrl+Shift+Alt+arrows move frame to frame.
+      // The panel's frame: focus on it is Workspace Mode (`common/keyboard-mode.ts`), the panel highlighted as one thing.
+      // What is inside it is the panel's own. Enter enters Panel Mode; the arrows and the panel moves go frame to frame.
       data-section-content=""
-      data-section-stop={isActive ? 'true' : undefined}
+      data-active-frame={isActive ? 'true' : undefined}
       tabIndex={-1}
       data-active-dimmed={isActiveDimmed}
       data-zoom={panelZoomLevel(panel)}
@@ -725,9 +726,16 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
        * `focusin` from the frame element (`providers/html/frame-input.ts`, from the frame document's own focusin), so that activates the panel instead.
        */
       // T11 — Tab and Shift+Tab never move focus out of the panel on their own.
-      // Enter on the frame (app level) moves into panel level, on the body; Enter on the body stop goes into the content.
+      // Enter on the frame (Workspace Mode) enters Panel Mode, on the body; Enter on the body stop enters Panel Body
+      // Mode. In Workspace Mode the plain arrows move the highlight, as the panel moves do.
       onKeyDown={(e) => {
         const plainEnter = e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+        const arrow = workspaceArrow(e);
+        if (arrow !== undefined && e.target === e.currentTarget) {
+          e.preventDefault();
+          workspaceNavigator()?.move(arrow);
+          return;
+        }
         if (plainEnter && e.target === e.currentTarget) {
           e.preventDefault();
           if (!enterPanelLevel(panel.id)) enterPanel(e.currentTarget, panel.id);
@@ -1345,7 +1353,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       <div
         className="panel-box__body"
         data-testid={`panel-body-${panel.id}`}
-        // The body's panel-level stop: Enter here goes into the content (`common/panel-chrome.ts`).
+        // The body's Panel Mode stop: Enter here enters Panel Body Mode, the content (`common/keyboard-mode.ts`).
         {...panelBody(panel.id)}
         inert={modalOpen || undefined}
         data-panel-modal-inert={panel.id}

@@ -20,5 +20,5 @@ export {
 } from './help-urls.js';
 export type { HelpNavigation } from './help-urls.js';
 export { referenceSlug } from './slug.js';
-export { helpTargetForFocus, SIDE_PANEL_HELP, BLANK_PANEL_HELP, SUBWORKSPACE_HELP } from './help-focus.js';
-export type { HelpFocus, HelpRegistries, HelpTarget, SidePanelId } from './help-focus.js';
+export { helpTargetForFocus, SIDE_PANEL_HELP, BLANK_PANEL_HELP, SUBWORKSPACE_HELP, KEYBOARD_MODE_HELP, WINDOW_PART_HELP } from './help-focus.js';
+export type { HelpFocus, HelpRegistries, HelpTarget, SidePanelId, WindowPartId } from './help-focus.js';

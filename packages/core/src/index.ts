@@ -766,6 +766,8 @@ export {
   applyRemove,
   sameBindingSymbolOfCode,
   tier1PhysicalKey,
+  panelPhysicalKey,
+  ctrlAltTypes,
   keypadHidesShift,
   keypadNavKey,
 } from './config/chord-capture.js';

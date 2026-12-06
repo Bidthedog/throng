@@ -19,6 +19,13 @@
   border-right: none;
   border-radius: 0 0 0 4px;
   box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+  transition: opacity 120ms ease;
+}
+
+/* The bar covers the top-right of the panel's content. While neither the keyboard nor the pointer is in it, it fades
+   so the text underneath shows through; focus or the pointer brings it straight back. */
+.find-bar:not(:focus-within):not(:hover) {
+  opacity: 0.45;
 }
 
 /* 043 (FR-010) — the row separates GROUPS, a group separates its own buttons.

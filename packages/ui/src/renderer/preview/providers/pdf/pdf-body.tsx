@@ -96,6 +96,7 @@ function overLimitReason(limit: unknown): string {
 import type { PageLayout, PreviewBodyProps } from '../../provider-view.js';
 import { PreviewBodyBanner } from '../../preview-banner-slot.js';
 import { PAGE_LAYOUT_ROWS } from '../../content-menu.js';
+import { nextLinkSlot, type LinkSlot } from './pdf-link-tab.js';
 import { IconButton } from '../../../common/icon-button.js';
 import { Spinner, useDelayedFlag } from '../../../common/loading.js';
 import { RESIZE_SETTLE_MS } from '../../resize-freeze.js';
@@ -297,6 +298,13 @@ export function PdfBody({
   /** Each page's own size once known, and its links once painted. */
   const [sizes, setSizes] = useState<Record<number, { width: number; height: number }>>({});
   const [links, setLinks] = useState<Record<number, readonly PdfLink[]>>({});
+  const linksRef = useRef(links);
+  linksRef.current = links;
+  /** Links read for Tab from pages not drawn yet, by page. */
+  const linkCache = useRef(new Map<number, readonly PdfLink[]>());
+  /** The link Tab is waiting to focus once its page's links are drawn. */
+  const pendingLink = useRef<LinkSlot | null>(null);
+  const tabbing = useRef(false);
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   // 074 FR-068a — the PDF's text layers are the page's text: the panel's Select All and Ctrl+A select within the
@@ -532,6 +540,8 @@ export function PdfBody({
       setDrawing(new Set());
       setSizes(first === null ? {} : { 1: { width: first.width, height: first.height } });
       setLinks({});
+      linkCache.current.clear();
+      pendingLink.current = null;
       // The old document's links go with it, and their removal sends no leave or blur.
       clearLinkTargets();
       setLoaded({ kind: 'ready', doc: result.doc, size: first === null ? { width: 612, height: 792 } : first });
@@ -987,6 +997,17 @@ export function PdfBody({
     registerGoTo?.(() => setGoToOpen(true));
     return () => registerGoTo?.(null);
   }, [ready, registerGoTo]);
+  // The link Tab found on a page whose links had not been drawn: focused once they are.
+  useEffect(() => {
+    const slot = pendingLink.current;
+    if (slot === null) return;
+    const anchor = pageEls.current.get(slot.page)?.querySelectorAll<HTMLElement>('.preview-pdf__link')[slot.index];
+    if (anchor === undefined) return;
+    pendingLink.current = null;
+    anchor.focus({ preventScroll: true });
+    anchor.scrollIntoView({ block: 'nearest' });
+  }, [links]);
+
   const onGoToDismiss = useCallback((): void => setGoToOpen(false), []);
   const onGoToClosed = useCallback((): void => scrollerRef.current?.focus({ preventScroll: true }), []);
 
@@ -1061,11 +1082,99 @@ export function PdfBody({
   };
 
   const pageCount = loaded.kind === 'ready' ? loaded.doc.pageCount : 0;
+
+  /*
+   * Tab through the links reaches every link in the document, not only those on the pages drawn so far: past the last
+   * drawn link it finds the next page with links, loading their rectangles if the page is not drawn yet, draws them
+   * and focuses the link, which scrolls it into view. Shift+Tab goes back the same way. Past the last link, Tab wraps
+   * to the view's first control, as Tab does everywhere in Panel Body Mode.
+   */
+  const anchorAt = (slot: LinkSlot): HTMLElement | null =>
+    pageEls.current.get(slot.page)?.querySelectorAll<HTMLElement>('.preview-pdf__link')[slot.index] ?? null;
+  const focusLink = (slot: LinkSlot): boolean => {
+    const anchor = anchorAt(slot);
+    if (anchor === null) return false;
+    anchor.focus({ preventScroll: true });
+    anchor.scrollIntoView({ block: 'nearest' });
+    return true;
+  };
+  const loadLinks = async (n: number): Promise<readonly PdfLink[]> => {
+    const held = linkCache.current.get(n);
+    if (held !== undefined) return held;
+    if (loaded.kind !== 'ready') return [];
+    const drawnPage = enginePages.current.get(n);
+    const page = drawnPage ?? (await loaded.doc.page(n));
+    const found = await page.links();
+    if (drawnPage === undefined) page.release?.();
+    linkCache.current.set(n, found);
+    return found;
+  };
+  /** The view controls Tab can stop on, in order. */
+  const viewControls = (): HTMLElement[] =>
+    Array.from(scrollerRef.current?.parentElement?.querySelectorAll<HTMLElement>('.preview-pdf__toolbar button:not(:disabled)') ?? []);
+  const goToSlot = (slot: LinkSlot): void => {
+    if (focusLink(slot)) return;
+    // Not drawn yet: draw the page's links now, and focus the one wanted once they are in the page.
+    pendingLink.current = slot;
+    const found = linkCache.current.get(slot.page) ?? [];
+    setLinks((l) => (l[slot.page] !== undefined ? l : { ...l, [slot.page]: found }));
+  };
+  /**
+   * The loop Tab walks in the PDF: the view controls, then every link in the document in reading order, then the view
+   * controls again; Shift+Tab the other way. With no links, the pages themselves stand in for them.
+   */
+  const onViewKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || loaded.kind !== 'ready') return;
+    const step = e.shiftKey ? -1 : 1;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    const controls = viewControls();
+    const anchor = target?.closest<HTMLElement>('.preview-pdf__link') ?? null;
+    const pageCount = loaded.doc.pageCount;
+    const known = (n: number): readonly PdfLink[] | undefined => linksRef.current[n] ?? linkCache.current.get(n);
+    // Where the search starts, and where focus goes when the search finds no link.
+    let search: () => Promise<LinkSlot | null>;
+    let none: () => HTMLElement | null | undefined;
+    if (anchor !== null) {
+      const pageEl = anchor.closest<HTMLElement>('[data-pdf-page]');
+      const from = {
+        page: Number(pageEl?.dataset.pdfPage),
+        index: Array.from(pageEl?.querySelectorAll('.preview-pdf__link') ?? []).indexOf(anchor),
+      };
+      search = () => nextLinkSlot(from, step, pageCount, known, loadLinks);
+      none = () => (step === 1 ? controls[0] : controls[controls.length - 1]) ?? scrollerRef.current;
+    } else if (target === scrollerRef.current && step === 1) {
+      search = () => nextLinkSlot({ page: currentRef.current, index: -1 }, 1, pageCount, known, loadLinks);
+      none = () => controls[0] ?? scrollerRef.current;
+    } else if (target !== null && controls.length > 0 && target === (step === 1 ? controls[controls.length - 1] : controls[0])) {
+      // Past the controls' end: the document's first link, or (Shift+Tab) its last.
+      search = async () => {
+        if (step === 1) return nextLinkSlot({ page: 1, index: -1 }, 1, pageCount, known, loadLinks);
+        const last = known(pageCount) ?? (await loadLinks(pageCount));
+        return nextLinkSlot({ page: pageCount, index: last.length }, -1, pageCount, known, loadLinks);
+      };
+      none = () => scrollerRef.current;
+    } else return;
+    e.preventDefault();
+    // One look-ahead at a time: a Tab held down waits for the link it is already finding.
+    if (tabbing.current) return;
+    tabbing.current = true;
+    void search()
+      .then((slot) => {
+        if (slot === null) none()?.focus({ preventScroll: true });
+        else goToSlot(slot);
+      })
+      .catch((error: unknown) => logCaught('pdf-body: find the next link for Tab', error))
+      .finally(() => {
+        tabbing.current = false;
+      });
+  };
+
   const fallback = loaded.kind === 'ready' ? loaded.size : { width: 612, height: 792 };
 
   return (
     <div
       className="preview-pdf-view"
+      onKeyDown={onViewKeyDown}
       // The panel's zoom gestures zoom this view, focused or not, as they zoom a drawing that fills its panel.
       {...{ [DIAGRAM_ZOOM_KEY_ATTR]: zoomKey, [DIAGRAM_FILLS_PANEL_ATTR]: '' }}
       data-scale={String(viewScale)}
@@ -1094,6 +1203,8 @@ export function PdfBody({
       className="preview-pdf"
       data-testid={`preview-pdf-${panelId}`}
       tabIndex={0}
+      // Enter into Panel Body Mode lands on the pages, so the arrows and paging keys scroll them at once.
+      data-panel-focus-first=""
       onScroll={onScroll}
     >
       {loaded.kind === 'loading' ? (

@@ -87,6 +87,32 @@
   flex: none;
 }
 
+/* The keyboard mode focus is in, centred in the bar whatever the two sides hold. Outlined in App Mode; filled in the
+   accent and the text colour drawn on it in every other mode, so leaving App Mode shows from across the window. */
+.throng-status-bar__mode {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  border: 1px solid var(--throng-colour-border);
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.throng-status-bar__mode[data-mode='app'] {
+  background: transparent;
+  color: var(--throng-colour-textMuted);
+}
+
+.throng-status-bar__mode:not([data-mode='app']) {
+  background: var(--throng-colour-accent);
+  border-color: var(--throng-colour-accent);
+  color: var(--throng-colour-accentText);
+  font-weight: var(--throng-font-weight-bold);
+}
+
 /* Red-outlined "ADMIN" pill (FR-025e): shown while throng runs elevated. */
 .throng-status-bar__admin {
   padding: 0 7px;
