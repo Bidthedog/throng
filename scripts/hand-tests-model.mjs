@@ -3,7 +3,7 @@
 // (verify-hand-tests.mjs) drives real installers and real dialogs and only ever runs on a hosted
 // runner; nothing here touches the machine.
 //
-// The groups are the manual test plan's MT-01..MT-08 (.claude/.manual-test-plans/). A step is
+// GROUPS below are the machine-wide installer's manual test groups. A step is
 // `passed`, `failed`, or `runner-gap`: a gap is only for what the runner physically cannot do, and it
 // always names the stand-in that was done instead.
 

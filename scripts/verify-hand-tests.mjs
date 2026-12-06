@@ -1,4 +1,4 @@
-// The manual test plan (MT-01..MT-08, .claude/.manual-test-plans/) run on a GitHub-hosted runner.
+// The machine-wide installer's manual test groups (GROUPS in hand-tests-model.mjs) run on a GitHub-hosted runner.
 //
 //   node scripts/verify-hand-tests.mjs --list
 //   node scripts/verify-hand-tests.mjs --group MT-0N [--dir dist/installer] [--out-dir hand-test-evidence]

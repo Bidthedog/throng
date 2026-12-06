@@ -17,7 +17,6 @@ describe('which paths can affect a PR CI job (072 FR-004a)', () => {
       '.specify/templates/plan-template.md',
       'specs/076-terminal-status-bar-toggles/spec.md',
       'specs/076-terminal-status-bar-toggles/contracts/status-bar-and-menu.md',
-      '.claude/.manual-test-plans/feature+S076-I669-terminal-status-bar-toggles.md',
       '.claude/settings.json',
       '.github/PULL_REQUEST_TEMPLATE.md',
       '.github/ISSUE_TEMPLATE/bug_report.yml',
