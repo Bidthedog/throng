@@ -24,3 +24,16 @@ The tests live in `packages/ui/tests/component/`.
 
 Find in Files is a panel like any other, so Phase 2b's `Ctrl+Shift+Alt` panel moves reach it and leave it as well.
 `Ctrl+Shift+Alt+N` does not leave it: opening Find in Files makes it the active panel, so `N` lands in it.
+
+## Phases 2b and 3: the centre pane and the panel
+
+| From | To | Keys | Test |
+|---|---|---|---|
+| A panel (frame or content) | The neighbouring panel | `Ctrl+Shift+Alt+I` / `J` / `K` / `L` (and the arrows, not on Linux) | `centre-and-panel-chords.test.ts`: *L, K, J and I each move the active panel one step…*; `window-arrow-chords.test.ts`: *right, down, left and up each move it one panel* |
+| Anywhere | The next or previous tab | `tabs.next` / `tabs.previous`, `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp`; the tab menu's Next Tab and Previous Tab | `centre-and-panel-chords.test.ts`: *runs from a chord the user binds…*, *the tab menu rows step…* |
+| A panel-level stop (header, body, status bar) | That part's menu | `Shift+F10` | `centre-and-panel-chords.test.ts`: *reaches the header, the body and the status bar each on its own* |
+| A panel's content | Its frame | `Ctrl+Shift+Alt+Z`, twice | `section-chords.test.ts`: *Ctrl+Shift+Alt+Z leaves a focused terminal for its body stop, and again for its frame…* |
+
+The next and previous tab take `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` (maintainer, 2026-12-06): VS Code's
+`Ctrl+PageDown` / `Ctrl+PageUp` are PSReadLine's ScrollDisplayDownLine / ScrollDisplayUpLine on Windows, Vim's tab
+switch and Emacs's sideways scroll.

@@ -10,7 +10,8 @@ plan lives in its folder and is written when that phase starts.
 | 0 | [phases/00-scope-model/plan.md](./phases/00-scope-model/plan.md) | Built |
 | 1, 2a | Their decisions files: [phases/01-app/decisions.md](./phases/01-app/decisions.md), [phases/02a-side-panes/decisions.md](./phases/02a-side-panes/decisions.md) | Built |
 | 2b, 3 | [phases/02b-03-centre-and-panel/decisions.md](./phases/02b-03-centre-and-panel/decisions.md) | Decisions approved; not started |
-| 4 onwards | `phases/NN-<name>/` | Not started |
+| 4, 5 | `phases/NN-<name>/` | Not started |
+| 6 | `phases/06-keyboard-only/`, from issue #26 | Not started |
 
 ## Technical Context
 

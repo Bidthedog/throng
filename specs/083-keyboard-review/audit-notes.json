@@ -383,9 +383,17 @@
     "menu": "File Explorer context menu ▸ Open In ▸ Search ▸ Find & Replace",
     "vscode": "Ctrl+Shift+H"
   },
+  "tabs.next": {
+    "menu": "Tab menu ▸ Next Tab",
+    "vscode": "Ctrl+PageDown"
+  },
   "tabs.openPicker": {
     "menu": "Tab strip ▸ Show all tabs icon (when tabs overflow)",
     "vscode": "Ctrl+K,Ctrl+P (unverified)"
+  },
+  "tabs.previous": {
+    "menu": "Tab menu ▸ Previous Tab",
+    "vscode": "Ctrl+PageUp"
   },
   "tabs.rename": {
     "menu": "Tab menu ▸ Rename",

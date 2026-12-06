@@ -1,52 +1,23 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.3.0 → 9.4.0
-Bump rationale: MINOR. #804, at the maintainer's request 2026-12-05: specs are records, not canon. The skills, agents,
-                hooks and CLAUDE.md files describe throng as it is; they, the repository documentation, the site and
-                the Help built from it, and every string the application shows cite no spec.
+Version change: 9.5.0 → 9.6.0 (amendment approved by the maintainer, 2026-12-06)
+Bump rationale: MINOR. Spec 083 (#442), the maintainer's keyboard modes of 2026-12-06: the keyboard works in four
+                named modes, App, Workspace, Panel and Panel Body, with Enter one mode in and Esc (where the content
+                leaves it unused) or Select panel one mode out, and every surface names them the same way.
                 Argued against the project's own test:
-                - Not MAJOR: no guarantee is withdrawn. A skill reference this constitution names is part of it
-                  (Governance), and five places in those files left binding detail to a spec. Each now states that
-                  detail itself, in its own words, in the same change, so nothing that bound before binds less:
-                  constitution-configuration.md (installers run only their own payload and the OS's tools, by
-                  absolute path, never a program from their own or the current folder); constitution-terminals.md
-                  (a shell gives up only the CSI 1;8 arrows, and how to check a default chord against readline and
-                  PSReadLine before it ships); constitution-ux.md (the link hover wording and the link target
-                  popup's corner; a menu row moved into a submenu leaves its old place); and the
-                  throng-failure-notices skill's raw-error rules (Copy and the log get the raw error exactly once
-                  each; a consolidated notice inherits the raw error of the notice it supersedes).
-                - Not PATCH: a new obligation that the shipped material failed, about two hundred citations across
-                  some fifty files and nine strings in packages/*/src, two of them key-binding descriptions shown in
-                  Preferences. A new constraint the codebase fails is the ordinary MINOR case.
-                - MINOR, which decides it: an additive governance rule with its own enforcing test, as 7.4.1 moved
-                  rule detail into skills and named them part of the constitution.
-Modified principles: none.
-Added sections: Governance gains the bullet "Specs are records, not canon".
-Removed sections: none.
-Enforcement: packages/ui/tests/unit/no-spec-references.test.ts (unit) reads every covered file and every string literal
-                and JSX text in packages/*/src, and fails on a spec number, FR/SC/US/T id or specs/NNN path. Outside
-                its reach by design: comments in code, templates and workflows; packages/*/src/testing (contract
-                suites); the Spec Kit-managed block of CLAUDE.md; the upstream speckit-* skills; specs/ and .specify/.
-                scripts/ci-changes.mjs no longer lists the skills, hooks or CLAUDE.md as inert, so a pull request that
-                changes only those still runs the unit job and this test.
-Templates reviewed:
-                ✅ .specify/templates/plan-template.md: the Constitution Check reads this document at run time.
-                ✅ .specify/templates/spec-template.md, tasks-template.md: a spec still numbers and cites its own and
-                   other specs' requirements; the rule covers the material outside specs.
-                ⚠ CLAUDE.md's SPECKIT block names the current plan's path. Spec Kit rewrites it, so the rule and its
-                   test exclude that block rather than fight the tool.
-Artifacts swept in this change: .claude/skills (README.md and every throng-* skill, a new
-                throng-release/references/linux-packaging.md carrying the Linux packaging rationale),
-                CLAUDE.md, CONTRIBUTING.md, CHANGELOG.md, docs/ (releasing, threat-model, environment, architecture,
-                key-bindings), site/guide/images/screens.json, and nine strings in packages/core, packages/daemon and
-                packages/ui.
-Follow-up TODOs:
-                - This document's own Principle IV still names specs beside its recorded chord exceptions. It is a
-                  Spec Kit artifact and outside the rule; dropping those names is a PATCH for a later amendment.
-                - The keybinding audit table, which scripts/keybinding-audit.mjs writes and keybinding-audit.test.ts
-                  reads, lives under specs/083-keyboard-review/. constitution-chords.md no longer names its path;
-                  moving the file out of specs/ is follow-up work.
+                - Not MAJOR: no rule is removed or redefined. "Focus follows the active Panel" still holds: a keyboard
+                  route that makes a panel active still moves focus to it, now to its frame in Workspace Mode where
+                  the route started outside the panel's content.
+                - MINOR, which decides it: Principle XI gains a binding rule (the four modes, their keys and their
+                  names), as 9.3.0 gained the window family's physical match.
+Modified principles: XI. Dockable Workspace: a new bullet, the keyboard's four modes. Detail in the
+                throng-keyboard-navigation skill (the model).
+Added sections: none. Removed sections: none.
+Enforcement: packages/ui/src/renderer/common/keyboard-mode.ts (the modes, Esc and Select panel one mode out);
+                packages/ui/tests/component/keyboard-mode.test.ts, section-chords.test.ts and tab-groups.test.ts.
+Templates requiring updates: none.
+Follow-up TODOs: none.
 -->
 
 # throng Constitution
@@ -220,12 +191,17 @@ modifiers. The binding detail of the rules below is in the `throng-config-prefer
 - **The window family is matched on the physical key.** Every `Ctrl+Shift+Alt` chord MUST be matched
   on `KeyboardEvent.code` in every resolver and in the Key Bindings capture modal, and the spec that
   ships a window-family default MUST name the characters it costs on the ten reference layouts.
+- **The panel family is matched on the physical key too, and a character AltGr types wins.** Every
+  `Ctrl+Alt` chord without Shift MUST be matched on `KeyboardEvent.code` in every resolver and in the
+  capture modal, except where `Ctrl+Alt` types a character or a dead key on that key (Windows, where it
+  is AltGr): there the character types and the chord does not fire.
 - **Every default is checked on the ten reference layouts** the reference names, on every platform,
   by the layout-matrix test. A default that is keypad-only or unreachable on one of them MUST be on
   that test's recorded list, and the list only shrinks.
 - **One keyboard chord per command, plus at most one mouse gesture**, with only the exceptions the
-  reference names: `menu.open`'s Menu key, and the main-row `0` beside the keypad zero for
-  `panel.zoomReset` (`Ctrl+Alt+0`) and `zoom.reset` (`Ctrl+Shift+Alt+0`).
+  reference names: `menu.open`'s Menu key, the main-row `0` beside the keypad zero for
+  `panel.zoomReset` (`Ctrl+Alt+0`) and `zoom.reset` (`Ctrl+Shift+Alt+0`), and the arrows beside
+  I, J, K and L for the four panel moves (`focus.left` … `focus.down`) where the desktop leaves them.
 - **The keypad `+` and `-` are the same binding as the main-row key**, and **the keypad `0` is a key
   of its own**; every resolver and the capture modal MUST treat these keys, and the docs and UI MUST
   write them, as the reference states.
@@ -259,6 +235,9 @@ modifiers. The binding detail of the rules below is in the `throng-config-prefer
   - **`file.newFolder` `Ctrl+Shift+N` and `terminal.scrollLineUp` / `terminal.scrollLineDown`
     `Ctrl+Shift+ArrowUp` / `ArrowDown`**, kept from the old tier 2, which allowed `Ctrl+Shift`, until
     spec 083 reviews them (Phases 4d and 4a).
+  - **`tabs.next` `Ctrl+Shift+PageDown` and `tabs.previous` `Ctrl+Shift+PageUp`** (spec 083 Phases 2b and 3), by
+    the maintainer's decision: VS Code's `Ctrl+PageDown` / `Ctrl+PageUp` belong to the terminal (PowerShell on
+    Windows, Vim, Emacs), and with Shift added no default line editor reads them, so they need no terminal-tier entry.
   - **`app.settings` `Ctrl+,`** (spec 083 Phase 1), VS Code's Settings chord and the same chord macOS
     ships as `Cmd+,`, by the maintainer's decision. A shell reads nothing on `Ctrl+,`, so it needs no
     terminal-tier entry.
@@ -286,8 +265,8 @@ until it lands, no feature may widen the gap by binding a key in one flavour alo
 
 **A default chord is the same on every platform wherever it can be.** A default key chord MUST be
 the same on every supported platform. It MAY differ only when a platform's desktop reserves the
-chord and no other route, such as the keypad, reaches it, and the key bindings docs MUST record the
-reason.
+chord, and the key bindings docs MUST record the reason. No default may sit on a chord the desktop
+reserves because the keypad still reaches it.
 
 Rationale: hosting a real terminal means hosting the shell's keyboard contract, and the keyboard
 should describe the command, not the surface or the shell.
@@ -534,6 +513,11 @@ rules marked *(detail)* is in the `throng-renderer-ui` skill
   group *(detail)*.
 - **Focus follows the active Panel.** When a Panel becomes active by a keyboard route, DOM focus
   MUST move into it, and every Panel type MUST have a keyboard focus target *(detail)*.
+- **The keyboard works in four modes**, named so everywhere: **App Mode** (Tab walks the window's sections, the
+  workspace one of them), **Workspace Mode** (one of the tab's panels highlighted at a time), **Panel Mode** (one
+  panel's title bar, body and status bar) and **Panel Body Mode** (the panel's content, every key its own). Enter MUST
+  go one mode in; Esc MUST go one mode out wherever the focused content leaves it unused, and Select panel from
+  anywhere; a terminal MUST keep Esc. Tab MUST NOT leave a panel in Panel Mode or Panel Body Mode *(detail)*.
 - **A loaded Panel keeps its state.** A Panel's view state and transient UI state MUST NOT change
   while the Panel is loaded, whatever moves, hides or rebuilds it *(detail)*.
 - Only **Panels** MUST be reattachable to the main workspace, and only into **their original
@@ -715,4 +699,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.4.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-05
+**Version**: 9.6.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-06
