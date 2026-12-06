@@ -48,7 +48,7 @@ outside this. To sample repeatedly, wait for each verdict before dispatching the
 
 | workflow | when |
 |---|---|
-| `ci.yml` — build, lint, typecheck, unit, component, contract, critical-path integration, and the E2E spec files the PR changes (one worker, retries off, stops at the first failure; skipped when none changed); Linux | Every push to a PR, drafts included |
+| `ci.yml` — build, lint, typecheck, unit, component, contract, critical-path integration, and the E2E spec files the PR changes (one worker, retries off, stops at the first failure; skipped when none changed); Linux | Every push to a ready PR, and marking a draft ready; a draft gets no run |
 | `pipeline.yml` — everything, every platform; dispatch fails fast, the nightly runs to completion | On demand, and 01:00 UTC on master |
 | `release.yml` — the full pipeline, then publish | A pushed `v*` tag only |
 

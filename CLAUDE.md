@@ -9,8 +9,9 @@ full pipeline (`throng-release`).
 
 Three workflows, nothing else (*The three pipelines* in `docs/testing.md`):
 
-- **`ci.yml`** — every push to a PR, drafts included: build, lint, typecheck, unit, component,
-  contract and the `critical-path` integration subset, on Linux, every job to completion; plus the
+- **`ci.yml`** — every push to a PR that is ready for review; a draft holds an unfinished feature and gets
+  no run, and marking it ready starts one: build, lint, typecheck, unit, component, contract and the
+  `critical-path` integration subset, on Linux, every job to completion; plus the
   E2E spec files the PR changes (one worker, retries off, stops at the first failure; skipped when
   none changed). One required check, `CI verdict`. Target 5 minutes. A PR that changes
   only files no job reads skips the jobs and passes the verdict (the list is

@@ -148,7 +148,7 @@ entire reason the runner exists.
 
 | lane | machine | when |
 |---|---|---|
-| `ci.yml` — build, lint, typecheck, unit, component, contract, critical-path integration, and the E2E spec files the PR changes; Linux | GitHub-hosted | Every push to a PR, drafts included |
+| `ci.yml` — build, lint, typecheck, unit, component, contract, critical-path integration, and the E2E spec files the PR changes; Linux | GitHub-hosted | Every push to a ready PR, and marking a draft ready; a draft gets no run |
 | `pipeline.yml` dispatch — everything, every platform | GitHub-hosted | On demand, the loop above; fails fast |
 | `pipeline.yml` nightly | GitHub-hosted | 01:00 UTC, master only; runs to completion, reports on one issue |
 | `release.yml` — the full pipeline, then publish | GitHub-hosted | A pushed `v*` tag only |
