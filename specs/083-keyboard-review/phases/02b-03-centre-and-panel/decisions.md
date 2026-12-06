@@ -1,6 +1,6 @@
 # Phases 2b and 3 decisions: the centre pane and the panel
 
-Status: **proposed**, 2026-12-05. Awaiting the maintainer's approval.
+Status: **approved** by the maintainer, 2026-12-06.
 
 Phase 2a already built most of the keyboard routes these phases would have added: the section ring reaches the tab
 strip and the workspace body (FR-037), a panel has an app level and a panel level (FR-074), Select panel steps out
