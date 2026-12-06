@@ -66,3 +66,58 @@ layout matrix pass, and the manual test plan is signed off.
 - [x] T024 [P] [US2] Update `docs/key-bindings.md`, `site/guide/preferences.md` and `site/guide/layout.md`
 - [x] T025 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-app-scope.md`
 - [ ] T026 [US3] Build FR-011's check that a phase's manual test plan matches its defaults difference
+
+## Phase 2a: Side panes (User Stories 3 and 4)
+
+**Goal**: the approved [phases/02a-side-panes/decisions.md](./phases/02a-side-panes/decisions.md) ships as a route
+table, with no chord changes. **Independent test**: every Phase 2a row of [routes.md](./routes.md) names a passing
+test, and the manual test plan is signed off.
+
+- [x] T027 [US4] Start the route table in `specs/083-keyboard-review/routes.md`, each Phase 2a route naming its test
+- [x] T028 [US4] Write a failing test that Escape in Find in Files' inputs returns to the panel it was opened from
+  (FR-018) in `packages/ui/tests/component/find-in-files-escape-return.test.ts`
+- [x] T029 [US4] Record the origin in `open-find-in-files.ts` and return to it on Escape through
+  `packages/ui/src/renderer/find-in-files/find-in-files-origin.ts`, registered by `find-in-files-chrome.tsx`
+- [x] T030 [US4] Re-pin `packages/ui/tests/component/panel-tab-stop.test.ts` to wrap at a panel's ends and loop a side
+  pane across its sections (FR-017, superseding 082's T11 stop and 044 FR-096b), and watch it fail
+- [x] T031 [US4] Wrap in `packages/ui/src/renderer/common/panel-tab-stop.ts`, and give both side panes the handler in
+  `packages/ui/src/renderer/app.tsx`
+- [x] T032 [P] [US4] Update the key bindings docs and the user guide for Escape in Find in Files and Tab (FR-013)
+- [x] T033 [US3] Write the manual test plan in `.claude/.manual-test-plans/feature+S083-I442-keyboard-side-panes.md`
+- [x] T034 [US4] Write failing tests that keyboard navigation and a switch pause hover popups until the pointer really
+  moves (FR-019) in `packages/ui/tests/component/hover-popup.test.ts` and `projects-panel-popover.test.ts`
+- [x] T035 [US4] Pause them in `packages/ui/src/renderer/common/hover-popup.ts`, installed by
+  `use-hover-suppression.ts`, and gate the title tooltips, the project row, tab and tree row popovers on it
+- [x] T036 [US4] Write failing tests that the sub-workspaces list is one Tab stop with arrow, Home, End and Enter
+  (FR-020) in `packages/ui/tests/component/subworkspaces-panel.test.ts`
+- [x] T037 [US4] Give the list roving focus in `packages/ui/src/renderer/sidebar/subworkspaces-panel.tsx`, the project
+  row's focus ring in `theme.css`, and `ColourField` a `tabIndex`
+- [x] T038 [P] [US4] Update the user guide for FR-019 and FR-020, and add both to the manual test plan
+
+The maintainer's hand testing of Phase 2a added FR-021 to FR-074, each built with its tests as it was agreed.
+
+- [x] T039 [US4] Tab stops that act, dimmed disabled header actions, attention popovers on hover alone, no tab popover
+  over its ✕ (FR-021, FR-022, FR-027, FR-034)
+- [x] T040 [US4] Sub-workspace row menu, arrows along a row's buttons, the colour picker's Esc and Enter, the swatch's
+  ring, rows kept open while the keyboard is on a button (FR-023, FR-024, FR-025, FR-044, FR-049, FR-050)
+- [x] T041 [US4] File Explorer header and toolbar: Enter and Space, drawn order, separate stops, disabled with no
+  project, focus back after New folder, Delete, Quick Open and Find in Files, Delete's full paths, Shift+F10, a link
+  to the project's own folder (FR-026, FR-029, FR-033, FR-038, FR-053, FR-054, FR-054a, FR-056, FR-063, FR-065)
+- [x] T042 [US4] Notifications: one stop each, the header's settings cog, the Copied to clipboard flyout (FR-028,
+  FR-036, FR-071)
+- [x] T043 [US4] Side pane headers: one stop each, their highlight, focus on Hide or Show, danger colour on hover,
+  empty panes (FR-030, FR-031, FR-032, FR-035, FR-047)
+- [x] T044 [US4] The section ring with `focus.nextSection` and `focus.previousSection`, wrapping groups that remember
+  their member, the highlight above its section, one ring width, mouse frames that match (FR-037, FR-039, FR-051,
+  FR-055, FR-057, FR-058, FR-060) in `common/app-sections.ts` and `common/tab-groups.ts`
+- [x] T045 [US4] Projects and sub-workspaces: category arrows, focus after a remove or destroy, project cycling moves
+  focus, Enter commits a new name, Add and Edit cancels return focus (FR-041, FR-043, FR-045, FR-046, FR-052, FR-066)
+- [x] T046 [US4] Dialogs: Properties' Show in file manager, arrows between buttons, focus returned on dismiss,
+  Esc closes Preferences (FR-040, FR-042, FR-061, FR-072)
+- [x] T047 [US4] Workspace: Focus Mode keeps focus, the Show all tabs list, drop highlights, an opened file selects
+  its panel (FR-048, FR-059, FR-062, FR-064)
+- [x] T048 [US4] The blank panel form: Enter moves on, the type defaults, every type offered, an empty preview that
+  takes a matching file, the former preview restored (FR-067, FR-069, FR-070)
+- [x] T049 [US4] Select panel and a panel's two keyboard levels (FR-068, FR-073, FR-074) in `common/panel-chrome.ts`
+- [x] T050 [P] [US4] Key bindings docs, the user guide, the keyboard skill and manual test groups MT-04 to MT-44 for
+  FR-021 to FR-074

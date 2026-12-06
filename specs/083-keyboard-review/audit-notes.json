@@ -151,9 +151,21 @@
     "menu": "Projects pane ▸ project context menu ▸ Go to Next Marked Panel (this project only)",
     "vscode": null
   },
+  "focus.nextSection": {
+    "menu": null,
+    "vscode": "F6"
+  },
   "focus.notice": {
     "menu": null,
     "vscode": null
+  },
+  "focus.panel": {
+    "menu": null,
+    "vscode": null
+  },
+  "focus.previousSection": {
+    "menu": null,
+    "vscode": "Shift+F6"
   },
   "focus.projects": {
     "menu": null,
