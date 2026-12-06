@@ -5,7 +5,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | ID | Title | Status | Signed off at | Date | Reason |
 |---|---|---|---|---|---|
 | MT-01 | Projects pane and back | signed off | 353929920027 | 2026-12-05 | |
-| MT-02 | File Explorer and back | needs retest | 353929920027 | 2026-12-05 | c33a5f25e touched packages/ui/src/renderer/explorer/empty-drag-image.ts |
+| MT-02 | File Explorer and back | signed off | b347a7e98a5a | 2026-12-06 | |
 | MT-03 | Quick Open and back | signed off | 353929920027 | 2026-12-05 | |
 | MT-04 | Find in Files and back | signed off | 353929920027 | 2026-12-05 | |
 | MT-05 | Tab stays in a panel | signed off | 353929920027 | 2026-12-05 | |
@@ -13,7 +13,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-07 | The sub-workspaces list from the keyboard | signed off | 353929920027 | 2026-12-05 | |
 | MT-08 | A sub-workspace's own menu | signed off | 353929920027 | 2026-12-05 | |
 | MT-09 | A row's buttons from the keyboard | signed off | 353929920027 | 2026-12-05 | |
-| MT-10 | Escape closes a colour picker | needs retest | 353929920027 | 2026-12-05 | 87b7396e0 touched packages/ui/src/renderer/common/colour-picker.tsx |
+| MT-10 | Escape closes a colour picker | signed off | b347a7e98a5a | 2026-12-06 | |
 | MT-11 | The File Explorer toolbar from the keyboard | signed off | 353929920027 | 2026-12-05 | |
 | MT-12 | The right pane's order and notifications from the keyboard | signed off | 353929920027 | 2026-12-05 | |
 | MT-13 | Each pane header and the toolbar is one Tab stop, drawn selected | signed off | 353929920027 | 2026-12-05 | |
@@ -26,7 +26,7 @@ Spec: `specs/083-keyboard-review/spec.md`
 | MT-20 | Properties' Show in file manager sits in its header | signed off | 353929920027 | 2026-12-05 | |
 | MT-21 | Category headers fold with Left and Right; hiding a pane by keyboard focuses Show | signed off | 353929920027 | 2026-12-05 | |
 | MT-22 | Esc closes Preferences and focus returns to what opened it | signed off | 353929920027 | 2026-12-05 | |
-| MT-23 | Keyboard focus after naming, destroying, removing, picking a colour, switching project and showing a pane | needs retest | 353929920027 | 2026-12-05 | 87b7396e0 touched packages/ui/src/renderer/common/colour-picker.tsx |
+| MT-23 | Keyboard focus after naming, destroying, removing, picking a colour, switching project and showing a pane | signed off | b347a7e98a5a | 2026-12-06 | |
 | MT-24 | Focus Mode button keeps focus; rows stay ringed on their buttons; swatch ring stands clear | signed off | 353929920027 | 2026-12-05 | |
 | MT-25 | Left and Right wrap round inside a group | signed off | 353929920027 | 2026-12-05 | |
 | MT-26 | Cancelling an Add, File Explorer toolbar actions and returning to a group keep focus where you were | signed off | 353929920027 | 2026-12-05 | |
