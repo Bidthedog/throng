@@ -404,7 +404,7 @@ describe('focus.projects reveals the left pane, sets the active pane, and focuse
     await waitFor(() => expect(active()).toBe('p1'));
     // The chord shows the Projects pane to focus the new project's row; hide it again for focus.projects to reveal.
     await waitFor(() => expect(localStorage.getItem('throng.sidebarVisible')).toBe('true'));
-    press('J', { ctrlKey: true, shiftKey: true, altKey: true });
+    press('U', { ctrlKey: true, shiftKey: true, altKey: true }); // view.toggleProjects, U since 083 Phases 2b and 3
     await waitFor(() => expect(localStorage.getItem('throng.sidebarVisible')).toBe('false'));
     const fileRow = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-rel-path="a.txt"]');

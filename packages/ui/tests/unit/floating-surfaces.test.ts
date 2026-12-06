@@ -152,8 +152,14 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'chrome — the keyboard section box over a list whose rows are positioned (theme.css): an ::after overlay inset over its own list, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.subworkspace-list':
     'chrome — the keyboard section box over a list whose rows are positioned (theme.css): an ::after overlay inset over its own list, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.data-grid':
+    'chrome — a data grid\'s keyboard focus ring (grid/grid.css): an ::after overlay inset over its own grid, which clips it (overflow: hidden), `pointer-events: none`, above the sticky header and gutter; anchored to nothing, so nothing to flip away from',
+  '.preview-html__stage':
+    'chrome — an HTML page\'s keyboard focus ring (preview/providers/html/html.css): an ::after overlay inset over its own stage, which clips it (overflow: hidden), `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.preview-pdf-view':
+    'chrome — a PDF\'s keyboard focus ring (preview/providers/pdf/pdf.css): an ::after overlay inset over its own view, clamped to it by construction, `pointer-events: none`, above the pages\' positioned layers; anchored to nothing, so nothing to flip away from',
   '.panel-box__body':
-    'chrome — a panel body\'s keyboard box at panel level (theme.css): an ::after overlay inset over its own body above any status bar inside it, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+    'chrome — a panel body\'s keyboard box in Panel Mode (theme.css): an ::after overlay inset over its own body above any status bar inside it, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.tab-strip__ring':
     'chrome — the keyboard section box over the tab strip, whose tabs paint over its outline (theme.css): an element inset over its own strip, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.preview-diagram-frame':

@@ -159,7 +159,8 @@ describe('Windows values are byte-identical (062 FR-009, US6)', () => {
   });
 
   it('the bindings and the word for the bin are unchanged', () => {
-    expect(shippedBindingsFor('windows').bindings['focus.up']).toEqual(['Ctrl+Shift+Alt+ArrowUp']);
+    // Re-pinned by 083 Phases 2b and 3: the letter chord comes first, the arrow second.
+    expect(shippedBindingsFor('windows').bindings['focus.up']).toEqual(['Ctrl+Shift+Alt+I', 'Ctrl+Shift+Alt+ArrowUp']);
     expect(trashTerm('windows')).toBe('Recycle Bin');
   });
 

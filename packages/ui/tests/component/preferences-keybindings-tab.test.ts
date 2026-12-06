@@ -406,7 +406,7 @@ describe('the tab hands the write path the map it built (FR-033)', () => {
     await waitFor(() => expect(docs.length).toBeGreaterThan(0));
     // 046 iterate round 1 (FR-102): view.toggleProjects' shipped chord moved to tier 1, and to J by
     // iterate round 3 (FR-117).
-    expect(lastMap(docs)?.['view.toggleProjects']).toEqual(['Ctrl+Shift+Alt+J', 'Ctrl+K']);
+    expect(lastMap(docs)?.['view.toggleProjects']).toEqual(['Ctrl+Shift+Alt+U', 'Ctrl+K']); // U since 083 Phases 2b and 3
 
     // The document version is main's to carry now (082 FR-136): the tab sends one action's chords and no document,
     // which `contract/config-set-binding.contract.test.ts` proves.
@@ -424,7 +424,7 @@ describe('the tab hands the write path the map it built (FR-033)', () => {
     await waitFor(() => expect(docs.length).toBeGreaterThan(0));
     // 046 iterate round 1 (FR-102): view.toggleExplorer's shipped chord moved to tier 1, and to K by
     // iterate round 3 (FR-117).
-    expect(lastMap(docs)?.['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+K', 'F7']);
+    expect(lastMap(docs)?.['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+O', 'F7']); // O since 083 Phases 2b and 3
   });
 });
 
@@ -518,8 +518,9 @@ describe('Reassign moves a chord between two actions (FR-033/034)', () => {
      * asserted both by polling the file twice; both are asserted here in ONE document, which is
      * strictly stronger — the two file polls could each have read a different write.
      *
-     * `Ctrl+Shift+Alt+J` is chosen because `view.toggleProjects` actually holds it (046 iterate round
-     * 1, FR-102: moved to tier 1; iterate round 3, FR-117: B to J, B now being `focus.projects`').
+     * `Ctrl+Shift+Alt+U` is chosen because `view.toggleProjects` actually holds it (046 iterate round
+     * 1, FR-102: moved to tier 1; iterate round 3, FR-117: B to J, B now being `focus.projects`'; 083 Phases 2b
+     * and 3: J to U, J now being `focus.left`').
      * Using any other chord raises no conflict, the Reassign control never appears, and the test
      * would quietly stop testing this path (026 / #165 records exactly that happening).
      */
@@ -528,7 +529,7 @@ describe('Reassign moves a chord between two actions (FR-033/034)', () => {
 
     await user.dblClick(screen.getByTestId('binding-view.toggleExplorer'));
     await screen.findByTestId('capture-modal');
-    press('j', { ctrlKey: true, altKey: true, shiftKey: true });
+    press('u', { ctrlKey: true, altKey: true, shiftKey: true });
 
     // The conflict must be real, or there is nothing to reassign — asserted, not assumed.
     expect(await screen.findByTestId('capture-conflict')).toBeVisible();
@@ -538,7 +539,7 @@ describe('Reassign moves a chord between two actions (FR-033/034)', () => {
     await waitFor(() => expect(lastMap(docs)?.['view.toggleProjects']).toEqual([]));
     const map = lastMap(docs) ?? {};
     // Additive for the new owner: it keeps what it had.
-    expect(map['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+K', 'Ctrl+Shift+Alt+J']);
+    expect(map['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+O', 'Ctrl+Shift+Alt+U']);
     // And the previous owner loses it.
     expect(map['view.toggleProjects']).toEqual([]);
   });

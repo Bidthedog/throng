@@ -30,12 +30,14 @@ const SHELL_OWNED = ['Ctrl+B', 'Ctrl+N'] as const;
  * RE-PINNED by 046 iterate round 3 (T172, FR-117): same tier, new letters — J and K toggle the left
  * and right panes, because B and N now focus Projects and the workspace. B and N here would name
  * the wrong command, so the owner assertions below pin J / K and the new owners of B / N.
+ *
+ * RE-PINNED by 083 Phases 2b and 3 (decision 5): U and O, either side of I, so J and K can move panel focus.
  */
 describe('pane toggle shipped defaults (026 / #165)', () => {
   it('ships the pane toggles on the Ctrl+Shift+Alt navigation tier', () => {
     const { bindings } = shippedBindingsFor('windows');
-    expect(bindings['view.toggleProjects']).toEqual(['Ctrl+Shift+Alt+J']);
-    expect(bindings['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+K']);
+    expect(bindings['view.toggleProjects']).toEqual(['Ctrl+Shift+Alt+U']);
+    expect(bindings['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+O']);
   });
 
   it('leaves Ctrl+B and Ctrl+N unclaimed by EVERY shipped platform set', () => {
@@ -51,10 +53,10 @@ describe('pane toggle shipped defaults (026 / #165)', () => {
 
   it('resolves the new chords to the pane toggles, and the old ones to nothing', () => {
     const kb = DEFAULT_KEYBINDINGS;
-    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'j' }, 'editor')).toBe(
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'u' }, 'editor')).toBe(
       'view.toggleProjects',
     );
-    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'k' }, 'editor')).toBe(
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'o' }, 'editor')).toBe(
       'view.toggleExplorer',
     );
     expect(resolveAction(kb, { ctrl: true, alt: true, key: 'b' }, 'editor')).toBeNull();
@@ -69,8 +71,11 @@ describe('pane toggle shipped defaults (026 / #165)', () => {
       Object.entries(bindings)
         .filter(([, chords]) => chords.includes(chord))
         .map(([action]) => action);
-    expect(owners('Ctrl+Shift+Alt+J')).toEqual(['view.toggleProjects']);
-    expect(owners('Ctrl+Shift+Alt+K')).toEqual(['view.toggleExplorer']);
+    expect(owners('Ctrl+Shift+Alt+U')).toEqual(['view.toggleProjects']);
+    expect(owners('Ctrl+Shift+Alt+O')).toEqual(['view.toggleExplorer']);
+    // J and K changed owner in the same change (083 Phases 2b and 3), so neither is shared.
+    expect(owners('Ctrl+Shift+Alt+J')).toEqual(['focus.left']);
+    expect(owners('Ctrl+Shift+Alt+K')).toEqual(['focus.down']);
     // B and N changed owner in the same change (FR-117), so neither is shared.
     expect(owners('Ctrl+Shift+Alt+B')).toEqual(['focus.projects']);
     expect(owners('Ctrl+Shift+Alt+N')).toEqual(['focus.workspace']);

@@ -635,8 +635,9 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
     expect(await service.upgrade()).toMatchObject({ ok: true });
     const after = bindingsOnDisk(root);
     expect(after['focus.notice']).toEqual(['Ctrl+Shift+Alt+V']);
-    expect(after['view.toggleProjects']).toEqual(['Ctrl+Shift+Alt+J']);
-    expect(after['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+K']);
+    // Superseded by 083 Phases 2b and 3 (decision 5): the toggles land on today's U and O, not FR-117's J and K.
+    expect(after['view.toggleProjects']).toEqual(['Ctrl+Shift+Alt+U']);
+    expect(after['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+O']);
     expect(after['focus.explorer']).toEqual(['Ctrl+Shift+Alt+M']);
     expect(after['focus.projects']).toEqual(['Ctrl+Shift+Alt+B']);
     expect('focus.workspace' in after, 'nothing kept N, so the per-read fill supplies it').toBe(false);
@@ -651,9 +652,9 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
     // and 055 to 29 (its twelve resource monitor icon tokens), and 069 to 34 (icons leave every theme),
     // then to 35 (`fileIconOther` reaches every theme file, FR-070), 075 to 36 (the callout colours), and 077 to 37 (the
     // settings unit renames), and #105 to 38 (the readable editor selections), and 078 to 39 (the text on the accent and danger fills),
-    // then 40, and 081 to 41 (`sizes.ignoredEntryOpacity`), and the v1 review to 42 (four outlining chords, #732), and #748 to 43 (`sizes.pictureHatchOpacity`), and #750 to 44 (the tints), and #779 to 45 (six JSON-tab tints retired), and #799 to 46 (`fileIconPdf`), and 083 Phase 1 to 47 (`Ctrl+,` and the main-row zoom reset).
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(47);
-    expect(await service.readAppliedVersion()).toBe(47);
+    // then 40, and 081 to 41 (`sizes.ignoredEntryOpacity`), and the v1 review to 42 (four outlining chords, #732), and #748 to 43 (`sizes.pictureHatchOpacity`), and #750 to 44 (the tints), and #779 to 45 (six JSON-tab tints retired), and #799 to 46 (`fileIconPdf`), and 083 Phase 1 to 47 (`Ctrl+,` and the main-row zoom reset), and 083 Phases 2b and 3 to 48 (the panel moves on I, J, K and L, the pane toggles on U and O), then 49 (next and previous tab on Ctrl+Shift+PageDown and PageUp), then 50 (the panel flag on Ctrl+Alt+F).
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(50);
+    expect(await service.readAppliedVersion()).toBe(50);
   });
 
   it('a second upgrade writes nothing', async () => {

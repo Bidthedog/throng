@@ -5,12 +5,13 @@
 import { describe, expect, it } from 'vitest';
 import { isDevToolsToggle } from '../../src/main/devtools-toggle.js';
 
-const input = (key: string, mods: { control?: boolean; meta?: boolean; shift?: boolean } = {}) => ({
+const input = (key: string, mods: { control?: boolean; meta?: boolean; shift?: boolean; alt?: boolean } = {}) => ({
   type: 'keyDown',
   key,
   control: false,
   meta: false,
   shift: false,
+  alt: false,
   ...mods,
 });
 
@@ -28,6 +29,16 @@ describe('isDevToolsToggle', () => {
     expect(isDevToolsToggle(input('F12'), 'macos')).toBe(true);
     expect(isDevToolsToggle(input('I', { meta: true, shift: true }), 'macos')).toBe(true);
     expect(isDevToolsToggle(input('I', { control: true, shift: true }), 'macos')).toBe(false);
+  });
+
+  it('is that chord exactly: an extra Alt or the other primary modifier is a different chord', () => {
+    // Ctrl+Shift+Alt+I (Shift+Alt+Cmd+I on macOS) moves focus to the panel above.
+    for (const os of ['windows', 'linux'] as const) {
+      expect(isDevToolsToggle(input('I', { control: true, shift: true, alt: true }), os)).toBe(false);
+      expect(isDevToolsToggle(input('I', { control: true, shift: true, meta: true }), os)).toBe(false);
+    }
+    expect(isDevToolsToggle(input('I', { meta: true, shift: true, alt: true }), 'macos')).toBe(false);
+    expect(isDevToolsToggle(input('I', { meta: true, shift: true, control: true }), 'macos')).toBe(false);
   });
 
   it('fires on the key going down only', () => {

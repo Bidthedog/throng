@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runApp as runOwnApp, cleanupTemp } from './harness.js';
 
-// Ctrl+Shift+Alt+J toggles the Projects (left) pane; Ctrl+Shift+Alt+K toggles the File Explorer
-// (right) pane (046 FR-117; Ctrl+Shift+Alt+B / N under FR-102, and Ctrl+Alt+B / Ctrl+Alt+N before
-// that). Both are configurable in keybindings.json.
+// Ctrl+Shift+Alt+U toggles the Projects (left) pane; Ctrl+Shift+Alt+O toggles the File Explorer
+// (right) pane (083 Phases 2b and 3; J / K under 046 FR-117, Ctrl+Shift+Alt+B / N under FR-102, and
+// Ctrl+Alt+B / Ctrl+Alt+N before that). Both are configurable in keybindings.json.
 //
 // 026 / #165 — these moved off Ctrl+B / Ctrl+N, which belong to the shell (tmux's prefix key and
 // readline's next-history). The negative half of this test matters as much as the positive half:
@@ -15,7 +15,7 @@ import { runApp as runOwnApp, cleanupTemp } from './harness.js';
 // never receive. Asserting the old chords now do nothing is what proves the shell got them back.
 
 /*
- * The positive half — Ctrl+Shift+Alt+J and Ctrl+Shift+Alt+K really toggle the two panes — lives in
+ * The positive half — Ctrl+Shift+Alt+U and Ctrl+Shift+Alt+O really toggle the two panes — lives in
  * window-chord-resolution.e2e.ts ("the pane toggles still resolve"), which presses the same chords and
  * asserts the same pane-hide-* / pane-rail-* controls, and is what window-chords.ts's COVERED map
  * names for both toggles. This file carried an exact duplicate of it until 046 T048a removed it

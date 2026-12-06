@@ -49,6 +49,24 @@ describe('keepTabInPanel (T11)', () => {
     expect(document.activeElement).toBe(screen.getByText('B'));
   });
 
+  it('in Panel Body Mode wraps inside the body: never to the title bar, nor a status bar drawn inside the body', () => {
+    panel([
+      h('div', { key: 'head', 'data-panel-chrome': 'head' }, h('button', null, 'Title')),
+      h(
+        'div',
+        { key: 'body', 'data-panel-chrome': 'body' },
+        h('button', null, 'Zoom in'),
+        h('div', { tabIndex: 0 }, 'drawing'),
+        h('div', { 'data-panel-chrome': 'status' }, h('button', null, 'Status')),
+      ),
+    ]);
+    screen.getByText('drawing').focus();
+    expect(tab(screen.getByText('drawing'))).toBe(false);
+    expect(document.activeElement).toBe(screen.getByText('Zoom in'));
+    expect(tab(screen.getByText('Zoom in'), true)).toBe(false);
+    expect(document.activeElement).toBe(screen.getByText('drawing'));
+  });
+
   it('wraps from a focused element that is not a tab stop but sits after the last one', () => {
     panel([h('button', { key: 'a' }, 'A'), h('div', { key: 'r', tabIndex: -1 }, 'row')]);
     screen.getByText('row').focus();

@@ -219,11 +219,16 @@ export const COVERED_ELSEWHERE: ReadonlyMap<string, { spec: string; press: strin
  * with `COVERED_ELSEWHERE`, the claim is checked: the named file must press the key with each modifier.
  */
 export const COVERED_IN_COMPONENT: ReadonlyMap<string, { test: string; key: string; mods: readonly string[] }> = new Map([
-  // 046 iterate round 1 (FR-102): focus.left/right/up/down moved to tier 1.
-  ['focus.left', { test: 'window-arrow-chords.test.ts', key: 'ArrowLeft', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
-  ['focus.right', { test: 'window-arrow-chords.test.ts', key: 'ArrowRight', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
-  ['focus.up', { test: 'window-arrow-chords.test.ts', key: 'ArrowUp', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
-  ['focus.down', { test: 'window-arrow-chords.test.ts', key: 'ArrowDown', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  // 046 iterate round 1 (FR-102): focus.left/right/up/down moved to tier 1. 083 Phases 2b and 3: their first chord is
+  // the letter, the shape this guard is about, pressed from a focused terminal; window-arrow-chords.test.ts still
+  // presses the second, arrow chord.
+  ['focus.left', { test: 'centre-and-panel-chords.test.ts', key: 'J', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  ['focus.right', { test: 'centre-and-panel-chords.test.ts', key: 'L', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  ['focus.up', { test: 'centre-and-panel-chords.test.ts', key: 'I', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  ['focus.down', { test: 'centre-and-panel-chords.test.ts', key: 'K', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  // Next and previous tab: PageUp and PageDown keep Shift, so Ctrl+Shift+PageDown is not read as Ctrl+PageDown.
+  ['tabs.next', { test: 'centre-and-panel-chords.test.ts', key: 'PageDown', mods: ['ctrlKey', 'shiftKey'] }],
+  ['tabs.previous', { test: 'centre-and-panel-chords.test.ts', key: 'PageUp', mods: ['ctrlKey', 'shiftKey'] }],
   ['navigate.back', { test: 'window-arrow-chords.test.ts', key: 'ArrowLeft', mods: ['altKey'] }],
   ['navigate.forward', { test: 'window-arrow-chords.test.ts', key: 'ArrowRight', mods: ['altKey'] }],
   /*
@@ -254,8 +259,8 @@ export const COVERED_IN_COMPONENT: ReadonlyMap<string, { test: string; key: stri
   ['focus.nextSection', { test: 'section-chords.test.ts', key: 'S', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
   ['focus.previousSection', { test: 'section-chords.test.ts', key: 'A', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
   ['focus.panel', { test: 'section-chords.test.ts', key: 'Z', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
-  // v1 review — `panel.toggleFlag` (`Ctrl+Alt+G`), the letter shape, pressed through the real dispatcher in a real panel box.
-  ['panel.toggleFlag', { test: 'panel-flag-chord.test.ts', key: 'G', mods: ['ctrlKey', 'altKey'] }],
+  // v1 review — `panel.toggleFlag` (`Ctrl+Alt+F`), the letter shape, pressed through the real dispatcher in a real panel box.
+  ['panel.toggleFlag', { test: 'panel-flag-chord.test.ts', key: 'F', mods: ['ctrlKey', 'altKey'] }],
   /*
    * 046 iterate round 1 (T106/T111) — `project.next` / `project.previous` moved to the tier-1
    * `Ctrl+Shift+Alt+PageDown` / `Ctrl+Shift+Alt+PageUp` at the same checkpoint (T099), and newly

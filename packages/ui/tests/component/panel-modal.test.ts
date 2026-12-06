@@ -79,8 +79,8 @@ function WhenSettingsAreLive({ children }: { children: ReactNode }): ReactNode {
   return useConfigLoaded() ? children : null;
 }
 
-/** `panel.toggleFlag`'s shipped chord, Ctrl+Alt+G: a panel command whose effect is observable here. */
-const FLAG_PRESS = { key: 'G', code: 'KeyG', ctrlKey: true, altKey: true, bubbles: true, cancelable: true };
+/** `panel.toggleFlag`'s shipped chord, Ctrl+Alt+F: a panel command whose effect is observable here. */
+const FLAG_PRESS = { key: 'F', code: 'KeyF', ctrlKey: true, altKey: true, bubbles: true, cancelable: true };
 
 const flag = vi.fn();
 /** `view.resourceMonitor` runs this: a window-wide command whose effect is a call this test can see. */

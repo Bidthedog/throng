@@ -49,15 +49,18 @@ describe('Keybindings resolver (FR-033)', () => {
     // 046: these ship on Ctrl+SHIFT+ALT+J / Ctrl+SHIFT+ALT+K (iterate round 3, FR-117; B and N
     // now focus Projects and the workspace). Ctrl+B and Ctrl+N belong to the shell (tmux's
     // prefix, readline's next-history) and are deliberately left unclaimed.
-    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'j' }, 'editor')).toBe(
+    // Re-pinned by 083 Phases 2b and 3 (decision 5): the toggles move to U and O, and J and K move panel focus.
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'u' }, 'editor')).toBe(
       'view.toggleProjects',
     );
-    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'J' }, 'editor')).toBe(
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'U' }, 'editor')).toBe(
       'view.toggleProjects',
     );
-    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'k' }, 'editor')).toBe(
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'o' }, 'editor')).toBe(
       'view.toggleExplorer',
     );
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'j' }, 'editor')).toBe('focus.left');
+    expect(resolveAction(kb, { ctrl: true, shift: true, alt: true, key: 'k' }, 'editor')).toBe('focus.down');
   });
 
   it('normalises only a lone-letter key segment', () => {

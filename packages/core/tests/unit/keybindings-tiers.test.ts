@@ -119,6 +119,11 @@ describe('the chord-family guard (083 FR-001)', () => {
     'panel.zoomReset': ['Ctrl+Alt+Numpad0', 'Ctrl+Alt+0'],
     // 083 Phase 1 (decision 3): the window zoom reset gains the main-row 0 beside the keypad zero, as the panel's did.
     'zoom.reset': ['Ctrl+Shift+Alt+Numpad0', 'Ctrl+Shift+Alt+0'],
+    // 083 Phases 2b and 3 (decision 1): the panel moves take I, J, K and L first and keep the arrows as a second chord.
+    'focus.left': ['Ctrl+Shift+Alt+J', 'Ctrl+Shift+Alt+ArrowLeft'],
+    'focus.right': ['Ctrl+Shift+Alt+L', 'Ctrl+Shift+Alt+ArrowRight'],
+    'focus.up': ['Ctrl+Shift+Alt+I', 'Ctrl+Shift+Alt+ArrowUp'],
+    'focus.down': ['Ctrl+Shift+Alt+K', 'Ctrl+Shift+Alt+ArrowDown'],
   };
 
   it('ships at most one keyboard chord and one gesture per command (FR-105) — menu.open and panel.zoomReset excepted (FR-127)', () => {
@@ -177,16 +182,16 @@ describe('the chord-family guard (083 FR-001)', () => {
       'panel.zoomIn': ['Ctrl+Alt++', 'Ctrl+WheelUp'],
       'panel.zoomOut': ['Ctrl+Alt+-', 'Ctrl+WheelDown'],
       'panel.zoomReset': ['Ctrl+Alt+Numpad0', 'Ctrl+Alt+0', 'Ctrl+MiddleClick'], // re-pinned for FR-127
-      'focus.left': ['Ctrl+Shift+Alt+ArrowLeft'],
-      'focus.right': ['Ctrl+Shift+Alt+ArrowRight'],
-      'focus.up': ['Ctrl+Shift+Alt+ArrowUp'],
-      'focus.down': ['Ctrl+Shift+Alt+ArrowDown'],
+      'focus.left': ['Ctrl+Shift+Alt+J', 'Ctrl+Shift+Alt+ArrowLeft'], // re-pinned for 083 Phases 2b and 3
+      'focus.right': ['Ctrl+Shift+Alt+L', 'Ctrl+Shift+Alt+ArrowRight'],
+      'focus.up': ['Ctrl+Shift+Alt+I', 'Ctrl+Shift+Alt+ArrowUp'],
+      'focus.down': ['Ctrl+Shift+Alt+K', 'Ctrl+Shift+Alt+ArrowDown'],
       'focus.cycle': ['Ctrl+`'],
       'focus.cycleBack': ['Ctrl+Shift+`'],
       'focus.notice': ['Ctrl+Shift+Alt+V'],
       'view.fullscreen': ['F11'],
-      'view.toggleProjects': ['Ctrl+Shift+Alt+J'],
-      'view.toggleExplorer': ['Ctrl+Shift+Alt+K'],
+      'view.toggleProjects': ['Ctrl+Shift+Alt+U'], // re-pinned for 083 Phases 2b and 3
+      'view.toggleExplorer': ['Ctrl+Shift+Alt+O'],
       'view.resourceMonitor': ['Ctrl+Shift+Alt+Y'], // 055, 062 FR-034a
       'help.open': ['F1'], // 080 FR-010
       'project.next': ['Ctrl+Shift+Alt+PageDown'],
@@ -201,6 +206,8 @@ describe('the chord-family guard (083 FR-001)', () => {
       'menu.open': ['Shift+F10', 'ContextMenu'],
       'tabs.openPicker': ['Ctrl+Shift+Alt+T'],
       'tabs.rename': ['Ctrl+Shift+Alt+F2'],
+      'tabs.next': ['Ctrl+Shift+PageDown'], // 083 Phases 2b and 3: a recorded exception, maintainer 2026-12-06
+      'tabs.previous': ['Ctrl+Shift+PageUp'],
       'navigate.quickOpen': ['Ctrl+Shift+T'],
       'navigate.gotoLine': ['Ctrl+G'],
       'preview.open': [],
@@ -253,7 +260,7 @@ describe('the chord-family guard (083 FR-001)', () => {
       // 054 FR-071a — Maximise / Restore Panel.
       'panel.toggleMaximise': ['Shift+Alt+Enter'],
       // v1 review (2026-11-28) — Flag or unflag.
-      'panel.toggleFlag': ['Ctrl+Alt+G'],
+      'panel.toggleFlag': ['Ctrl+Alt+F'], // 083 Phases 2b and 3, maintainer 2026-12-06
       // 047 (research R5, R7) — Markdown section folding and Go to Heading.
       'markdown.toggleSection': ['Ctrl+M,M'],
       'markdown.toggleAll': ['Ctrl+M,L'],

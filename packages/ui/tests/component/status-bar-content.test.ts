@@ -175,10 +175,11 @@ describe('status bar content (FR-003/004, narrowed by 026 / #166)', () => {
     const bar = screen.getByTestId('status-bar');
     expect(bar).not.toHaveTextContent('Tab');
     expect(bar).not.toHaveTextContent('·');
-    // The path is the whole of the bar's text — apart from the Resource Monitor item (055 FR-040), which
-    // is its own control with its own tests (`resources/status-resources.test.ts`).
+    // The path is the whole of the bar's text — apart from the Resource Monitor item (055 FR-040) and the keyboard
+    // mode pill (083), each with its own tests (`resources/status-resources.test.ts`, `keyboard-mode-pill.test.ts`).
     const resources = screen.getByTestId('status-resources').textContent ?? '';
-    expect(bar.textContent?.replace(resources, '').trim()).toBe(`(${ROOT})`);
+    const mode = screen.getByTestId('status-keyboard-mode').textContent ?? '';
+    expect(bar.textContent?.replace(resources, '').replace(mode, '').trim()).toBe(`(${ROOT})`);
   });
 });
 

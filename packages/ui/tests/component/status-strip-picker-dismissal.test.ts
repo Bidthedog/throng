@@ -312,3 +312,15 @@ describe('the language picker holds the shared overlay slot (FR-071)', () => {
     expect(transientOverlayOpen()).toBe(false);
   });
 });
+
+describe('handing focus back', () => {
+  it('Esc in a picker opened from its status bar button in Panel Mode puts focus back on that button', async () => {
+    const { user } = mount();
+    strip().focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).not.toBeNull());
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(picker()).toBeNull());
+    expect(document.activeElement).toBe(strip());
+  });
+});

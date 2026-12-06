@@ -39,6 +39,40 @@ describe('what holds focus (FR-164)', () => {
     expect(ask(document.getElementById('i'), { activePanelId: 'blank' })).toEqual({ kind: 'panel', panelType: 'editor' });
   });
 
+  it('a highlighted panel is Workspace Mode, and its title bar, body or status bar Panel Mode', () => {
+    mount(
+      '<div data-panel-host="ed" id="frame" tabindex="-1">' +
+        '<div data-panel-chrome="head" data-chrome-of="ed"><button id="head">x</button></div>' +
+        '<div data-panel-chrome="body" data-chrome-of="ed" id="body"><input id="content"></div>' +
+        '</div>',
+    );
+    expect(ask(document.getElementById('frame'))).toEqual({ kind: 'keyboardMode', mode: 'workspace' });
+    expect(ask(document.getElementById('head'))).toEqual({ kind: 'keyboardMode', mode: 'panel' });
+    expect(ask(document.getElementById('body'))).toEqual({ kind: 'keyboardMode', mode: 'panel' });
+    // Panel Body Mode is the panel's own section.
+    expect(ask(document.getElementById('content'))).toEqual({ kind: 'panel', panelType: 'editor' });
+  });
+
+  it('in App Mode, names the part of the window focus is on, whichever pane is active', () => {
+    mount(
+      '<div data-tab-group="explorer-toolbar"><button id="toolbar">x</button></div>' +
+        '<div data-tab-group="notifications-head"><button id="nhead">x</button></div>' +
+        '<div data-section="notifications-list"><div id="nrow" tabindex="-1">x</div></div>' +
+        '<div data-tab-group="workspace-tabs"><div id="tab" role="button">x</div></div>' +
+        '<div data-section="workspace-body"><div id="tabbody" data-workspace-stop tabindex="-1"></div></div>' +
+        '<footer data-tab-group="status-bar" id="status" tabindex="-1"></footer>' +
+        '<div data-tab-group="window-controls"><button id="cog">x</button></div>',
+    );
+    const of = (id: string) => ask(document.getElementById(id), { activePane: 'projects' });
+    expect(of('toolbar')).toEqual({ kind: 'windowPart', part: 'explorerToolbar' });
+    expect(of('nhead')).toEqual({ kind: 'sidePanel', panel: 'notifications' });
+    expect(of('nrow')).toEqual({ kind: 'sidePanel', panel: 'notifications' });
+    expect(of('tab')).toEqual({ kind: 'windowPart', part: 'tabStrip' });
+    expect(of('tabbody')).toEqual({ kind: 'windowPart', part: 'workspace' });
+    expect(of('status')).toEqual({ kind: 'windowPart', part: 'statusBar' });
+    expect(of('cog')).toEqual({ kind: 'windowPart', part: 'windowControls' });
+  });
+
   it('a blank panel has no type', () => {
     mount('<div data-panel-host="blank"><select id="s"></select></div>');
     expect(ask(document.getElementById('s'))).toEqual({ kind: 'panel' });

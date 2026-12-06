@@ -26,7 +26,7 @@ describe('diagram.css', () => {
     expect(ring).toMatch(/border:\s*var\(--focus-ring-width\) solid var\(--panel-border-colour, var\(--throng-colour-activePanelBorder\)\)/);
     expect(ring).toMatch(/border-radius:\s*var\(--focus-ring-radius\)/);
     expect(ring).toMatch(/position:\s*absolute/);
-    expect(ring).toMatch(/z-index:\s*2/);
+    expect(ring).toMatch(/z-index:\s*10/); // above every layer the diagram draws, its toolbar and reveal mark included
     expect(ring).toMatch(/pointer-events:\s*none/);
     expect(css).not.toMatch(/\.preview-diagram-frame:focus-within\s*\{/);
   });
@@ -77,9 +77,10 @@ describe('diagram.css', () => {
   // MT-04 retest (2026-10-13) — a .mmd preview's diagram is selected with its panel; only the panel is bordered.
   // …and the rule must WIN: at equal specificity the general ring, declared later, drew it anyway (MT-04 retest,
   // 2026-10-13: an inner border round a clicked .mmd diagram).
-  it('draws no ring around a diagram that fills its panel, overriding the general ring', () => {
+  it('draws no ring around a diagram that fills its panel while a click holds focus, overriding the general ring', () => {
     const general = '.preview-diagram-frame:focus-within::after';
-    const fills = '.preview-diagram-frame.preview-diagram-frame--fills:focus-within::after';
+    // Keyboard focus (Panel Body Mode) still draws it, as every content control's ring does.
+    const fills = '.preview-diagram-frame.preview-diagram-frame--fills:not(:has(:focus-visible))::after';
     expect(rule(fills)).toMatch(/content:\s*none/);
     expect(css.indexOf(`${fills} {`), 'the override comes after the ring it overrides').toBeGreaterThan(css.indexOf(`${general} {`));
   });
