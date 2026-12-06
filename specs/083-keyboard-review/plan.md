@@ -8,7 +8,8 @@ plan lives in its folder and is written when that phase starts.
 | Phase | Plan | Status |
 |---|---|---|
 | 0 | [phases/00-scope-model/plan.md](./phases/00-scope-model/plan.md) | Built |
-| 1 onwards | `phases/NN-<name>/plan.md` | Not started |
+| 1, 2a | Their decisions files: [phases/01-app/decisions.md](./phases/01-app/decisions.md), [phases/02a-side-panes/decisions.md](./phases/02a-side-panes/decisions.md) | Built |
+| 2b onwards | `phases/NN-<name>/` | Not started |
 
 ## Technical Context
 
