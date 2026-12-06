@@ -29,7 +29,8 @@ beside the **?** in the title bar. It holds for that one search.
 **An editor › Ctrl+F / Ctrl+H**
 
 The find bar searches the file in the focused editor. It outlines every match as you type and fills the
-current one, and a replace of every match is a single undo.
+current one, and a replace of every match is a single undo. While you work in the file with the bar still open, it
+fades so you can read the text under it; click it or rest the pointer on it and it comes back.
 
 1. Press **Ctrl+F** to find, or **Ctrl+H** (macOS: **Option+Cmd+F**) to find and replace.
 2. Type what you are looking for. Turn on **match case** or **whole word** if you need them.

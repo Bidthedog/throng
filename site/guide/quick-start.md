@@ -31,8 +31,8 @@ The window has three panes: your projects on the left, your work in the middle, 
 1. Look at the left pane, **Projects**: your projects, their categories and any windows you tore off.
 2. Look at the centre, the **workspace**: tabs of panels, each a terminal, an editor, a preview or a search.
 3. Look at the right pane: the **File Explorer** for the active project, with **Notifications** below it.
-4. Collapse a side pane to a rail with the arrow at its edge, or press **Ctrl+Shift+Alt+J** (left) or
-   **Ctrl+Shift+Alt+K** (right).
+4. Collapse a side pane to a rail with the arrow at its edge, or press **Ctrl+Shift+Alt+U** (left) or
+   **Ctrl+Shift+Alt+O** (right).
 5. Open the **cog menu** in the title bar for Settings, Key Bindings, Themes, the Resource Monitor, Help and
    About.
 
