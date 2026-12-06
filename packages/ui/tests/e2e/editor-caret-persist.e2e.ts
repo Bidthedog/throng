@@ -170,7 +170,7 @@ async function switchToProject(win: Page, name: string): Promise<void> {
   await expect(win.locator('.project-item', { hasText: name })).toHaveClass(/project-item--active/);
 }
 
-test('the editor takes focus on switching from the workspace to a project whose editor mounts fresh, and a list click keeps focus on the list (issue 144, 046 FR-082)', { tag: ['@core', '@editor', '@reserve:window'] }, async () => {
+test('a list click and the project chords leave focus on the list, and Go to Workspace focuses an editor that mounts fresh (issue 144)', { tag: ['@core', '@editor', '@reserve:window'] }, async () => {
   // The remaining #144 defect: the mount-time focus is gated on saved SESSION view-state so a plain
   // file-open leaves the tree focusable (for F2-rename). But switching to a project whose active
   // editor has NOT been mounted this session — the common "reopen an existing project after a
@@ -180,10 +180,10 @@ test('the editor takes focus on switching from the workspace to a project whose 
   //
   // 046 FR-082 SUPERSEDES #144 for ONE route: a switch made by clicking (or Enter on) a row in the
   // Projects list keeps keyboard focus on that row — the maintainer's words: "keep the selected
-  // project activated instead of activating the middle panel like we used to". A switch made FROM
-  // the workspace — `project.next` / `project.previous` while a panel holds focus — still delivers
-  // focus into the target's editor, which is #144's guarantee on the route it still covers. This
-  // declaration asserts both halves.
+  // project activated instead of activating the middle panel like we used to". `project.next` /
+  // `project.previous` now land on the new project's row in the list too, from wherever they are
+  // pressed. #144's guarantee holds on the route that enters the workspace: Go to Workspace from the
+  // list puts focus in the freshly mounted editor without a click. This declaration asserts all three.
   const rootA = makeProject(); // lines.txt: AAAA / BBBB / CCCC / DDDD
   const rootB = mkdtempSync(join(tmpdir(), 'throng-caret-b-'));
   writeFileSync(join(rootB, 'other.txt'), 'other\n');
@@ -214,15 +214,19 @@ test('the editor takes focus on switching from the workspace to a project whose 
       const rowB = win.locator('.project-item', { hasText: 'ProjB' });
       await expect(rowB).toBeFocused();
 
-      // ── The WORKSPACE route (#144): a panel of ProjB holds focus, then project.previous steps to
-      // ProjA (created just before ProjB, so its immediate predecessor in the list). ProjA's editor
-      // has not been mounted since the reload, so it mounts fresh and must take keyboard focus
-      // WITHOUT a click.
+      // ── The chord, from the workspace: a panel of ProjB holds focus, then project.previous steps to
+      // ProjA (created just before ProjB, so its immediate predecessor in the list) and focus lands on
+      // ProjA's row in the project list.
       const pidB = await firstPanelId(win);
       await win.getByTestId(`panel-${pidB}`).click();
       await expect(rowB).not.toBeFocused();
       await win.keyboard.press(shippedPress('project.previous'));
       await settleOnActiveProject(win, 'ProjA');
+      await expect(win.locator('.project-item', { hasText: 'ProjA' })).toBeFocused();
+
+      // ── Into the workspace (#144): ProjA's editor has not been mounted since the reload, so it
+      // mounts fresh, and Go to Workspace must put keyboard focus in it WITHOUT a click.
+      await win.keyboard.press(shippedPress('focus.workspace'));
       const content = win.getByTestId(`editor-${pidA}`).locator('.cm-content');
       await expect(content).toContainText('CCCC', { timeout: 8000 });
       await expect(win.getByTestId(`editor-${pidA}`).locator('.cm-editor')).toHaveClass(

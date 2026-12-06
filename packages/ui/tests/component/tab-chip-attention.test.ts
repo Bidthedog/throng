@@ -324,6 +324,36 @@ describe('the tab picker and the tab popover mark their rows', () => {
     expect(screen.queryByTestId('attention-tab-picker-t3')).toBeNull();
   });
 
+  // 083 FR-037 — the strip is one Tab stop: the active chip starts as it, and Enter on a chip opens its tab.
+  it('makes the active chip the strip’s Tab stop, and opens a tab on Enter', async () => {
+    mount(2);
+    await ready();
+    const [one, two] = [screen.getByTestId('tab-t1'), screen.getByTestId('tab-t2')];
+    const inactive = one.getAttribute('data-active') === 'true' ? two : one;
+    const active = inactive === one ? two : one;
+    expect(active.getAttribute('data-tab-current')).toBe('true');
+    expect(screen.getByTestId('tab-strip').getAttribute('data-tab-group')).toBe('workspace-tabs');
+    expect(screen.getByTestId(`tabstrip-close-${active.getAttribute('data-testid')!.slice(4)}`).getAttribute('data-tab-skip')).toBe('true');
+    act(() => inactive.focus());
+    fireEvent.keyDown(inactive, { key: 'Enter' });
+    await waitFor(() => expect(inactive.getAttribute('data-active')).toBe('true'));
+  });
+
+  // 083 FR-034 — the ✕ has its own hover title ("Destroy Tab"); the tab popover is for the rest of the chip.
+  it('shows no tab popover while the pointer rests on the ✕, and shows it on the rest of the chip', async () => {
+    mount(2);
+    await ready();
+    const close = screen.getByTestId('tabstrip-close-t2');
+    fireEvent.pointerEnter(close);
+    fireEvent.pointerMove(close);
+    await new Promise((r) => setTimeout(r, 1200)); // past any popover delay
+    expect(screen.queryByTestId('tabstrip-popover')).toBeNull();
+    fireEvent.pointerMove(screen.getByTestId('tab-title-t2'));
+    expect(await screen.findByTestId('tabstrip-popover', undefined, { timeout: 3000 })).toBeInTheDocument();
+    fireEvent.pointerMove(close);
+    await waitFor(() => expect(screen.queryByTestId('tabstrip-popover')).toBeNull());
+  });
+
   it('the popover marks the panel row of a marked panel', async () => {
     mount(2);
     await ready();

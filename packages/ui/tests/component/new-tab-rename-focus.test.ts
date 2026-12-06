@@ -197,7 +197,7 @@ describe('a split panel opens with no name box, and focus goes to its type picke
     });
     const picker = await screen.findByTestId(`panel-type-select-${newId}`);
     await settle();
-    expect(screen.getByTestId(`panel-${newId}`).querySelector('input[type="text"]')).toBeNull();
+    expect(screen.getByTestId(`panel-${newId}`).querySelector('.panel-box__rename')).toBeNull();
     expect(document.activeElement).toBe(picker);
   });
 });

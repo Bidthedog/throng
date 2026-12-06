@@ -1,7 +1,7 @@
 /**
  * The monitor's interaction states live in the stylesheet (055 FR-089, FR-091, defect D7), so they are
  * guarded where they are written: hover on every interactive element and gated on window blur, a visible
- * 2px focus ring in throng's convention on every control, a pointer cursor, a two-column body with no chart
+ * focus ring in throng's convention on every control, a pointer cursor, a two-column body with no chart
  * region, and no animation under reduced motion.
  *
  * Layer: unit — the stylesheet read as text, the seam `hover-suppression-coverage.test.ts` and the literal
@@ -118,12 +118,12 @@ describe('the pointer cursor (FR-089)', () => {
   });
 });
 
-describe('the focus ring (FR-089: throng’s 2px convention, from the keyboard)', () => {
-  it('is 2px in the active-panel colour on every :focus-visible rule of the section', () => {
+describe('the focus ring (FR-089: throng’s convention, from the keyboard)', () => {
+  it('is the shared ring width in the active-panel colour on every :focus-visible rule of the section', () => {
     const rings = all.filter((r) => r.selectors.some((s) => s.includes(':focus-visible')));
     expect(rings.length).toBeGreaterThan(0);
     for (const r of rings) {
-      expect(r.body, r.selectors.join(', ')).toMatch(/outline:\s*2px solid var\(--throng-colour-activePanelBorder\)/);
+      expect(r.body, r.selectors.join(', ')).toMatch(/outline:\s*var\(--focus-ring-width\) solid var\(--throng-colour-activePanelBorder\)/);
     }
   });
 

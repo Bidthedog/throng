@@ -293,20 +293,20 @@ describe('project.next / project.previous cycle the SAME switchProject a click c
     expect(active()).toBe('p1'); // stays — the start
   });
 
-  it('changes neither pane’s visibility', async () => {
-    await mount();
-    // `usePersistedBool` writes its CURRENT value on every mount, defaults included, so the baseline
-    // is read AFTER mount settles rather than assumed to be absent.
-    const before = {
-      left: localStorage.getItem('throng.sidebarVisible'),
-      right: localStorage.getItem('throng.explorerVisible'),
-    };
+  // The chord leaves focus on the new project's row in the project list, so a hidden Projects pane is shown for it.
+  // The File Explorer's visibility is not the chord's to change.
+  it('shows a hidden Projects pane and focuses the new project’s row there; the File Explorer stays as it was', async () => {
+    localStorage.setItem('throng.sidebarVisible', 'false');
+    const { active } = await mount();
+    const right = localStorage.getItem('throng.explorerVisibleNoProject');
 
     press('PageDown', { ctrlKey: true, shiftKey: true, altKey: true });
-    await act(async () => {}); // review finding 9 — settle on a real flush, not a fixed 10ms
+    await waitFor(() => expect(active()).toBe('p1'));
 
-    expect(localStorage.getItem('throng.sidebarVisible')).toBe(before.left);
-    expect(localStorage.getItem('throng.explorerVisible')).toBe(before.right);
+    await waitFor(() => expect(localStorage.getItem('throng.sidebarVisible')).toBe('true'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('project-item-p1')));
+    expect(getActivePane()).toBe('projects');
+    expect(localStorage.getItem('throng.explorerVisibleNoProject')).toBe(right);
   });
 });
 
@@ -402,6 +402,10 @@ describe('focus.projects reveals the left pane, sets the active pane, and focuse
      */
     press('PageDown', { ctrlKey: true, shiftKey: true, altKey: true });
     await waitFor(() => expect(active()).toBe('p1'));
+    // The chord shows the Projects pane to focus the new project's row; hide it again for focus.projects to reveal.
+    await waitFor(() => expect(localStorage.getItem('throng.sidebarVisible')).toBe('true'));
+    press('J', { ctrlKey: true, shiftKey: true, altKey: true });
+    await waitFor(() => expect(localStorage.getItem('throng.sidebarVisible')).toBe('false'));
     const fileRow = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-rel-path="a.txt"]');
       if (!el) throw new Error('a.txt row not rendered yet');

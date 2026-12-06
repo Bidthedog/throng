@@ -167,6 +167,35 @@ describe('Preferences as a panel in the main window (FR-169)', () => {
     expect(screen.queryByTestId('prefs-panel')).toBeNull();
   });
 
+  it('hands focus back to the control it was opened from when it closes', async () => {
+    mount();
+    const opener = screen.getByTestId('behind');
+    opener.focus();
+    await ask();
+    act(() => screen.getByTestId('preferences-window').focus());
+    fireEvent.keyDown(screen.getByTestId('preferences-window'), { key: 'Escape' });
+    expect(screen.queryByTestId('prefs-panel')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  // Opened from a menu, the request can arrive while focus is still on the menu's item, which is gone by the close:
+  // focus goes back to the control focused before the menu, the menu's own button.
+  it('hands focus back past a menu item it was opened from, to the control before the menu', async () => {
+    mount();
+    const opener = screen.getByTestId('behind');
+    opener.focus();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    const item = document.createElement('button');
+    menu.append(item);
+    document.body.append(menu);
+    item.focus();
+    await ask();
+    menu.remove();
+    fireEvent.keyDown(screen.getByTestId('preferences-window'), { key: 'Escape' });
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('names its guide section so F1 opens it, and draws its (?)', async () => {
     mount();
     await ask();

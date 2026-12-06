@@ -545,6 +545,46 @@ describe('the create form, once a folder has been picked (FR-026/027)', () => {
  * project-counts.e2e.ts
  * ────────────────────────────────────────────────────────────────────────── */
 
+// Cancelling the form, by Esc or by Cancel, hands focus back to New project, where the keyboard started.
+describe('cancelling the create form', () => {
+  it.each([
+    ['Esc', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+    ['Cancel', async (user: ReturnType<typeof userEvent.setup>) => {
+      screen.getByTestId('project-cancel').focus();
+      await user.keyboard('{Enter}');
+    }],
+  ])('by %s closes it and focuses New project', async (_how, cancel) => {
+    const { user } = await mount([], { picked: 'C:\\code\\AutoName' });
+    screen.getByTestId('project-new').focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByTestId('project-form')).toBeVisible());
+    screen.getByTestId('project-name-input').focus();
+    await cancel(user);
+    await waitFor(() => expect(screen.queryByTestId('project-form')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId('project-new'));
+  });
+});
+
+// Cancelling an edit hands focus back to that project's Edit button, on its row, where the keyboard started.
+describe('cancelling the edit form', () => {
+  it.each([
+    ['Esc', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+    ['Cancel', async (user: ReturnType<typeof userEvent.setup>) => {
+      screen.getByTestId('project-cancel').focus();
+      await user.keyboard('{Enter}');
+    }],
+  ])('by %s closes it and focuses the project’s Edit button', async (_how, cancel) => {
+    const { user } = await mount([dto('p1', 'Proj', PALETTE_A, 'C:/code/proj')]);
+    screen.getByTestId('project-edit-p1').focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByTestId('project-form')).toBeVisible());
+    screen.getByTestId('project-name-input').focus();
+    await cancel(user);
+    await waitFor(() => expect(screen.queryByTestId('project-form')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('project-edit-p1')));
+  });
+});
+
 describe('the row controls are icon-set icons, not text glyphs (069 FR-010)', () => {
   it('draws the grip, Edit and Remove through the dragHandle, rename and destroy keys, each with a hover title', async () => {
     await mount([dto('p1', 'Proj', PALETTE_A, 'C:/code/proj')]);

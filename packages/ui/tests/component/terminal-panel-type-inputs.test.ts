@@ -46,7 +46,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultLayout, DEFAULT_APP_SETTINGS, type PanelTypeValues } from '@throng/core';
 import { TerminalInputs } from '../../src/renderer/panel-type/terminal-inputs.js';
 import { useFlavours } from '../../src/renderer/panel-type/use-flavours.js';
@@ -427,14 +427,17 @@ describe('a flavour added to settings appears without a restart (FR-010a, migrat
  */
 const FORM_PANEL = 'p-form';
 
-function mountForm(opts: { formerKind?: 'terminal' } = {}): { user: ReturnType<typeof userEvent.setup> } {
+function mountForm(
+  opts: { formerKind?: string; formerProviderId?: string; projectRoot?: string | null } = {},
+): { user: ReturnType<typeof userEvent.setup>; notifyTyped: ReturnType<typeof vi.fn> } {
+  const notifyTyped = vi.fn();
   Reflect.set(window, 'throng', {
     terminal: {
       listFlavours: () => Promise.resolve(FLAVOURS),
       capabilities: () => Promise.resolve({ elevated: false }),
     },
     config: { get: () => Promise.resolve({ settings: DEFAULT_APP_SETTINGS }), onChange: () => () => {} },
-    panel: {},
+    panel: { notifyTyped },
   });
   const layout = createDefaultLayout('proj-form', { tab: 't1', panel: FORM_PANEL });
   const bridge: ThrongBridge = {
@@ -488,27 +491,71 @@ function mountForm(opts: { formerKind?: 'terminal' } = {}): { user: ReturnType<t
       ),
     ),
   );
-  return { user };
+  return { user, notifyTyped };
 }
 
 describe('Confirm is gated by a chosen type, and Clear returns the form to empty (FR-003/FR-004/FR-005)', () => {
   afterEach(() => clearDraft(FORM_PANEL));
 
-  it('blocks Confirm until a type is chosen, choosing Terminal reveals its inputs and enables it, and Clear drops it again', async () => {
+  // There is no "choose a type": a fresh form starts on Terminal, and Clear returns it to Terminal's defaults.
+  it('starts on Terminal with its inputs, offers no empty choice, and Clear resets it to Terminal', async () => {
     const { user } = mountForm();
     const select = (await screen.findByTestId(`panel-type-select-${FORM_PANEL}`)) as HTMLSelectElement;
-    expect(screen.getByTestId(`panel-type-confirm-${FORM_PANEL}`), 'blocked until a type is chosen').toBeDisabled();
-    expect(screen.queryByTestId('terminal-flavour')).toBeNull();
-    await user.selectOptions(select, 'terminal');
+    expect(select.value).toBe('terminal');
+    expect([...select.options].map((o) => o.value)).not.toContain('');
     expect(await screen.findByTestId('terminal-flavour')).toBeVisible();
-    expect(screen.getByTestId('terminal-shell-arguments')).toBeVisible();
     await waitFor(() => expect(screen.getByTestId(`panel-type-confirm-${FORM_PANEL}`)).toBeEnabled());
 
+    await user.selectOptions(select, 'editor');
+    expect(screen.queryByTestId('terminal-flavour')).toBeNull();
     await user.click(screen.getByTestId(`panel-type-clear-${FORM_PANEL}`));
 
-    expect(screen.queryByTestId('terminal-flavour')).toBeNull();
-    expect(screen.getByTestId(`panel-type-confirm-${FORM_PANEL}`)).toBeDisabled();
-    expect(select.value).toBe('');
+    expect(select.value).toBe('terminal');
+    expect(await screen.findByTestId('terminal-flavour')).toBeVisible();
+  });
+
+  // The list offers Find in Files and an empty preview per enabled provider, for a panel that belongs to a project.
+  it('offers Find in Files and a preview per provider, and a preview confirms as that provider’s empty preview', async () => {
+    const { user, notifyTyped } = mountForm();
+    const select = (await screen.findByTestId(`panel-type-select-${FORM_PANEL}`)) as HTMLSelectElement;
+    const values = [...select.options].map((o) => o.value);
+    expect(values.slice(0, 3)).toEqual(['terminal', 'editor', 'findInFiles']);
+    expect(values).toContain('preview:markdown');
+    expect(values).toContain('preview:spreadsheet');
+    expect([...select.options].find((o) => o.value === 'preview:csv')?.textContent).toBe('CSV Preview');
+
+    await user.selectOptions(select, 'preview:markdown');
+    expect(screen.getByTestId('preview-inputs-hint')).toHaveTextContent('Markdown Preview');
+    await waitFor(() => expect(screen.getByTestId(`panel-type-confirm-${FORM_PANEL}`)).toBeEnabled());
+    await user.click(screen.getByTestId(`panel-type-confirm-${FORM_PANEL}`));
+    expect(notifyTyped).toHaveBeenCalledWith(FORM_PANEL, 'preview', { providerId: 'markdown' });
+  });
+
+  it('a panel with no project root is offered neither Find in Files nor a preview', async () => {
+    mountForm({ projectRoot: null });
+    const select = (await screen.findByTestId(`panel-type-select-${FORM_PANEL}`)) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(['terminal', 'editor']);
+  });
+
+  it('a panel back from a preview starts on that provider’s preview', async () => {
+    mountForm({ formerKind: 'preview', formerProviderId: 'csv' });
+    const select = (await screen.findByTestId(`panel-type-select-${FORM_PANEL}`)) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('preview:csv'));
+  });
+
+  // Enter in a text box or on a checkbox moves to the next control, so the form fills in top to bottom.
+  it('Enter in Shell arguments, Startup command or a checkbox moves to the next control', async () => {
+    const { user } = mountForm();
+    const args = await screen.findByTestId('terminal-shell-arguments');
+    await waitFor(() => expect(screen.getByTestId(`panel-type-confirm-${FORM_PANEL}`)).toBeEnabled());
+    args.focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByTestId('terminal-startup-command'));
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByTestId('terminal-remember-command'));
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByTestId('terminal-remember-directory'));
+    expect(screen.getByTestId('terminal-remember-directory')).toBeInTheDocument();
   });
 
   /*

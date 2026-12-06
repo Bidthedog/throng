@@ -1267,3 +1267,30 @@ describe('every setting, theme and key-binding row is a row the hover highlight 
     expect(document.querySelector(selector)?.classList.contains('settings-row')).toBe(true);
   });
 });
+
+// Esc closes the Preferences window as it closes the in-window panel. Nothing in the window need hold focus, so the key
+// is heard on the window itself; a dialog or menu that takes Esc keeps it.
+describe('Esc in the Preferences window', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('closes the window, from the page body as from a control', async () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    mount();
+    await ready();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the window open when a dialog or menu inside took the key', async () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    mount();
+    await ready();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    const item = document.createElement('button');
+    menu.append(item);
+    screen.getByTestId('preferences-window').append(menu);
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(close).not.toHaveBeenCalled();
+  });
+});

@@ -38,7 +38,17 @@ function canonical(value: unknown): string {
  * Commands added after 070, each on a chord no earlier command held in its scope. They are new, not changed, so the
  * pinned figure leaves them out rather than being re-pinned to include them.
  */
-const ADDED_AFTER_070 = new Set(['preview.print', 'editor.print', 'help.open', 'file.newFolder', 'panel.toggleFlag']);
+const ADDED_AFTER_070 = new Set([
+  'preview.print',
+  'editor.print',
+  'help.open',
+  'file.newFolder',
+  'panel.toggleFlag',
+  // 083 Phase 2a: the section ring's two chords and Select panel, each on a window-family chord nothing held.
+  'focus.nextSection',
+  'focus.previousSection',
+  'focus.panel',
+]);
 
 /**
  * Commands that shipped unbound at 070 and took a chord later, on a chord no other command held in their scope. Their

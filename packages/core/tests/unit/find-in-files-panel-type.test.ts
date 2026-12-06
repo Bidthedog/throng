@@ -29,8 +29,9 @@ describe('findInFilesPanelType descriptor', () => {
     expect(findInFilesPanelType.inputs).toEqual([]);
   });
 
-  it('is registered but NOT offered (FR-017)', () => {
-    expect(findInFilesPanelType.offered).toBe(false);
+  // 083 FR-069 supersedes 043 FR-017: the blank panel form offers Find in Files.
+  it('is offered', () => {
+    expect(findInFilesPanelType.offered).not.toBe(false);
   });
 
   it('validates only with an open project — a search over nothing has no scope (FR-018)', () => {
@@ -66,10 +67,11 @@ describe('registration in the shared registry', () => {
     ]);
   });
 
-  it('listOfferable() excludes it — the New Panel dialog never offers it (FR-017)', () => {
+  it('listOfferable() includes it, after Terminal and Editor (083 FR-069)', () => {
     expect(defaultPanelTypeRegistry.listOfferable().map((d) => d.id)).toEqual([
       'terminal',
       'editor',
+      'findInFiles',
     ]);
   });
 });

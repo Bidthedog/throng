@@ -193,7 +193,8 @@ describe('the + button (FR-010, FR-014)', () => {
     expect(tabOf('t1').activePanelId).toBe(newId);
     await settle();
     expect(screen.queryByTestId(`panel-rename-input-${newId}`)).toBeNull();
-    expect(screen.getByTestId(`panel-${newId}`).querySelector('input[type="text"]')).toBeNull();
+    // The blank form starts on Terminal, whose fields are text boxes: the header holds no rename box.
+    expect(screen.getByTestId(`panel-${newId}`).querySelector('.panel-box__header input')).toBeNull();
     expect(menu()).toBeNull();
   });
 

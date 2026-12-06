@@ -47,9 +47,16 @@ function rules(css: string): Rule[] {
   return out;
 }
 
+const THEME_CSS = readFileSync(fileURLToPath(new URL('../../src/renderer/theme.css', import.meta.url)), 'utf8');
+
+/** The shared keyboard ring width, declared once in theme.css's :root (083 FR-058). */
+const RING_WIDTH_PX = Number(THEME_CSS.match(/--focus-ring-width:\s*(\d+)px/)?.[1]);
+
+/** A border's width in px, written either as `Npx` or as the shared `var(--focus-ring-width)`. */
 function borderWidthPx(declaration: string | undefined): number | null {
   const m = declaration?.match(/^(\d+)px\s+solid\b/);
-  return m ? Number(m[1]) : null;
+  if (m) return Number(m[1]);
+  return /^var\(--focus-ring-width\)\s+solid\b/.test(declaration ?? '') ? RING_WIDTH_PX : null;
 }
 
 describe("the side-pane active outline is as thin as the panes' default border (FR-073)", () => {

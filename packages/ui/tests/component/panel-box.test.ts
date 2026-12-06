@@ -573,6 +573,19 @@ describe('the editor file pill shows the containing folder (migrated from editor
  * buttons are glyphs with a title, and a test that read only the ✕ could not tell a correct title
  * from one applied to every button in the span.
  */
+describe('the header is no Tab stop of its own (083 FR-021)', () => {
+  it('leaves the drag handle out of the Tab order, and keeps its buttons in it', async () => {
+    mount();
+    const ws = await ready();
+    const [first] = panelsIn(ws).map((p) => p.id);
+
+    const header = screen.getByTestId(`panel-handle-${first}`);
+    expect(header.tabIndex).toBe(-1);
+    expect(header.getAttribute('role')).toBeNull();
+    expect(screen.getByTestId(`panel-close-${first}`).tabIndex).toBe(0);
+  });
+});
+
 describe('the header’s ✕ names what it will do (migrated from removal-verbs.e2e.ts:130)', () => {
   it('says Destroy for a project-owned panel in the main window, on both the title and the label', async () => {
     mount();
@@ -857,7 +870,7 @@ describe('a Find in Files panel heads itself with what it IS (FR-060)', () => {
 describe('× on the workspace\'s last panel returns it to the blank form (002 FR-016a)', () => {
   const kindOf = (id: string) => panelsIn(live()).find((p) => p.id === id)?.kind;
 
-  it('a Find in Files panel becomes a Blank Panel, its title with it, and the form selects nothing', async () => {
+  it('a Find in Files panel becomes a Blank Panel, its title with it, and the form starts on Terminal', async () => {
     const { user } = mount();
     await ready();
     const [only] = panelsIn(live()).map((p) => p.id);
@@ -868,8 +881,8 @@ describe('× on the workspace\'s last panel returns it to the blank form (002 FR
 
     await waitFor(() => expect(kindOf(only)).toBeUndefined());
     expect(screen.getByTestId(`panel-title-${only}`)).toHaveTextContent('Blank Panel');
-    // Find in Files is not a type the form offers, so nothing is preselected.
-    expect(await screen.findByTestId(`panel-type-select-${only}`)).toHaveValue('');
+    // Find in Files is not a type the form offers, so it starts on the default, Terminal.
+    expect(await screen.findByTestId(`panel-type-select-${only}`)).toHaveValue('terminal');
   });
 
   it('a dirty editor asks first: Cancel leaves it an editor', async () => {

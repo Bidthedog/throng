@@ -6,7 +6,7 @@ import type { NodeRendererProps } from 'react-arborist';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ICON_SET } from '@throng/core';
 import { TreeRow } from '../../src/renderer/explorer/tree-node.js';
-import { OPENS_IN_OS_NOTE } from '../../src/renderer/explorer/path-popover.js';
+import { OPENS_IN_OS_NOTE, linkTargetLine } from '../../src/renderer/explorer/path-popover.js';
 import { ExplorerRowContext, type ExplorerRowCtx } from '../../src/renderer/explorer/explorer-context.js';
 import type { TreeNodeData } from '../../src/renderer/explorer/use-explorer-data.js';
 
@@ -76,6 +76,29 @@ describe('the File Explorer row popover (069 FR-059)', () => {
     rest(mountRow());
     expect(screen.queryByTestId('explorer-path-popover-os-badge')).toBeNull();
     expect(screen.queryByTestId('explorer-path-popover-os-note')).toBeNull();
+  });
+
+  it('names a link’s target under its path (#803)', () => {
+    rest(mountRow({ id: 'docs', name: 'docs', relPath: 'docs', isSymlink: true, linkTarget: '/srv/shared/docs' }));
+    const line = screen.getByTestId('explorer-path-popover-link');
+    expect(line.textContent).toBe(linkTargetLine('/srv/shared/docs'));
+    expect(line.textContent).toBe('Links to /srv/shared/docs');
+    expect(line.previousElementSibling!.textContent).toBe('docs');
+  });
+
+  it('is at most 400px wide, wrapping a long path inside it (083 FR-040)', () => {
+    const theme = readFileSync(resolve(__dirname, '../../src/renderer/theme.css'), 'utf8').replace(/\r\n/g, '\n');
+    const at = theme.indexOf('\n.explorer-path-popover {');
+    expect(at).toBeGreaterThan(-1);
+    const rule = theme.slice(at, theme.indexOf('}', at));
+    expect(rule).toMatch(/max-width: 400px;/);
+    const path = theme.slice(theme.indexOf('\n.explorer-path-popover__path {'));
+    expect(path.slice(0, path.indexOf('}'))).toMatch(/overflow-wrap: anywhere/);
+  });
+
+  it('shows no target line for a row that is not a link (#803)', () => {
+    rest(mountRow({ linkTarget: '/stray' }));
+    expect(screen.queryByTestId('explorer-path-popover-link')).toBeNull();
   });
 
   it('replaces the row’s plain title', () => {

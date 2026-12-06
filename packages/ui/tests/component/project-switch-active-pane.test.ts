@@ -368,7 +368,9 @@ describe('project.next leaves the active pane exactly where it was before the ch
     expect(paneLog).not.toContain('workspace');
   });
 
-  it('from the workspace, project.next claims the workspace and delivers real focus into the new project’s panel (S26, 023 FR-030/#144)', async () => {
+  // Superseded: the chord now always lands on the new project's row in the project list (it used to deliver focus into
+  // the new project's panel from the workspace, S26 and 023 FR-030/#144).
+  it('from the workspace, project.next makes the project list active and never claims the workspace', async () => {
     await mount();
     await switchToP1AndSettle();
     setActivePane('workspace');
@@ -381,11 +383,9 @@ describe('project.next leaves the active pane exactly where it was before the ch
     await waitFor(() => expect(screen.getByTestId('layout-probe')).toHaveAttribute('data-active-tab', 't-p2'));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    // Unlike a list-initiated switch, THIS transition itself must claim the workspace — not merely
-    // "still report workspace" from before the chord, which a suppressed claim would satisfy too.
-    expect(paneLog).toContain('workspace');
-    expect(getActivePane()).toBe('workspace');
-    expect(focused).toEqual(['ed-p2']);
+    expect(paneLog).not.toContain('workspace');
+    expect(getActivePane()).toBe('projects');
+    expect(focused).toEqual([]);
   });
 });
 

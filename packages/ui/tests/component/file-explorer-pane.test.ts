@@ -38,6 +38,8 @@
  * never mounts, and `findByRole('tree')` in `mountWithProject()` throws — failing its 4 tests
  * without any of them reaching an assertion.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
@@ -71,7 +73,7 @@ function emptyProjectsClient(): ProjectsClient {
   return new ProjectsClient(bridge);
 }
 
-async function mount() {
+async function mount(collapseControl?: ReturnType<typeof createElement>) {
   const user = userEvent.setup({ delay: null });
   render(
     // 068: the pane carries the Notifications panel, which needs the notice, confirm and menu providers.
@@ -86,7 +88,7 @@ async function mount() {
           createElement(
             ContextMenuProvider,
             null,
-            createElement(FileExplorerPane, { onResizeStart: vi.fn(), resizing: false }),
+            createElement(FileExplorerPane, { onResizeStart: vi.fn(), resizing: false, collapseControl }),
           ),
         ),
       ),
@@ -168,6 +170,36 @@ describe('the project-settings control with no project (US8, FR-041)', () => {
   });
 });
 
+describe('Tab order at the top of the pane (083 FR-029)', () => {
+  it('goes Project settings, then the pane’s Hide control, then the toolbar, as they are drawn', async () => {
+    await mount(createElement('button', { type: 'button', 'data-testid': 'pane-hide-right' }));
+    const settings = screen.getByTestId('project-settings-open');
+    const hide = screen.getByTestId('pane-hide-right');
+    const toolbar = screen.getByTestId('explorer-toolbar');
+    expect(settings.compareDocumentPosition(hide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hide.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the header and the toolbar as separate Tab groups (083 FR-033)', async () => {
+    await mount();
+    const header = screen.getByTestId('project-settings-open').closest('[data-tab-group]');
+    const toolbar = screen.getByTestId('explorer-toolbar');
+    expect(header?.getAttribute('data-tab-group')).toBe('explorer-head');
+    expect(toolbar.getAttribute('data-tab-group')).toBe('explorer-toolbar');
+  });
+
+  it('draws no focus ring on the no-project placeholder that Ctrl+Shift+Alt+M focuses (083 FR-033)', () => {
+    const css = readFileSync(resolve(__dirname, '../../src/renderer/panes/panes.css'), 'utf8');
+    expect(css).toMatch(/\.pane-explorer__empty:focus \{\s*outline: none;/);
+  });
+
+  it('is handed the pane’s Hide control by the window shell while the pane is shown', () => {
+    const app = readFileSync(resolve(__dirname, '../../src/renderer/app.tsx'), 'utf8');
+    expect(app).toMatch(/<FileExplorerPane[^>]*collapseControl=\{rightCollapse\}/);
+    expect(app).toMatch(/\{rightShown \? null : rightCollapse\}/);
+  });
+});
+
 describe('the toolbar is drawn in the no-project state too (033 FR-018c, V4)', () => {
   it('renders the toolbar beside the empty placeholder', async () => {
     /*
@@ -203,6 +235,13 @@ describe('the toolbar is drawn in the no-project state too (033 FR-018c, V4)', (
     for (const name of ['Expand', 'Collapse all', 'New folder', 'Delete']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
+  });
+
+  // 083 FR-038 — the Follow the active file toggle too: no toolbar button is live with no project.
+  it('leaves no toolbar button enabled', async () => {
+    await mount();
+    const live = [...screen.getByTestId('explorer-toolbar').querySelectorAll('button')].filter((b) => !b.disabled);
+    expect(live.map((b) => b.title)).toEqual([]);
   });
 });
 

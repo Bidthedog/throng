@@ -210,6 +210,8 @@ interface MountOptions {
   settings?: Record<string, unknown>;
   /** The candidate set the window mirrors. Omitted, the walk is done and `PATHS` are listed. */
   index?: FileIndexView;
+  /** Whether the search sees what the project hides. Omitted, it does not. */
+  includeHidden?: boolean;
 }
 
 async function mount(options: MountOptions = {}) {
@@ -237,7 +239,7 @@ async function mount(options: MountOptions = {}) {
       index,
       invokedFrom:
         options.invokedFrom === undefined ? { editorPanelId: EDITOR_PANEL } : options.invokedFrom,
-      includeHidden: false,
+      includeHidden: options.includeHidden ?? false,
       onIncludeHiddenChange,
       onDismiss,
     });
@@ -371,8 +373,9 @@ describe('invoked from inside an editor (AS-11, AS-11a, T1–T3, T6, P7, P8, E3)
       expect(insideModal(), `Tab #${i + 1} escaped the modal — focus on ${focused()}`).toBe(true);
     }
 
-    // The shared modal's (?) (082 FR-162) and ✕ (#732) lead the box, so the wrap from the input lands on the (?) first.
-    expect(seen).toEqual(['quickopen-help', 'quickopen-close', 'quickopen-hidden', 'quickopen-target', 'quickopen-input']);
+    // The title bar leads the box: the exclusion toggle, the (?) and the ✕, so the wrap from the input lands on the
+    // toggle first. The target row sits above the input, where Shift+Tab from the query reaches it.
+    expect(seen).toEqual(['quickopen-hidden', 'quickopen-help', 'quickopen-close', 'quickopen-target', 'quickopen-input']);
   });
 });
 
@@ -511,25 +514,27 @@ describe('the preselection is the SETTING, read live (T2)', () => {
  * `:656` — the two header controls, and which of them is conditional
  * ══════════════════════════════════════════════════════════════════════════ */
 
-describe('the header row holds two controls, and only one of them is conditional (FR-069)', () => {
-  it('draws both as siblings in ONE `.picker__header`', async () => {
+describe('the exclusion toggle sits in the title bar; the target control keeps the header row (FR-069)', () => {
+  it('draws the toggle in the title bar, just before the (?), and the target in the row above the input', async () => {
     await mount();
 
-    const header = target().closest('.picker__header');
-    expect(header, 'the target control is not inside a `.picker__header`').not.toBeNull();
-    expect(
-      hidden().closest('.picker__header'),
-      'the two header controls are not siblings in one row',
-    ).toBe(header);
+    const titleBar = hidden().closest('.throng-modal__header');
+    expect(titleBar, 'the exclusion toggle is not in the modal title bar').not.toBeNull();
+    expect(hidden().nextElementSibling).toBe(screen.getByTestId('quickopen-help'));
+    expect(target().closest('.picker__header'), 'the target control left its header row').not.toBeNull();
+    expect(target().closest('.throng-modal__header')).toBeNull();
   });
 
-  it('gives the exclusion toggle a hover title naming its state AND the action', async () => {
+  it('titles the toggle with the action it takes while the hidden files are left out', async () => {
     await mount();
-
-    const title = hidden().getAttribute('title') ?? '';
-    expect(title).toContain('Leaving out files this project hides');
-    expect(title).toContain('press to show them');
+    expect(hidden()).toHaveAttribute('title', 'Show project-scoped hidden files');
     expect(hidden()).toHaveAttribute('data-value', 'exclude');
+  });
+
+  it('titles the toggle with the action it takes while the hidden files are shown', async () => {
+    await mount({ includeHidden: true });
+    expect(hidden()).toHaveAttribute('title', 'Hide project-scoped hidden files');
+    expect(hidden()).toHaveAttribute('data-value', 'include');
   });
 
   it('draws the toggle even when the target control is NOT drawn (FR-011 vs FR-069)', async () => {

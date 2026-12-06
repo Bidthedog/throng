@@ -169,17 +169,34 @@ describe('entries and order (FR-027, FR-028)', () => {
     expect(card.className).toContain('notification-entry--error');
   });
 
-  it('says "No notifications" when it is empty', async () => {
+  it('says so, centred, with a (?) to its guide section, when it is empty (083 FR-035)', async () => {
     await mount();
-    expect(screen.getByTestId('notifications-empty').textContent).toBe('No notifications');
+    const empty = screen.getByTestId('notifications-empty');
+    expect(empty.textContent?.trim()).toBe('You have no notifications yet!');
+    expect(empty.className).toContain('pane-empty');
+    const help = screen.getByTestId('notifications-empty-help');
+    expect(help.closest('.pane-empty__help')).not.toBeNull();
+    expect(help.getAttribute('data-help-link-url')).toMatch(/guide\/notifications\/#read-and-act-on-notifications$/);
     expect(screen.queryByTestId('notification-entry')).toBeNull();
   });
 
-  it('scrolls when the list overflows: a focusable, bounded region', async () => {
+  it('opens Settings → Notifications from a cog, the header’s first button (083 FR-036)', async () => {
+    const openPreferences = vi.fn();
+    Reflect.set(window, 'throng', { ...(Reflect.get(window, 'throng') as object), openPreferences });
+    await mount();
+    const cog = screen.getByTestId('notifications-settings');
+    expect(cog.closest('.panel__header-actions')?.querySelector('button')).toBe(cog);
+    expect(cog.getAttribute('title')).toBe('Notification settings');
+    fireEvent.click(cog);
+    expect(openPreferences).toHaveBeenCalledWith('settings', 'Notifications');
+  });
+
+  it('scrolls when the list overflows: a bounded region whose entries, not the list, are the Tab stops (083 FR-021)', async () => {
     snapshot = snap([entry('a')]);
     await mount();
     const list = screen.getByTestId('notifications-list');
-    expect(list.getAttribute('tabindex')).toBe('0');
+    expect(list.hasAttribute('tabindex')).toBe(false);
+    expect(screen.getByTestId('notification-entry').tabIndex).toBe(0);
     expect(list.getAttribute('aria-label')).toBe('Notifications');
   });
 
@@ -200,6 +217,7 @@ describe('each entry’s own controls (FR-031a)', () => {
     expect(api.dismiss).toHaveBeenCalledWith('a');
     fireEvent.click(screen.getByTestId('notification-copy-b'));
     await waitFor(() => expect(clipboardWrites).toEqual([`Timestamp: ${RAISED_AT.format(1000)}\nCopy text b`]));
+    expect(await screen.findByTestId('copied-flyout')).toHaveTextContent('Copied to clipboard');
   });
 
   it('draws no go-to-panel control (FR-063): the entry is the link, and a click on it runs the go-to', async () => {
@@ -338,6 +356,50 @@ describe('the keyboard (FR-033)', () => {
     await mount();
     fireEvent.keyDown(screen.getByTestId('notification-entry'), { key: 'ContextMenu' });
     expect(await screen.findByTestId('menu-item-Copy')).toBeInTheDocument();
+  });
+
+  // 083 FR-037 supersedes FR-028's Tab: the list is one section of the window's Tab ring, walked with Up and Down.
+  it('is one Tab stop, the entry last focused; Up, Down, Home and End move entry to entry, past their buttons (083 FR-037)', async () => {
+    snapshot = snap([entry('a'), entry('b'), entry('c')]);
+    await mount();
+    const [first, second, third] = screen.getAllByTestId('notification-entry');
+    expect([first, second, third].map((e) => e.tabIndex)).toEqual([0, -1, -1]);
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(second);
+    expect([first, second, third].map((e) => e.tabIndex)).toEqual([-1, 0, -1]);
+    fireEvent.keyDown(second, { key: 'End' });
+    expect(document.activeElement).toBe(third);
+    fireEvent.keyDown(third, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(third); // stops at the end
+    fireEvent.keyDown(third, { key: 'Home' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(first);
+    for (const id of ['a', 'b']) {
+      expect(screen.getByTestId(`notification-copy-${id}`).tabIndex).toBe(-1);
+      expect(screen.getByTestId(`notification-dismiss-${id}`).tabIndex).toBe(-1);
+    }
+  });
+
+  it('Right and Left walk an entry’s actions, and Left from the first or Escape returns to the entry (083 FR-028)', async () => {
+    snapshot = snap([entry('a')]); // Copy and Dismiss
+    await mount();
+    const card = screen.getByTestId('notification-entry');
+    const buttons = [...card.querySelectorAll<HTMLElement>('.notification-entry__controls button')];
+    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    act(() => card.focus());
+    fireEvent.keyDown(card, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[0]);
+    fireEvent.keyDown(buttons[0], { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[1]);
+    fireEvent.keyDown(buttons[1], { key: 'ArrowLeft' });
+    fireEvent.keyDown(buttons[0], { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(card);
+    fireEvent.keyDown(card, { key: 'ArrowRight' });
+    fireEvent.keyDown(buttons[0], { key: 'Escape' });
+    expect(document.activeElement).toBe(card);
+    expect(api.dismiss).not.toHaveBeenCalled();
   });
 
   it('does not act on a key pressed in one of its own buttons', async () => {

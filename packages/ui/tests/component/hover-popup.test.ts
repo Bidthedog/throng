@@ -11,7 +11,15 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TITLE_TOOLTIP_DELAY_MS, TitleTooltipHost, installTitleTooltips } from '../../src/renderer/common/title-tooltips.js';
-import { dismissHoverPopups, hoverPopupHeld, useHoverPopupSlot } from '../../src/renderer/common/hover-popup.js';
+import {
+  dismissHoverPopups,
+  hoverPopupHeld,
+  hoverPopupsPaused,
+  installHoverPause,
+  resumeHoverPopups,
+  useHoverPopupSlot,
+  useHoverPopupsPaused,
+} from '../../src/renderer/common/hover-popup.js';
 import { LinkTargetPopover } from '../../src/renderer/common/link-target-popover.js';
 import { hideLinkHint, showLinkHint, useLinkHint } from '../../src/renderer/links/link-hint-store.js';
 
@@ -54,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   uninstall?.();
   act(() => hideLinkHint());
+  act(() => resumeHoverPopups()); // a switch below pauses them (083 FR-019); the next test starts unpaused
   link.remove();
   vi.useRealTimers();
 });
@@ -133,5 +142,70 @@ describe('one hover popup across throng', () => {
     fireEvent.pointerOver(document.body);
     expect(tooltip()).toBeNull();
     expect(hoverPopupHeld()).toBe(false);
+  });
+});
+
+/**
+ * 083 FR-019 — keyboard navigation, and any project or tab switch, pauses every hover popup until the pointer really
+ * moves. Chromium sends a pointer event at the SAME screen position when the content under a still pointer changes,
+ * which is what raised popovers over the project list as the user arrowed through it.
+ */
+describe('hover popups pause until the pointer really moves (083 FR-019)', () => {
+  let uninstallPause: () => void = () => {};
+  beforeEach(() => {
+    uninstallPause = installHoverPause(window);
+  });
+  afterEach(() => {
+    uninstallPause();
+    act(() => resumeHoverPopups());
+  });
+
+  const move = (x: number, y: number, el: Element = document.body): void => {
+    fireEvent.pointerMove(el, { screenX: x, screenY: y, clientX: x, clientY: y });
+  };
+
+  it('a navigation key pauses them and puts away the one showing', () => {
+    rest(link);
+    expect(tooltip()).not.toBeNull();
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(hoverPopupsPaused()).toBe(true);
+    expect(hoverPopupHeld()).toBe(false);
+  });
+
+  it('a lone modifier does not pause them: Ctrl over a link swaps its tooltip (#755)', () => {
+    for (const key of ['Control', 'Shift', 'Alt', 'Meta']) fireEvent.keyDown(document.body, { key });
+    expect(hoverPopupsPaused()).toBe(false);
+  });
+
+  it('a pointer event at the same position keeps them paused; a real move resumes them', () => {
+    move(100, 100);
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    move(100, 100);
+    expect(hoverPopupsPaused()).toBe(true);
+    move(101, 100);
+    expect(hoverPopupsPaused()).toBe(false);
+  });
+
+  it('no title tooltip arms over a link while paused, even from a pointer event', () => {
+    move(20, 20);
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    fireEvent.pointerOver(link, { screenX: 20, screenY: 20, clientX: 20, clientY: 20 });
+    act(() => vi.advanceTimersByTime(TITLE_TOOLTIP_DELAY_MS * 3));
+    expect(tooltip()).toBeNull();
+  });
+
+  it('a project or tab switch pauses them too', () => {
+    act(() => dismissHoverPopups());
+    expect(hoverPopupsPaused()).toBe(true);
+  });
+
+  it('a paused React popover is told so', () => {
+    function Probe(): ReactElement {
+      return createElement('span', { 'data-testid': 'paused' }, String(useHoverPopupsPaused()));
+    }
+    render(createElement(Probe));
+    expect(screen.getByTestId('paused')).toHaveTextContent('false');
+    fireEvent.keyDown(document.body, { key: 'PageDown' });
+    expect(screen.getByTestId('paused')).toHaveTextContent('true');
   });
 });

@@ -46,6 +46,8 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'grid/data-grid.tsx — laid over its cell inside the grid canvas; it scrolls with the cell and cannot leave the panel',
   '.picture-backdrop__form':
     'preview/diagram/picture-backdrop.tsx (#748) — anchored under its view-control button; useAnchoredPosition flips + clamps it on BOTH axes via clampToViewport',
+  '.copied-flyout':
+    'common/copied-flyout.ts — centred above its Copy button, flips below it with no room above, clamped to the window width',
   '.context-menu':
     'workspace/context-menu.tsx — measures and flips X/Y against the viewport; submenus flip too',
   '.ctl__font-list':
@@ -142,8 +144,18 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'common/title-tooltips.tsx (the one link popover, #755) — the plain-click link hint (045 FR-165, FR-166, round four). ANCHORED at the link\'s bottom-right, so `clampToViewport` (the same positioner the context menu, colour picker and tab popover share) slides it back on screen; FR-165c says staying on screen wins over not covering the link, so it is never FLIPPED to the opposite side the way those are. Measured in a layout effect and held `visibility: hidden` until placed, and `pointer-events: none` so the click that raised it keeps its ordinary meaning',
   '.preview-diagram-frame__toolbar':
     'chrome — 054 FR-046b\'s diagram view controls (preview/diagram/diagram-frame.tsx): pinned to the top-left INSIDE its own diagram box, which clips it (overflow: hidden); anchored to nothing that moves, so nothing to flip away from',
-  '.panel-box--active':
-    'chrome — 054 (MT-04 retest, 2026-10-13): the active panel ring redrawn as an ::after overlay above the panel\'s own content (theme.css), inset over its own panel and clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.explorer__body':
+    'chrome — the keyboard section box over a list whose rows are positioned (theme.css): an ::after overlay inset over its own list, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.pane-explorer__empty':
+    'chrome — the keyboard section box over a list whose rows are positioned (theme.css): an ::after overlay inset over its own list, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.project-list':
+    'chrome — the keyboard section box over a list whose rows are positioned (theme.css): an ::after overlay inset over its own list, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.subworkspace-list':
+    'chrome — the keyboard section box over a list whose rows are positioned (theme.css): an ::after overlay inset over its own list, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.panel-box__body':
+    'chrome — a panel body\'s keyboard box at panel level (theme.css): an ::after overlay inset over its own body above any status bar inside it, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.tab-strip__ring':
+    'chrome — the keyboard section box over the tab strip, whose tabs paint over its outline (theme.css): an element inset over its own strip, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.preview-diagram-frame':
     'chrome — 054 FR-046l / FR-032: a diagram\'s focus ring and its Find in Files reveal mark (preview/diagram/diagram.css), ::after / ::before overlays inset over their own diagram box, which clips them (overflow: hidden), `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.preview-diagram-host--revealed':

@@ -328,6 +328,37 @@ describe('minimising (FR-051, FR-052, FR-060, SC-007)', () => {
     await waitFor(() => expect(screen.queryByTestId('project-item-p2')).toBeNull());
   });
 
+  it('Left on the focused header collapses it, Right expands it, and neither toggles', async () => {
+    const server = twoCategoryFixture();
+    await mount(server);
+    const header = await screen.findByTestId('category-header-cat-a');
+    header.focus();
+
+    press(header, 'ArrowLeft');
+    await waitFor(() => expect(screen.getByTestId('category-header-cat-a')).toHaveAttribute('aria-expanded', 'false'));
+    expect(screen.queryByTestId('project-item-p2')).toBeNull();
+    // Left again keeps it collapsed: a direction, not a toggle.
+    press(screen.getByTestId('category-header-cat-a'), 'ArrowLeft');
+    await waitFor(() => expect(screen.getByTestId('category-header-cat-a')).toHaveAttribute('aria-expanded', 'false'));
+
+    press(screen.getByTestId('category-header-cat-a'), 'ArrowRight');
+    await waitFor(() => expect(screen.getByTestId('category-header-cat-a')).toHaveAttribute('aria-expanded', 'true'));
+    await screen.findByTestId('project-item-p2');
+    press(screen.getByTestId('category-header-cat-a'), 'ArrowRight');
+    await waitFor(() => expect(screen.getByTestId('category-header-cat-a')).toHaveAttribute('aria-expanded', 'true'));
+  });
+
+  it('Left and Right on the default header do nothing', async () => {
+    const server = twoCategoryFixture();
+    await mount(server);
+    const header = await screen.findByTestId('category-header-default');
+    header.focus();
+    press(header, 'ArrowLeft');
+    press(header, 'ArrowRight');
+    expect(await screen.findByTestId('project-item-p1')).toBeTruthy();
+    expect(document.activeElement).toBe(header);
+  });
+
   it('the active project stays visible under a minimised category, pinned, and STAYS once another project becomes active, because it is still loaded (#489, FR-052a)', async () => {
     const server = twoCategoryFixture();
     await mount(server);

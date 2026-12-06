@@ -55,8 +55,8 @@ describe('outer-edge stylesheet', () => {
   });
 
   it('the preview is dashed and so distinct from .edge-zone--over, and the host is positioned', () => {
-    expect(css).toMatch(/\.outer-edge-preview \{[^}]*border: 2px dashed/);
-    expect(css).toMatch(/\.edge-zone--over \{[^}]*outline: 2px solid/);
+    expect(css).toMatch(/\.outer-edge-preview \{[^}]*border: var\(--focus-ring-width\) dashed/);
+    expect(css).toMatch(/\.edge-zone--over \{[^}]*outline: var\(--focus-ring-width\) solid/);
     expect(css).toMatch(/\.tab-body \{\s*position: relative;/);
   });
 
