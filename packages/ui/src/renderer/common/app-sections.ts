@@ -1,12 +1,13 @@
 /**
- * 083 FR-037 — the main window's Tab cycle. Tab and Shift+Tab move between the window's SECTIONS, in a fixed order,
- * wrapping at the ends; inside a section the arrow keys move (a group's Left and Right, a list's Up and Down). Each
- * section a keyboard is in is drawn selected on its own.
+ * App Mode (`keyboard-mode.ts`): the main window's Tab cycle. Tab and Shift+Tab move between the window's SECTIONS, in
+ * a fixed order, wrapping at the ends; inside a section the arrow keys move (a group's Left and Right, a list's Up and
+ * Down). Each section a keyboard is in is drawn selected on its own. The same listeners run the other modes' Tab (a
+ * panel's stops in Panel Mode, the tab's panels in Workspace Mode) and Esc, one mode out.
  *
  * A section is named by `data-section` on the element(s) that hold it, or is a tab group (`data-tab-group`,
- * `tab-groups.ts`), whose name is the section's. Its Tab stop is the element marked `data-section-stop` (the active
- * panel's frame), else its first element with `tabIndex >= 0`: a group's current member, a list's current row. A
- * section with no stop — a collapsed pane's list, a minimised panel — is skipped.
+ * `tab-groups.ts`), whose name is the section's. Its Tab stop is the element marked `data-section-stop` (the tab body,
+ * the workspace's stop), else its first element with `tabIndex >= 0`: a group's current member, a list's current row.
+ * A section with no stop — a collapsed pane's list, a minimised panel — is skipped.
  *
  * Tab is the cycle's only where the focused element is the section's own: a text field, and anything inside a
  * `data-section-content` element that is not its stop (a panel's content: a terminal, an editor, a form), keep Tab for
@@ -17,6 +18,11 @@ import { GROUP, isGroupMember, moveInTabGroup } from './tab-groups.js';
 import { trackInputModality } from './input-modality.js';
 import { installSettledFocusTracker } from './settled-focus.js';
 import { CHROME, isBodyStop, movePanelStop, panelLevelOf } from './panel-chrome.js';
+import { isPanelFrame, keyboardModeOf, stepOutOneMode, workspaceNavigator } from './keyboard-mode.js';
+import { installModeKeeper } from './mode-keeper.js';
+
+/** A terminal's surface: it keeps Esc in Panel Body Mode, for the program running in it. */
+const TERMINAL = '.xterm';
 
 /** The order Tab walks, first to last; Tab past the last returns to the first. */
 export const SECTION_ORDER = [
@@ -81,7 +87,7 @@ const TEXT_ENTRY = 'input, textarea, select, [contenteditable]:not([contentedita
 function inContent(el: Element): boolean {
   const content = el.closest('[data-section-content]');
   if (content === null || content === el) return false;
-  // A panel's header, status bar and body element are its panel-level stops, not its content. Inside the body is the
+  // A panel's header, status bar and body element are its Panel Mode stops, not its content. Inside the body is the
   // content: Tab there is the content's.
   const chrome = el.closest(`[${CHROME}]`);
   if (chrome === null || !content.contains(chrome)) return true;
@@ -167,18 +173,37 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
         // Prevented, never stopped: later listeners (the input-modality tracker among them) still see the key, and
         // every handler that would act on Tab checks `defaultPrevented`.
         e.preventDefault();
-        // At panel level, Tab cycles the panel's header, body and status bar and never leaves the panel.
+        // In Panel Mode, Tab cycles the panel's header, body and status bar and never leaves the panel.
         if (movePanelStop(target, e.shiftKey ? -1 : 1)) return;
+        // In Workspace Mode, Tab steps through the tab's panels in layout order.
+        if (isPanelFrame(target)) {
+          workspaceNavigator()?.cycle(e.shiftKey ? -1 : 1);
+          return;
+        }
         moveSection(root, target, e.shiftKey ? -1 : 1);
         return;
       }
       if (isGroupMember(target)) moveInTabGroup(e, root);
     };
+    // Esc steps out one mode, heard last: a dialog, menu, find bar, completion list or editor that uses Esc prevents
+    // it first. A terminal always keeps it, and App Mode has nowhere further out.
+    const onEscape = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target || !root.contains(target)) return;
+      // A menu or dialog closes on Esc itself, whichever listener hears it first.
+      if (target.closest('[role="menu"], [role="dialog"], [aria-modal="true"]') !== null) return;
+      const mode = keyboardModeOf(target);
+      if (mode === 'app') return;
+      if (mode === 'panelBody' && target.closest(TERMINAL) !== null) return;
+      if (stepOutOneMode(doc)) e.preventDefault();
+    };
     const onFocusIn = (e: FocusEvent): void => {
       const t = e.target instanceof Element ? e.target : null;
       const walking = !modality.pointer() && isSectionNavigation(t);
-      // A panel's body stop is drawn on its own: its section is the whole Workspace body, which would box every panel.
-      if (walking && isBodyStop(t)) markElement(root, t);
+      // A panel's frame (Workspace Mode) and its body stop (Panel Mode) are drawn on their own: their section is the
+      // whole workspace, which would box every panel.
+      if (walking && (isBodyStop(t) || isPanelFrame(t))) markElement(root, t);
       else markSection(root, walking ? sectionOf(t) : null);
     };
     const onFocusOut = (e: FocusEvent): void => {
@@ -188,12 +213,17 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
     // A press is the pointer's, even on the element that already has focus (no focusin then): the highlight goes.
     const onPress = (): void => markSection(root, null);
     win.addEventListener('keydown', onKeyDown, true);
+    win.addEventListener('keydown', onEscape);
+    // A re-render that removes the focused element keeps the keyboard in its mode (`mode-keeper.ts`).
+    const stopModeKeeper = installModeKeeper(root);
     root.addEventListener('focusin', onFocusIn);
     root.addEventListener('focusout', onFocusOut);
     root.addEventListener('pointerdown', onPress, true);
     return () => {
       modality.stop();
       win.removeEventListener('keydown', onKeyDown, true);
+      win.removeEventListener('keydown', onEscape);
+      stopModeKeeper();
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       root.removeEventListener('pointerdown', onPress, true);

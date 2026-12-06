@@ -201,7 +201,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 10;
   /* The panel's own ring colour — its project's, where it has one (054 FR-078) — so the two rings read as one. */
   border: var(--focus-ring-width) solid var(--panel-border-colour, var(--throng-colour-activePanelBorder));
   border-radius: var(--focus-ring-radius);
@@ -209,11 +209,12 @@
 }
 
 /*
- * A diagram that fills its panel (a standalone .mmd preview) is selected with its panel, and the panel's own
- * border says so: no ring of its own (MT-04 retest, 2026-10-13). After the ring above and more specific, so it
- * wins — at equal specificity the ring, declared later, drew anyway.
+ * A diagram or picture that fills its panel (a standalone .mmd, .svg or image preview) is selected with its panel when
+ * a click puts focus in it, and the panel's own border says so: no ring of its own (MT-04 retest, 2026-10-13). Reached
+ * from the keyboard, in Panel Body Mode, it draws the ring as every other content does. After the ring above and more
+ * specific, so it wins.
  */
-.preview-diagram-frame.preview-diagram-frame--fills:focus-within::after {
+.preview-diagram-frame.preview-diagram-frame--fills:not(:has(:focus-visible))::after {
   content: none;
 }
 

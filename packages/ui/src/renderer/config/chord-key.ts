@@ -1,10 +1,10 @@
-// `sameBindingSymbolOfCode` and `tier1PhysicalKey` are `@throng/core`'s own copy of these two rules
+// `panelPhysicalKey` and `tier1PhysicalKey` are `@throng/core`'s own copy of these two rules
 // (packages/core/src/config/chord-capture.ts, shared with the capture modal's `captureToken`) —
 // reused here rather than re-derived, so the renderer and core cannot drift apart on either rule
 // again the way they did (review fix round CRITICAL/MINOR): a duplicated Ctrl+Alt same-binding match
 // shipped here without core's AltGr guard, folding a German AltGr+ß or an AZERTY AltGr+= onto
 // panel.zoomOut/panel.zoomIn and eating the keystroke.
-import { hostTraits, keypadHidesShift, keypadNavKey, sameBindingSymbolOfCode, tier1PhysicalKey } from '@throng/core';
+import { ctrlAltTypes, hostTraits, keypadHidesShift, keypadNavKey, panelPhysicalKey, tier1PhysicalKey } from '@throng/core';
 
 /**
  * Whether a held Meta key is the platform's primary modifier (070 FR-029): Cmd on macOS. Elsewhere Meta is the
@@ -121,15 +121,14 @@ function samePhysicalCandidate(e: ChordEventLike): string | undefined {
     return `Ctrl+Shift+Alt+${tier1PhysicalKey(e.code, e.key)}`;
   }
 
-  // Rule 1b: the `+`/`-` key, matched physically for Ctrl+Alt without Shift — the shape
-  // `panel.zoomIn` / `panel.zoomOut` ship (`Ctrl+Alt++` / `Ctrl+Alt+-`), so the unshifted `=` key and
-  // the keypad `+` both reach it. Guarded by `sameBindingSymbolOfCode` on the PRODUCED key, not the
-  // code alone (review fix round CRITICAL): on Windows, AltGr is reported as Ctrl+Alt together (R22),
-  // so an unguarded code match would fold a German AltGr+ß (physical Minus, produces `\`) or an
-  // AZERTY AltGr+= (physical Equal, produces `}`) onto this same-binding rule and eat the keystroke.
+  // Rule 1b: the panel family, Ctrl+Alt without Shift, matched on the PHYSICAL key (083 Phases 2b and 3, decision 3):
+  // letters, digits, the `=`/`-` keys as the same-binding `+`/`-`, and the keypad. Guarded on the PRODUCED key where
+  // Ctrl+Alt types (review fix round CRITICAL): on Windows, AltGr is reported as Ctrl+Alt together (R22), so an
+  // unguarded code match would fold a German AltGr+ß (physical Minus, produces `\`) or an AZERTY AltGr+= (physical
+  // Equal, produces `}`) onto the panel zoom and eat the keystroke. The character wins there (`panelPhysicalKey`).
   if (e.ctrlKey && e.altKey && !e.shiftKey && e.code) {
-    const symbol = sameBindingSymbolOfCode(e.code, e.key);
-    if (symbol) return `Ctrl+Alt+${symbol}`;
+    const name = panelPhysicalKey(e.code, e.key, ctrlAltTypes());
+    if (name) return `Ctrl+Alt+${name}`;
   }
 
   return undefined;
@@ -170,7 +169,7 @@ function digitCandidate(e: ChordEventLike): string | undefined {
  * `chordCandidates(e)` widens matching to try the PHYSICAL key first — so a chord resolves on every
  * layout the produced-character match already covered, plus every layout it did not — while never
  * matching a symbol AltGr typed on purpose (Alt held excludes the tier-1 rule, which requires Shift
- * too; the same-binding rule's own `sameBindingSymbolOfCode` guard excludes it directly) and never
+ * too; the panel family's own `panelPhysicalKey` guard excludes it directly) and never
  * colliding with it.
  *
  * [contracts/keybindings-and-focus.md](../../../../specs/046-side-panes-and-project-list/contracts/keybindings-and-focus.md)
@@ -198,7 +197,11 @@ export function chordCandidates(event: ChordEventLike): string[] {
     /^Arrow(Left|Right|Up|Down)$/.test(e.key) ||
     // 054 FR-071a — Enter produces no character that could carry Shift: `Alt+Shift+Enter`
     // (`panel.toggleMaximise`) must not arrive as `Alt+Enter`.
-    e.key === 'Enter';
+    e.key === 'Enter' ||
+    // 083 Phases 2b and 3 — nor do PageUp and PageDown: `Ctrl+Shift+PageDown` (`tabs.next`) must not arrive as
+    // `Ctrl+PageDown`, which belongs to the terminal.
+    e.key === 'PageUp' ||
+    e.key === 'PageDown';
   candidates.push([...modifierPrefix(e, keepShift && e.shiftKey), chordKey(e)].join('+'));
 
   // Rule 4 (§2.3): duplicates removed, the physical digit token first.

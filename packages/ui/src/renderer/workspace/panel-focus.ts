@@ -156,7 +156,7 @@ export function claimPanelFrameFocus(): void {
   if (Date.now() >= frameFocusUntil) return;
   frameFocusUntil = 0;
   requestAnimationFrame(() => {
-    const frame = document.querySelector<HTMLElement>('[data-panel-host][data-section-stop="true"]');
+    const frame = document.querySelector<HTMLElement>('[data-panel-host][data-active-frame="true"]');
     const id = frame?.getAttribute('data-panel-host');
     if (id) focusFrameOf(id);
   });

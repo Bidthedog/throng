@@ -642,6 +642,8 @@ export function DiagramFrame({
         className={`preview-diagram-frame__viewport${scrolls && fitted ? ' preview-diagram-frame__viewport--fitted' : ''}`}
         // Focusable, so the panel's zoom chords and Ctrl+wheel can zoom just this diagram (A5).
         tabIndex={0}
+        // A drawing that fills its panel is the panel's content: Enter into Panel Body Mode lands here.
+        {...(fillsPanel ? { 'data-panel-focus-first': '' } : {})}
         role="group"
         aria-label={noun}
         // In place, the document's height or the fitted drawing's, at every zoom (FR-046m); maximised or

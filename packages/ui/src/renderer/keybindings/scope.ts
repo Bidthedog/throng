@@ -234,6 +234,9 @@ export function isPanelScoped(action: ActionId): boolean {
     action === 'help.open' ||
     // 067 FR-075 — Rename Tab is a window command too: it must reach the strip from a focused terminal (FR-076).
     action === 'tabs.rename' ||
+    // 083 Phases 2b and 3 — the next and previous tab are window commands for the same reason: from a terminal too.
+    action === 'tabs.next' ||
+    action === 'tabs.previous' ||
     // 070 FR-024a, FR-027 — Settings… and the `throng` command are APPLICATION commands, which macOS reaches with
     // Cmd+, from wherever the focus is, a terminal's textarea included.
     action.startsWith('app.') ||

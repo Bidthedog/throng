@@ -1,14 +1,10 @@
 /**
- * A panel's two keyboard modes.
+ * A panel's Panel Mode stops (the four keyboard modes are `keyboard-mode.ts`).
  *
- * - **App level**: the panel's frame is the Workspace body's stop. The whole panel is drawn selected, and Tab moves on
- *   to the window's next section.
- * - **Panel level**: Enter on the frame. The panel's header, body and status bar are its stops, each drawn selected on
- *   its own. Tab and Shift+Tab cycle among them and never leave the panel; Left and Right move along the header's and
- *   the status bar's buttons and stop at their ends' wrap, never leaving them. Enter on the body goes into the content.
- *
- * Select panel (Ctrl+Shift+Alt+Z) steps back out one level: from the content to the body stop, from a panel-level stop
- * to the frame.
+ * Enter on a panel's frame (Workspace Mode) enters Panel Mode: the panel's header, body and status bar are its stops,
+ * each drawn selected on its own. Tab and Shift+Tab cycle among them and never leave the panel; Left and Right move
+ * along the header's and the status bar's buttons, wrapping, never leaving them. Enter on the body enters Panel Body
+ * Mode, the content.
  *
  * Stops are found by panel id rather than inside the frame, because Focus Mode lifts a status bar out of its panel.
  */
@@ -24,7 +20,7 @@ export function panelChrome(part: 'head' | 'status', panelId: string): Record<st
 
 /**
  * The attributes of a panel's body. Not an arrow-key group: the buttons inside belong to the content. It takes focus
- * only as a panel-level stop, given a tabindex for as long as it holds focus, so a click in the content never lands on
+ * only as a Panel Mode stop, given a tabindex for as long as it holds focus, so a click in the content never lands on
  * the body element itself.
  */
 export function panelBody(panelId: string): Record<string, string> {
@@ -75,7 +71,7 @@ function focusStop(el: HTMLElement): void {
   else el.focus();
 }
 
-/** The panel whose panel-level stop `el` is on (a header or status bar control, or the body stop), or `null`. */
+/** The panel whose Panel Mode stop `el` is on (a header or status bar control, or the body stop), or `null`. */
 export function panelLevelOf(el: Element | null): string | null {
   if (!(el instanceof Element)) return null;
   const chrome = el.closest<HTMLElement>(`[${CHROME}]`);
@@ -85,19 +81,19 @@ export function panelLevelOf(el: Element | null): string | null {
   return chrome.getAttribute(OF);
 }
 
-/** A panel's frame: its app-level stop. */
+/** A panel's frame: its stop in Workspace Mode. */
 export function panelFrameOf(panelId: string, doc: Document = document): HTMLElement | null {
   return doc.querySelector<HTMLElement>(`[data-panel-host="${CSS.escape(panelId)}"]`);
 }
 
-/** The panel's panel-level stops, in order: header, body, status bar — each where it is drawn. */
+/** The panel's Panel Mode stops, in order: header, body, status bar — each where it is drawn. */
 export function panelStops(panelId: string, doc: Document = document): HTMLElement[] {
   return [chromeStop(panelId, 'head', doc), bodyStop(panelId, doc), chromeStop(panelId, 'status', doc)].filter(
     (el): el is HTMLElement => el !== null,
   );
 }
 
-/** Enter on a frame: into panel level, on the body. */
+/** Enter on a frame: into Panel Mode, on the body. */
 export function enterPanelLevel(panelId: string, doc: Document = document): boolean {
   const body = bodyStop(panelId, doc);
   if (!body) return false;
@@ -106,8 +102,8 @@ export function enterPanelLevel(panelId: string, doc: Document = document): bool
 }
 
 /**
- * Tab (`step` 1) or Shift+Tab (-1) at panel level: to the next of the panel's stops, wrapping, never out of the panel.
- * `false` when `from` is not on a panel-level stop.
+ * Tab (`step` 1) or Shift+Tab (-1) in Panel Mode: to the next of the panel's stops, wrapping, never out of the panel.
+ * `false` when `from` is not on a Panel Mode stop.
  */
 export function movePanelStop(from: Element | null, step: 1 | -1): boolean {
   const panelId = panelLevelOf(from);
@@ -120,26 +116,4 @@ export function movePanelStop(from: Element | null, step: 1 | -1): boolean {
   const next = stops[(((at < 0 ? 0 : at + step) % stops.length) + stops.length) % stops.length]!;
   focusStop(next);
   return true;
-}
-
-/**
- * Select panel (Ctrl+Shift+Alt+Z): one level out. From the content to the body stop; from a panel-level stop to the
- * frame; from anywhere else to the active panel's frame.
- */
-export function selectPanelLevelOut(doc: Document = document): void {
-  const active = doc.activeElement;
-  const host = active?.closest<HTMLElement>('[data-panel-host]') ?? null;
-  const level = panelLevelOf(active);
-  if (host !== null && level === null && active !== host) {
-    const panelId = host.getAttribute('data-panel-host');
-    const body = panelId ? bodyStop(panelId, doc) : null;
-    if (body) {
-      focusBodyStop(body);
-      return;
-    }
-  }
-  const frame =
-    (level !== null ? panelFrameOf(level, doc) : host) ??
-    doc.querySelector<HTMLElement>('[data-panel-host][data-section-stop="true"]');
-  frame?.focus();
 }

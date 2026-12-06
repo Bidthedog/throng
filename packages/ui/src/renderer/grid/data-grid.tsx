@@ -1433,6 +1433,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       data-testid={testId}
       role="grid"
       tabIndex={0}
+      // Enter into Panel Body Mode lands here, on the active cell, so the arrows move it at once.
+      data-panel-focus-first=""
       aria-rowcount={rows + 1}
       aria-colcount={cols}
       aria-multiselectable="true"

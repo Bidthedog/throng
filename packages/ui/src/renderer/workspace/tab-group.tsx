@@ -39,6 +39,7 @@ import { TabPopover, popoverTabName } from './tab-popover.js';
 import { usePanelDisplayNames } from './use-panel-display-names.js';
 import { useTabScroll } from './tab-scroll.js';
 import { TabPicker, registerTabPicker } from './tab-picker.js';
+import { WORKSPACE_STOP, enterWorkspaceMode } from '../common/keyboard-mode.js';
 import { registerTabRename } from './tab-rename.js';
 import { useWorkspace } from '../state/workspace-store.js';
 import { useProjects } from '../state/projects-store.js';
@@ -60,6 +61,7 @@ import { useMaximisedPanel, useTabMaximise } from './maximise-store.js';
 import { runningSubprocessCount } from './subprocess.js';
 import { type MenuAction } from './context-menu.js';
 import { tabContextMenu } from './tab-menu.js';
+import { stepTab } from './tab-step.js';
 import { useContextMenu } from '../context-menu-provider.js';
 import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { setActivePane } from './active-pane.js';
@@ -1769,6 +1771,7 @@ export function TabGroup(): ReactElement {
       tabId,
       destroyTabDisabled,
       destroyOthersDisabled: layout.tabs.length <= 1,
+      stepDisabled: layout.tabs.length <= 1,
       keybindings,
       detach: detach
         ? {
@@ -1781,6 +1784,7 @@ export function TabGroup(): ReactElement {
         rename: (id) => setRenamingTabId(id),
         destroyTab: (id) => void confirmCloseTab(id),
         destroyOthers: (id) => void confirmCloseOthers(id),
+        step: (id, step) => void stepTab(ws, id, step),
       },
     });
 
@@ -1973,7 +1977,23 @@ export function TabGroup(): ReactElement {
           />
         ) : null}
         {/* 054 FR-072 — `data-maximised` names the panel lifted over the body; the CSS does the rest. */}
-        <div className="tab-body" data-testid="tab-body" data-maximised={maximisedPanelId ?? undefined} data-section="workspace-body">
+        {/* App Mode's workspace stop: the tab body, one box round the whole workspace. Enter enters Workspace Mode on
+            the active panel (`common/keyboard-mode.ts`). */}
+        <div
+          className="tab-body"
+          data-testid="tab-body"
+          data-maximised={maximisedPanelId ?? undefined}
+          data-section="workspace-body"
+          {...{ [WORKSPACE_STOP]: '' }}
+          data-section-stop={activeTab ? 'true' : undefined}
+          tabIndex={activeTab ? -1 : undefined}
+          onFocus={(e) => {
+            if (e.target === e.currentTarget) setActivePane('workspace');
+          }}
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget && enterWorkspaceMode(e, activeTab?.activePanelId)) e.preventDefault();
+          }}
+        >
           {activeTab ? <SplitTree node={activeTab.root} tabId={activeTab.id} path={[]} /> : null}
           {activeTab ? <OuterEdgeZones tabId={activeTab.id} panelCount={countPanels(activeTab.root)} /> : null}
           {activeTab ? <MaximiseLayer tabId={activeTab.id} /> : null}

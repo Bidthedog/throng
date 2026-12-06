@@ -1,4 +1,4 @@
-import { panelChrome } from '../common/panel-chrome.js';
+import { panelChrome, panelLevelOf } from '../common/panel-chrome.js';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useStripMeasure } from './status-strip-measure.js';
 import { FOCUS_MODE_STRIP_CLASS, FocusModeBadge, usePanelInFocusMode } from '../workspace/focus-mode-badge.js';
@@ -354,12 +354,21 @@ export function StatusStrip({
    */
   const [encodingPicker, setEncodingPicker] = useState<EncodingPickerMode | null>(autoOpenEncodingPicker ?? null);
   const pickerOpen = languagePickerOpen || encodingPicker !== null;
+  // What held focus when a picker opened: a status bar button reached in Panel Mode gets it back when the picker closes.
+  const pickerOpener = useRef<Element | null>(null);
+  const notePickerOpener = (): void => {
+    if (!pickerOpen) pickerOpener.current = document.activeElement;
+  };
   const setPickerOpen = (open: boolean | ((was: boolean) => boolean)): void => {
     const next = typeof open === 'function' ? open(languagePickerOpen) : open;
-    if (next) setEncodingPicker(null);
+    if (next) {
+      notePickerOpener();
+      setEncodingPicker(null);
+    }
     setLanguagePickerOpen(next);
   };
   const openEncodingPicker = (mode: EncodingPickerMode): void => {
+    notePickerOpener();
     setLanguagePickerOpen(false);
     setEncodingPicker(mode);
   };
@@ -394,7 +403,11 @@ export function StatusStrip({
   useEffect(() => {
     if (wasOpen.current && !pickerOpen) {
       onPickerClosed?.();
-      focusPanel(panelId);
+      // Opened from its status bar button in Panel Mode, focus goes back to that button, on Esc or a choice alike.
+      const opener = pickerOpener.current;
+      pickerOpener.current = null;
+      if (opener instanceof HTMLElement && opener.isConnected && panelLevelOf(opener) === panelId) opener.focus();
+      else focusPanel(panelId);
     }
     wasOpen.current = pickerOpen;
   }, [pickerOpen, onPickerClosed, panelId]);

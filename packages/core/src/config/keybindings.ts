@@ -186,6 +186,13 @@ export type ActionId =
    */
   | 'tabs.rename'
   /*
+   * 083 Phases 2b and 3 (decision 2) — the next and the previous tab in the strip, wrapping at its ends. Window-handled
+   * and live everywhere, like the other tab commands. Ctrl+Shift+PageDown / Ctrl+Shift+PageUp, a recorded exception:
+   * the decision's Ctrl+PageDown / Ctrl+PageUp are PSReadLine's ScrollDisplayDownLine / ScrollDisplayUpLine on Windows.
+   */
+  | 'tabs.next'
+  | 'tabs.previous'
+  /*
    * 033 US1 (#219) — open any file in the current project by typing part of its path.
    *
    * A NEW `navigate.` namespace rather than an existing one, and the reason is mechanical rather
@@ -447,6 +454,9 @@ export const COMMAND_SCOPES: CommandScopes = {
   // PANELS would make it dead in the file tree, which is precisely where a user loses their place.
   'tabs.openPicker': EVERYWHERE,
   'tabs.rename': EVERYWHERE,
+  // 083 Phases 2b and 3 — from any surface, a terminal included, as the tab picker and rename are.
+  'tabs.next': EVERYWHERE,
+  'tabs.previous': EVERYWHERE,
   // 033 US1 (#219, FR-003): Quick Open answers the same from a terminal, an editor or the tree, so
   // it is EVERYWHERE — a chord that only worked in some of them would need the user to know which.
   'navigate.quickOpen': EVERYWHERE,
@@ -619,21 +629,23 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     // 054 FR-071a — Visual Studio's full-screen toggle, by the maintainer's choice; a Principle IV
     // recorded exception (v5.10.0). A brand-new command on a chord no shipped row held: no bump.
     'panel.toggleMaximise': ['Shift+Alt+Enter'],
-    // v1 review (2026-11-28) — tier 2, acting on the panel that holds focus; G is Go to Next Marked Panel's letter one
-    // modifier down. AltGr+G types no character on UK, German, French, Spanish, Italian, Nordic or Polish; Czech and
-    // Hungarian type `]` there and lose it. In a terminal it displaces only readline's Meta+Ctrl+G, an alias of
-    // Ctrl+G's abort. A brand-new command on a chord no shipped row held: the per-read fill supplies it, no bump.
-    'panel.toggleFlag': ['Ctrl+Alt+G'],
-    // Keyboard move-focus (012) — TIER 1 (046, FR-102): Ctrl+Shift+Alt+Arrow*, freeing the plain
-    // Ctrl+Alt+Arrow family back to the editor/shell. Arrow tokens use the produced key names
-    // (`Arrow*`). The cycle chords are a RECORDED EXCEPTION (FR-103) and keep their pre-round
+    // 083 Phases 2b and 3 (maintainer, 2026-12-06) — the panel family, acting on the panel that holds focus; F for flag,
+    // moved from G (v1 review). AltGr+F types no character on Windows' UK, German, French, Spanish, Italian, Nordic or
+    // Polish layouts; Czech and Hungarian type `[` there and lose it, as they lost `]` on G. In a terminal it displaces
+    // readline's Meta+Ctrl+F (shell-forward-word) and Emacs's forward-sexp. macOS keeps Option+Cmd+G
+    // (MACOS_BINDING_OVERRIDES): Option+Cmd+F is Replace there. Shipped-defaults version 50 moves a saved Ctrl+Alt+G.
+    'panel.toggleFlag': ['Ctrl+Alt+F'],
+    // Keyboard move-focus (012) — TIER 1 (046, FR-102). 083 Phases 2b and 3 (decision 1): I, J, K and L, laid out like
+    // the arrows, are the first chord on every platform, and the arrows stay as a second chord (a recorded exception to
+    // the one-chord rule). Linux drops the arrows, which GNOME takes to move the window to another workspace
+    // (LINUX_BINDING_OVERRIDES). Arrow tokens use the produced key names (`Arrow*`). The cycle chords are a RECORDED EXCEPTION (FR-103) and keep their pre-round
     // Ctrl+`/Ctrl+Shift+` form: the BACKTICK key, normalised to `` ` `` from its physical key
     // (renderer `chordKey`) so `Ctrl+Shift+`` works on every layout — Shift+backtick is `~` on US
     // but `¬` on UK, so a produced-character token isn't portable. All rebindable in the editor.
-    'focus.left': ['Ctrl+Shift+Alt+ArrowLeft'],
-    'focus.right': ['Ctrl+Shift+Alt+ArrowRight'],
-    'focus.up': ['Ctrl+Shift+Alt+ArrowUp'],
-    'focus.down': ['Ctrl+Shift+Alt+ArrowDown'],
+    'focus.left': ['Ctrl+Shift+Alt+J', 'Ctrl+Shift+Alt+ArrowLeft'],
+    'focus.right': ['Ctrl+Shift+Alt+L', 'Ctrl+Shift+Alt+ArrowRight'],
+    'focus.up': ['Ctrl+Shift+Alt+I', 'Ctrl+Shift+Alt+ArrowUp'],
+    'focus.down': ['Ctrl+Shift+Alt+K', 'Ctrl+Shift+Alt+ArrowDown'],
     'focus.cycle': ['Ctrl+`'],
     'focus.cycleBack': ['Ctrl+Shift+`'],
     // 046 iterate round 1 (FR-102) — TIER 1, alongside the rest of the navigation family; moved
@@ -659,9 +671,12 @@ const WINDOWS_BINDINGS: PlatformBindings = {
      * choice of Ctrl+Alt+B versus Ctrl+Alt+B simply being the default when the file was written, so
      * rewriting it would silently override some users' decisions in order to help others (026
      * FR-030).
+     *
+     * 083 Phases 2b and 3 (decision 5) — U and O, either side of I, each on the side of the window its pane sits, so
+     * J and K are free for the panel moves. Saved installs move through shipped-defaults version 48's guarded rewrite.
      */
-    'view.toggleProjects': ['Ctrl+Shift+Alt+J'],
-    'view.toggleExplorer': ['Ctrl+Shift+Alt+K'],
+    'view.toggleProjects': ['Ctrl+Shift+Alt+U'],
+    'view.toggleExplorer': ['Ctrl+Shift+Alt+O'],
     // 055 R12 — tier 1 like the pane toggles. Y, not 055's R: GNOME keeps R, and a chord is the same on every platform
     // where it can be (062 FR-034a).
     'view.resourceMonitor': ['Ctrl+Shift+Alt+Y'],
@@ -707,6 +722,12 @@ const WINDOWS_BINDINGS: PlatformBindings = {
      */
     'tabs.openPicker': ['Ctrl+Shift+Alt+T'],
     'tabs.rename': ['Ctrl+Shift+Alt+F2'],
+    // 083 Phases 2b and 3 (decision 2, maintainer 2026-12-06) — a recorded exception outside the window family. VS
+    // Code's Ctrl+PageDown / Ctrl+PageUp are PSReadLine's ScrollDisplayDownLine / ScrollDisplayUpLine on Windows, Vim's
+    // tab switch and Emacs's sideways scroll. With Shift added no default line editor or common TUI reads them:
+    // PSReadLine (all three edit modes), cmd, readline, zsh, fish, nushell's reedline, Vim, Neovim and tmux.
+    'tabs.next': ['Ctrl+Shift+PageDown'],
+    'tabs.previous': ['Ctrl+Shift+PageUp'],
     /*
      * 033 / FR-002 — Quick Open. `Ctrl+Shift+T` is the chord this gesture carries in every editor a
      * user is likely to arrive from, and it is in neither the reserved nor the shadowable terminal
@@ -915,19 +936,25 @@ export const DESKTOP_RESERVED_CHORDS: Readonly<Partial<Record<OsName, readonly s
 };
 
 /**
- * Reserved chords the keypad still reaches. The desktop holds the arrow keys' own keysyms, while the keypad's 2, 4, 6
- * and 8 under these modifiers arrive reporting the same arrow, NumLock on or off (measured on GNOME, 062 MT-04), and
- * `tier1PhysicalKey` reads them as that arrow. So these work from the keypad and from no other key.
+ * Reserved chords a default may still use because the keypad reaches them. Empty, and kept empty: no default depends
+ * on the keypad (083 Phases 2b and 3, decision 1). The keypad's 2, 4, 6 and 8 under Ctrl+Shift+Alt arrive reporting
+ * the arrow they carry (062 MT-04), so the panel moves once shipped the arrows on Linux and worked there from the
+ * keypad alone. They take I, J, K and L now, and no Linux default sits on a chord the desktop reserves.
  */
 export const KEYPAD_REACHABLE_CHORDS: Readonly<Partial<Record<OsName, readonly string[]>>> = {
-  linux: ['Ctrl+Shift+Alt+ArrowUp', 'Ctrl+Shift+Alt+ArrowDown', 'Ctrl+Shift+Alt+ArrowLeft', 'Ctrl+Shift+Alt+ArrowRight'],
+  linux: [],
 };
 
 /**
- * Where Linux differs, and only there (062 FR-034): a default the desktop reserves and nothing else reaches. There are
- * none today. The focus moves share Windows' chords, which on Linux come from the keypad ({@link KEYPAD_REACHABLE_CHORDS}).
+ * Where Linux differs, and only there (062 FR-034): a default the desktop reserves. GNOME takes Ctrl+Shift+Alt with
+ * the arrows, so the panel moves keep only their letter chords (083 Phases 2b and 3, decision 1).
  */
-export const LINUX_BINDING_OVERRIDES: Readonly<Record<string, readonly string[]>> = {};
+export const LINUX_BINDING_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
+  'focus.left': ['Ctrl+Shift+Alt+J'],
+  'focus.right': ['Ctrl+Shift+Alt+L'],
+  'focus.up': ['Ctrl+Shift+Alt+I'],
+  'focus.down': ['Ctrl+Shift+Alt+K'],
+};
 
 const LINUX_BINDINGS: PlatformBindings = {
   ...WINDOWS_BINDINGS,
@@ -1006,11 +1033,15 @@ export function ctrlToMeta(token: string): string {
  * - Taken from macOS's own text navigation, which Option+Arrow drives in every text field: `navigate.back`/`forward`
  *   take Cmd+[ and Cmd+] (the Mac convention for back and forward), and the column-select moves take
  *   Ctrl+Shift+Option+Arrow, so Option+Arrow and Shift+Option+Arrow still move and select by word.
+ * - Taken by another throng default: `panel.toggleFlag` keeps Option+Cmd+G, because its Ctrl+Alt+F lands on Replace's
+ *   Option+Cmd+F.
  */
 export const MACOS_BINDING_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   'focus.cycle': ['Ctrl+`'],
   'focus.cycleBack': ['Ctrl+Shift+`'],
   'search.replace': ['Alt+Meta+F'],
+  // The flag's Ctrl+Alt+F would land on Replace's Option+Cmd+F, so the flag keeps the G it shipped with.
+  'panel.toggleFlag': ['Alt+Meta+G'],
   // F11 is Show Desktop on macOS; Ctrl+Cmd+F is the system's own full-screen chord.
   'view.fullscreen': ['Ctrl+Meta+F'],
   'markdown.toggleSection': ['Ctrl+M,M'],
@@ -1506,6 +1537,8 @@ export const WINDOW_HANDLED_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'panel.splitLeft',
   'panel.destroy',
   'tabs.rename',
+  'tabs.next',
+  'tabs.previous',
   'panel.toggleMaximise',
   'panel.toggleFlag',
   'app.settings',

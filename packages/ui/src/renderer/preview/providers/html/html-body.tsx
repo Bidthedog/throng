@@ -369,6 +369,8 @@ export function HtmlBody({
           key={frameBase.generation}
           ref={frameRef}
           className="preview-html__frame"
+          // Enter into Panel Body Mode lands in the page, so it scrolls and its links take Tab.
+          data-panel-focus-first=""
           // #754 — the frame draws no tooltip over the page; the page's own titles are the only hovers (#718). Screen
           // readers get its name from aria-label. The empty title stops the window's popup and the OS from taking a
           // title from an element around the frame.

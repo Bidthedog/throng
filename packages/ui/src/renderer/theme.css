@@ -797,10 +797,25 @@ textarea,
   z-index: 40;
   border-radius: var(--focus-ring-radius);
 }
+/* App Mode: the tab body is the workspace's stop, one box round the whole workspace, drawn above the panels. */
 .tab-body[data-section-focus='true'] {
   outline: none;
 }
-/* A panel's body at panel level is drawn on its own. Its content (an editor, a terminal) fills it and would paint over
+.tab-body[data-section-focus='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder, #6aa3ff);
+  pointer-events: none;
+  z-index: 40;
+  border-radius: var(--focus-ring-radius);
+}
+/* Workspace Mode: the highlighted panel's frame, its own border in the highlight colour. */
+.panel-box[data-section-focus='true'] {
+  outline: none;
+  border-color: var(--throng-colour-activePanelBorder, #6aa3ff);
+}
+/* Panel Mode: a panel's body is drawn on its own. Its content (an editor, a terminal) fills it and would paint over
    an outline, so the box is an overlay above it. */
 .panel-box__body[data-section-focus='true'] {
   position: relative;
@@ -814,9 +829,6 @@ textarea,
   pointer-events: none;
   z-index: 40;
   border-radius: var(--focus-ring-radius);
-}
-.tab-body[data-section-focus='true'] .panel-box--active {
-  border-color: var(--throng-colour-activePanelBorder, #6aa3ff);
 }
 
 /* 083 FR-024 — a row control reached with Left or Right wears the same ring. */

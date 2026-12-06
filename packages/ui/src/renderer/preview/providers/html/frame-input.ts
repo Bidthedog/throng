@@ -20,6 +20,7 @@
  */
 
 import { installNoMiddlePaste } from '../../../common/no-middle-paste.js';
+import { bodyTabStops } from '../../../common/panel-tab-stop.js';
 
 /** Whether a key in the page is the app's: a key down that is a chord with Ctrl, Alt or Meta, or a function key. */
 export function isAppKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey'>): boolean {
@@ -68,6 +69,28 @@ function replay(frame: HTMLIFrameElement, original: Event, copy: Event): void {
  * listener; the document's own unload takes them anyway. (No `AbortSignal`: the document is another realm's, and
  * not every DOM accepts this realm's signal there.)
  */
+const PAGE_TAB_STOPS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex], [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * Tab in Panel Body Mode never leaves the panel's body, and goes round it: past the page's last stop to the body's
+ * first control outside the page (a notice's buttons), and Shift+Tab before the page's first stop to the body's last.
+ * A body with nothing else wraps inside the page. A page with no stop keeps focus where it is.
+ */
+function keepTabInPage(frame: HTMLIFrameElement, doc: Document, e: KeyboardEvent): void {
+  const stops = Array.from(doc.querySelectorAll<HTMLElement>(PAGE_TAB_STOPS)).filter(
+    (el) => el.tabIndex >= 0 && el.getClientRects().length > 0,
+  );
+  const at = stops.indexOf(doc.activeElement as HTMLElement);
+  const atEdge = e.shiftKey ? at <= 0 : at === stops.length - 1;
+  if (!atEdge) return;
+  e.preventDefault();
+  const body = frame.closest<HTMLElement>('[data-panel-chrome="body"]');
+  const others = body === null ? [] : bodyTabStops(body).filter((el) => el !== frame);
+  const outside = e.shiftKey ? others[others.length - 1] : others[0];
+  if (outside) outside.focus();
+  else (e.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+}
+
 export function listenToFrameInput(frame: HTMLIFrameElement, doc: Document): () => void {
   const removers: (() => void)[] = [];
   const on = <K extends keyof DocumentEventMap>(type: K, fn: (e: DocumentEventMap[K]) => void, passive?: false): void => {
@@ -78,7 +101,13 @@ export function listenToFrameInput(frame: HTMLIFrameElement, doc: Document): () 
   on(
     'keydown',
     (e) => {
-      if (!isAppKey(e)) return;
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        keepTabInPage(frame, doc, e);
+        return;
+      }
+      // A plain Esc too: where the page leaves it unused, it steps out of Panel Body Mode as it does anywhere else.
+      const plainEscape = e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+      if (!isAppKey(e) && !plainEscape) return;
       replay(
         frame,
         e,

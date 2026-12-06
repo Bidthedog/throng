@@ -50,10 +50,20 @@
   outline: none;
 }
 
+/* The keyboard's ring, drawn on the view as an overlay: an outline on the scroller sat under its pages' positioned
+   text layers and the toolbar. */
 .preview-pdf:focus-visible {
-  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
-  outline-offset: calc(-1 * var(--focus-ring-width));
+  outline: none;
+}
+
+.preview-pdf-view:has(> .preview-pdf:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   border-radius: var(--focus-ring-radius);
+  pointer-events: none;
 }
 
 /* FR-062c — the layout control's group, set apart from the zoom controls. */

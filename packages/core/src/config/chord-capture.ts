@@ -166,6 +166,52 @@ export function tier1PhysicalKey(code: string, key: string): string {
   return code;
 }
 
+/** What a main-block key types with no third-level character: an ASCII letter, its digit, or the US `=`/`+` and `-`/`_`. */
+function typesPlainly(code: string, key: string): boolean {
+  if (/^Key[A-Z]$/.test(code)) return /^[a-z]$/i.test(key);
+  if (/^Digit[0-9]$/.test(code)) return key === code.slice(5);
+  if (code === 'Equal') return key === '=' || key === '+';
+  if (code === 'Minus') return key === '-' || key === '_';
+  return false;
+}
+
+/**
+ * The panel family's key NAME for a Ctrl+Alt press without Shift (083 Phases 2b and 3, decision 3), or `undefined`
+ * where the press must stay a produced-character match.
+ *
+ * The panel family is matched on the physical key, as the window family is: a letter by its US position, a digit by
+ * the digit, the `=` and `-` keys as the same-binding `+` and `-`, and the keypad as {@link sameBindingSymbolOfCode}
+ * names it. So `Ctrl+Alt++` fires from the key right of 0 on a Swiss-German keyboard, and `Ctrl+Alt+0` from the 0 key
+ * on French and Czech, where the digit needs Shift.
+ *
+ * Where `Ctrl+Alt` types a character (`altGrTypes`: Windows, where Ctrl+Alt IS AltGr), the character wins: a main-block
+ * press that reports anything but its plain character (`\` on German ß, `@` on AZERTY 0, `]` on Czech G) is left to
+ * the produced-character match, which no default holds, so the character is typed. A dead key counts as typing, since
+ * it composes the next character. Linux keeps AltGr a key of its own, so Ctrl+Alt types nothing there and every press
+ * is physical.
+ *
+ * Exported so `packages/ui/src/renderer/config/chord-key.ts` (the resolvers) and {@link captureToken} (the capture
+ * modal) share the one rule.
+ */
+export function panelPhysicalKey(code: string, key: string, altGrTypes: boolean): string | undefined {
+  if (code.startsWith('Numpad')) return sameBindingSymbolOfCode(code, key);
+  let name: string;
+  if (/^Key[A-Z]$/.test(code)) name = code.slice(3);
+  else if (/^Digit[0-9]$/.test(code)) name = code.slice(5);
+  else if (code === 'Equal') name = '+';
+  else if (code === 'Minus') name = '-';
+  else return undefined;
+  // A dead key composes the next character, so on AltGr it counts as typing one.
+  const typesCharacter = key === 'Dead' || ([...key].length === 1 && !typesPlainly(code, key));
+  if (altGrTypes && typesCharacter) return undefined;
+  return name;
+}
+
+/** Whether Ctrl+Alt types a character on this host: on Windows it is AltGr (046 R22). */
+export function ctrlAltTypes(): boolean {
+  return hostTraits().os === 'windows';
+}
+
 /**
  * Build the canonical chord token for a capture event:
  * `Ctrl+Shift+Alt+Meta+<key>` (only the pressed parts). A held modifier key is
@@ -184,7 +230,8 @@ export function tier1PhysicalKey(code: string, key: string): string {
  *  2. Ctrl+Alt without Shift: the `+`/`-` same-binding rule, so the keypad and the unshifted `=`/`-`
  *     keys record the SAME token `panel.zoomIn`/`panel.zoomOut` ship — plus, as of 046 iterate round
  *     2 (FR-114), the keypad `Numpad0` recording its OWN literal token, `panel.zoomReset`'s shipped
- *     key, never folded onto the main-row `0`.
+ *     key, never folded onto the main-row `0`. Widened by 083 Phases 2b and 3 to the whole panel family:
+ *     letters, digits, `=` and `-` by the physical key, unless AltGr typed a character ({@link panelPhysicalKey}).
  *
  * Without a `code` (an existing caller that never sends one), the produced-character form below
  * stands exactly as it always has — backward compatible by construction.
@@ -200,9 +247,11 @@ export function captureToken(event: CaptureEvent): string {
   if (ev.ctrl && ev.shift && ev.alt && !ev.meta && ev.code) {
     return normalizeToken(`Ctrl+Shift+Alt+${tier1PhysicalKey(ev.code, ev.key)}`);
   }
-  if (ev.ctrl && ev.alt && !ev.shift && ev.code) {
-    const symbol = sameBindingSymbolOfCode(ev.code, ev.key);
-    if (symbol) return normalizeToken(`Ctrl+Alt+${symbol}`);
+  if (ev.ctrl && ev.alt && !ev.shift && !ev.meta && ev.code) {
+    // 083 Phases 2b and 3 (decision 3): the panel family is recorded by the physical key too, unless AltGr typed a
+    // character there, exactly as the resolvers match it.
+    const name = panelPhysicalKey(ev.code, ev.key, ctrlAltTypes());
+    if (name) return normalizeToken(`Ctrl+Alt+${name}`);
   }
   const parts: string[] = [];
   if (ev.ctrl) parts.push('Ctrl');
