@@ -29,7 +29,7 @@ gh workflow run pipeline.yml --ref <branch> -f stages=contract -f platforms=wind
 The inputs (`stages`, `platforms`, `e2e_filter`, `test_filter`, `shards`, `stress_*`, `hand_tests`,
 `trace`, `run_to_completion`) are declared, each with its description, under `workflow_dispatch:
 inputs` in `.github/workflows/pipeline.yml`. A run with every stage and
-platform and no filter is named `pipeline (full)`, and only that run says done.
+platform and no filter is named `pipeline (full)`: the nightly, and the run inside every release.
 
 **Fail fast or run to completion — choose per dispatch.**
 
@@ -37,7 +37,7 @@ platform and no filter is named `pipeline (full)`, and only that run says done.
   after a broad or cross-cutting change, or a backlog of failures expected. One run then reports every failure, where
   fail-fast reports one per round (a hosted macOS round is ~20 minutes).
 - **Fail fast (the default)** when the point is to PROVE something: a fix for one known failure, a narrowed
-  `e2e_filter` run, the done-ness run on a tree believed green, or a stress run. The first failure is the answer, and
+  `e2e_filter` run, or a stress run. The first failure is the answer, and
   stopping there frees the runners.
 
 **Dispatch one pipeline per branch at a time.** A newer dispatch on the same branch cancels the one
