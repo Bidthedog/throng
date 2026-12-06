@@ -36,7 +36,7 @@ Closes #
 - [ ] Unit and component tests — green in PR CI
 - [ ] Contract tests and the critical-path integration subset — green in PR CI
 - [ ] E2E — every spec file this PR changes is green in PR CI's `E2E (changed specs)` job, or the PR changes none
-- [ ] Windows- or macOS-specific behaviour verified by a `pipeline.yml` dispatch for that platform, **or** N/A — link the run: `________`
+- [ ] Windows- or macOS-specific behaviour verified by a `pipeline.yml` dispatch narrowed to that platform, **or** N/A — link the run: `________`
 - [ ] Every change ships passing coverage at the **lowest layer that can prove it**, and no E2E test is added for what a lower layer could assert (constitution Principle V).
 - [ ] New OS-abstraction seams have **contract tests**.
 - [ ] `@admin` / elevation-dependent behaviour verified by the `admin` job of a `pipeline.yml` dispatch, **or** N/A — link its run: `________`

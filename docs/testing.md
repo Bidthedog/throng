@@ -3,7 +3,7 @@
 # Testing
 
 throng has five test layers. This page says which one a test belongs at, how to run each, and what
-establishes that work is done. How to run tests *in practice* — without leaving processes behind,
+establishes that a pull request is done. How to run tests *in practice* — without leaving processes behind,
 without saturating the machine, and how to diagnose a flake — lives in the
 [`throng-testing` skill](../.claude/skills/throng-testing/SKILL.md) and its
 [references](#where-the-detail-lives).
@@ -96,13 +96,15 @@ The environment variables that tune a run (tier, workers, retries, opt-in suites
 | `pipeline.yml` | nightly on master, and on dispatch | every layer on Windows, Linux and macOS, every E2E test sharded per platform, `@admin`, calibration, and every artifact built and verified; publishes nothing | dispatch: yes; nightly: no, it reports every failure on one issue |
 | `release.yml` | a pushed `v*` tag only | the full pipeline, then signing, publishing and the package repositories | yes |
 
-Nothing runs on a push to master. A change that is Windows- or macOS-specific gets a `pipeline.yml`
-dispatch for that platform before it merges, because pull-request CI cannot see it.
+Nothing runs on a push to master. A pull request merges on a green `CI verdict`. What pull-request CI
+cannot see (Windows, macOS, `@admin`) is checked with a `pipeline.yml` dispatch narrowed to it while
+fixing it, and by the nightly and every release.
 
-## The full pipeline — what says the work is done
+## The full pipeline — nightly and release
 
-A green full `pipeline.yml` run on the commit is what establishes done-ness. Dispatch it against a
-pushed ref:
+The full `pipeline.yml` runs nightly on master and inside every release, where the tag's `release.yml`
+run is it: a tag whose run fails before it publishes is fixed, deleted and tagged again at the same
+version. A dispatch, narrowed with its inputs, is for debugging what pull-request CI cannot see:
 
 ```bash
 gh workflow run pipeline.yml --ref <branch>
@@ -111,7 +113,7 @@ gh run view <run-id> --json status,conclusion --jq '"\(.status)/\(.conclusion)"'
 ```
 
 Take the verdict from `gh run view`, not from the watch's exit code, and quote the run URL and the SHA
-when reporting done. A failed dispatch concludes `cancelled`: its first failing job dispatches `fail-fast.yml`,
+when reporting it. A failed dispatch concludes `cancelled`: its first failing job dispatches `fail-fast.yml`,
 which cancels the rest once that job has finished, so the failed job is the one whose own conclusion is `failure`. Its inputs select what runs — `stages`, `platforms`, `e2e_filter`,
 `test_filter`, `shards`, `stress_spec` / `stress_grep` / `stress_rounds` to repeat one test (on `windows`, `linux`, `macos-current` or `macos-previous`) with
 retries off, and `run_to_completion` to let every job and test finish, as the nightly does, so one run shows every
