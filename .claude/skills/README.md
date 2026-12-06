@@ -14,6 +14,7 @@ parallelism, never the default route into an area.
 | `throng-daemon-persistence` | daemon process, named-pipe RPC, `ipc-contract`, SQLite schema and migrations |
 | `throng-terminal-pty` | node-pty/ConPTY, PTY agent, elevation, orphan hygiene, xterm, terminal keyboard |
 | `throng-renderer-ui` | React renderer, panes/tabs/panels, menus, theming and icon controls |
+| `throng-keyboard-navigation` | Tab's section ring, arrows inside sections, Enter on tabs and panels, what keeps focus, focus rings and section boxes |
 | `throng-editor-documents` | CodeMirror 6, document authority, dirty/undo/save, language and indent |
 | `throng-config-preferences` | settings, keybindings, themes, metadata registries, preferences editors |
 | `throng-explorer-fileops` | explorer tree, watchers, file operations, recycle bin, fileop undo |
