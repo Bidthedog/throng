@@ -2,8 +2,9 @@
  * The keys a surface handles itself, outside Key Bindings, as a menu row shows them (maintainer's v1 review, #732).
  *
  * Cut, Copy, Paste, Select All, Undo and Redo keep fixed native chords in the editor (CodeMirror's `Mod-` keymap,
- * FR-017c), the CSV grid (`grid/data-grid.tsx`), a preview body (the browser's own) and the terminal's paste
- * (`terminal/paste-chord.ts`). There is no ActionId to resolve, so a menu row names the key here, once, in the form
+ * FR-017c), the CSV grid (`grid/data-grid.tsx`) and a preview body (the browser's own). The terminal's paste is a
+ * command (`terminal.paste`, 083 re-plan row 15), so its menu row shows the bound chord instead. There is no ActionId
+ * to resolve, so a menu row names the key here, once, in the form
  * the user presses on this platform: `Ctrl+…` on Windows and Linux, `Cmd+…` on macOS, where every one of those
  * surfaces answers to Cmd (`Mod-`, `metaKey`, the platform's clipboard events). Redo on macOS is Shift+Cmd+Z, the Mac
  * convention, which the editor binds (`mac: 'Mod-Shift-z'`) and the grid accepts.

@@ -50,6 +50,7 @@ import { showCopiedFlyout } from './copied-flyout.js';
 import { effectiveToastDurationMs, toastPointerHoldEnabled } from './toast-duration.js';
 import { IconButton } from './icon-button.js';
 import { useHoverIntent } from './use-hover-intent.js';
+import { installSettledFocusTracker, settledFocus } from './settled-focus.js';
 import {
   headingIsPlace,
   noticeHeading,
@@ -582,6 +583,9 @@ const PULSE_MS = 600;
  */
 let focusOrigin: HTMLElement | null = null;
 
+// Where focus goes back to when the origin is gone (083 re-plan row 24): recorded from the window's start.
+if (typeof document !== 'undefined') installSettledFocusTracker(document);
+
 /**
  * Move focus to the most recent notice's list (FR-020).
  *
@@ -645,21 +649,17 @@ function restoreFocusFromNotice(): void {
     return;
   }
   /*
-   * The application root, found STRUCTURALLY rather than by a selector.
-   *
-   * A first attempt looked for `[data-testid="workspace"], main, #root`, and it was the wrong shape
-   * of answer: a fallback that depends on a particular element existing fails exactly when the tree
-   * is unusual, which is the case it is for. The root is whatever body child is not the notice stack
-   * the user is trying to leave.
+   * 083 re-plan row 24 — the control the keyboard last settled on outside the notice stack, a menu or a dialog
+   * (`settled-focus.ts`): where the user was before Tab brought them here. It replaced the body's first child, which
+   * put focus on the window shell, where no section is drawn and no keyboard mode holds.
    */
-  const fallback = [...document.body.children].find(
-    (el): el is HTMLElement => el instanceof HTMLElement,
-  );
-  if (!fallback) return;
-  // `focus()` is a no-op on an element with no tabindex, and `-1` makes it programmatically
-  // focusable without adding a tab stop the user would then have to tab past.
-  if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
-  fallback.focus();
+  settledFocus()?.focus();
+}
+
+/** 083 re-plan row 24 — the id of the toast card that holds focus, or `null`. */
+function focusedNoticeId(): string | null {
+  const active = document.activeElement;
+  return active instanceof HTMLElement ? (active.closest('.notices > .notice')?.getAttribute('data-notice-id') ?? null) : null;
 }
 
 export function NotificationProvider({ children }: { children: ReactNode }): ReactElement {
@@ -898,6 +898,10 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
 
   /** Mirror the authoritative list into state. The ref moves first; rendering follows it. */
   const publish = useCallback((next: Notice[]) => {
+    // 083 re-plan row 24 — a toast leaving while it holds focus (Dismiss, a clear, an update that drops it) hands focus
+    // back as Esc does, before its card goes, never to the page.
+    const focused = focusedNoticeId();
+    if (focused !== null && !next.some((n) => n.id === focused)) restoreFocusFromNotice();
     live.current = next;
     setNotices(next);
   }, []);
@@ -1499,16 +1503,23 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
             }
             // Keyboard parity: the focused CARD (not a button inside it, which has its own Enter) activates.
             tabIndex={linkOf(n) ? 0 : undefined}
-            onKeyDown={
-              linkOf(n)
-                ? (e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key !== 'Enter' && e.key !== ' ') return;
-                    e.preventDefault();
-                    linkOf(n)?.();
-                  }
-                : undefined
-            }
+            onKeyDown={(e) => {
+              /* 041 FR-022, 083 re-plan row 24 — Esc anywhere in the card (the card, its list, Copy, Dismiss, its own
+                 controls) gives focus back to where it came from. Bound on the card rather than the window so it never
+                 swallows an Escape meant for a modal or a find bar; one a control inside already used is left alone. */
+              if (e.key === 'Escape') {
+                if (e.defaultPrevented) return;
+                e.preventDefault();
+                e.stopPropagation();
+                restoreFocusFromNotice();
+                return;
+              }
+              if (!linkOf(n) || e.target !== e.currentTarget) return;
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              linkOf(n)?.();
+            }}
+            data-notice-id={n.id}
             data-testid={n.testId ?? `notice-${n.severity}`}
             /* 068 FR-021/FR-022 — the pointer over the card, or keyboard focus anywhere inside it, holds
                the toast open; leaving restarts the full duration. `onFocus`/`onBlur` bubble in React (they
@@ -1748,14 +1759,7 @@ function AffectedList({
          because jsdom applies no CSS — and Constitution V reserves E2E for what no cheaper layer can
          observe. This attribute is the contract; `notification.css` decides how it looks. */
       data-focusable="true"
-      /* 041 FR-022 — Escape gives focus back to wherever the binding was pressed from. Bound here
-         rather than on the window so it cannot swallow an Escape meant for a modal or a find bar,
-         which the spec's Assumptions single out as taking precedence. */
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return;
-        e.stopPropagation();
-        restoreFocusFromNotice();
-      }}
+      /* 041 FR-022 — Escape here gives focus back through the card's own handler (083 re-plan row 24). */
     >
       {groups.map((group) => (
         <div className="notice__affected-group" key={group.tabId}>

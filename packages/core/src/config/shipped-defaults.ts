@@ -453,7 +453,12 @@ import { setAtPath } from './metadata.js';
 // Bumped by 083 Phases 2b and 3 (49 → 50): a KEYBINDINGS payload. `panel.toggleFlag` moves from Ctrl+Alt+G to
 // Ctrl+Alt+F on Windows and Linux; macOS keeps Option+Cmd+G, as Option+Cmd+F is Replace. Every earlier version since
 // the v1 review wrote the row, so it moves only through the guarded rewrite: {@link V49_KEYBINDINGS}.
-export const SHIPPED_DEFAULTS_VERSION = 50;
+// Bumped by 083 slice 2 (50 → 51): a KEYBINDINGS payload. `terminal.scrollToTop` / `terminal.scrollToBottom` move from
+// Ctrl+Home / Ctrl+End to Ctrl+Shift+Home / Ctrl+Shift+End on Windows and Linux, as PSReadLine and cmd delete typed input
+// on the old pair; macOS keeps Cmd+Home / Cmd+End. Every earlier version wrote both rows, so they move only through the
+// guarded rewrite: {@link V50_KEYBINDINGS}. The new terminal, editor, search and File Explorer commands reach saved files
+// through the per-read fill.
+export const SHIPPED_DEFAULTS_VERSION = 51;
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's
@@ -1078,6 +1083,15 @@ export const V49_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deep
   'panel.toggleFlag': ['Ctrl+Alt+G'],
 });
 
+/**
+ * 083 slice 2's version-50 guard source, Windows and Linux: terminal scroll to top and bottom on Ctrl+Home / Ctrl+End. A
+ * frozen COPY, for {@link V13_KEYBINDINGS}'s reason. macOS shipped Cmd+Home / Cmd+End and keeps them, so it needs no source.
+ */
+export const V50_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'terminal.scrollToTop': ['Ctrl+Home'],
+  'terminal.scrollToBottom': ['Ctrl+End'],
+});
+
 /** The command FR-116 adds — the one FR-118's new-action fill rule guards. */
 const FOCUS_WORKSPACE = 'focus.workspace';
 
@@ -1224,6 +1238,7 @@ function planFR108Rows(
     ...Object.entries(V47_MACOS_KEYBINDINGS),
     ...Object.entries(V48_KEYBINDINGS),
     ...Object.entries(V49_KEYBINDINGS),
+    ...Object.entries(V50_KEYBINDINGS),
   ];
   const shippedBindings = d.keybindings.bindings as Record<string, string[]>;
 

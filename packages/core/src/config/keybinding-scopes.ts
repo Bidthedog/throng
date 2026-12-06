@@ -87,6 +87,9 @@ export const CHORD_SCOPE: Readonly<Record<ActionId, ChordScope>> = {
   'editor.toggleWordWrap': 'content',
   'editor.toggleWhitespace': 'content',
   'editor.changeEncoding': 'content',
+  'editor.setLanguage': 'content',
+  'editor.copyLineUp': 'content',
+  'editor.copyLineDown': 'content',
   'editor.reopenWithEncoding': 'content',
   'editor.convertLineEndingsToLf': 'content',
   'editor.convertLineEndingsToCrlf': 'content',
@@ -110,6 +113,8 @@ export const CHORD_SCOPE: Readonly<Record<ActionId, ChordScope>> = {
   'search.findNext': 'content',
   'search.findPrevious': 'content',
   'search.close': 'content',
+  'search.toggleCaseSensitive': 'content',
+  'search.toggleWholeWord': 'content',
 
   // Content: previews.
   'preview.open': 'content',
@@ -143,6 +148,9 @@ export const CHORD_SCOPE: Readonly<Record<ActionId, ChordScope>> = {
   'terminal.scrollPageDown': 'content',
   'terminal.scrollToTop': 'content',
   'terminal.scrollToBottom': 'content',
+  'terminal.pageUp': 'content',
+  'terminal.pageDown': 'content',
+  'terminal.paste': 'content',
   'terminal.redraw': 'content',
   'terminal.toggleRememberCommand': 'content',
   'terminal.toggleRememberDirectory': 'content',
@@ -157,6 +165,7 @@ export const CHORD_SCOPE: Readonly<Record<ActionId, ChordScope>> = {
   'file.delete': 'content',
   'file.rename': 'content',
   'file.newFolder': 'content',
+  'file.newFile': 'content',
 };
 
 /** A shipped default outside its scope's family, and the Principle IV clause that records it. */
@@ -175,6 +184,9 @@ const EDITOR_CARRIED = 'Recorded exceptions: the chords every editor a user arri
  * the same chord gets no free pass. Multi-stroke chords and mouse gestures are outside the families and never
  * listed here.
  */
+/** The terminal's own chords: Windows Terminal's and the Linux terminals', on `Ctrl+Shift` so no shell loses a key. */
+const TERMINAL_CHORDS = 'Recorded exceptions: the terminal’s Ctrl+Shift chords';
+
 export const CHORD_FAMILY_EXCEPTIONS: readonly ChordFamilyException[] = [
   { action: 'help.open', chord: 'F1', clause: FUNCTION_KEYS },
   { action: 'app.settings', chord: 'Ctrl+,', clause: 'Recorded exceptions: app.settings, VS Code’s Settings chord' },
@@ -196,10 +208,12 @@ export const CHORD_FAMILY_EXCEPTIONS: readonly ChordFamilyException[] = [
   { action: 'editor.columnSelectDown', chord: 'Shift+Alt+ArrowDown', clause: 'Recorded exceptions: editor.columnSelect*' },
   { action: 'editor.columnSelectLeft', chord: 'Shift+Alt+ArrowLeft', clause: 'Recorded exceptions: editor.columnSelect*' },
   { action: 'editor.columnSelectRight', chord: 'Shift+Alt+ArrowRight', clause: 'Recorded exceptions: editor.columnSelect*' },
-  // 083 R6: tier 2 allowed `Ctrl+Shift` until the families narrowed it to `Ctrl+Alt`. Kept until 083 Phase 4d / 4a.
-  { action: 'file.newFolder', chord: 'Ctrl+Shift+N', clause: 'Recorded exceptions: kept from tier 2 until the keyboard review (#442) settles it' },
-  { action: 'terminal.scrollLineUp', chord: 'Ctrl+Shift+ArrowUp', clause: 'Recorded exceptions: kept from tier 2 until the keyboard review (#442) settles it' },
-  { action: 'terminal.scrollLineDown', chord: 'Ctrl+Shift+ArrowDown', clause: 'Recorded exceptions: kept from tier 2 until the keyboard review (#442) settles it' },
+  { action: 'file.newFolder', chord: 'Ctrl+Shift+N', clause: 'Recorded exceptions: file.newFolder, Windows’ New Folder chord' },
+  { action: 'terminal.scrollLineUp', chord: 'Ctrl+Shift+ArrowUp', clause: TERMINAL_CHORDS },
+  { action: 'terminal.scrollLineDown', chord: 'Ctrl+Shift+ArrowDown', clause: TERMINAL_CHORDS },
+  { action: 'terminal.scrollToTop', chord: 'Ctrl+Shift+Home', clause: TERMINAL_CHORDS },
+  { action: 'terminal.scrollToBottom', chord: 'Ctrl+Shift+End', clause: TERMINAL_CHORDS },
+  { action: 'terminal.paste', chord: 'Ctrl+Shift+V', clause: TERMINAL_CHORDS },
 ];
 
 /** The modifier set a single-stroke token carries, honouring the `+` key's own literal `+`. */

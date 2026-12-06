@@ -10,7 +10,14 @@ import {
 } from '@throng/core';
 import type { MenuAction } from '../workspace/context-menu.js';
 import { isKeyboardMenu } from '../workspace/keyboard-menu.js';
-import { applyPaste, clipboardEntry, cutThrough, ENDINGS } from './commands.js';
+import {
+  applyPaste,
+  clipboardEntry,
+  copyLineDownCommand,
+  copyLineUpCommand,
+  cutThrough,
+  ENDINGS,
+} from './commands.js';
 import { requestLanguagePicker } from './picker-request.js';
 import { fixedShortcut } from '../common/fixed-shortcut.js';
 import { outliningSubmenu, type OutliningArgs, type OutliningChords } from '../common/outlining-menu.js';
@@ -40,6 +47,8 @@ export interface EditorFormatMenuArgs {
   /** The document's effective language NAME, shown on the Set Language item so the menu states the
    *  current value as well as offering to change it (024 US1 follow-up). */
   languageName?: string;
+  /** 083 re-plan row 20 — the chord `editor.setLanguage` is bound to now, shown on Set Language… (ships unbound). */
+  languageChord?: string;
   /** 055 FR-024b — Reset Language; `enabled` while the document has a manual override. Absent draws none. */
   resetLanguage?: { enabled: boolean; reset: () => void };
   /**
@@ -62,13 +71,14 @@ export function editorFormatItems(args: EditorFormatMenuArgs, group?: string): M
   const placed = group !== undefined ? { section: 'viewState' as const, group } : { section: 'viewState' as const };
   return [
     {
-      // FR-010's second entry point; the status strip is the other, and both open the SAME picker. No keyboard
-      // shortcut. The label NAMES the current language, because with the status bar hidden this menu is the only
+      // FR-010's second entry point; the status strip is the other, and both open the SAME picker, as does
+      // `editor.setLanguage` (083 re-plan row 20), whose chord it shows once bound. The label NAMES the current language, because with the status bar hidden this menu is the only
       // place the answer appears. The test id is pinned to the bare label so it survives the language changing.
       label: args.languageName ? `Set Language… (${args.languageName})` : 'Set Language…',
       testId: 'menu-item-Set Language…',
       icon: 'language' as const,
       ...placed,
+      shortcut: args.languageChord,
       onClick: () => requestLanguagePicker(args.panelId),
     },
     /*
@@ -143,6 +153,8 @@ export interface ContentMenuArgs {
    * rule applies to a discrete command acting on a panel's content, which this is.
    */
   gotoLine: { open: () => void; chord?: string };
+  /** 083 re-plan row 18 — the chords `editor.copyLineUp` / `editor.copyLineDown` are bound to now; both ship unbound. */
+  copyLineChords?: { up?: string; down?: string };
   /**
    * v1 review (#732), superseding 043 FR-015's placement — Find and Replace act on the text, so the body menu offers
    * them. Absent draws none (a builder test that does not care).
@@ -427,6 +439,33 @@ export function editorContentMenu(args: ContentMenuArgs): MenuAction[] {
       group: 'history',
       shortcut: fixedShortcut('redo'),
       onClick: () => win()?.editor?.redo({ panelId, viewId }),
+    },
+    /*
+     * 083 re-plan row 18 — Copy Line Up and Copy Line Down, a group of their own after Undo / Redo (which stay straight
+     * below the clipboard rows): edits to the text under the caret, run by the same commands as `editor.copyLineUp` /
+     * `editor.copyLineDown`, with the chord each is bound to.
+     */
+    {
+      label: 'Copy Line Up',
+      section: 'content',
+      group: 'lines',
+      testId: 'menu-item-Copy Line Up',
+      shortcut: args.copyLineChords?.up,
+      onClick: () => {
+        copyLineUpCommand(view);
+        view.focus();
+      },
+    },
+    {
+      label: 'Copy Line Down',
+      section: 'content',
+      group: 'lines',
+      testId: 'menu-item-Copy Line Down',
+      shortcut: args.copyLineChords?.down,
+      onClick: () => {
+        copyLineDownCommand(view);
+        view.focus();
+      },
     },
     /*
      * v1 review (#732), superseding 043 FR-015's placement — Find and Replace, in Content because both act on the

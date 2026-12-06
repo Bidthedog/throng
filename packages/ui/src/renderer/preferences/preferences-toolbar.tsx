@@ -26,8 +26,9 @@
  * Themes" — into whatever mounts this, which in a test is the test itself. A rule proved against a
  * value the test supplied is not proved at all.
  */
-import { type ReactElement } from 'react';
+import { useRef, type KeyboardEvent, type ReactElement } from 'react';
 import { IconButton } from '../common/icon-button.js';
+import { GROUP, moveInTabGroup, useTabGroups } from '../common/tab-groups.js';
 
 export type PreferencesTab = 'settings' | 'keybindings' | 'themes';
 
@@ -36,6 +37,30 @@ export const TABS: readonly { id: PreferencesTab; label: string }[] = [
   { id: 'keybindings', label: 'Key Bindings' },
   { id: 'themes', label: 'Themes' },
 ];
+
+/** The tab's own id and the id of the panel it controls (`preferences-app.tsx` draws the one panel with it). */
+export const prefsTabId = (tab: PreferencesTab): string => `prefs-tab-${tab}`;
+export const PREFS_TABPANEL_ID = 'prefs-tabpanel';
+
+/**
+ * 083 re-plan row 25 — Left and Right (wrapping), Home and End on the tab list: the tab they reach is selected and takes
+ * focus. The answer is the tab to select, or `null` for any other key.
+ */
+export function tabForKey(current: PreferencesTab, key: string): PreferencesTab | null {
+  const at = TABS.findIndex((t) => t.id === current);
+  switch (key) {
+    case 'ArrowRight':
+      return TABS[(at + 1) % TABS.length]!.id;
+    case 'ArrowLeft':
+      return TABS[(at - 1 + TABS.length) % TABS.length]!.id;
+    case 'Home':
+      return TABS[0]!.id;
+    case 'End':
+      return TABS[TABS.length - 1]!.id;
+    default:
+      return null;
+  }
+}
 
 export function isPreferencesTab(value: string | null): value is PreferencesTab {
   return value === 'settings' || value === 'keybindings' || value === 'themes';
@@ -80,58 +105,91 @@ export function PreferencesToolbar({
   onResetPreferences,
   onRevertAll,
 }: PreferencesToolbarProps): ReactElement {
+  const barRef = useRef<HTMLDivElement>(null);
+  // The four buttons are one roving group in either window: the standalone Preferences window has no section ring.
+  useTabGroups(barRef);
+  /*
+   * 083 re-plan row 25 — a real tab list: one Tab stop (the selected tab), and the arrow keys move along it and
+   * select. The selection goes through `onSelectTab`, so a switch the shell refuses (an invalid JSON buffer) is
+   * refused here too; focus still moves, and Tab comes back to the selected tab.
+   */
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+    const next = tabForKey(tab, e.key);
+    if (next === null) return;
+    e.preventDefault();
+    onSelectTab(next);
+    barRef.current?.querySelector<HTMLElement>(`#${prefsTabId(next)}`)?.focus();
+  };
   return (
-    <div className="prefs-tabbar" role="tablist" aria-label="Preferences sections">
-      {TABS.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          role="tab"
-          aria-selected={tab === t.id}
-          className={`prefs-tab${tab === t.id ? ' prefs-tab--active' : ''}`}
-          data-testid={`prefs-tab-${t.id}`}
-          onClick={() => {
-            onSelectTab(t.id);
-          }}
-        >
-          {t.label}
-        </button>
-      ))}
+    <div className="prefs-tabbar" ref={barRef}>
+      <div className="prefs-tabbar__tabs" role="tablist" aria-label="Preferences sections" onKeyDown={onTabKey}>
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={prefsTabId(t.id)}
+            aria-selected={tab === t.id}
+            // Only the drawn panel exists: the other tabs control nothing on screen yet.
+            aria-controls={tab === t.id ? PREFS_TABPANEL_ID : undefined}
+            tabIndex={tab === t.id ? 0 : -1}
+            className={`prefs-tab${tab === t.id ? ' prefs-tab--active' : ''}`}
+            data-testid={`prefs-tab-${t.id}`}
+            onClick={() => {
+              onSelectTab(t.id);
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
       <div className="prefs-tabbar__spacer" />
       {/* Always-visible toolbar affordances (FR-019/008 — survive min size), every one a
           themeable icon with a hover title (constitution v3.12.0). Their names state exactly
           what they touch: nothing is called "configuration", because projects, window layout
-          and workspace state are never reset (015, FR-012a). */}
-      <IconButton
-        token={mode === 'ui' ? 'editJson' : 'editVisual'}
-        className="prefs-toolbtn prefs-toolbtn--icon"
-        testId="prefs-mode-toggle"
-        title={mode === 'ui' ? 'Switch to JSON editing' : 'Switch to the visual editor'}
-        onClick={onToggleMode}
-      />
-      {showsResetCurrent(tab) ? (
+          and workspace state are never reset (015, FR-012a). Their own group, out of the tab
+          list (083 re-plan row 25): one Tab stop, Left and Right along it. */}
+      <div
+        className="prefs-tabbar__tools"
+        role="toolbar"
+        aria-label="Preferences actions"
+        {...{ [GROUP]: 'prefs-tools' }}
+        onKeyDown={(e) => {
+          if (barRef.current) moveInTabGroup(e, barRef.current);
+        }}
+      >
+        <IconButton
+          token={mode === 'ui' ? 'editJson' : 'editVisual'}
+          className="prefs-toolbtn prefs-toolbtn--icon"
+          testId="prefs-mode-toggle"
+          title={mode === 'ui' ? 'Switch to JSON editing' : 'Switch to the visual editor'}
+          onClick={onToggleMode}
+        />
+        {showsResetCurrent(tab) ? (
+          <IconButton
+            token="retry"
+            className="prefs-toolbtn prefs-toolbtn--icon"
+            testId="prefs-reset-current"
+            title={`Reset the ${editorLabel(tab)} editor to its defaults`}
+            onClick={onResetCurrent}
+          />
+        ) : null}
+        <IconButton
+          token="restoreAll"
+          className="prefs-toolbtn prefs-toolbtn--icon"
+          testId="prefs-reset-preferences"
+          title="Reset All Preferences"
+          onClick={onResetPreferences}
+        />
         <IconButton
           token="retry"
-          className="prefs-toolbtn prefs-toolbtn--icon"
-          testId="prefs-reset-current"
-          title={`Reset the ${editorLabel(tab)} editor to its defaults`}
-          onClick={onResetCurrent}
+          className="prefs-toolbtn prefs-toolbtn--icon prefs-toolbtn--revert"
+          testId="prefs-revert-all"
+          title="Revert All Preferences"
+          onClick={onRevertAll}
         />
-      ) : null}
-      <IconButton
-        token="restoreAll"
-        className="prefs-toolbtn prefs-toolbtn--icon"
-        testId="prefs-reset-preferences"
-        title="Reset All Preferences"
-        onClick={onResetPreferences}
-      />
-      <IconButton
-        token="retry"
-        className="prefs-toolbtn prefs-toolbtn--icon prefs-toolbtn--revert"
-        testId="prefs-revert-all"
-        title="Revert All Preferences"
-        onClick={onRevertAll}
-      />
+      </div>
     </div>
   );
 }
