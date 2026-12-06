@@ -26,8 +26,12 @@ its modifiers. Every command has one scope, and the scope names its family:
   recorded exceptions beside it (`CHORD_FAMILY_EXCEPTIONS`). It is a `Record` over every command,
   so a command without a scope fails to compile, and `packages/core/tests/unit/keybindings-tiers.test.ts`
   fails a default outside its family that is not on the exceptions.
-- `Ctrl+Shift+<key>` belongs to no family. The old tier 2 allowed it; the defaults that used it are
-  recorded exceptions until the keyboard review (#442) settles them.
+- `Ctrl+Shift+<key>` belongs to no family. The defaults on it are recorded exceptions: New Folder (Windows' own
+  chord) and the terminal's scroll and paste chords (Windows Terminal's and the Linux terminals'), each live only where
+  no shell or editor loses a key.
+- **A terminal-live default MUST NOT take a key a hosted shell's line editor binds by default** (bash, zsh, fish,
+  PSReadLine in Windows and Emacs mode, cmd) unless the loss is recorded with its reason in
+  `packages/core/tests/unit/terminal-line-editor-keys.test.ts`, which holds each flavour's table.
 
 ## The window and panel families are matched on the physical key
 
