@@ -250,6 +250,8 @@ describe('a previewed file that disappears (#778)', () => {
     }
     renderPanel(fakeView(() => Promise.resolve(CountingBody)));
     await screen.findByTestId('fake-body-p1', undefined, COLD);
+    // The node can be in the DOM before its mount effect has run; the baseline waits for that effect.
+    await waitFor(() => expect(mounts).toBeGreaterThan(0));
     const before = mounts;
 
     act(() => void applyPreviewUpdate(update({ revision: 2, content: null, notice: { kind: 'deleted' } })));
