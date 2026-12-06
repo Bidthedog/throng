@@ -1576,6 +1576,10 @@ describe('045 — the file-link run is one contextual section (FR-031, Principle
       '—',
       'Undo',
       'Redo',
+      // Superseded by 083 re-plan row 18: Copy Line Up / Down, a group of their own after Undo / Redo.
+      '—',
+      'Copy Line Up',
+      'Copy Line Down',
       '—',
       'Find',
       'Replace',
@@ -1696,6 +1700,10 @@ describe('Go To Line is on the editor content menu, in Navigate, showing its cur
       '—',
       'Undo',
       'Redo',
+      // Superseded by 083 re-plan row 18: Copy Line Up / Down, a group of their own after Undo / Redo.
+      '—',
+      'Copy Line Up',
+      'Copy Line Down',
       '—',
       'Find',
       'Replace',
@@ -2328,6 +2336,9 @@ describe('Undo and Redo sit in their own group, immediately below the clipboard 
       'clipboard:Select All',
       'history:Undo',
       'history:Redo',
+      // Superseded by 083 re-plan row 18: the copy-line rows follow Undo / Redo.
+      'lines:Copy Line Up',
+      'lines:Copy Line Down',
       'search:Find',
       'search:Replace',
     ]);

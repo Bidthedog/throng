@@ -440,3 +440,49 @@ describe('pointerdown and focusin set the active pane to projects (FR-015)', () 
     expect(getActivePane()).toBe('projects');
   });
 });
+
+/*
+ * 083 re-plan row 21 — F2 and Delete on a project row, as on a File Explorer row: F2 opens the name box the row menu's
+ * Rename opens, Delete asks the question its Remove button asks. A category header takes neither.
+ */
+describe('F2 renames and Delete asks to remove a project row (083 re-plan row 21)', () => {
+  it('F2 opens the row’s name box, and Escape hands focus back to the row', async () => {
+    await mount();
+    const user = userEvent.setup({ delay: null });
+    rowEl('project-item-p2').focus();
+
+    await user.keyboard('{F2}');
+
+    const input = await screen.findByTestId('project-rename-input-p2');
+    expect(document.activeElement).toBe(input);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('project-rename-input-p2')).toBeNull());
+    expect(document.activeElement).toBe(rowEl('project-item-p2'));
+  });
+
+  it('Delete asks to remove the project, and once confirmed focus moves to the row that took its place', async () => {
+    await mount();
+    const user = userEvent.setup({ delay: null });
+    rowEl('project-item-p1').focus();
+
+    await user.keyboard('{Delete}');
+
+    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent('Remove project “p1” from Throng?');
+    await user.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('confirm-dialog')).toHaveTextContent(/absolutely sure/i));
+    await user.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(screen.queryByTestId('project-item-p1')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(rowEl('project-item-p2')));
+  });
+
+  it('F2 and Delete on a category header do nothing', async () => {
+    await mount();
+    const user = userEvent.setup({ delay: null });
+    rowEl('category-header-later').focus();
+
+    await user.keyboard('{F2}{Delete}');
+
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(document.querySelector('.project-item__rename')).toBeNull();
+  });
+});

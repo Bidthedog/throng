@@ -7,7 +7,7 @@
  */
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AboutApp } from '../../src/renderer/about/about-app.js';
 
 const LUCIDE_TEXT = 'ISC License\n\nCopyright (c) for portions of Lucide are held by Cole Bemis 2013-2022.';
@@ -24,7 +24,10 @@ const list = [
   },
 ];
 
+const close = vi.fn();
+
 beforeEach(() => {
+  close.mockClear();
   Reflect.set(window, 'throng', {
     config: { get: () => Promise.resolve({ settings: { version: 1 } }), onChange: () => () => undefined },
     about: {
@@ -32,6 +35,7 @@ beforeEach(() => {
       getThirdParty: () => Promise.resolve(list),
       openExternal: () => undefined,
     },
+    window: { close },
   });
 });
 afterEach(() => {
@@ -60,5 +64,26 @@ describe('third-party licence text (069 FR-022)', () => {
     expect(within(row).getByText('ISC').closest('a')).toHaveAttribute('href', 'https://spdx.org/licenses/ISC.html');
     expect(row.querySelector('button')).toBeNull();
     expect(row).not.toHaveTextContent(LUCIDE_TEXT);
+  });
+});
+
+describe('the About window closes on Esc, as Preferences does (083 re-plan row 26)', () => {
+  it('closes with nothing focused, and from a focused link', async () => {
+    const box = await mount();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(close).toHaveBeenCalledOnce();
+    const link = within(box).getByText('react');
+    link.focus();
+    link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves an Esc that something inside already took, and any other key', async () => {
+    await mount();
+    const taken = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    taken.preventDefault();
+    document.body.dispatchEvent(taken);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(close).not.toHaveBeenCalled();
   });
 });

@@ -560,3 +560,42 @@ describe('the list from the keyboard (083 FR-020)', () => {
     expect(bridgeApi.open.mock.calls.at(-1)).toEqual(byButton);
   });
 });
+
+/*
+ * 083 re-plan row 21 — F2 and Delete on a sub-workspace row, as on a File Explorer row: F2 opens the name box its menu's
+ * Rename opens, Delete asks the question its Destroy button asks.
+ */
+describe('F2 renames and Delete asks to destroy a sub-workspace row (083 re-plan row 21)', () => {
+  const row = (id: string): HTMLElement => screen.getByTestId(`subworkspace-item-${id}`);
+
+  it('F2 opens the row’s name box; Enter renames and hands focus back to the row', async () => {
+    const server = makeServer([sw('swA', 'A'), sw('swB', 'B')]);
+    const { user } = await mount(server);
+    await waitFor(() => expect(names()).toEqual(['A', 'B']));
+    act(() => row('swB').focus());
+
+    await user.keyboard('{F2}');
+
+    const input = await screen.findByTestId('subworkspace-rename-input-swB');
+    await user.clear(input);
+    await user.keyboard('Renamed{Enter}');
+    await waitFor(() => expect(names()).toEqual(['A', 'Renamed']));
+    expect(server.invoke).toHaveBeenCalledWith('subworkspace.rename', { id: 'swB', name: 'Renamed' });
+    expect(document.activeElement).toBe(row('swB'));
+  });
+
+  it('Delete asks to destroy the sub-workspace, and once confirmed focus moves to the row that took its place', async () => {
+    const { user } = await mount(makeServer([sw('swA', 'A'), sw('swB', 'B')]));
+    await waitFor(() => expect(names()).toEqual(['A', 'B']));
+    act(() => row('swA').focus());
+
+    await user.keyboard('{Delete}');
+
+    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(/Destroy “A”/);
+    await user.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('confirm-dialog')).toHaveTextContent(/absolutely sure/i));
+    await user.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(names()).toEqual(['B']));
+    await waitFor(() => expect(document.activeElement).toBe(row('swB')));
+  });
+});

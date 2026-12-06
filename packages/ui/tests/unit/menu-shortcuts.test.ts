@@ -98,7 +98,7 @@ const NO_KEY: Readonly<Record<string, string>> = {
   'Explorer root › Collapse All Children': NONE,
   'Explorer root › Expand All Children': NONE,
   'Explorer root › Properties': NONE,
-  'Panel header › Set Language… (Markdown)': NONE,
+  // 083 re-plan row 20 supersedes the keyless Set Language… row: `editor.setLanguage` performs it, so it shows that key.
   'Panel header › Reset Language': NONE,
   'Panel header › Encoding (UTF-8) › UTF-8': PICK,
   'Panel header › Encoding (UTF-8) › UTF-8 with BOM': PICK,
