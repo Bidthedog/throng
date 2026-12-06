@@ -20,6 +20,7 @@ from the editor, from the File Explorer, or by dropping a file on a preview you 
 1. Click **Open Preview** on the editor's status bar.
 2. Or right-click the file in the File Explorer and choose **Open Preview**.
 3. Or drag a file onto a preview panel.
+4. Or choose a preview from a blank panel's **Panel Type**, then drag a file onto it.
 
 If the file already has a preview, **Open Preview** takes you to it rather than opening a second.
 

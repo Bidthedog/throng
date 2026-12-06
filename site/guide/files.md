@@ -63,7 +63,7 @@ The File Explorer's menu creates, renames and deletes files and folders, so you 
 1. Right-click a folder and choose **New File** or **New Folder**. For a folder, you can also select where it goes and
    press **Ctrl+Shift+N**.
 2. Select an item and press **F2** to rename it.
-3. Press **Delete** to delete it.
+3. Press **Delete** to delete it. The confirmation lists the full path of each item it will delete.
 
 ![The File Explorer's menu on a file](images/files/right-click-a-file.png)
 
@@ -150,6 +150,8 @@ The Properties dialog shows an item's size, dates and permissions, and totals a 
 
 1. Right-click any item.
 2. Choose **Properties**.
+3. To find the item in your operating system's file manager, press **Show in file manager** in the dialog's header,
+   beside the (?).
 
 ## Hide files from the tree
 
@@ -187,7 +189,8 @@ When a file will not move, rename or delete, throng's notice names what holds it
 Icons and badges in the tree show each file's kind and state.
 
 1. Read the icon: it shows each file's kind and marks special folders.
-2. A badge marks a symbolic link, and a dot marks unsaved changes. A small screen badge on the corner of a file's icon
+2. A badge marks a symbolic link, and a dot marks unsaved changes. Rest the pointer on a link and its popover shows
+   where it points, under its own path, even when the name is cut off at the pane's edge. A small screen badge on the corner of a file's icon
    means throng cannot open that file itself: a double-click opens it in the program your operating system uses for
    it. A PDF or image carries it only while its preview is turned off in Preferences, and no file carries it while
    Open unsupported files in the OS is off. Rest the pointer on the row: its popover shows the badge too, with a line

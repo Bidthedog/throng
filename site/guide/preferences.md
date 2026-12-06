@@ -18,6 +18,7 @@ throng without blocking it, so you can watch a change land while you make it.
 
 1. Click the cog at the top right of the window.
 2. Choose **Settings**. **Ctrl+,** (**Cmd+,** on a Mac) gets you there too.
+3. Press **Esc** to close Preferences. Focus goes back to the button or menu you opened it from.
 
 ![The preferences window, on its Settings tab](images/preferences/change-a-setting.png)
 
@@ -64,7 +65,7 @@ colour is set; click it to open the picker.
 2. Type a colour into the hex box instead, if you know it. The picker shows its RGB and CMYK values.
 3. Choose **Pick a colour from the screen** to take the colour of any point on screen.
 4. Where a colour may be left unset, choose **Clear the colour** to remove it.
-5. Press **Esc**, or click away, to close the picker. Every change applies as you make it.
+5. Press **Enter** or **Esc**, or click away, to close the picker. Every change applies as you make it.
 
 A colour that may be see-through has an opacity strip under the hue strip, and its RGBA value shows the opacity.
 

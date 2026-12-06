@@ -715,7 +715,7 @@ stays where you left it, and the open file still carries a quieter mark in the t
 you work in File Explorer itself, only the files and folders you select are highlighted. A file outside
 the project leaves the tree as it is, and so does a file you open from File Explorer itself: its row stays where you
 clicked it. The **Follow the active file** toggle at the right of the File Explorer toolbar
-turns this same setting on and off.
+turns this same setting on and off while a project is open; with none open it is greyed out.
 
 Changed in 1.0.0: this setting replaced the separate Follow the active editor and Follow the active preview settings.
 
