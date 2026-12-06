@@ -195,7 +195,7 @@ async function focusEditorPanel(win: Page): Promise<void> {
  * The chords themselves. Each test restores whatever it changed.
  * ══════════════════════════════════════════════════════════════════════════════════════════════ */
 
-test('the pane toggles still resolve — Ctrl+Shift+Alt+J and Ctrl+Shift+Alt+K', { tag: ['@extended', '@window', '@reserve:input'] }, async () => {
+test('the pane toggles still resolve — Ctrl+Shift+Alt+U and Ctrl+Shift+Alt+O', { tag: ['@extended', '@window', '@reserve:input'] }, async () => {
   const win = shared.win;
   await win.locator('body').click();
 

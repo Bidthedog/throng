@@ -190,6 +190,7 @@ describe('the terminal-tier rule judges a multi-stroke chord by its first stroke
         'focus.workspace', 'focus.nextMarkedPanel', 'focus.nextSection', 'focus.previousSection', 'focus.panel', 'tabs.openPicker', 'navigate.quickOpen', 'navigate.gotoLine',
         'search.findInFiles', 'search.replaceInFiles', 'navigate.back', 'navigate.forward',
         'panel.splitDown', 'panel.splitUp', 'panel.splitRight', 'panel.splitLeft', 'panel.destroy', 'tabs.rename',
+        'tabs.next', 'tabs.previous', // 083 Phases 2b and 3
         'panel.toggleMaximise', 'view.resourceMonitor', // 055
         'help.open', // 080 FR-010
         'panel.toggleFlag', // 057 FR-125, v1 review

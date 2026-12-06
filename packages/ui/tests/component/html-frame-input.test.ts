@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { isAppKey, listenToFrameInput } from '../../src/renderer/preview/providers/html/frame-input.js';
+import { focusTabStop } from '../../src/renderer/common/panel-tab-stop.js';
 
 let stop: (() => void) | undefined;
 
@@ -52,12 +53,68 @@ describe('a key in the page (FR-083a)', () => {
   it('leaves the page its own typing, arrows, paging and Shift chords', async () => {
     const { doc, seen } = await mount();
     const W = pageWindow(doc);
-    for (const key of ['a', 'ArrowDown', 'PageDown', ' ', 'Escape', 'F25']) {
+    for (const key of ['a', 'ArrowDown', 'PageDown', ' ', 'Tab', 'F25']) {
       inPage(doc).dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true }));
     }
     inPage(doc).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'A', shiftKey: true, bubbles: true }));
     expect(seen.filter((e) => e.type === 'keydown')).toHaveLength(0);
     expect(isAppKey({ key: 'p', ctrlKey: false, altKey: false, metaKey: true })).toBe(true);
+  });
+
+  it('replays a plain Esc, so Esc in the page steps out of the panel’s content as it does anywhere else', async () => {
+    const { frame, doc, seen } = await mount();
+    const W = pageWindow(doc);
+    inPage(doc).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    inPage(doc).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', shiftKey: true, bubbles: true }));
+    const keys = seen.filter((e): e is KeyboardEvent => e.type === 'keydown');
+    expect(keys.map((k) => [k.key, k.shiftKey, k.target])).toEqual([['Escape', false, frame]]);
+  });
+
+  it('wraps Tab inside the page, so it never leaves the panel’s body', async () => {
+    const { doc } = await mount();
+    doc.body.innerHTML = '<a id="one" href="#a">one</a><a id="two" href="#b">two</a>';
+    const [one, two] = [doc.getElementById('one')!, doc.getElementById('two')!];
+    for (const el of [one, two]) el.getClientRects = () => [{}] as unknown as DOMRectList;
+    const W = pageWindow(doc);
+    two.focus();
+    const forward = new W.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    two.dispatchEvent(forward);
+    expect([forward.defaultPrevented, doc.activeElement]).toEqual([true, one]);
+    const back = new W.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    one.dispatchEvent(back);
+    expect([back.defaultPrevented, doc.activeElement]).toEqual([true, two]);
+  });
+
+  it('goes round the body: past the page’s edges to the body’s other controls (a notice), and from them into the page', async () => {
+    const { frame } = await mount();
+    const body = document.createElement('div');
+    body.setAttribute('data-panel-chrome', 'body');
+    const allow = document.createElement('button');
+    allow.textContent = 'Allow';
+    allow.getClientRects = () => [{}] as unknown as DOMRectList;
+    frame.getClientRects = () => [{}] as unknown as DOMRectList;
+    document.body.append(body);
+    body.append(allow, frame);
+    await new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    stop?.();
+    const page = frame.contentDocument!;
+    stop = listenToFrameInput(frame, page);
+    page.body.innerHTML = '<a id="one" href="#a">one</a><a id="two" href="#b">two</a>';
+    const [one, two] = [page.getElementById('one')!, page.getElementById('two')!];
+    const W = page.defaultView as Window & typeof globalThis;
+    W.HTMLElement.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
+
+    two.focus();
+    two.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(allow);
+
+    one.focus();
+    one.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(allow);
+
+    // From the notice, Shift+Tab wraps round the body into the page at its last link.
+    focusTabStop(frame, true);
+    expect(page.activeElement).toBe(two);
   });
 
   it('prevents the page’s own key when the app handled the replay', async () => {

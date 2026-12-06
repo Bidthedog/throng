@@ -48,6 +48,9 @@ const ADDED_AFTER_070 = new Set([
   'focus.nextSection',
   'focus.previousSection',
   'focus.panel',
+  // 083 Phases 2b and 3: next and previous tab, on Ctrl+Shift+PageDown / PageUp, which nothing held.
+  'tabs.next',
+  'tabs.previous',
 ]);
 
 /**
@@ -71,6 +74,13 @@ const BOUND_AFTER_070 = new Set([
 const CHANGED_AFTER_070: Readonly<Record<string, readonly string[]>> = {
   // 083 Phase 1: the window zoom reset gains the main-row 0 beside the keypad zero.
   'zoom.reset': ['Ctrl+Shift+Alt+Numpad0'],
+  // 083 Phases 2b and 3: the panel moves take I, J, K and L (Linux drops the arrows), and the toggles move to U and O.
+  'focus.left': ['Ctrl+Shift+Alt+ArrowLeft'],
+  'focus.right': ['Ctrl+Shift+Alt+ArrowRight'],
+  'focus.up': ['Ctrl+Shift+Alt+ArrowUp'],
+  'focus.down': ['Ctrl+Shift+Alt+ArrowDown'],
+  'view.toggleProjects': ['Ctrl+Shift+Alt+J'],
+  'view.toggleExplorer': ['Ctrl+Shift+Alt+K'],
 };
 
 /** Every chord shipped before 070. Commands 070 adds unbound on these platforms (`app.settings` and the like) are left out. */

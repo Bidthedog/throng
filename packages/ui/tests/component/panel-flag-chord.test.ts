@@ -86,10 +86,10 @@ function WhenSettingsAreLive({ children }: { children: ReactNode }): ReactNode {
 }
 
 /**
- * The shipped chord, Ctrl+Alt+G, as a keydown carries it. Spelled out on one line, because
+ * The shipped chord, Ctrl+Alt+F, as a keydown carries it. Spelled out on one line, because
  * `window-chord-manifest.test.ts` holds this file to pressing exactly these modifiers (COVERED_IN_COMPONENT).
  */
-const FLAG_PRESS = { key: 'G', code: 'KeyG', ctrlKey: true, altKey: true, bubbles: true, cancelable: true };
+const FLAG_PRESS = { key: 'F', code: 'KeyF', ctrlKey: true, altKey: true, bubbles: true, cancelable: true };
 
 const flag = vi.fn();
 const unflag = vi.fn();
@@ -196,7 +196,7 @@ afterEach(() => {
 
 describe('panel.toggleFlag flags or unflags the panel that holds focus (057 FR-125, v1 review)', () => {
   it('ships a tier-2 chord', () => {
-    expect(DEFAULT_KEYBINDINGS.bindings['panel.toggleFlag']).toEqual(['Ctrl+Alt+G']);
+    expect(DEFAULT_KEYBINDINGS.bindings['panel.toggleFlag']).toEqual(['Ctrl+Alt+F']);
   });
 
   it('flags an unflagged panel, with its place, as the Flag row does', async () => {

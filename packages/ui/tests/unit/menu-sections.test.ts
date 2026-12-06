@@ -366,10 +366,11 @@ const tabMenu = (detach: boolean): MenuAction[] =>
     tabId: 't1',
     destroyTabDisabled: false,
     destroyOthersDisabled: true,
+    stepDisabled: false,
     detach: detach
       ? { subWorkspaces: [{ id: 's1', name: 'Sub One' }], detachToNew: noop, syncToExisting: noop }
       : null,
-    actions: { rename: noop, destroyTab: noop, destroyOthers: noop },
+    actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop },
   });
 
 

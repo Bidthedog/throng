@@ -44,6 +44,10 @@ describe('Linux shipped bindings (062 FR-033, FR-034)', () => {
     expect(Object.keys(linux.bindings).sort()).toEqual(Object.keys(windows.bindings).sort());
   });
 
+  it('let no default depend on the keypad: the keypad-reachable list is empty (083 Phases 2b and 3)', () => {
+    expect(KEYPAD_REACHABLE_CHORDS.linux ?? []).toEqual([]);
+  });
+
   it('give each replacement a chord no other action holds', () => {
     const owners = new Map<string, string>();
     for (const [action, tokens] of Object.entries(linux.bindings)) for (const t of tokens) owners.set(t, action);
@@ -57,8 +61,9 @@ describe('Linux shipped bindings (062 FR-033, FR-034)', () => {
     withHostTraits(linuxHostTraits('/run/x'), () => {
       expect(DEFAULT_KEYBINDINGS.bindings).toEqual(linux.bindings);
     });
-    expect(windows.bindings['focus.up']).toEqual(['Ctrl+Shift+Alt+ArrowUp']);
-    expect(linux.bindings['focus.up']).toEqual(['Ctrl+Shift+Alt+ArrowUp']);
+    // 083 Phases 2b and 3 (decision 1): Linux keeps the letter chord and gives up the arrows GNOME takes.
+    expect(windows.bindings['focus.up']).toEqual(['Ctrl+Shift+Alt+I', 'Ctrl+Shift+Alt+ArrowUp']);
+    expect(linux.bindings['focus.up']).toEqual(['Ctrl+Shift+Alt+I']);
     expect(windows.bindings['view.resourceMonitor']).toEqual(['Ctrl+Shift+Alt+Y']);
   });
 });

@@ -34,7 +34,7 @@ const after = (doc: Doc): Doc => applyKeybindingsUpgrade(doc) as Doc;
 
 describe('the v42 keybindings upgrade (#732, 047 FR-037b, 054 FR-013)', () => {
   it('is shipped-defaults version 42', () => {
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(47);
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(50);
   });
 
   it('ships the four chords, or the cases below are vacuous', () => {

@@ -28,8 +28,8 @@ describe('083 Phase 1 shipped defaults', () => {
     expect(shippedBindingsFor('macos').bindings['zoom.reset']).toEqual(['Shift+Alt+Meta+Numpad0', 'Shift+Alt+Meta+0']);
   });
 
-  it('is shipped-defaults version 47', () => {
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(47);
+  it('is shipped-defaults version 47 or later (re-pinned: 083 Phases 2b and 3 bump it to 48)', () => {
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(50);
   });
 });
 

@@ -103,6 +103,14 @@ describe('chordCandidates — the contract’s own example table (keybindings-an
   });
 });
 
+describe('chordCandidates — Shift on a key that types no character', () => {
+  it('keeps Shift on PageUp and PageDown, so Ctrl+Shift+PageDown is not read as Ctrl+PageDown', () => {
+    expect(chordCandidates(ev('PageDown', 'PageDown', { ctrl: true, shift: true }))).toEqual(['Ctrl+Shift+PageDown']);
+    expect(chordCandidates(ev('PageUp', 'PageUp', { ctrl: true, shift: true }))).toEqual(['Ctrl+Shift+PageUp']);
+    expect(chordCandidates(ev('PageDown', 'PageDown', { ctrl: true }))).toEqual(['Ctrl+PageDown']);
+  });
+});
+
 describe('chordCandidates — the two structural rules (§2.3)', () => {
   it('removes duplicates rather than returning the same token twice', () => {
     // US Ctrl+0: the digit rule and the produced-token rule build the identical string.

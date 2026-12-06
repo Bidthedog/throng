@@ -51,7 +51,7 @@ describe.each([
     expect(flag).toHaveLength(1);
     expect(flag[0]).toMatchObject({ section: 'viewState' });
     expect(flag[0]!.icon).toBe('flag');
-    expect(flag[0]!.shortcut).toBe('Ctrl+Alt+G');
+    expect(flag[0]!.shortcut).toBe('Ctrl+Alt+F');
     expect(flag[0]!.disabled).not.toBe(true);
   });
 
@@ -61,7 +61,7 @@ describe.each([
     const items = menu(p, flag, { flagged: true, unflag });
     expect(items.map((i) => i.label)).not.toContain('Flag');
     const row = items.find((i) => i.label === 'Unflag');
-    expect(row).toMatchObject({ section: 'viewState', icon: 'unflag', shortcut: 'Ctrl+Alt+G' });
+    expect(row).toMatchObject({ section: 'viewState', icon: 'unflag', shortcut: 'Ctrl+Alt+F' });
     row!.onClick();
     expect(unflag).toHaveBeenCalledTimes(1);
     expect(flag).not.toHaveBeenCalled();

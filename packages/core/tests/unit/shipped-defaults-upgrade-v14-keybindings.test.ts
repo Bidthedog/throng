@@ -20,13 +20,16 @@ import { parseKeybindings } from '../../src/config/keybindings.js';
  * only when the saved marker differs from the shipped one.
  */
 
-/** FR-117's shipped values — what every moved row must land on. */
+/**
+ * FR-117's shipped values — what every moved row must land on. Superseded for the two pane toggles by 083 Phases 2b
+ * and 3 (decision 5), which move them from J and K to U and O: an untouched old document lands on today's chords.
+ */
 const FR117: Record<string, string[]> = {
   'focus.projects': ['Ctrl+Shift+Alt+B'],
   'focus.workspace': ['Ctrl+Shift+Alt+N'],
   'focus.explorer': ['Ctrl+Shift+Alt+M'],
-  'view.toggleProjects': ['Ctrl+Shift+Alt+J'],
-  'view.toggleExplorer': ['Ctrl+Shift+Alt+K'],
+  'view.toggleProjects': ['Ctrl+Shift+Alt+U'],
+  'view.toggleExplorer': ['Ctrl+Shift+Alt+O'],
   'focus.notice': ['Ctrl+Shift+Alt+V'],
 };
 
@@ -72,7 +75,7 @@ function after(doc: Doc): Doc {
 
 describe('the v14 keybindings upgrade (FR-118)', () => {
   it('is shipped-defaults version 14 or later (re-pinned: FR-124 bumps it to 15, FR-127 to 16, 047 to 17, then 18, then 049 to 19, then 20, then 054 to 21, then 054 MT-04 to 22)', () => {
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(47);
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(50);
   });
 
   it('the shipped set carries FR-117s six values, or the cases below are vacuous', () => {
@@ -137,8 +140,8 @@ describe('the v14 keybindings upgrade (FR-118)', () => {
   });
 
   it('writes focus.workspace: [] when view.toggleExplorer is refused its move and so keeps N', () => {
-    // K is taken by a row that is not moving, so view.toggleExplorer stays on N.
-    const doc = v13Document({ 'search.replaceAll': ['Ctrl+Shift+Alt+K'] });
+    // O (its chord since 083 Phases 2b and 3) is taken by a row that is not moving, so view.toggleExplorer stays on N.
+    const doc = v13Document({ 'search.replaceAll': ['Ctrl+Shift+Alt+O'] });
     const result = after(doc);
     expect(result.bindings['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+N']);
     expect(result.bindings['focus.workspace']).toEqual([]);
@@ -166,7 +169,7 @@ describe('the v14 keybindings upgrade (FR-118)', () => {
       v13Document({ 'view.toggleProjects': ['Ctrl+Shift+Alt+B', 'F7'] }),
       v13Document({ 'focus.projects': ['F8'] }),
       v13Document({ 'view.toggleExplorer': ['Ctrl+Shift+Alt+N', 'F9'] }),
-      v13Document({ 'search.replaceAll': ['Ctrl+Shift+Alt+K'] }),
+      v13Document({ 'search.replaceAll': ['Ctrl+Shift+Alt+O'] }),
     ];
     for (const doc of documents) {
       const once = applyKeybindingsUpgrade(doc);

@@ -48,10 +48,10 @@ function Window({ dismissDisabled, subworkspaces }: { dismissDisabled: boolean; 
     ),
     h(
       'div',
-      { 'data-section': 'workspace-body' },
+      { 'data-section': 'workspace-body', 'data-section-stop': 'true', 'data-workspace-stop': '', tabIndex: -1, 'data-testid': 'workspace' },
       h(
         'div',
-        { 'data-section-content': '', 'data-section-stop': 'true', 'data-panel-host': 'p1', tabIndex: -1, 'data-testid': 'frame' },
+        { 'data-section-content': '', 'data-active-frame': 'true', 'data-panel-host': 'p1', tabIndex: -1, 'data-testid': 'frame' },
         h('textarea', { 'data-testid': 'terminal', 'aria-label': 'terminal' }),
         btn('Split right'),
       ),
@@ -81,6 +81,7 @@ const b = (label: string): HTMLElement => screen.getByRole('button', { name: lab
 const name = (): string => {
   const el = document.activeElement as HTMLElement;
   if (el === screen.queryByTestId('frame')) return 'frame';
+  if (el === screen.queryByTestId('workspace')) return 'workspace';
   return el.getAttribute('aria-label') ?? el.firstChild?.textContent ?? el.textContent ?? '';
 };
 
@@ -91,7 +92,7 @@ const WALK = [
   'New sub-workspace',
   'Sub A',
   'Tab 1',
-  'frame', // the active panel's frame
+  'workspace', // the tab body: the workspace's App Mode stop
   'Project settings',
   'Expand',
   'tree',
@@ -140,7 +141,7 @@ describe('the window’s Tab cycle (083 FR-037)', () => {
     act(() => moveToSection(1));
     expect(name()).toBe('Project settings');
     act(() => moveToSection(-1));
-    expect(name()).toBe('frame');
+    expect(name()).toBe('workspace');
     await user.tab({ shift: true });
     expect(name()).toBe('Tab 1');
   });
@@ -238,7 +239,7 @@ describe('the section the keyboard is in is drawn selected (083 FR-032, FR-037)'
     expect(marked()).toEqual([]);
   });
 
-  it('is drawn in the focused row’s colour, and on the active panel’s frame for the Workspace body', () => {
+  it('is drawn in the focused row’s colour, round the whole workspace in App Mode and on the frame in Workspace Mode', () => {
     const theme = readFileSync(resolve(__dirname, '../../src/renderer/theme.css'), 'utf8');
     const body = (selector: string): string => {
       const at = theme.indexOf(`${selector} {`);
@@ -246,7 +247,10 @@ describe('the section the keyboard is in is drawn selected (083 FR-032, FR-037)'
       return theme.slice(at, theme.indexOf('}', at));
     };
     expect(body(":not(button)[data-section-focus='true']")).toMatch(/outline: var\(--focus-ring-width\) solid var\(--throng-colour-activePanelBorder/);
-    expect(body(".tab-body[data-section-focus='true'] .panel-box--active")).toMatch(/border-color: var\(--throng-colour-activePanelBorder/);
+    const workspace = body(".tab-body[data-section-focus='true']::after");
+    expect(workspace).toMatch(/border: var\(--focus-ring-width\) solid var\(--throng-colour-activePanelBorder/);
+    expect(workspace).toMatch(/z-index: 40/);
+    expect(body(".panel-box[data-section-focus='true']")).toMatch(/border-color: var\(--throng-colour-activePanelBorder/);
     // A list with positioned rows draws its box as an overlay above them: as an outline, the selected row's fill
     // covered it.
     const lists = ':is(.explorer__body, .pane-explorer__empty, .project-list, .subworkspace-list)[data-section-focus=\'true\']';

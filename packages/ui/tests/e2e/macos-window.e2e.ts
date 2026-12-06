@@ -250,12 +250,12 @@ test('Cmd chords run throng’s commands, and Ctrl+C still reaches the shell', {
   try {
     await runApp(async (_app, win) => {
       await createProject(win, 'Chords', root);
-      // view.toggleExplorer: Cmd+Shift+Option+K on macOS (Ctrl+Shift+Alt+K elsewhere).
+      // view.toggleExplorer: Cmd+Shift+Option+O on macOS (Ctrl+Shift+Alt+O elsewhere).
       await win.locator('body').click();
       await expect(win.getByTestId('pane-hide-right')).toBeVisible();
-      await win.keyboard.press('Meta+Shift+Alt+KeyK');
+      await win.keyboard.press('Meta+Shift+Alt+KeyO');
       await expect(win.getByTestId('pane-rail-right')).toBeVisible();
-      await win.keyboard.press('Meta+Shift+Alt+KeyK');
+      await win.keyboard.press('Meta+Shift+Alt+KeyO');
       await expect(win.getByTestId('pane-hide-right')).toBeVisible();
 
       const term = await startTerminal(win, await firstPanelId(win));

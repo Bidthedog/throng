@@ -45,14 +45,23 @@ describe('a side pane toggled from the keyboard', () => {
     expect(document.activeElement).toBe(screen.getByTestId('pane-hide-right'));
   });
 
-  it('focuses the button that undoes the toggle chord, wherever focus was', () => {
+  it('leaves focus where it was after the toggle chord, hiding or showing', () => {
     render(h(Window));
-    screen.getByTestId('elsewhere').focus();
+    const elsewhere = screen.getByTestId('elsewhere');
+    elsewhere.focus();
     act(() => toggleByChord('left'));
-    expect(document.activeElement).toBe(screen.getByTestId('pane-show-left'));
-    screen.getByTestId('elsewhere').focus();
+    expect(screen.queryByTestId('pane-show-left')).not.toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
     act(() => toggleByChord('left'));
-    expect(document.activeElement).toBe(screen.getByTestId('pane-hide-left'));
+    expect(screen.queryByTestId('pane-hide-left')).not.toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('hands focus to Show when the toggle chord hides the pane focus was in', () => {
+    render(h(Window));
+    screen.getByTestId('pane-hide-right').focus();
+    act(() => toggleByChord('right'));
+    expect(document.activeElement).toBe(screen.getByTestId('pane-show-right'));
   });
 
   it('leaves focus alone after a mouse click on Hide or Show', () => {

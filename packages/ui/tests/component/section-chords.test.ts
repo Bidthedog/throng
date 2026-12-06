@@ -80,10 +80,13 @@ function mount(): void {
         h(NotificationProvider, null,
           h(Sections, null,
             h('header', { 'data-tab-group': 'projects-head' }, h('button', { type: 'button' }, 'New project')),
-            h('div', { 'data-section': 'workspace-body' },
-              h('div', { 'data-section-content': '', 'data-section-stop': 'true', 'data-panel-host': 'pn1', tabIndex: -1, 'data-testid': 'frame' },
+            h('div', { 'data-section': 'workspace-body', 'data-section-stop': 'true', 'data-workspace-stop': '', tabIndex: -1, 'data-testid': 'workspace' },
+              h('div', { 'data-section-content': '', 'data-active-frame': 'true', 'data-panel-host': 'pn1', tabIndex: -1, 'data-testid': 'frame' },
                 h('div', panelChrome('head', 'pn1'), h('button', { type: 'button' }, 'Split'), h('button', { type: 'button' }, 'Close panel')),
-                h('div', { ...panelBody('pn1'), 'data-testid': 'body' }, h('textarea', { 'data-testid': 'terminal' })),
+                h('div', { ...panelBody('pn1'), 'data-testid': 'body' },
+                  h('textarea', { 'data-testid': 'terminal' }),
+                  h('input', { 'data-testid': 'field', 'aria-label': 'field' }),
+                  h('div', { className: 'xterm' }, h('textarea', { 'data-testid': 'xterm' }))),
                 h('div', panelChrome('status', 'pn1'), h('button', { type: 'button' }, 'Wrap'), h('button', { type: 'button' }, 'Whitespace')))),
             h('header', { 'data-tab-group': 'explorer-head' }, h('button', { type: 'button' }, 'Project settings'))),
           h(KeybindingsHandler, { onToggleProjects: vi.fn(), onToggleExplorer: vi.fn(), onRevealLeft: vi.fn(), onRevealRight: vi.fn() })))),
@@ -117,7 +120,8 @@ describe('the section chords (083 FR-037)', () => {
   });
 });
 
-// Select panel steps out one level: from the content to the body stop (panel level), from there to the frame (app level).
+// Select panel steps out one mode: Panel Body Mode to Panel Mode (the body stop), Panel Mode to Workspace Mode (the
+// frame), Workspace Mode to App Mode (the tab body).
 describe('the Select panel chord', () => {
   it('Ctrl+Shift+Alt+Z leaves a focused terminal for its body stop, and again for its frame; the terminal never sees it', async () => {
     mount();
@@ -129,12 +133,14 @@ describe('the Select panel chord', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('frame')));
   });
 
-  it('from a header button goes to the frame, and outside a panel to the active panel’s frame', async () => {
+  it('from a header button goes to the frame, from the frame to the tab body, and outside a panel to the active panel’s frame', async () => {
     mount();
     const split = screen.getByRole('button', { name: 'Split' });
     act(() => split.focus());
     pressSelectPanel(split);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('frame')));
+    pressSelectPanel(screen.getByTestId('frame'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('workspace')));
     const button = screen.getByRole('button', { name: 'New project' });
     act(() => button.focus());
     pressSelectPanel(button);
@@ -142,20 +148,29 @@ describe('the Select panel chord', () => {
   });
 });
 
-// App level: the frame is one stop and Tab moves on. Panel level (Enter on the frame): Tab cycles header, body and
-// status bar and never leaves the panel; arrows move along the header's and status bar's buttons and stay in them.
-describe('a panel’s two levels', () => {
+// App Mode: the tab body is the workspace's one stop and Tab moves on. Workspace Mode: a frame, and Tab stays among the
+// tab's panels. Panel Mode (Enter on the frame): Tab cycles header, body and status bar and never leaves the panel;
+// arrows move along the header's and status bar's buttons and stay in them.
+describe('the keyboard modes', () => {
   const tab = (shift = false): void => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab', shiftKey: shift });
   };
-  it('at app level Tab leaves the frame for the next section, and Shift+Tab comes back to the frame', async () => {
+  it('in App Mode Tab leaves the tab body for the next section, and Shift+Tab comes back to it', async () => {
+    mount();
+    const workspace = await screen.findByTestId('workspace');
+    act(() => workspace.focus());
+    tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Project settings' }));
+    tab(true);
+    expect(document.activeElement).toBe(workspace);
+  });
+
+  it('in Workspace Mode Tab stays among the tab’s panels, never leaving for the next section', async () => {
     mount();
     const frame = await screen.findByTestId('frame');
     act(() => frame.focus());
     tab();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Project settings' }));
-    tab(true);
-    expect(document.activeElement).toBe(frame);
+    expect(document.activeElement).toBe(frame); // one panel: the cycle has nowhere else to go
   });
 
   it('at panel level Tab cycles body, status bar and header, and arrows stay inside each', async () => {
@@ -190,6 +205,43 @@ describe('a panel’s two levels', () => {
     act(() => tab());
     expect(screen.getByTestId('body')).toHaveAttribute('data-section-focus', 'true');
     expect(screen.getByTestId('frame').closest('[data-section="workspace-body"]')).not.toHaveAttribute('data-section-focus');
+  });
+
+  it('Esc steps out one mode: Panel Body to Panel, Panel to Workspace, Workspace to App, and no further', async () => {
+    mount();
+    const field = screen.getByTestId('field');
+    act(() => field.focus());
+    expect(fireEvent.keyDown(field, { key: 'Escape' })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByTestId('body'));
+    expect(fireEvent.keyDown(screen.getByTestId('body'), { key: 'Escape' })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByTestId('frame'));
+    expect(fireEvent.keyDown(screen.getByTestId('frame'), { key: 'Escape' })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByTestId('workspace'));
+    expect(fireEvent.keyDown(screen.getByTestId('workspace'), { key: 'Escape' })).toBe(true);
+    expect(document.activeElement).toBe(screen.getByTestId('workspace'));
+  });
+
+  it('Esc from a header or status bar button returns to Workspace Mode', async () => {
+    mount();
+    const wrap = screen.getByRole('button', { name: 'Wrap' });
+    act(() => wrap.focus());
+    fireEvent.keyDown(wrap, { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByTestId('frame'));
+  });
+
+  it('leaves Esc to a terminal, and to content that uses it', async () => {
+    mount();
+    const xterm = screen.getByTestId('xterm');
+    act(() => xterm.focus());
+    expect(fireEvent.keyDown(xterm, { key: 'Escape' })).toBe(true);
+    expect(document.activeElement).toBe(xterm);
+    const field = screen.getByTestId('field');
+    act(() => field.focus());
+    const used = (e: KeyboardEvent): void => e.preventDefault();
+    field.addEventListener('keydown', used);
+    fireEvent.keyDown(field, { key: 'Escape' });
+    field.removeEventListener('keydown', used);
+    expect(document.activeElement).toBe(field);
   });
 
   it('Tab inside the content stays the content’s', async () => {

@@ -242,13 +242,14 @@ describe('a tier-1 chord fires through every resolver, whatever the layout produ
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
-  it('the window listener: Ctrl+Shift+Alt+J (view.toggleProjects) fires from what AZERTY produces for J', async () => {
-    // AZERTY does not move J, but the window listener must still match on `code`, not `key` — proven
-    // by feeding it the produced character a layout WOULD diverge on on a bound key, `code: 'KeyJ'`.
-    // 046 iterate round 3 (T180, FR-117): `view.toggleProjects` ships on J now; B is `focus.projects`.
+  it('the window listener: Ctrl+Shift+Alt+U (view.toggleProjects) fires from what AZERTY produces for U', async () => {
+    // AZERTY does not move U, but the window listener must still match on `code`, not `key` — proven
+    // by feeding it the produced character a layout WOULD diverge on on a bound key, `code: 'KeyU'`.
+    // 046 iterate round 3 (T180, FR-117): `view.toggleProjects` shipped on J; B is `focus.projects`.
+    // 083 Phases 2b and 3: it ships on U now, and J is `focus.left`.
     const onToggleProjects = vi.fn();
     await renderHandler(onToggleProjects);
-    fireEvent.keyDown(window, { key: 'j', code: 'KeyJ', ctrlKey: true, shiftKey: true, altKey: true });
+    fireEvent.keyDown(window, { key: 'u', code: 'KeyU', ctrlKey: true, shiftKey: true, altKey: true });
     expect(onToggleProjects).toHaveBeenCalledTimes(1);
   });
 
@@ -256,8 +257,8 @@ describe('a tier-1 chord fires through every resolver, whatever the layout produ
     const onToggleProjects = vi.fn();
     await renderHandler(onToggleProjects);
     fireEvent.keyDown(window, {
-      key: 'j',
-      code: 'KeyJ',
+      key: 'u',
+      code: 'KeyU',
       ctrlKey: true,
       shiftKey: true,
       altKey: true,

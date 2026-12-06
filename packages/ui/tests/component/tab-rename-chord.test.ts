@@ -174,8 +174,9 @@ describe('the tab menu’s Rename shows the chord (FR-078)', () => {
     tabId: 't2',
     destroyTabDisabled: false,
     destroyOthersDisabled: false,
+    stepDisabled: false,
     detach: null,
-    actions: { rename: vi.fn(), destroyTab: vi.fn(), destroyOthers: vi.fn() },
+    actions: { rename: vi.fn(), destroyTab: vi.fn(), destroyOthers: vi.fn(), step: vi.fn() },
   };
 
   it('with the live binding', () => {
