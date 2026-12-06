@@ -73,21 +73,22 @@ So:
   right place for that opinion; the run is not its to start.
 - **A script counts too.** A `verify.sh` ending in `npm run test:e2e` is the same violation with a
   file in front of it.
-- The replacement proof is always the same: land the work, dispatch `pipeline.yml`, quote the run URL
-  and the SHA.
+- The replacement proof is always the same: push, and let PR CI run once the PR is ready. A pull
+  request is done on a green `CI verdict`; the full pipeline runs nightly and in a release.
 
 ### The loop
 
-Red-green-refactor happens **here**. The green bar that says the work is DONE happens **there**.
-Those are different questions and they get different machines.
+Red-green-refactor happens **here**. The green bar that says a pull request is done is its `CI verdict`;
+the full pipeline runs nightly and in a release. A dispatch is for debugging what PR CI cannot see
+(Windows, macOS, `@admin`, a flake), narrowed to it:
 
 ```bash
 # 1. Iterate locally — one file, one project, seconds per cycle.
 npx vitest run --project unit packages/core/tests/unit/<the-one>.test.ts
 
-# 2. Push, then ask the runner for the verdict.
+# 2. Push. PR CI runs once the PR is ready. To debug what it cannot see, dispatch narrowed:
 git push
-gh workflow run pipeline.yml --ref "$(git branch --show-current)"
+gh workflow run pipeline.yml --ref "$(git branch --show-current)" -f stages=e2e -f platforms=windows
 
 # 3. Wait on it. ONE blocking watch, never a poll loop of short turns.
 sleep 10
@@ -128,8 +129,7 @@ gh workflow run pipeline.yml --ref "$(git branch --show-current)" -f stages=cont
 `stages` takes any of `lint`, `typecheck`, `unit`, `component`, `integration`, `contract`, `e2e`, `admin`,
 `calibration`, `package`, `verify`; `platforms` any of `windows`, `linux`, `macos`; `e2e_filter` and
 `test_filter` narrow further, and `stress_spec` / `stress_grep` / `stress_rounds` repeat one E2E test
-with retries off, on one platform (`windows`, `linux`, `macos-current` or `macos-previous`). Use them while fixing; take one full run (`pipeline (full)`) at the end, because
-that is the run that says done.
+with retries off, on one platform (`windows`, `linux`, `macos-current` or `macos-previous`). Use them while fixing. A full run on a branch is never a merge condition.
 
 ### What a green run does and does not prove
 

@@ -2,10 +2,10 @@
 
 ## Verifying done-ness
 
-**A green full `pipeline.yml` run is the only thing that establishes work is done.** A green unit
-run, a passing spec, green PR CI or "the tests I changed pass" is progress, not done-ness. A release is
-the exception to dispatching one: its PR merges on `CI verdict`, and the tag's `release.yml` run is its
-full pipeline (`throng-release`).
+**A pull request is done when its `CI verdict` is green, and it merges on that.** The full `pipeline.yml`
+runs only nightly on master and in a release, where the tag's `release.yml` run is the release's full
+pipeline. A tag run that fails before it publishes is fixed through its own PR, the tag deleted and the
+same version tagged again on master; a tag that has published is never reused (`throng-release`).
 
 Three workflows, nothing else (*The three pipelines* in `docs/testing.md`):
 
@@ -22,7 +22,7 @@ Three workflows, nothing else (*The three pipelines* in `docs/testing.md`):
 - **`release.yml`** — a pushed `v*` tag only: the full pipeline in the same run, then publish.
 - **Nothing runs on a push to master.**
 
-Dispatch the pipeline against a pushed ref, narrowed while iterating:
+A dispatch is a debugging tool, never a merge condition. Dispatch against a pushed ref, narrowed:
 
 ```bash
 gh workflow run pipeline.yml --ref <branch>                                  # full
@@ -37,8 +37,8 @@ gh run view <run-id> --json status,conclusion --jq '"\(.status)/\(.conclusion)"'
   cancel the run once that job has finished, so the failing job keeps its own `failure`. Name it with `gh run view <id> --json jobs --jq '.jobs[]|select(.conclusion=="failure")|.name'`.
 - **Never run `npm run gate` locally.** It is the same stages in one process, and it pins every core
   for the better part of an hour and exhausts the interactive desktop heap.
-- **A Windows- or macOS-specific change** gets a `pipeline.yml` dispatch for that platform before
-  merge; PR CI cannot see it.
+- **What PR CI cannot see** (Windows, macOS, `@admin`, a flake to stress) gets a dispatch narrowed to
+  that stage and platform, while fixing it.
 - Hosted runners are administrators with UAC disabled, so the `skipIfElevated()` specs cannot run
   there; `admin-reminder.reporter.ts` prints how many were skipped.
 
@@ -47,13 +47,7 @@ Rules for using it:
 - **Fail-fast means stop, fix, re-run.** Fix the failing stage first — **running-tests** to re-run
   only what failed (`-f stages=…`), **throng-testing** when it is an E2E flake rather than a defect
   (`-f stress_spec=… -f stress_rounds=…`).
-- **Never narrow away the E2E stage** to make a done-ness run finish sooner.
-- **A green run is evidence about a commit's tree.** Quote the run URL and SHA when reporting done;
-  re-run if anything changed after it.
-- **A rewrite that changes no content needs no new run.** After a rebase, squash or reworded
-  message, prove the tree is unchanged — `git diff --stat <green-sha> HEAD` empty — and cite the
-  original run. GitHub's required checks still re-run on the new head SHA; this rule only stops you
-  dispatching `pipeline.yml` yourself.
+- **Quote the run URL and SHA** when reporting a run; it is evidence about that commit's tree only.
 
 ## Running tests locally
 
