@@ -19,6 +19,7 @@ import {
   open,
   opendir,
   readdir,
+  readlink,
   realpath as fsRealpath,
   rm,
   stat,
@@ -79,6 +80,10 @@ export class NodeFileSystem implements IFileSystem {
         }
         const entry: DirEntry = { name: d.name, kind, isSymlink };
         if (special) entry.special = true;
+        if (isSymlink) {
+          const target = await linkTargetOf(full);
+          if (target !== undefined) entry.linkTarget = target;
+        }
         // Only peek into a real folder for the chevron hint; never follow a link
         // out of the tree (FR-037) and keep it cheap (one entry, not a full read).
         entry.hasChildren = kind === 'folder' && !isSymlink ? await folderHasChildren(full) : false;
@@ -252,6 +257,24 @@ async function resolvesToRegularFile(path: string): Promise<boolean> {
   } catch (error) {
     logExpected('node-file-system: resolve link target', 'a broken link has no target; it is not a regular file', error);
     return false;
+  }
+}
+
+/**
+ * #803 — where a link points, for the File Explorer's popover: the fully resolved path, else (a broken link) the target
+ * text the link stores, else nothing. Read only; the tree never follows a link (FR-037).
+ */
+async function linkTargetOf(path: string): Promise<string | undefined> {
+  try {
+    return await fsRealpath(path);
+  } catch (error) {
+    logExpected('node-file-system: resolve a link target', 'a broken link has no target to resolve; its stored text is shown instead', error);
+  }
+  try {
+    return await readlink(path);
+  } catch (error) {
+    logExpected('node-file-system: read a link target', 'the link went away or cannot be read; the popover shows no target', error);
+    return undefined;
   }
 }
 

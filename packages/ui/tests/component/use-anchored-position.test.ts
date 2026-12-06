@@ -106,6 +106,29 @@ describe('useAnchoredPosition', () => {
     expect(placements - before).toBe(1);
   });
 
+  // #803 follow-up — a File Explorer row scrolled sideways runs past its pane and the window. Placed beside the WHOLE
+  // row, a 350px surface fitted on neither side and was never shown; placed beside the part the user can see, it fits.
+  it('places beside the visible part of an anchor that runs past its clipping pane and the window', () => {
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+    surfaceRect = rect(0, 0, 350, 40);
+    const pane = document.createElement('div');
+    pane.style.overflowX = 'auto';
+    pane.getBoundingClientRect = () => rect(960, 90, 320, 600);
+    const row = document.createElement('div');
+    row.id = 'anchor';
+    row.getBoundingClientRect = () => anchorRect;
+    anchorRect = rect(965, 100, 700, 20); // ends at 1665, far past the window's 1280
+    pane.append(row);
+    document.body.append(pane);
+    render(createElement(Host));
+    const placed = screen.getByTestId('surface').getAttribute('data-placed');
+    expect(placed).not.toBe('no');
+    const [left] = placed!.split(',').map(Number);
+    expect(left + 350).toBeLessThanOrEqual(1280);
+    pane.remove();
+  });
+
   it('stays unplaced with no anchor', () => {
     render(createElement(Probe, { anchor: null, contentKey: 'a' }));
     expect(screen.getByTestId('surface')).toHaveAttribute('data-placed', 'no');

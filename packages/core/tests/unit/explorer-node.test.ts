@@ -20,6 +20,16 @@ describe('explorer node mapping + sort (004 T017/T020)', () => {
     expect(byName['a.txt'].hasChildren).toBe(false);
   });
 
+  it('carries a link’s target onto its node, and never onto a node that is not a link (#803)', () => {
+    const nodes = toNodes(
+      [f('l', 'file', { isSymlink: true, linkTarget: '/x/real' }), f('p', 'file', { linkTarget: '/stray' })],
+      '',
+    );
+    const byName = Object.fromEntries(nodes.map((n) => [n.name, n]));
+    expect(byName['l'].linkTarget).toBe('/x/real');
+    expect(byName['p'].linkTarget).toBeUndefined();
+  });
+
   it('nests relPath under a parent', () => {
     const nodes = toNodes([f('leaf.ts', 'file')], 'src/app');
     expect(nodes[0].relPath).toBe('src/app/leaf.ts');

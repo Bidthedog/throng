@@ -1403,6 +1403,8 @@ export interface FileTreeEntry {
   name: string;
   kind: 'file' | 'folder';
   isSymlink: boolean;
+  /** #803 — links only: where the link points (core `DirEntry.linkTarget`). */
+  linkTarget?: string;
   hasChildren?: boolean;
 }
 

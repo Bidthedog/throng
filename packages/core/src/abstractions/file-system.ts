@@ -12,6 +12,11 @@ export interface DirEntry {
   kind: 'file' | 'folder';
   /** Shown with an indicator; never followed out of the project root (FR-037). */
   isSymlink: boolean;
+  /**
+   * #803 — links only: where the link points, as the File Explorer's popover shows it. The fully resolved absolute path,
+   * or the link's stored target text when that does not resolve (a broken link). Absent when neither can be read.
+   */
+  linkTarget?: string;
   /** Folders only — cheap hint so a chevron can show without reading grandchildren. */
   hasChildren?: boolean;
   /**

@@ -5,6 +5,34 @@ import { placeHover } from './hover-placement.js';
 export const ANCHOR_GAP = 6;
 
 /**
+ * The part of `anchor` the user can see: its rect clipped by every ancestor that clips (a scrolled tree, a pane) and
+ * by the window. A File Explorer row scrolled sideways runs past its pane, and a surface placed beside the WHOLE row
+ * found no room on either side and was not shown at all (#803 follow-up). Never empty: an anchor clipped away
+ * entirely keeps its own rect.
+ */
+export function visibleRect(anchor: HTMLElement): { left: number; right: number; top: number; bottom: number } {
+  const a = anchor.getBoundingClientRect();
+  let { left, right, top, bottom } = a;
+  for (let el = anchor.parentElement; el !== null && el !== document.body; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+    const c = el.getBoundingClientRect();
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, c.left);
+      right = Math.min(right, c.right);
+    }
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, c.top);
+      bottom = Math.min(bottom, c.bottom);
+    }
+  }
+  left = Math.max(left, 0);
+  right = Math.min(right, window.innerWidth);
+  if (right <= left || bottom <= top) return { left: a.left, right: a.right, top: a.top, bottom: a.bottom };
+  return { left, right, top, bottom };
+}
+
+/**
  * Where a hover popover goes: where {@link placeHover} finds it fits whole — and `null` (not shown) when nowhere does — shared by the tab popover (031 FR-051) and the attention popover (057 FR-097), which had
  * the same measurement written out twice.
  *
@@ -25,7 +53,7 @@ export function useAnchoredPosition<T extends HTMLElement>(
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !anchor) return;
-    const a = anchor.getBoundingClientRect();
+    const a = visibleRect(anchor);
     // #757: measure the surface at its natural size. Where it sat last (or the consumer's hidden style put it) it may be
     // near the right edge, where a positioned box shrink-to-fits to the room left of it and is measured squashed.
     const was = { left: el.style.left, top: el.style.top, width: el.style.width };
