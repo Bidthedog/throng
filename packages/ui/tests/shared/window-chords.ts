@@ -250,6 +250,10 @@ export const COVERED_IN_COMPONENT: ReadonlyMap<string, { test: string; key: stri
    */
   ['help.open', { test: 'window-help-key.test.ts', key: 'F1', mods: [] }],
   ['focus.nextMarkedPanel', { test: 'attention-next-command.test.ts', key: 'G', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  // 083 FR-037 — the section chords, pressed from a focused terminal through the real dispatcher.
+  ['focus.nextSection', { test: 'section-chords.test.ts', key: 'S', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  ['focus.previousSection', { test: 'section-chords.test.ts', key: 'A', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
+  ['focus.panel', { test: 'section-chords.test.ts', key: 'Z', mods: ['ctrlKey', 'shiftKey', 'altKey'] }],
   // v1 review — `panel.toggleFlag` (`Ctrl+Alt+G`), the letter shape, pressed through the real dispatcher in a real panel box.
   ['panel.toggleFlag', { test: 'panel-flag-chord.test.ts', key: 'G', mods: ['ctrlKey', 'altKey'] }],
   /*

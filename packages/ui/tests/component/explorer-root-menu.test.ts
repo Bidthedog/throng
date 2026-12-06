@@ -486,6 +486,8 @@ describe('Delete asks first, and only a confirmed Delete reaches the filesystem 
     await user.click(await screen.findByTestId('menu-item-Delete'));
 
     await screen.findByTestId('confirm-dialog');
+    // The question names what goes, by its full path.
+    expect(screen.getByTestId('confirm-paths')).toHaveTextContent('C:/projects/newitems/a.txt');
     await user.click(screen.getByTestId('confirm-cancel'));
 
     await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
@@ -508,6 +510,25 @@ describe('Delete asks first, and only a confirmed Delete reaches the filesystem 
 
     await waitFor(() => expect(files.delete).toHaveBeenCalledTimes(1));
     expect(files.delete.mock.calls[0]![0]).toEqual(['a.txt']);
+  });
+
+  // The tree drops the row without telling the selection, which went on naming the deleted file: a second Delete asked
+  // about it again.
+  it('a second toolbar Delete after a confirmed one asks nothing: what was deleted is no longer selected', async () => {
+    const { user, tree, files } = await mount();
+
+    await user.click(within(tree).getByText('a.txt'));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByTestId('confirm-dialog');
+    await user.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(files.delete).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(files.delete).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -144,12 +144,12 @@ const FORM_SOURCE = fileURLToPath(
   new URL('../../src/renderer/panel-type/panel-type-form.tsx', import.meta.url),
 );
 
-describe('the New Panel dialog does not offer Find in Files (FR-017)', () => {
-  it('the shared registry offers Terminal and Editor, and resolves — but does not offer — Find in Files', () => {
+// 083 FR-069 supersedes 043 FR-017: the form offers Find in Files, and previews one per provider (not the bare type).
+describe('the New Panel dialog offers Find in Files', () => {
+  it('the shared registry offers Terminal, Editor and Find in Files, and not the bare preview type', () => {
     const offered = defaultPanelTypeRegistry.listOfferable().map((d) => d.id);
-    expect(offered).toEqual(['terminal', 'editor']);
-    expect(offered).not.toContain(FIND_IN_FILES_KIND);
-    // …and it is still registered, which is what gives the panel its header label and icon (R17).
+    expect(offered).toEqual(['terminal', 'editor', FIND_IN_FILES_KIND]);
+    expect(offered).not.toContain('preview');
     expect(defaultPanelTypeRegistry.get(FIND_IN_FILES_KIND)?.label).toBe('Find in Files');
   });
 

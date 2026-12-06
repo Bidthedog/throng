@@ -155,6 +155,8 @@ describe('a notice of mode panel (FR-024)', () => {
     fireEvent.click(screen.getByTestId('probe-notice-copy'));
     await waitFor(() => expect(clipboardWrites).toHaveLength(1));
     expect(clipboardWrites[0]!.split('\n').slice(1).join('\n')).toBe(entry.copyText);
+    // "Copied to clipboard" rises over the toast's Copy.
+    expect(await screen.findByTestId('copied-flyout')).toHaveTextContent('Copied to clipboard');
   });
 
   it('a notice raised in the Preferences window adds too (FR-030)', async () => {

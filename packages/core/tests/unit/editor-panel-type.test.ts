@@ -35,14 +35,14 @@ describe('editorPanelType descriptor (006, contracts/editor-panel-type.md)', () 
   });
 
   it('is registered in the default registry alongside Terminal, in stable order', () => {
-    // 043 added a third registration, `findInFiles`, which `list()` shows because `list()` is every
-    // REGISTERED type. It is `offered: false`, so the dropdown — which reads `listOfferable()` —
-    // still holds exactly these two, in this order. 044 added `preview` on the same footing.
+    // 043 added `findInFiles` and 044 `preview`. 083 FR-069 offers Find in Files too; `preview` stays unoffered,
+    // because the form offers one preview per provider itself rather than the bare type.
     const ids = defaultPanelTypeRegistry.list().map((d) => d.id);
     expect(ids).toEqual(['terminal', 'editor', 'findInFiles', 'preview']);
     expect(defaultPanelTypeRegistry.listOfferable().map((d) => d.id)).toEqual([
       'terminal',
       'editor',
+      'findInFiles',
     ]);
     expect(defaultPanelTypeRegistry.get('editor')).toBe(editorPanelType);
   });

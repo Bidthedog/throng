@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
  * controls) except the modals." A panel box is one stacking context (`.panel-box { isolation: isolate }`), so the
  * order is the z-index of each layer drawn in it: everything a panel's body draws (the zoom badge, the PDF and
  * diagram view controls, the grid's sticky headers, the status strip and its picker, the flash and split-mode
- * overlays) < the find bar < the active ring < a panel modal.
+ * overlays) < the find bar < a panel modal. The active ring is the panel's own border, outside every one of them: the
+ * panel clips its content to the padding box.
  *
  * Layer: unit — jsdom applies no stylesheet and computes no stacking, so the declared values are read from source
  * as `terminal-find-bar-layer-css.test.ts` reads its own.
@@ -36,7 +37,6 @@ function zOf(css: string, selector: string): number {
 
 const theme = read('theme.css');
 const findBar = zOf(read('search/find-bar.css'), '.find-bar');
-const ring = zOf(theme, '.panel-box--active::after');
 const panelModal = zOf(read('common/modal.css'), '.throng-modal-overlay');
 
 /** What a panel's body draws, file by file. A rule portaled out of the panel (fixed, to the body) is not in it. */
@@ -67,8 +67,15 @@ describe('the layers inside a panel (#732)', () => {
     expect(below, `these paint over the find bar (${findBar}):\n${below.join('\n')}`).toEqual([]);
   });
 
-  it('keeps the active ring above the find bar and a panel modal above both', () => {
-    expect(ring).toBeGreaterThan(findBar);
-    expect(panelModal).toBeGreaterThan(ring);
+  it('keeps a panel modal above the find bar, and the active ring on the panel’s own border, which nothing inside covers', () => {
+    expect(panelModal).toBeGreaterThan(findBar);
+    const rule = (selector: string): string => {
+      const at = theme.indexOf(`\n${selector} {`);
+      expect(at, `no rule for ${selector}`).toBeGreaterThanOrEqual(0);
+      return theme.slice(at, theme.indexOf('}', at));
+    };
+    expect(rule('.panel-box')).toMatch(/overflow:\s*hidden/);
+    expect(rule('.panel-box--active')).toMatch(/border:\s*var\(--focus-ring-width\) solid var\(--panel-border-colour, var\(--throng-colour-activePanelBorder\)\)/);
+    expect(theme).not.toMatch(/\.panel-box--active::after/);
   });
 });

@@ -77,11 +77,12 @@ const project = (id: string): ProjectDto => ({
 const PROJECTS: ProjectDto[] = [project('p1'), project('p2')];
 
 function client(): ProjectsClient {
+  let listed = [...PROJECTS];
   const bridge: ThrongBridge = {
     invoke<T>(method: string, params?: unknown): Promise<T> {
       switch (method) {
         case 'projects.list':
-          return Promise.resolve({ projects: PROJECTS } as unknown as T);
+          return Promise.resolve({ projects: listed } as unknown as T);
         case 'projects.categories.list':
           return Promise.resolve({ categories: CATEGORIES } as unknown as T);
         case 'projects.setActive':
@@ -89,6 +90,9 @@ function client(): ProjectsClient {
         case 'projects.update':
           return Promise.resolve({} as T);
         case 'projects.remove':
+          return Promise.resolve({} as T);
+        case 'projects.delete':
+          listed = listed.filter((p) => p.id !== (params as { id: string }).id);
           return Promise.resolve({} as T);
         default:
           return Promise.reject(new Error(`unexpected projects RPC: ${method}`));
@@ -370,6 +374,21 @@ describe('Edit, Rename and Remove run the SAME routes as the inline controls (FR
 
     const dialog = await screen.findByTestId('confirm-dialog');
     expect(dialog).toHaveTextContent(/remove project/i);
+  });
+
+  // The removed row hands focus to the row that moves into its place, as a destroyed sub-workspace's does.
+  it('removed from the keyboard, focuses the row that took its place', async () => {
+    await mount();
+    screen.getByTestId('project-item-p1').focus();
+    press('F10', { shiftKey: true });
+    await screen.findByTestId('context-menu');
+    fireEvent.click(screen.getByTestId('menu-item-Remove'));
+    await screen.findByTestId('confirm-dialog');
+    fireEvent.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('confirm-dialog')).toHaveTextContent(/absolutely sure/i));
+    fireEvent.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(screen.queryByTestId('project-item-p1')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('project-item-p2')));
   });
 });
 

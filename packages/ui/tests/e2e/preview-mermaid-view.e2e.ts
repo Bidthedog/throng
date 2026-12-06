@@ -53,9 +53,16 @@ test.afterEach(async () => {
   // A test that failed mid-way may have left a diagram maximised: put it back before closing anything.
   while ((await win.getByTestId('maximise-layer').count()) > 0) await win.keyboard.press('Escape');
   for (const id of opened.splice(0)) {
-    const close = win.getByTestId(`panel-close-${id}`);
-    if ((await close.count()) > 0) await close.click();
-    await expect(win.getByTestId(`panel-${id}`)).toHaveCount(0);
+    // Made active and destroyed by its command: a narrow header redraws its buttons as the panels beside it close,
+    // so a click on its ✕ can land as the button is replaced.
+    const panel = win.getByTestId(`panel-${id}`);
+    await expect(async () => {
+      if ((await panel.count()) > 0) {
+        await win.getByTestId(`panel-title-${id}`).click({ timeout: 2000 });
+        await pressAction(win, 'panel.destroy');
+      }
+      await expect(panel).toHaveCount(0, { timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
   }
 });
 
@@ -321,7 +328,7 @@ const near = (a: readonly number[], b: readonly number[]): boolean => a.every((v
  * ring colour: the ring's thickness there, plus any second ring drawn just inside it.
  */
 async function ringPixelsAt(app: OpenApp['app'], panel: Locator, y: number): Promise<{ count: number; painted: string }> {
-  const ring = ((await panel.evaluate((el) => getComputedStyle(el).outlineColor)).match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  const ring = ((await panel.evaluate((el) => getComputedStyle(el).borderLeftColor)).match(/\d+/g) ?? []).slice(0, 3).map(Number);
   const box = await panel.boundingBox();
   const run: [number, number, number][] = [];
   for (let dx = 0; dx < 8; dx += 1) run.push(await pixelAt(app, box!.x + dx + 0.5, y));
@@ -437,7 +444,7 @@ test('B8: focus borders paint above a zoomed diagram — a .mmd preview’s pane
   await frame.locator('.preview-diagram-frame__viewport').click();
   const byDiagram = await ringThickness(app, panel, id);
   expect(byDiagram.body, `with its diagram clicked, still one ring — ${byDiagram.detail}`).toBe(byDiagram.title);
-  const panelRing = await panel.evaluate((el) => getComputedStyle(el).outlineColor);
+  const panelRing = await panel.evaluate((el) => getComputedStyle(el).borderLeftColor);
   const [r, g, b] = (panelRing.match(/\d+/g) ?? []).map(Number);
   const y = await nodeOntoLeftEdge(win, frame, frame);
   const box = await panel.boundingBox();
@@ -445,10 +452,11 @@ test('B8: focus borders paint above a zoomed diagram — a .mmd preview’s pane
   // fill was painted at the ring's inner pixel. The diagram draws no ring of its own: it is selected with its
   // panel (MT-04 retest, 2026-10-13).
   const band: [number, number, number][] = [];
-  for (let dx = 0; dx <= 1; dx += 1) band.push(await pixelAt(app, box!.x + dx + 0.5, y));
+  // The ring is the panel's own 1px border.
+  for (let dx = 0; dx < 1; dx += 1) band.push(await pixelAt(app, box!.x + dx + 0.5, y));
   expect(
     band.every((px) => near(px, [r!, g!, b!])),
-    `the focus ring band at the panel's left edge, x ${box!.x}..+2: painted ${band.map((p) => p.join(',')).join(' | ')}, ring ${panelRing}`,
+    `the focus ring at the panel's left edge, x ${box!.x}: painted ${band.map((p) => p.join(',')).join(' | ')}, ring ${panelRing}`,
   ).toBe(true);
 
   // An inline diagram in Focus Mode: its own focus ring, inside the maximise layer, in its panel's colour — the
@@ -457,7 +465,7 @@ test('B8: focus borders paint above a zoomed diagram — a .mmd preview’s pane
   const mdFrame = await drawnFrame(win, mdId);
   await clickDiagram(mdFrame);
   const panelColour = (
-    (await win.getByTestId(`panel-${mdId}`).evaluate((el) => getComputedStyle(el).outlineColor)).match(/\d+/g) ?? []
+    (await win.getByTestId(`panel-${mdId}`).evaluate((el) => getComputedStyle(el).borderLeftColor)).match(/\d+/g) ?? []
   )
     .slice(0, 3)
     .map(Number) as [number, number, number];
@@ -468,7 +476,7 @@ test('B8: focus borders paint above a zoomed diagram — a .mmd preview’s pane
   const paneBox = await pane.boundingBox();
   const ring = panelColour;
   const paneBand: [number, number, number][] = [];
-  for (let dx = 0; dx <= 1; dx += 1) paneBand.push(await pixelAt(app, paneBox!.x + dx + 0.5, paneY));
+  for (let dx = 0; dx < 1; dx += 1) paneBand.push(await pixelAt(app, paneBox!.x + dx + 0.5, paneY));
   expect(
     paneBand.every((px) => near(px, ring)),
     `the Focus Mode diagram's ring at its left edge: painted ${paneBand.map((p) => p.join(',')).join(' | ')}, ring ${ring}`,

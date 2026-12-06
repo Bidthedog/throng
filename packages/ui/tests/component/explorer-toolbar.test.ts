@@ -380,8 +380,25 @@ describe('the Follow the active file toggle (#794)', () => {
     expect(toggle().className).toContain('setting-toggle');
   });
 
-  it('is enabled with no project open: the setting holds either way', () => {
-    mount({ onExpand: undefined, onCollapseAll: undefined, onNewFolder: undefined, onDelete: undefined, quickOpenEnabled: false, findInFilesEnabled: false });
+  // 083 FR-038 supersedes 081 FR-063a's "enabled whether or not a project is open".
+  it('is disabled with no project open, like every other toolbar button, saying why', () => {
+    mount({
+      onExpand: undefined,
+      onCollapseAll: undefined,
+      onNewFolder: undefined,
+      onDelete: undefined,
+      quickOpenEnabled: false,
+      findInFilesEnabled: false,
+      followEnabled: false,
+    });
+    expect(toggle()).toBeDisabled();
+    expect(toggle()).toHaveAttribute('title', 'Follow the active file — no project is open');
+    const live = [...screen.getByTestId('explorer-toolbar').querySelectorAll('button')].filter((b) => !b.disabled);
+    expect(live).toEqual([]);
+  });
+
+  it('is enabled by default, for a toolbar over an open project', () => {
+    mount();
     expect(toggle()).toBeEnabled();
   });
 

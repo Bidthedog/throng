@@ -31,7 +31,7 @@ function blockOf(source: string, prelude: string): string {
 describe('.panel-box__split-mode (FR-026)', () => {
   it('draws an accent border over the panel that never takes the pointer', () => {
     const rule = blockOf(css, '.panel-box__split-mode');
-    expect(rule).toMatch(/border:\s*\d+px solid var\(--accent\)/);
+    expect(rule).toMatch(/border:\s*var\(--focus-ring-width\) solid var\(--accent\)/);
     expect(rule).toMatch(/pointer-events:\s*none/);
     expect(rule).toMatch(/position:\s*absolute/);
   });

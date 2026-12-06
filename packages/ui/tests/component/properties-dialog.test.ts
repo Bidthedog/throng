@@ -253,6 +253,20 @@ describe('the actions (FR-052, FR-053)', () => {
     expect(t.reveal).toHaveBeenCalledWith('Docs/report.txt');
   });
 
+  // 083 FR-040 — Show in file manager sits in the header, between the (?) and the ✕.
+  it('draws Show in file manager in the header, between the (?) and the close button', async () => {
+    const t = setup([file()]);
+    t.answer();
+    const reveal = await screen.findByTestId('properties-reveal');
+    const header = reveal.closest('.throng-modal__header');
+    expect(header).not.toBeNull();
+    const order = [...header!.querySelectorAll<HTMLElement>('button, a')].map((el) => el.getAttribute('data-testid'));
+    const at = (id: string): number => order.indexOf(id);
+    expect(at('properties-dialog-help')).toBeGreaterThanOrEqual(0);
+    expect(at('properties-reveal')).toBe(at('properties-dialog-help') + 1);
+    expect(at('properties-dismiss')).toBe(at('properties-reveal') + 1);
+  });
+
   it('opens the OS’s own properties window where there is one', async () => {
     const user = userEvent.setup({ delay: null });
     const t = setup([file()], { available: true });

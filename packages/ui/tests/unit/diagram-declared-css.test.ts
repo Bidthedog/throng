@@ -23,7 +23,8 @@ describe('diagram.css', () => {
   // The ring is an overlay above the viewport, never an outline under it (2026-10-13; B8 measures the paint).
   it('rings the whole frame while focus is anywhere inside it, above the diagram', () => {
     const ring = rule('.preview-diagram-frame:focus-within::after');
-    expect(ring).toMatch(/border:\s*2px solid var\(--panel-border-colour, var\(--throng-colour-activePanelBorder\)\)/);
+    expect(ring).toMatch(/border:\s*var\(--focus-ring-width\) solid var\(--panel-border-colour, var\(--throng-colour-activePanelBorder\)\)/);
+    expect(ring).toMatch(/border-radius:\s*var\(--focus-ring-radius\)/);
     expect(ring).toMatch(/position:\s*absolute/);
     expect(ring).toMatch(/z-index:\s*2/);
     expect(ring).toMatch(/pointer-events:\s*none/);

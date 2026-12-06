@@ -120,4 +120,15 @@ describe('clearPanelType remembers the former type (002 FR-016a)', () => {
     const cleared = clearPanelType(setPanelType(base(), 'p1', 'terminal', CONFIG), 'p1');
     expect(panel(clearPanelType(cleared, 'p1'), 'p1')!.formerKind).toBe('terminal');
   });
+
+  // 083 FR-070 — a preview remembers its provider too, so the form starts on that preview.
+  it('a preview records its provider, and typing the panel again forgets it', () => {
+    const cleared = clearPanelType(setPanelType(base(), 'p1', 'preview', { providerId: 'csv', filePath: 'C:/p/a.csv' }), 'p1');
+    expect(panel(cleared, 'p1')!.formerKind).toBe('preview');
+    expect(panel(cleared, 'p1')!.formerProviderId).toBe('csv');
+    const retyped = setPanelType(cleared, 'p1', 'terminal', CONFIG);
+    expect(panel(retyped, 'p1')!.formerProviderId).toBeUndefined();
+    const asEditor = clearPanelType(setPanelType(retyped, 'p1', 'editor', {}), 'p1');
+    expect(panel(asEditor, 'p1')!.formerProviderId).toBeUndefined();
+  });
 });

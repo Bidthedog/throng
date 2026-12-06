@@ -254,12 +254,29 @@ describe('openPreviewLinkMenu — SC-025: the same Link menu, per fixture (FR-17
     }
   });
 
-  it('#714: a folder by grammar outside the project, or the project root itself, offers no Find in File Explorer', () => {
+  it('#714: a folder by grammar outside the project offers no Find in File Explorer', () => {
     (window as unknown as { throng: unknown }).throng = { links: { resolve: vi.fn() } };
-    for (const target of ['D:\\elsewhere\\', 'D:\\proj\\']) {
+    const opener = fakeOpener();
+    openPreviewLinkMenu(baseArgs({ link: { kind: 'outside', target: 'D:\\elsewhere\\' }, opener }));
+    expect(opener.opened[0]?.map((i) => i.label)).toEqual(['Open Link', 'Open In', 'Copy Link to Clipboard']);
+  });
+
+  // The project's own folder, written with its trailing separator, offers the row as the same path without one does
+  // (main resolves that one into the project): the tree reveals the root as its first row.
+  it('a folder by grammar naming the project root offers Find in File Explorer, which reveals the root', () => {
+    (window as unknown as { throng: unknown }).throng = { links: { resolve: vi.fn() } };
+    const reveals: (string | undefined)[] = [];
+    const listener = (e: Event): void => void reveals.push((e as CustomEvent<{ absPath?: string }>).detail?.absPath);
+    window.addEventListener('throng:reveal-in-tree', listener);
+    try {
       const opener = fakeOpener();
-      openPreviewLinkMenu(baseArgs({ link: { kind: 'outside', target }, opener }));
-      expect(opener.opened[0]?.map((i) => i.label)).toEqual(['Open Link', 'Open In', 'Copy Link to Clipboard']);
+      openPreviewLinkMenu(baseArgs({ link: { kind: 'outside', target: 'D:\\proj\\' }, opener }));
+      const find = opener.opened[0]?.find((i) => i.label === 'Find in File Explorer');
+      expect(find?.disabled).toBe(false);
+      find?.onClick?.();
+      expect(reveals).toEqual(['D:\\proj']);
+    } finally {
+      window.removeEventListener('throng:reveal-in-tree', listener);
     }
   });
 

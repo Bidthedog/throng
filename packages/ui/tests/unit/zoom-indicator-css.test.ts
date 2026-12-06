@@ -12,7 +12,9 @@ import { describe, expect, it } from 'vitest';
 const css = readFileSync(fileURLToPath(new URL('../../src/renderer/theme.css', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
 function rule(selector: string): string {
-  const at = css.indexOf(`${selector} {`);
+  // The rule that opens a line with this selector: a longer selector ending in it (083's
+  // `.tab-body[data-section-focus] .panel-box--active::after`) is a different rule.
+  const at = css.indexOf(`\n${selector} {`);
   expect(at, `no rule for ${selector}`).toBeGreaterThanOrEqual(0);
   return css.slice(at, css.indexOf('}', at));
 }
@@ -34,17 +36,10 @@ describe('.zoom-indicator', () => {
     expect(ms('fade-out')).toBeGreaterThan(ms('fade-in'));
   });
 
-  // MT-04 retest (2026-10-13) — the active ring is redrawn above the panel's content (B8 measures the paint),
-  // and above the indicator too.
-  it('the active panel ring is redrawn above everything inside the panel, the indicator included', () => {
-    const ring = rule('.panel-box--active::after');
-    // The ring's inner pixel, drawn as a 1px border on the padding box: the panel's own outline keeps the outer one.
-    expect(ring).toMatch(/position:\s*absolute/);
-    expect(ring).toMatch(/inset:\s*0/);
-    expect(ring).toMatch(/border:\s*1px solid/);
-    expect(ring).toMatch(/pointer-events:\s*none/);
-    const z = (block: string): number => Number(/z-index:\s*(\d+)/.exec(block)![1]);
-    expect(z(ring)).toBeGreaterThan(z(rule('.zoom-indicator')));
+  // The active ring is the panel's own border, which the indicator, inside the clipped padding box, cannot cover.
+  it('the active panel ring is the panel’s own border, outside everything inside the panel, the indicator included', () => {
+    expect(rule('.panel-box--active')).toMatch(/border:\s*var\(--focus-ring-width\) solid/);
+    expect(rule('.panel-box')).toMatch(/overflow:\s*hidden/);
   });
 
   // 074 convergence T070 — FR-031g: a preview's resting indicator is full in Focus Mode, as over the pointer.

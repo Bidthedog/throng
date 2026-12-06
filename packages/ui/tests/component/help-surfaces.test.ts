@@ -173,10 +173,11 @@ describe('the New Panel Panel Type picker (?)', () => {
 
   afterEach(() => clearDraft(PANEL));
 
-  it('has none until a type is chosen, then opens the chosen type’s guide task', async () => {
+  it('opens the chosen type’s guide task, starting on Terminal’s', async () => {
     mount();
     const select = await screen.findByTestId(`panel-type-select-${PANEL}`);
-    expect(screen.queryByTestId(`help-link-panel-type-${PANEL}`)).toBeNull();
+    expect(select).toHaveValue('terminal');
+    expect(await screen.findByTestId(`help-link-panel-type-${PANEL}`)).toBeInTheDocument();
     const kinds = defaultPanelTypeRegistry.listOfferable().map((t) => t.id);
     expect(kinds).toContain('editor');
     fireEvent.change(select, { target: { value: 'editor' } });

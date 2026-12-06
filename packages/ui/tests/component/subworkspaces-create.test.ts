@@ -207,6 +207,36 @@ describe('the new row is an ordinary one (FR-085)', () => {
     await user.click(screen.getByTestId('confirm-accept'));
     expect(await screen.findByTestId('subworkspaces-empty')).toBeInTheDocument();
     expect(server.invoke).toHaveBeenCalledWith('subworkspace.delete', { id: 'swNew' });
+    // No row is left to take its place: focus goes to New sub-workspace.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('subworkspace-new')));
+  });
+});
+
+// A destroyed row hands focus to the row that moves into its place, or the one above it when it was the last.
+describe('focus after a sub-workspace is destroyed', () => {
+  const three = ['swA', 'swB', 'swC'].map((id, i) => ({ id, name: `S${i}`, colour: '#3fb950', tabCount: 1, panelCount: 1 }));
+  const destroyByKeyboard = async (user: ReturnType<typeof userEvent.setup>, id: string): Promise<void> => {
+    screen.getByTestId(`subworkspace-delete-${id}`).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByTestId('confirm-dialog');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByTestId('confirm-dialog')).toHaveTextContent(/absolutely sure/i));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByTestId(`subworkspace-item-${id}`)).toBeNull());
+  };
+
+  it('focuses the next row', async () => {
+    const { user } = await mount(makeServer(three));
+    await screen.findByTestId('subworkspace-item-swC');
+    await destroyByKeyboard(user, 'swB');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('subworkspace-item-swC')));
+  });
+
+  it('focuses the row above when the last row goes', async () => {
+    const { user } = await mount(makeServer(three));
+    await screen.findByTestId('subworkspace-item-swC');
+    await destroyByKeyboard(user, 'swC');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('subworkspace-item-swB')));
   });
 });
 
@@ -219,7 +249,7 @@ describe('the empty state (FR-087)', () => {
   });
 });
 
-describe('the new row opens in its name (FR-124)', () => {
+describe('the new row opens in its name', () => {
   async function created() {
     const server = makeServer();
     const { user } = await mount(server);
@@ -237,20 +267,23 @@ describe('the new row opens in its name (FR-124)', () => {
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
   });
 
-  it('takes what is typed in place of the default, and Enter commits it and opens the sub-workspace', async () => {
+  // Enter commits the name and opens nothing: focus goes back to New sub-workspace, where the user started.
+  it('takes what is typed in place of the default; Enter commits it, opens nothing and focuses New sub-workspace', async () => {
     const { server, user } = await created();
     await user.keyboard('Scratch{Enter}');
-    await waitFor(() => expect(bridgeApi.open).toHaveBeenCalledWith('swNew'));
-    expect(server.invoke).toHaveBeenCalledWith('subworkspace.rename', { id: 'swNew', name: 'Scratch' });
+    await waitFor(() => expect(server.invoke).toHaveBeenCalledWith('subworkspace.rename', { id: 'swNew', name: 'Scratch' }));
     expect(screen.getByTestId('subworkspace-name-swNew')).toHaveTextContent('Scratch');
-    expect(bridgeApi.open).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-new'));
+    expect(bridgeApi.open).not.toHaveBeenCalled();
   });
 
-  it('opens it under the default name when Enter is pressed with nothing typed, and renames nothing', async () => {
+  it('keeps the default name when Enter is pressed with nothing typed, renames nothing and opens nothing', async () => {
     const { server, user } = await created();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(bridgeApi.open).toHaveBeenCalledWith('swNew'));
+    await waitFor(() => expect(screen.queryByTestId('subworkspace-rename-input-swNew')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-new'));
     expect(renames(server)).toHaveLength(0);
+    expect(bridgeApi.open).not.toHaveBeenCalled();
   });
 
   it('keeps the default and opens nothing on Escape, even with text typed', async () => {
@@ -260,6 +293,7 @@ describe('the new row opens in its name (FR-124)', () => {
     expect(screen.queryByTestId('subworkspace-rename-input-swNew')).toBeNull();
     expect(renames(server)).toHaveLength(0);
     expect(bridgeApi.open).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-new'));
   });
 
   it('commits what is typed without opening when the user clicks away', async () => {
@@ -271,11 +305,12 @@ describe('the new row opens in its name (FR-124)', () => {
     expect(screen.queryByTestId('subworkspace-rename-input-swNew')).toBeNull();
   });
 
-  it('does not take an emptied name: the default stays, and Enter still opens', async () => {
+  it('does not take an emptied name: the default stays', async () => {
     const { server, user } = await created();
     await user.keyboard('{Backspace}{Enter}');
-    await waitFor(() => expect(bridgeApi.open).toHaveBeenCalledWith('swNew'));
+    await waitFor(() => expect(screen.queryByTestId('subworkspace-rename-input-swNew')).toBeNull());
     expect(renames(server)).toHaveLength(0);
+    expect(bridgeApi.open).not.toHaveBeenCalled();
   });
 
   it('is the ordinary rename box for a row that is not new: Enter renames and opens nothing', async () => {
@@ -287,6 +322,18 @@ describe('the new row opens in its name (FR-124)', () => {
     await user.keyboard('Renamed{Enter}');
     await waitFor(() => expect(server.invoke).toHaveBeenCalledWith('subworkspace.rename', { id: 'swOld', name: 'Renamed' }));
     expect(bridgeApi.open).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-item-swOld'));
+  });
+
+  it('hands focus back to the row it renamed on Escape too', async () => {
+    const existing = { id: 'swOld', name: 'Detached A', colour: '#3fb950', tabCount: 2, panelCount: 3 };
+    const server = makeServer([existing]);
+    const { user } = await mount(server);
+    await user.dblClick(await screen.findByTestId('subworkspace-name-swOld'));
+    await screen.findByTestId('subworkspace-rename-input-swOld');
+    await user.keyboard('Renamed{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('subworkspace-rename-input-swOld')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId('subworkspace-item-swOld'));
   });
 
   it('opens no name box when the create failed', async () => {

@@ -177,4 +177,53 @@ describe('a panel modal', () => {
     view.unmount();
     expect(returnFocus).toHaveBeenCalledOnce();
   });
+
+  // Left and Right move along a dialog's buttons, wrapping at the ends; a field keeps its arrows for its caret.
+  it('moves between the buttons of a row with Left and Right, wrapping, and leaves a field’s arrows alone', () => {
+    const row = createElement(
+      'div',
+      null,
+      createElement('input', { 'data-testid': 'm-field' }),
+      createElement(
+        'div',
+        { 'data-testid': 'm-row' },
+        createElement('button', { 'data-testid': 'b1' }, 'One'),
+        createElement('button', { 'data-testid': 'b2', disabled: true }, 'Two'),
+        createElement('button', { 'data-testid': 'b3' }, 'Three'),
+      ),
+    );
+    modal({ children: row });
+    const b1 = screen.getByTestId('b1');
+    const b3 = screen.getByTestId('b3');
+    b1.focus();
+    fireEvent.keyDown(b1, { key: 'ArrowRight' });
+    expect(document.activeElement, 'skips the disabled one').toBe(b3);
+    fireEvent.keyDown(b3, { key: 'ArrowRight' });
+    expect(document.activeElement, 'wraps to the first').toBe(b1);
+    fireEvent.keyDown(b1, { key: 'ArrowLeft' });
+    expect(document.activeElement, 'wraps to the last').toBe(b3);
+    const field = screen.getByTestId('m-field');
+    field.focus();
+    fireEvent.keyDown(field, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(field);
+  });
+});
+
+// A dialog opened from a menu item opens over an element that is gone by the time it closes: Esc returns focus to the
+// control the keyboard was on before the menu.
+describe('a modal opened from a menu', () => {
+  it('returns focus to the control the menu was opened from', () => {
+    const { button } = shell();
+    act(() => button.focus());
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    const item = document.createElement('button');
+    menu.append(item);
+    document.body.append(menu);
+    act(() => item.focus());
+    const { view } = modal({ scope: 'app' });
+    menu.remove();
+    view.unmount();
+    expect(button).toHaveFocus();
+  });
 });

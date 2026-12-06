@@ -32,6 +32,7 @@ import { previewContentMenu } from '../../../src/renderer/preview/content-menu.j
 import { csvGridMenu, type CsvGridMenuArgs } from '../../../src/renderer/preview/providers/csv/csv-menu.js';
 import { spreadsheetMenu } from '../../../src/renderer/preview/providers/spreadsheet/spreadsheet-menu.js';
 import { projectMenu } from '../../../src/renderer/sidebar/project-menu.js';
+import { OPEN_SHORTCUT, subWorkspaceMenu } from '../../../src/renderer/sidebar/subworkspace-menu.js';
 import { categoryMenu } from '../../../src/renderer/sidebar/category-menu.js';
 import { buildEntryMenu, buildPanelMenu, DISMISS_SHORTCUT } from '../../../src/renderer/notifications/notifications-menu.js';
 import { linkMenuActions } from '../../../src/renderer/links/link-menu.js';
@@ -56,6 +57,7 @@ export const SHOWABLE = new Set<string>([
   ...FIXED_KEYS.map((k) => fixedShortcut(k)),
   CLEAR_CELLS_SHORTCUT,
   DISMISS_SHORTCUT,
+  OPEN_SHORTCUT,
 ]);
 
 /* ── Fixtures: every optional row switched on ─────────────────────────────────────────────────────── */
@@ -349,6 +351,7 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
     build: () =>
       categoryMenu({ isDefault: false, minimised: false, canMoveUp: true, canMoveDown: true, onRename: noop, onDelete: noop, onToggleMinimised: noop, onMoveUp: noop, onMoveDown: noop }),
   },
+  { name: 'Sub-workspace', build: () => subWorkspaceMenu({ onOpen: noop, onRename: noop, onChangeColour: noop, onDestroy: noop }) },
   { name: 'Notifications panel', build: () => buildPanelMenu({ order: 'newest', onSetOrder: noop, onDismissAll: noop, minimised: false, onToggleMinimise: noop, hasEntries: true }) },
   {
     name: 'Notification',
