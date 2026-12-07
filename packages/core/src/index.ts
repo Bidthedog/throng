@@ -1005,6 +1005,8 @@ export {
   resolveCommandRecipe,
   prepareStartupCommand,
   resolveShellIntegration,
+  resolveShellKeys,
+  POWERSHELL_KEYS,
   resolveShellIntegrationEnv,
   BASH_PROMPT_COMMAND,
   BASH_ENTER_START_DIR,

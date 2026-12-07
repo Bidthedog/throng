@@ -87,6 +87,11 @@ export interface LaunchFlavour {
    */
   shellIntegration?: string;
   /**
+   * A statement giving this shell throng's word and line keys (PowerShell's, off Windows). Runs whatever the shell
+   * integration setting, after the integration snippet and before the Startup Command.
+   */
+  shellKeys?: string;
+  /**
    * A statement asking this shell to persist NO history (#339) — set only under test.
    *
    * Composed FIRST, ahead of shell integration and the user's Startup Command, so that nothing
@@ -131,6 +136,7 @@ export function resolveLaunchSpec(
   const userCommand = prepareStartupCommand(flavour.id ?? '', startupCommand?.trim() ?? '');
   const integration = flavour.shellIntegration?.trim() ?? '';
   const historyOff = flavour.historySuppression?.trim() ?? '';
+  const keys = flavour.shellKeys?.trim() ?? '';
 
   // History suppression runs before EVERYTHING (#339). It is only ever set under test, and running
   // it first means not even throng's own integration snippet can be recorded — PSReadLine saves
@@ -147,7 +153,7 @@ export function resolveLaunchSpec(
     LAUNCHER_HOLDS_START_DIR.has(flavour.id ?? '') && flavour.shellIntegrationEnv !== undefined
       ? directoryOf(flavour.file)
       : undefined;
-  const command = [historyOff, integration, spawnCwd && userCommand ? BASH_ENTER_START_DIR : '', userCommand]
+  const command = [historyOff, integration, keys, spawnCwd && userCommand ? BASH_ENTER_START_DIR : '', userCommand]
     .filter((part) => part !== '')
     .join('; ');
   const args = [...loginSwitch(flavour.id, given, command !== ''), ...given];
