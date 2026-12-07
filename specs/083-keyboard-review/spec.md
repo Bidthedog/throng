@@ -100,6 +100,11 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 - Q: Are the Phase 2b and 3 decisions approved? → A: Yes, as written in
   [phases/02b-03-centre-and-panel/decisions.md](./phases/02b-03-centre-and-panel/decisions.md), with the side-pane
   toggles moved to Ctrl+Shift+Alt+U and O rather than unbound.
+- Q: With the four keyboard modes and the Panel Body Mode Tab loops built, do Phases 4a–6 still stand? → A: No. Five
+  audits of the merged code found most of their scope working; what is left is re-planned as three slices in
+  [phases/04-remaining/plan.md](./phases/04-remaining/plan.md). Terminal: a keyboard selection mode with copy on
+  `Ctrl+Shift+C`, a Links submenu, and paste on `Ctrl+Shift+V` everywhere but macOS so `Ctrl+V` always reaches the
+  shell. Previews: caret browsing on `F7`. FR-011's check is withdrawn. (Maintainer, 2026-12-06)
 - Q: Does #26 (full keyboard-only support) stay a separate issue? → A: No. It folds into this spec as Phase 6, after
   the chord phases, and ships in v1.0.0 (FR-075 to FR-080).
 - Q: Where does focus go when Ctrl+Shift+Alt+U or O hides or shows a side pane? → A: Nowhere: it stays where it was,
@@ -134,16 +139,10 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 |---|---|---|---|
 | 0 | Scope model | Scope definitions, conventions, exceptions, constitution amendment draft, the audit generator and the layout-matrix harness | Amendment approved; PR #796 |
 | 1 | App | 12 commands: window zoom, full screen, Resource Monitor, Help, Settings, project cycling, notices | Built; PR #797 |
-| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Built; PR #802 |
-| 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Built with Phase 3; not merged |
-| 3 | Panel | Flag, panel zoom, panel menu | Built with Phase 2b; not merged |
-| 4a | Content: terminal | Scrolling, redraw, copy/paste, find; reserved-key check against every shell | Not started |
-| 4b | Content: editor | Save family, editing, selection, go to, word wrap, outlining, the editor's built-in keys | Not started |
-| 4c | Content: previews | Markdown, CSV grid, Mermaid, PDF, print, follow link | Not started |
-| 4d | Content: File Explorer and Projects list | File operations, tree keys | Not started |
-| 4e | Content: find bars, notices, menus, dialogs, Preferences | Transient surfaces and the way back out | Not started |
-| 5 | Close-out | Route table end to end, docs and user guide, follow-up issues, full pipeline | Not started |
-| 6 | Keyboard-only support (#26) | Every interactive control focusable, operable, named and ringed; the reachability test | Not started |
+| 2a | Pane: side panes | Projects, File Explorer, workspace focus and toggles; Find in Files; Quick Open | Built; PR #802, merged |
+| 2b | Pane: centre | Tabs, panel-to-panel moves (`focus.left`, `focus.right`, `focus.up`, `focus.down`), marked panels, close, split, maximise | Built with Phase 3; PR #818, merged |
+| 3 | Panel | Flag, panel zoom, panel menu | Built with Phase 2b; PR #818, merged |
+| 4–6 | Everything left, re-planned | Phases 4a–4e, 5 and 6 (#26), replaced by three slices in [phases/04-remaining/plan.md](./phases/04-remaining/plan.md): what a keyboard user cannot do, chords that harm a shell or disagree, and the guards, docs and records | Re-planned and approved 2026-12-06; slice 2 in progress |
 
 A phase that grows past roughly 15 commands or 25 manual test rows splits again before it starts.
 
@@ -261,6 +260,8 @@ focus lands on the target, then presses the way back.
   lowest layer that can observe the focus move.
 - **FR-011**: A phase MUST write `phases/NN-<name>/manual-tests.md` covering exactly the bindings and routes it
   created, changed or removed, and a check MUST fail when the plan and the defaults difference disagree.
+  *Superseded 2026-12-06 (maintainer, re-plan D4)*: manual test plans are the maintainer's local, uncommitted record,
+  so the check is withdrawn and T026 closes. A phase still keeps a manual test plan.
 - **FR-012**: A phase is done only when the maintainer has signed off every row of its manual test plan.
 - **FR-013**: A phase MUST update the key bindings docs, the user guide and the in-app help for every binding it
   changes.

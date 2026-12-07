@@ -67,7 +67,7 @@ family; **unbound**, no default on any platform.
 | `panel.zoomOut` | `Ctrl+Alt+-` `Ctrl+WheelDown` | = | `Alt+Meta+-` `Meta+WheelDown` | Panel title menu ▸ Zoom ▸ Zoom Out; Preview toolbar ▸ Zoom out icon (picture, PDF, diagram) | – |  |
 | `panel.zoomReset` | `Ctrl+Alt+Numpad0` `Ctrl+Alt+0` `Ctrl+MiddleClick` | = | `Alt+Meta+Numpad0` `Alt+Meta+0` `Meta+MiddleClick` | Panel title menu ▸ Zoom ▸ Reset Zoom; Preview toolbar ▸ Fit / Zoom 100% icon (unverified) | – |  |
 
-## Content (72): one modifier or none
+## Content (81): one modifier or none
 
 | Command | Windows | Linux | macOS | Menu | VS Code | Flags |
 |---|---|---|---|---|---|---|
@@ -79,6 +79,8 @@ family; **unbound**, no default on any platform.
 | `editor.convertLineEndingsToCr` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ CR; Editor status bar ▸ Line-ending indicator ▸ CR | – | unbound |
 | `editor.convertLineEndingsToCrlf` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ CRLF; Editor status bar ▸ Line-ending indicator ▸ CRLF | – | unbound |
 | `editor.convertLineEndingsToLf` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ LF; Editor status bar ▸ Line-ending indicator ▸ LF | – | unbound |
+| `editor.copyLineDown` | – | = | – | Editor body menu ▸ Copy Line Down | Shift+Alt+ArrowDown | unbound |
+| `editor.copyLineUp` | – | = | – | Editor body menu ▸ Copy Line Up | Shift+Alt+ArrowUp | unbound |
 | `editor.cutLine` | `Ctrl+X` | = | `Meta+X` | – | Ctrl+X |  |
 | `editor.indentLines` | `Tab` | = | `Tab` | – | Ctrl+] |  |
 | `editor.insertLineBreakCr` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (CR) | – | unbound |
@@ -90,11 +92,13 @@ family; **unbound**, no default on any platform.
 | `editor.save` | `Ctrl+S` | = | `Meta+S` | Panel title menu ▸ Save; Panel title bar ▸ Save icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Save | Ctrl+S |  |
 | `editor.saveAll` | `Ctrl+Shift+S` | = | `Shift+Meta+S` | – | Ctrl+K,S | exception |
 | `editor.saveAs` | `Ctrl+Alt+S` | = | `Alt+Meta+S` | Panel title menu ▸ Save As…; Panel title bar ▸ Save As icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Save As… | Ctrl+Shift+S | exception |
+| `editor.setLanguage` | – | = | – | Panel title menu ▸ Set Language; Editor status bar ▸ Language indicator | Ctrl+K,M | unbound |
 | `editor.toggleWhitespace` | – | = | – | Editor body menu ▸ View Whitespace; Editor status bar ▸ View Whitespace icon | – | unbound |
 | `editor.toggleWordWrap` | `Ctrl+E,W` | = | `Meta+E,W` | Editor body menu ▸ Word Wrap; Editor status bar ▸ Toggle word wrap icon | Alt+Z |  |
 | `file.copy` | `Ctrl+C` | = | `Meta+C` | File Explorer context menu ▸ Copy | Ctrl+C |  |
 | `file.cut` | `Ctrl+X` | = | `Meta+X` | File Explorer context menu ▸ Cut | Ctrl+X |  |
 | `file.delete` | `Delete` | = | `Delete` | File Explorer context menu ▸ Delete; File Explorer toolbar ▸ Delete icon | Delete |  |
+| `file.newFile` | – | = | – | File Explorer context menu ▸ New File | – | unbound |
 | `file.newFolder` | `Ctrl+Shift+N` | = | `Shift+Meta+N` | File Explorer context menu ▸ New Folder; File Explorer toolbar ▸ New folder icon | – | exception |
 | `file.paste` | `Ctrl+V` | = | `Meta+V` | File Explorer context menu ▸ Paste | Ctrl+V |  |
 | `file.redo` | `Ctrl+Y` | = | `Meta+Y` | File Explorer context menu ▸ Redo | Ctrl+Y |  |
@@ -116,7 +120,7 @@ family; **unbound**, no default on any platform.
 | `markdown.expandAll` | `Ctrl+M,X` | = | `Ctrl+M,X` | Editor body menu ▸ Outlining ▸ Expand All; Preview body menu ▸ Outlining ▸ Expand All | Ctrl+K,Ctrl+J |  |
 | `markdown.expandAllInside` | `Ctrl+M,Shift+E` | = | `Ctrl+M,Shift+E` | Editor body menu ▸ Outlining ▸ Expand All Inside This H<n>; Preview body menu ▸ Outlining ▸ Expand All Inside This H<n> | Ctrl+K,Ctrl+] |  |
 | `markdown.expandSection` | `Ctrl+M,E` | = | `Ctrl+M,E` | Editor body menu ▸ Outlining ▸ Expand This H<n>; Preview body menu ▸ Outlining ▸ Expand This H<n> | Ctrl+Shift+] |  |
-| `markdown.toggleAll` | `Ctrl+M,L` | = | `Ctrl+M,L` | Editor body menu ▸ Outlining ▸ Collapse All / Expand All (unverified); Preview body menu ▸ Outlining ▸ Collapse All / Expand All (unverified) | – |  |
+| `markdown.toggleAll` | `Ctrl+M,L` | = | `Ctrl+M,L` | – | – |  |
 | `markdown.toggleSection` | `Ctrl+M,M` | = | `Ctrl+M,M` | Editor gutter ▸ heading fold marker; Editor body menu ▸ Outlining ▸ Collapse This H<n> / Expand This H<n>; Preview body menu ▸ Outlining ▸ Collapse This H<n> / Expand This H<n> | Ctrl+K,Ctrl+L |  |
 | `navigate.back` | `Alt+ArrowLeft` | = | `Meta+[` | Panel title menu ▸ Back; Panel title bar ▸ Back icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Back | Alt+ArrowLeft |  |
 | `navigate.forward` | `Alt+ArrowRight` | = | `Meta+]` | Panel title menu ▸ Forward; Panel title bar ▸ Forward icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Forward | Alt+ArrowRight |  |
@@ -133,13 +137,18 @@ family; **unbound**, no default on any platform.
 | `search.replace` | `Ctrl+H` | = | `Alt+Meta+F` | Editor body menu ▸ Replace; Find bar ▸ Show replace toggle | Ctrl+H |  |
 | `search.replaceAll` | `Ctrl+Alt+Enter` | = | `Alt+Meta+Enter` | Find bar ▸ Replace all button | Ctrl+Alt+Enter | exception |
 | `search.replaceCurrent` | `Alt+Enter` | = | `Alt+Enter` | Find bar ▸ Replace match button | Ctrl+Shift+1 |  |
+| `search.toggleCaseSensitive` | `Alt+C` | = | `Alt+Meta+C` | Find bar ▸ Match case | Alt+C |  |
+| `search.toggleWholeWord` | `Alt+W` | = | `Alt+Meta+W` | Find bar ▸ Whole word | Alt+W |  |
+| `terminal.pageDown` | `PageDown` | = | `PageDown` | – | – |  |
+| `terminal.pageUp` | `PageUp` | = | `PageUp` | – | – |  |
+| `terminal.paste` | `Ctrl+Shift+V` | = | `Meta+V` | Terminal body menu ▸ Paste | Ctrl+Shift+V | exception |
 | `terminal.redraw` | `Ctrl+F5` | = | `Shift+Meta+F5` | Panel title menu ▸ Refresh / redraw terminal | – |  |
 | `terminal.scrollLineDown` | `Ctrl+Shift+ArrowDown` | = | `Shift+Meta+ArrowDown` | – | Ctrl+Shift+ArrowDown | exception |
 | `terminal.scrollLineUp` | `Ctrl+Shift+ArrowUp` | = | `Shift+Meta+ArrowUp` | – | Ctrl+Shift+ArrowUp | exception |
 | `terminal.scrollPageDown` | `Shift+PageDown` | = | `Shift+PageDown` | – | Shift+PageDown |  |
 | `terminal.scrollPageUp` | `Shift+PageUp` | = | `Shift+PageUp` | – | Shift+PageUp |  |
-| `terminal.scrollToBottom` | `Ctrl+End` | = | `Meta+End` | – | Ctrl+End (unverified) |  |
-| `terminal.scrollToTop` | `Ctrl+Home` | = | `Meta+Home` | – | Ctrl+Home (unverified) |  |
+| `terminal.scrollToBottom` | `Ctrl+Shift+End` | = | `Meta+End` | – | Ctrl+End (unverified) | exception |
+| `terminal.scrollToTop` | `Ctrl+Shift+Home` | = | `Meta+Home` | – | Ctrl+Home (unverified) | exception |
 | `terminal.toggleNotifications` | – | = | – | Panel title menu ▸ Terminal notifications; Terminal status bar ▸ Terminal notifications toggle | – | unbound |
 | `terminal.toggleRememberCommand` | – | = | – | Panel title menu ▸ Remember the last running command; Terminal status bar ▸ Remember the last running command toggle | – | unbound |
 | `terminal.toggleRememberDirectory` | – | = | – | Panel title menu ▸ Reopen in the last directory; Terminal status bar ▸ Reopen in the last directory toggle | – | unbound |

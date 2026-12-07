@@ -43,6 +43,14 @@
     "menu": "Panel title menu ▸ Line Endings (…) ▸ LF; Editor status bar ▸ Line-ending indicator ▸ LF",
     "vscode": null
   },
+  "editor.copyLineDown": {
+    "menu": "Editor body menu ▸ Copy Line Down",
+    "vscode": "Shift+Alt+ArrowDown"
+  },
+  "editor.copyLineUp": {
+    "menu": "Editor body menu ▸ Copy Line Up",
+    "vscode": "Shift+Alt+ArrowUp"
+  },
   "editor.cutLine": {
     "menu": null,
     "vscode": "Ctrl+X"
@@ -87,6 +95,10 @@
     "menu": "Panel title menu ▸ Save As…; Panel title bar ▸ Save As icon; Panel title bar ▸ Panel actions (folded title bar) ▸ Save As…",
     "vscode": "Ctrl+Shift+S"
   },
+  "editor.setLanguage": {
+    "menu": "Panel title menu ▸ Set Language; Editor status bar ▸ Language indicator",
+    "vscode": "Ctrl+K,M"
+  },
   "editor.toggleWhitespace": {
     "menu": "Editor body menu ▸ View Whitespace; Editor status bar ▸ View Whitespace icon",
     "vscode": null
@@ -106,6 +118,10 @@
   "file.delete": {
     "menu": "File Explorer context menu ▸ Delete; File Explorer toolbar ▸ Delete icon",
     "vscode": "Delete"
+  },
+  "file.newFile": {
+    "menu": "File Explorer context menu ▸ New File",
+    "vscode": null
   },
   "file.newFolder": {
     "menu": "File Explorer context menu ▸ New Folder; File Explorer toolbar ▸ New folder icon",
@@ -252,7 +268,7 @@
     "vscode": "Ctrl+Shift+]"
   },
   "markdown.toggleAll": {
-    "menu": "Editor body menu ▸ Outlining ▸ Collapse All / Expand All (unverified); Preview body menu ▸ Outlining ▸ Collapse All / Expand All (unverified)",
+    "menu": "–",
     "vscode": null
   },
   "markdown.toggleSection": {
@@ -383,6 +399,14 @@
     "menu": "File Explorer context menu ▸ Open In ▸ Search ▸ Find & Replace",
     "vscode": "Ctrl+Shift+H"
   },
+  "search.toggleCaseSensitive": {
+    "menu": "Find bar ▸ Match case",
+    "vscode": "Alt+C"
+  },
+  "search.toggleWholeWord": {
+    "menu": "Find bar ▸ Whole word",
+    "vscode": "Alt+W"
+  },
   "tabs.next": {
     "menu": "Tab menu ▸ Next Tab",
     "vscode": "Ctrl+PageDown"
@@ -398,6 +422,18 @@
   "tabs.rename": {
     "menu": "Tab menu ▸ Rename",
     "vscode": null
+  },
+  "terminal.pageDown": {
+    "menu": "–",
+    "vscode": null
+  },
+  "terminal.pageUp": {
+    "menu": "–",
+    "vscode": null
+  },
+  "terminal.paste": {
+    "menu": "Terminal body menu ▸ Paste",
+    "vscode": "Ctrl+Shift+V"
   },
   "terminal.redraw": {
     "menu": "Panel title menu ▸ Refresh / redraw terminal",
