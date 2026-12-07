@@ -297,6 +297,8 @@ describe('Delete Category (FR-054, US5 scenario 4)', () => {
     fireEvent.contextMenu(screen.getByTestId('category-header-cat-a'));
     await screen.findByTestId('context-menu');
     fireEvent.click(screen.getByTestId('menu-item-Delete Category'));
+    // 083 slice 2 feedback (the maintainer, 2026-12-07): one confirmation first, by mouse or keyboard.
+    fireEvent.click(await screen.findByTestId('confirm-accept'));
 
     await waitFor(() =>
       expect(server.invoke).toHaveBeenCalledWith(
@@ -306,6 +308,55 @@ describe('Delete Category (FR-054, US5 scenario 4)', () => {
     );
     await waitFor(() => expect(screen.queryByTestId('category-header-cat-a')).toBeNull());
     expect(screen.getByTestId('project-item-p2')).toBeInTheDocument();
+  });
+
+  it('asks once, naming the category and where its projects go; Cancel keeps it', async () => {
+    const server = twoCategoryFixture();
+    await mount(server);
+    fireEvent.contextMenu(screen.getByTestId('category-header-cat-a'));
+    await screen.findByTestId('context-menu');
+    fireEvent.click(screen.getByTestId('menu-item-Delete Category'));
+    expect(await screen.findByTestId('confirm-message')).toHaveTextContent(
+      'Delete category “Side Quests”? Its projects move to In Progress. No project is removed.',
+    );
+    fireEvent.click(screen.getByTestId('confirm-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+    expect(screen.getByTestId('category-header-cat-a')).toBeInTheDocument();
+    expect(server.invoke).not.toHaveBeenCalledWith('projects.categories.delete', expect.anything());
+  });
+});
+
+/** 083 slice 2 feedback (the maintainer, 2026-12-07): F2 and Delete on a category header, as on a project row. */
+describe('F2 and Delete on a category header', () => {
+  it('Delete asks the same one question, and deletes on yes', async () => {
+    const server = twoCategoryFixture();
+    await mount(server);
+    const header = screen.getByTestId('category-header-cat-a');
+    header.focus();
+    press(header, 'Delete');
+    expect(await screen.findByTestId('confirm-message')).toHaveTextContent('Delete category “Side Quests”?');
+    expect(screen.getAllByTestId('confirm-dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('confirm-accept'));
+    await waitFor(() => expect(screen.queryByTestId('category-header-cat-a')).toBeNull());
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+  });
+
+  it('Delete on the default category does nothing: it cannot be deleted', async () => {
+    const server = twoCategoryFixture();
+    await mount(server);
+    const header = screen.getByTestId(`category-header-${DEFAULT_ID}`);
+    header.focus();
+    press(header, 'Delete');
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+  });
+
+  it('F2 opens the rename box on the header', async () => {
+    const server = twoCategoryFixture();
+    await mount(server);
+    const header = screen.getByTestId('category-header-cat-a');
+    header.focus();
+    press(header, 'F2');
+    expect(await screen.findByTestId('category-name-input')).toHaveValue('Side Quests');
   });
 });
 

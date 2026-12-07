@@ -750,6 +750,33 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
     }
   };
 
+  /**
+   * Delete a category, after one confirmation (083 slice 2 feedback, the maintainer, 2026-12-07): the header menu's
+   * Delete Category and the Delete key both come here. Its projects move to the default category; none is removed. The
+   * default category cannot be deleted. Focus that left with the header goes to the row that takes its place.
+   */
+  const confirmDeleteCategory = async (category: ProjectCategoryDto): Promise<void> => {
+    if (category.isDefault) return;
+    const home = categories.find((c) => c.isDefault)?.name ?? 'the default category';
+    const ok = await confirm({
+      title: 'Delete Category',
+      message: `Delete category “${category.name}”? Its projects move to ${home}. No project is removed.`,
+      confirmLabel: 'Delete Category',
+      cancelLabel: 'Cancel',
+      danger: true,
+    });
+    if (!ok) return;
+    const gone: RowKey = `category:${category.id}`;
+    const at = rows.findIndex((r) => rowKey(r) === gone);
+    const neighbour = at < 0 ? undefined : (rows[at + 1] ?? rows[at - 1]);
+    await deleteCategory(category.id);
+    const now = document.activeElement;
+    if (now === null || now === document.body || listRef.current?.closest('[data-testid="projects-panel"]')?.contains(now)) {
+      focusAfterRemove.current = { gone, target: neighbour ? rowKey(neighbour) : null };
+      placeFocusAfterRemove();
+    }
+  };
+
   /** 046 US4 — Unload, routed through the orchestrator (contracts/unload.md §6). `variant` is the
    *  opposite-action row's action; `undefined` (the plain Unload Project row) runs the configured
    *  default. No dialog either way (FR-111). */
@@ -841,7 +868,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       canMoveUp: index > 0,
       canMoveDown: index >= 0 && index < nonDefault.length - 1,
       onRename: () => setCategoryDraft({ mode: 'rename', id: category.id }),
-      onDelete: () => void deleteCategory(category.id),
+      onDelete: () => void confirmDeleteCategory(category),
       onToggleMinimised: () => void setCategoryMinimised(category.id, !category.minimised),
       onMoveUp: () => swap(index - 1),
       onMoveDown: () => swap(index + 1),
@@ -1110,7 +1137,8 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
 
   /*
    * 083 re-plan row 21 — F2 on a project row renames it and Delete asks to remove it, as in the File Explorer: the
-   * row menu's own Rename and Remove, so the confirmation and the focus hand-off are theirs.
+   * row menu's own Rename and Remove, so the confirmation and the focus hand-off are theirs. A category header does the
+   * same with its menu's Rename Category and Delete Category (083 slice 2 feedback).
    */
   const onListKeyDown = (e: ReactKeyboardEvent<HTMLUListElement>): void => {
     const target = e.target as HTMLElement;
@@ -1123,6 +1151,13 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
         e.preventDefault();
         if (e.key === 'F2') startRename(project.id);
         else void confirmDelete(project.id, project.name);
+        return;
+      }
+      const category = key.startsWith('category:') ? categories.find((c) => c.id === key.slice('category:'.length)) : undefined;
+      if (category) {
+        e.preventDefault();
+        if (e.key === 'F2') setCategoryDraft({ mode: 'rename', id: category.id });
+        else void confirmDeleteCategory(category);
         return;
       }
     }
