@@ -237,3 +237,13 @@ describe('a middle click in the page pastes nowhere (073 FR-008g)', () => {
     expect(seen.filter((e) => e.type === 'mousedown')).toHaveLength(1);
   });
 });
+
+describe('a press in the page is the pointer’s', () => {
+  it('replays a pointerdown on the frame, so the window hears the pointer took over (the keyboard ring clears)', async () => {
+    const { frame, doc } = await mount();
+    const heard: Event[] = [];
+    window.addEventListener('pointerdown', (e) => heard.push(e), true);
+    inPage(doc).dispatchEvent(new (pageWindow(doc).MouseEvent)('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(heard.map((e) => [e.type, e.target])).toEqual([['pointerdown', frame]]);
+  });
+});

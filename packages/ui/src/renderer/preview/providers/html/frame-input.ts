@@ -139,6 +139,12 @@ export function listenToFrameInput(frame: HTMLIFrameElement, doc: Document): () 
     },
     false,
   );
+  // Any press in the page is the pointer's: replayed on the frame, the window's press listeners hear it as they would
+  // anywhere else in the panel, so the keyboard's ring clears and an open menu or popup closes.
+  on('pointerdown', (e) => {
+    const Pointer = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
+    frame.dispatchEvent(new Pointer('pointerdown', mouseInit(frame, e)));
+  });
   // Ctrl+middle-click (Cmd on macOS), the zoom reset: the press and its release, so Linux's primary paste is held too.
   let resetPress = false;
   on(
