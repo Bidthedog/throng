@@ -21,8 +21,10 @@ function rule(selector: string): string {
 
 describe('diagram.css', () => {
   // The ring is an overlay above the viewport, never an outline under it (2026-10-13; B8 measures the paint).
-  it('rings the whole frame while focus is anywhere inside it, above the diagram', () => {
-    const ring = rule('.preview-diagram-frame:focus-within::after');
+  // Keyboard only, and only a diagram inside a document (the maintainer, 2026-12-07): with the pointer only the panel's
+  // frame is highlighted, and in Panel Body Mode the panel's body box is the one ring round a diagram that fills it.
+  it('rings a diagram inside a document while the keyboard is in it, above the diagram', () => {
+    const ring = rule('.preview-diagram-frame:not(.preview-diagram-frame--fills):has(:focus-visible)::after');
     expect(ring).toMatch(/border:\s*var\(--focus-ring-width\) solid var\(--panel-border-colour, var\(--throng-colour-activePanelBorder\)\)/);
     expect(ring).toMatch(/border-radius:\s*var\(--focus-ring-radius\)/);
     expect(ring).toMatch(/position:\s*absolute/);
@@ -75,14 +77,9 @@ describe('diagram.css', () => {
   });
 
   // MT-04 retest (2026-10-13) — a .mmd preview's diagram is selected with its panel; only the panel is bordered.
-  // …and the rule must WIN: at equal specificity the general ring, declared later, drew it anyway (MT-04 retest,
-  // 2026-10-13: an inner border round a clicked .mmd diagram).
-  it('draws no ring around a diagram that fills its panel while a click holds focus, overriding the general ring', () => {
-    const general = '.preview-diagram-frame:focus-within::after';
-    // Keyboard focus (Panel Body Mode) still draws it, as every content control's ring does.
-    const fills = '.preview-diagram-frame.preview-diagram-frame--fills:not(:has(:focus-visible))::after';
-    expect(rule(fills)).toMatch(/content:\s*none/);
-    expect(css.indexOf(`${fills} {`), 'the override comes after the ring it overrides').toBeGreaterThan(css.indexOf(`${general} {`));
+  it('draws no ring of its own around a diagram that fills its panel, nor for a click on any diagram', () => {
+    expect(css).not.toMatch(/\.preview-diagram-frame:focus-within::after/);
+    expect(css).not.toMatch(/(^|\.preview-diagram-frame)\.preview-diagram-frame--fills[^{,]*::after\s*\{/m);
   });
 
   // FR-032 (2026-10-13) — a diagram a Find in Files match revealed is marked above the drawing, then fades.

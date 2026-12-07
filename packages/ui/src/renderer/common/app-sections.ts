@@ -17,8 +17,8 @@ import { useEffect, type RefObject } from 'react';
 import { GROUP, isGroupMember, moveInTabGroup } from './tab-groups.js';
 import { trackInputModality } from './input-modality.js';
 import { installSettledFocusTracker } from './settled-focus.js';
-import { CHROME, isBodyStop, movePanelStop, panelLevelOf } from './panel-chrome.js';
-import { isPanelFrame, keyboardModeOf, stepOutOneMode, workspaceNavigator } from './keyboard-mode.js';
+import { bodyStop, CHROME, fitBodyBox, isBodyStop, movePanelStop, panelLevelOf } from './panel-chrome.js';
+import { isPanelFrame, keyboardModeOf, panelOf, stepOutOneMode, workspaceNavigator } from './keyboard-mode.js';
 import { installModeKeeper } from './mode-keeper.js';
 
 /** A terminal's surface: it keeps Esc in Panel Body Mode, for the program running in it. */
@@ -203,8 +203,19 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
       const walking = !modality.pointer() && isSectionNavigation(t);
       // A panel's frame (Workspace Mode) and its body stop (Panel Mode) are drawn on their own: their section is the
       // whole workspace, which would box every panel.
-      if (walking && (isBodyStop(t) || isPanelFrame(t))) markElement(root, t);
-      else markSection(root, walking ? sectionOf(t) : null);
+      if (walking && (isBodyStop(t) || isPanelFrame(t))) {
+        markElement(root, t);
+        return;
+      }
+      // Panel Body Mode, reached from the keyboard: the panel's body box, the one ring for every panel type. The
+      // content draws no box round itself; reached with the pointer, only the panel's frame shows it is active.
+      const body = !walking && modality.keyboard() && keyboardModeOf(t) === 'panelBody' ? bodyStop(panelOf(t) ?? '', doc) : null;
+      if (body) {
+        fitBodyBox(body);
+        markElement(root, body);
+        return;
+      }
+      markSection(root, walking ? sectionOf(t) : null);
     };
     const onFocusOut = (e: FocusEvent): void => {
       const next = e.relatedTarget instanceof Element ? e.relatedTarget : null;

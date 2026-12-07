@@ -117,7 +117,7 @@ bar, window controls.
      Body Mode (`enterPanel`, searching the body only). It lands on the content's own surface where the content marks
      one with `data-panel-focus-first` (`PANEL_FOCUS_FIRST`): a data grid (its active cell), a PDF's pages, an HTML
      page's frame, a drawing that fills its panel. Without one it uses the panel's registered surface, which for a
-     preview is its outer body host: the arrows reach nothing there and no ring is drawn.
+     preview is its outer body host: the arrows reach nothing there. Whichever it lands on, the ring is rule 23's.
    - **Tab in Panel Body Mode loops inside the body** (`keepTabInPanel`), skipping a status bar drawn inside it. An
      HTML page's frame is its own document, whose keys never reach the panel: `frame-input.ts` sends Tab past the
      page's edges to the body's other controls (`bodyTabStops`), or wraps inside the page when there are none, and
@@ -244,6 +244,15 @@ bar, window controls.
 22. **F2 renames and Delete deletes a project category from its header**, as on a project row. Delete asks one
     confirmation, by key or menu, through the same function as the header menu's Delete Category; the default
     category has no Delete.
+23. **Every panel is drawn the same way in each mode, whatever it holds.** A panel has a title bar, a body and a
+    status bar where it needs one; its type only fills them. Workspace Mode highlights the whole panel's border. Panel
+    Mode boxes the stop Tab is on (title bar, body or status bar), and Panel Body Mode boxes the body, both while the
+    panel's border keeps its project colour. The body box is `.panel-box__body[data-section-focus]::after`, set by
+    `app-sections.ts` for the body stop and, in Panel Body Mode, for focus the keyboard put anywhere in the content
+    (`InputModality.keyboard()`: a key was the last input, so focus the app moves at start draws nothing). No content
+    draws a ring round its whole surface (a grid, a PDF, a page, a picture); a whole surface it focuses draws no
+    outline; a control inside the content keeps its own ring. All of it is the keyboard's: reached with the pointer,
+    only the panel's border shows, wherever the click landed.
 
 ## Adding something the keyboard must reach
 

@@ -830,6 +830,13 @@ textarea,
   z-index: 40;
   border-radius: var(--focus-ring-radius);
 }
+/* Panel Body Mode draws the same box (`app-sections.ts` marks the body while the keyboard is in its content), the one
+   ring for every panel type. A surface the content focuses as a whole (a grid, a page, a drawing, a preview's body)
+   draws no outline of its own, which its content painted over; a control inside it keeps its own ring. */
+.panel-box__body [data-panel-focus-first]:focus-visible,
+.preview-panel__body:focus-visible {
+  outline: none;
+}
 
 /* 083 FR-024 — a row control reached with Left or Right wears the same ring. */
 .project-item__controls button:focus-visible,

@@ -21,16 +21,7 @@
   user-select: none;
 }
 
-/* The keyboard's ring, an overlay above the sticky header, gutter and corner: an inset shadow painted under them. */
-.data-grid:focus-visible::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
-  border-radius: var(--focus-ring-radius);
-  pointer-events: none;
-}
+/* No ring of its own: in Panel Body Mode the panel's body box is the one ring, for every panel type (theme.css). */
 
 .data-grid__scroller {
   width: 100%;

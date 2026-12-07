@@ -50,20 +50,9 @@
   outline: none;
 }
 
-/* The keyboard's ring, drawn on the view as an overlay: an outline on the scroller sat under its pages' positioned
-   text layers and the toolbar. */
+/* No ring of its own: in Panel Body Mode the panel's body box is the one ring, for every panel type (theme.css). */
 .preview-pdf:focus-visible {
   outline: none;
-}
-
-.preview-pdf-view:has(> .preview-pdf:focus-visible)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
-  border-radius: var(--focus-ring-radius);
-  pointer-events: none;
 }
 
 /* FR-062c — the layout control's group, set apart from the zoom controls. */

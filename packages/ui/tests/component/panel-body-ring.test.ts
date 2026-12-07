@@ -1,0 +1,96 @@
+/**
+ * Panel Body Mode draws one ring, the panel's own body box, for every panel type (the maintainer, 2026-12-07): a grid,
+ * a PDF, an HTML page, a picture, an editor and a terminal alike. It is drawn only when the keyboard put focus in the
+ * content; reached with the pointer, only the panel's outer frame shows which panel is active.
+ */
+import { act, fireEvent, render } from '@testing-library/react';
+import { createElement as h, useRef } from 'react';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { useAppSections } from '../../src/renderer/common/app-sections.js';
+import { panelBody, panelChrome } from '../../src/renderer/common/panel-chrome.js';
+
+function Window(): ReturnType<typeof h> {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useAppSections(ref);
+  return h(
+    'div',
+    { ref, 'data-testid': 'root' },
+    h(
+      'div',
+      { 'data-section': 'workspace', 'data-testid': 'workspace' },
+      h(
+        'div',
+        { 'data-panel-host': 'p1', 'data-section-content': '', tabIndex: -1, 'data-testid': 'frame' },
+        h('div', { ...panelChrome('head', 'p1') }, h('button', { 'data-testid': 'title-button' }, 'Close')),
+        h(
+          'div',
+          { ...panelBody('p1'), 'data-testid': 'body' },
+          h('div', { tabIndex: 0, 'data-testid': 'surface' }, 'grid'),
+          h('div', { ...panelChrome('status', 'p1') }, h('button', { 'data-testid': 'status-button' }, 'Wrap')),
+        ),
+      ),
+    ),
+  );
+}
+
+const byId = (id: string): HTMLElement => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+const ringed = (): string[] =>
+  Array.from(document.querySelectorAll<HTMLElement>('[data-section-focus="true"]')).map((el) => el.dataset.testid ?? '?');
+
+// jsdom has no layout; a panel's parts are found only while shown, so every element reports a box.
+const original = HTMLElement.prototype.getClientRects;
+beforeAll(() => {
+  HTMLElement.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
+});
+afterAll(() => {
+  HTMLElement.prototype.getClientRects = original;
+});
+afterEach(() => document.body.replaceChildren());
+
+describe('Panel Body Mode draws the panel’s body box', () => {
+  it('rings the body when the keyboard puts focus in the content', () => {
+    render(h(Window));
+    fireEvent.keyDown(window, { key: 'Enter' });
+    act(() => byId('surface').focus());
+    expect(ringed()).toEqual(['body']);
+  });
+
+  it('keeps the body ringed while the keyboard moves inside the content', () => {
+    render(h(Window));
+    const other = Object.assign(document.createElement('button'), { textContent: 'Zoom' });
+    byId('body').prepend(other);
+    fireEvent.keyDown(window, { key: 'Enter' });
+    act(() => byId('surface').focus());
+    fireEvent.keyDown(window, { key: 'Tab' });
+    act(() => other.focus());
+    expect(ringed()).toEqual(['body']);
+  });
+
+  it('draws nothing inside the panel when the pointer put focus in the content', () => {
+    render(h(Window));
+    fireEvent.pointerDown(byId('surface'));
+    act(() => byId('surface').focus());
+    expect(ringed()).toEqual([]);
+  });
+
+  it('draws nothing for focus the app moved on its own, before any key was pressed', () => {
+    render(h(Window));
+    act(() => byId('surface').focus());
+    expect(ringed()).toEqual([]);
+  });
+
+  it('clears when the pointer is pressed in the content after the keyboard', () => {
+    render(h(Window));
+    fireEvent.keyDown(window, { key: 'Enter' });
+    act(() => byId('surface').focus());
+    fireEvent.pointerDown(byId('surface'));
+    expect(ringed()).toEqual([]);
+  });
+
+  it('a status bar drawn inside the body is a Panel Mode stop of its own, not the body', () => {
+    render(h(Window));
+    fireEvent.keyDown(window, { key: 'Tab' });
+    act(() => byId('status-button').focus());
+    expect(ringed()).not.toContain('body');
+  });
+});

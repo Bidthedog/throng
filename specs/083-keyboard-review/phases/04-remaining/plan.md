@@ -92,3 +92,7 @@ needed: each row above is its decision.
   returns to where the chord was pressed. Supersedes 041 FR-023's "Tab leaves the toast".
 - **D14**: Quick Open's title bar options are one Tab stop walked with Left and Right; the search box and its results
   are another, Up and Down moving the result with the caret left in the box.
+- **D15**: every panel is drawn the same way in each keyboard mode, whatever it holds: Workspace Mode highlights its
+  border; Panel Mode boxes the title bar, body or status bar Tab is on; Panel Body Mode boxes the body, drawn above the
+  content; the border keeps its project colour in both. No content rings its whole surface. All of it is the
+  keyboard's: reached with the pointer, only the panel's border shows.
