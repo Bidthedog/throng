@@ -221,6 +221,7 @@ describe('the chord-family guard (083 FR-001)', () => {
       'file.paste': ['Ctrl+V'],
       'file.delete': ['Delete'],
       'file.newFolder': ['Ctrl+Shift+N'], // v1 review, 2026-11-28: added on a chord no command held
+      'file.newFile': [], // 083 re-plan row 22: new, unbound as in VS Code
       'file.undo': ['Ctrl+Z'],
       'file.redo': ['Ctrl+Y'],
       'editor.save': ['Ctrl+S'],
@@ -230,6 +231,8 @@ describe('the chord-family guard (083 FR-001)', () => {
       'search.findNext': ['F3'],
       'search.findPrevious': ['Shift+F3'],
       'search.close': ['Escape'],
+      'search.toggleCaseSensitive': ['Alt+C'], // 083 re-plan row 19: new, VS Code's
+      'search.toggleWholeWord': ['Alt+W'], // 083 re-plan row 19: new, VS Code's
       'search.replace': ['Ctrl+H'],
       'search.replaceCurrent': ['Alt+Enter'],
       'search.replaceAll': ['Ctrl+Alt+Enter'],
@@ -239,8 +242,12 @@ describe('the chord-family guard (083 FR-001)', () => {
       'terminal.scrollLineDown': ['Ctrl+Shift+ArrowDown'],
       'terminal.scrollPageUp': ['Shift+PageUp'],
       'terminal.scrollPageDown': ['Shift+PageDown'],
-      'terminal.scrollToTop': ['Ctrl+Home'],
-      'terminal.scrollToBottom': ['Ctrl+End'],
+      // 083 re-plan row 14 supersedes Ctrl+Home / Ctrl+End: PSReadLine and cmd delete typed input on them.
+      'terminal.scrollToTop': ['Ctrl+Shift+Home'],
+      'terminal.scrollToBottom': ['Ctrl+Shift+End'],
+      'terminal.pageUp': ['PageUp'], // 083 re-plan row 16: the pager keys, registered
+      'terminal.pageDown': ['PageDown'],
+      'terminal.paste': ['Ctrl+Shift+V'], // 083 re-plan D3: new; Ctrl+V reaches the shell
       'terminal.redraw': ['Ctrl+F5'],
       'editor.cutLine': ['Ctrl+X'],
       'editor.indentLines': ['Tab'],
@@ -291,6 +298,9 @@ describe('the chord-family guard (083 FR-001)', () => {
       // 059 FR-041 — unbound.
       'editor.reopenWithEncoding': [],
       'editor.changeEncoding': [],
+      'editor.setLanguage': [], // 083 re-plan rows 18 and 20: new, unbound
+      'editor.copyLineUp': [],
+      'editor.copyLineDown': [],
       'editor.convertLineEndingsToCr': [],
       'editor.insertLineBreakLf': [],
       'editor.insertLineBreakCr': [],

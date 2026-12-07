@@ -173,6 +173,30 @@ describe('choosing', () => {
   });
 });
 
+describe('the input is a combobox over the list (083 re-plan row 26)', () => {
+  it('controls the open list and names the highlighted row as it moves', async () => {
+    const { user } = open();
+    const input = screen.getByTestId('quickopen-input');
+    const list = screen.getByTestId('quickopen-list');
+    expect(input).toHaveAttribute('role', 'combobox');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveAttribute('aria-autocomplete', 'list');
+    expect(list.id).not.toBe('');
+    expect(input).toHaveAttribute('aria-controls', list.id);
+    const named = (): HTMLElement | null => document.getElementById(input.getAttribute('aria-activedescendant') ?? '');
+    expect(named()).toBe(rows()[0]);
+    await user.keyboard('{ArrowDown}');
+    expect(named()).toBe(rows()[1]);
+    expect(named()).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('names no row when nothing matches', async () => {
+    const { user } = open();
+    await user.type(screen.getByTestId('quickopen-input'), 'zzzz');
+    expect(screen.getByTestId('quickopen-input')).not.toHaveAttribute('aria-activedescendant');
+  });
+});
+
 describe('the cap (FR-014)', () => {
   const many = Array.from({ length: 250 }, (_, i) => entry(`src/file-${String(i).padStart(4, '0')}.ts`));
 

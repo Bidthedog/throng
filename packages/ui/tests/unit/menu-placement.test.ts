@@ -40,6 +40,8 @@ const BODY_ROWS = new Set([
   'Undo',
   'Redo',
   // Edits to the content.
+  'Copy Line Up',
+  'Copy Line Down',
   'Insert',
   'Clear Cells',
   'Delete Rows',

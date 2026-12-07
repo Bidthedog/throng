@@ -20,10 +20,12 @@
  */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  PREFS_TABPANEL_ID,
   PreferencesToolbar,
+  prefsTabId,
   type PreferencesTab,
 } from '../../src/renderer/preferences/preferences-toolbar.js';
 
@@ -162,5 +164,76 @@ describe('what each control asks the shell to do', () => {
     // Still on Settings: the caller has not said yes.
     expect(screen.getByTestId('prefs-tab-settings')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('prefs-reset-current')).toBeVisible();
+  });
+});
+
+describe('the tab list and the actions are two keyboard stops (083 re-plan row 25)', () => {
+  /** The shell's part: it says yes to every switch. */
+  function Shell({ onSelect }: { onSelect: (tab: PreferencesTab) => void }): ReturnType<typeof createElement> {
+    const [tab, setTab] = useState<PreferencesTab>('settings');
+    return createElement(PreferencesToolbar, {
+      tab,
+      mode: 'ui',
+      onSelectTab: (next) => {
+        onSelect(next);
+        setTab(next);
+      },
+      onToggleMode: () => {},
+      onResetCurrent: () => {},
+      onResetPreferences: () => {},
+      onRevertAll: () => {},
+    });
+  }
+
+  it('the tab list holds the three tabs and nothing else, the selected one its only Tab stop, controlling the panel', () => {
+    mount({ tab: 'keybindings' });
+    const list = screen.getByRole('tablist');
+    expect([...list.querySelectorAll('button')].map((b) => b.getAttribute('role'))).toEqual(['tab', 'tab', 'tab']);
+    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
+    const selected = screen.getByTestId('prefs-tab-keybindings');
+    expect(selected).toHaveAttribute('aria-selected', 'true');
+    expect(selected).toHaveAttribute('aria-controls', PREFS_TABPANEL_ID);
+    expect(selected.id).toBe(prefsTabId('keybindings'));
+  });
+
+  it('Left and Right (wrapping), Home and End move along the tabs and select', async () => {
+    const onSelect = vi.fn();
+    render(createElement(Shell, { onSelect }));
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByTestId('prefs-tab-settings'));
+    onSelect.mockClear();
+    const expectOn = (id: PreferencesTab): void => {
+      expect(document.activeElement).toBe(screen.getByTestId(`prefs-tab-${id}`));
+      expect(screen.getByTestId(`prefs-tab-${id}`)).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId(`prefs-tab-${id}`).tabIndex).toBe(0);
+    };
+    await user.keyboard('{ArrowRight}');
+    expectOn('keybindings');
+    await user.keyboard('{End}');
+    expectOn('themes');
+    await user.keyboard('{ArrowRight}');
+    expectOn('settings');
+    await user.keyboard('{ArrowLeft}');
+    expectOn('themes');
+    await user.keyboard('{Home}');
+    expectOn('settings');
+    expect(onSelect.mock.calls.map((c) => c[0])).toEqual(['keybindings', 'themes', 'settings', 'themes', 'settings']);
+  });
+
+  it('the four buttons are their own group: one Tab stop, Left and Right along them, and no tab selected by them', async () => {
+    const h = mount();
+    const tools = screen.getByRole('toolbar');
+    expect(tools).toHaveAttribute('data-tab-group');
+    expect(screen.getByRole('tablist').contains(screen.getByTestId('prefs-mode-toggle'))).toBe(false);
+    const buttons = [...tools.querySelectorAll('button')];
+    expect(buttons).toHaveLength(4);
+    expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1, -1]);
+    buttons[0]!.focus();
+    await h.user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(buttons[1]);
+    await h.user.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(document.activeElement).toBe(buttons[3]);
+    expect(buttons.map((b) => b.tabIndex)).toEqual([-1, -1, -1, 0]);
+    expect(h.onSelectTab).not.toHaveBeenCalled();
   });
 });

@@ -30,7 +30,7 @@
  * which is a real menu drawn by the real provider.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_KEYBINDINGS, DEFAULT_ICON_SET } from '@throng/core';
+import { DEFAULT_KEYBINDINGS, DEFAULT_ICON_SET, firstBinding } from '@throng/core';
 import type { EditorView } from '@codemirror/view';
 import type { MenuAction } from '../../src/renderer/workspace/context-menu.js';
 import { buildContextMenuItems } from '../../src/renderer/explorer/context-menu-items.js';
@@ -316,8 +316,16 @@ describe('the fixed native chords are advertised on the row (FR-017c)', () => {
     expect(row(items, 'Undo').shortcut).toBe('Ctrl+Z');
   });
 
-  it('the terminal menu advertises Ctrl+V on Paste', () => {
-    expect(row(terminalMenu(), 'Paste').shortcut).toBe('Ctrl+V');
+  // 083 re-plan row 15 and D3 supersede the fixed Ctrl+V: terminal paste is `terminal.paste`, so the row shows the
+  // chord it is bound to (Ctrl+Shift+V by default) and nothing when it is unbound.
+  it('the terminal menu advertises terminal.paste’s bound chord on Paste, not Ctrl+V', () => {
+    const items = terminalContentMenu({
+      selection: '',
+      pasteChord: firstBinding(DEFAULT_KEYBINDINGS, 'terminal.paste'),
+      actions: { copySelection: noop, paste: noop },
+    });
+    expect(row(items, 'Paste').shortcut).toBe('Ctrl+Shift+V');
+    expect(row(terminalMenu(), 'Paste').shortcut, 'an unbound paste shows no key').toBeUndefined();
   });
 });
 
