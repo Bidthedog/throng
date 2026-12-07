@@ -13,7 +13,7 @@
  * `panel.split*` commands, `Ctrl+Shift+Alt+End` then an arrow — run through it BEFORE single-stroke
  * resolution, so a pending split mode wins over `focus.*` on `Ctrl+Shift+Alt+Arrow` (FR-020a).
  */
-import { onPanelFrame, panelFrame } from '../workspace/panel-frame.js';
+import { enterPanel, onPanelFrame, panelFrame } from '../workspace/panel-frame.js';
 import { treeMenuTarget } from '../explorer/tree-menu-target.js';
 import { panelLevelOf } from '../common/panel-chrome.js';
 import { registerWorkspaceNavigator, stepOutOneMode, workspaceStop } from '../common/keyboard-mode.js';
@@ -494,8 +494,12 @@ export function WindowDispatcher({
       leaveTransientState();
       wsRef.current.setActivePanel(tabId, target);
       setActivePane('workspace'); // a workspace Panel is now active (gates Ctrl+S etc.)
-      if (fromFrame) panelFrame(target)?.focus();
-      else focusPanel(target); // move the caret / input into the target view
+      // Into the content the way Enter goes in (`enterPanel`): the surface the content marks first (a grid, a page, a
+      // drawing), whose ring is drawn above it, else the registered surface.
+      const frame = panelFrame(target);
+      if (fromFrame) frame?.focus();
+      else if (frame) enterPanel(frame, target);
+      else focusPanel(target);
     };
     const dispatchMove = (dir: Direction): void => {
       // 046 FR-122 — the directional chords act only while the workspace holds the active pane.

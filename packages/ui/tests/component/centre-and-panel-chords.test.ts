@@ -27,6 +27,7 @@ import { focusBodyStop, panelBody, panelChrome } from '../../src/renderer/common
 import { setActivePane } from '../../src/renderer/workspace/active-pane.js';
 import { tabContextMenu } from '../../src/renderer/workspace/tab-menu.js';
 import { stepTab } from '../../src/renderer/workspace/tab-step.js';
+import { PANEL_FOCUS_FIRST } from '../../src/renderer/workspace/panel-frame.js';
 import { mountWorkspace, type MountedWorkspace } from './helpers/mount-workspace.js';
 
 const PROJECT = 'proj';
@@ -132,6 +133,30 @@ describe('the panel moves on I, J, K and L (decision 1)', () => {
       expect(document.activeElement).toBe(frame);
     } finally {
       body.remove();
+      frame.remove();
+    }
+  });
+
+  it('from Panel Body Mode, lands on the neighbour’s own content surface, as Enter does, not its registered one', async () => {
+    // Hand-test 2026-12-07: after a move from a grid, PDF, HTML or picture preview the ring sat under the content,
+    // because the move focused the preview's outer body host, whose ring is an outline, not the surface Enter picks.
+    await mount();
+    const { el } = terminal();
+    const frame = Object.assign(document.createElement('div'), { tabIndex: -1 });
+    frame.setAttribute('data-panel-host', 'p2');
+    const body = document.createElement('div');
+    for (const [attr, value] of Object.entries(panelBody('p2'))) body.setAttribute(attr, String(value));
+    const surface = Object.assign(document.createElement('div'), { tabIndex: 0 });
+    surface.setAttribute(PANEL_FOCUS_FIRST, '');
+    surface.getClientRects = () => [{}] as unknown as DOMRectList;
+    body.append(surface);
+    frame.append(body);
+    document.body.append(frame);
+    try {
+      act(() => void fireEvent.keyDown(el, { key: 'L', code: 'KeyL', ...THREE }));
+      expect(activePanel()).toBe('p2');
+      expect(document.activeElement).toBe(surface);
+    } finally {
       frame.remove();
     }
   });
