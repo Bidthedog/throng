@@ -78,8 +78,9 @@ needed: each row above is its decision.
 ## Decisions from Slice 2's hand-test (the maintainer, 2026-12-07)
 
 - **D6**: terminal paste stays `Ctrl+Shift+V` in every shell flavour; `Ctrl+V` reaching PowerShell as `^V` is fine.
-- **D7**: every PowerShell gets the Windows edit mode's word and line keys (Ctrl+Left/Right, Ctrl+Backspace/Delete,
-  Ctrl+Home/End) where its profile has not bound them, on every platform. Startup statement, not gated on shell
+- **D7**: every PowerShell gets the Windows edit mode's word keys (Ctrl+Left/Right, Ctrl+Backspace/Delete) where its
+  profile has not bound them, on every platform. Not Ctrl+Home/End, which that mode spends on deleting input: throng
+  leaves them unbound where PowerShell does (Linux, macOS), and Windows keeps PowerShell's own. Startup statement, not gated on shell
   integration. Relates to #170.
 - **D8**: Copy line down takes `Ctrl+D` in the editor, as in JetBrains' editors; Copy line up stays unbound.
 - **D9**: Insert Line Break (LF / CR / CRLF) moves to the editor's body menu; the title menu keeps whole-file conversion.
