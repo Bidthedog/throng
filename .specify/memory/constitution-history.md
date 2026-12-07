@@ -12,6 +12,28 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.5.0 → 9.6.0 (amendment approved by the maintainer, 2026-12-06)
+Bump rationale: MINOR. Spec 083 (#442), the maintainer's keyboard modes of 2026-12-06: the keyboard works in four
+                named modes, App, Workspace, Panel and Panel Body, with Enter one mode in and Esc (where the content
+                leaves it unused) or Select panel one mode out, and every surface names them the same way.
+                Argued against the project's own test:
+                - Not MAJOR: no rule is removed or redefined. "Focus follows the active Panel" still holds: a keyboard
+                  route that makes a panel active still moves focus to it, now to its frame in Workspace Mode where
+                  the route started outside the panel's content.
+                - MINOR, which decides it: Principle XI gains a binding rule (the four modes, their keys and their
+                  names), as 9.3.0 gained the window family's physical match.
+Modified principles: XI. Dockable Workspace: a new bullet, the keyboard's four modes. Detail in the
+                throng-keyboard-navigation skill (the model).
+Added sections: none. Removed sections: none.
+Enforcement: packages/ui/src/renderer/common/keyboard-mode.ts (the modes, Esc and Select panel one mode out);
+                packages/ui/tests/component/keyboard-mode.test.ts, section-chords.test.ts and tab-groups.test.ts.
+Templates requiring updates: none.
+Follow-up TODOs: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 9.4.0 → 9.5.0 (amendment approved by the maintainer, 2026-12-06)
 Bump rationale: MINOR. Spec 083 Phases 2b and 3 (#442), the centre pane and the panel, approved by the maintainer
                 2026-12-06: the panel moves take Ctrl+Shift+Alt+I/J/K/L on every platform and keep the arrows as a
