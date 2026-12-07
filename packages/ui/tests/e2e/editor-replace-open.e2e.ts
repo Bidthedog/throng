@@ -32,6 +32,7 @@ import {
   type AppOptions,
   type OpenApp,
   pressAction,
+  closePanelViaHeader,
 } from './harness.js';
 
 /*
@@ -239,7 +240,8 @@ test('the replaced pair follows a rename, saves without going stale, and outlive
     // Step 7: close the panel that showed A, with that typing unsaved. It asks first, as any dirty editor does
     // (006 FR-006a) — and discarding there closes THIS panel only: the other holds the document on, unsaved text
     // and all.
-    await win.getByTestId(`panel-close-${owner}`).click();
+    // Its ✕, or the header menu's row where the panel is too narrow to draw one (067 FR-069b).
+    await closePanelViaHeader(win, owner);
     await expect(win.getByTestId('dirty-close-dialog')).toBeVisible();
     await win.getByTestId('dirty-close-discard').click();
     await expect(win.getByTestId(`editor-${owner}`)).toHaveCount(0);

@@ -94,7 +94,7 @@ async function openEditor(win: Page, pid: string): Promise<void> {
 /** A terminal in the given panel, settled on its first prompt. */
 async function openTerminal(win: Page, pid: string, root: string): Promise<void> {
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   const confirm = win.getByTestId(`panel-type-confirm-${pid}`);
   await expect(confirm).toBeEnabled();
   await confirm.click();

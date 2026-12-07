@@ -29,7 +29,7 @@ test('dropping tree paths onto a terminal inserts them at the prompt, quoted and
       await createProject(win, 'DropProj', root);
       const pid = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       await expect(win.getByTestId(`terminal-${pid}`)).toBeVisible();
       const term = win.getByTestId(`terminal-${pid}`);

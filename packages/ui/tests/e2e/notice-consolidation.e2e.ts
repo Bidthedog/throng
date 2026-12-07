@@ -131,7 +131,7 @@ async function editorOn(win: Page, panelId: string, file: string): Promise<void>
 /** Turn `panelId` into a {@link TEST_SHELL} terminal, and wait until its shell is running in `root`. */
 async function terminalOn(win: Page, panelId: string, root: string): Promise<void> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   await win.getByTestId(`panel-type-confirm-${panelId}`).click();
   await expect(win.getByTestId(`terminal-${panelId}`)).toContainText(basename(root), { timeout: 30_000 });
 }

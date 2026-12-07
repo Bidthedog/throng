@@ -209,7 +209,7 @@ test('a terminal failure names its flavour', { tag: ['@extended', '@failure', '@
     expect(panel).toBeTruthy();
 
     await win.getByTestId(`panel-type-select-${panel!}`).selectOption('terminal');
-    await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+    await win.getByTestId(`panel-type-form-${panel!}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
     await win.getByTestId(`panel-type-confirm-${panel!}`).click();
     await expect(win.getByTestId(`terminal-${panel!}`)).toContainText(basename(root), {
       timeout: 25_000,

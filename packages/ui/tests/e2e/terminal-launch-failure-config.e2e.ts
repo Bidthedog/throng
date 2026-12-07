@@ -141,7 +141,7 @@ test('a terminal that fails to launch keeps its configuration and comes back onc
         await createProject(win, 'LaunchFail', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
         // SETUP, asserted positively: the shell really reached its prompt in the project root.
         await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), {

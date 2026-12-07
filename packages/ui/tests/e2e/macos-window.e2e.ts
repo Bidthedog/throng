@@ -59,7 +59,7 @@ const clickMenuItem = (app: ElectronApplication, menu: string, item: string): Pr
 
 async function startTerminal(win: Page, panelId: string): Promise<ReturnType<Page['getByTestId']>> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption('zsh');
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption('zsh');
   await win.getByTestId(`panel-type-confirm-${panelId}`).click();
   const term = win.getByTestId(`terminal-${panelId}`);
   await expect(term).toBeVisible();

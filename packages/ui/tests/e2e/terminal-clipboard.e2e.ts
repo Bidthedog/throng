@@ -243,7 +243,7 @@ test('an OSC 52 sequence from inside the terminal writes to the system clipboard
       (await typeSelect.getAttribute('data-testid'))?.slice('panel-type-select-'.length) ?? '';
     expect(pid).not.toBe('');
     await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-    await win.getByTestId('terminal-flavour').selectOption(SHELL);
+    await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(SHELL);
     await win.getByTestId(`panel-type-confirm-${pid}`).click();
     // Wait for the shell to be live (its prompt shows the project root).
     await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
@@ -427,7 +427,7 @@ test.describe('the two tests that need the in-process clipboard seam', () => {
         (await typeSelect.getAttribute('data-testid'))?.slice('panel-type-select-'.length) ?? '';
       expect(pid).not.toBe('');
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
 
@@ -496,7 +496,7 @@ test.describe('the two tests that need the in-process clipboard seam', () => {
         (await typeSelect.getAttribute('data-testid'))?.slice('panel-type-select-'.length) ?? '';
       expect(pid).not.toBe('');
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
 

@@ -20,7 +20,7 @@ test('confirms Terminal → a live inline shell echoes input and starts at the p
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
       // Use Command Prompt (plain echo, no PSReadLine line-editor repainting) so
       // the streamed output is straightforward to assert.
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       const confirm = win.getByTestId(`panel-type-confirm-${pid}`);
       await expect(confirm).toBeEnabled();
       await confirm.click();

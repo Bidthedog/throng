@@ -19,7 +19,7 @@ test('typing exit reverts the Panel to the form with exit info, then it re-types
 
       // Confirm a Terminal and wait until its prompt is live.
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       const term = win.getByTestId(`terminal-${pid}`);
       await expect(term).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
@@ -39,7 +39,7 @@ test('typing exit reverts the Panel to the form with exit info, then it re-types
       // A FAILING exit is still surfaced, with its code — constitutional Principle III. This is
       // the other half of the rule, and without it the change above would just be "hide exits".
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       const failing = win.getByTestId(`terminal-${pid}`);
       await expect(failing).toBeVisible();
@@ -69,7 +69,7 @@ test('typing exit reverts the Panel to the form with exit info, then it re-types
 
       // Re-type the Panel: Terminal again → a fresh live session starts.
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       const term2 = win.getByTestId(`terminal-${pid}`);
       await expect(term2).toBeVisible();

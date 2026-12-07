@@ -725,7 +725,7 @@ async function newTabPanel(win: Page): Promise<string> {
 /** Make `panelId` a terminal of `flavour` and wait for its shell to answer a command. */
 async function makeTerminal(win: Page, panelId: string, flavour: 'cmd' | 'windows-powershell'): Promise<void> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(flavour);
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(flavour);
   await win.getByTestId(`panel-type-confirm-${panelId}`).click();
   const term = win.getByTestId(`terminal-${panelId}`);
   await expect(term).toBeVisible();

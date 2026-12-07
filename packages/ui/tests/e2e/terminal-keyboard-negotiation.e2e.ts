@@ -177,7 +177,7 @@ function writeFixtures(root: string): void {
 async function startTerminal(win: Page, root: string): Promise<string> {
   const pid = await firstPanelId(win);
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   await win.getByTestId(`panel-type-confirm-${pid}`).click();
   const term = win.getByTestId(`terminal-${pid}`);
   await expect(term).toBeVisible();
@@ -212,9 +212,9 @@ async function runCommand(
  * This used to press Ctrl+U before every command, to discard the `HF` that Cmd+Home / Cmd+End left on
  * bash's line on macOS while the fixture's push was in force (`CSI 1;9H` / `CSI 1;9F`, which readline
  * cannot decode). 070 FR-031a now keeps those two chords for throng under the kitty protocol, so they
- * reach nothing at the shell; Ctrl+Home / Ctrl+End elsewhere send `CSI 1;5H` / `CSI 1;5F`, which
- * readline discards whole. A line that still collected junk is now a defect, and `node clean.js`
- * below fails on it rather than this helper hiding it.
+ * reach nothing at the shell. Elsewhere scroll to top and bottom are forwarded to the program, and the test clears
+ * the final bytes readline keeps of them there, and nowhere else. Any other junk on the line is a defect, and
+ * `node clean.js` below fails on it rather than this helper hiding it.
  */
 async function typeCommand(win: Page, cmd: string): Promise<void> {
   await win.keyboard.type(cmd, { delay: 10 });
@@ -284,11 +284,20 @@ test('a program that drops its keyboard negotiation while its panel is unmounted
         'KITTY_PUSHED',
       );
     } else {
-      expect(armed.reserved, 'a program that owns the keyboard must RECEIVE Ctrl+Home').toBe(false);
+      expect(armed.reserved, 'a program that owns the keyboard must RECEIVE scroll to top').toBe(false);
       await win.keyboard.press(SCROLL_TO_BOTTOM);
-      expect((await lastKeyDecision(win, pid)).reserved, 'a program that owns the keyboard must RECEIVE Ctrl+End').toBe(
+      expect((await lastKeyDecision(win, pid)).reserved, 'a program that owns the keyboard must RECEIVE scroll to bottom').toBe(
         false,
       );
+      /*
+       * Forwarded, the chords are the program's, and here the program is bash, which never asked for them: the fixture
+       * left the protocol pushed. Scroll to top and bottom are Ctrl+Shift+Home and Ctrl+Shift+End, which arrive as
+       * `CSI 1;6H` and `CSI 1;6F`; readline binds nothing starting `\e[1;6`, so it drops the prefix and inserts the
+       * final byte, one per chord. Two Backspaces (flag 1 leaves Backspace a plain DEL) clear them, and clear nothing
+       * where a shell took the chords whole. What throng itself sends after them is still what the marker checks.
+       */
+      await win.keyboard.press('Backspace');
+      await win.keyboard.press('Backspace');
     }
 
     /*
@@ -418,6 +427,8 @@ test('a program that drops its keyboard negotiation while its panel is unmounted
     await term2.click();
     await win.keyboard.press(SCROLL_TO_TOP);
     expect((await lastKeyDecision(win, pid)).kitty, 'the second negotiation did not take').toBe(true);
+    // Forwarded to bash under the protocol, the probe leaves its final byte on the line, as the first pair did.
+    if (process.platform !== 'darwin') await win.keyboard.press('Backspace');
 
     await chips.last().click();
     await expect(win.getByTestId(`terminal-${pid}`)).toHaveCount(0, { timeout: 20_000 });

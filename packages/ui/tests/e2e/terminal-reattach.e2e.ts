@@ -114,7 +114,7 @@ test('a pre-existing terminal reattaches after restart and still warns on close'
     await win1.getByTestId('project-save').click();
     const pid = await win1.locator('.panel-box').first().evaluate((el) => (el as HTMLElement).dataset.panelId ?? '');
     await win1.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-    await win1.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+    await win1.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
     await win1.getByTestId(`panel-type-confirm-${pid}`).click();
     await expect(win1.getByTestId(`terminal-${pid}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
     // That is a wait for a WRITE, not a redraw: poll the persisted layout for the terminal config

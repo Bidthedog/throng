@@ -87,7 +87,7 @@ test('the notice chord reaches the app while a real shell has the keyboard', { t
       await createProject(win, 'ChordNotice', root);
       const terminalPanel = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${terminalPanel}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${terminalPanel}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${terminalPanel}`).click();
       await expect(win.getByTestId(`terminal-${terminalPanel}`)).toContainText(basename(root), {
         timeout: 30_000,
@@ -109,7 +109,7 @@ test('the notice chord reaches the app while a real shell has the keyboard', { t
       await createProject(win, 'ChordGhost', ghostRoot());
       const ghostPanel = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${ghostPanel}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${ghostPanel}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       const confirm = win.getByTestId(`panel-type-confirm-${ghostPanel}`);
       await expect(confirm).toBeEnabled({ timeout: 20_000 });
       await confirm.focus();

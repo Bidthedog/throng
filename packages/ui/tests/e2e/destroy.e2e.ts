@@ -94,7 +94,7 @@ test('warns before destroying a Panel that hosts a live terminal', { tag: ['@ext
 
       // Turn the first Panel into a live Terminal.
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       // Wait until the shell prompt is live. This Panel is SPLIT (two panels), so the
       // full root path in the prompt wraps across xterm rows; match only the temp

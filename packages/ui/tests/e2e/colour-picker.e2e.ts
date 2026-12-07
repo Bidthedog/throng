@@ -229,10 +229,10 @@ test('the colour applies LIVE and persists — and rapid edits compound into one
       // Several edits inside the 150 ms debounce window. They must COMPOUND into the last value,
       // not race each other — a picker that streams values during a drag is exactly where that
       // breaks, and it is the guarantee FR-023 names.
-      for (const colour of ['#111111', '#222222', '#333333', '#abcdef']) {
-        await hex.fill(colour);
-        await hex.press('Enter');
-      }
+      // A valid colour applies as it is typed; Enter confirms and closes the picker, so it ends the run.
+      for (const colour of ['#111111', '#222222', '#333333', '#abcdef']) await hex.fill(colour);
+      await hex.press('Enter');
+      await expect(hex).toBeHidden();
 
       await expect.poll(() => readTheme(cfgRoot)?.accent, { timeout: FILE_OP_TIMEOUT_MS }).toBe('#abcdef');
 

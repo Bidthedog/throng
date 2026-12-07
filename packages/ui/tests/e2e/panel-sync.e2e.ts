@@ -147,7 +147,7 @@ test('confirming a Panel type in one window types the clone in the other', { tag
 
     // Choose Terminal + a known flavour, then confirm in the MAIN window.
     await win.getByTestId(`panel-type-select-${a}`).selectOption('terminal');
-    await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+    await win.getByTestId(`panel-type-form-${a}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
     await win.getByTestId(`panel-type-confirm-${a}`).click();
 
     // Both windows leave the form and show the inline terminal for the same Panel

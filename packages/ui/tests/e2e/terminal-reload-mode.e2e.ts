@@ -69,8 +69,8 @@ test.afterAll(() => {
 async function makeTerminal(win: import('@playwright/test').Page): Promise<string> {
   const pid = await firstPanelId(win);
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await expect(win.getByTestId('terminal-flavour')).toBeVisible();
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await expect(win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour')).toBeVisible();
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   await win.getByTestId(`panel-type-confirm-${pid}`).click();
   return pid;
 }

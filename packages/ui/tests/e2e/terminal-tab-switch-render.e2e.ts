@@ -55,7 +55,7 @@ async function installRepaintProbe(app: ElectronApplication): Promise<{
 /** Turn the given panel into a {@link TEST_SHELL} terminal and wait for its prompt. */
 async function makeTerminal(win: Page, panelId: string, marker: string): Promise<void> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   const confirm = win.getByTestId(`panel-type-confirm-${panelId}`);
   await expect(confirm).toBeEnabled();
   await confirm.click();

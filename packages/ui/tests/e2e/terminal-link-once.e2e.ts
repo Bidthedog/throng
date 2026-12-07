@@ -214,7 +214,7 @@ function writePlainScript(root: string, uri: string): void {
 async function openTerminal(win: Page, root: string): Promise<Locator> {
   const pid = await firstPanelId(win);
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(WINDOWS ? 'windows-powershell' : TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(WINDOWS ? 'windows-powershell' : TEST_SHELL);
   const confirm = win.getByTestId(`panel-type-confirm-${pid}`);
   await expect(confirm).toBeEnabled();
   await confirm.click();

@@ -28,7 +28,7 @@ test('warns with the right count when several terminals run (incl. a busy one); 
 
       // Panel A → terminal, then run a long command so it is busy.
       await win.getByTestId(`panel-type-select-${a}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${a}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${a}`).click();
       await expect(win.getByTestId(`terminal-${a}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
       await win.getByTestId(`terminal-${a}`).click();
@@ -40,7 +40,7 @@ test('warns with the right count when several terminals run (incl. a busy one); 
       await expect(win.locator('.panel-box')).toHaveCount(2);
       const b = (await panelIds(win)).find((id) => id !== a)!;
       await win.getByTestId(`panel-type-select-${b}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${b}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${b}`).click();
       // Panel B is SPLIT (narrow), so its prompt path wraps across xterm rows —
       // match only the temp dir's trailing chars (contiguous on the final wrapped row).
@@ -95,7 +95,7 @@ test('a quit from the system (SIGTERM) with a terminal running closes promptly, 
       await createProject(win, 'SigTerm', root);
       const a = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${a}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${a}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${a}`).click();
       await expect(win.getByTestId(`terminal-${a}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
 

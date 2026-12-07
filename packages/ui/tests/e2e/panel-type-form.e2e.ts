@@ -144,7 +144,7 @@ test('the type form renders and confirms in a sub-workspace window (FR-008)', { 
       // The same type-selection form renders in the child window and confirms there.
       await expect(child.getByTestId(`panel-type-form-${pid}`)).toBeVisible();
       await child.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await child.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await child.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       const confirm = child.getByTestId(`panel-type-confirm-${pid}`);
       await expect(confirm).toBeEnabled();
       await confirm.click();

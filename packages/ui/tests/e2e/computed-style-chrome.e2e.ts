@@ -232,7 +232,7 @@ test('the terminal keeps its classic, non-overlay bar — MEASURED, not read fro
     await createProject(win, 'Scrollbars', root);
     const pid = await firstPanelId(win);
     await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-    await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+    await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
     await win.getByTestId(`panel-type-confirm-${pid}`).click();
     await expect(win.locator('.terminal-panel .xterm-viewport')).toBeVisible();
     // THE test of this story, and it must MEASURE.

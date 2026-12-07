@@ -188,7 +188,7 @@ test('a USER-DEFINED flavour actually launches — the gap #113 records (FR-042)
         await createProject(win, 'UserLaunch', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        const flavour = win.getByTestId('terminal-flavour');
+        const flavour = win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour');
         await expect(flavour.locator(`option[value="${USER_FLAVOUR.id}"]`)).toHaveCount(1);
         await flavour.selectOption(USER_FLAVOUR.id);
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
@@ -213,7 +213,7 @@ test('a user-defined flavour launches WITH a startup command, via its own recipe
         await createProject(win, 'UserLaunchCmd', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(USER_FLAVOUR.id);
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(USER_FLAVOUR.id);
         await win.getByTestId('terminal-startup-command').fill('echo USER_FLAVOUR_MARKER');
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
 
@@ -233,7 +233,7 @@ test('the empty-panel form pre-fills from what the panel remembered (FR-007a)', 
     await createProject(win, 'Prefill', root);
     const pid = await firstPanelId(win);
     await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-    await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+    await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
     await win.getByTestId('terminal-shell-arguments').fill(process.platform === 'win32' ? '/K' : '-i');
     await win.getByTestId('terminal-startup-command').fill('echo PREFILL_MARKER');
     await win.getByTestId('terminal-remember-command').check();

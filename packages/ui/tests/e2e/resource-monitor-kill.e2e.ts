@@ -59,7 +59,7 @@ test('Kill All Below ends a parent and its two children, which show ended while 
       await createProject(win, 'KillTree', root);
       const panelId = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${panelId}`).click();
       const term = win.getByTestId(`terminal-${panelId}`);
       await expect(term).toBeVisible();
