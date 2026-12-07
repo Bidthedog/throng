@@ -32,9 +32,12 @@ function blockOf(prelude: string): string {
 }
 
 describe('the preview body under a panel drag (075 SC-006)', () => {
-  it('keeps a gutter that stays, and holds no fixed-position element of its own between drags', () => {
+  it('keeps a gutter that stays where the body scrolls itself, and holds no fixed-position element between drags', () => {
     const body = blockOf('.preview-panel__body');
-    expect(body).toMatch(/scrollbar-gutter:\s*stable;/);
+    // A flowing document scrolls the body; a CSV, PDF, page or picture scrolls its own view, and a gutter on the body
+    // stood empty beside that view's scrollbar (the maintainer, 2026-12-07).
+    expect(body).not.toMatch(/scrollbar-gutter/);
+    expect(blockOf('.preview-panel__body--flowing')).toMatch(/scrollbar-gutter:\s*stable;/);
     // Each of these makes the body the containing block of a `position: fixed` descendant.
     expect(body).not.toMatch(/will-change:[^;]*transform/);
     expect(body).not.toMatch(/contain:\s*[^;]*(strict|content|layout|paint)/);

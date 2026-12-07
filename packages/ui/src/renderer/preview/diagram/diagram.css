@@ -76,7 +76,9 @@
 
 /*
  * 074 FR-031a, FR-027a (2026-11-19) — an Image or SVG preview: the viewport scrolls on both axes once the picture at
- * its scale outgrows it (the frame sizes the stage inside it), on a solid canvas that fills the panel. The canvas is
+ * its scale outgrows it (the frame sizes the stage inside it), on a solid canvas that fills the panel. It shows no
+ * scrollbars (the maintainer, 2026-12-07): the middle-button drag, the zoom, the arrow and page keys and the wheel
+ * move the view (diagram-frame.tsx). The canvas is
  * the theme's Picture Preview Background (`pictureCanvas`); unset, the editor background a twentieth of the way toward the text, so even an opaque
  * picture in the editor's own colour shows where it ends.
  */
@@ -88,7 +90,7 @@
 }
 
 .preview-diagram-frame--scrolls .preview-diagram-frame__viewport {
-  overflow: auto;
+  overflow: hidden;
 }
 
 .preview-diagram-frame--scrolls .preview-diagram-frame__stage {

@@ -48,9 +48,10 @@ describe('diagram.css', () => {
     expect(css.replace(/\/\*[\s\S]*?\*\//g, ''), 'no rule names one drawing type alone').not.toMatch(/\.preview-mermaid\b/);
   });
 
-  // 074 FR-031a, FR-027a (2026-11-19) — a picture's viewport scrolls, on the theme's picture canvas.
-  it('scrolls a picture’s viewport on both axes, over the picture canvas', () => {
-    expect(rule('.preview-diagram-frame--scrolls .preview-diagram-frame__viewport')).toMatch(/overflow:\s*auto/);
+  // 074 FR-031a, FR-027a (2026-11-19) — a picture's viewport scrolls, on the theme's picture canvas. With no scrollbars
+  // (the maintainer, 2026-12-07): the drag, the zoom, the keys and the wheel move it (diagram-frame.tsx).
+  it('scrolls a picture’s viewport without scrollbars, over the picture canvas', () => {
+    expect(rule('.preview-diagram-frame--scrolls .preview-diagram-frame__viewport')).toMatch(/overflow:\s*hidden/);
     expect(rule('.preview-diagram-frame--scrolls')).toMatch(/var\(\s*--throng-colour-pictureCanvas,/);
   });
 

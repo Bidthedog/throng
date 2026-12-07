@@ -17,7 +17,8 @@ without opening another program. It opens fitted to the panel, and you can zoom 
 
 1. Click the image in the File Explorer.
 2. It fits its panel; switch to 100% to see it pixel for pixel.
-3. Zoom and pan as you would a diagram.
+3. Zoom and pan as you would a diagram. A zoomed picture shows no scrollbars: drag with the middle mouse button,
+   scroll the wheel, or use the arrow keys to move round it.
 
 Transparent areas show over a hatch, so you can tell them from white.
 

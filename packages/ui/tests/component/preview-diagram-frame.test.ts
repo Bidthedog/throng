@@ -376,6 +376,27 @@ describe('a picture that scrolls (074 FR-031a, 2026-11-19)', () => {
     expect(layer().style.transform).toBe('translate(0px, 0px) scale(1.25)');
   });
 
+  // The maintainer, 2026-12-07: a picture shows no scrollbars; the drag, the zoom and these move the view instead.
+  it('without scrollbars, the arrows, Home and End and the wheel still move the view of a picture larger than the panel', () => {
+    const { viewport } = mountScrolling(800, 400, { initialMode: 'actual' });
+    expect(viewport().scrollLeft).toBe(200);
+    expect(viewport().scrollTop).toBe(100);
+    expect(fireEvent.keyDown(viewport(), { key: 'ArrowRight' })).toBe(false);
+    expect(viewport().scrollLeft).toBe(240);
+    fireEvent.keyDown(viewport(), { key: 'ArrowDown' });
+    expect(viewport().scrollTop).toBe(140);
+    fireEvent.keyDown(viewport(), { key: 'Home' });
+    expect(viewport().scrollTop).toBe(0);
+    fireEvent.wheel(viewport(), { deltaX: 10, deltaY: 30 });
+    expect(viewport().scrollLeft).toBe(250);
+    expect(viewport().scrollTop).toBe(30);
+    // Ctrl+wheel and a chord with a modifier are the zoom's and the window's, not a scroll.
+    fireEvent.wheel(viewport(), { deltaY: 30, ctrlKey: true });
+    expect(fireEvent.keyDown(viewport(), { key: 'ArrowLeft', ctrlKey: true, shiftKey: true, altKey: true })).toBe(true);
+    expect(viewport().scrollLeft).toBe(250);
+    expect(viewport().scrollTop).toBe(30);
+  });
+
   it('Fit after a zoom returns the scroll to the start, with the picture centred again', () => {
     const { layer, viewport, button } = mountScrolling(100, 100);
     fireEvent.click(button('Zoom in'));
