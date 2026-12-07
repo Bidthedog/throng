@@ -46,16 +46,7 @@
   overflow: hidden;
 }
 
-/* The keyboard's ring round the page while it has focus: the frame draws none of its own. */
-.preview-html__stage:has(> .preview-html__frame:focus)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
-  border-radius: var(--focus-ring-radius);
-  pointer-events: none;
-}
+/* No ring round the page: in Panel Body Mode the panel's body box is the one ring, for every panel type (theme.css). */
 
 .preview-html__frame {
   position: absolute;

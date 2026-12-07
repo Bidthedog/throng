@@ -282,7 +282,8 @@ the panel here.
 In Panel Body Mode every key is the panel's own: a terminal completes with **Tab** and an editor indents with it, and
 **Tab** never takes you out of the body. In a table, a PDF, a page or a picture, the arrow keys work at once.
 
-1. In Panel Mode, press **Enter** on the body.
+1. In Panel Mode, press **Enter** on the body. The body stays highlighted while you work, the same in every kind of
+   panel; a click into a panel highlights only its border.
 2. Work as usual. The panel moves take you into the next panel's content, so you can keep typing.
 3. Press **Esc** to go back to Panel Mode with the body highlighted, where the panel leaves **Esc** unused: a preview,
    Find in Files, or an editor with no find bar open and one cursor. A terminal always keeps **Esc** for the program

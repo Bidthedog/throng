@@ -54,11 +54,15 @@ export function isBodyStop(el: Element | null): boolean {
   return el instanceof HTMLElement && el.getAttribute(CHROME) === 'body';
 }
 
-/** Focus a panel's body stop, giving it a tabindex while it holds focus. */
-export function focusBodyStop(body: HTMLElement): void {
-  // A status bar drawn inside the body is a stop of its own: the body's box stops above it.
+/** Fit the body's box above a status bar drawn inside the body, which is a stop of its own. */
+export function fitBodyBox(body: HTMLElement): void {
   const strip = body.querySelector<HTMLElement>(`[${CHROME}="status"]`);
   body.style.setProperty('--panel-body-box-bottom', `${strip?.offsetHeight ?? 0}px`);
+}
+
+/** Focus a panel's body stop, giving it a tabindex while it holds focus. */
+export function focusBodyStop(body: HTMLElement): void {
+  fitBodyBox(body);
   if (!body.hasAttribute('tabindex')) {
     body.setAttribute('tabindex', '-1');
     body.addEventListener('blur', () => body.removeAttribute('tabindex'), { once: true });

@@ -11,17 +11,22 @@
 export interface InputModality {
   /** Whether the last input in the document was a pointer press. */
   pointer(): boolean;
+  /** Whether the last input in the document was a key: false before any input, so focus the app moves at start is not. */
+  keyboard(): boolean;
   /** Removes the listeners. */
   stop(): void;
 }
 
 export function trackInputModality(doc: Document): InputModality {
   let pointer = false;
+  let keyboard = false;
   const onPress = (): void => {
     pointer = true;
+    keyboard = false;
   };
   const onKey = (): void => {
     pointer = false;
+    keyboard = true;
   };
   doc.addEventListener('pointerdown', onPress, true);
   doc.addEventListener('mousedown', onPress, true);
@@ -32,6 +37,7 @@ export function trackInputModality(doc: Document): InputModality {
   keys.addEventListener('keydown', onKey, true);
   return {
     pointer: () => pointer,
+    keyboard: () => keyboard,
     stop: () => {
       doc.removeEventListener('pointerdown', onPress, true);
       doc.removeEventListener('mousedown', onPress, true);
