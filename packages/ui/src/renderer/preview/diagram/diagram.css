@@ -172,6 +172,16 @@
   transition: opacity 120ms ease-out;
 }
 
+/* A view button that is on (Fit while the view is fitted, a PDF's page layout): the accent, in the diagram, picture
+   and PDF toolbars alike (pdf.css). */
+.preview-diagram-frame__toolbar [aria-pressed='true'] {
+  background: var(--throng-colour-accent);
+}
+
+.preview-diagram-frame__toolbar [aria-pressed='true'] .icon {
+  color: var(--throng-colour-accentText);
+}
+
 .preview-diagram-frame:hover .preview-diagram-frame__toolbar,
 .preview-diagram-frame__toolbar:focus-within,
 .preview-diagram-frame--in-pane .preview-diagram-frame__toolbar {

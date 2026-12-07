@@ -30,6 +30,16 @@
   }
 }
 
+/* A view button that is on (Fit while the view is fitted, the page layout): the accent, as the diagram and picture
+   toolbars draw it (diagram.css). */
+.preview-pdf__toolbar [aria-pressed='true'] {
+  background: var(--throng-colour-accent);
+}
+
+.preview-pdf__toolbar [aria-pressed='true'] .icon {
+  color: var(--throng-colour-accentText);
+}
+
 /* A text glyph (Zoom 100%'s "1:1") is wider than an icon box: the box grows to it and never wraps. */
 .preview-pdf__toolbar .icon {
   width: auto;

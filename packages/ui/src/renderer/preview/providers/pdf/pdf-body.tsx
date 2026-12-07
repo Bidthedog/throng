@@ -1181,7 +1181,14 @@ export function PdfBody({
     >
       {loaded.kind === 'ready' ? (
         <div className="preview-pdf__toolbar" role="toolbar" aria-label="PDF view">
-          <IconButton token="diagramFit" title={titles.fit} onClick={onFit} testId={`pdf-fit-${panelId}`} />
+          <IconButton
+            token="diagramFit"
+            title={titles.fit}
+            onClick={onFit}
+            // Pressed while the view is fitted, chosen or opened that way (the maintainer, 2026-12-07).
+            ariaPressed={view.mode === 'fit' || (view.mode === 'open' && fitScale <= 1)}
+            testId={`pdf-fit-${panelId}`}
+          />
           <IconButton token="zoomIn" title={titles.zoomIn} onClick={() => zoomAbout(ZOOM_STEP)} testId={`pdf-zoom-in-${panelId}`} />
           <IconButton token="diagramZoomReset" title={titles.actual} onClick={onZoomActual} testId={`pdf-zoom-actual-${panelId}`} />
           <IconButton token="zoomOut" title={titles.zoomOut} onClick={() => zoomAbout(1 / ZOOM_STEP)} testId={`pdf-zoom-out-${panelId}`} />

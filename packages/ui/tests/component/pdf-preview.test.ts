@@ -280,6 +280,8 @@ describe('the view controls (FR-062a)', () => {
       await waitFor(() => expect(pages()).toHaveLength(1));
       // (324 − 24 gutter) / 600 → 0.5.
       await waitFor(() => expect(pages()[0]!.style.width).toBe('300px'));
+      // Opened fitted, so Fit says it is pressed.
+      expect(screen.getByTestId('pdf-fit-p1')).toHaveAttribute('aria-pressed', 'true');
     } finally {
       restore();
     }
@@ -310,9 +312,14 @@ describe('the view controls (FR-062a)', () => {
       mount(props());
       await waitFor(() => expect(pages()).toHaveLength(1));
       await waitFor(() => expect(pages()[0]!.style.width).toBe('600px'));
+      expect(screen.getByTestId('pdf-fit-p1')).toHaveAttribute('aria-pressed', 'false');
       fireEvent.click(screen.getByTestId('pdf-fit-p1'));
       // (1224 − 24) / 600 → 2: the page is enlarged to fill the width.
       await waitFor(() => expect(pages()[0]!.style.width).toBe('1200px'));
+      // Fit says it is pressed while the view is fitted (the maintainer, 2026-12-07), and not once a zoom leaves it.
+      expect(screen.getByTestId('pdf-fit-p1')).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByTestId('pdf-zoom-in-p1'));
+      expect(screen.getByTestId('pdf-fit-p1')).toHaveAttribute('aria-pressed', 'false');
     } finally {
       wide();
     }
