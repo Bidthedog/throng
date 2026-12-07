@@ -221,7 +221,11 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
         setConflict(null);
       }
       if (MODIFIER_KEY_NAMES.has(e.key)) {
-        if (press.strokes.length === 0) setLive(captureToken(fromDomEvent(e)));
+        // The modifiers by name. `fromDomEvent` reads the physical key under Ctrl+Shift+Alt, which for a modifier's own
+        // keydown is its code: the preview read `Ctrl+Shift+Alt+ShiftLeft` until the real key came (083 slice 2 feedback).
+        if (press.strokes.length === 0) {
+          setLive(captureToken({ key: e.key, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey }));
+        }
         return;
       }
       if (e.repeat) return;
@@ -253,15 +257,26 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
       if (press.down.size === 0 && !anyModifierHeld(e)) finish();
     };
 
-    // v1 review (2026-11-28) — this box reads shortcut keys, so it claims them past the guard that keeps them from the
-    // window's commands while a modal is open.
+    /**
+     * Focus left the window mid-press: its keyups go elsewhere, so the press could never finish. Drop it, and the next
+     * press starts fresh (083 slice 2 feedback: the box sat asking for keys already released).
+     */
+    const onBlur = (): void => {
+      pressRef.current = emptyPress();
+      setPending(null);
+      setLive('');
+    };
+
+    // This box reads every key, so it claims them: no window command runs while it is open.
     const releaseKeys = claimModalKeys();
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', onBlur);
     return () => {
       releaseKeys();
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', onBlur);
     };
   }, [action, label, bindings, onApply, onClose]);
 
@@ -289,7 +304,7 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
       ) : null}
       {conflict ? (
         <div className="capture-modal__conflict" data-testid="capture-conflict">
-          <p>
+          <p className="capture-modal__conflict-message">
             <code>{chordLabel(conflict.token)}</code> is already bound to <strong>{conflict.action}</strong>.
             {conflict.firstStroke ? ' Choose a different first key.' : ''}
             {conflict.prefixOfOther
