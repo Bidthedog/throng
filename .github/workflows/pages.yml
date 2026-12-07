@@ -48,7 +48,7 @@ jobs:
           ref: ${{ steps.release.outputs.tag }}
       # The guide is rendered with markdown-it, a workspace dependency; scripts stay off, so nothing native is built.
       - name: Install the build's dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: node scripts/ci-install.mjs --ignore-scripts --no-audit --no-fund
       # The tag reaches the command as data (082 FR-078): never part of its text.
       - name: Assemble
         env:
