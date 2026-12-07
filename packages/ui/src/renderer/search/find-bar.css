@@ -129,11 +129,13 @@
   border-color: var(--throng-colour-confirmButtonHoverBorder);
 }
 
-/* An engaged match-mode toggle reads as pressed — the Confirm hover pair. */
+/* An engaged match-mode toggle reads as SELECTED, the `surfaceActive` role, as its twin `.fif-btn--on` does. It was
+   the Confirm hover pair, which every bundled theme sets to the resting Confirm colours, so a toggle looked the same
+   on and off. */
 .find-bar-btn--on {
-  color: var(--throng-colour-confirmButtonHoverText);
-  background: var(--throng-colour-confirmButtonHoverBg);
-  border-color: var(--throng-colour-confirmButtonHoverBorder);
+  color: var(--throng-colour-text);
+  background: var(--throng-colour-surfaceActive);
+  border-color: var(--throng-colour-border);
 }
 
 .find-bar-btn:disabled {
