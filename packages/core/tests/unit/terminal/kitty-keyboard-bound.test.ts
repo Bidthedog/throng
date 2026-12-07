@@ -54,10 +54,19 @@ describe('the keyboard-mode history bound', () => {
     expect(state).toMatchObject({ flags: 0, stack: [] });
   });
 
-  it('takes a hundred thousand pushes in under a tenth of a second', () => {
-    const start = performance.now();
-    pushed(100_000);
-    expect(performance.now() - start).toBeLessThan(100);
+  // The fastest of five runs is timed. On a loaded machine (the whole unit suite on every core) one wall-clock sample read
+  // 104–124 ms, 8 runs in 20, while the process waited for a core; process CPU time is no better, since it counts the
+  // other test workers' threads too (106 ms on CI). Contention only ever slows a run, so the fastest is the push's own
+  // cost; an unbounded history still takes 43 s. One warm-up pass first, so the push is compiled before it is timed.
+  it('takes a hundred thousand pushes in under a tenth of a second of work', () => {
+    pushed(10_000);
+    let fastest = Infinity;
+    for (let run = 0; run < 5; run += 1) {
+      const start = performance.now();
+      pushed(100_000);
+      fastest = Math.min(fastest, performance.now() - start);
+    }
+    expect(fastest).toBeLessThan(100);
   });
 });
 
