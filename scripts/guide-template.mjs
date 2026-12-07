@@ -79,7 +79,7 @@ function described({ title, url, description, breadcrumbs }) {
 <meta property="og:image" content="${SITE}/assets/social-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The throng icon beside the words: Every project, every terminal, one window.">
+<meta property="og:image:alt" content="The throng icon beside the words: The IDE for people who direct agents and review their work.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#172033">
 <link rel="canonical" href="${SITE}${url}">

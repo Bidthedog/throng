@@ -2,7 +2,7 @@
   "name": "throng",
   "version": "1.0.0-beta4",
   "private": true,
-  "description": "throng — project-first terminal & agent workspace",
+  "description": "throng — the IDE for people who direct agents and review their work",
   "author": "Christopher Sebok",
   "license": "AGPL-3.0-only",
   "repository": {

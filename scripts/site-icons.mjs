@@ -67,10 +67,10 @@ try {
     body { margin: 0; width: 1200px; height: 630px; background: #172033; color: #e8edf5; font-family: S, sans-serif;
       display: flex; align-items: center; gap: 64px; padding: 0 88px; box-sizing: border-box; }
     img { width: 280px; height: 280px; flex: none; }
-    h1 { font-size: 76px; line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 22px; font-weight: 800; }
+    h1 { font-size: 64px; line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 22px; font-weight: 800; }
     p { font-size: 30px; color: #9fb0c8; margin: 0; }
-  </style></head><body><img src="${svgUrl}"><div><h1>Every project, every terminal, one window.</h1>
-    <p>throng-ide.com · Windows, Linux and macOS</p></div></body></html>`);
+  </style></head><body><img src="${svgUrl}"><div><h1>The IDE for people who direct agents and review their work.</h1>
+    <p>Every project, every terminal, one window.<br>throng-ide.com · Windows, Linux and macOS</p></div></body></html>`);
   await page.evaluate('document.fonts.ready');
   writeFileSync(join(site, 'assets', 'social-card.png'), await page.screenshot());
 } finally {
