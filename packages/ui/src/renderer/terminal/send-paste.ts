@@ -1,8 +1,8 @@
 import { bracketedPasteOf } from '@throng/core';
 
 /**
- * The one function every route that pastes into a terminal goes through (082 FR-042 to FR-047): Ctrl+V, Shift+Insert and
- * the menu's Paste. The decision is here; reading the clipboard, drawing the prompt and writing to the shell are injected.
+ * The one function every route that pastes into a terminal goes through (082 FR-042 to FR-047): `terminal.paste` and the
+ * menu's Paste. The decision is here; reading the clipboard, drawing the prompt and writing to the shell are injected.
  */
 
 export { bracketedPasteOf };

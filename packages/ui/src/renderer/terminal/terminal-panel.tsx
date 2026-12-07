@@ -96,7 +96,7 @@ import { useAskPaste } from './paste-prompt.js';
 import { useTerminalReconnect } from './use-terminal-reconnect.js';
 import { FindBar } from '../search/find-bar.js';
 import { PanelSkeleton, useDelayedFlag } from '../common/loading.js';
-import { terminalReservesKeydown } from '../search/search-actions.js';
+import { terminalKeyCommand, terminalReservesKeydown } from '../search/search-actions.js';
 import { isFindShowingOn, openFind, updateCount } from '../search/search-store.js';
 import { registerPanelTitleExtras } from '../workspace/panel-title-extras.js';
 import type { SearchCount } from '../search/search-model.js';
@@ -382,6 +382,11 @@ export function TerminalPanel({
       ),
     [keybindings, panel.id],
   );
+  // 083 re-plan rows 15 and 16: paste and the pager keys, resolved from the LIVE bindings so a rebind moves them.
+  const keyCommand = useCallback(
+    (e: KeyboardEvent, programOwnsKeyboard: boolean) => terminalKeyCommand(keybindings, e, programOwnsKeyboard),
+    [keybindings],
+  );
   // Per-panel TERMINAL zoom (012, FR-012 / per-instance): the effective font size is
   // the themed base size × THIS panel's own zoom factor. The grid is computed from
   // this size (not the app-wide global zoom, which raster-scales the rendered
@@ -400,6 +405,7 @@ export function TerminalPanel({
         terminalContentMenu({
           selection,
           findChord: firstBinding(keybindings, 'search.find'),
+          pasteChord: firstBinding(keybindings, 'terminal.paste'),
           actions: {
             copySelection: () => {
               // #290 — the copy symptom: Copy enabled, clipboard unchanged. Record what was sent and
@@ -1081,6 +1087,7 @@ export function TerminalPanel({
     searchDecorations,
     onSearchCount,
     reserveKey,
+    keyCommand,
     // 045 FR-023: the terminal's live working directory, read at hover time rather than captured —
     // a relative path a command printed almost always means the directory that command ran in.
     // FR-142 – FR-144: only where this flavour can REPORT it; otherwise the store holds the stale

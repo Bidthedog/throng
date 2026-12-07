@@ -458,7 +458,12 @@ import { setAtPath } from './metadata.js';
 // six colours derived from it. Every earlier version wrote the old values into the theme file, so this is the guarded
 // value rewrite: {@link V50_MOVED_COLOURS} records what 50 wrote, and {@link planThemeValueUpgrade} moves a token only
 // where the file still holds exactly that. No leaf is added or removed, so the theme-leaves fixture records no change.
-export const SHIPPED_DEFAULTS_VERSION = 51;
+// Bumped by 083 slice 2 (51 → 52): a KEYBINDINGS payload. `terminal.scrollToTop` / `terminal.scrollToBottom` move from
+// Ctrl+Home / Ctrl+End to Ctrl+Shift+Home / Ctrl+Shift+End on Windows and Linux, as PSReadLine and cmd delete typed input
+// on the old pair; macOS keeps Cmd+Home / Cmd+End. Every earlier version wrote both rows, so they move only through the
+// guarded rewrite: {@link V50_KEYBINDINGS}. The new terminal, editor, search and File Explorer commands reach saved files
+// through the per-read fill.
+export const SHIPPED_DEFAULTS_VERSION = 52;
 
 /**
  * Debian's border and the colours derived from it, as shipped-defaults version 50 and every earlier version wrote them
@@ -1099,6 +1104,16 @@ export const V49_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deep
   'panel.toggleFlag': ['Ctrl+Alt+G'],
 });
 
+/**
+ * 083 slice 2's guard source, Windows and Linux, as version 51 and every earlier version wrote it: terminal scroll to
+ * top and bottom on Ctrl+Home / Ctrl+End. A frozen COPY, for {@link V13_KEYBINDINGS}'s reason. macOS shipped Cmd+Home /
+ * Cmd+End and keeps them, so it needs no source.
+ */
+export const V50_KEYBINDINGS: Readonly<Record<string, readonly string[]>> = deepFreeze({
+  'terminal.scrollToTop': ['Ctrl+Home'],
+  'terminal.scrollToBottom': ['Ctrl+End'],
+});
+
 /** The command FR-116 adds — the one FR-118's new-action fill rule guards. */
 const FOCUS_WORKSPACE = 'focus.workspace';
 
@@ -1245,6 +1260,7 @@ function planFR108Rows(
     ...Object.entries(V47_MACOS_KEYBINDINGS),
     ...Object.entries(V48_KEYBINDINGS),
     ...Object.entries(V49_KEYBINDINGS),
+    ...Object.entries(V50_KEYBINDINGS),
   ];
   const shippedBindings = d.keybindings.bindings as Record<string, string[]>;
 

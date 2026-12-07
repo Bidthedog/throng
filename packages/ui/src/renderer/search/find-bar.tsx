@@ -8,8 +8,11 @@
  * v3.12.0) — glyphs and colours come from theme tokens, never inline assets.
  */
 import { useEffect, useRef, useState } from 'react';
-import { formatGrouped, type SearchCount } from '@throng/core';
-import { useAppSettings } from '../config/config-store.js';
+import { firstBinding, formatGrouped, resolveAction, type ActionId, type SearchCount } from '@throng/core';
+import { useAppSettings, useKeybindings } from '../config/config-store.js';
+import { resolveKeydown } from '../config/chord-key.js';
+import { scopeFromKind } from '../keybindings/scope.js';
+import { withChord } from '../preview/zoom-titles.js';
 import { Icon } from '../common/icon.js';
 import { getPanelSearch } from './search-controller.js';
 import {
@@ -56,6 +59,12 @@ export function findCountLabel(count: SearchCount, term: string, locale?: string
   return `${formatGrouped(count.current, locale)} of ${formatGrouped(count.total, locale)}`;
 }
 
+/** The find bar's two mode toggles and the commands that flip them while focus is in the bar (083 re-plan row 19). */
+const TOGGLE_MODES: Partial<Record<ActionId, 'caseSensitive' | 'wholeWord'>> = {
+  'search.toggleCaseSensitive': 'caseSensitive',
+  'search.toggleWholeWord': 'wholeWord',
+};
+
 export interface FindBarProps {
   /** The panel this bar belongs to; it renders only while find is open on it. */
   panelId: string;
@@ -70,6 +79,7 @@ export function FindBar({ panelId }: FindBarProps): React.JSX.Element | null {
    */
   const session = useVisibleFindSession(panelId);
   const debounceMs = useAppSettings().search.asYouTypeDebounceMs;
+  const keybindings = useKeybindings();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [input, setInput] = useState('');
 
@@ -127,8 +137,23 @@ export function FindBar({ panelId }: FindBarProps): React.JSX.Element | null {
     else findNext(panelId);
   };
 
+  /*
+   * 083 re-plan row 19 — Match case and Whole word from the keyboard (`Alt+C` / `Alt+W` by default), heard on the bar
+   * itself so they act only while focus is inside it. Anywhere else the key goes on to the content: a shell keeps
+   * Alt+C and Alt+W, and nothing outside the bar binds them.
+   */
+  const onBarKeyDown = (e: React.KeyboardEvent): void => {
+    const action = resolveKeydown(e.nativeEvent, (ev) =>
+      resolveAction(keybindings, ev, scopeFromKind(session.panelKind)),
+    );
+    const mode = action === null ? undefined : TOGGLE_MODES[action];
+    if (mode === undefined) return;
+    e.preventDefault();
+    toggleMode(panelId, mode);
+  };
+
   return (
-    <div className="find-bar" data-testid={`find-bar-${panelId}`} role="search">
+    <div className="find-bar" data-testid={`find-bar-${panelId}`} role="search" onKeyDown={onBarKeyDown}>
       {/*
         THE ROW IS GROUPS, NOT BUTTONS (043 FR-010).
 
@@ -167,7 +192,7 @@ export function FindBar({ panelId }: FindBarProps): React.JSX.Element | null {
             className={`find-bar-btn${session.modes.caseSensitive ? ' find-bar-btn--on' : ''}`}
             data-testid="find-match-case"
             aria-pressed={session.modes.caseSensitive}
-            title="Match case"
+            title={withChord('Match case', firstBinding(keybindings, 'search.toggleCaseSensitive'))}
             onClick={() => toggleMode(panelId, 'caseSensitive')}
           >
             <Icon token="matchCase" />
@@ -177,7 +202,7 @@ export function FindBar({ panelId }: FindBarProps): React.JSX.Element | null {
             className={`find-bar-btn${session.modes.wholeWord ? ' find-bar-btn--on' : ''}`}
             data-testid="find-whole-word"
             aria-pressed={session.modes.wholeWord}
-            title="Whole word"
+            title={withChord('Whole word', firstBinding(keybindings, 'search.toggleWholeWord'))}
             onClick={() => toggleMode(panelId, 'wholeWord')}
           >
             <Icon token="wholeWord" />

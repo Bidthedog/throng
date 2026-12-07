@@ -190,14 +190,31 @@ export function AboutContent({ onClose }: { onClose: () => void }): ReactElement
   );
 }
 
+/**
+ * 083 re-plan row 26 — Esc closes the About window, as it closes Preferences in its own window: heard on the window,
+ * since nothing need hold focus there, and left alone when something inside already took it (a dialog, a menu).
+ */
+export function closeAboutOnEscape(e: Pick<KeyboardEvent, 'key' | 'defaultPrevented' | 'target'>, close: () => void): void {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]')) return;
+  close();
+}
+
+const closeAboutWindow = (): void => window.throng?.window?.close?.();
+
 function AboutShell(): ReactElement {
   useHelpKey(); // 080 FR-010 — F1 opens the guide (this window mounts no window dispatcher)
   const theme = useActiveTheme();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => closeAboutOnEscape(e, closeAboutWindow);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <ThemeProvider theme={theme}>
       <div className="about-root" data-testid="about-window">
         <TitleBar identity="About — throng" showCog={false} closeOnly />
-        <AboutContent onClose={() => window.throng?.window?.close?.()} />
+        <AboutContent onClose={closeAboutWindow} />
       </div>
     </ThemeProvider>
   );

@@ -7,7 +7,7 @@
  */
 import { osDragRefusalMessage, type RefusedOsDrag } from './os-drag-notice.js';
 import { requestOpenInOs } from '../links/use-open-in-os.js';
-import { hostTraits, logCaught, normaliseForCompare, pathCompareKey, samePath } from '@throng/core';
+import { hostTraits, logCaught, normaliseForCompare, pathCompareKey, resolveAction, samePath } from '@throng/core';
 import {
   useCallback,
   useEffect,
@@ -75,6 +75,8 @@ import { guardVisibleRowScroll } from './visible-row-scroll.js';
 import { useMiddleDragPan } from '../common/use-middle-drag-scroll.js';
 import { REVEAL_IN_TREE_EVENT } from './reveal-in-tree.js';
 import { moveToSection } from '../common/app-sections.js';
+import { findTypeAheadMatch, typeAheadChar, TypeAheadTerm } from './tree-type-ahead.js';
+import { resolveKeydown } from '../config/chord-key.js';
 
 /** The File Explorer's name as the UI shows it: its pane title, and the place its notices name (068 FR-061). */
 export const FILE_EXPLORER_NAME = 'File Explorer';
@@ -614,6 +616,7 @@ export function FileTree({
     paste,
     remove,
     newFolder: createFolder,
+    newFile: createFile,
     undoFileOp,
     redoFileOp,
     // 044 FR-005 — `preview.open` for the selected FILE; a folder has no preview. Main decides the rest.
@@ -879,6 +882,8 @@ export function FileTree({
     window.addEventListener('throng:open-in-os', handler);
     return () => window.removeEventListener('throng:open-in-os', handler);
   }, [projectId, rootFolder]);
+  const typeAhead = useMemo(() => new TypeAheadTerm(), []);
+  useEffect(() => () => typeAhead.dispose(), [typeAhead]);
   // Enter opens a highlighted file (never renames) and toggles a folder (FR-070).
   // Captured on the pane so it preempts react-arborist's default Enter=edit.
   // Left arrow and Space are react-arborist's collapse keys; on the root row they are swallowed,
@@ -901,7 +906,29 @@ export function FileTree({
         moveToSection(e.shiftKey ? -1 : 1);
         return;
       }
-      const node = treeRef.current?.focusedNode;
+      const tree = treeRef.current;
+      // 083 re-plan row 22: Shift+Home and Shift+End extend the selection to the first and last visible row, as
+      // Shift+Up and Shift+Down extend it by one (react-arborist moves the highlight only, selection and all).
+      if ((e.key === 'Home' || e.key === 'End') && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && tree) {
+        e.preventDefault();
+        e.stopPropagation();
+        const to = e.key === 'Home' ? tree.firstNode : tree.lastNode;
+        if (!to) return;
+        if (tree.focusedNode?.isSelected) tree.selectContiguous(to);
+        else tree.selectMulti(to);
+        return;
+      }
+      // 083 re-plan row 22: the type-ahead is ours, lower-cased and blind to lone modifiers (tree-type-ahead.ts). A
+      // key bound to a File Explorer command is left for that command.
+      const ch = typeAheadChar(e);
+      if (ch !== null && tree && resolveKeydown(e, (ev) => resolveAction(keybindings, ev, 'explorer')) === null) {
+        e.preventDefault();
+        e.stopPropagation();
+        const match = findTypeAheadMatch(tree.visibleNodes, typeAhead.add(ch));
+        if (match) tree.focus(match.id);
+        return;
+      }
+      const node = tree?.focusedNode;
       if (!node) return;
       if ((e.key === 'ArrowLeft' || e.key === ' ') && node.data.relPath === '') {
         e.preventDefault();
@@ -919,7 +946,7 @@ export function FileTree({
         onOpenFile(node.data.relPath);
       }
     },
-    [treeRef, onOpenFile],
+    [treeRef, onOpenFile, keybindings, typeAhead],
   );
   // Which of THIS project's files have unsaved changes (024 follow-up). The store hands back a
   // normalised, sorted key of absolute paths; the tree turns it into the root-relative paths its

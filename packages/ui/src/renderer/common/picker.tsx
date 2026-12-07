@@ -31,6 +31,7 @@
  */
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -173,6 +174,8 @@ export function Picker({
 }: PickerProps): ReactElement {
   const [query, setQuery] = useState(initialQuery);
   const [highlighted, setHighlighted] = useState(0);
+  // 083 re-plan row 26 — the input is a combobox over this list; rows are named by position, since an entry id can be a path.
+  const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   // E1 — the narrowing needs to know whether a key ORIGINATED here, so the input needs a handle.
   const inputRef = useRef<HTMLInputElement>(null);
@@ -292,6 +295,13 @@ export function Picker({
         value={query}
         placeholder={placeholder}
         aria-label={title}
+        // 083 re-plan row 26 — announced as a combobox whose list is always open, naming the highlighted row (as
+        // `history-input.tsx` does for its own list).
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={index >= 0 ? `${listId}-${index}` : undefined}
         // P5 — a SEEDED query arrives fully selected, so the first keystroke replaces it rather
         // than appending to it. `onFocus` rather than an effect: `autoFocus` has already fired by
         // the time an effect could run, and re-selecting on every render would fight the caret.
@@ -315,7 +325,7 @@ export function Picker({
           {notice}
         </div>
       ) : null}
-      <div className="picker__list" data-testid={`${testId}-list`} role="listbox" ref={listRef}>
+      <div className="picker__list" data-testid={`${testId}-list`} role="listbox" id={listId} ref={listRef}>
         {/* `notice` outranks `emptyMessage`: "no matches" describes a FINISHED set, and the whole
             reason a notice is up is that this one is not finished. */}
         {visible.length === 0 && !hasNotice ? (
@@ -330,6 +340,7 @@ export function Picker({
                 entry.isCurrent ? ' picker__row--current' : ''
               }`}
               data-testid={`${testId}-row-${entry.id}`}
+              id={`${listId}-${i}`}
               data-highlighted={i === index ? 'true' : 'false'}
               data-current={entry.isCurrent ? 'true' : 'false'}
               role="option"

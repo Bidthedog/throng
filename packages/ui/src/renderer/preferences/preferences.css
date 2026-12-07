@@ -90,6 +90,22 @@
   min-width: 8px;
 }
 
+/* The tab list and the actions' toolbar, each its own Tab stop (083 re-plan row 25), laid out as the bar was. */
+.prefs-tabbar__tabs,
+.prefs-tabbar__tools {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+}
+
+.prefs-tabbar__tabs {
+  align-items: stretch;
+}
+
+.prefs-tabbar__tools {
+  align-items: center;
+}
+
 /* 021 (FR-030) — the preferences toolbar buttons are ICON controls (mode toggle, reset, revert),
    every use is `--icon`. They are in the exclusion set with `IconButton`/window controls: they take
    the neutral `hoverSurface`, NOT a button-type token. */
