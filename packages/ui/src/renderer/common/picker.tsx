@@ -282,7 +282,7 @@ export function Picker({
     // An APP modal (#732), and `transient`: the scrim is the window's shared one, painted by the overlay registry,
     // because a picker replacing another picker must not blink the scrim between them. Its focus trap, focus return
     // (T8 / FR-032e: back to where the user was) and dismissal on Escape, the ✕ or the scrim are the shared modal's.
-    <Modal scope="app" transient title={title} ariaLabel={title} onDismiss={onDismiss} testId={testId} className="picker" onKeyDown={onKeyDown} {...(help ? { help } : {})} {...(titleActions ? { titleActions } : {})} {...(returnFocus ? { returnFocus } : {})}>
+    <Modal scope="app" transient titleGroup="picker-title" title={title} ariaLabel={title} onDismiss={onDismiss} testId={testId} className="picker" onKeyDown={onKeyDown} {...(help ? { help } : {})} {...(titleActions ? { titleActions } : {})} {...(returnFocus ? { returnFocus } : {})}>
       {/* P7 — above the input, so it is also BEFORE it in the tab order and Shift+Tab reaches it
           (E5). Inside the card, so it is inside the focus trap and Tab cannot leave through it. */}
       {header}

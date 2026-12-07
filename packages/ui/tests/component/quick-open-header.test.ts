@@ -336,15 +336,47 @@ describe('the target toggle (AS-11, AS-11a, T2, T6, P8, E3)', () => {
     const { user } = await mount();
 
     const seen: string[] = [];
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       await user.tab();
       seen.push(focused());
       expect(insideModal(), `Tab #${i + 1} escaped the modal — focus on ${focused()}`).toBe(true);
     }
 
-    // The title bar leads the box: the target toggle, the exclusion toggle, the (?) and the ✕, so the wrap from the
-    // input lands on the target toggle first.
-    expect(seen).toEqual(['quickopen-target', 'quickopen-hidden', 'quickopen-help', 'quickopen-close', 'quickopen-input']);
+    // The title bar's options (the target toggle, the exclusion toggle, the (?) and the ✕) are ONE stop, walked with
+    // Left and Right; the search box and its results are another. So Tab alternates between them.
+    expect(seen).toEqual(['quickopen-target', 'quickopen-input', 'quickopen-target', 'quickopen-input']);
+  });
+
+  it('Left and Right walk the title bar’s options and wrap, and the next Tab returns to the one left on', async () => {
+    const { user } = await mount();
+    await user.tab();
+    expect(focused()).toBe('quickopen-target');
+    await user.keyboard('{ArrowRight}');
+    expect(focused()).toBe('quickopen-hidden');
+    await user.keyboard('{ArrowRight}');
+    expect(focused()).toBe('quickopen-help');
+    await user.keyboard('{ArrowRight}');
+    expect(focused()).toBe('quickopen-close');
+    await user.keyboard('{ArrowRight}');
+    expect(focused()).toBe('quickopen-target');
+    await user.keyboard('{ArrowLeft}');
+    expect(focused()).toBe('quickopen-close');
+    // On to the search box and round again: the title bar's stop is the option last moved to.
+    await user.tab();
+    expect(focused()).toBe('quickopen-input');
+    await user.tab();
+    expect(focused()).toBe('quickopen-close');
+  });
+
+  it('Up and Down in the search box move through the results with the caret left in the box', async () => {
+    const { user, input } = await mount();
+    const before = rows().findIndex((r) => r.getAttribute('data-highlighted') === 'true');
+    await user.keyboard('{ArrowDown}');
+    expect(input).toHaveFocus();
+    expect(rows().findIndex((r) => r.getAttribute('data-highlighted') === 'true')).toBe(before + 1);
+    await user.keyboard('{ArrowUp}');
+    expect(input).toHaveFocus();
+    expect(rows().findIndex((r) => r.getAttribute('data-highlighted') === 'true')).toBe(before);
   });
 });
 

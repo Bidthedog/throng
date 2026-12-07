@@ -49,6 +49,7 @@ import { useFocusTrap } from './focus-trap.js';
 import { IconButton } from './icon-button.js';
 import { noteModalFocus, openAppModal, openPanelModal, usePanelModalHost } from './modal-store.js';
 import { installSettledFocusTracker, settledFocus } from './settled-focus.js';
+import { GROUP, moveInTabGroup, useTabGroups } from './tab-groups.js';
 import './modal.css';
 
 // Recording from the first import, so the control a menu was opened from is known before any dialog it opens.
@@ -118,6 +119,11 @@ export interface ModalProps {
    * its body (Quick Open's hidden-files toggle). Absent, the title bar holds the title, the (?) and the ✕ only.
    */
   titleActions?: ReactNode;
+  /**
+   * Make the title bar's controls (its actions, the (?), the ✕) one Tab stop, walked with Left and Right and wrapping,
+   * named this group (083 slice 2 feedback: Quick Open's title options). Absent, each is a Tab stop of its own.
+   */
+  titleGroup?: string;
   /** The box element, for a caller that must reach it (CodeMirror focus, a measure). */
   boxRef?(el: HTMLDivElement | null): void;
   children: ReactNode;
@@ -184,6 +190,7 @@ export function Modal({
   help,
   headerActions,
   titleActions,
+  titleGroup,
   boxRef,
   children,
 }: ModalProps): ReactElement {
@@ -193,6 +200,8 @@ export function Modal({
   liveBindings.current = keybindings;
   const titleId = useId();
   const box = useRef<HTMLDivElement | null>(null);
+  // A title bar drawn as one group keeps exactly one Tab stop as its controls come and go.
+  useTabGroups(box);
   // Read during the first render, before anything else can take the press: a modal opened by a click has its origin in the
   // recorder; one opened by nothing has none.
   const expandOrigin = useRef<DOMRect | null | undefined>(undefined);
@@ -269,6 +278,7 @@ export function Modal({
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     onKeyDown?.(event);
     if (event.defaultPrevented) return;
+    if (box.current && moveInTabGroup(event, box.current)) return;
     if (moveAmongButtons(event)) return;
     // 082 FR-162 — F1 opens the section the (?) opens, and the modal stays.
     if (help && isHelpKey(event.nativeEvent, liveBindings.current)) {
@@ -335,7 +345,7 @@ export function Modal({
           if (box.current && event.target instanceof HTMLElement) noteModalFocus(box.current, event.target);
         }}
       >
-        <div className="throng-modal__header">
+        <div className="throng-modal__header" {...(titleGroup ? { [GROUP]: titleGroup } : {})}>
           {title !== undefined ? (
             <h3 className="throng-modal__title" id={titleId}>
               {title}
