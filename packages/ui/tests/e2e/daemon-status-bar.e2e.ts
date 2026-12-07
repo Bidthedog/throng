@@ -50,7 +50,7 @@ test('the daemon indicator reports the state, restarts on demand, and outlives t
         await createProject(win, 'BarProj', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
         // SETUP: a real shell, so the daemon is genuinely working when it is killed.
         await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), {

@@ -165,7 +165,7 @@ test('a terminal that could not start offers Try again and Clear, on the badge a
         await createProject(win, 'Controls', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
         await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), {
           timeout: 20_000,
@@ -324,7 +324,7 @@ test('a remembered directory that has gone is reported in the panel, and is not 
         await createProject(win, 'Fallback', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
         const term = win.getByTestId(`terminal-${pid}`);
         await expect(term).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
@@ -463,7 +463,7 @@ test('a terminal keeps its configuration when the daemon is gone, not just when 
         await createProject(win, 'DaemonGone', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
         await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), {
           timeout: 20_000,

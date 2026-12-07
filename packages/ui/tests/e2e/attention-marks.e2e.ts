@@ -83,8 +83,8 @@ test('a delayed bell in project A, seen from project B, marks A’s row and rais
   const idA = await settleOnActiveProject(win, nameA);
   const panelA = await firstPanelId(win);
   await win.getByTestId(`panel-type-select-${panelA}`).selectOption('terminal');
-  await expect(win.getByTestId('terminal-flavour')).toBeVisible();
-  await win.getByTestId('terminal-flavour').selectOption(ON_WINDOWS ? 'windows-powershell' : TEST_SHELL);
+  await expect(win.getByTestId(`panel-type-form-${panelA}`).getByTestId('terminal-flavour')).toBeVisible();
+  await win.getByTestId(`panel-type-form-${panelA}`).getByTestId('terminal-flavour').selectOption(ON_WINDOWS ? 'windows-powershell' : TEST_SHELL);
   await win.getByTestId(`panel-type-confirm-${panelA}`).click();
   const termA = win.getByTestId(`terminal-${panelA}`);
   await expect(termA).toBeVisible();

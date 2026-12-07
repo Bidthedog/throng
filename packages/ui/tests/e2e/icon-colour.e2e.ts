@@ -191,7 +191,10 @@ test('SET, every icon in every window adopts it (FR-030)', { tag: ['@extended', 
       await expect.poll(() => iconColourInApp(win)).toBe('rgb(255, 0, 170)');
       expect(before).not.toBe('rgb(255, 0, 170)');
 
-      // Clear it: emptiness means "inherit" again, and the icons go back to their host's colour.
+      // Clear it: emptiness means "inherit" again, and the icons go back to their host's colour. Enter closed the
+      // picker, so it is opened again first.
+      await expect(field).toBeHidden();
+      await prefs.getByTestId('control-colours.iconColour').click();
       await field.fill('');
       await field.press('Enter');
       await expect.poll(() => iconColourInApp(win)).not.toBe('rgb(255, 0, 170)');

@@ -30,7 +30,7 @@ const TERMINAL_VIEW = /^terminal-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 
 async function startZsh(win: Page, panelId: string): Promise<ReturnType<Page['getByTestId']>> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption('zsh');
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption('zsh');
   const confirm = win.getByTestId(`panel-type-confirm-${panelId}`);
   await expect(confirm).toBeEnabled();
   await confirm.click();

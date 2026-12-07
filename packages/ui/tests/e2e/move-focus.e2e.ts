@@ -114,7 +114,7 @@ test('move-focus works from a focused terminal and editor, and input routing fol
       // p1 = terminal, p2 = editor, as a row: [terminal | editor].
       const p1 = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${p1}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${p1}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${p1}`).click();
       await expect(win.getByTestId(`terminal-${p1}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
 

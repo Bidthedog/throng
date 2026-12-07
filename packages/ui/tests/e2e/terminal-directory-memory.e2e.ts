@@ -127,7 +127,7 @@ for (const flavour of FLAVOURS) {
           await createProject(win, 'DirMem', root);
           const pid = await firstPanelId(win);
           await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-          const select = win.getByTestId('terminal-flavour');
+          const select = win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour');
           await expect(select).toBeVisible();
           const values = await select
             .locator('option')
@@ -213,8 +213,8 @@ test('with "Reopen in the last directory" OFF, nothing is remembered (FR-027a)',
         await createProject(win, 'DirMemOff', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await expect(win.getByTestId('terminal-flavour')).toBeVisible();
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await expect(win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour')).toBeVisible();
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId('terminal-remember-directory').uncheck();
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
 

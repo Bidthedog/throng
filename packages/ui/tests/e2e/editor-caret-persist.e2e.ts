@@ -266,7 +266,7 @@ test('a terminal in the tab does NOT steal focus from the active editor on switc
       await expect(win.locator('.panel-box')).toHaveCount(2);
       const termPid = (await panelIds(win)).find((id) => id !== editorPid)!;
       await win.getByTestId(`panel-type-select-${termPid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${termPid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${termPid}`).click();
       // Wait for the shell to be live (prompt shows the project root) so the attach focus has fired.
       await expect(win.getByTestId(`terminal-${termPid}`)).toContainText(basename(root), {

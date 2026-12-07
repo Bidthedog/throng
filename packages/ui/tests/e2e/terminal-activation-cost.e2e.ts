@@ -89,7 +89,8 @@ test('switching to a tab of four terminals never blocks the main thread', { tag:
 
       // Four terminals in one tab — an ordinary layout, and four rebuilds per activation.
       for (let i = 0; i < 3; i += 1) await addTerminal(win, root, first);
-      const count = await win.locator('[data-testid^="terminal-"]:not([data-testid*="status-bar"])').count();
+      // A terminal's root alone: its status bar's toggles carry `terminal-` test ids too.
+      const count = await win.locator('.terminal-panel[data-testid^="terminal-"]').count();
       expect(count, 'the tab should hold four terminals').toBe(4);
 
       // A second tab to switch away to.

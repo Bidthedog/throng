@@ -69,6 +69,11 @@ async function openKeybindings(app: ElectronApplication, win: Page): Promise<Pag
  * Dispatch a synthetic chord on the prefs window: keydown, keyup, then a keyup for each held modifier
  * (the last with no modifier flags). 046 FR-124 — the capture box records only once EVERY key,
  * modifiers included, is up, so a chord whose modifiers never came up would never be recorded.
+ *
+ * Dispatched on the focused element, where a real key starts, so it passes the window's capture
+ * listeners before its bubble ones. Fired at the window itself, every window listener runs in the order
+ * it was added: the modal guard, added when its module loads, then stopped the keydown before the box's
+ * own listener heard it, while the box holds every key (a real key never takes that path).
  */
 async function sendChord(
   prefs: Page,
@@ -79,8 +84,9 @@ async function sendChord(
     ({ key: k, mods: m }) => {
       const held: Record<string, boolean | undefined> = { ...m };
       const init = { key: k, bubbles: true, ...held } as KeyboardEventInit;
-      window.dispatchEvent(new KeyboardEvent('keydown', init));
-      window.dispatchEvent(new KeyboardEvent('keyup', init));
+      const target = document.activeElement ?? document.body;
+      target.dispatchEvent(new KeyboardEvent('keydown', init));
+      target.dispatchEvent(new KeyboardEvent('keyup', init));
       const names: Array<[string, string]> = [
         ['ctrlKey', 'Control'],
         ['altKey', 'Alt'],
@@ -90,7 +96,7 @@ async function sendChord(
       for (const [flag, name] of names) {
         if (!held[flag]) continue;
         held[flag] = false;
-        window.dispatchEvent(new KeyboardEvent('keyup', { key: name, bubbles: true, ...held } as KeyboardEventInit));
+        target.dispatchEvent(new KeyboardEvent('keyup', { key: name, bubbles: true, ...held } as KeyboardEventInit));
       }
     },
     { key, mods },

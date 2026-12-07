@@ -63,7 +63,7 @@ process.stdin.on('data', (b) => {
 /** Turn a panel into this platform's neutral shell (`TEST_SHELL`) and wait for its prompt. */
 export async function makeShellTerminal(win: Page, panelId: string, marker: string): Promise<void> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   const confirm = win.getByTestId(`panel-type-confirm-${panelId}`);
   await expect(confirm).toBeEnabled();
   await confirm.click();

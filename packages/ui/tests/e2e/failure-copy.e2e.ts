@@ -102,7 +102,7 @@ function expectRenderedIsCopied(rendered: string[], copied: string[]): void {
 /** Turn `panelId` into a terminal that cannot start, and wait until it says so. */
 async function failingTerminalOn(win: Page, panelId: string): Promise<void> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   /*
    * CONFIRMED BY KEYBOARD, NOT BY CLICK, AND DELIBERATELY (#313).
    *

@@ -91,7 +91,7 @@ test('destroying a mirrored TERMINAL Panel inside a sub-workspace keeps the sess
 
       // Type the Panel as a Terminal and let it launch.
       await win.getByTestId(`panel-type-select-${a}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${a}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${a}`).click();
       await expect(win.getByTestId(`terminal-${a}`)).toBeVisible({ timeout: 15000 });
 

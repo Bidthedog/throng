@@ -116,7 +116,7 @@ test('zooming one editor scales only that editor — its sibling editor and a te
       const [, p2, p3] = await panelIds(win);
       await newEditor(win, p2);
       await win.getByTestId(`panel-type-select-${p3}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${p3}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${p3}`).click();
       await expect(win.getByTestId(`terminal-${p3}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
 
@@ -205,7 +205,7 @@ test('zooming a terminal recomputes its grid (SC-005)', { tag: ['@extended', '@w
       await createProject(win, 'ZoomTerm', root);
       const pid = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       await expect(win.getByTestId(`terminal-${pid}`)).toContainText(basename(root), { timeout: TERMINAL_OUTPUT_TIMEOUT_MS });
       // sleep-justified: the terminal's own initial fit fires a resize the probe below must not

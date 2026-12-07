@@ -48,7 +48,7 @@ test('enlarging a Terminal Panel keeps its scrollback (does not clear on resize)
 
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
       // cmd.exe on Windows (plain echo, no PSReadLine repainting — straightforward to assert); bash elsewhere.
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       const confirm = win.getByTestId(`panel-type-confirm-${pid}`);
       await expect(confirm).toBeEnabled();
       await confirm.click();

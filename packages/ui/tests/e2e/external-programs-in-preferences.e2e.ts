@@ -99,7 +99,7 @@ test('starting a denied shell raises one warning with the cog, which opens the d
         await createProject(win, 'deniedshell', root);
         const panel = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${panel}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${panel}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${panel}`).click();
 
         // FR-014z, FR-163: ONE notice for the one condition, a warning, headed by what went wrong, with its place once.

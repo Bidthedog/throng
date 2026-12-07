@@ -109,7 +109,7 @@ async function addTerminalPanel(win: Page, hostPid: string, root: string): Promi
   await addPanel(win, hostPid);
   const pid = (await panelIds(win)).find((id) => id !== hostPid)!;
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   await win.getByTestId(`panel-type-confirm-${pid}`).click();
   // A SPLIT panel is narrow, so the prompt's path wraps across xterm rows — match only the trailing
   // chars, which stay contiguous on the final wrapped row.

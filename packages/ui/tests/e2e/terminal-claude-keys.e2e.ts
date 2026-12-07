@@ -96,7 +96,7 @@ async function terminalWithStartupCommand(
   flavour = 'windows-powershell',
 ): Promise<void> {
   await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption(flavour);
+  await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(flavour);
   await win.getByTestId('terminal-startup-command').fill(command);
   const confirm = win.getByTestId(`panel-type-confirm-${panelId}`);
   await expect(confirm).toBeEnabled();
@@ -497,7 +497,7 @@ test.describe('Claude Code key handling (opt-in: THRONG_CLAUDE_E2E=1)', () => {
         await createProject(win, 'ClaudeOracle', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption('windows-powershell');
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption('windows-powershell');
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
 
         const term = win.getByTestId(`terminal-${pid}`);
@@ -569,7 +569,7 @@ test.describe('Claude Code key handling (opt-in: THRONG_CLAUDE_E2E=1)', () => {
           await createProject(win, `Esc-${flavour}`, root);
           const pid = await firstPanelId(win);
           await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-          await win.getByTestId('terminal-flavour').selectOption(flavour);
+          await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(flavour);
           await win.getByTestId(`panel-type-confirm-${pid}`).click();
 
           const term = win.getByTestId(`terminal-${pid}`);
@@ -668,7 +668,7 @@ test.describe('Claude Code key handling (opt-in: THRONG_CLAUDE_E2E=1)', () => {
         await createProject(win, 'ClaudeExit', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption('windows-powershell');
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption('windows-powershell');
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
 
         const term = win.getByTestId(`terminal-${pid}`);
@@ -744,7 +744,7 @@ test.describe('Claude Code key handling (opt-in: THRONG_CLAUDE_E2E=1)', () => {
         await createProject(win, 'ClaudeLeftExit', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption('windows-powershell');
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption('windows-powershell');
         await win.getByTestId(`panel-type-confirm-${pid}`).click();
 
         const term = win.getByTestId(`terminal-${pid}`);

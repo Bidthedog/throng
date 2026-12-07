@@ -200,7 +200,7 @@ test('a generated name the daemon adjusts is not a rename — the panel still au
         // …and the consequence the user actually reports: a custom title outranks every automatic one,
         // so typing the panel leaves it wearing the placeholder instead of its shell's name.
         await win.getByTestId(`panel-type-select-${b}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${b}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${b}`).click();
         await expect(win.getByTestId(`terminal-${b}`)).toBeVisible();
         // 053 FR-001 (superseding 023 FR-033): a terminal is named by the title template — its shell's label, never
@@ -237,7 +237,7 @@ test('a terminal that reattaches to its running session keeps its name (#218 B)'
       await createProject(win, 'ReattachNames', root);
       const pid = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${pid}`).click();
       await expect(win.getByTestId(`terminal-${pid}`)).toBeVisible();
       // 053 FR-001 (superseding 023 FR-033): a terminal is named by the title template — its shell's label, never

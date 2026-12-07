@@ -90,7 +90,7 @@ test('neither stroke of a split chord reaches a real shell, completed or cancell
       await createProject(win, 'SplitMode', root);
       const term = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${term}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${term}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       await win.getByTestId(`panel-type-confirm-${term}`).click();
       const terminal = win.getByTestId(`terminal-${term}`);
       await expect(terminal).toContainText(basename(root), { timeout: 30_000 });

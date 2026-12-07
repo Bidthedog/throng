@@ -157,7 +157,7 @@ function killMarked(): void {
 async function openTerminal(win: Page, root: string): Promise<string> {
   const pid = await firstPanelId(win);
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await win.getByTestId('terminal-flavour').selectOption('windows-powershell');
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption('windows-powershell');
   const confirm = win.getByTestId(`panel-type-confirm-${pid}`);
   await expect(confirm).toBeEnabled();
   await confirm.click();

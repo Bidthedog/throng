@@ -155,7 +155,7 @@ test('entering a project whose folder is gone reports it and does not split the 
         // and the missing folder is never noticed at all (see the first measurement above).
         const bravoPanel = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${bravoPanel}`).selectOption('terminal');
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await win.getByTestId(`panel-type-form-${bravoPanel}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId(`panel-type-confirm-${bravoPanel}`).click();
         await expect(win.getByTestId(`terminal-${bravoPanel}`)).toContainText(basename(rootB), {
           timeout: 20_000,

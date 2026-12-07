@@ -187,6 +187,18 @@ async function previewFromTree(win: Page, file: string): Promise<string> {
   return testId.replace('panel-title-', '');
 }
 
+/**
+ * Dismiss the hostile page's blocked-sources notice. The notices sit above the page and push it down; by the fourth
+ * preview the panel is ~126px wide, where that notice wraps to 715px and leaves the page frame 0px tall (measured
+ * 2026-12-07), so a frame assertion reads "hidden". Its own behaviour is not under test here.
+ */
+async function dismissBlockedSources(win: Page, html: string): Promise<void> {
+  const notice = win.getByTestId(`preview-html-blocked-${html}`);
+  await expect(notice).toBeVisible({ timeout: 15_000 });
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(notice).toHaveCount(0);
+}
+
 test('an image, an SVG, a PDF and an HTML file each open from the tree into their own preview type', { tag: ['@core', '@editor', '@reserve:layout'] }, async () => {
   const win = shared!.win;
 
@@ -214,6 +226,7 @@ test('an image, an SVG, a PDF and an HTML file each open from the tree into thei
   await expect(win.getByTestId(`pdf-text-${pdf}-1`)).toContainText('Page one', { timeout: 20_000 });
 
   const html = await previewFromTree(win, 'hostile.html');
+  await dismissBlockedSources(win, html);
   await expect(win.getByTestId(`preview-html-frame-${html}`)).toBeVisible({ timeout: 15_000 });
   // FR-072 (2026-11-19) — the page's own linked stylesheet APPLIES, not merely gets requested: the `srcdoc` frame
   // inherits the renderer's CSP, so its `style-src` must admit the asset route (`renderer-csp.test.ts`).
@@ -471,6 +484,7 @@ test('the hostile image, SVG (as a file, a fence and an embed), PDF and HTML fix
   await expect(win.getByTestId(`preview-pdf-${pdf}`)).toBeVisible({ timeout: 20_000 });
   const html = await previewFromTree(win, 'hostile.html');
   await expect(win.getByTestId(`preview-html-scripts-${html}`)).toBeVisible({ timeout: 15_000 });
+  await dismissBlockedSources(win, html);
   // FR-090 — the same SVG drawn from a ```svg fence and from a Markdown image embed: both drawn as pictures.
   // A Markdown file opens in an editor: its preview comes from the editor's Preview button.
   await win.getByTestId('file-explorer-tree').getByText('hostile-fence.md', { exact: true }).click();

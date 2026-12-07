@@ -54,7 +54,7 @@ test.describe('terminal input soak (opt-in: THRONG_INPUT_SOAK=1)', () => {
           await createProject(win, `Soak-${flavour}`, root);
           const pid = await firstPanelId(win);
           await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-          await win.getByTestId('terminal-flavour').selectOption(flavour);
+          await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(flavour);
           await win.getByTestId(`panel-type-confirm-${pid}`).click();
           const term = win.getByTestId(`terminal-${pid}`);
           await expect(term).toBeVisible();

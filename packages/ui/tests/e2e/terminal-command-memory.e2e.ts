@@ -103,8 +103,8 @@ async function withTerminal(
         await createProject(win, project, root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await expect(win.getByTestId('terminal-flavour')).toBeVisible();
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await expect(win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour')).toBeVisible();
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         if (opts.startupCommand !== undefined) {
           await win.getByTestId('terminal-startup-command').fill(opts.startupCommand);
         }
@@ -226,8 +226,8 @@ test('a command that takes over REPLACES the startup command the user typed (US2
         await createProject(win, 'MemOver', root);
         const pid = await firstPanelId(win);
         await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-        await expect(win.getByTestId('terminal-flavour')).toBeVisible();
-        await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+        await expect(win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour')).toBeVisible();
+        await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
         await win.getByTestId('terminal-startup-command').fill(LONG_RUNNING);
         /*
          * 039 (#223) — this scenario is ABOUT command memory, so it must now switch it on: the

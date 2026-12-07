@@ -64,8 +64,8 @@ async function flavours(win: Page, pid: string): Promise<Array<{ id: string; lab
 
 async function makeTerminal(win: Page, pid: string, flavour: string, remember = false): Promise<Locator> {
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await expect(win.getByTestId('terminal-flavour')).toBeVisible();
-  await win.getByTestId('terminal-flavour').selectOption(flavour);
+  await expect(win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour')).toBeVisible();
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(flavour);
   if (remember) await win.getByTestId('terminal-remember-command').check();
   await win.getByTestId(`panel-type-confirm-${pid}`).click();
   const term = win.getByTestId(`terminal-${pid}`);

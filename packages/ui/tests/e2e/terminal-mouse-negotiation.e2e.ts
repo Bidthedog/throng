@@ -145,7 +145,7 @@ async function startTerminal(win: Page, root: string): Promise<string> {
   const pid = await firstPanelId(win);
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
   // Windows PowerShell on Windows, for the ConPTY reason in the header; a POSIX pty carries the modes from any shell.
-  await win.getByTestId('terminal-flavour').selectOption(process.platform === 'win32' ? 'windows-powershell' : TEST_SHELL);
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(process.platform === 'win32' ? 'windows-powershell' : TEST_SHELL);
   await win.getByTestId(`panel-type-confirm-${pid}`).click();
   const term = win.getByTestId(`terminal-${pid}`);
   await expect(term).toBeVisible();

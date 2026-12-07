@@ -10,11 +10,11 @@ import { TERMINAL_OUTPUT_TIMEOUT_MS, addPanels, cleanupTemp, closePanelViaHeader
 // persists, never disappears) — that re-homes deterministically when the active
 // panel is closed, and that a pure focus change never resizes a terminal (SC-004).
 
-/** The computed outline colour of a panel box (to prove the token actually swaps). */
-function outlineColour(win: import('@playwright/test').Page, pid: string): Promise<string> {
+/** The computed colour of a panel box's border, which carries the active ring (to prove the token actually swaps). */
+function ringColour(win: import('@playwright/test').Page, pid: string): Promise<string> {
   return win
     .getByTestId(`panel-${pid}`)
-    .evaluate((el) => getComputedStyle(el).outlineColor);
+    .evaluate((el) => getComputedStyle(el).borderLeftColor);
 }
 
 /*
@@ -74,7 +74,7 @@ test('exactly one active panel; it dims on window blur and restores on focus, wi
     // Exactly one active panel, and it is p2.
     await expect(win.locator('.panel-box--active')).toHaveCount(1);
     await expect(win.getByTestId(`panel-${p2}`)).toHaveAttribute('data-active', 'true');
-    const foregroundColour = await outlineColour(win, p2);
+    const foregroundColour = await ringColour(win, p2);
 
     // Send the window to the background → the indicator persists but switches to
     // its dimmed inactive treatment (SC-001a); it does NOT disappear or move.
@@ -82,14 +82,14 @@ test('exactly one active panel; it dims on window blur and restores on focus, wi
     await expect(win.getByTestId(`panel-${p2}`)).toHaveClass(/panel-box--active-dimmed/);
     await expect(win.locator('.panel-box--active')).toHaveCount(1);
     await expect(win.getByTestId(`panel-${p2}`)).toHaveAttribute('data-active', 'true');
-    const backgroundColour = await outlineColour(win, p2);
+    const backgroundColour = await ringColour(win, p2);
     expect(backgroundColour).not.toBe(foregroundColour); // the token really swapped
 
     // Bring the window forward again → back to the foreground treatment, same panel.
     await win.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(win.getByTestId(`panel-${p2}`)).not.toHaveClass(/panel-box--active-dimmed/);
     await expect(win.getByTestId(`panel-${p2}`)).toHaveAttribute('data-active', 'true');
-    expect(await outlineColour(win, p2)).toBe(foregroundColour);
+    expect(await ringColour(win, p2)).toBe(foregroundColour);
 
     // Closing the active panel re-homes focus to the FR-005 deterministic target:
     // the panel PRECEDING it in layout order (p1), never leaving the window inputless.
@@ -110,7 +110,7 @@ test('changing which panel holds focus sends zero terminal resize messages (SC-0
 
       // Type the first panel as a terminal and wait for it to be live.
       await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-      await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+      await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
       const confirm = win.getByTestId(`panel-type-confirm-${pid}`);
       await expect(confirm).toBeEnabled();
       await confirm.click();

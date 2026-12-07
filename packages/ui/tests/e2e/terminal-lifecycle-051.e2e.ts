@@ -72,8 +72,8 @@ const COMMENT = ON_WINDOWS ? 'rem' : '#';
 /** Turn panel `pid` into a terminal, optionally with a startup command. */
 async function makeTerminal(win: Page, pid: string, startup?: string): Promise<Locator> {
   await win.getByTestId(`panel-type-select-${pid}`).selectOption('terminal');
-  await expect(win.getByTestId('terminal-flavour')).toBeVisible();
-  await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+  await expect(win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour')).toBeVisible();
+  await win.getByTestId(`panel-type-form-${pid}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
   if (startup !== undefined) await win.getByTestId('terminal-startup-command').fill(startup);
   await win.getByTestId(`panel-type-confirm-${pid}`).click();
   const term = win.getByTestId(`terminal-${pid}`);

@@ -30,7 +30,7 @@ for (const scale of [1.25, 1.5, 1.75]) {
           await createProject(win, 'Scale', root);
           const panelId = await firstPanelId(win);
           await win.getByTestId(`panel-type-select-${panelId}`).selectOption('terminal');
-          await win.getByTestId('terminal-flavour').selectOption(TEST_SHELL);
+          await win.getByTestId(`panel-type-form-${panelId}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
           await win.getByTestId(`panel-type-confirm-${panelId}`).click();
           await expect(win.getByTestId(`terminal-${panelId}`)).toContainText(basename(root), { timeout: 20_000 });
 
