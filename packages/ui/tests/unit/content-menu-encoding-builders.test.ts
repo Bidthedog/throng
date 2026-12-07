@@ -27,7 +27,7 @@ const LINE_ENDING_ROWS = [
 ];
 
 describe('the builders (059 FR-055, FR-057, FR-061)', () => {
-  it('every row declares the viewState section', () => {
+  it('every encoding and line-ending row declares the viewState section', () => {
     const items = [
       ...encodingMenuItems({
         current: { encoding: 'utf8', hasBom: false },
@@ -36,9 +36,15 @@ describe('the builders (059 FR-055, FR-057, FR-061)', () => {
         openReopenPicker: () => {},
       }),
       ...lineEndingMenuItems({ lineEnding: 'lf', mixed: false, convert: () => {} }),
-      ...insertLineBreakItems({ insert: () => {} }),
     ];
-    expect(items.map((i) => i.testId)).toEqual([...ENCODING_ROWS, ...LINE_ENDING_ROWS]);
+    expect(items.map((i) => i.testId)).toEqual([...ENCODING_ROWS, ...LINE_ENDING_ROWS.slice(0, 4)]);
     for (const item of items) expect(item.section).toBe('viewState');
+  });
+
+  // Insert Line Break acts at the caret, so it is the body menu's, in the Content section (the maintainer, 2026-12-07).
+  it('Insert Line Break declares the content section', () => {
+    const items = insertLineBreakItems({ insert: () => {} });
+    expect(items.map((i) => i.testId)).toEqual(LINE_ENDING_ROWS.slice(4));
+    for (const item of items) expect(item.section).toBe('content');
   });
 });
