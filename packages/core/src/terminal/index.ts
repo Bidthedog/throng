@@ -23,6 +23,8 @@ export {
   resolveCommandRecipe,
   prepareStartupCommand,
   resolveShellIntegration,
+  resolveShellKeys,
+  POWERSHELL_KEYS,
   resolveShellIntegrationEnv,
   BASH_PROMPT_COMMAND,
   DIRECTORY_REPORT_TOKEN_PLACEHOLDER,

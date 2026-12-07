@@ -9,6 +9,7 @@ import {
   logExpected,
   resolveLaunchSpec,
   resolveShellHistorySuppression,
+  resolveShellKeys,
   shellHistoryOff,
   resolveStartDirectory,
   fallbackToReport,
@@ -396,6 +397,8 @@ export function registerTerminalIpc(deps: {
             flavour.shellIntegrationEnv === undefined
               ? undefined
               : Object.fromEntries(Object.entries(flavour.shellIntegrationEnv).map(([k, v]) => [k, withDirectoryToken(v, directoryToken)])),
+          // PowerShell's word and line keys on every platform (083 slice 2 feedback); not gated on shell integration.
+          shellKeys: resolveShellKeys(flavour.id),
           historySuppression: historySuppression.snippet,
           historySuppressionEnv: historySuppression.env,
         },
