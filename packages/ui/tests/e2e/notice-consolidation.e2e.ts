@@ -374,8 +374,8 @@ test('one cause across several tabs is one notice, listing every panel it defeat
         expect(
           await win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '(none)'),
         ).toBe('notice-affected');
-        // Tab leaves. A bounded scroll region that swallowed focus would strand a keyboard user in a toast they
-        // cannot dismiss.
+        // Tab moves on to the toast's next stop, its Copy and Dismiss: a bounded scroll region that swallowed focus
+        // would strand a keyboard user in a toast they cannot dismiss. Esc leaves the toast.
         await win.keyboard.press('Tab');
         expect(
           await win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '(none)'),

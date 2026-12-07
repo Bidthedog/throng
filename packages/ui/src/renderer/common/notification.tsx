@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -630,7 +631,53 @@ export function focusMostRecentNotice(): void {
   // tab stop the user would then have to tab past — the same choice `restoreFocusFromNotice` makes,
   // and the reason FR-023's "tab out again" still behaves as it did.
   if (target === card && !card.hasAttribute('tabindex')) card.tabIndex = -1;
-  target.focus();
+  focusFromKeyboard(target);
+}
+
+/**
+ * Focus `el` and mark it as the keyboard's (083 slice 2 feedback, the maintainer, 2026-12-07): the chord's focus is
+ * script focus, which the browser did not always draw, so the stylesheet rings the mark instead. It goes with focus.
+ */
+function focusFromKeyboard(el: HTMLElement): void {
+  el.setAttribute('data-keyboard-focus', '');
+  el.addEventListener('blur', () => el.removeAttribute('data-keyboard-focus'), { once: true });
+  el.focus();
+}
+
+/** A toast's keyboard stops, in order: an activatable card, then what inside it takes Tab (its list, controls, Copy, Dismiss). */
+function noticeStops(card: HTMLElement): HTMLElement[] {
+  const inside = [...card.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]')].filter(
+    (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.closest('[hidden]') === null,
+  );
+  return card.tabIndex >= 0 ? [card, ...inside] : inside;
+}
+
+const NOTICE_MOVES: Readonly<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/**
+ * Tab, Shift+Tab and the arrows inside a toast move round its stops and wrap (083 slice 2 feedback, the maintainer,
+ * 2026-12-07; Tab used to leave the card). Up and Down on the affected list stay the list's, which they scroll, and a
+ * text field keeps its arrows. Returns whether it moved.
+ */
+function moveInNotice(e: ReactKeyboardEvent<HTMLElement>): boolean {
+  if (e.ctrlKey || e.altKey || e.metaKey) return false;
+  const target = e.target as HTMLElement;
+  let step: 1 | -1;
+  if (e.key === 'Tab') step = e.shiftKey ? -1 : 1;
+  else {
+    const arrow = NOTICE_MOVES[e.key];
+    if (arrow === undefined || e.shiftKey) return false;
+    if (target.matches('input, textarea, select, [contenteditable]')) return false;
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && target.matches('[data-testid="notice-affected"]')) return false;
+    step = arrow;
+  }
+  const stops = noticeStops(e.currentTarget);
+  if (stops.length === 0) return false;
+  const at = stops.indexOf(target);
+  const next = at < 0 ? (step === 1 ? stops[0] : stops[stops.length - 1]) : stops[(at + step + stops.length) % stops.length];
+  e.preventDefault();
+  focusFromKeyboard(next!);
+  return true;
 }
 
 /**
@@ -1514,6 +1561,7 @@ export function NotificationProvider({ children }: { children: ReactNode }): Rea
                 restoreFocusFromNotice();
                 return;
               }
+              if (!e.defaultPrevented && moveInNotice(e)) return;
               if (!linkOf(n) || e.target !== e.currentTarget) return;
               if (e.key !== 'Enter' && e.key !== ' ') return;
               e.preventDefault();

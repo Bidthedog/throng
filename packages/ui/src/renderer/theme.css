@@ -3807,6 +3807,21 @@ button.icon-button.help-link .icon {
 .notice--activatable button {
   cursor: default;
 }
+/* What the keyboard focused in a toast is marked, and ringed whatever the browser's own heuristic decided: the focus
+   chord's focus is script focus, which it did not always draw (083 slice 2 feedback). */
+.notice[data-keyboard-focus]:focus,
+.notice [data-keyboard-focus]:focus:not(.notice__affected) {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
+}
+
+.notice__affected[data-keyboard-focus]:focus {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: 2px;
+  border-radius: var(--focus-ring-radius);
+}
+
 .notice--activatable:focus-visible {
   outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
   outline-offset: calc(-1 * var(--focus-ring-width));
