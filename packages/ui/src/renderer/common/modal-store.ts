@@ -192,9 +192,14 @@ let keysClaimed = 0;
  *
  * The window's capture-phase command listeners (the window dispatcher) ask this and stand aside; every bubble-phase
  * one is stopped by {@link stopHeldShortcut}, registered when this module loads and so ahead of them all.
+ *
+ * While a box has claimed the keys ({@link claimModalKeys}) every key is held, shortcut or not: the box reads them
+ * all, and the dispatcher's capture listener is registered before the box's, so only this answer keeps it out (083
+ * slice 2 feedback: Ctrl+Shift+Alt+Y, pressed to bind it, opened the Resource Monitor).
  */
 export function shortcutHeldByModal(e: KeyboardEvent): boolean {
-  if (keysClaimed > 0 || !isShortcutKey(e)) return false;
+  if (keysClaimed > 0) return true;
+  if (!isShortcutKey(e)) return false;
   if (appModalOpen()) return true;
   const target = e.target instanceof Element ? e.target : null;
   return target !== null && target.closest('.throng-modal') !== null;
@@ -212,8 +217,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 /**
- * For a modal whose job is to read shortcut keys (the Key Bindings capture box): while claimed, no key is held from the
- * window, which leaves the capture box's own window listener in charge of them. Returns the release.
+ * For a modal whose job is to read shortcut keys (the Key Bindings capture box): while claimed, every key is held from
+ * the window's commands, which leaves the capture box's own window listener in charge of them. Returns the release.
  */
 export function claimModalKeys(): () => void {
   keysClaimed += 1;

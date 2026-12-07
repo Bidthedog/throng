@@ -800,13 +800,19 @@
 
 .capture-modal__error {
   margin: 10px 0 0;
-  color: var(--danger, #e14b4b);
+  color: var(--throng-colour-danger);
   font-size: 12px;
 }
 
 .capture-modal__conflict {
   margin-top: 12px;
   font-size: 12px;
+}
+
+/* A chord already bound elsewhere is a refusal like the others, so it reads in the same colour (083 slice 2 feedback). */
+.capture-modal__conflict-message {
+  margin: 0;
+  color: var(--throng-colour-danger);
 }
 
 .capture-modal__buttons {
