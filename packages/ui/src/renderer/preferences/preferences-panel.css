@@ -22,6 +22,24 @@
   inset: 0;
 }
 
+/*
+ * The keyboard's ring round the focused panel. An outline paints under positioned descendants, and the title bar is one,
+ * so the ring is an overlay stacked above it (083 slice 2 feedback: the title bar sat over the ring's top edge).
+ */
+.prefs-panel .prefs-root:focus-visible {
+  outline: none;
+}
+
+.prefs-panel .prefs-root:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  border: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  border-radius: var(--focus-ring-radius);
+}
+
 .prefs-panel__title {
   position: absolute;
   top: 0;
