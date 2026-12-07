@@ -295,7 +295,7 @@ Move focus to the newest notice on screen, so its list can be read and scrolled 
 
 **Default:** `Ctrl+Shift+Alt+V` · **Scope:** Everywhere
 
-Move focus to the newest notice on screen so its list can be read and scrolled by keyboard; **Esc** returns you to where you were. Does nothing when there is no notice.
+Move focus to the newest notice on screen so its list can be read and scrolled by keyboard. **Tab** and the arrow keys move round the toast's list and buttons, wrapping at the ends (**Up** and **Down** on the list scroll it); **Esc** returns you to where you were. Does nothing when there is no notice.
 
 ### Focus File Explorer
 
