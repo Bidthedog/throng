@@ -297,6 +297,7 @@ bar, window controls.
 | The capture box showed `Ctrl+Shift+Alt+ShiftLeft` while the modifiers were held | Under Ctrl+Shift+Alt the capture reads the physical key, which for a modifier's own keydown is its code | Preview held modifiers from `e.key` |
 | Preferences as a panel: its title bar covered the top of the keyboard ring | The focused root's outline paints under the positioned title bar | An `::after` ring stacked above the bar (rule 13) |
 | Ctrl+Shift+Alt+V focused a toast with no ring | Script focus, which `:focus-visible` did not match | The `data-keyboard-focus` mark (rule 19) |
+| A panel move from Panel Body Mode left a grid, PDF, HTML, SVG, image or diagram preview ringed under its content, though Enter had drawn it on top | The move focused the panel's registered surface (a preview's outer body host, ringed by an outline) where Enter focuses the content's `data-panel-focus-first` surface | The move enters through `enterPanel`, the function Enter calls |
 
 ## Seeing it in the built app
 
