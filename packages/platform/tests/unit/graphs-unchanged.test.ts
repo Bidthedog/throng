@@ -51,6 +51,13 @@ const ADDED_AFTER_070 = new Set([
   // 083 Phases 2b and 3: next and previous tab, on Ctrl+Shift+PageDown / PageUp, which nothing held.
   'tabs.next',
   'tabs.previous',
+  // 083 slice 2: the find-bar toggles, live only in a find bar, and the terminal's paste and pager keys, which were
+  // hard-coded before and are now commands.
+  'search.toggleCaseSensitive',
+  'search.toggleWholeWord',
+  'terminal.paste',
+  'terminal.pageUp',
+  'terminal.pageDown',
 ]);
 
 /**
@@ -81,6 +88,9 @@ const CHANGED_AFTER_070: Readonly<Record<string, readonly string[]>> = {
   'focus.down': ['Ctrl+Shift+Alt+ArrowDown'],
   'view.toggleProjects': ['Ctrl+Shift+Alt+J'],
   'view.toggleExplorer': ['Ctrl+Shift+Alt+K'],
+  // 083 slice 2: terminal scroll to top and bottom move to Ctrl+Shift+Home / Ctrl+Shift+End, off PSReadLine's and cmd's keys.
+  'terminal.scrollToTop': ['Ctrl+Home'],
+  'terminal.scrollToBottom': ['Ctrl+End'],
 };
 
 /** Every chord shipped before 070. Commands 070 adds unbound on these platforms (`app.settings` and the like) are left out. */

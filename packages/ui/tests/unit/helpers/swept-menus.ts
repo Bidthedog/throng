@@ -133,6 +133,7 @@ export const editor = (collapsed: boolean): MenuAction[] =>
     wordWrap: { on: true, toggle: noop, chord: bound('editor.toggleWordWrap') },
     whitespace: { on: false, toggle: noop, chord: bound('editor.toggleWhitespace') },
     gotoLine: { open: noop, chord: bound('navigate.gotoLine') },
+    copyLineChords: { up: bound('editor.copyLineUp'), down: bound('editor.copyLineDown') },
     search: {
       find: noop,
       replace: noop,
@@ -145,6 +146,7 @@ export const editor = (collapsed: boolean): MenuAction[] =>
 export const EDITOR_FORMAT: NonNullable<PanelHeaderMenuArgs['editorFormat']> = {
   panelId: 'p1',
   languageName: 'Markdown',
+  languageChord: bound('editor.setLanguage'),
   resetLanguage: { enabled: true, reset: noop },
   encoding: {
     current: { encoding: 'utf8', hasBom: false },
@@ -286,6 +288,8 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
       terminalContentMenu({
         selection: 'ls',
         findChord: bound('search.find'),
+        // 083 re-plan row 15: Paste shows `terminal.paste`'s live chord, no longer the fixed Ctrl+V.
+        pasteChord: bound('terminal.paste'),
         actions: { copySelection: noop, paste: noop, find: noop },
       }),
   },

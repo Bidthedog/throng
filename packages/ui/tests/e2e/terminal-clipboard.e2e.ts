@@ -11,6 +11,7 @@ import {
   charPoint,
   cleanupTemp,
   linkMarkedText,
+  pressAction,
   runTypedCommand,
   shutdownApp,
   TEST_SHELL,
@@ -506,8 +507,9 @@ test.describe('the two tests that need the in-process clipboard seam', () => {
       const xtermInput = win.locator(`[data-testid="terminal-${pid}"] .xterm-helper-textarea`);
       await xtermInput.focus();
       await expect(xtermInput).toBeFocused();
-      // The platform's paste chord (`paste-chord.ts`): Ctrl+V, or Cmd+V on macOS.
-      await win.keyboard.press('ControlOrMeta+V');
+      // `terminal.paste`'s shipped chord. 083 re-plan row 15 and D3 supersede Ctrl+V: it is Ctrl+Shift+V now (Cmd+V
+      // on macOS), and Ctrl+V reaches the shell.
+      await pressAction(win, 'terminal.paste');
 
       // It must reach the shell at all — the old bug was that Ctrl+V did nothing. `toContainText`
       // matches on `textContent`, which is where xterm's DOM renderer puts the glyphs (its `innerText`

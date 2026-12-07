@@ -22,7 +22,7 @@ function v50Debian(): Theme {
 
 describe('Debian’s border, moved by #827', () => {
   it('is shipped-defaults version 51', () => {
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(51);
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(52);
   });
 
   it('records only Debian, frozen', () => {

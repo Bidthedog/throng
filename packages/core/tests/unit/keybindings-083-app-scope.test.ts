@@ -29,7 +29,7 @@ describe('083 Phase 1 shipped defaults', () => {
   });
 
   it('is shipped-defaults version 47 or later (re-pinned: 083 Phases 2b and 3 bump it to 48)', () => {
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(51);
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(52);
   });
 });
 

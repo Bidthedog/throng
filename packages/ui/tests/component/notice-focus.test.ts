@@ -29,10 +29,12 @@ import {
   type NoticeInput,
 } from '../../src/renderer/common/notification.js';
 import { ConfigProvider, useConfigLoaded } from '../../src/renderer/config/config-store.js';
+import { __resetSettledFocus } from '../../src/renderer/common/settled-focus.js';
 
 let settingsPayload: Record<string, unknown> = { version: 1 };
 
 beforeEach(() => {
+  __resetSettledFocus();
   settingsPayload = { version: 1 };
   (window as unknown as { throng: unknown }).throng = {
     notices: { log: () => {} },
@@ -168,9 +170,11 @@ describe('Escape returns focus where it came from (FR-022)', () => {
     expect(document.activeElement).toBe(origin);
   });
 
-  it('falls back to a real surface when the origin is gone (FR-022b)', async () => {
+  it('falls back to the last settled control when the origin is gone (FR-022b, 083 re-plan row 24)', async () => {
     const probe = await mount();
     act(() => probe.notify!(raise('n-a', 'Alpha')));
+    const earlier = screen.getByTestId('origin');
+    act(() => earlier.focus()); // where the user was before the control the chord was pressed from
 
     // The origin is created and removed by the TEST, not by React. Ripping a React-managed node out
     // of the tree makes React throw on its next cleanup ("The node to be removed is not a child of
@@ -188,8 +192,67 @@ describe('Escape returns focus where it came from (FR-022)', () => {
 
     expect(
       document.activeElement,
-      'focus was dropped to the document body, which is nowhere: no keybinding scope resolves there, so the next chord silently does nothing',
-    ).not.toBe(document.body);
+      'focus did not return to the last settled control (the body’s first child is the window shell, where no mode holds)',
+    ).toBe(earlier);
+  });
+
+  const esc = (el: Element): void =>
+    act(() => void el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+
+  it.each([
+    ['Copy', (id: string) => screen.getByTestId(`${id}-copy`)],
+    ['Dismiss', (id: string) => screen.getByTestId(`${id}-dismiss`)],
+    ['the card', (id: string) => screen.getByTestId(id)],
+  ])('from %s too, not only the list (083 re-plan row 24)', async (_name, part) => {
+    const probe = await mount();
+    act(() => probe.notify!(raise('n-a', 'Alpha')));
+    const origin = screen.getByTestId('origin');
+    act(() => origin.focus());
+    act(() => focusMostRecentNotice());
+    const el = part('n-a');
+    if (!el.hasAttribute('tabindex') && el.tagName !== 'BUTTON') el.tabIndex = -1;
+    act(() => el.focus());
+    expect(document.activeElement).toBe(el);
+    esc(el);
+    expect(document.activeElement).toBe(origin);
+    expect(screen.getByTestId('n-a'), 'Esc only moves focus; the toast stays').toBeTruthy();
+  });
+
+  it('a toast reached by Tab, with no chord pressed, goes back to the last settled control', async () => {
+    const probe = await mount();
+    act(() => probe.notify!(raise('n-a', 'Alpha')));
+    const origin = screen.getByTestId('origin');
+    act(() => origin.focus());
+    act(() => screen.getByTestId('n-a-copy').focus()); // as Tab would
+    esc(screen.getByTestId('n-a-copy'));
+    expect(document.activeElement).toBe(origin);
+  });
+});
+
+describe('dismissing a focused toast hands focus back (083 re-plan row 24)', () => {
+  it('Dismiss pressed from the keyboard returns to where the toast was reached from, never the page', async () => {
+    const probe = await mount();
+    act(() => probe.notify!(raise('n-a', 'Alpha')));
+    const origin = screen.getByTestId('origin');
+    act(() => origin.focus());
+    act(() => focusMostRecentNotice());
+    const dismiss = screen.getByTestId('n-a-dismiss');
+    act(() => dismiss.focus());
+    act(() => dismiss.click());
+    expect(screen.queryByTestId('n-a')).toBeNull();
+    expect(document.activeElement).toBe(origin);
+  });
+
+  it('a toast that goes while focus is elsewhere moves nothing', async () => {
+    const probe = await mount();
+    act(() => probe.notify!(raise('n-a', 'Alpha')));
+    act(() => probe.notify!(raise('n-b', 'Bravo')));
+    const origin = screen.getByTestId('origin');
+    act(() => origin.focus());
+    act(() => focusMostRecentNotice());
+    const inB = document.activeElement;
+    act(() => screen.getByTestId('n-a-dismiss').click());
+    expect(document.activeElement).toBe(inB);
   });
 });
 

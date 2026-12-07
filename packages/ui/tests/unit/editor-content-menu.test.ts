@@ -1,7 +1,7 @@
 import {
   EditorSelection,
   EditorState,
-  type Transaction,
+  Transaction,
   type TransactionSpec,
 } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
@@ -76,8 +76,9 @@ class FakeView {
     });
   }
 
-  dispatch(spec: TransactionSpec): void {
-    const tr = this.state.update(spec);
+  /** A spec, or a finished transaction: CodeMirror's own commands (Copy Line Up / Down) dispatch the latter. */
+  dispatch(spec: TransactionSpec | Transaction): void {
+    const tr = spec instanceof Transaction ? spec : this.state.update(spec);
     this.dispatched.push(tr);
     this.state = tr.state;
   }
@@ -388,6 +389,48 @@ describe('the body menu holds no panel or file rows (v1 review, #732)', () => {
   });
 });
 
+describe('Copy Line Up and Copy Line Down, after Undo / Redo (083 re-plan row 18)', () => {
+  const menuWith = (v: FakeView, copyLineChords?: { up?: string; down?: string }): MenuAction[] =>
+    editorContentMenu({
+      view: v.view,
+      panelId: 'panel-1',
+      viewId: 'view-1',
+      lineEnding: (): LineEndingId => 'lf',
+      wordWrap: { on: false, toggle: () => {} },
+      gotoLine: { open: () => {} },
+      ...(copyLineChords ? { copyLineChords } : {}),
+    });
+
+  it('draws the two in their own Content group straight after Redo, each with the chord it is bound to', () => {
+    const items = menuWith(make(), { up: 'Ctrl+Alt+K', down: 'Ctrl+Alt+J' });
+    const labels = items.map((m) => m.label);
+    const at = labels.indexOf('Copy Line Up');
+    expect(at).toBe(labels.indexOf('Redo') + 1);
+    expect(items.slice(at, at + 2)).toMatchObject([
+      { label: 'Copy Line Up', section: 'content', group: 'lines', shortcut: 'Ctrl+Alt+K' },
+      { label: 'Copy Line Down', section: 'content', group: 'lines', shortcut: 'Ctrl+Alt+J' },
+    ]);
+  });
+
+  it('Copy Line Down duplicates the caret’s line below it and returns focus to the editor', () => {
+    const v = make();
+    v.caret(7);
+    menuWith(v).find((m) => m.label === 'Copy Line Down')?.onClick?.();
+    expect(v.text).toBe('alpha\nbeta\nbeta\ngamma\n');
+    // The caret moves to the lower copy; Copy Line Up would leave the same text with the caret on line 2.
+    expect(v.state.doc.lineAt(v.state.selection.main.head).number).toBe(3);
+    expect(v.focused).toBe(1);
+  });
+
+  it('Copy Line Up duplicates the caret’s line above it', () => {
+    const v = make();
+    v.caret(7);
+    menuWith(v).find((m) => m.label === 'Copy Line Up')?.onClick?.();
+    expect(v.text).toBe('alpha\nbeta\nbeta\ngamma\n');
+    expect(v.state.doc.lineAt(v.state.selection.main.head).number).toBe(2);
+  });
+});
+
 describe('Find and Replace, in Content after Undo / Redo (v1 review, #732, over 043 FR-015)', () => {
   const menuWith = (search?: Parameters<typeof editorContentMenu>[0]['search']): MenuAction[] =>
     editorContentMenu({
@@ -400,7 +443,7 @@ describe('Find and Replace, in Content after Undo / Redo (v1 review, #732, over 
       ...(search ? { search } : {}),
     });
 
-  it('draws the two in their own Content group, straight after Redo, each with its icon and bound chord, and no Replace All', () => {
+  it('draws the two in their own Content group, straight after the copy-line rows, each with its icon and bound chord, and no Replace All', () => {
     const items = menuWith({
       find: () => {},
       replace: () => {},
@@ -408,7 +451,8 @@ describe('Find and Replace, in Content after Undo / Redo (v1 review, #732, over 
     });
     const labels = items.map((m) => m.label);
     const at = labels.indexOf('Find');
-    expect(at).toBe(labels.indexOf('Redo') + 1);
+    // Superseded by 083 re-plan row 18: Copy Line Up / Down now sit between Redo and Find.
+    expect(at).toBe(labels.indexOf('Copy Line Down') + 1);
     expect(items.slice(at, at + 2)).toMatchObject([
       { label: 'Find', icon: 'search', section: 'content', group: 'search', shortcut: 'Ctrl+F' },
       { label: 'Replace', icon: 'replace', section: 'content', group: 'search', shortcut: 'Ctrl+H' },

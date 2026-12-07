@@ -69,6 +69,9 @@ describe('the readouts are readouts, not actions (FR-009)', () => {
       'Select All',
       'Undo',
       'Redo',
+      // Superseded by 083 re-plan row 18: Copy Line Up / Down follow Undo / Redo.
+      'Copy Line Up',
+      'Copy Line Down',
       'Go To Line…',
       'Word Wrap ✓',
     ]);
