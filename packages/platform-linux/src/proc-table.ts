@@ -162,11 +162,12 @@ export async function readExecutablePath(pid: number): Promise<string | undefine
 }
 
 /**
- * The program a row is. The kernel's name is its main THREAD's, and Node 24 names that thread `MainThread`, so every
- * Node process would read as that (measured on CI). Only then is the executable asked, to keep a tick cheap.
+ * The program a row is. The kernel's name is its main THREAD's, and Node names that thread: `MainThread` in Node 24
+ * (measured on CI), `node-MainThread` in Ubuntu's own Node 22. So every Node process would read as its thread. Only
+ * then is the executable asked, to keep a tick cheap.
  */
 export function programName(row: ProcRow): string {
-  if (row.comm !== 'MainThread') return row.comm;
+  if (!row.comm.endsWith('MainThread')) return row.comm;
   try {
     return basename(readlinkSync(`/proc/${row.pid}/exe`));
   } catch (error) {
