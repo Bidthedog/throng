@@ -200,18 +200,19 @@ export const BASH_PROMPT_COMMAND =
   `printf "\\033]9;9;${DIRECTORY_REPORT_TOKEN_PLACEHOLDER};%s\\007" "$(cygpath -w "$PWD" 2>/dev/null || printf %s "$PWD")"`;
 
 /**
- * The same word and line keys in every PowerShell (083 slice 2 feedback, the maintainer, 2026-12-07).
+ * The same word keys in every PowerShell (083 slice 2 feedback, the maintainer, 2026-12-07).
  *
  * PSReadLine runs in its Windows edit mode on Windows and its Emacs edit mode everywhere else, so on Linux and macOS
- * Ctrl+Left and Ctrl+Right did not move by word, Ctrl+Backspace deleted one character, and Ctrl+Delete, Ctrl+Home and
- * Ctrl+End did nothing. This binds the Windows edit mode's functions to those chords, each only where nothing is bound
+ * Ctrl+Left and Ctrl+Right did not move by word, Ctrl+Backspace deleted one character, and Ctrl+Delete did nothing.
+ * This binds the Windows edit mode's functions to those chords, each only where nothing is bound
  * yet (or Ctrl+Backspace's stock one-character delete), so a key the user bound in their profile, which runs first,
  * stays theirs. On Windows they are already bound and it changes nothing. Free of double quotes and escape characters,
- * like the integration snippet, so it survives argv.
+ * like the integration snippet, so it survives argv. Ctrl+Home and Ctrl+End are left out on purpose: the Windows edit
+ * mode deletes typed input on them, and the maintainer did not want that carried to Linux and macOS.
  */
 export const POWERSHELL_KEYS = [
   'if (Get-Command Set-PSReadLineKeyHandler -ErrorAction SilentlyContinue) {',
-  "foreach ($__k in @(@('Ctrl+LeftArrow','BackwardWord'),@('Ctrl+RightArrow','NextWord'),@('Ctrl+Backspace','BackwardKillWord'),@('Ctrl+Delete','KillWord'),@('Ctrl+Home','BackwardDeleteInput'),@('Ctrl+End','ForwardDeleteInput'))) {",
+  "foreach ($__k in @(@('Ctrl+LeftArrow','BackwardWord'),@('Ctrl+RightArrow','NextWord'),@('Ctrl+Backspace','BackwardKillWord'),@('Ctrl+Delete','KillWord'))) {",
   '$__h = Get-PSReadLineKeyHandler -Chord $__k[0];',
   "if (-not $__h -or $__h.Function -eq 'BackwardDeleteChar') { Set-PSReadLineKeyHandler -Chord $__k[0] -Function $__k[1] }",
   '} }',

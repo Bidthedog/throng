@@ -169,8 +169,7 @@ A terminal keeps the mouse wheel and the keys your shell needs. throng takes a f
    **PageUp** and **PageDown** scroll too.
 3. In full-screen programs such as `vim` and `htop`, the program owns the keys and the wheel.
 4. At a PowerShell prompt, **Ctrl+Left** and **Ctrl+Right** move a word at a time, **Ctrl+Backspace** and
-   **Ctrl+Delete** delete one, and **Ctrl+Home** and **Ctrl+End** delete what you typed before or after the cursor, on
-   every platform. A key your PowerShell profile binds stays yours.
+   **Ctrl+Delete** delete one, on every platform. A key your PowerShell profile binds stays yours.
 
 The reserved keys always reach the shell: see [Terminal bindings](../../docs/key-bindings.md#terminal) and
 [Know which keys always reach your shell](key-bindings.md#know-which-keys-always-reach-your-shell).
