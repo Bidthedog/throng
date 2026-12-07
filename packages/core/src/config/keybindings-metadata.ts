@@ -352,6 +352,7 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
   // File Explorer (resolved while the File Explorer pane has focus)
   chord('file.rename', 'File Explorer', 'Rename', 'Rename the selected file or folder.'),
   chord('file.newFolder', 'File Explorer', 'New folder', 'Create a folder in the selected folder, or beside the selected file.'),
+  chord('file.newFile', 'File Explorer', 'New file', 'Create a file in the selected folder, or beside the selected file. Unbound by default.'),
   chord(
     'file.undo',
     'File Explorer',
@@ -451,6 +452,9 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Change Encoding…',
     'Choose the encoding throng saves the focused editor\'s document in. Unbound by default.',
   ),
+  chord('editor.setLanguage', 'Editor', 'Set Language…', 'Choose the language the focused editor highlights its file as. Unbound by default.'),
+  chord('editor.copyLineUp', 'Editor', 'Copy line up', 'Duplicate the current line or selection above it. Unbound by default.'),
+  chord('editor.copyLineDown', 'Editor', 'Copy line down', 'Duplicate the current line or selection below it. Unbound by default.'),
   chord(
     'editor.convertLineEndingsToCr',
     'Editor',
@@ -548,6 +552,8 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Move to the previous match, wrapping at the start.',
   ),
   chord('search.close', 'Search', 'Close find', 'Close the find bar and clear its highlights.'),
+  chord('search.toggleCaseSensitive', 'Search', 'Toggle match case', 'Turn match case on or off while focus is in a find bar.'),
+  chord('search.toggleWholeWord', 'Search', 'Toggle whole word', 'Turn whole-word matching on or off while focus is in a find bar.'),
   chord('search.replace', 'Search', 'Replace', 'Open find with replace on the active editor.'),
   chord(
     'search.replaceCurrent',
@@ -615,6 +621,9 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Scroll to bottom',
     'Jump to the newest output and resume following it.',
   ),
+  chord('terminal.pageUp', 'Terminal', 'Page up', 'Scroll the scrollback up a page while no program is reading input.'),
+  chord('terminal.pageDown', 'Terminal', 'Page down', 'Scroll the scrollback down a page while no program is reading input.'),
+  chord('terminal.paste', 'Terminal', 'Paste', 'Paste the clipboard into the focused terminal.'),
   chord(
     'terminal.redraw',
     'Terminal',

@@ -60,7 +60,7 @@ import { createLinkMarks, type LinkHoverTitle, type MarkedLink } from './link-ma
 import { shouldDropScrollback, withScrollbackDrop } from './clear-detect.js';
 import { sliceReplay } from './replay-slices.js';
 import { subscribeTerminalOutput } from './output-router.js';
-import { isPasteChord } from './paste-chord.js';
+import type { TerminalKeyCommand } from '../search/search-actions.js';
 import { sendPaste, type PasteSource } from './send-paste.js';
 import { primaryModifierLabel } from '../config/host-modifiers.js';
 import { saveTerminalViewState, takeTerminalViewState } from './terminal-view-state.js';
@@ -145,7 +145,7 @@ export interface TerminalApi {
   focus(): void;
   /**
    * Paste the OS clipboard into the live shell exactly once (#142). The single paste route shared
-   * by Ctrl+V, Shift+Insert and the right-click menu — see the paste handling in the mount effect.
+   * by `terminal.paste` and the right-click menu — see the paste handling in the mount effect.
    */
   paste(): void;
   /**
@@ -302,6 +302,11 @@ export interface UseTerminalOptions {
    */
   reserveKey?: (e: KeyboardEvent, programOwnsKeyboard: boolean, kittyNegotiated: boolean) => boolean;
   /**
+   * The terminal command this keydown runs in the terminal itself (`terminal.paste`, `terminal.pageUp`,
+   * `terminal.pageDown`), resolved from the live bindings, or null to hand the key on (083 re-plan rows 15, 16).
+   */
+  keyCommand?: (e: KeyboardEvent, programOwnsKeyboard: boolean) => TerminalKeyCommand | null;
+  /**
    * Whether this terminal is the ACTIVE panel of the active tab, read at focus time (issue 144).
    *
    * A terminal used to `term.focus()` unconditionally on mount AND on attach (the latter fires late,
@@ -352,6 +357,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
   // changes when the user rebinds a chord or opens/closes find, and the highlight colours
   // change when the theme does — the mount effect must not freeze yesterday's copies.
   const reserveKeyRef = useRef(opts.reserveKey);
+  const keyCommandRef = useRef(opts.keyCommand);
   const decorationsRef = useRef(opts.searchDecorations);
   const onSearchCountRef = useRef(opts.onSearchCount);
   // 045 — the link collaborators follow the same rule as the search ones above: read through refs,
@@ -376,6 +382,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
   rememberedCwdRef.current = opts.rememberedCwd;
   startDirectoryRef.current = opts.startDirectory;
   reserveKeyRef.current = opts.reserveKey;
+  keyCommandRef.current = opts.keyCommand;
   decorationsRef.current = opts.searchDecorations;
   onSearchCountRef.current = opts.onSearchCount;
   linkCwdRef.current = opts.linkBaseDirectory;
@@ -696,7 +703,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
     term.onTitleChange((title) => setTerminalTitle(panelId, title));
 
     // The one paste route (#142). Reads the OS clipboard through the seam and writes it to the pty
-    // ONCE, then restores focus. Shared by Ctrl+V, Shift+Insert (both in the key handler below) and
+    // ONCE, then restores focus. Shared by `terminal.paste` (in the key handler below) and
     // the right-click menu (via the api handle), so a single paste gesture inserts the clipboard
     // exactly once. A failing paste is logged, not swallowed silently: a paste that fails invisibly
     // looks exactly like a paste of nothing, and the user retries and concludes the terminal is broken.
@@ -769,7 +776,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // and is written to the pty TWICE (#142 "double paste"). We own paste explicitly (above/below),
     // so xterm's DOM-paste path must not run at all. A capture-phase listener on the container fires
     // before either of xterm's descendant listeners; stopping immediate propagation neutralises both.
-    // The right-click menu and Ctrl+V do not depend on this event, so nothing legitimate is lost.
+    // The right-click menu and `terminal.paste` do not depend on this event, so nothing legitimate is lost.
     const swallowNativePaste = (ev: ClipboardEvent): void => {
       ev.stopImmediatePropagation();
       ev.preventDefault();
@@ -931,10 +938,11 @@ export function useTerminal(opts: UseTerminalOptions): void {
         return false;
       }
       /*
-       * Plain PageUp / PageDown scroll THIS terminal's viewport when nothing is reading input.
+       * `terminal.pageUp` / `terminal.pageDown` (PageUp / PageDown by default) scroll THIS terminal's
+       * viewport when nothing is reading input; `keyCommand` returns neither while a program owns the keyboard.
        *
-       * They used to be transmitted as `CSI 5~` / `CSI 6~` to whatever was on the other end, which at
-       * a PowerShell prompt is PSReadLine — and PSReadLine answers PageDown by repainting over the
+       * The pager keys used to be transmitted as `CSI 5~` / `CSI 6~` to whatever was on the other end, which
+       * at a PowerShell prompt is PSReadLine — and PSReadLine answers PageDown by repainting over the
        * screen, measured as 120 lines of output collapsing to a bare prompt with the rest of the
        * session unreachable until `clear`. Windows Terminal does not do this: with no application
        * reading, the pager keys belong to the TERMINAL's scrollback, which is also what a user
@@ -942,24 +950,21 @@ export function useTerminal(opts: UseTerminalOptions): void {
        *
        * When a program IS reading (claude, an editor, anything on the alternate screen) they are its
        * keys and go straight through, because there the scrollback is not what the user is looking at.
+       * 083 re-plan row 16 registered them (they were hard-coded) so they can be rebound.
+       *
+       * `terminal.paste` (#142; 083 re-plan row 15 and D3: Ctrl+Shift+V, Cmd+V on macOS). xterm 6.0 has no
+       * key-driven paste (it pastes only from a DOM `paste` event, which throng swallows below), so the
+       * paste is done here, exactly once, through the same function as the body menu's Paste, and the
+       * chord is kept off the pty. Ctrl+V and Shift+Insert are no longer taken: they reach the program.
+       * Both are checked AFTER reserveKey so a user who binds the chord to a throng action still wins.
        */
-      if (
-        (e.key === 'PageUp' || e.key === 'PageDown') &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        !programOwnsKeyboard
-      ) {
+      const command = keyCommandRef.current?.(e, programOwnsKeyboard) ?? null;
+      if (command === 'terminal.pageUp' || command === 'terminal.pageDown') {
         e.preventDefault();
-        term.scrollPages(e.key === 'PageUp' ? -1 : 1);
+        term.scrollPages(command === 'terminal.pageUp' ? -1 : 1);
         return false;
       }
-      // Paste (#142): Ctrl+V / Shift+Insert. xterm 6.0 has no key-driven paste (it pastes only from a
-      // DOM `paste` event, which Chromium fires from Ctrl+V only with an Edit-menu role throng does
-      // not ship), so Ctrl+V did nothing. Do the paste ourselves — exactly once — and keep the chord
-      // off the pty so it types no literal `v` / Ctrl+V (0x16). Checked AFTER reserveKey so a user who
-      // rebinds this chord to a throng action still wins.
-      if (isPasteChord(e)) {
+      if (command === 'terminal.paste') {
         e.preventDefault();
         void pasteFromClipboard('chord');
         return false;

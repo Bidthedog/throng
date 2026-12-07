@@ -21,6 +21,11 @@ export interface KeybindingOps {
   remove: (relPaths: string[]) => void;
   /** `file.newFolder` — a folder where the toolbar's New folder makes one, from the selection (004 FR-031). */
   newFolder: (target: TargetNode | null) => void;
+  /**
+   * `file.newFile` — a file where the row menu's New File makes one, from the selection, opened for its name
+   * (083 re-plan row 22). The same function the menu calls.
+   */
+  newFile: (target: TargetNode | null) => void;
   /** 024 US3 (#85): reverse / re-apply the last file operation. */
   undoFileOp: () => void;
   redoFileOp: () => void;
@@ -80,6 +85,9 @@ export function useExplorerKeybindings(ops: KeybindingOps): (e: KeyboardEvent) =
           break;
         case 'file.newFolder':
           ops.newFolder(ops.primarySelected);
+          break;
+        case 'file.newFile':
+          ops.newFile(ops.primarySelected);
           break;
         // Ctrl+Z / Ctrl+Y in the TREE undo a file operation. The same chords undo typing inside an
         // editor, and the two never contend: their scopes are disjoint (016, FR-017b0).

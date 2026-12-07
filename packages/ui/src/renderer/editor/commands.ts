@@ -8,6 +8,7 @@ import {
   type Extension,
 } from '@codemirror/state';
 import { indentUnit } from '@codemirror/language';
+import { copyLineDown, copyLineUp, defaultKeymap, indentLess, indentMore } from '@codemirror/commands';
 import {
   EditorView,
   keymap,
@@ -38,6 +39,7 @@ import {
 import { editorChordsFor } from '../keybindings/scope.js';
 import { ChordEngine } from '../keybindings/chord-engine.js';
 import { clearPendingChord, setPendingChord } from './pending-chord.js';
+import { requestLanguagePicker } from './picker-request.js';
 
 /**
  * The editor's own commands, bound INSIDE CodeMirror (016, US3 · FR-016).
@@ -497,6 +499,47 @@ export function outdentLinesCommand(indentOf: (view: EditorView) => IndentProfil
     if (changes.length === 0) return false; // nothing was indented — not an error, just a no-op
     view.dispatch({ changes, userEvent: 'delete.dedent', scrollIntoView: true });
     return true;
+  };
+}
+
+/**
+ * CodeMirror's `defaultKeymap`, with its indent keys running throng's indent and outdent (083 re-plan row 17).
+ *
+ * `defaultKeymap` binds `Mod-]` to `indentMore` and `Mod-[` to `indentLess`, which indent by CodeMirror's own rules: a
+ * caret indents its whole line, and an empty line is indented too. The keys stay CodeMirror's, not second default
+ * chords on `editor.indentLines` / `editor.outdentLines` (one command, one chord), but they run the same function those
+ * commands run, so the two routes cannot disagree about what an indent is.
+ */
+export function throngDefaultKeymap(indentOf: (view: EditorView) => IndentProfile): readonly KeyBinding[] {
+  const indent = indentLinesCommand(indentOf);
+  const outdent = outdentLinesCommand(indentOf);
+  return defaultKeymap.map((binding) => {
+    if (binding.run === indentMore) return { ...binding, run: indent };
+    if (binding.run === indentLess) return { ...binding, run: outdent };
+    return binding;
+  });
+}
+
+/**
+ * `editor.copyLineUp` / `editor.copyLineDown` (083 re-plan row 18): duplicate the line or selection above or below it,
+ * CodeMirror's own `copyLineUp` / `copyLineDown`. The command and the body menu's rows both run these.
+ */
+export const copyLineUpCommand: Command = (view) =>
+  copyLineUp({ state: view.state, dispatch: (tr) => view.dispatch(tr) });
+export const copyLineDownCommand: Command = (view) =>
+  copyLineDown({ state: view.state, dispatch: (tr) => view.dispatch(tr) });
+
+/**
+ * The editor commands that open or act through something outside CodeMirror, by panel: `editor.setLanguage` (083
+ * re-plan row 20) calls {@link requestLanguagePicker}, as the title menu's Set Language… does, and so opens the one
+ * picker the status bar's language button opens.
+ */
+export function panelPickerCommands(panelId: string): Partial<Record<ActionId, Command>> {
+  return {
+    'editor.setLanguage': () => {
+      requestLanguagePicker(panelId);
+      return true;
+    },
   };
 }
 

@@ -296,6 +296,13 @@ export function SubworkspacesPanel({
     else if (e.key === 'Enter' && current >= 0) {
       e.preventDefault();
       open(ids[current]);
+    } else if ((e.key === 'F2' || e.key === 'Delete') && current >= 0 && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      // 083 re-plan row 21 — F2 renames the row and Delete asks to destroy it, through its menu's Rename and Destroy, so
+      // the confirmation and the focus hand-off are theirs.
+      e.preventDefault();
+      const sw = subWorkspaces[current];
+      if (e.key === 'F2') startRename(sw.id);
+      else void destroy(sw.id, sw.name);
     }
   };
 

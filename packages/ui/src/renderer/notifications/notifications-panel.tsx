@@ -169,11 +169,9 @@ export function NotificationsPanel({ minimised, onToggleMinimise, targetExists, 
         e.preventDefault();
         runAction(link);
       }
-    } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
-      e.preventDefault();
-      const rect = e.currentTarget.getBoundingClientRect();
-      openEntryMenu(entry, rect.left + 12, rect.top + 12);
     }
+    // The keyboard menu is the window's bindable menu.open, which re-dispatches a contextmenu at the focused entry; the
+    // entry matches no key of its own, so a rebound menu.open reaches it and Shift+F10 then does not (083 re-plan row 23).
   };
 
   return (

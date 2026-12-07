@@ -125,9 +125,39 @@ export function terminalReservesKeydown(
   /** The program has negotiated the kitty keyboard protocol — one of the two reasons it owns the keyboard. */
   kittyNegotiated = false,
 ): boolean {
-  const action = resolveKeydown(e, (ev) => resolveAction(keybindings, ev, 'terminal'));
+  const action = terminalActionOf(keybindings, e);
   if (kittyNegotiated && keptFromKittyOnMacos(action, e)) return true;
   return reservedByTerminal(action, findOpen, programOwnsKeyboard);
+}
+
+/** The command a keydown resolves to in the terminal scope, matched physically like every other resolver. */
+function terminalActionOf(keybindings: Keybindings, e: ChordEventLike): ActionId | null {
+  return resolveKeydown(e, (ev) => resolveAction(keybindings, ev, 'terminal'));
+}
+
+/** The commands a terminal's own key handler runs, because they act on that terminal's view or pty. */
+export type TerminalKeyCommand = 'terminal.paste' | 'terminal.pageUp' | 'terminal.pageDown';
+
+/**
+ * The command a terminal's key handler runs for this keydown instead of handing it to the program, or null.
+ *
+ * 083 re-plan rows 15, 16 and D3: paste and the plain pager keys were hard-coded (Ctrl+V / Shift+Insert / Cmd+V, and
+ * PageUp / PageDown), so they could not be rebound and Ctrl+V never reached the shell. They are registered commands
+ * now, resolved from the live bindings. They run in the terminal's own handler, not the window listener, because a
+ * paste from a terminal's find bar must paste into the bar.
+ *
+ * The pager commands keep their rule: they scroll only while no program owns the keyboard. A program reading input
+ * (anything on the alternate screen, or one that negotiated kitty) gets the key as typed.
+ */
+export function terminalKeyCommand(
+  keybindings: Keybindings,
+  e: ChordEventLike,
+  programOwnsKeyboard: boolean,
+): TerminalKeyCommand | null {
+  const action = terminalActionOf(keybindings, e);
+  if (action === 'terminal.paste') return action;
+  if ((action === 'terminal.pageUp' || action === 'terminal.pageDown') && !programOwnsKeyboard) return action;
+  return null;
 }
 
 /**
@@ -146,8 +176,9 @@ export function terminalReservesKeydown(
  *   xterm's own view and sends nothing).
  *
  * Claude Code binds no Cmd chord on these keys (its scroll is Ctrl+Home / Ctrl+End), so nothing it reads is taken.
- * Ctrl+Home / Ctrl+End elsewhere send `CSI 1;5H` / `CSI 1;5F`, which readline discards whole, so they still go to the
- * program; and a program on the alternate screen without kitty still receives them on every platform.
+ * The Windows and Linux scroll chords (Ctrl+Shift+Home / Ctrl+Shift+End since 083 re-plan row 14) send `CSI 1;6H` /
+ * `CSI 1;6F`, which readline discards whole, so they still go to the program; and a program on the alternate screen
+ * without kitty still receives them on every platform.
  */
 function keptFromKittyOnMacos(action: ActionId | null, e: ChordEventLike): boolean {
   return hostTraits().os === 'macos' && (e.metaKey ?? false) && action !== null && SCROLLBACK_ACTIONS.includes(action);

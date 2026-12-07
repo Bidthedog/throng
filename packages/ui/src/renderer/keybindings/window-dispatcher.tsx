@@ -68,7 +68,7 @@ import { runTerminalToggle } from '../terminal/terminal-toggle-registry.js';
 import { runPanelFlagToggle } from '../workspace/panel-flag-registry.js';
 import { HELP_URL_ATTR, preferencesHelpUrl } from '../help/preferences-help.js';
 import { getActivePane, setActivePane } from '../workspace/active-pane.js';
-import { asKeyboardMenu } from '../workspace/keyboard-menu.js';
+import { asKeyboardMenu, frameMenuTarget } from '../workspace/keyboard-menu.js';
 import { requestTabPicker } from '../workspace/tab-picker.js';
 import { requestTabRename } from '../workspace/tab-rename.js';
 import { stepTab } from '../workspace/tab-step.js';
@@ -1014,6 +1014,8 @@ export function WindowDispatcher({
             let el = document.activeElement as HTMLElement | null;
             // File Explorer: the row the menu is for, not the element focus happens to be on (tree-menu-target.ts).
             el = treeMenuTarget(el) ?? el;
+            // An HTML Preview's page: the element focused inside it (a link's own menu), as its ContextMenu key opens.
+            el = frameMenuTarget(el) ?? el;
             if (el && el !== document.body) {
               const target = el;
               // Anchor to the CARET where there is one (an editor's selection), else to the focused

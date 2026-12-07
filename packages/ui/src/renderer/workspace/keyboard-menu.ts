@@ -29,3 +29,18 @@ export function asKeyboardMenu(dispatch: () => void): void {
 export function isKeyboardMenu(): boolean {
   return keyboardMenu;
 }
+
+/**
+ * 083 re-plan row 23 — the element a keyboard menu opens for when focus sits in a same-origin frame (an HTML Preview's
+ * page): the page's own focused element, so `menu.open` opens a focused link's Link menu as the ContextMenu key in the
+ * page does. The frame's own listeners route it from there (the Link menu, else the panel's body menu). `null` for
+ * anything else, or a page with nothing focused, where the frame element itself is the target.
+ */
+export function frameMenuTarget(el: Element | null): HTMLElement | null {
+  if (el?.tagName !== 'IFRAME') return null;
+  // Another origin's page reads as `null`: nothing of it is reachable.
+  const doc = (el as HTMLIFrameElement).contentDocument;
+  const inner = doc?.activeElement ?? null;
+  if (inner === null || inner === doc?.body || inner === doc?.documentElement) return null;
+  return inner as HTMLElement;
+}

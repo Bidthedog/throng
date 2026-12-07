@@ -75,6 +75,7 @@ import {
 } from './grid-selection.js';
 import { CELL_PADDING_X, fitColumnWidth, wrappedLineCount, type MeasureText } from './fit.js';
 import { primaryModifierHeld } from '../config/host-modifiers.js';
+import { isKeyboardMenu } from '../workspace/keyboard-menu.js';
 import './grid.css';
 
 export type { GridRange, GridSelection };
@@ -163,7 +164,7 @@ export interface DataGridProps {
   onPaste?(text: string, at: { row: number; col: number }, range: GridRange): void;
   /** Ctrl/Cmd+Z → undo; Ctrl/Cmd+Y and Ctrl/Cmd+Shift+Z → redo. Editable only, never while the cell editor is open. */
   onHistory?(step: 'undo' | 'redo'): void;
-  /** Right-click, Shift+F10 or the ContextMenu key. The target is selected first when outside the selection. */
+  /** Right-click, or the keyboard menu (`menu.open`, Shift+F10 and the ContextMenu key as shipped). The target is selected first when outside the selection. */
   onContextMenu?(target: GridMenuTarget, point: { x: number; y: number }): void;
   onSelectionChange?(sel: GridSelection): void;
   onScrollChange?(pos: { top: number; left: number }): void;
@@ -1084,6 +1085,16 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       e.preventDefault();
       e.stopPropagation();
     };
+    /*
+     * 083 re-plan row 23 — the keyboard menu is the window's bindable `menu.open`, which re-dispatches a
+     * `contextmenu` at the focused element (the grid root): it opens on the active cell, never at the stand-in
+     * coordinates. The grid matches no key of its own, so a rebound `menu.open` reaches it and Shift+F10 then does not.
+     */
+    if (isKeyboardMenu()) {
+      handled();
+      openKeyboardMenu();
+      return;
+    }
     // The native contextmenu a keyboard chord raises right after keydown must not open a second menu.
     if (Date.now() - lastKeyboardMenu.current < 500) {
       handled();
@@ -1153,14 +1164,6 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           return;
         }
       }
-    }
-
-    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
-      if (onContextMenu) {
-        consume();
-        openKeyboardMenu();
-      }
-      return;
     }
 
     let move: GridMoveKey | null = null;
