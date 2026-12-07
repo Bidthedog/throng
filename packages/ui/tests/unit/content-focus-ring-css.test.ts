@@ -58,7 +58,10 @@ describe('Panel Body Mode’s ring is the panel’s body box, for every panel ty
 
   it('a diagram inside a document rings for the keyboard only, and one that fills its panel not at all', () => {
     const diagram = read('preview/diagram/diagram.css');
-    const ring = declarationsOf(diagram, '.preview-diagram-frame:not(.preview-diagram-frame--fills):has(:focus-visible)::after');
+    const ring = declarationsOf(
+      diagram,
+      '.preview-diagram-frame:not(.preview-diagram-frame--fills):has(:focus-visible)::after, .preview-diagram-frame--in-pane::after',
+    );
     expect(Number(ring.get('z-index'))).toBeGreaterThanOrEqual(10);
     expect(diagram).not.toMatch(/:focus-within::after/);
   });

@@ -206,9 +206,11 @@
  * A diagram inside a document, reached from the keyboard, is the one the panel's zoom chords zoom, so its whole box is
  * highlighted (manual test change request, 2026-10-12). The viewport's own outline is off: the box's is the one
  * indicator. Keyboard only: with the pointer, only the panel's frame is highlighted (the maintainer, 2026-12-07). A
- * diagram or picture that fills its panel draws none: Panel Body Mode's body box is the panel's one ring.
+ * diagram or picture that fills its panel draws none: Panel Body Mode's body box is the panel's one ring. A diagram in
+ * Focus Mode stands in for its panel, so it always draws the frame, mouse or keyboard, as a panel's border always shows.
  */
-.preview-diagram-frame:not(.preview-diagram-frame--fills):has(:focus-visible)::after {
+.preview-diagram-frame:not(.preview-diagram-frame--fills):has(:focus-visible)::after,
+.preview-diagram-frame--in-pane::after {
   /* An overlay, not an outline: the viewport and its transformed layer are positioned, and a positioned
      descendant paints over its ancestor's outline, so a zoomed diagram covered the ring (2026-10-13). */
   content: '';
