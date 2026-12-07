@@ -49,9 +49,11 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
+  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { firstBinding } from '@throng/core';
 import { useKeybindings } from '../../config/config-store.js';
@@ -85,6 +87,8 @@ import { panelOwnView, recordRememberedView, rememberedViewOf, setPanelOwnView }
 export const DIAGRAM_MIN_SCALE = 0.1;
 /** B5 — how long a resize must pause before a diagram re-fits (the tables' `TABLE_RESIZE_DEBOUNCE_MS`). */
 export const DIAGRAM_RESIZE_DEBOUNCE_MS = 150;
+/** How far an arrow key moves a picture that outgrows its panel, as a scrolling box steps for one. */
+const SCROLL_STEP_PX = 40;
 /** The viewport's `min-height` in diagram.css: room for the toolbar however small Fit makes the drawing. */
 const VIEWPORT_MIN_HEIGHT = 36;
 /** The viewport's class while a middle-button pan is in progress: it shows the move cursor (`diagram.css`). */
@@ -482,6 +486,45 @@ export function DiagramFrame({
     if (e.button === 1) e.preventDefault();
   }, []);
 
+  // A picture shows no scrollbars (the maintainer, 2026-12-07), and a box that hides its overflow scrolls for neither
+  // the keys nor the wheel: they move its view here, as the drag and the zoom do. A chord with a modifier is the
+  // window's, and Ctrl+wheel the zoom's.
+  const onViewportKeyDown = useCallback(
+    (e: ReactKeyboardEvent<HTMLDivElement>): void => {
+      if (!scrolls || e.ctrlKey || e.altKey || e.metaKey) return;
+      const el = e.currentTarget;
+      const page = Math.max(SCROLL_STEP_PX, el.clientHeight - SCROLL_STEP_PX);
+      const by: Record<string, [number, number]> = {
+        ArrowLeft: [-SCROLL_STEP_PX, 0],
+        ArrowRight: [SCROLL_STEP_PX, 0],
+        ArrowUp: [0, -SCROLL_STEP_PX],
+        ArrowDown: [0, SCROLL_STEP_PX],
+        PageUp: [0, -page],
+        PageDown: [0, page],
+      };
+      if (e.key === 'Home' || e.key === 'End') {
+        el.scrollTop = e.key === 'Home' ? 0 : el.scrollHeight;
+      } else {
+        const step = by[e.key];
+        if (step === undefined) return;
+        el.scrollLeft += step[0];
+        el.scrollTop += step[1];
+      }
+      e.preventDefault();
+    },
+    [scrolls],
+  );
+  const onViewportWheel = useCallback(
+    (e: ReactWheelEvent<HTMLDivElement>): void => {
+      if (!scrolls || e.ctrlKey || e.metaKey) return;
+      const el = e.currentTarget;
+      // Shift turns a plain wheel sideways, as it does in a box that scrolls itself.
+      el.scrollLeft += e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX;
+      el.scrollTop += e.shiftKey && e.deltaX === 0 ? 0 : e.deltaY;
+    },
+    [scrolls],
+  );
+
   // The viewport's size, for Fit and the centring — read when the viewport appears (it is a different
   // element in the maximise layer) and whenever it resizes. An unchanged size keeps the same state object,
   // so a notification that moved nothing renders nothing.
@@ -656,6 +699,8 @@ export function DiagramFrame({
         onLostPointerCapture={onPointerEnd}
         onMouseDown={swallowMiddle}
         onAuxClick={swallowMiddle}
+        onKeyDown={onViewportKeyDown}
+        onWheel={onViewportWheel}
         onContextMenu={onViewportContextMenu}
       >
         {/* FR-031a — scrolling, the stage gives the viewport the scaled drawing's extent: a transform alone has none. */}

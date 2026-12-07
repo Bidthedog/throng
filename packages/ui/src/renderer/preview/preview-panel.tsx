@@ -2747,7 +2747,7 @@ export function PreviewPanel({
       >
         <PanelDropTarget ctx={dropCtx} onOpen={onDropAccepted} onBatchStart={onDropBatchStart} accepts={dropAccepts}>
           <div
-            className="preview-panel__body"
+            className={`preview-panel__body${flowing ? ' preview-panel__body--flowing' : ''}`}
             data-testid={`preview-body-${panelId}`}
             ref={bodyHostRef}
             tabIndex={-1}

@@ -56,7 +56,12 @@
   overflow: auto;
   background: var(--throng-colour-editorBg);
   font-size: calc(var(--throng-font-paneText-size) * var(--throng-zoom-preview, 1));
-  /* Its gutter stays whether or not the scrollbar shows, so hiding the scrollbar for a drag (below) narrows nothing. */
+}
+
+/* A flowing document scrolls the body itself: its gutter stays whether or not the scrollbar shows, so hiding the
+   scrollbar for a drag (below) narrows nothing. A CSV, PDF, HTML page or picture scrolls its own view, and a gutter
+   here stood empty beside that view's scrollbar (the maintainer, 2026-12-07). */
+.preview-panel__body--flowing {
   scrollbar-gutter: stable;
 }
 
