@@ -307,6 +307,9 @@ bar, window controls.
 | Preferences as a panel: its title bar covered the top of the keyboard ring | The focused root's outline paints under the positioned title bar | An `::after` ring stacked above the bar (rule 13) |
 | Ctrl+Shift+Alt+V focused a toast with no ring | Script focus, which `:focus-visible` did not match | The `data-keyboard-focus` mark (rule 19) |
 | A panel move from Panel Body Mode left a grid, PDF, HTML, SVG, image or diagram preview ringed under its content, though Enter had drawn it on top | The move focused the panel's registered surface (a preview's outer body host, ringed by an outline) where Enter focuses the content's `data-panel-focus-first` surface | The move enters through `enterPanel`, the function Enter calls |
+| A click in an HTML preview's page left the keyboard ring drawn | The page is the frame's own document, so the press never reached the root's `pointerdown` listener | `frame-input.ts` replays every press in the page as a `pointerdown` on the frame element; any other same-origin frame needs the same |
+| A test's synthetic chord, fired with `window.dispatchEvent`, never reached the capture box | At the window every listener runs in the order it was added, capture or not, so the modal guard heard and stopped the keydown first | Dispatch a synthetic key on `document.activeElement`, where a real key starts |
+| A forwarded scroll chord left a stray letter in bash (`Hnode`) | Under the kitty protocol `Ctrl+Shift+Home` reaches readline as `\e[1;6H`, which it does not bind, and it inserts the final byte | A test that presses one to read state clears the byte after (Backspace off macOS) |
 
 ## Seeing it in the built app
 

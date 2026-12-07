@@ -82,6 +82,10 @@ What changed in each release of throng, written for someone deciding whether to 
   answering for the whole folder. ([guide](https://throng-ide.com/guide/files/#browse-your-projects-files), [#827](https://github.com/Bidthedog/throng/issues/827))
 - The Debian theme draws its borders, rules and scrollbars in a lighter red-grey, so lists, field outlines and section
   rules show against its panels. A Debian theme file you have not edited picks it up on the next start. ([guide](https://throng-ide.com/guide/themes-and-icons/#choose-a-theme), [#827](https://github.com/Bidthedog/throng/issues/827))
+- On Linux, the Resource Monitor names a Node process "Node" with Ubuntu's own Node.js too, where it read
+  "node-MainThread".
+- A click inside an HTML preview's page now clears the keyboard's ring, as a click anywhere else does, and closes an
+  open menu.
 - A file you open from the File Explorer no longer scrolls the tree to the middle and flashes, so the rows stay under
   the pointer and a quick second click opens the file you aimed at. While you work in the File Explorer, only the files
   and folders you select are highlighted; the mark on the file a panel shows returns when that panel has focus. ([guide](https://throng-ide.com/guide/files/#browse-your-projects-files), [#800](https://github.com/Bidthedog/throng/issues/800))
