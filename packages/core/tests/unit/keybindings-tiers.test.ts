@@ -300,7 +300,7 @@ describe('the chord-family guard (083 FR-001)', () => {
       'editor.changeEncoding': [],
       'editor.setLanguage': [], // 083 re-plan rows 18 and 20: new, unbound
       'editor.copyLineUp': [],
-      'editor.copyLineDown': [],
+      'editor.copyLineDown': ['Ctrl+D'], // the maintainer, 2026-12-07
       'editor.convertLineEndingsToCr': [],
       'editor.insertLineBreakLf': [],
       'editor.insertLineBreakCr': [],

@@ -454,7 +454,7 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
   ),
   chord('editor.setLanguage', 'Editor', 'Set Language…', 'Choose the language the focused editor highlights its file as. Unbound by default.'),
   chord('editor.copyLineUp', 'Editor', 'Copy line up', 'Duplicate the current line or selection above it. Unbound by default.'),
-  chord('editor.copyLineDown', 'Editor', 'Copy line down', 'Duplicate the current line or selection below it. Unbound by default.'),
+  chord('editor.copyLineDown', 'Editor', 'Copy line down', 'Duplicate the current line or selection below it.'),
   chord(
     'editor.convertLineEndingsToCr',
     'Editor',
