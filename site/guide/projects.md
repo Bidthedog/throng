@@ -95,7 +95,8 @@ Every project starts in **In Progress**.
 A category folds to its header, so a long list stays short. Each header has a menu for folding, renaming and deleting.
 
 1. Open the category header's menu to fold, rename or delete it. From the keyboard, with a header selected, press
-   **Left** to fold it and **Right** to unfold it.
+   **Left** to fold it, **Right** to unfold it, **F2** to rename it and **Delete** to delete it. Deleting asks first,
+   and moves its projects to **In Progress**.
 2. Drag a header up or down to reorder the categories.
 
 A folded category still lists the projects you have loaded, so open work stays one click away.

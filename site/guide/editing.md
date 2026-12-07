@@ -99,6 +99,7 @@ The status bar shows each file's encoding and line endings, and changes either.
 
 1. Click the encoding on the status bar to reopen the file in another encoding, or to save it in one.
 2. Click the line endings to convert the whole file to LF, CR or CRLF in one step.
+3. To end one line differently, right-click in the text and choose **Insert Line Break (LF)**, **(CR)** or **(CRLF)**.
 
 > [!TIP]
 > If a file looks misread, a banner across the editor names the code page it may be in. Reopen it in that encoding

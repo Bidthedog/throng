@@ -229,6 +229,21 @@ bar, window controls.
     the editor behind it keeps them. Terminal paste and the pager keys resolve in the terminal's own key handler
     (`terminalKeyCommand` in `search/search-actions.ts`), not the window listener: `Ctrl+Shift+V` in a terminal's find bar
     pastes into the bar, and `PageUp` / `PageDown` scroll only while no program owns the keyboard.
+19. **Inside a toast, Tab and the arrows move round its stops and wrap.** The stops are an activatable card, its
+    affected list, its own controls, Copy and Dismiss (`noticeStops` in `common/notification.tsx`). Up and Down on the
+    list scroll it. Esc returns to where `focus.notice` was pressed. What the keyboard focuses in a toast carries
+    `data-keyboard-focus`, and the stylesheet rings that: the chord's focus is script focus, which the browser's
+    `:focus-visible` heuristic did not always draw.
+20. **A dialog's title bar can be one Tab stop.** `Modal`'s `titleGroup` makes its title actions, (?) and ✕ a
+    `data-tab-group` walked with Left and Right; the pickers (Quick Open, the tab list) use it, so Tab goes title bar,
+    the picker's header control, then the search box, whose Up and Down move the highlighted result with the caret
+    left in the box. The results are never a Tab stop of their own.
+21. **While the key binding capture box is open, no app command runs.** `claimModalKeys()` makes
+    `shortcutHeldByModal` hold every key, so the window dispatcher stands aside. A press in progress is dropped when
+    the window loses focus, because its keyups go to another window.
+22. **F2 renames and Delete deletes a project category from its header**, as on a project row. Delete asks one
+    confirmation, by key or menu, through the same function as the header menu's Delete Category; the default
+    category has no Delete.
 
 ## Adding something the keyboard must reach
 
@@ -278,6 +293,10 @@ bar, window controls.
 | A stylesheet guard matched the wrong rule | `indexOf('.x::after {')` also matches a longer selector ending in it | Anchor the lookup at a line start |
 | Typing a capital in the file tree made a folder, and a lone Shift broke type-ahead | react-arborist runs its own search on every key, Shift named as "Shift", case-sensitive, and binds some letters | The tree's keydown capture runs throng's type-ahead (`explorer/tree-type-ahead.ts`): named keys ignored, case folded, 600 ms reset; printable keys never reach react-arborist |
 | A shell lost a line-editor key to a terminal default (Ctrl+Home/Ctrl+End deleted input in PowerShell and cmd) | The reserved and shadowable tiers list only the Ctrl-letter aliases | `packages/core/tests/unit/terminal-line-editor-keys.test.ts` holds each hosted shell's bindings; a terminal-live default on one fails unless accepted there with its reason |
+| Binding Ctrl+Shift+Alt+Y opened the Resource Monitor, then the capture box waited for keys already released | The capture box's claim switched the modal guard off, and the dispatcher's capture listener runs first; the Resource Monitor took focus and the keyups | The claim holds every key (rule 21); blur drops the press |
+| The capture box showed `Ctrl+Shift+Alt+ShiftLeft` while the modifiers were held | Under Ctrl+Shift+Alt the capture reads the physical key, which for a modifier's own keydown is its code | Preview held modifiers from `e.key` |
+| Preferences as a panel: its title bar covered the top of the keyboard ring | The focused root's outline paints under the positioned title bar | An `::after` ring stacked above the bar (rule 13) |
+| Ctrl+Shift+Alt+V focused a toast with no ring | Script focus, which `:focus-visible` did not match | The `data-keyboard-focus` mark (rule 19) |
 
 ## Seeing it in the built app
 

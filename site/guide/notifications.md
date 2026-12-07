@@ -17,8 +17,8 @@ A toast appears in the corner when something happens, and a click on it takes yo
 
 1. Read the toast. It leaves after a few seconds, unless the pointer or focus is on it.
 2. Click it to go to its panel.
-3. Press **Ctrl+Shift+Alt+V** to move focus to the newest notice from the keyboard. **Esc** on a toast sends
-   focus back to where you were.
+3. Press **Ctrl+Shift+Alt+V** to move focus to the newest notice from the keyboard. **Tab** and the arrow keys
+   move round the toast's list and buttons, and **Esc** sends focus back to where you were.
 
 ## Keep, order and clear the Notifications panel
 

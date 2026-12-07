@@ -74,3 +74,20 @@ needed: each row above is its decision.
 - **D5**: no chord moves between throng's windows; the OS's window switcher does it.
 
 - **Shift+Insert** is dropped from terminal paste: one command, one chord.
+
+## Decisions from Slice 2's hand-test (the maintainer, 2026-12-07)
+
+- **D6**: terminal paste stays `Ctrl+Shift+V` in every shell flavour; `Ctrl+V` reaching PowerShell as `^V` is fine.
+- **D7**: every PowerShell gets the Windows edit mode's word and line keys (Ctrl+Left/Right, Ctrl+Backspace/Delete,
+  Ctrl+Home/End) where its profile has not bound them, on every platform. Startup statement, not gated on shell
+  integration. Relates to #170.
+- **D8**: Copy line down takes `Ctrl+D` in the editor, as in JetBrains' editors; Copy line up stays unbound.
+- **D9**: Insert Line Break (LF / CR / CRLF) moves to the editor's body menu; the title menu keeps whole-file conversion.
+- **D10**: while the key binding capture box is open no app binding runs; a conflict reads in the theme's danger colour;
+  held modifiers preview by name.
+- **D11**: Preferences as a panel draws its keyboard ring above its title bar.
+- **D12**: F2 renames and Delete deletes a project category from its header; deleting one, by key or menu, asks once.
+- **D13**: Ctrl+Shift+Alt+V draws its focus; inside a toast Tab and the arrows move round its stops and wrap, and Esc
+  returns to where the chord was pressed. Supersedes 041 FR-023's "Tab leaves the toast".
+- **D14**: Quick Open's title bar options are one Tab stop walked with Left and Right; the search box and its results
+  are another, Up and Down moving the result with the caret left in the box.

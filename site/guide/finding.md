@@ -19,6 +19,8 @@ so `src/app` finds `src/renderer/app.tsx`, and it ranks the closest matches firs
 1. Press **Ctrl+Shift+T** to open **Quick Open**.
 2. Type any part of the file's name or path.
 3. Press **Enter** to open it. **Esc**, the **✕** or a click on the dimmed window closes Quick Open.
+4. From the keyboard, **Up** and **Down** move through the results while you type. **Tab** moves between the title
+   bar's buttons and the search box, and **Left** and **Right** move along the title bar.
 
 The first button in the title bar picks where the file lands: the last active panel of its type, or a new panel. It
 works for every type: an editor for a source file, and the matching preview for an image, a PDF, HTML, SVG, a CSV and
