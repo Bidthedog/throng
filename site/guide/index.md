@@ -5,10 +5,10 @@ order: 0
 
 # The throng user guide
 
-throng is a desktop workspace for people who live in the command line. Each project gets its own
-folder, colour and layout of terminals, editors and previews, and throng puts it all back as
-you left it. Terminals keep running when you close the window, and throng tells you when one of them
-needs you.
+throng is the IDE for people who direct AI agents and review their work. Each project gets its own
+folder, colour and layout of terminals, editors and previews, and throng puts it all back as you left
+it. Your agents keep running in their terminals when you close the window, you review what they produce
+in live previews, and throng tells you which project needs you next.
 
 **New to throng? Start with the [Quick start](quick-start.md).** It takes you from first launch to a
 working project in about ten minutes.

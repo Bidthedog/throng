@@ -1,6 +1,6 @@
 # throng
 
-> throng is a free, open-source (AGPL-3.0), themeable desktop workspace for people who live in the command line. Each project gets its own folder, colour and workspace of tabs, split into panels holding real terminals, a code editor, a live file tree and rendered Markdown previews. Terminals run in a background service, so closing the window never kills a build, a server or an AI agent. It runs on Windows 11 (x64), Linux (x64; apt and dnf repositories) and, at a best-endeavours level, macOS on Apple silicon.
+> throng is a free, open-source (AGPL-3.0) IDE for people who direct AI agents and review their work, built for switching between several agent-driven projects and for spec-driven development. Each project gets its own folder, colour and workspace of tabs, split into panels holding real terminals, a code editor, a live file tree and rich previews of Markdown, Mermaid, CSV, PDF and HTML. Terminals run in a background service, so closing the window never kills a build, a server or an AI agent. It runs on Windows 11 (x64), Linux (x64; apt and dnf repositories) and, at a best-endeavours level, macOS on Apple silicon.
 
 The four headline features are projects and workspaces, panels (drag-to-split, with tabs torn off onto other monitors), persistent terminals that survive a restart with their scrollback, and an editor with live Markdown previews (Mermaid diagrams, wikilinks, an outline and synced scroll).
 

@@ -1,7 +1,7 @@
 {
   "name": "throng",
   "short_name": "throng",
-  "description": "Every project, every terminal, one window.",
+  "description": "The IDE for people who direct agents and review their work.",
   "start_url": "/",
   "display": "browser",
   "background_color": "#172033",

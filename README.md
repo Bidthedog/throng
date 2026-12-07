@@ -1,6 +1,8 @@
 # <img src="icon/icon-transparent.svg" width="23" height="32" alt="t">hrong
 
-**Every project, every terminal, one window.**
+**The IDE for people who direct agents and review their work.**
+
+Every project, every terminal, one window.
 
 🌐 **[throng-ide.com](https://throng-ide.com)**
 
@@ -37,24 +39,26 @@
 [![Last commit in master](https://img.shields.io/github/last-commit/Bidthedog/throng/master)](https://github.com/Bidthedog/throng/commits/master)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen)](CONTRIBUTING.md)
 
-throng is a themeable desktop workspace for people who live in the command line. Give each project its own
-folder and colour, then build it a home: tabs and split panels holding real PowerShell, Git Bash
-and CMD terminals beside a code editor, a live file tree and rendered previews, arranged the way you
-think and restored exactly as you left it. Terminals run in a background service, so closing the
-window never kills a build, a server or an AI agent mid-task — reopen throng and they are still
-there, scrollback and all. Switch projects in a keystroke, tear a tab off onto a second monitor, and
-run a dozen agents across a dozen repositories without losing track of any of them.
+throng is the IDE for people who direct AI agents and review their work. You run several agent-driven
+projects at once, each with its own folder, colour and layout of terminals, editors and rich previews,
+and you switch between them in a keystroke without losing your place. The agents write the code in
+throng's terminals. You write the specs, read the plans and review what comes back in live Markdown,
+Mermaid, CSV, PDF and HTML previews. Terminals run in a background service, so closing the window never
+kills an agent mid-task: reopen throng and every session is still there, scrollback and all.
 
 <!-- VIDEO: whistle-stop tour of throng (v1.0.0), tracked in #445. Embed it here. -->
 
 ## The problem it solves
 
-A serious day of development means an IDE, a scatter of terminal windows in different shells, a
-handful of Explorer folders and, more and more, several AI agents each working in their own
-directory — spread across a taskbar with no idea which window belongs to which project. Close the
-wrong one and a long-running job dies with it. throng pulls all of that into one keyboard-first
-window where every project is its own isolated space, and nothing you start is lost when the window
-goes away.
+AI-driven development swaps typing for switching. One agent drafts a spec in one repository, another
+works through a plan in a second, and a third has finished and waits for your review in a project you
+last opened an hour ago. Spread that across an IDE, a scatter of terminal windows and a browser full of
+rendered docs, and keeping track tires you faster than the reviewing does. throng gives each project one
+place for its agents, its specs and their rendered output, puts it back as you left it, and marks the
+project that needs you next. Your attention goes on judgement, and none of it on finding your place.
+
+Pair throng with a spec-driven workflow such as [Spec Kit](https://github.com/github/spec-kit) and the
+whole loop runs in one window: write the spec, let the agents plan and build, review the result.
 
 ## Features
 

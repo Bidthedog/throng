@@ -193,7 +193,7 @@ linux:
   category: Development
   executableName: throng
   maintainer: Christopher Sebok <throng@users.noreply.github.com>
-  synopsis: Project-first terminal and agent workspace
+  synopsis: The IDE for people who direct agents and review their work
   # The tar.gz target has no block of its own, so its name lives here, as the Windows zip's does.
   artifactName: throng-${version}-linux-x64.${ext}
   desktop:
