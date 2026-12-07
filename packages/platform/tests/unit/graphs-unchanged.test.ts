@@ -72,6 +72,8 @@ const BOUND_AFTER_070 = new Set([
   'markdown.expandAllInside',
   // 083 Phase 1: Settings takes Ctrl+, on Windows and Linux, a chord no other command holds.
   'app.settings',
+  // 083 slice 2: Copy line down takes Ctrl+D in the editor, a chord no command held there.
+  'editor.copyLineDown',
 ]);
 
 /**

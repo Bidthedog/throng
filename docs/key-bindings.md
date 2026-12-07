@@ -993,11 +993,11 @@ Duplicate the current line or selection above it. Unbound by default.
 
 `editor.copyLineDown`
 
-Duplicate the current line or selection below it. Unbound by default.
+Duplicate the current line or selection below it.
 
-**Default:** *(unbound)* · **Scope:** Editor
+**Default:** `Ctrl+D` · **Scope:** Editor
 
-VS Code duplicates a line on `Shift+Alt+ArrowUp` / `ArrowDown`, which throng gives to column select (`editor.columnSelectUp` and `editor.columnSelectDown`); bind these two to whatever suits you. Both are on the editor's right-click menu.
+VS Code duplicates a line on `Shift+Alt+ArrowUp` / `ArrowDown`, which throng gives to column select (`editor.columnSelectUp` and `editor.columnSelectDown`), so Copy line down takes `Ctrl+D`, as in JetBrains' editors. Copy line up is unbound. Both are on the editor's right-click menu.
 
 ### Convert to LF
 

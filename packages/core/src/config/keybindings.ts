@@ -917,10 +917,12 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     // enough to spend a chord on by default.
     'editor.reopenWithEncoding': [],
     'editor.changeEncoding': [],
-    // 083 re-plan rows 18 and 20: unbound, reached from the menus; VS Code's duplicate-line chord is column select's.
+    // 083 re-plan rows 18 and 20: reached from the menus; VS Code's duplicate-line chord is column select's, so copy
+    // line down takes JetBrains' Ctrl+D (the maintainer, 2026-12-07). CodeMirror's search keymap, which puts Mod-d on
+    // select-next-occurrence, is not loaded.
     'editor.setLanguage': [],
     'editor.copyLineUp': [],
-    'editor.copyLineDown': [],
+    'editor.copyLineDown': ['Ctrl+D'],
     'editor.convertLineEndingsToCr': [],
     'editor.insertLineBreakLf': [],
     'editor.insertLineBreakCr': [],
