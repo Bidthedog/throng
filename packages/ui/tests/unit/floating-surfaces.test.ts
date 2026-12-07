@@ -164,6 +164,8 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'chrome — the keyboard section box over the tab strip, whose tabs paint over its outline (theme.css): an element inset over its own strip, clamped to it by construction, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.preview-diagram-frame':
     'chrome — 054 FR-046l / FR-032: a diagram\'s focus ring and its Find in Files reveal mark (preview/diagram/diagram.css), ::after / ::before overlays inset over their own diagram box, which clips them (overflow: hidden), `pointer-events: none`; anchored to nothing, so nothing to flip away from',
+  '.preview-diagram-frame--in-pane':
+    'chrome — the same diagram focus ring as `.preview-diagram-frame` above, drawn always for a diagram in Focus Mode (preview/diagram/diagram.css): an ::after overlay inset over its own diagram box, `pointer-events: none`; anchored to nothing, so nothing to flip away from',
   '.preview-diagram-host--revealed':
     'chrome — 054 FR-032\'s reveal mark, selected through the host it marks (`.preview-diagram-host--revealed .preview-diagram-frame::before`): the same inset overlay over its own diagram box as `.preview-diagram-frame` above',
   '.preview-pdf__toolbar':

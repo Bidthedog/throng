@@ -24,7 +24,10 @@ describe('diagram.css', () => {
   // Keyboard only, and only a diagram inside a document (the maintainer, 2026-12-07): with the pointer only the panel's
   // frame is highlighted, and in Panel Body Mode the panel's body box is the one ring round a diagram that fills it.
   it('rings a diagram inside a document while the keyboard is in it, above the diagram', () => {
-    const ring = rule('.preview-diagram-frame:not(.preview-diagram-frame--fills):has(:focus-visible)::after');
+    // One rule for both: a diagram in a document under the keyboard, and a diagram in Focus Mode, which stands in for its
+    // panel and so always draws the frame, mouse or keyboard (B8 measures it).
+    expect(css).toContain('.preview-diagram-frame:not(.preview-diagram-frame--fills):has(:focus-visible)::after,\n.preview-diagram-frame--in-pane::after {');
+    const ring = rule('.preview-diagram-frame--in-pane::after');
     expect(ring).toMatch(/border:\s*var\(--focus-ring-width\) solid var\(--panel-border-colour, var\(--throng-colour-activePanelBorder\)\)/);
     expect(ring).toMatch(/border-radius:\s*var\(--focus-ring-radius\)/);
     expect(ring).toMatch(/position:\s*absolute/);
