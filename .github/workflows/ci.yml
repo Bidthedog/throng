@@ -92,7 +92,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: ESLint
         run: npm run lint
       - name: TypeScript type-check
@@ -115,7 +115,7 @@ jobs:
       - name: Prepare the runner
         run: sudo scripts/ci-linux-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Unit tests
@@ -141,7 +141,7 @@ jobs:
       - name: Prepare the runner
         run: sudo scripts/ci-linux-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Component tests
@@ -166,7 +166,7 @@ jobs:
       - name: Prepare the runner
         run: sudo scripts/ci-linux-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Build (daemon dist + BUILD_ID)
@@ -196,7 +196,7 @@ jobs:
       - name: Prepare the runner
         run: sudo scripts/ci-linux-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Integration tests (critical path)
@@ -235,7 +235,7 @@ jobs:
       - name: Prepare the runner
         run: sudo scripts/ci-linux-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Run the changed specs

@@ -93,7 +93,7 @@ jobs:
       - name: Install createrepo_c
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends createrepo-c
       - name: Install the harness (no native builds)
-        run: npm ci --ignore-scripts
+        run: node scripts/ci-install.mjs --ignore-scripts
       - name: Build @throng/core to resolve the artifacts
         run: npx tsc -b packages/core
       - name: Download the .deb
@@ -222,7 +222,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Build (@throng/core for the gate + checksum)
         run: npm run build
       # The pipeline's artifacts are this run's own: nothing crosses runs.

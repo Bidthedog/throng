@@ -189,7 +189,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies (no native builds)
-        run: npm ci --ignore-scripts
+        run: node scripts/ci-install.mjs --ignore-scripts
       - name: Build @throng/core
         run: npx tsc -b packages/core
       # `selected` is the releases the dispatch asked for (platforms=macos-current or macos-previous), by slot, so no label is
@@ -280,7 +280,7 @@ jobs:
           cache: npm
       # Scripts are skipped (no native build) and only @throng/core is compiled: the declaration is all this job reads.
       - name: Install dependencies (no native builds)
-        run: npm ci --ignore-scripts
+        run: node scripts/ci-install.mjs --ignore-scripts
       - name: Build @throng/core
         run: npx tsc -b packages/core
       - name: Emit the matrix
@@ -317,7 +317,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: ESLint
         if: needs.plan.outputs.stage_lint == 'true'
         run: npm run lint
@@ -360,7 +360,7 @@ jobs:
           "TEMP=$env:RUNNER_TEMP" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TMP=$env:RUNNER_TEMP"  | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Run ${{ matrix.layer }}
@@ -408,7 +408,7 @@ jobs:
       - name: Prepare the runner
         run: sudo scripts/ci-linux-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Run ${{ matrix.layer }}
@@ -456,7 +456,7 @@ jobs:
       - name: Prepare the runner
         run: scripts/ci-macos-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Run ${{ matrix.layer }}
@@ -519,7 +519,7 @@ jobs:
           "TEMP=$env:RUNNER_TEMP" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TMP=$env:RUNNER_TEMP"  | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       # LOAD-BEARING: a hosted runner's virtual display starts at 1024x768, and several specs assert layout that only holds
@@ -596,7 +596,7 @@ jobs:
       - name: Prepare the runner
         run: sudo scripts/ci-linux-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Run E2E shard ${{ matrix.shard }}
@@ -667,7 +667,7 @@ jobs:
       - name: Prepare the runner
         run: scripts/ci-macos-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Run E2E shard ${{ matrix.shard }}
@@ -736,7 +736,7 @@ jobs:
       - name: Prepare the runner
         run: scripts/ci-macos-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Build
@@ -780,7 +780,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Build
@@ -837,7 +837,7 @@ jobs:
           "TEMP=$env:RUNNER_TEMP" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TMP=$env:RUNNER_TEMP"  | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Set screen resolution to 1920x1080
@@ -892,7 +892,7 @@ jobs:
           check-latest: true
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Read product version
@@ -987,7 +987,7 @@ jobs:
       - name: Install rpmbuild
         run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Package (build + stage runtime + electron-builder targets)
@@ -1072,7 +1072,7 @@ jobs:
           check-latest: true
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       # electron-builder downloads its DMG and zip tools from GitHub's release downloads mid-build, with no retry of its
@@ -1174,7 +1174,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Build (@throng/core for the verify harness)
         run: npm run build
       - name: Download the artifact
@@ -1247,7 +1247,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Build (@throng/core for the verify harness)
         run: npm run build
       - name: Download the artifacts
@@ -1320,7 +1320,7 @@ jobs:
           node-version: 24
       # Only the harness runs from this checkout. Nothing here may stand in for what a package has to bring.
       - name: Install the harness (no native builds)
-        run: npm ci --ignore-scripts
+        run: node scripts/ci-install.mjs --ignore-scripts
       - name: Build @throng/core and @throng/platform-node for the harness
         run: npx tsc -b packages/core packages/platform-node
       - name: Download the package
@@ -1409,7 +1409,7 @@ jobs:
         with:
           node-version: 24
       - name: Install the harness (no native builds)
-        run: npm ci --ignore-scripts
+        run: node scripts/ci-install.mjs --ignore-scripts
       - name: Build @throng/core for the harness
         run: npx tsc -b packages/core
       - name: Download the package
@@ -1463,7 +1463,7 @@ jobs:
         with:
           node-version: 24
       - name: Install the harness (no native builds)
-        run: npm ci --ignore-scripts
+        run: node scripts/ci-install.mjs --ignore-scripts
       - name: Build @throng/core and @throng/platform-node for the harness
         run: npx tsc -b packages/core packages/platform-node
       - name: Download the copy
@@ -1547,7 +1547,7 @@ jobs:
           check-latest: true
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       # MT-08 needs an OLDER build of this branch's setup: the same sources with the version set to 0.9.0, on this runner's
       # copy only (nothing is committed or published).
       - name: Build the older setup (MT-08)
@@ -1651,7 +1651,7 @@ jobs:
         if: runner.os == 'macOS'
         run: scripts/ci-macos-setup.sh
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Install Electron's binary
         uses: ./.github/actions/install-electron
       - name: Set screen resolution to 1920x1080
@@ -1705,7 +1705,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/ci-install.mjs
       - name: Build (@throng/core for the gate and the renderer)
         run: npm run build
       - name: Download the artifacts
