@@ -537,6 +537,31 @@ describe('Fit (FR-046a, FR-046c)', () => {
     expect(frame().classList.contains('preview-diagram-frame--scrolls')).toBe(false);
   });
 
+  // The maintainer, 2026-12-07: Fit is a view the frame is in, so its button says when it is, in every view toolbar.
+  it('says Fit is pressed while the view is fitted, and not once a zoom leaves it', () => {
+    const { button } = mount(800, 300);
+    expect(button('Fit diagram')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button('Zoom in'));
+    expect(button('Fit diagram')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(button('Zoom 100%'));
+    expect(button('Fit diagram')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(button('Fit diagram'));
+    expect(button('Fit diagram')).toHaveAttribute('aria-pressed', 'true');
+    // Pressed again it stays fitted, as a view button does.
+    fireEvent.click(button('Fit diagram'));
+    expect(button('Fit diagram')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says Fit is pressed for a picture that opened fitted, larger than its panel, and not for one opened at 100%', () => {
+    const large = mountScrolling(800, 100, { initialMode: 'open' });
+    expect(large.button('Fit picture')).toHaveAttribute('aria-pressed', 'true');
+    document.body.replaceChildren();
+    const small = mountScrolling(100, 100, { initialMode: 'open' });
+    expect(small.button('Fit picture')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(small.button('Fit picture'));
+    expect(small.button('Fit picture')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('returns to the fit view after a zoom', () => {
     const { frame, button } = mount(800, 300);
     fireEvent.click(button('Zoom in'));

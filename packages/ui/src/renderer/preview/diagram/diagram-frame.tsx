@@ -284,6 +284,9 @@ export function DiagramFrame({
   // overflowed by under a pixel, both scrollbars appeared, the narrower viewport fitted smaller, the scrollbars went,
   // and the picture refitted — every 150ms, for as long as the panel stayed open.
   const fitted = view.mode !== 'zoom';
+  // Fit is a view the frame is in, and its button says so (the maintainer, 2026-12-07): chosen, or the opening view
+  // where that is Fit (a drawing larger than its viewport).
+  const fitPressed = view.mode === 'fit' || (view.mode === 'open' && fitScale <= 1);
   const overflowX = !fitted && size.width > 0 && natural.width * scale > size.width;
   const overflowY = !fitted && boxHeight > 0 && natural.height * scale > boxHeight;
   const overflowRef = useRef({ x: overflowX, y: overflowY });
@@ -664,7 +667,7 @@ export function DiagramFrame({
   const inside = (
     <>
       <div className="preview-diagram-frame__toolbar" role="toolbar" aria-label={`${noun} view`}>
-        <IconButton token="diagramFit" title={titles.fit} onClick={onFit} />
+        <IconButton token="diagramFit" title={titles.fit} onClick={onFit} ariaPressed={fitPressed} />
         <IconButton token="zoomIn" title={titles.zoomIn} onClick={() => zoomBy(ZOOM_STEP)} />
         <IconButton token="diagramZoomReset" title={titles.actual} onClick={onZoomActual} />
         <IconButton token="zoomOut" title={titles.zoomOut} onClick={() => zoomBy(1 / ZOOM_STEP)} />
