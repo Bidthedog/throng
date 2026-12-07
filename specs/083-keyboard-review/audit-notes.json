@@ -60,15 +60,15 @@
     "vscode": "Ctrl+]"
   },
   "editor.insertLineBreakCr": {
-    "menu": "Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (CR)",
+    "menu": "Editor body menu ▸ Insert Line Break (CR)",
     "vscode": null
   },
   "editor.insertLineBreakCrlf": {
-    "menu": "Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (CRLF)",
+    "menu": "Editor body menu ▸ Insert Line Break (CRLF)",
     "vscode": null
   },
   "editor.insertLineBreakLf": {
-    "menu": "Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (LF)",
+    "menu": "Editor body menu ▸ Insert Line Break (LF)",
     "vscode": null
   },
   "editor.outdentLines": {

@@ -79,13 +79,13 @@ family; **unbound**, no default on any platform.
 | `editor.convertLineEndingsToCr` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ CR; Editor status bar ▸ Line-ending indicator ▸ CR | – | unbound |
 | `editor.convertLineEndingsToCrlf` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ CRLF; Editor status bar ▸ Line-ending indicator ▸ CRLF | – | unbound |
 | `editor.convertLineEndingsToLf` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ LF; Editor status bar ▸ Line-ending indicator ▸ LF | – | unbound |
-| `editor.copyLineDown` | – | = | – | Editor body menu ▸ Copy Line Down | Shift+Alt+ArrowDown | unbound |
+| `editor.copyLineDown` | `Ctrl+D` | = | `Meta+D` | Editor body menu ▸ Copy Line Down | Shift+Alt+ArrowDown |  |
 | `editor.copyLineUp` | – | = | – | Editor body menu ▸ Copy Line Up | Shift+Alt+ArrowUp | unbound |
 | `editor.cutLine` | `Ctrl+X` | = | `Meta+X` | – | Ctrl+X |  |
 | `editor.indentLines` | `Tab` | = | `Tab` | – | Ctrl+] |  |
-| `editor.insertLineBreakCr` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (CR) | – | unbound |
-| `editor.insertLineBreakCrlf` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (CRLF) | – | unbound |
-| `editor.insertLineBreakLf` | – | = | – | Panel title menu ▸ Line Endings (…) ▸ Insert Line Break (LF) | – | unbound |
+| `editor.insertLineBreakCr` | – | = | – | Editor body menu ▸ Insert Line Break (CR) | – | unbound |
+| `editor.insertLineBreakCrlf` | – | = | – | Editor body menu ▸ Insert Line Break (CRLF) | – | unbound |
+| `editor.insertLineBreakLf` | – | = | – | Editor body menu ▸ Insert Line Break (LF) | – | unbound |
 | `editor.outdentLines` | `Shift+Tab` | = | `Shift+Tab` | – | Ctrl+[ |  |
 | `editor.print` | `Ctrl+P` | = | `Meta+P` | Panel title menu ▸ Print… | – |  |
 | `editor.reopenWithEncoding` | – | = | – | Panel title menu ▸ Encoding (…) ▸ Reopen with Encoding…; Editor status bar ▸ Encoding indicator ▸ Reopen with Encoding… | – | unbound |
