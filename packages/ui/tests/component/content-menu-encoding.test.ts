@@ -7,8 +7,9 @@
  *
  * Two items in the `viewState` section beside Set Language, each naming the current state and holding the
  * indicator's own list: **Encoding** — every encoding, the current one marked, then Reopen with Encoding…;
- * **Line Endings** — LF, CR, CRLF and Mixed (never selectable), then Insert Line Break (LF) / (CR) / (CRLF).
- * They are the route that survives a hidden status bar, and each command runs from its chord once bound.
+ * **Line Endings** — LF, CR, CRLF and Mixed (never selectable). They are the route that survives a hidden status
+ * bar, and each command runs from its chord once bound. Insert Line Break (LF) / (CR) / (CRLF) acts at the caret, so it
+ * is the BODY menu's, after Copy Line Up and Copy Line Down (the maintainer, 2026-12-07).
  */
 import { EditorSelection } from '@codemirror/state';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -52,10 +53,14 @@ const LINE_ENDING_ROWS = [
   'menu-item-line-ending-cr',
   'menu-item-line-ending-crlf',
   'menu-item-line-ending-mixed',
-  'menu-item-insert-line-break-lf',
-  'menu-item-insert-line-break-cr',
-  'menu-item-insert-line-break-crlf',
 ];
+const INSERT_ROWS = ['menu-item-insert-line-break-lf', 'menu-item-insert-line-break-cr', 'menu-item-insert-line-break-crlf'];
+
+/** The editor's body menu: right-click its content. */
+async function openBodyMenu(h: Awaited<ReturnType<typeof mount>>): Promise<void> {
+  fireEvent.contextMenu(h.content());
+  await screen.findByTestId('context-menu');
+}
 
 /** The rows of the flyout a parent item opened — its own `ul`, not the root's. */
 const submenuRows = (parent: HTMLElement): string[] =>
@@ -124,13 +129,23 @@ describe('the Encoding and Line Endings items (059 FR-058)', () => {
     );
   });
 
-  it('Line Endings holds LF / CR / CRLF / Mixed then Insert Line Break (LF) / (CR) / (CRLF)', async () => {
+  it('Line Endings holds LF / CR / CRLF / Mixed, and no Insert Line Break', async () => {
     const h = await mount();
     const parent = await openSubmenu(h, 'menu-item-Line Endings');
     expect(submenuRows(parent)).toEqual(LINE_ENDING_ROWS);
     expect(screen.getByTestId('menu-item-line-ending-crlf')).toHaveTextContent(/^CRLF$/);
     expect(screen.getByTestId('menu-item-line-ending-crlf')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('menu-item-line-ending-mixed')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('the body menu holds Insert Line Break (LF) / (CR) / (CRLF), straight after Copy Line Down', async () => {
+    const h = await mount();
+    await openBodyMenu(h);
+    const rows = [...document.querySelectorAll('[data-testid="context-menu"] [data-testid^="menu-item-"]')].map((r) =>
+      r.getAttribute('data-testid'),
+    );
+    const at = rows.indexOf('menu-item-Copy Line Down');
+    expect(rows.slice(at + 1, at + 4)).toEqual(INSERT_ROWS);
     // The key binder's labels, so the menu and the bindings editor name the command alike.
     expect(screen.getByTestId('menu-item-insert-line-break-cr')).toHaveTextContent(/^Insert Line Break \(CR\)$/);
   });
@@ -157,6 +172,11 @@ describe('the Encoding and Line Endings items (059 FR-058)', () => {
     expect(screen.getByTestId('menu-item-line-ending-lf')).toHaveTextContent('Ctrl+Alt+L');
     expect(screen.getByTestId('menu-item-line-ending-cr')).toHaveTextContent('Ctrl+Alt+M');
     expect(screen.getByTestId('menu-item-line-ending-crlf')).toHaveTextContent('Ctrl+Alt+K');
+  });
+
+  it('shows Insert Line Break’s chord on the body menu once bound (FR-041)', async () => {
+    const h = await mount({ keybindings: CHORDS });
+    await openBodyMenu(h);
     expect(screen.getByTestId('menu-item-insert-line-break-crlf')).toHaveTextContent('Ctrl+Alt+J');
   });
 });
@@ -164,7 +184,7 @@ describe('the Encoding and Line Endings items (059 FR-058)', () => {
 describe('Insert Line Break (059 FR-061)', () => {
   it('from the menu: a line break at the caret, dispatched with its chosen ending', async () => {
     const h = await mount();
-    await openSubmenu(h, 'menu-item-Line Endings');
+    await openBodyMenu(h);
     fireEvent.click(screen.getByTestId('menu-item-insert-line-break-lf'));
     await waitFor(() =>
       expect(h.dispatched).toContainEqual(expect.objectContaining({ insertedLineEnding: 'lf' })),

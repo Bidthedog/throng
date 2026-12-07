@@ -57,10 +57,10 @@ export interface EditorFormatMenuArgs {
    */
   encoding?: EncodingMenuArgs & { changeChord?: string };
   /**
-   * 059 FR-058, FR-061 — the Line Endings item after it: the indicator's list plus Insert Line Break (LF) /
-   * (CR) / (CRLF). Absent draws none.
+   * 059 FR-058 — the Line Endings item after it: the indicator's list, which converts the whole file. Insert Line Break
+   * acts on the line at the caret, so it is the body menu's (the maintainer, 2026-12-07). Absent draws none.
    */
-  lineEndings?: LineEndingMenuArgs & { insert: InsertLineBreakArgs };
+  lineEndings?: LineEndingMenuArgs;
 }
 
 /**
@@ -118,7 +118,7 @@ export function editorFormatItems(args: EditorFormatMenuArgs, group?: string): M
             label: `Line Endings (${lineEndingLabel(args.lineEndings.lineEnding, args.lineEndings.mixed)})`,
             testId: 'menu-item-Line Endings',
             ...placed,
-            submenu: [...lineEndingMenuItems(args.lineEndings), ...insertLineBreakItems(args.lineEndings.insert)],
+            submenu: lineEndingMenuItems(args.lineEndings),
           },
         ]
       : []),
@@ -155,6 +155,11 @@ export interface ContentMenuArgs {
   gotoLine: { open: () => void; chord?: string };
   /** 083 re-plan row 18 — the chords `editor.copyLineUp` / `editor.copyLineDown` are bound to now; both ship unbound. */
   copyLineChords?: { up?: string; down?: string };
+  /**
+   * 059 FR-061 — Insert Line Break (LF) / (CR) / (CRLF), on the body menu because each inserts at the caret (the
+   * maintainer, 2026-12-07; the title menu keeps the whole-file conversions). Absent draws none.
+   */
+  insertLineBreak?: InsertLineBreakArgs;
   /**
    * v1 review (#732), superseding 043 FR-015's placement — Find and Replace act on the text, so the body menu offers
    * them. Absent draws none (a builder test that does not care).
@@ -311,14 +316,14 @@ export function lineEndingMenuItems(a: LineEndingMenuArgs): MenuAction[] {
 /**
  * 059 FR-061 — Insert Line Break (LF) / (CR) / (CRLF), the content menu's explicit route to a mixed document:
  * a line break with THAT ending at each caret, as an ordinary undoable edit. Enter keeps the dominant ending.
- * Labelled as the key binder names the three commands, so the two surfaces agree; a group of their own below
- * the conversions, because they change one line rather than every one.
+ * Labelled as the key binder names the three commands, so the two surfaces agree. On the body menu, in a group of
+ * their own after Copy Line Up and Copy Line Down: they change the line at the caret, not the whole file.
  */
 export function insertLineBreakItems(a: InsertLineBreakArgs): MenuAction[] {
   return ENDING_ORDER.map((ending) => ({
     label: `Insert Line Break (${ENDING_NAME[ending]})`,
     testId: `menu-item-insert-line-break-${ending}`,
-    section: 'viewState' as const,
+    section: 'content' as const,
     group: 'insert',
     shortcut: a.chords?.[ending],
     onClick: () => a.insert(ending),
@@ -467,6 +472,7 @@ export function editorContentMenu(args: ContentMenuArgs): MenuAction[] {
         view.focus();
       },
     },
+    ...(args.insertLineBreak !== undefined ? insertLineBreakItems(args.insertLineBreak) : []),
     /*
      * v1 review (#732), superseding 043 FR-015's placement — Find and Replace, in Content because both act on the
      * text: Find moves the caret through it and Replace rewrites it. A group of their own below Undo / Redo. Each

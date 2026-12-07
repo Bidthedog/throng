@@ -43,7 +43,7 @@ describe('an editor’s title menu draws its format rows (v1 review, #732)', () 
     languageName: 'TypeScript',
     resetLanguage: { enabled: false, reset: noop },
     encoding: { current: { encoding: 'utf8' as const, hasBom: false }, canReopen: true, change: noop, openReopenPicker: noop, changeChord: 'Ctrl+Alt+E' },
-    lineEndings: { lineEnding: 'lf' as const, mixed: false, convert: vi.fn(), insert: { insert: noop } },
+    lineEndings: { lineEnding: 'lf' as const, mixed: false, convert: vi.fn() },
   };
 
   it('opens the type group with Set Language…, Reset Language, Encoding ▸ and Line Endings ▸, ahead of Split', () => {
@@ -56,7 +56,8 @@ describe('an editor’s title menu draws its format rows (v1 review, #732)', () 
     expect(rows.every((r) => r.section === 'viewState' && r.group === 'panelType')).toBe(true);
     expect(rows[1]!.disabled).toBe(true);
     expect(rows[2]!.shortcut).toBe('Ctrl+Alt+E');
-    expect(rows[3]!.submenu?.map((r) => r.label)).toContain('Insert Line Break (CRLF)');
+    // The whole-file conversions only: Insert Line Break acts at the caret, so the body menu has it.
+    expect(rows[3]!.submenu?.map((r) => r.label)).toEqual(['LF', 'CR', 'CRLF', 'Mixed']);
   });
 
   it('runs the conversion the Line Endings row names', () => {

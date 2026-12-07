@@ -1978,14 +1978,6 @@ export function useEditor(params: UseEditorParams): void {
                 cr: firstBinding(kb, 'editor.convertLineEndingsToCr'),
                 crlf: firstBinding(kb, 'editor.convertLineEndingsToCrlf'),
               },
-              insert: {
-                insert: (ending: LineEndingTarget) => void insertLineBreak(ending),
-                chords: {
-                  lf: firstBinding(kb, 'editor.insertLineBreakLf'),
-                  cr: firstBinding(kb, 'editor.insertLineBreakCr'),
-                  crlf: firstBinding(kb, 'editor.insertLineBreakCrlf'),
-                },
-              },
             },
           },
         };
@@ -2344,6 +2336,15 @@ export function useEditor(params: UseEditorParams): void {
                   copyLineChords: {
                     up: firstBinding(keybindingsRef.current, 'editor.copyLineUp'),
                     down: firstBinding(keybindingsRef.current, 'editor.copyLineDown'),
+                  },
+                  // 059 FR-061 — Insert Line Break, here because it acts at the caret (the maintainer, 2026-12-07).
+                  insertLineBreak: {
+                    insert: (ending: LineEndingTarget) => void getEditorActions(panelId)?.insertLineBreak?.(ending),
+                    chords: {
+                      lf: firstBinding(keybindingsRef.current, 'editor.insertLineBreakLf'),
+                      cr: firstBinding(keybindingsRef.current, 'editor.insertLineBreakCr'),
+                      crlf: firstBinding(keybindingsRef.current, 'editor.insertLineBreakCrlf'),
+                    },
                   },
                   /*
                    * v1 review (#732) — Find and Replace, the same store actions the chords run (`search.find`,
