@@ -34,7 +34,7 @@ describe('the PowerShell key statement', () => {
 
   it('survives argv: no double quote and no control character', () => {
     expect(POWERSHELL_KEYS).not.toContain('"');
-    expect(/[\u0000-\u001f]/.test(POWERSHELL_KEYS)).toBe(false);
+    expect([...POWERSHELL_KEYS].some((c) => c.charCodeAt(0) < 0x20)).toBe(false);
   });
 
   it('goes to both PowerShells and to no other shell', () => {
