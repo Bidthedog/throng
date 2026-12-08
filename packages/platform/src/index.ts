@@ -309,7 +309,8 @@ const linuxServices = (programs: IExternalProgramResolver): PlatformServices => 
   hasTaskbarOverlay: false,
   volumeRoots: () => new LinuxVolumeRoots(),
   // 062 FR-028: XWayland by default, where window placement and tear-off behave as on the other platforms.
-  displaySwitches: (nativeWayland) => (nativeWayland ? [] : [['ozone-platform', 'x11']]),
+  // Native Wayland cannot use Vulkan, and Chromium logged an error on every start before falling back to GL.
+  displaySwitches: (nativeWayland) => (nativeWayland ? [['disable-features', 'Vulkan']] : [['ozone-platform', 'x11']]),
   lookupHolder: linuxLookupHolder,
   startupRefusal: () => linuxStartupRefusal(),
   installedVersion: (execPath) => new LinuxInstalledVersion(execPath),

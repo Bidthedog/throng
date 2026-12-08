@@ -42,7 +42,7 @@ describe('selectPlatform (062 FR-007, FR-050)', () => {
 
   it('asks for XWayland on Linux unless the user chose native Wayland, and nothing on Windows (FR-028)', () => {
     expect(selectPlatform('linux').displaySwitches(false)).toEqual([['ozone-platform', 'x11']]);
-    expect(selectPlatform('linux').displaySwitches(true)).toEqual([]);
+    expect(selectPlatform('linux').displaySwitches(true)).toEqual([['disable-features', 'Vulkan']]);
     expect(selectPlatform('win32').displaySwitches(false)).toEqual([]);
   });
 
