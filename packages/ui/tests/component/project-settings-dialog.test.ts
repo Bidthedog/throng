@@ -551,6 +551,17 @@ describe('two sections under the unchanged title (FR-035)', () => {
     expect(note).toHaveTextContent(DEFAULT_APP_SETTINGS.search.inFiles.excludeGlobs[0]!);
   });
 
+  it('says which lists Quick Open leaves out, under each section (#827)', async () => {
+    const { user, onClose } = await mount(p);
+    await openProject(user, 'open-p1', onClose);
+    expect(within(explorerSection()).getByTestId('project-settings-quick-open-note')).toHaveTextContent(
+      "Quick Open leaves out this project's list and the global one.",
+    );
+    expect(within(searchSection()).getByTestId('project-settings-search-quick-open-note')).toHaveTextContent(
+      "Quick Open leaves out this project's list, but not the global one.",
+    );
+  });
+
   it('says so, in words, when nothing is hidden from search', async () => {
     const { user, onClose } = await mount([project('p1', 'Demo', ['a.txt'])]);
     await openProject(user, 'open-p1', onClose);

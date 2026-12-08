@@ -91,6 +91,7 @@ describe('#482 — a changed file costs work proportional to the change', () => 
       new NodeFileWatcher(150),
       () => [],
       () => [],
+      () => [],
       (_id, payload) => sent.push(payload),
       { quietMs: QUIET_MS, reconcileMaxWaitMs: 10_000 },
     );
@@ -142,6 +143,7 @@ describe('#482 — the targeted rescan alone keeps the index current', () => {
       counted.fs,
       new NodeFileWatcher(150),
       () => globs,
+      () => [],
       () => [],
       (_id, payload) => sent.push(payload),
       { quietMs: 60_000, reconcileMaxWaitMs: 60_000 },

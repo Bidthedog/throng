@@ -18,8 +18,9 @@ import './project-settings.css';
  *
  * 060 #532 gives it two sections, because a project now hides things from two places: the File
  * Explorer (`hiddenPaths`, which also governs Quick Open and the file index) and Find & Replace
- * (`searchExcludeGlobs`, which governs only the search). Each section is a heading, an add row, a list
- * in its OWN scroll container, and a note naming the global list that also applies to it.
+ * (`searchExcludeGlobs`, which governs the search and, since #827, Quick Open too). Each section is a
+ * heading, an add row, a list in its OWN scroll container, a note naming the global list that also
+ * applies to it, and a note saying which of the two lists Quick Open leaves out.
  *
  * 074 FR-072a adds a third, "Safe HTML preview sources" (`htmlSafeSources`): the remote https origins an HTML
  * Preview in this project may load stylesheets, fonts and images from, beside the global preference.
@@ -286,6 +287,9 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
           <div className="project-settings__globals" data-testid="project-settings-globals">
             <p className="project-settings__globals-desc">The global exclusions in Preferences apply as well, to every project:</p>
             <p className="project-settings__globs">{globs.join(', ') || 'none'}</p>
+            <p className="project-settings__globals-desc" data-testid="project-settings-quick-open-note">
+              Quick Open leaves out this project&apos;s list and the global one.
+            </p>
           </div>
         </section>
 
@@ -339,6 +343,10 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
           <div className="project-settings__globals" data-testid="project-settings-search-globals">
             <p className="project-settings__globals-desc">The search exclusion list in Preferences applies as well, to every project:</p>
             <p className="project-settings__globs">{searchGlobs.join(', ') || 'none'}</p>
+            {/* #827 — the project's own list reaches Quick Open; the global one hides build output users open by name. */}
+            <p className="project-settings__globals-desc" data-testid="project-settings-search-quick-open-note">
+              Quick Open leaves out this project&apos;s list, but not the global one.
+            </p>
           </div>
         </section>
 

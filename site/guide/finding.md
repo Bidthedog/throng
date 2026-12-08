@@ -21,8 +21,10 @@ so `src/app` finds `src/renderer/app.tsx`, and it ranks the closest matches firs
 3. Choose whether it opens in this editor or a new one, then press **Enter**. **Esc**, the **✕** or a click on the
    dimmed window closes it.
 
-When the file you want sits in a folder the project hides, say `dist`, press **Show project-scoped hidden files**
-beside the **?** in the title bar. It holds for that one search.
+Quick Open leaves out whatever the File Explorer hides and whatever Find in Files skips, in this project and in
+every project. When the file you want sits in one of those folders, press **Show this project's hidden and search-excluded files** beside the
+**?** in the title bar. It holds for that one search. To list them every time, turn off
+[Quick Open hides excluded files](../../docs/preferences.md#editor.navigation.quickOpenExcludeHidden).
 
 ## Find and replace in a file
 

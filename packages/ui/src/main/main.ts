@@ -2060,7 +2060,7 @@ if (isPrimaryInstance)
   let attentionOnProjectsListed: ((projectIds: ReadonlySet<string>) => void) | null = null;
   const sameHidden = (a: readonly string[], b: readonly string[]): boolean =>
     a.length === b.length && a.every((v, i) => v === b[i]);
-  /** Re-list from the daemon; answer with the roots whose hidden set ACTUALLY changed. */
+  /** Re-list from the daemon; answer with the roots whose hidden set or search list ACTUALLY changed. */
   const refreshProjectsCache = async (): Promise<string[]> => {
     type ListedProject = {
       id: string;
@@ -2091,13 +2091,21 @@ if (isPrimaryInstance)
       diagnostics.anonymiser.register('projectRoot', p.rootFolder, p.id);
       if (p.name) diagnostics.anonymiser.register('projectName', p.name, p.id);
       const hiddenPaths = [...(p.hiddenPaths ?? [])];
+      const searchExcludeGlobs = [...(p.searchExcludeGlobs ?? [])];
       const before = projectsByRoot.get(key);
-      if (!before || !sameHidden(before.hiddenPaths, hiddenPaths)) changed.push(p.rootFolder);
+      // #827 — Quick Open leaves out the project's search list too, so a change to it re-walks the root.
+      if (
+        !before ||
+        !sameHidden(before.hiddenPaths, hiddenPaths) ||
+        !sameHidden(before.searchExcludeGlobs, searchExcludeGlobs)
+      ) {
+        changed.push(p.rootFolder);
+      }
       projectsByRoot.set(key, {
         id: p.id,
         rootFolder: p.rootFolder,
         hiddenPaths,
-        searchExcludeGlobs: [...(p.searchExcludeGlobs ?? [])],
+        searchExcludeGlobs,
         htmlSafeSources: [...(p.htmlSafeSources ?? [])],
       });
     }
@@ -2106,7 +2114,7 @@ if (isPrimaryInstance)
       projectsByRoot.delete(key);
       // A project that has been closed still has an index for as long as a window holds it open;
       // its hidden set going away is a change like any other.
-      if (gone.hiddenPaths.length > 0) changed.push(gone.rootFolder);
+      if (gone.hiddenPaths.length > 0 || gone.searchExcludeGlobs.length > 0) changed.push(gone.rootFolder);
     }
     // 062 FR-051 — a project's hidden set or search list may have changed: the project watch re-asks what it may leave out.
     watchExclusions.clear();
@@ -2124,6 +2132,11 @@ if (isPrimaryInstance)
     projectWatcher,
     () => currentSettings.explorer.excludeGlobs,
     (root) => projectsByRoot.get(normaliseForCompare(root))?.hiddenPaths ?? [],
+    // #827 — both Find in Files lists, the global one and the project's own.
+    (root) => [
+      ...currentSettings.search.inFiles.excludeGlobs,
+      ...(projectsByRoot.get(normaliseForCompare(root))?.searchExcludeGlobs ?? []),
+    ],
     pushFileIndexUpdate,
   );
   registerFileIndexIpc(projectFileIndex);
@@ -2199,7 +2212,13 @@ if (isPrimaryInstance)
       watchExclusions.clear();
       explorerWatcher.rescope();
     }
-    if (sameHidden(previous.explorer.excludeGlobs, next.explorer.excludeGlobs)) return;
+    // #827 — Quick Open leaves out the Find in Files list too, so a change to either re-walks the index.
+    if (
+      sameHidden(previous.explorer.excludeGlobs, next.explorer.excludeGlobs) &&
+      sameHidden(previous.search.inFiles.excludeGlobs, next.search.inFiles.excludeGlobs)
+    ) {
+      return;
+    }
     projectFileIndex.refresh();
   });
   /*
