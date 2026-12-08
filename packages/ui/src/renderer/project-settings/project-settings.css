@@ -5,8 +5,8 @@
 
    069 FR-054 (#638) — its buttons, headings and field are the shared `.icon-button`, `.section-heading`
    and `.field` (theme.css), as in every other window. What is here is the dialog's own layout: one
-   right-hand column holds every button, so the Preferences shortcut, the add button and each row's
-   remove sit under one another, and each section is set apart in its own box. */
+   right-hand column holds the Preferences shortcut, the add form's submit and each row's remove, the
+   add toggle sits just left of it, and a rule separates the sections. */
 
 /* The width every button in the dialog takes, and so the width of the right-hand column. */
 .project-settings {
@@ -14,8 +14,9 @@
   /* The list keeps its scrollbar's gutter whether or not it scrolls (`scrollbar-gutter: stable`), so a
      row's remove button sits this far in from the box's edge; every other row is inset the same. */
   --ps-gutter: var(--throng-size-scrollbar, 12px);
+  /* Wide enough that a global list reads on a line or two rather than wrapping after a few entries. */
+  width: min(56rem, calc(100vw - 4rem));
   min-width: 30rem;
-  max-width: 44rem;
   max-height: calc(100vh - 4rem);
   display: flex;
   flex-direction: column;
@@ -26,6 +27,13 @@
   width: var(--ps-button);
   min-width: var(--ps-button);
   padding: 0;
+}
+
+/* A dialog stands a focused button's ring 2px clear of it (modal.css). Here the first heading's buttons sit on the
+   sections' clipped top edge and each remove button inside its list's scroll box, so a ring outside the button lost its
+   top. These buttons have no fill to lose a ring in, so the ring goes inside, as an icon button's does everywhere else. */
+.throng-modal .project-settings .icon-button:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 /* FR-036 — the sections share what is left of the viewport, each LIST scrolls inside its own box, and
@@ -40,35 +48,48 @@
   margin-top: 12px;
 }
 
-/* Each section in a box of its own. Sized by its CONTENT and allowed only to shrink: a zero basis let
-   Chromium size the uncapped column from zero, and the sections' `overflow: hidden` hid both whole. */
+/* Sized by its CONTENT and allowed only to shrink: a zero basis let Chromium size the uncapped column
+   from zero, and the sections' `overflow: hidden` hid both whole. */
 .project-settings__group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   flex: 0 1 auto;
   min-height: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
-/* A section heading and its shortcut to the global list in Preferences: the shortcut in the button column. */
+/* The rule between two sections. */
+.project-settings__rule {
+  flex: none;
+  width: 100%;
+  margin: 2px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* A section heading, its add toggle, then its shortcut to the global list in Preferences in the button column. */
 .project-settings__section-head {
   display: grid;
-  grid-template-columns: 1fr var(--ps-button);
+  grid-template-columns: 1fr var(--ps-button) var(--ps-button);
   align-items: center;
-  column-gap: 8px;
+  column-gap: 4px;
   padding-right: var(--ps-gutter);
 }
 
-/* The add row: the field, then its button in the column. */
+/* The add form the add toggle opens: a bordered box holding the field, then its submit in the column. */
 .project-settings__add {
   display: grid;
   grid-template-columns: 1fr var(--ps-button);
   align-items: center;
   column-gap: 8px;
-  padding-right: var(--ps-gutter);
+  padding: 6px var(--ps-gutter) 6px 6px;
+  /* Transparent until the keyboard opens the form, so the row does not shift when the border shows. */
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.project-settings__add--keyboard {
+  border-color: var(--throng-colour-accent);
 }
 
 .project-settings__add-input {
@@ -86,15 +107,20 @@
 }
 
 .project-settings__empty {
-  margin: 0;
+  padding: 2px 6px;
   color: var(--text-dim);
   font-size: 12px;
+  font-style: italic;
 }
 
+/* The list reads as a list: a bordered, sunken box, even when it holds nothing. */
 .project-settings__list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--throng-colour-inputSurface);
   max-height: 18rem;
   /* The part of a section that gives way when the dialog meets its cap: the list shrinks and scrolls,
      its heading, add row and note keep their size. */
@@ -126,13 +152,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The note wraps under the path and spans only the first column, so the remove control stays put. */
-.hidden-path__note {
-  grid-column: 1;
-  font-size: 11px;
-  color: var(--text-dim);
-}
-
 /* A path the global globs ALSO exclude: removing it here will not bring the file back, and the row
    has to look different or the user will keep clicking a control that does nothing (FR-047a). */
 .hidden-path--also-excluded .hidden-path__path {
@@ -140,14 +159,12 @@
   font-style: italic;
 }
 
-/* 069 FR-053 (#638) — the global list that applies as well: its description, then the list itself on a
-   line of its own in smaller text. */
+/* 069 FR-053 (#638) — the global list that applies as well: its label, then the list itself on a line
+   of its own in smaller text. */
 .project-settings__globals {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
 }
 
 .project-settings__globals-desc {

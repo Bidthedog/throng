@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { DESTRUCTIVE_ATTR } from '../common/destructive.js';
 import { htmlSafeSourcesFrom, isExcluded, normaliseSafeSource, parseExcludeBox, safeSourceFault } from '@throng/core';
 
@@ -16,18 +16,17 @@ import './project-settings.css';
  * only way back out was to hand-edit the database — the feature had no inverse, and no surface that
  * even listed what a project was hiding. This is that surface.
  *
- * 060 #532 gives it two sections, because a project now hides things from two places: the File
- * Explorer (`hiddenPaths`, which also governs Quick Open and the file index) and Find & Replace
- * (`searchExcludeGlobs`, which governs the search and, since #827, Quick Open too). Each section is a
- * heading, an add row, a list in its OWN scroll container, a note naming the global list that also
- * applies to it, and a note saying which of the two lists Quick Open leaves out.
+ * Three sections, each drawn by {@link ListSection}: the File Explorer's hidden list (`hiddenPaths`),
+ * Find & Replace's (`searchExcludeGlobs`) and the safe HTML preview sources (`htmlSafeSources`, 074
+ * FR-072a). Each is a heading with its add and Preferences buttons, an add form the add button opens,
+ * the list in its OWN bordered scroll container, and the global list that also applies. A rule
+ * separates the sections.
  *
- * 074 FR-072a adds a third, "Safe HTML preview sources" (`htmlSafeSources`): the remote https origins an HTML
- * Preview in this project may load stylesheets, fonts and images from, beside the global preference.
+ * The two hidden lists take the same glob syntax (#827): an entry is a glob, a path chosen from a menu
+ * is stored escaped, and both add forms parse with `parseExcludeBox`.
  *
- * Both writes REPLACE the stored list (`setHidden`, `setSearchExcludes`), so adding is the list plus one
- * and removing is a filter over what the renderer is already holding: no new IPC operation beyond the
- * one the search list needed.
+ * Every write REPLACES the stored list (`setHidden`, `setSearchExcludes`, `setHtmlSafeSources`), so
+ * adding is the list plus one and removing is a filter over what the renderer is already holding.
  *
  * NOTE ON SCOPE (FR-045): these are PROJECT settings, and they deliberately do not go anywhere near the
  * Preferences window's settings registry — which is user-scoped, audited for completeness, and wired to
@@ -35,77 +34,200 @@ import './project-settings.css';
  * project-scoped keys would cost far more than the dialog it saved.
  */
 
-/**
- * A project-relative path as the explorer stores it: forward slashes, no leading `./` or `/`, no
- * trailing slash. A path pasted from Windows Explorer or a terminal arrives in any of those spellings,
- * and `hiddenPaths` is compared as a string, so storing it as typed would hide nothing.
- */
-function normaliseRelPath(text: string): string {
-  return text
-    .trim()
-    .replace(/\\/g, '/')
-    .replace(/^(\.\/)+/, '')
-    .replace(/^\/+/, '')
-    .replace(/\/+$/, '');
+/** Test ids and words that differ between the three sections. */
+interface SectionIds {
+  /** `data-testid` of the section. */
+  section: string;
+  list: string;
+  empty: string;
+  addToggle: string;
+  addInput: string;
+  addButton: string;
+  notice: string;
+  prefs: string;
+  globals: string;
+  /** Prefix of each row's remove button test id; the entry follows. */
+  remove: string;
 }
 
 /**
- * The add row both sections share: a text input and an add icon button, `Enter` adding.
+ * The add form a section's add button opens: a field and a submit button, `Enter` adding and `Escape`
+ * closing it (without closing the dialog). It draws the accent border only when the keyboard opened it, to show
+ * where focus went; opened by a click, the field under the pointer needs no marking.
  *
- * Uncontrolled by its parent on purpose — what is typed is the row's own business until it is
- * submitted, and `onAdd` answers whether the text was taken. A refusal keeps the text so it can be
- * corrected; an acceptance, or a no-op such as a duplicate, empties the box.
+ * `onAdd` answers whether the text was taken. A refusal keeps the text so it can be corrected; an
+ * acceptance, or a no-op such as a duplicate, empties the field and leaves it open for the next one.
  */
-function AddRow({
-  inputTestId,
-  buttonTestId,
+function AddForm({
+  ids,
   placeholder,
   label,
   addTitle,
   onAdd,
   onEdit,
+  onClose,
+  byKeyboard,
 }: {
-  inputTestId: string;
-  buttonTestId: string;
+  ids: SectionIds;
   placeholder: string;
   label: string;
   addTitle: string;
-  /** Resolves `true` when the text should be cleared (taken, or harmlessly a no-op). */
   onAdd: (text: string) => boolean;
-  onEdit?: () => void;
+  onEdit: () => void;
+  onClose: () => void;
+  byKeyboard: boolean;
 }): ReactElement {
   const [text, setText] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
   const submit = (): void => {
     if (text.trim() === '') return;
     if (onAdd(text)) setText('');
   };
   return (
-    <div className="project-settings__add">
+    <div className={`project-settings__add${byKeyboard ? ' project-settings__add--keyboard' : ''}`}>
       <input
+        ref={input}
         type="text"
         className="field project-settings__add-input"
-        data-testid={inputTestId}
+        data-testid={ids.addInput}
         value={text}
         placeholder={placeholder}
         aria-label={label}
         onChange={(e) => {
           setText(e.target.value);
-          onEdit?.();
+          onEdit();
         }}
         onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            // The form closes; the dialog stays.
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+            return;
+          }
           if (e.key !== 'Enter') return;
           e.preventDefault();
           submit();
         }}
       />
       <IconButton
-        token="add"
+        token="send"
         className="icon-button project-settings__add-button"
-        testId={buttonTestId}
+        testId={ids.addButton}
         title={addTitle}
         onClick={submit}
       />
     </div>
+  );
+}
+
+/**
+ * One section: `<title> [+] [cog]`, the add form while open, the list (bordered, scrolling on its own,
+ * possibly empty) with a remove button per row, then the global list that also applies.
+ */
+function ListSection({
+  title,
+  ids,
+  entries,
+  rowClass,
+  rowNote,
+  removeTitle,
+  onRemove,
+  add,
+  notice,
+  prefsTitle,
+  onPrefs,
+  globalsLabel,
+  globals,
+}: {
+  title: string;
+  ids: SectionIds;
+  entries: readonly string[];
+  rowClass: string;
+  /** A row's extra state: a class to add and a hover title saying why. */
+  rowNote?: (entry: string) => { className: string; title: string } | null;
+  removeTitle: (entry: string) => string;
+  onRemove: (entry: string) => void;
+  add: { placeholder: string; label: string; title: string; onAdd: (text: string) => boolean; onEdit: () => void };
+  notice: string | null;
+  prefsTitle: string;
+  onPrefs: () => void;
+  globalsLabel: string;
+  globals: readonly string[];
+}): ReactElement {
+  // How the add form was opened, or null while it is closed.
+  const [adding, setAdding] = useState<'pointer' | 'keyboard' | null>(null);
+  return (
+    <section className="project-settings__group" data-testid={ids.section}>
+      <div className="project-settings__section-head">
+        <h4 className="section-heading project-settings__section">{title}</h4>
+        <IconButton
+          token="add"
+          className="icon-button project-settings__add-toggle"
+          testId={ids.addToggle}
+          title={add.title}
+          ariaPressed={adding !== null}
+          // A click the keyboard raised (Enter or Space on the button) carries no click count.
+          onClick={(event) => setAdding((open) => (open !== null ? null : event.detail === 0 ? 'keyboard' : 'pointer'))}
+        />
+        <IconButton
+          token="settings"
+          className="icon-button project-settings__prefs"
+          testId={ids.prefs}
+          title={prefsTitle}
+          onClick={onPrefs}
+        />
+      </div>
+      {adding !== null ? (
+        <AddForm
+          ids={ids}
+          placeholder={add.placeholder}
+          label={add.label}
+          addTitle={add.title}
+          onAdd={add.onAdd}
+          onEdit={add.onEdit}
+          onClose={() => setAdding(null)}
+          byKeyboard={adding === 'keyboard'}
+        />
+      ) : null}
+      {notice !== null ? (
+        <p className="project-settings__notice" data-testid={ids.notice} role="status">
+          {notice}
+        </p>
+      ) : null}
+      <ul className="project-settings__list" data-testid={ids.list} aria-label={title}>
+        {entries.length === 0 ? (
+          <li className="project-settings__empty" data-testid={ids.empty}>
+            None
+          </li>
+        ) : (
+          entries.map((entry) => {
+            const note = rowNote?.(entry) ?? null;
+            return (
+              <li key={entry} className={`${rowClass}${note ? ` ${note.className}` : ''}`}>
+                <span className="hidden-path__path" title={note?.title}>
+                  {entry}
+                </span>
+                {/* 083 FR-031 — removes the entry: the danger hover. */}
+                <IconButton
+                  token="destroy"
+                  dataAttrs={DESTRUCTIVE_ATTR}
+                  className="icon-button hidden-path__remove"
+                  testId={`${ids.remove}${entry}`}
+                  title={removeTitle(entry)}
+                  onClick={() => onRemove(entry)}
+                />
+              </li>
+            );
+          })
+        )}
+      </ul>
+      <div className="project-settings__globals" data-testid={ids.globals}>
+        <p className="project-settings__globals-desc">{globalsLabel}</p>
+        <p className="project-settings__globs">{globals.join(', ') || 'none'}</p>
+      </div>
+    </section>
   );
 }
 
@@ -115,10 +237,10 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
   const globs = settings.explorer.excludeGlobs;
   const searchGlobs = settings.search.inFiles.excludeGlobs;
   const globalSources = htmlSafeSourcesFrom(settings.editor.previews);
-  // The one message the safe-source add box can raise, saying what is wrong with the entry.
+  // One notice per add form, saying what is wrong with what was typed (CLAUDE.md: one condition, one notice).
+  const [hiddenInvalid, setHiddenInvalid] = useState<string[]>([]);
+  const [searchInvalid, setSearchInvalid] = useState<string[]>([]);
   const [sourceProblem, setSourceProblem] = useState<string | null>(null);
-  // The one notice the search add box can raise (CLAUDE.md: one condition, one notice).
-  const [invalidEntries, setInvalidEntries] = useState<string[]>([]);
   // FR-046 — the project can be deleted, or switched away from, while this is open. A dialog that
   // carried on editing a project that no longer exists would write to a dead id; one that kept
   // rendering the previous project's paths would be lying about whose settings are on screen.
@@ -133,29 +255,23 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
   const searchHidden = activeProject.searchExcludeGlobs ?? [];
   const projectSources = activeProject.htmlSafeSources ?? [];
 
-  const unhide = (path: string): void => {
-    // The whole list, minus one — `setHidden` replaces rather than removes, so the filter IS the
-    // operation. Reading it any other way would drop every other hidden path on the floor.
-    void setProjectHidden(
-      activeProject.id,
-      hidden.filter((p) => p !== path),
-    );
-  };
-
-  const hide = (text: string): boolean => {
-    const path = normaliseRelPath(text);
-    // An empty path (`/`, `./`) names the project root, which is not something to hide.
-    if (path === '') return false;
-    if (!hidden.includes(path)) void setProjectHidden(activeProject.id, [...hidden, path]);
-    return true;
-  };
-
-  const unexcludeFromSearch = (glob: string): void => {
-    void setSearchExcludes(
-      activeProject.id,
-      searchHidden.filter((g) => g !== glob),
-    );
-  };
+  /**
+   * Both hidden lists add the same way (#827): the text is parsed as `;`-separated globs, nothing is
+   * written behind an entry that does not compile, and an entry already listed is not added twice.
+   */
+  const addGlobs =
+    (existing: readonly string[], setInvalid: (invalid: string[]) => void, write: (next: string[]) => void) =>
+    (text: string): boolean => {
+      const parsed = parseExcludeBox(text);
+      if (parsed.invalid.length > 0) {
+        setInvalid(parsed.invalid);
+        return false;
+      }
+      setInvalid([]);
+      const fresh = parsed.globs.filter((g, i) => !existing.includes(g) && parsed.globs.indexOf(g) === i);
+      if (fresh.length > 0) write([...existing, ...fresh]);
+      return true;
+    };
 
   /*
    * 060 FR-044 — each section's way to its GLOBAL list. 069 FR-053 (#638): Preferences opens at that very
@@ -168,25 +284,10 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
     window.throng?.openPreferences?.('settings', key);
   };
 
-  const excludeFromSearch = (text: string): boolean => {
-    const parsed = parseExcludeBox(text);
-    if (parsed.invalid.length > 0) {
-      // Nothing is written behind a refusal: a half-valid line the user can correct is better than a
-      // partial add they have to notice.
-      setInvalidEntries(parsed.invalid);
-      return false;
-    }
-    setInvalidEntries([]);
-    const fresh = parsed.globs.filter((g, i) => !searchHidden.includes(g) && parsed.globs.indexOf(g) === i);
-    if (fresh.length > 0) void setSearchExcludes(activeProject.id, [...searchHidden, ...fresh]);
-    return true;
-  };
-
   /** 074 FR-072a — what is wrong with an entry that is not a source, in the user's words. */
   const addSource = (text: string): boolean => {
     const source = normaliseSafeSource(text);
     if (source === null) {
-      // Nothing is written behind a refusal; the text stays so it can be corrected.
       setSourceProblem(safeSourceFault(text));
       return false;
     }
@@ -195,12 +296,10 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
     return true;
   };
 
-  const removeSource = (source: string): void => {
-    void setHtmlSafeSources(
-      activeProject.id,
-      projectSources.filter((s) => s !== source),
-    );
-  };
+  const invalidNotice = (invalid: readonly string[]): string | null =>
+    invalid.length > 0 ? `Not a valid pattern: ${invalid.join(', ')}` : null;
+
+  const globPlaceholder = 'Glob or path, e.g. **/fixtures';
 
   return (
     // The shared app modal (#732): same modality as the confirmation dialog, Tab stays in it, and Escape, the ✕ in
@@ -220,193 +319,126 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
       {/* FR-036 — the sections share what is left of the viewport and each list scrolls inside its
           own box, so neither section pushes the other, or Close, out of reach. */}
       <div className="project-settings__sections">
-        <section className="project-settings__group" data-testid="project-settings-explorer">
-          <div className="project-settings__section-head">
-            <h4 className="section-heading project-settings__section">Hidden in File Explorer</h4>
-            <IconButton
-              token="settings"
-              className="icon-button project-settings__prefs"
-              testId="project-settings-explorer-prefs"
-              title="Edit the File Explorer’s excluded globs in Preferences"
-              onClick={() => editGlobalList('explorer.excludeGlobs')}
-            />
-          </div>
-          <AddRow
-            inputTestId="hidden-path-add-input"
-            buttonTestId="hidden-path-add"
-            placeholder="Project-relative path, e.g. build/out"
-            label="Path to hide in the File Explorer"
-            addTitle="Hide this path in the File Explorer"
-            onAdd={hide}
-          />
-          {hidden.length === 0 ? (
-            <p className="project-settings__empty" data-testid="project-settings-empty">
-              Nothing is hidden in this project.
-            </p>
-          ) : (
-            <ul className="project-settings__list" data-testid="project-settings-list">
-              {hidden.map((path) => {
-                // FR-047a — hidden AND glob-excluded. Removing this one will NOT bring the file
-                // back: the glob filters a stage earlier, when the directory is read. Saying nothing
-                // would leave the user clicking a button that visibly does nothing, which is a worse
-                // defect than the one this dialog exists to fix.
-                const alsoExcluded = isExcluded(path, globs);
-                return (
-                  <li
-                    key={path}
-                    className={`hidden-path${alsoExcluded ? ' hidden-path--also-excluded' : ''}`}
-                  >
-                    <span className="hidden-path__path">{path}</span>
-                    {alsoExcluded ? (
-                      <span className="hidden-path__note">
-                        also matched by a global exclusion — removing it here will not bring it back
-                      </span>
-                    ) : null}
-                    {/* A per-row remove affordance is NOT a dialog decision button, so the
-                        constitution's one exception to the themeable-icon rule does not cover it
-                        (FR-043a). It is an icon from the active pack, and it says what it does on
-                        hover. */}
-                    <IconButton
-                      token="destroy"
-                      // 083 FR-031 — removes the entry: the danger hover, though its title says "Stop …".
-                      dataAttrs={DESTRUCTIVE_ATTR}
-                      className="icon-button hidden-path__remove"
-                      testId={`hidden-path-remove-${path}`}
-                      title={`Stop hiding ${path}`}
-                      onClick={() => unhide(path)}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {/* FR-047 — the hidden list is NOT the whole story. Two independent filters are at work,
-              and a user who believes this list is exhaustive will not understand why a file they
-              never hid is still missing. */}
-          {/* 069 FR-053 (#638): the description, then the list on its own line in smaller text. */}
-          <div className="project-settings__globals" data-testid="project-settings-globals">
-            <p className="project-settings__globals-desc">The global exclusions in Preferences apply as well, to every project:</p>
-            <p className="project-settings__globs">{globs.join(', ') || 'none'}</p>
-            <p className="project-settings__globals-desc" data-testid="project-settings-quick-open-note">
-              Quick Open leaves out this project&apos;s list and the global one.
-            </p>
-          </div>
-        </section>
+        <ListSection
+          title="Hidden in File Explorer"
+          ids={{
+            section: 'project-settings-explorer',
+            list: 'project-settings-list',
+            empty: 'project-settings-empty',
+            addToggle: 'hidden-path-add-toggle',
+            addInput: 'hidden-path-add-input',
+            addButton: 'hidden-path-add',
+            notice: 'hidden-path-notice',
+            prefs: 'project-settings-explorer-prefs',
+            globals: 'project-settings-globals',
+            remove: 'hidden-path-remove-',
+          }}
+          entries={hidden}
+          rowClass="hidden-path"
+          // FR-047a — an entry a global glob ALSO matches: removing it here will not bring the file back.
+          rowNote={(entry) =>
+            isExcluded(entry, globs)
+              ? { className: 'hidden-path--also-excluded', title: 'Also matched by a global exclusion' }
+              : null
+          }
+          removeTitle={(entry) => `Stop hiding ${entry}`}
+          onRemove={(entry) =>
+            void setProjectHidden(
+              activeProject.id,
+              hidden.filter((p) => p !== entry),
+            )
+          }
+          add={{
+            placeholder: globPlaceholder,
+            label: 'Pattern to hide in the File Explorer',
+            title: 'Hide a pattern in the File Explorer',
+            onAdd: addGlobs(hidden, setHiddenInvalid, (next) => void setProjectHidden(activeProject.id, next)),
+            onEdit: () => setHiddenInvalid([]),
+          }}
+          notice={invalidNotice(hiddenInvalid)}
+          prefsTitle="Edit the File Explorer’s excluded globs in Preferences"
+          onPrefs={() => editGlobalList('explorer.excludeGlobs')}
+          globalsLabel="Global exclusions:"
+          globals={globs}
+        />
 
-        <section className="project-settings__group" data-testid="project-settings-search">
-          <div className="project-settings__section-head">
-            <h4 className="section-heading project-settings__section">Hidden to Find &amp; Replace</h4>
-            <IconButton
-              token="settings"
-              className="icon-button project-settings__prefs"
-              testId="project-settings-search-prefs"
-              title="Edit the search exclusion list in Preferences"
-              onClick={() => editGlobalList('search.inFiles.excludeGlobs')}
-            />
-          </div>
-          <AddRow
-            inputTestId="search-exclude-add-input"
-            buttonTestId="search-exclude-add"
-            placeholder="Glob or path, e.g. **/fixtures"
-            label="Pattern to hide from Find in Files"
-            addTitle="Hide this pattern from Find in Files"
-            onAdd={excludeFromSearch}
-            onEdit={() => setInvalidEntries([])}
-          />
-          {invalidEntries.length > 0 ? (
-            <p className="project-settings__notice" data-testid="search-exclude-notice" role="status">
-              Not a valid pattern: {invalidEntries.join(', ')}
-            </p>
-          ) : null}
-          {searchHidden.length === 0 ? (
-            <p className="project-settings__empty" data-testid="project-settings-search-empty">
-              Nothing is hidden from Find &amp; Replace in this project.
-            </p>
-          ) : (
-            <ul className="project-settings__list" data-testid="project-settings-search-list">
-              {searchHidden.map((glob) => (
-                <li key={glob} className="search-exclude">
-                  <span className="hidden-path__path">{glob}</span>
-                  <IconButton
-                    token="destroy"
-                    // 083 FR-031 — removes the entry: the danger hover, though its title says "Stop …".
-                    dataAttrs={DESTRUCTIVE_ATTR}
-                    className="icon-button hidden-path__remove"
-                    testId={`search-exclude-remove-${glob}`}
-                    title={`Stop hiding ${glob} from Find in Files`}
-                    onClick={() => unexcludeFromSearch(glob)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="project-settings__globals" data-testid="project-settings-search-globals">
-            <p className="project-settings__globals-desc">The search exclusion list in Preferences applies as well, to every project:</p>
-            <p className="project-settings__globs">{searchGlobs.join(', ') || 'none'}</p>
-            {/* #827 — the project's own list reaches Quick Open; the global one hides build output users open by name. */}
-            <p className="project-settings__globals-desc" data-testid="project-settings-search-quick-open-note">
-              Quick Open leaves out this project&apos;s list, but not the global one.
-            </p>
-          </div>
-        </section>
+        <hr className="project-settings__rule" />
 
-        {/* 074 FR-072a — the third list: remote sources an HTML Preview in this project may load
-            stylesheets, fonts and images from, on top of the global preference. */}
-        <section className="project-settings__group" data-testid="project-settings-html">
-          <div className="project-settings__section-head">
-            <h4 className="section-heading project-settings__section">Safe HTML preview sources</h4>
-            <IconButton
-              token="settings"
-              className="icon-button project-settings__prefs"
-              testId="project-settings-html-prefs"
-              title="Edit the global safe preview sources in Preferences"
-              onClick={() => editGlobalList('editor.previews.providers.html.safeSources')}
-            />
-          </div>
-          <AddRow
-            inputTestId="html-source-add-input"
-            buttonTestId="html-source-add"
-            placeholder="https address, e.g. https://cdn.example.com"
-            label="Source an HTML preview may load from"
-            addTitle="Allow HTML previews to load from this source"
-            onAdd={addSource}
-            onEdit={() => setSourceProblem(null)}
-          />
-          {sourceProblem !== null ? (
-            <p className="project-settings__notice" data-testid="html-source-notice" role="status">
-              {sourceProblem}
-            </p>
-          ) : null}
-          {projectSources.length === 0 ? (
-            <p className="project-settings__empty" data-testid="project-settings-html-empty">
-              No extra sources are trusted in this project.
-            </p>
-          ) : (
-            <ul className="project-settings__list" data-testid="project-settings-html-list">
-              {projectSources.map((source) => (
-                <li key={source} className="search-exclude">
-                  <span className="hidden-path__path">{source}</span>
-                  <IconButton
-                    token="destroy"
-                    // 083 FR-031 — removes the entry: the danger hover, though its title says "Stop …".
-                    dataAttrs={DESTRUCTIVE_ATTR}
-                    className="icon-button hidden-path__remove"
-                    testId={`html-source-remove-${source}`}
-                    title={`Stop allowing HTML previews to load from ${source}`}
-                    onClick={() => removeSource(source)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="project-settings__globals" data-testid="project-settings-html-globals">
-            <p className="project-settings__globals-desc">
-              The global preference HTML: Safe preview sources (Preferences → Editor → Previews → HTML) applies as well,
-              to every project:
-            </p>
-            <p className="project-settings__globs">{globalSources.join(', ') || 'none'}</p>
-          </div>
-        </section>
+        <ListSection
+          title="Hidden to Find & Replace"
+          ids={{
+            section: 'project-settings-search',
+            list: 'project-settings-search-list',
+            empty: 'project-settings-search-empty',
+            addToggle: 'search-exclude-add-toggle',
+            addInput: 'search-exclude-add-input',
+            addButton: 'search-exclude-add',
+            notice: 'search-exclude-notice',
+            prefs: 'project-settings-search-prefs',
+            globals: 'project-settings-search-globals',
+            remove: 'search-exclude-remove-',
+          }}
+          entries={searchHidden}
+          rowClass="search-exclude"
+          removeTitle={(entry) => `Stop hiding ${entry} from Find in Files`}
+          onRemove={(entry) =>
+            void setSearchExcludes(
+              activeProject.id,
+              searchHidden.filter((g) => g !== entry),
+            )
+          }
+          add={{
+            placeholder: globPlaceholder,
+            label: 'Pattern to hide from Find in Files',
+            title: 'Hide a pattern from Find in Files',
+            onAdd: addGlobs(searchHidden, setSearchInvalid, (next) => void setSearchExcludes(activeProject.id, next)),
+            onEdit: () => setSearchInvalid([]),
+          }}
+          notice={invalidNotice(searchInvalid)}
+          prefsTitle="Edit the search exclusion list in Preferences"
+          onPrefs={() => editGlobalList('search.inFiles.excludeGlobs')}
+          globalsLabel="Global exclusions:"
+          globals={searchGlobs}
+        />
+
+        <hr className="project-settings__rule" />
+
+        <ListSection
+          title="Safe HTML preview sources"
+          ids={{
+            section: 'project-settings-html',
+            list: 'project-settings-html-list',
+            empty: 'project-settings-html-empty',
+            addToggle: 'html-source-add-toggle',
+            addInput: 'html-source-add-input',
+            addButton: 'html-source-add',
+            notice: 'html-source-notice',
+            prefs: 'project-settings-html-prefs',
+            globals: 'project-settings-html-globals',
+            remove: 'html-source-remove-',
+          }}
+          entries={projectSources}
+          rowClass="search-exclude"
+          removeTitle={(source) => `Stop allowing HTML previews to load from ${source}`}
+          onRemove={(source) =>
+            void setHtmlSafeSources(
+              activeProject.id,
+              projectSources.filter((s) => s !== source),
+            )
+          }
+          add={{
+            placeholder: 'https address, e.g. https://cdn.example.com',
+            label: 'Source an HTML preview may load from',
+            title: 'Allow HTML previews to load from a source',
+            onAdd: addSource,
+            onEdit: () => setSourceProblem(null),
+          }}
+          notice={sourceProblem}
+          prefsTitle="Edit the global safe preview sources in Preferences"
+          onPrefs={() => editGlobalList('editor.previews.providers.html.safeSources')}
+          globalsLabel="Global sources:"
+          globals={globalSources}
+        />
       </div>
     </Modal>
   );

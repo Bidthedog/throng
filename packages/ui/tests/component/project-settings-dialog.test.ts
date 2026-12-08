@@ -216,6 +216,11 @@ const rows = (): HTMLElement[] =>
 
 const rowText = (): string[] => rows().map((r) => r.textContent ?? '');
 
+/** Open a section's add form from the add button in its heading (#827). */
+async function openAdd(user: { click: (el: Element) => Promise<void> }, prefix: string): Promise<void> {
+  await user.click(screen.getByTestId(`${prefix}-add-toggle`));
+}
+
 describe('the dialog names the project it edits (FR-042)', () => {
   const two = [project('p1', 'First', ['a.txt']), project('p2', 'Second', ['c.txt'])];
 
@@ -344,7 +349,7 @@ describe('a path that is ALSO glob-excluded is marked (FR-047a)', () => {
     await openProject(user, 'open-p1', onClose);
 
     expect(row('node_modules')).toHaveClass('hidden-path--also-excluded');
-    expect(row('node_modules').textContent ?? '').toMatch(/exclusion|excluded/i);
+    expect(row('node_modules').querySelector('.hidden-path__path')).toHaveAttribute('title', expect.stringMatching(/exclusion/i));
   });
 
   it('leaves a merely-hidden path unmarked, because removing THAT one really works', async () => {
@@ -519,6 +524,7 @@ describe('two sections under the unchanged title (FR-035)', () => {
   it('draws every button as the shared, themed icon button, never the browser\'s own (069 FR-054, #638)', async () => {
     const { user, onClose } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
     const buttons = [...screen.getByTestId('project-settings-dialog').querySelectorAll('button')];
     expect(buttons.length).toBeGreaterThan(4);
     for (const b of buttons) expect(b.classList.contains('icon-button'), b.getAttribute('data-testid') ?? '').toBe(true);
@@ -551,17 +557,6 @@ describe('two sections under the unchanged title (FR-035)', () => {
     expect(note).toHaveTextContent(DEFAULT_APP_SETTINGS.search.inFiles.excludeGlobs[0]!);
   });
 
-  it('says which lists Quick Open leaves out, under each section (#827)', async () => {
-    const { user, onClose } = await mount(p);
-    await openProject(user, 'open-p1', onClose);
-    expect(within(explorerSection()).getByTestId('project-settings-quick-open-note')).toHaveTextContent(
-      "Quick Open leaves out this project's list and the global one.",
-    );
-    expect(within(searchSection()).getByTestId('project-settings-search-quick-open-note')).toHaveTextContent(
-      "Quick Open leaves out this project's list, but not the global one.",
-    );
-  });
-
   it('says so, in words, when nothing is hidden from search', async () => {
     const { user, onClose } = await mount([project('p1', 'Demo', ['a.txt'])]);
     await openProject(user, 'open-p1', onClose);
@@ -573,6 +568,7 @@ describe('the Hidden in File Explorer add box (FR-035)', () => {
   it('adds a project-relative path to hiddenPaths on Enter, keeping what was already hidden', async () => {
     const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', ['a.txt'])]);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
 
     await user.type(screen.getByTestId('hidden-path-add-input'), 'build/out{Enter}');
 
@@ -581,20 +577,60 @@ describe('the Hidden in File Explorer add box (FR-035)', () => {
     expect(screen.getByTestId('hidden-path-add-input')).toHaveValue('');
   });
 
-  it('adds from the add button, and normalises a pasted path to project-relative form', async () => {
+  it('adds from the add button, taking globs separated by semicolons as the search list does (#827)', async () => {
     const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', [])]);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
 
-    await user.type(screen.getByTestId('hidden-path-add-input'), ' \\build\\out\\ ');
+    await user.type(screen.getByTestId('hidden-path-add-input'), ' **/fixtures ; *.snap ');
     await user.click(screen.getByTestId('hidden-path-add'));
 
     await waitFor(() => expect(setHiddenCalls).toHaveLength(1));
-    expect(setHiddenCalls[0]).toEqual({ id: 'p1', hiddenPaths: ['build/out'] });
+    expect(setHiddenCalls[0]).toEqual({ id: 'p1', hiddenPaths: ['**/fixtures', '*.snap'] });
+  });
+
+  it('adds nothing, and says why once, for a pattern that cannot be compiled (#827)', async () => {
+    const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', [])]);
+    await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
+
+    await user.type(screen.getByTestId('hidden-path-add-input'), '[[{Enter}');
+
+    expect(setHiddenCalls).toEqual([]);
+    expect(screen.getAllByTestId('hidden-path-notice')).toHaveLength(1);
+  });
+
+  it('opens the add form from the add button and closes it on Escape, leaving the dialog open', async () => {
+    const { user, onClose } = await mount([project('p1', 'Demo', [])]);
+    await openProject(user, 'open-p1', onClose);
+    expect(screen.queryByTestId('hidden-path-add-input')).toBeNull();
+
+    await openAdd(user, 'hidden-path');
+    expect(screen.getByTestId('hidden-path-add-input')).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('hidden-path-add-input')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('marks the add form only when the keyboard opened it (#827)', async () => {
+    const { user, onClose } = await mount([project('p1', 'Demo', [])]);
+    await openProject(user, 'open-p1', onClose);
+    const form = (): Element => screen.getByTestId('hidden-path-add-input').parentElement!;
+
+    await openAdd(user, 'hidden-path');
+    expect(form()).not.toHaveClass('project-settings__add--keyboard');
+    await user.keyboard('{Escape}');
+
+    screen.getByTestId('hidden-path-add-toggle').focus();
+    await user.keyboard('{Enter}');
+    expect(form()).toHaveClass('project-settings__add--keyboard');
   });
 
   it('adds nothing for an empty box or a path already hidden', async () => {
     const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', ['a.txt'])]);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
 
     await user.click(screen.getByTestId('hidden-path-add'));
     await user.type(screen.getByTestId('hidden-path-add-input'), 'a.txt{Enter}');
@@ -605,6 +641,7 @@ describe('the Hidden in File Explorer add box (FR-035)', () => {
   it('is an icon control with a title, no word (Constitution VI)', async () => {
     const { user, onClose } = await mount([project('p1', 'Demo', [])]);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
 
     const add = screen.getByTestId('hidden-path-add');
     expect(add.querySelectorAll('.icon')).toHaveLength(1);
@@ -618,6 +655,7 @@ describe('the Hidden to Find & Replace list (FR-030, FR-035)', () => {
   it('adds a glob on Enter, keeping the others', async () => {
     const { user, onClose, setSearchExcludesCalls } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'search-exclude');
 
     await user.type(screen.getByTestId('search-exclude-add-input'), '*.snap{Enter}');
 
@@ -640,6 +678,7 @@ describe('the Hidden to Find & Replace list (FR-030, FR-035)', () => {
   it('adds nothing, and says why once, for a pattern that cannot be compiled', async () => {
     const { user, onClose, setSearchExcludesCalls } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'search-exclude');
 
     await user.type(screen.getByTestId('search-exclude-add-input'), '[[{Enter}');
 
@@ -651,6 +690,7 @@ describe('the Hidden to Find & Replace list (FR-030, FR-035)', () => {
   it('adds nothing for a glob that is already listed', async () => {
     const { user, onClose, setSearchExcludesCalls } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'search-exclude');
 
     await user.type(screen.getByTestId('search-exclude-add-input'), '**/gen{Enter}');
 
@@ -660,6 +700,7 @@ describe('the Hidden to Find & Replace list (FR-030, FR-035)', () => {
   it('draws icon controls with titles that name the entry', async () => {
     const { user, onClose } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'search-exclude');
 
     const remove = screen.getByTestId('search-exclude-remove-src/old');
     expect(remove.querySelectorAll('.icon')).toHaveLength(1);
@@ -694,6 +735,8 @@ describe('each list scrolls on its own and Close stays in view (FR-036)', () => 
   it('puts the add row OUTSIDE the scrolling list, so a long list never scrolls it away', async () => {
     const { user, onClose } = await mount([project('p1', 'Demo', many, many)]);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'search-exclude');
+    await openAdd(user, 'hidden-path');
 
     const explorerList = within(explorerSection()).getByTestId('project-settings-list');
     const searchList = within(searchSection()).getByTestId('project-settings-search-list');
@@ -715,6 +758,12 @@ describe('each list scrolls on its own and Close stays in view (FR-036)', () => 
     if (!found) throw new Error(`no ${selector} rule in project-settings.css`);
     return found[2] ?? '';
   };
+
+  it('draws a focused button’s ring inside it, where no clipped edge can cut it (#827)', () => {
+    expect(rule('.throng-modal .project-settings .icon-button:focus-visible')).toMatch(
+      /outline-offset:\s*calc\(-1 \* var\(--focus-ring-width\)\)/,
+    );
+  });
 
   it('caps each list and scrolls it', () => {
     expect(rule('.project-settings__list')).toMatch(/max-height:/);
@@ -739,18 +788,25 @@ describe('each list scrolls on its own and Close stays in view (FR-036)', () => 
    * so a list that scrolls does not pull its buttons out of line with the ones above it.
    */
   it('puts every button of a section in one right-hand column', () => {
-    for (const selector of ['.project-settings__section-head', '.project-settings__add', '.search-exclude']) {
+    for (const selector of ['.project-settings__add', '.search-exclude']) {
       expect(rule(selector), selector).toMatch(/grid-template-columns:\s*1fr var\(--ps-button\)/);
     }
+    // The heading's last column is the Preferences shortcut, with the add toggle just left of it.
+    expect(rule('.project-settings__section-head')).toMatch(
+      /grid-template-columns:\s*1fr var\(--ps-button\) var\(--ps-button\)/,
+    );
     expect(rule('.project-settings__section-head')).toMatch(/padding-right:\s*var\(--ps-gutter\)/);
-    expect(rule('.project-settings__add')).toMatch(/padding-right:\s*var\(--ps-gutter\)/);
+    expect(rule('.project-settings__add')).toMatch(/padding:\s*6px var\(--ps-gutter\) 6px 6px/);
     expect(rule('.search-exclude')).toMatch(/padding:\s*2px 0 2px 6px/);
     expect(rule('.project-settings__list')).toMatch(/scrollbar-gutter:\s*stable/);
     expect(rule('.project-settings .icon-button')).toMatch(/width:\s*var\(--ps-button\)/);
   });
 
-  it('sets each section apart in a box of its own', () => {
-    expect(rule('.project-settings__group')).toMatch(/border:\s*1px solid var\(--border\)/);
+  it('separates the sections with a rule, draws each list in a border, and the add form in one only from the keyboard', () => {
+    expect(rule('.project-settings__rule')).toMatch(/border-top:\s*1px solid var\(--border\)/);
+    expect(rule('.project-settings__list')).toMatch(/border:\s*1px solid/);
+    expect(rule('.project-settings__add')).toMatch(/border:\s*1px solid transparent/);
+    expect(rule('.project-settings__add--keyboard')).toMatch(/border-color:\s*var\(--throng-colour-accent\)/);
   });
 
   it('sets each global list in smaller text than its description (069 FR-053, #638)', () => {
@@ -797,8 +853,7 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
     expect(htmlSection()).toHaveTextContent('https://cdn.example.com');
     expect(htmlSection()).toHaveTextContent('https://*.example.org');
     const note = within(htmlSection()).getByTestId('project-settings-html-globals');
-    expect(note).toHaveTextContent('HTML: Safe preview sources');
-    expect(note).toHaveTextContent('Preferences → Editor → Previews → HTML');
+    expect(note).toHaveTextContent('Global sources:');
     // The shipped global sources are shown, as the other sections show their global lists.
     expect(note).toHaveTextContent('https://fonts.googleapis.com');
   });
@@ -813,6 +868,7 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
   it('adds a source on Enter in canonical form, keeping the others', async () => {
     const { user, onClose, setHtmlSafeSourcesCalls } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'html-source');
 
     await user.type(screen.getByTestId('html-source-add-input'), 'CDN.Other.com/styles.css{Enter}');
 
@@ -835,6 +891,7 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
   it('refuses http, writes nothing, and says what is wrong once', async () => {
     const { user, onClose, setHtmlSafeSourcesCalls } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'html-source');
 
     await user.type(screen.getByTestId('html-source-add-input'), 'http://cdn.example.net{Enter}');
 
@@ -848,6 +905,7 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
   it('refuses something that is not an address at all, and clears the message on the next edit', async () => {
     const { user, onClose, setHtmlSafeSourcesCalls } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'html-source');
 
     await user.type(screen.getByTestId('html-source-add-input'), 'not an address{Enter}');
     expect(setHtmlSafeSourcesCalls).toEqual([]);
@@ -860,6 +918,7 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
   it('adds nothing for a source already listed', async () => {
     const { user, onClose, setHtmlSafeSourcesCalls } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'html-source');
 
     await user.type(screen.getByTestId('html-source-add-input'), 'cdn.example.com{Enter}');
 
@@ -869,6 +928,7 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
   it('keeps its list in its OWN scroll container, with the add row outside it', async () => {
     const { user, onClose } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'html-source');
 
     const list = within(htmlSection()).getByTestId('project-settings-html-list');
     expect(list).toHaveClass('project-settings__list');
@@ -879,6 +939,7 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
   it('draws icon controls with titles that name the entry', async () => {
     const { user, onClose } = await mount(p);
     await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'html-source');
 
     const remove = screen.getByTestId('html-source-remove-https://*.example.org');
     expect(remove.querySelectorAll('.icon')).toHaveLength(1);
