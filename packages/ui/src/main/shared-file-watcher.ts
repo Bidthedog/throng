@@ -290,10 +290,19 @@ export class SharedFileWatcher implements IFileWatcher {
     created.handle = this.inner.watch(
       dir,
       (path, batch) => {
+        // The watched folder itself went (#696): its watch reports that alone, and on macOS and Windows nothing
+        // names the files that went with it. A reader below hears it as a removal of a folder above its own, as
+        // its own watch would have reported its own folder going, so a preview of a file inside says so (#778).
+        const rootWent =
+          (batch?.paths ?? [path]).some((p) => normaliseForCompare(p) === key) && !this.exists(dir);
         // A snapshot: a reader may dispose itself, or another, from inside its own callback.
         for (const r of [...created.readers]) {
           if (r.below === null) {
             r.onChange(path, batch);
+            continue;
+          }
+          if (rootWent) {
+            r.onChange(dir, { paths: [dir], complete: true });
             continue;
           }
           const view = forReader(r.below, path, batch, () => this.exists(r.dir));
