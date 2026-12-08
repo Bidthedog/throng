@@ -226,3 +226,40 @@ describe('FR-132 — Confirm on the type form puts the caret in the new editor',
     );
   });
 });
+
+describe('the type form from the keyboard', () => {
+  it('Ctrl+Enter on any control submits the form', async () => {
+    const user = userEvent.setup({ delay: null });
+    await mount();
+    const select = screen.getByTestId(`panel-type-select-${PANEL}`);
+    await user.selectOptions(select, 'editor');
+    act(() => select.focus());
+
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    await editorContent();
+  });
+
+  it('a click on the Panel Type label is the drop-down’s, never the (?)’s', async () => {
+    const user = userEvent.setup({ delay: null });
+    await mount();
+    const help = await screen.findByTestId(`help-link-panel-type-${PANEL}`);
+    const select = screen.getByTestId(`panel-type-select-${PANEL}`);
+    const helpClicks = vi.fn();
+    const selectClicks = vi.fn();
+    help.addEventListener('click', helpClicks);
+    select.addEventListener('click', selectClicks);
+
+    await user.click(screen.getByText('Panel Type'));
+
+    expect(helpClicks).not.toHaveBeenCalled();
+    expect(selectClicks).toHaveBeenCalled();
+  });
+
+  it('Confirm comes before Clear, so Tab reaches it first', async () => {
+    await mount();
+    const confirm = screen.getByTestId(`panel-type-confirm-${PANEL}`);
+    const clear = screen.getByTestId(`panel-type-clear-${PANEL}`);
+    expect(confirm.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

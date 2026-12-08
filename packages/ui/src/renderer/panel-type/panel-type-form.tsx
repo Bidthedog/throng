@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import {
   FIND_IN_FILES_KIND,
   GUIDE_MAP,
@@ -293,10 +293,17 @@ export function PanelTypeForm({
 
   /*
    * Enter in a text box or on a checkbox moves to the next control, so the form fills in from the keyboard top to
-   * bottom and Enter on the last one reaches Confirm. A history list picking a value spends its Enter first.
+   * bottom and Enter on the last one reaches Confirm. A history list picking a value spends its Enter first. Ctrl+Enter
+   * (Cmd+Enter) submits from any control.
    */
   const enterMovesOn = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'Enter' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== 'Enter' || event.defaultPrevented || event.altKey || event.shiftKey) return;
+    // Ctrl+Enter (Cmd+Enter on macOS) anywhere in the form submits it, as in the grid's cell dialog.
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      if (confirmable) onConfirm();
+      return;
+    }
     const target = event.target;
     if (!(target instanceof HTMLInputElement) || !['text', 'search', 'checkbox', ''].includes(target.type)) return;
     const controls = [
@@ -308,12 +315,16 @@ export function PanelTypeForm({
     next.focus();
   };
 
+  // The label names the drop-down by id: wrapped round the (?) as well, it would otherwise take its first button, so a
+  // click anywhere on the row opened the help.
+  const typeSelectId = useId();
+
   return (
     // 046 FR-125 — the untyped panel's focus target: its type picker, or the control last focused here.
     <div className="panel-type-form" data-testid={`panel-type-form-${panelId}`} {...focusTarget} onKeyDown={enterMovesOn}>
       {/* 018 / FR-051 — the last of the four copy-pasted error strips. It is the shared notification
           model now (see the effect above), and its per-panel identifiers are preserved. */}
-      <label className="panel-type-form__field">
+      <label className="panel-type-form__field" htmlFor={typeSelectId}>
         <span className="panel-type-form__field-title">
           Panel Type
           {/* 080 FR-017 — the chosen type's guide task; none until a type with a task is chosen. */}
@@ -327,6 +338,7 @@ export function PanelTypeForm({
           ) : null}
         </span>
         <select
+          id={typeSelectId}
           data-testid={`panel-type-select-${panelId}`}
           data-panel-focus-first=""
           value={choiceOf(state) ?? defaultKind}
@@ -363,6 +375,15 @@ export function PanelTypeForm({
       <div className="panel-type-form__actions">
         <button
           type="button"
+          className="panel-type-form__confirm"
+          data-testid={`panel-type-confirm-${panelId}`}
+          disabled={!confirmable}
+          onClick={onConfirm}
+        >
+          Confirm
+        </button>
+        <button
+          type="button"
           className="panel-type-form__clear"
           data-testid={`panel-type-clear-${panelId}`}
           onClick={() => {
@@ -373,15 +394,6 @@ export function PanelTypeForm({
           }}
         >
           Clear
-        </button>
-        <button
-          type="button"
-          className="panel-type-form__confirm"
-          data-testid={`panel-type-confirm-${panelId}`}
-          disabled={!confirmable}
-          onClick={onConfirm}
-        >
-          Confirm
         </button>
       </div>
     </div>

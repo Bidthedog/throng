@@ -18,6 +18,7 @@ import { GROUP, isGroupMember, moveInTabGroup } from './tab-groups.js';
 import { trackInputModality } from './input-modality.js';
 import { installSettledFocusTracker } from './settled-focus.js';
 import { bodyStop, CHROME, fitBodyBox, isBodyStop, movePanelStop, panelLevelOf } from './panel-chrome.js';
+import { listOpen } from './open-list.js';
 import { isPanelFrame, keyboardModeOf, panelOf, stepOutOneMode, workspaceNavigator } from './keyboard-mode.js';
 import { installModeKeeper } from './mode-keeper.js';
 
@@ -193,6 +194,8 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
       if (!target || !root.contains(target)) return;
       // A menu or dialog closes on Esc itself, whichever listener hears it first.
       if (target.closest('[role="menu"], [role="dialog"], [aria-modal="true"]') !== null) return;
+      // So does a control's open list (a drop-down's picker, a history field's suggestions): the mode stays.
+      if (listOpen(target)) return;
       const mode = keyboardModeOf(target);
       if (mode === 'app') return;
       if (mode === 'panelBody' && target.closest(TERMINAL) !== null) return;

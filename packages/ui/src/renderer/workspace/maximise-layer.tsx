@@ -16,6 +16,7 @@
  */
 import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import { transientOverlayOpen } from '../common/transient-overlay.js';
+import { listOpen } from '../common/open-list.js';
 import { keepTabInPanel } from '../common/panel-tab-stop.js';
 import { isTabGroupDragLive } from './drag-live.js';
 import { restore, useTabMaximise } from './maximise-store.js';
@@ -35,6 +36,8 @@ function escapeBelongsElsewhere(): boolean {
   // An inline editor outside the maximised target (an explorer / tab / project rename) or a focused
   // notice cancels or dismisses itself on Esc; the step back must not eat that press.
   if (focused?.closest?.('.notices')) return true;
+  // A control's open list (a drop-down's picker, a history field's suggestions) closes on this Esc first.
+  if (listOpen(focused ?? null)) return true;
   if (focused?.matches?.(EDITABLE) && !focused.closest('.maximise-layer, [data-maximised="true"]')) return true;
   if (transientOverlayOpen()) return true;
   // A find bar, menu or dialog inside a hidden (inert) panel cannot take Esc, so it does not count.

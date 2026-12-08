@@ -30,8 +30,9 @@ A new panel is blank until you give it a job: a terminal, an editor, Find in Fil
 file. **Panel Type** starts on Terminal, or on the type the panel had before it went blank.
 
 1. Open the **Panel Type** drop-down on a **Blank Panel**.
-2. Choose what it should be. In a text box or on a checkbox, **Enter** moves to the next control.
-3. Click **Confirm**.
+2. Choose what it should be. In a text box or on a checkbox, **Enter** moves to the next control. **Esc** closes an
+   open list and leaves you on the field; the next **Esc** steps out of the panel.
+3. Click **Confirm**, or press **Ctrl+Enter** (**Cmd+Enter** on macOS) anywhere on the form.
 
 A preview chosen here opens empty and names the files it shows. Drag one onto it from the File Explorer, or select
 the panel and open one there. Any other file makes the panel flash and opens nothing.

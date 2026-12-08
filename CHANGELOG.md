@@ -50,6 +50,9 @@ What changed in each release of throng, written for someone deciding whether to 
   new one. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
 - A project's **Hidden in File Explorer** list takes glob patterns, like its **Hidden to Find & Replace** list, and
   the project settings dialog is wider, each list drawn in a box: **+** opens a new row to type in, and each entry edits in place. ([guide](https://throng-ide.com/guide/projects/#hide-files-in-one-project-or-keep-them-out-of-its-searches), [#827](https://github.com/Bidthedog/throng/issues/827))
+- On a Blank Panel, **Ctrl+Enter** (**Cmd+Enter** on macOS) anywhere on the form confirms it, and **Confirm** comes
+  before **Clear**. **Esc** on an open drop-down or history list closes the list and leaves you on the field; the next
+  **Esc** steps out of the panel, or out of Focus Mode. ([guide](https://throng-ide.com/guide/layout/#choose-what-a-panel-shows), [#442](https://github.com/Bidthedog/throng/issues/442))
 - A link that opens Preferences at a setting, key binding or theme setting flashes it briefly. ([guide](https://throng-ide.com/guide/preferences/#change-a-setting), [#827](https://github.com/Bidthedog/throng/issues/827))
 - Copying a notification or a panel banner writes one layout everywhere: Timestamp, Component, Message and
   Exception, one per line, then any panels it lists. ([guide](https://throng-ide.com/guide/notifications/#keep-order-and-clear-the-notifications-panel), [#776](https://github.com/Bidthedog/throng/issues/776), [#782](https://github.com/Bidthedog/throng/issues/782))
@@ -78,6 +81,8 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- On a Blank Panel, a click on the Panel Type label opens the drop-down; it opened the help, which only the **?**
+  beside it does now.
 - A folder that holds a symlink to another folder fades its git-ignored entries again; the link had stopped git
   answering for the whole folder. ([guide](https://throng-ide.com/guide/files/#browse-your-projects-files), [#827](https://github.com/Bidthedog/throng/issues/827))
 - The Debian theme draws its borders, rules and scrollbars in a lighter red-grey, so lists, field outlines and section
