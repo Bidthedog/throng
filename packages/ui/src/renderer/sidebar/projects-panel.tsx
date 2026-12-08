@@ -148,6 +148,9 @@ function DraggableProjectRow({
  * to a plain `<li>`), so it is simply never a draggable node — no drop can ever place a category
  * above it, and this component's own existence is exactly the "not draggable" contract for it.
  */
+/** On the body while a project row or a category header is dragged: the pointer shows the grabbing hand. */
+const LIST_DRAGGING = 'project-list-dragging';
+
 function DraggableCategoryHeader({
   id,
   refCallback,
@@ -304,6 +307,15 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   const listRef = useRef<HTMLUListElement>(null);
   const moveListener = useRef<((e: PointerEvent) => void) | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  /** The category whose header is being dragged: drawn as a dragged project row is, with the same drop line. */
+  const [draggingCategoryId, setDraggingCategoryId] = useState<string | null>(null);
+  // While a project or a category is dragged the pointer is the grabbing hand wherever it goes (`theme.css`).
+  const dragging = draggingId !== null || draggingCategoryId !== null;
+  useEffect(() => {
+    if (!dragging) return undefined;
+    document.body.classList.add(LIST_DRAGGING);
+    return () => document.body.classList.remove(LIST_DRAGGING);
+  }, [dragging]);
   const [indicatorY, setIndicatorY] = useState<number | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -1028,6 +1040,17 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       }
     }
     categoryTargetRef.current = index;
+    // The drop line: above the header the category will land before, else below the list's last row.
+    const list = listRef.current;
+    if (!list) return;
+    const listTop = list.getBoundingClientRect().top;
+    const rows = Array.from(list.querySelectorAll<HTMLElement>('.category-header, .project-item'));
+    const before = headerEls[index];
+    const boundary =
+      before !== undefined
+        ? before.getBoundingClientRect().top
+        : (rows[rows.length - 1]?.getBoundingClientRect().bottom ?? listTop);
+    setIndicatorY(boundary - listTop + list.scrollTop);
   };
 
   const onDragStart = (event: DragStartEvent): void => {
@@ -1042,6 +1065,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
     }
     const categoryId = parseCategoryDragId(raw);
     if (!categoryId) return;
+    setDraggingCategoryId(categoryId);
     const handler = trackCategoryReorder(categoryId);
     moveListener.current = handler;
     window.addEventListener('pointermove', handler, true);
@@ -1058,6 +1082,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   const onDragCancel = (): void => {
     stopTracking();
     setDraggingId(null);
+    setDraggingCategoryId(null);
     setIndicatorY(null);
     targetRef.current = null;
     categoryTargetRef.current = null;
@@ -1112,6 +1137,8 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
     const categoryId = parseCategoryDragId(raw);
     const index = categoryTargetRef.current;
     categoryTargetRef.current = null;
+    setDraggingCategoryId(null);
+    setIndicatorY(null);
     if (!categoryId || index === null) return;
     const withoutDragged = categories.filter((c) => !c.isDefault && c.id !== categoryId).map((c) => c.id);
     withoutDragged.splice(index, 0, categoryId);
@@ -1319,7 +1346,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
           onKeyDown={onListKeyDown}
           onFocus={onTreeFocus}
         >
-          {draggingId !== null && indicatorY !== null ? (
+          {(draggingId !== null || draggingCategoryId !== null) && indicatorY !== null ? (
             <div
               className="project-insert"
               data-testid="project-insert-indicator"
@@ -1423,7 +1450,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                     </span>
                   </>
                 );
-                const headerClass = `category-header${row.category.minimised ? ' category-header--minimised' : ''}`;
+                const headerClass = `category-header${row.category.isDefault ? '' : ' category-header--draggable'}${row.category.minimised ? ' category-header--minimised' : ''}${draggingCategoryId === row.category.id ? ' category-header--dragging' : ''}`;
                 // FR-083 — the default category's header is never draggable: it stays a plain `<li>`,
                 // so no `useDraggable` is ever wired for it and no drop can ever place a category
                 // above it.

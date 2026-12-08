@@ -2,8 +2,9 @@
  * A category header's right-click menu (046 US5, contracts/menus.md §2, §6; T080, iterate round 1
  * T120/T138, FR-083).
  *
- * Sections: content (Rename Category) · destroy (Delete Category) · navigate (Move Category Up /
- * Move Category Down) · viewState (the checkable Minimise Category toggle). Delete, Move and
+ * Sections: content (Rename) · destroy (Delete) · navigate (Move Up / Move Down) · viewState (the checkable
+ * Minimise toggle). The labels leave out "Category": the menu opens on a category header, so the word only widened it
+ * (the maintainer, 2026-12-08). Each row's test id keeps the longer name. Delete, Move and
  * Minimise are DRAWN ONLY for a non-default category — absent, not disabled, because no state of
  * the application could ever enable them for the one category that can never be deleted, reordered
  * or minimised (Principle VI, FR-050, FR-083). A default category's menu is therefore a
@@ -51,29 +52,31 @@ export function categoryMenu(args: CategoryMenuArgs): MenuAction[] {
   } = args;
 
   const items: MenuAction[] = [
-    { label: 'Rename Category', icon: 'rename', section: 'content', onClick: onRename },
+    { label: 'Rename', testId: 'menu-item-Rename Category', icon: 'rename', section: 'content', onClick: onRename },
   ];
 
   if (isDefault) return items;
 
   items.push(
-    { label: 'Delete Category', icon: 'destroy', section: 'destroy', onClick: onDelete },
+    { label: 'Delete', testId: 'menu-item-Delete Category', icon: 'destroy', section: 'destroy', onClick: onDelete },
     {
-      label: 'Move Category Up',
+      label: 'Move Up',
+      testId: 'menu-item-Move Category Up',
       icon: 'moveUp',
       section: 'navigate',
       disabled: !canMoveUp,
       onClick: onMoveUp,
     },
     {
-      label: 'Move Category Down',
+      label: 'Move Down',
+      testId: 'menu-item-Move Category Down',
       icon: 'moveDown',
       section: 'navigate',
       disabled: !canMoveDown,
       onClick: onMoveDown,
     },
     {
-      label: 'Minimise Category',
+      label: 'Minimise',
       checked: minimised,
       testId: 'menu-item-Minimise Category',
       icon: minimised ? 'expand' : 'collapse',

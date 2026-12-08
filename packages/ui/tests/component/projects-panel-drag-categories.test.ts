@@ -62,7 +62,7 @@ const now = '2026-01-01T00:00:00.000Z';
 const DEFAULT_ID = 'default';
 
 function makeCategory(id: string, name: string, opts: Partial<ProjectCategoryDto> = {}): ProjectCategoryDto {
-  return { id, name, isDefault: id === DEFAULT_ID, minimised: false, createdAt: now, updatedAt: now, ...opts };
+  return { id, name, isDefault: id === DEFAULT_ID, minimised: false, position: 0, createdAt: now, updatedAt: now, ...opts };
 }
 function makeProject(id: string, categoryId: string, opts: Partial<ProjectDto> = {}): ProjectDto {
   return {
@@ -203,7 +203,7 @@ function threeCategoryFixture() {
 }
 
 /**
- * A MINIMISED category sitting BETWEEN two visible ones (`cat-hidden`, `createdAt` earlier than
+ * A MINIMISED category sitting BETWEEN two visible ones (`cat-hidden`, `position` lower than
  * `cat-a`'s so `inListOrder` places it second) — the exact shape review-US2.md's note for US5 names:
  * "wrong position with minimised/INTERLEAVED categories". `pH` never renders a row (minimised,
  * never active), so it is invisible to a slot count built only from `.project-item` rows, but it
@@ -214,8 +214,8 @@ function interleavedFixture() {
     [makeProject('p1', DEFAULT_ID), makeProject('pH', 'cat-hidden'), makeProject('p2', 'cat-a'), makeProject('p3', 'cat-a')],
     [
       makeCategory(DEFAULT_ID, 'In Progress'),
-      makeCategory('cat-hidden', 'Parked', { minimised: true, createdAt: '2025-01-01T00:00:00.000Z' }),
-      makeCategory('cat-a', 'Side Quests', { createdAt: '2025-06-01T00:00:00.000Z' }),
+      makeCategory('cat-hidden', 'Parked', { minimised: true, position: 1 }),
+      makeCategory('cat-a', 'Side Quests', { position: 2 }),
     ],
   );
   // Row order once mounted (pH hidden — minimised, never active):

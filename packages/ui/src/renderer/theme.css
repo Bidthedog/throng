@@ -3128,8 +3128,25 @@ textarea,
   opacity: 1;
 }
 
-.project-item--dragging {
+/* A category header other than the default's drags by its whole row, so the pointer offers the hand over it; its
+   buttons keep their own pointer. During a drag the hand closes, wherever the pointer goes. */
+.category-header--draggable {
+  cursor: grab;
+}
+.category-header--draggable button {
+  cursor: pointer;
+}
+.project-list-dragging,
+.project-list-dragging * {
+  cursor: grabbing !important;
+}
+
+/* A row being dragged, a project's or a category header's, is highlighted and faded, so it is plain what moves; the
+   insert line below shows where it lands. */
+.project-item--dragging,
+.category-header--dragging {
   opacity: 0.4;
+  background: var(--throng-colour-hoverSurface);
 }
 
 .project-insert {

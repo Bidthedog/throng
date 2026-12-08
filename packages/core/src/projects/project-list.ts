@@ -17,7 +17,8 @@ export interface ListableCategory {
   id: string;
   isDefault: boolean;
   minimised: boolean;
-  createdAt: string;
+  /** The order the user gave the non-default categories (FR-083): moved by drag and by Move Up / Move Down. */
+  position: number;
 }
 
 export type ListRow<P extends ListableProject, C extends ListableCategory> =
@@ -50,12 +51,15 @@ export type ListRow<P extends ListableProject, C extends ListableCategory> =
       pinned: boolean;
     };
 
-/** The default category first, then by `createdAt`, then by `id` (FR-056). */
+/**
+ * The default category first, then by `position`, then by `id`: the store's own order. FR-083 superseded FR-056's
+ * `createdAt` order; sorting by `createdAt` here drew every reorder back in creation order.
+ */
 function inListOrder<C extends ListableCategory>(categories: readonly C[]): C[] {
   return [...categories].sort(
     (a, b) =>
       Number(b.isDefault) - Number(a.isDefault) ||
-      (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) ||
+      a.position - b.position ||
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 }

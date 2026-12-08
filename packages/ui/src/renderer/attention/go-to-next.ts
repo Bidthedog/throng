@@ -17,7 +17,7 @@ interface ListedCategory {
   id: string;
   isDefault: boolean;
   minimised: boolean;
-  createdAt: string;
+  position: number;
 }
 
 /**

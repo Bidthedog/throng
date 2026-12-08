@@ -50,6 +50,8 @@ What changed in each release of throng, written for someone deciding whether to 
   new one. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
 - A project's **Hidden in File Explorer** list takes glob patterns, like its **Hidden to Find & Replace** list, and
   the project settings dialog is wider, each list drawn in a box: **+** opens a new row to type in, and each entry edits in place. ([guide](https://throng-ide.com/guide/projects/#hide-files-in-one-project-or-keep-them-out-of-its-searches), [#827](https://github.com/Bidthedog/throng/issues/827))
+- A project category's menu drops "Category" from its items: **Rename**, **Delete**, **Move Up**, **Move Down** and
+  **Minimise**. ([guide](https://throng-ide.com/guide/projects/#fold-rename-reorder-and-delete-categories), [#442](https://github.com/Bidthedog/throng/issues/442))
 - With the keyboard on a tab in the tab strip, **F2** renames it and **Delete** destroys it, as the tab's menu does; the
   keyboard stays on the strip afterwards.
   ([guide](https://throng-ide.com/guide/layout/#add-rename-reorder-and-close-tabs), [#442](https://github.com/Bidthedog/throng/issues/442))
@@ -85,6 +87,9 @@ What changed in each release of throng, written for someone deciding whether to 
   [#792](https://github.com/Bidthedog/throng/issues/792))
 
 ### Fixed
+
+- Reordering project categories, by dragging a header or with **Move Up** / **Move Down**, now sticks: the list
+  drew them back in the order they were made. A dragged header is now highlighted, with a line where it will land, and the pointer shows a grab hand over a header and while dragging.
 
 - On a Blank Panel, a click on the Panel Type label opens the drop-down; it opened the help, which only the **?**
   beside it does now.
