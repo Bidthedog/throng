@@ -212,3 +212,48 @@ describe('Preferences as a panel in the main window (FR-169)', () => {
     await waitFor(() => expect(screen.getByTestId('prefs-panel-themes')).toBeInTheDocument());
   });
 });
+
+describe('the keyboard stays in Preferences until it closes', () => {
+  // jsdom has no layout; Tab stops are found only while shown, so every element reports a box.
+  const original = HTMLElement.prototype.getClientRects;
+  beforeEach(() => {
+    HTMLElement.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
+  });
+  afterEach(() => {
+    HTMLElement.prototype.getClientRects = original;
+  });
+
+  const stops = (): HTMLElement[] =>
+    Array.from(
+      screen.getByTestId('preferences-window').querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]'),
+    ).filter((el) => el.tabIndex >= 0);
+
+  it('Tab past the last control wraps to the first, and Shift+Tab past the first to the last', async () => {
+    mount();
+    await ask();
+    await waitFor(() => expect(stops().length).toBeGreaterThan(2));
+    const all = stops();
+    const first = all[0]!;
+    const last = all[all.length - 1]!;
+    act(() => last.focus());
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    expect(screen.getByTestId('behind')).not.toBe(document.activeElement);
+  });
+
+  it('Left and Right move along the title bar’s buttons, wrapping, as in the main window', async () => {
+    mount();
+    await ask();
+    const help = screen.getByTestId('prefs-panel-help');
+    const close = screen.getByTestId('prefs-panel-close');
+    act(() => help.focus());
+    fireEvent.keyDown(help, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(help);
+    fireEvent.keyDown(help, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(close);
+  });
+});

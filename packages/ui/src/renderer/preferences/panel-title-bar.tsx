@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactElement } from 'react';
 import { HelpLink } from '../common/help-link.js';
 import { IconButton } from '../common/icon-button.js';
+import { GROUP } from '../common/tab-groups.js';
 
 /**
  * 082 FR-169 — the title bar of Preferences drawn as a panel inside the main window: the identity, which is the drag
@@ -23,7 +24,8 @@ export function PanelTitleBar({
       <div className="prefs-panel__drag" data-testid="prefs-panel-drag" {...dragProps}>
         <span className="prefs-panel__identity">{identity}</span>
       </div>
-      <div className="prefs-panel__actions">
+      {/* One Tab stop, Left and Right along it, as the main window's title bar. */}
+      <div className="prefs-panel__actions" {...{ [GROUP]: 'prefs-title' }}>
         <HelpLink url={help.url} label={help.label} testId="prefs-panel-help" full className="title-bar__action" />
         <IconButton token="windowClose" className="title-bar__action" title="Close Preferences" testId="prefs-panel-close" onClick={onClose} />
       </div>

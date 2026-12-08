@@ -28,6 +28,8 @@ import { windowTitle } from '../common/window-title.js';
 import { HoverSuppression } from '../common/use-hover-suppression.js';
 import { TitleBar } from '../title-bar/title-bar.js';
 import { PanelTitleBar } from './panel-title-bar.js';
+import { moveInTabGroup, useTabGroups } from '../common/tab-groups.js';
+import { keepTabInPanel } from '../common/panel-tab-stop.js';
 import { helpFor } from '../help/modal-help-sections.js';
 import type { RevealRequest } from './use-reveal-row.js';
 import { ResetNoticeProvider, useResetNotice, type ResetOutcome } from './reset-notice.js';
@@ -120,6 +122,7 @@ function PreferencesShell({
   // The panel takes focus on open, so Esc, F1 and the keyboard reach it. The menu or button that asked for it hands focus
   // back as it closes, so this waits that out (two frames) and only then takes it, if nothing inside has it.
   const rootRef = useRef<HTMLDivElement>(null);
+  useTabGroups(rootRef);
   useEffect(() => {
     if (!panel) return undefined;
     let second = 0;
@@ -446,7 +449,13 @@ function PreferencesShell({
         data-modal-inert-root=""
         tabIndex={panel ? -1 : undefined}
         // In the main window F1 is the window dispatcher's: it finds this root and asks `preferencesHelpUrl` (082 FR-181).
-        onKeyDown={panel ? (e) => closeOnEscape(e) : undefined}
+        onKeyDown={(e) => {
+          if (panel) closeOnEscape(e);
+          // Left and Right along the title bar's buttons, as in the main window; the toolbar moves its own group first.
+          if (rootRef.current) moveInTabGroup(e, rootRef.current);
+          // Tab wraps inside Preferences, in the main window and its own: only Esc or Close leaves it.
+          keepTabInPanel(e);
+        }}
       >
         <HoverSuppression />
         {panel ? (

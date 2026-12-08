@@ -178,7 +178,11 @@ bar, window controls.
      The toolbar sits inside the scope it serves, so focus reaching another member of the control's own group is the
      user moving along it and is never pulled back; the group's Left and Right handler runs before any keydown
      listener the helper could add, so the group, not the key, is the signal.
-7. **A surface opened from a control hands focus back to it when it closes.** Preferences closes on Esc, as a panel in
+7. **A surface opened from a control hands focus back to it when it closes.** Until then Tab stays inside it:
+   Preferences wraps Tab with `keepTabInPanel` on its root in both its forms (its panel host sits outside the main
+   window's section root, so without it Tab ran on into the main window), and handles Left and Right for its title
+   bar's group (`prefs-title` in the panel, `window-controls` in its own window) with `moveInTabGroup`, since no
+   section ring runs there. Preferences closes on Esc, as a panel in
    the main window and as a window of its own, and focus returns to the control that opened it, drawn as keyboard
    focus with its section highlighted. Opened from a menu item, that is the menu's button: track the last control
    focused outside menus and the surface itself, not the element focused when the request lands, which may be the

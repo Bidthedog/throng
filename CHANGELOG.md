@@ -50,6 +50,8 @@ What changed in each release of throng, written for someone deciding whether to 
   new one. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
 - A project's **Hidden in File Explorer** list takes glob patterns, like its **Hidden to Find & Replace** list, and
   the project settings dialog is wider, each list drawn in a box: **+** opens a new row to type in, and each entry edits in place. ([guide](https://throng-ide.com/guide/projects/#hide-files-in-one-project-or-keep-them-out-of-its-searches), [#827](https://github.com/Bidthedog/throng/issues/827))
+- In Preferences, **Left** and **Right** move along the title bar's buttons, and **Tab** stays inside Preferences
+  until it closes, wrapping at both ends. ([guide](https://throng-ide.com/guide/preferences/#open-preferences), [#442](https://github.com/Bidthedog/throng/issues/442))
 - In Panel Body Mode a panel's body box is a pixel thicker than in Panel Mode, so the two read apart. The status bar's
   mode pill names the input in use beside the mode, **(Keyboard)** or **(Mouse)**.
   ([guide](https://throng-ide.com/guide/layout/#read-the-status-bar), [#442](https://github.com/Bidthedog/throng/issues/442))
