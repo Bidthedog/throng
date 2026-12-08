@@ -39,7 +39,9 @@ export function QuickOpenHidden({
    * hidden files are in the list, `hide` while they are left out). The control sits in the modal's
    * title bar beside the (?), so the title is kept short.
    */
-  const title = includeHidden ? 'Hide project-scoped hidden files' : 'Show project-scoped hidden files';
+  const title = includeHidden
+    ? "Hide this project's hidden and search-excluded files"
+    : "Show this project's hidden and search-excluded files";
   return (
     <IconButton
       token={includeHidden ? 'showHidden' : 'hide'}

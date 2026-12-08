@@ -38,6 +38,7 @@ import {
   logExpected,
   normaliseForCompare,
   rescopeWatch,
+  searchExcludeGlobs,
   toAbsPath,
   walkFiles,
   type Disposable,
@@ -185,6 +186,11 @@ export class ProjectFileIndexService {
      * and unambiguous.
      */
     private readonly hiddenPaths: (root: string) => readonly string[],
+    /**
+     * Both Find in Files lists for `root` — the global `search.inFiles.excludeGlobs` and the
+     * project's "Hidden to Find & Replace" (#827) — as one glob list. Read live like the hidden set.
+     */
+    private readonly searchExcludes: (root: string) => readonly string[],
     /** Deliver to ONE webContents. Never a broadcast — two windows on two roots (I1, FR-017). */
     private readonly push: (webContentsId: number, payload: FileIndexUpdate) => void,
     options: ProjectFileIndexOptions = {},
@@ -380,7 +386,7 @@ export class ProjectFileIndexService {
    */
   private watchLeavesOut(shared: RootWatch, rel: string): boolean {
     for (const index of shared.indices) if (index.includeHidden) return false;
-    shared.excluder ??= compileExcluder([...this.excludeGlobs(), ...hiddenPathGlobs(this.hiddenPaths(shared.root))]);
+    shared.excluder ??= compileExcluder(this.excludedGlobsFor(shared.root));
     return shared.excluder(rel);
   }
 
@@ -409,10 +415,19 @@ export class ProjectFileIndexService {
    */
   private excluderFor(index: RootIndex): (relPath: string) => boolean {
     if (index.includeHidden) return compileExcluder([]);
-    return compileExcluder([
+    return compileExcluder(this.excludedGlobsFor(index.root));
+  }
+
+  /**
+   * Everything Quick Open leaves out of `root`: the explorer's globs, the project's hidden set and
+   * both Find in Files lists (#827). Read at every call, never captured.
+   */
+  private excludedGlobsFor(root: string): string[] {
+    return [
       ...this.excludeGlobs(),
-      ...hiddenPathGlobs(this.hiddenPaths(index.root)),
-    ]);
+      ...hiddenPathGlobs(this.hiddenPaths(root)),
+      ...searchExcludeGlobs({ global: [], useGlobal: false, project: this.searchExcludes(root), extra: [] }),
+    ];
   }
 
   /** The initial walk for a root: off the renderer's thread, and abandonable (S2, W5). */

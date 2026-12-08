@@ -1139,7 +1139,7 @@ export const SETTINGS_METADATA: MetadataRegistry = [
     key: 'editor.navigation.quickOpenExcludeHidden',
     label: 'Quick Open hides excluded files',
     description:
-      'Leave the files this project hides out of Quick Open.',
+      'Leave out of Quick Open what this project hides or excludes from Find in Files.',
     group: 'Editor',
     subgroup: 'Navigation',
     control: 'toggle',

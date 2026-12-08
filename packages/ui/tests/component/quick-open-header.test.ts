@@ -527,13 +527,13 @@ describe('the exclusion toggle sits in the title bar; the target control keeps t
 
   it('titles the toggle with the action it takes while the hidden files are left out', async () => {
     await mount();
-    expect(hidden()).toHaveAttribute('title', 'Show project-scoped hidden files');
+    expect(hidden()).toHaveAttribute('title', "Show this project's hidden and search-excluded files");
     expect(hidden()).toHaveAttribute('data-value', 'exclude');
   });
 
   it('titles the toggle with the action it takes while the hidden files are shown', async () => {
     await mount({ includeHidden: true });
-    expect(hidden()).toHaveAttribute('title', 'Hide project-scoped hidden files');
+    expect(hidden()).toHaveAttribute('title', "Hide this project's hidden and search-excluded files");
     expect(hidden()).toHaveAttribute('data-value', 'include');
   });
 

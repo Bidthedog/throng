@@ -114,6 +114,9 @@ class Harness {
    */
   hidden = new Map<string, string[]>();
 
+  /** The project's own Find in Files list ("Hidden to Find & Replace"), keyed by root, read live like `hidden` (#827). */
+  searchExcludes = new Map<string, string[]>();
+
   /** Assigned immediately after construction — the service's `push` closes over this harness. */
   service!: ProjectFileIndexService;
 
@@ -133,6 +136,7 @@ class Harness {
       options?.watcher ?? new NodeFileWatcher(150),
       () => harness.globs,
       (root) => harness.hidden.get(root) ?? [],
+      (root) => harness.searchExcludes.get(root) ?? [],
       (id, payload) => harness.sent.push({ id, payload }),
       {
         quietMs: options?.quietMs ?? 750,
@@ -667,6 +671,87 @@ describe('ProjectFileIndexService over a real tree and a real watcher (033, §2)
         () => h.to(1, mark).find((p) => (p.removed ?? []).includes('node_modules/junk.js')),
         10_000,
       );
+    } finally {
+      await h.destroy();
+    }
+  }, 30_000);
+
+  /* ──────────────────────────────────────────────────────────────────────────────────────────────
+   * #827 — the project's Find in Files list ("Hidden to Find & Replace") leaves Quick Open too.
+   * ────────────────────────────────────────────────────────────────────────────────────────────── */
+
+  it('#827 — a folder on the project search list is omitted, with everything beneath it', async () => {
+    const h = await Harness.create();
+    try {
+      await seedProject(h.root);
+      h.searchExcludes.set(h.root, ['src/deep']);
+      h.service.subscribe(1, h.root);
+      const paths = await waitForReady(h, 1);
+      expect(paths.filter((p) => p.startsWith('src/deep/'))).toEqual([]);
+      expect(paths).toContain('src/a.ts');
+    } finally {
+      await h.destroy();
+    }
+  }, 30_000);
+
+  it('#827 — the search list is a glob list: a pattern entry matches as a glob', async () => {
+    const h = await Harness.create();
+    try {
+      await seedProject(h.root);
+      h.searchExcludes.set(h.root, ['**/*.js']);
+      h.service.subscribe(1, h.root);
+      const paths = await waitForReady(h, 1);
+      expect(paths).not.toContain('node_modules/junk.js');
+      expect(paths).toContain('src/a.ts');
+    } finally {
+      await h.destroy();
+    }
+  }, 30_000);
+
+  it('#827 — changing the search list re-walks the root, both ways, with no disk event', async () => {
+    const h = await Harness.create();
+    try {
+      await seedProject(h.root);
+      h.service.subscribe(1, h.root);
+      expect(await waitForReady(h, 1)).toContain('src/deep/b.ts');
+
+      let mark = h.sent.length;
+      h.searchExcludes.set(h.root, ['src/deep']);
+      h.service.refresh(h.root);
+      await waitFor(
+        'the search-excluded file to be reported removed',
+        () => h.to(1, mark).find((p) => (p.removed ?? []).includes('src/deep/b.ts')),
+        10_000,
+      );
+
+      mark = h.sent.length;
+      h.searchExcludes.set(h.root, []);
+      h.service.refresh(h.root);
+      await waitFor(
+        'the file to come back once the entry is removed',
+        () => h.to(1, mark).find((p) => (p.added ?? []).includes('src/deep/b.ts')),
+        10_000,
+      );
+    } finally {
+      await h.destroy();
+    }
+  }, 30_000);
+
+  it('#827 — show hidden brings back what both project lists leave out', async () => {
+    const h = await Harness.create();
+    try {
+      await seedProject(h.root);
+      h.hidden.set(h.root, ['src/a.ts']);
+      h.searchExcludes.set(h.root, ['src/deep']);
+      h.service.subscribe(1, h.root, false);
+      h.service.subscribe(1, h.root, true);
+      expect(await waitForReadyAt(h, 1, false)).toEqual(['node_modules/junk.js', 'readme.md']);
+      expect(await waitForReadyAt(h, 1, true)).toEqual([
+        'node_modules/junk.js',
+        'readme.md',
+        'src/a.ts',
+        'src/deep/b.ts',
+      ]);
     } finally {
       await h.destroy();
     }

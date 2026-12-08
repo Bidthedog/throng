@@ -1886,11 +1886,11 @@ A program often prints a path with spaces without quoting it, such as `D:\My Fil
 
 `editor.navigation.quickOpenExcludeHidden`
 
-Leave the files this project hides out of Quick Open.
+Leave out of Quick Open what this project hides or excludes from Find in Files.
 
 **Default:** on · **Values:** on · off
 
-A project hides files through File Explorer's **Excluded globs** and through anything you chose **Hide in this project** for. A control in the modal shows them for that one search, without changing this.
+Quick Open leaves out four lists: File Explorer's **Excluded globs**, *Excluded from search*, and the project's own **Hidden in File Explorer** and **Hidden to Find & Replace** lists. **Show this project's hidden and search-excluded files** in the modal shows them all for that one search, without changing this.
 
 #### Remember the last Quick Open query
 
@@ -2486,7 +2486,7 @@ Glob patterns Find in Files skips, separate from the File Explorer's excluded gl
 
 **Default:** the File Explorer's defaults, then `**/dist`, `**/build`, `**/out`, `**/coverage`, `**/.claude`, `**/.vscode`, `**/.idea`, `**/log`, `**/logs`, `**/*.log`, `**/.remember`, `**/.cache`, `**/.turbo`, `**/.next`, `**/.nuxt`, `**/target`, `**/bin`, `**/obj`, `**/.venv`, `**/__pycache__`, `**/*.min.js`, `**/*.map`, `**/package-lock.json`, `**/pnpm-lock.yaml`, `**/yarn.lock` · **Values:** A list of root-relative glob patterns; may be empty
 
-What Find in Files skips. Separate from the File Explorer's excluded globs. A panel's exclusions toggle switches it off for that panel; a project's own *Hidden to Find & Replace* list always applies.
+What Find in Files skips. Separate from the File Explorer's excluded globs. A panel's exclusions toggle switches it off for that panel; a project's own *Hidden to Find & Replace* list always applies. Quick Open leaves these out too while **Quick Open hides excluded files** is on.
 
 #### New panels use the exclusions
 
