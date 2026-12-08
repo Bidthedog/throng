@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const CSS = readFileSync(join(process.cwd(), 'packages/ui/src/renderer/common/panel-failure-banner.css'), 'utf8');
+// A Windows checkout gives the stylesheet CRLF endings; the rule patterns below expect LF.
+const CSS = readFileSync(join(process.cwd(), 'packages/ui/src/renderer/common/panel-failure-banner.css'), 'utf8').replace(/\r\n/g, '\n');
 
 describe('every banner control is drawn one way (#787)', () => {
   it('styles icon controls and labelled decisions in one rule', () => {

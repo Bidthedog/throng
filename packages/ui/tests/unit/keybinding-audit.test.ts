@@ -17,6 +17,8 @@ describe('the key binding audit (083 FR-002)', () => {
   });
 
   it('matches what the generator renders from the shipped defaults', () => {
-    expect(readFileSync(resolve(SPEC, 'audit.md'), 'utf8')).toBe(renderKeybindingAudit(core, notes));
+    // A Windows checkout gives the file CRLF endings; the generator writes LF.
+    const audit = readFileSync(resolve(SPEC, 'audit.md'), 'utf8').replace(/\r\n/g, '\n');
+    expect(audit).toBe(renderKeybindingAudit(core, notes));
   });
 });

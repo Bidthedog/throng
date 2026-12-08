@@ -104,7 +104,8 @@ const panel = (minimised: boolean): ReactElement =>
     }),
   );
 
-const read = (rel: string): string => readFileSync(resolve(process.cwd(), rel), 'utf8');
+// A Windows checkout gives the stylesheets CRLF endings; the rule patterns below expect LF.
+const read = (rel: string): string => readFileSync(resolve(process.cwd(), rel), 'utf8').replace(/\r\n/g, '\n');
 
 describe('the badge itself', () => {
   it('draws nothing for a count of zero', () => {
