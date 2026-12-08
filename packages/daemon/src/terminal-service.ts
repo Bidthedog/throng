@@ -217,6 +217,11 @@ interface Session {
    * the sequence. Every attach hands it back, so the new view's header names the program as before.
    */
   windowTitle: WindowTitleScan;
+  /**
+   * The last non-empty window title (#826). Claude Code's agent view names the open session only in
+   * the title, and blanks it now and then while the session stays open; a blank is not a move.
+   */
+  shownTitle: string;
   /** The token this session's shell prints ahead of a directory report, set at spawn (082 FR-008). */
   directoryToken?: string;
   /** 025 FR-019i — when this terminal last had output or input from the user, for the observation's backoff. */
@@ -564,14 +569,19 @@ export class TerminalService {
     const arch = chosen === null ? null : await this.readArch(session.host, chosen.executablePath);
     // The observation is async: if the panel has a newer terminal by now, this one's result is not its.
     if (this.sessions.get(session.panelId) !== session) return;
-    const resume = chosen === null ? undefined : await this.resolveResume(chosen, children, resumeShellFor(session.shellImage));
+    const resume =
+      chosen === null ? undefined : await this.resolveResume(chosen, children, resumeShellFor(session.shellImage), session.shownTitle);
     if (this.sessions.get(session.panelId) !== session) return;
     const last = this.lastCommand.get(session.panelId);
     const resumeMiss = resume?.miss;
     // One failed read (a timeout, or a record caught mid-rewrite) must not turn a resumable terminal back into a
     // plain one: the last resume command stands while the same process is still the foreground Claude Code.
+    // Claude Code's session list, or a session with no conversation yet, is not a failed read: the plain command is
+    // where the user is, and the old resume command is not (#826).
     const keepsLast =
       resumeMiss !== undefined &&
+      resumeMiss !== 'agent-list' &&
+      resumeMiss !== 'no-conversation' &&
       chosen !== null &&
       last?.memoryCommand !== undefined &&
       last.memoryOwner?.pid === chosen.pid &&
@@ -620,9 +630,10 @@ export class TerminalService {
     chosen: ChildProcess,
     children: readonly ChildProcess[],
     shell: ResumeShell,
+    title: string,
   ): Promise<{ memoryCommand?: string; miss?: ClaudeSessionMiss } | undefined> {
     if (this.claudeSessions === undefined || !isClaudeCodeProcess(chosen)) return undefined;
-    const outcome = await this.claudeSessions.resolve(chosen, descendantsOf(chosen.pid, children));
+    const outcome = await this.claudeSessions.resolve(chosen, descendantsOf(chosen.pid, children), title);
     if ('none' in outcome) return { miss: outcome.none };
     const memoryCommand = claudeResumeCommand(outcome.argv, outcome.sessionId, shell);
     return memoryCommand === null ? { miss: 'unreadable' } : { memoryCommand };
@@ -1130,6 +1141,7 @@ export class TerminalService {
       negotiation: createNegotiationScan(),
       focusTold: 'in',
       windowTitle: createWindowTitleScan(),
+      shownTitle: '',
       ...(params.directoryToken !== undefined ? { directoryToken: params.directoryToken } : {}),
       lastActivityAt: Date.now(),
       lastRanCommand: null,
@@ -1177,6 +1189,7 @@ export class TerminalService {
         const titleBefore = session.windowTitle.title;
         session.windowTitle = scanWindowTitle(session.windowTitle, chunk);
         if (session.windowTitle.title !== titleBefore) session.titleSetAt = Date.now();
+        if (session.windowTitle.title !== '') session.shownTitle = session.windowTitle.title;
         this.publishKept(session, chunk);
         // 057: read after the views have it — attention never delays or alters the bytes (FR-067).
         this.attention.onOutput(session, chunk);
