@@ -830,10 +830,14 @@ textarea,
   z-index: 40;
   border-radius: var(--focus-ring-radius);
 }
-/* Panel Body Mode draws the same box (`app-sections.ts` marks the body while the keyboard is in its content), the one
-   ring for every panel type. A surface the content focuses as a whole (a grid, a page, a drawing, a preview's body)
+/* Panel Body Mode draws the same box a pixel thicker (`app-sections.ts` marks the body with `data-panel-body-mode`
+   while the keyboard is in its content), so it reads apart from Panel Mode; the box is an overlay, so nothing moves.
+   It is the one ring for every panel type. A surface the content focuses as a whole (a grid, a page, a drawing, a preview's body)
    draws no outline of its own, which its content painted over; a control inside it keeps its own ring, and so does a
    form's first control that carries the marker (the Blank Panel's Panel Type drop-down). */
+.panel-box__body[data-section-focus='true'][data-panel-body-mode]::after {
+  border-width: calc(var(--focus-ring-width) + 1px);
+}
 .panel-box__body [data-panel-focus-first]:not(input, select, textarea, button):focus-visible,
 .preview-panel__body:focus-visible {
   outline: none;

@@ -21,7 +21,7 @@ lost to the next session.
 | The four keyboard modes: which one focus is in, Enter into Workspace Mode, Esc and Select panel one mode out | `common/keyboard-mode.ts` |
 | The section ring, its stops, the highlight, the window Tab and Esc handlers | `common/app-sections.ts` |
 | A re-render that removes the focused element keeps the mode: its replacement, else the same mode in the panel | `common/mode-keeper.ts` |
-| The window status bar's pill naming the mode focus is in (outlined in App Mode, filled otherwise) | `statusbar/keyboard-mode-pill.tsx` |
+| The window status bar's pill naming the mode focus is in (outlined in App Mode, filled otherwise) and, beside it, the input last used: "(Keyboard)" or "(Mouse)", the mouse until the first input | `statusbar/keyboard-mode-pill.tsx` |
 | Roving groups: one Tab stop per header/toolbar/strip, arrows inside | `common/tab-groups.ts` |
 | Panel frame: Enter into a panel, frame-to-frame moves | `workspace/panel-frame.ts` |
 | Enter on a tab keeps focus on its chip | `workspace/focus-hold.ts` |
@@ -139,7 +139,7 @@ bar, window controls.
    - Mark a header or status bar with `panelChrome(part, panelId)` (a `data-tab-group` plus the chrome marker) and
      the body with `panelBody(panelId)`. The body is no tab group (its buttons are the content's) and takes a
      tabindex only while it holds focus as a stop, so a click in the content never lands on it. Its box is an
-     overlay that stops above a status bar drawn inside it. Stops are found by panel id, because Focus Mode lifts the
+     overlay that stops above a status bar drawn inside it; in Panel Body Mode the body also carries `data-panel-body-mode` (`BODY_MODE`) and the overlay is a pixel thicker, with no change to layout. Stops are found by panel id, because Focus Mode lifts the
      status bar out of its panel. The section chords step on from the frame when focus is on a Panel Mode stop.
    - A panel's own form names its first stop with `data-panel-focus-first` when DOM order would put something else
      first (the blank form's type picker sits after its guide link). In that form Enter in a text box or on a

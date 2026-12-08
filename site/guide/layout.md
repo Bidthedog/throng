@@ -182,7 +182,8 @@ The status bar shows the state of throng at a glance: where you are working, whi
 what throng is using.
 
 1. On the left, read the active project's folder.
-2. In the middle, read the keyboard mode: outlined in App Mode, filled in the others. The modes are explained in
+2. In the middle, read the keyboard mode: outlined in App Mode, filled in the others. Beside it, **(Keyboard)** or
+   **(Mouse)** names the input you used last. The modes are explained in
    [Move around with the keyboard](#move-around-with-the-keyboard).
 3. On the right, read throng's own CPU, memory, GPU and disk use. Click the figures to open the Resource Monitor
    ([See what throng is using](resources.md#see-what-throng-is-using)).
@@ -285,7 +286,7 @@ In Panel Body Mode every key is the panel's own: a terminal completes with **Tab
 **Tab** never takes you out of the body. In a table, a PDF, a page or a picture, the arrow keys work at once.
 
 1. In Panel Mode, press **Enter** on the body. The body stays highlighted while you work, the same in every kind of
-   panel; a click into a panel highlights only its border.
+   panel, its box a pixel thicker than in Panel Mode; a click into a panel highlights only its border.
 2. Work as usual. The panel moves take you into the next panel's content, so you can keep typing.
 3. Press **Esc** to go back to Panel Mode with the body highlighted, where the panel leaves **Esc** unused: a preview,
    Find in Files, or an editor with no find bar open and one cursor. A terminal always keeps **Esc** for the program

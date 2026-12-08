@@ -39,6 +39,13 @@ describe('Panel Body Mode’s ring is the panel’s body box, for every panel ty
     expect(ring.get('border')).toMatch(/var\(--focus-ring-width\) solid var\(--throng-colour-activePanelBorder/);
   });
 
+  it('Panel Body Mode draws the box a pixel thicker than Panel Mode, on the same overlay', () => {
+    const thick = declarationsOf(read('theme.css'), ".panel-box__body[data-section-focus='true'][data-panel-body-mode]::after");
+    expect(thick.get('border-width')).toBe('calc(var(--focus-ring-width) + 1px)');
+    // Width only: no margin, padding or inset, so the panel's layout does not move between the modes.
+    expect([...thick.keys()]).toEqual(['border-width']);
+  });
+
   it('a surface the content focuses as a whole draws no outline of its own', () => {
     const theme = read('theme.css');
     expect(

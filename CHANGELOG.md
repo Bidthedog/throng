@@ -50,6 +50,9 @@ What changed in each release of throng, written for someone deciding whether to 
   new one. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
 - A project's **Hidden in File Explorer** list takes glob patterns, like its **Hidden to Find & Replace** list, and
   the project settings dialog is wider, each list drawn in a box: **+** opens a new row to type in, and each entry edits in place. ([guide](https://throng-ide.com/guide/projects/#hide-files-in-one-project-or-keep-them-out-of-its-searches), [#827](https://github.com/Bidthedog/throng/issues/827))
+- In Panel Body Mode a panel's body box is a pixel thicker than in Panel Mode, so the two read apart. The status bar's
+  mode pill names the input in use beside the mode, **(Keyboard)** or **(Mouse)**.
+  ([guide](https://throng-ide.com/guide/layout/#read-the-status-bar), [#442](https://github.com/Bidthedog/throng/issues/442))
 - A project category's menu drops "Category" from its items: **Rename**, **Delete**, **Move Up**, **Move Down** and
   **Minimise**. ([guide](https://throng-ide.com/guide/projects/#fold-rename-reorder-and-delete-categories), [#442](https://github.com/Bidthedog/throng/issues/442))
 - With the keyboard on a tab in the tab strip, **F2** renames it and **Delete** destroys it, as the tab's menu does; the
