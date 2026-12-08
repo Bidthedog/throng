@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -150,6 +150,23 @@ describe('GitIgnoreOracle', () => {
     await oracle.ignored(plain, ['notes.txt', 'docs/draft.md']);
     expect(listTree(plain)).toEqual(before);
   });
+
+  it.skipIf(skipOnWindows('a folder symlink needs an elevated or developer-mode Windows'))(
+    'answers the rest of a folder that holds a symlink to a folder, asked with a trailing /',
+    async () => {
+      // git refuses `link/` for a symlink ("beyond a symbolic link") and fails the whole batch, so one linked folder
+      // cost every sibling its fade.
+      const linked = join(base, 'linked');
+      mkdirSync(join(linked, 'target'), { recursive: true });
+      git(linked, 'init', '-q');
+      write(join(linked, '.gitignore'), '*.log\n');
+      write(join(linked, 'debug.log'));
+      symlinkSync(join(linked, 'target'), join(linked, 'link'));
+      const { oracle, lines } = probe();
+      expect([...(await oracle.ignored(linked, ['link/', 'debug.log', '.gitignore']))]).toEqual(['debug.log']);
+      expect(lines).toEqual([]);
+    },
+  );
 
   it('answers empty for a root that cannot be asked, and logs it once however many times it is asked', async () => {
     const gone = join(base, 'gone');
