@@ -421,6 +421,30 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* #827 — the row a link opened Preferences at blinks its outline twice, so the user sees which one the link meant
+   (`use-reveal-row.ts`). Inset, so the list's scroll box does not clip it. */
+.prefs-reveal-flash {
+  animation: prefs-reveal-flash 1400ms ease-out;
+}
+
+@keyframes prefs-reveal-flash {
+  0%, 40% { box-shadow: inset 0 0 0 2px var(--accent); }
+  20%, 60% { box-shadow: inset 0 0 0 2px transparent; }
+  70% { box-shadow: inset 0 0 0 2px var(--accent); }
+  100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+
+/* Reduced motion: no blinking — the outline shows once and fades. */
+@media (prefers-reduced-motion: reduce) {
+  .prefs-reveal-flash {
+    animation-name: prefs-reveal-flash-still;
+  }
+  @keyframes prefs-reveal-flash-still {
+    0%, 60% { box-shadow: inset 0 0 0 2px var(--accent); }
+    100% { box-shadow: inset 0 0 0 2px transparent; }
+  }
+}
+
 /* …and the single-line rows keep their controls beside the label rather than hanging off the top. */
 .settings-row__meta,
 .settings-row__control,

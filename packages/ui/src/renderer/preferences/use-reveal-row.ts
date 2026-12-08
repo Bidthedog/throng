@@ -76,5 +76,25 @@ export function useRevealRow(
       (el) => el.getAttribute('data-testid') === testId,
     );
     target?.scrollIntoView({ block: row ? 'center' : 'start' });
+    // #827 — what was revealed (a row, or a whole group) flashes briefly, so the user sees what the link meant.
+    if (target) flashRow(target);
   });
+}
+
+/** The class that flashes a revealed row; `preferences.css` draws it. */
+export const REVEAL_FLASH_CLASS = 'prefs-reveal-flash';
+
+/** Flash `el` once: the class comes off when its animation ends, or after a bound if no animation runs. */
+function flashRow(el: HTMLElement): void {
+  el.classList.remove(REVEAL_FLASH_CLASS);
+  // Re-adding a class removed in the same frame does not restart a CSS animation without a reflow.
+  void el.offsetWidth;
+  el.classList.add(REVEAL_FLASH_CLASS);
+  const done = (): void => {
+    el.classList.remove(REVEAL_FLASH_CLASS);
+    el.removeEventListener('animationend', done);
+    clearTimeout(bound);
+  };
+  const bound = setTimeout(done, 2000);
+  el.addEventListener('animationend', done);
 }

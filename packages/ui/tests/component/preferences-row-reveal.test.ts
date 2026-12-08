@@ -60,6 +60,19 @@ describe('the Key Bindings tab reveals a binding by action id (FR-064)', () => {
     expect(expanded(`keybindings-group-${target.group}`)).toBe(true);
     expect(scrolledTo()).toBe(screen.getByTestId(`binding-${target.key}`));
   });
+
+  it('flashes the revealed row once, then drops the flash (#827)', () => {
+    render(wrap(createElement(KeybindingsTab, { searchDebounceMs: 0, focusSection: { name: target.key, nonce: 1 } })));
+    const row = screen.getByTestId(`binding-${target.key}`);
+    expect(row).toHaveClass('prefs-reveal-flash');
+    row.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(row).not.toHaveClass('prefs-reveal-flash');
+  });
+
+  it('flashes nothing without a target', () => {
+    render(wrap(createElement(KeybindingsTab, { searchDebounceMs: 0 })));
+    expect(document.querySelector('.prefs-reveal-flash')).toBeNull();
+  });
 });
 
 describe('the Themes tab reveals a theme setting by key (FR-064)', () => {
