@@ -154,6 +154,19 @@ describe('SharedFileWatcher — a folder inside a watched one (#306)', () => {
     expect(sub).not.toHaveBeenCalled();
   });
 
+  it('tells a reader below the watched folder when that folder itself goes, as a watch of its own would (#696, #778)', () => {
+    // A worktree opened as its own project, then removed: on macOS and Windows the watch reports only that its own
+    // folder went (the root guard), never the files inside it. A preview of a file deep inside must still learn it.
+    const inner = new FakeWatcher();
+    const shared = new SharedFileWatcher(inner, () => false); // nothing is there any more
+    const sub = vi.fn();
+    shared.watch('C:/wt', vi.fn());
+    shared.watch('C:/wt/.claude/skills/release', sub);
+
+    inner.opened[0]!.onChange('C:/wt', { paths: ['C:/wt'], complete: false });
+    expect(sub).toHaveBeenCalledWith('C:/wt', { paths: ['C:/wt'], complete: true });
+  });
+
   it('tells the reader its whole folder may have changed when the folder or one above it is reported', () => {
     // A folder renamed away and back is reported, on Windows, as the folder alone — nothing names
     // the files inside it. A reader that only looked for its own paths would never re-check.
