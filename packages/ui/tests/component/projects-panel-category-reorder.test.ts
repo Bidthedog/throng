@@ -56,7 +56,7 @@ const now = '2026-01-01T00:00:00.000Z';
 const DEFAULT_ID = 'default';
 
 function makeCategory(id: string, name: string, opts: Partial<ProjectCategoryDto> = {}): ProjectCategoryDto {
-  return { id, name, isDefault: id === DEFAULT_ID, minimised: false, createdAt: now, updatedAt: now, ...opts };
+  return { id, name, isDefault: id === DEFAULT_ID, minimised: false, position: 0, createdAt: now, updatedAt: now, ...opts };
 }
 function makeProject(id: string, categoryId: string, opts: Partial<ProjectDto> = {}): ProjectDto {
   return {
@@ -98,7 +98,8 @@ function makeServer(projects: ProjectDto[], categories: ProjectCategoryDto[]) {
         const rest = orderedIds
           .map((id) => state.categories.find((c) => c.id === id))
           .filter((c): c is ProjectCategoryDto => !!c);
-        state.categories = [...def, ...rest];
+        // As the repository does: each category's index becomes its position, which the list orders by.
+        state.categories = [...def, ...rest.map((c, i) => ({ ...c, position: i + 1 }))];
         return { categories: state.categories };
       }
       // Fix-round regression (the collapse chevron's pointerdown reaching the header's own
@@ -225,6 +226,14 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'throng');
 });
 
+
+/** The category headers, top to bottom, as the list draws them. */
+const headerOrder = (): string[] =>
+  [...document.querySelectorAll('[data-testid^="category-header-"]')]
+    .map((h) => h.getAttribute('data-testid') ?? '')
+    .filter((id) => /^category-header-[^-]+(-[a-z])?$/.test(id))
+    .map((id) => id.slice('category-header-'.length));
+
 describe('dragging a non-default category header reorders the categories (FR-083)', () => {
   it('dragging cat-c above cat-a calls projects.categories.reorder with cat-c ahead of cat-a, and moves no project', async () => {
     const server = fourCategoryFixture();
@@ -243,9 +252,40 @@ describe('dragging a non-default category header reorders the categories (FR-083
     const { orderedIds } = call[1] as { orderedIds: string[] };
     expect(orderedIds).not.toContain(DEFAULT_ID);
     expect(orderedIds.indexOf('cat-c')).toBeLessThan(orderedIds.indexOf('cat-a'));
+    // …and the list redraws in the new order, not the order the categories were made in.
+    await waitFor(() => expect(headerOrder()).toEqual(['default', 'cat-c', 'cat-a', 'cat-b']));
 
     expect(server.invoke).not.toHaveBeenCalledWith('projects.reorder', expect.anything());
     expect(server.invoke).not.toHaveBeenCalledWith('projects.move', expect.anything());
+  });
+
+  it('while a header is dragged it is marked as dragging, and the drop line shows where it lands; both go on drop', async () => {
+    const server = fourCategoryFixture();
+    await mount(server);
+    layoutRows();
+    const header = screen.getByTestId('category-header-cat-c');
+
+    fireEvent.pointerDown(header, { isPrimary: true, button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(document, { isPrimary: true, pointerId: 1, clientX: 10, clientY: 20 });
+    fireEvent.pointerMove(document, { isPrimary: true, pointerId: 1, clientX: 10, clientY: 90 });
+
+    await waitFor(() => expect(header).toHaveClass('category-header--dragging'));
+    // The grabbing hand shows wherever the pointer goes while the drag lasts.
+    expect(document.body).toHaveClass('project-list-dragging');
+    const line = await screen.findByTestId('project-insert-indicator');
+    // Above cat-a's header, the one cat-c will land before (row 2, top 80).
+    expect(line.style.top).toBe('80px');
+
+    fireEvent.pointerUp(document, { isPrimary: true, pointerId: 1, clientX: 10, clientY: 90 });
+    await waitFor(() => expect(screen.queryByTestId('project-insert-indicator')).toBeNull());
+    expect(screen.getByTestId('category-header-cat-c')).not.toHaveClass('category-header--dragging');
+    expect(document.body).not.toHaveClass('project-list-dragging');
+  });
+
+  it('a non-default header offers the grab hand; the default header, which never drags, does not', async () => {
+    await mount(fourCategoryFixture());
+    expect(screen.getByTestId('category-header-cat-a')).toHaveClass('category-header--draggable');
+    expect(screen.getByTestId('category-header-default')).not.toHaveClass('category-header--draggable');
   });
 
   it('the default header is not draggable: a pointer sequence on it moves nothing', async () => {

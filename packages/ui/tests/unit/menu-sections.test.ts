@@ -2207,52 +2207,52 @@ describe('046 T120 — the category header menu draws [content, navigate, viewSt
     const items = await build({ isDefault: false, minimised: false });
 
     expect(shapeOf(items)).toEqual([
-      'Rename Category',
+      'Rename',
       '—',
-      'Move Category Up',
-      'Move Category Down',
+      'Move Up',
+      'Move Down',
       '—',
-      'Minimise Category',
+      'Minimise',
       '—',
-      'Delete Category',
+      'Delete',
     ]);
     assertSectioned(items, 'category menu (non-default)');
-    expect(items.find((i) => i.label === 'Rename Category')?.section).toBe('content');
-    expect(items.find((i) => i.label === 'Delete Category')?.section).toBe('destroy');
-    expect(items.find((i) => i.label === 'Move Category Up')?.section).toBe('navigate');
-    expect(items.find((i) => i.label === 'Move Category Down')?.section).toBe('navigate');
-    expect(items.find((i) => i.label === 'Minimise Category')?.section).toBe('viewState');
+    expect(items.find((i) => i.label === 'Rename')?.section).toBe('content');
+    expect(items.find((i) => i.label === 'Delete')?.section).toBe('destroy');
+    expect(items.find((i) => i.label === 'Move Up')?.section).toBe('navigate');
+    expect(items.find((i) => i.label === 'Move Down')?.section).toBe('navigate');
+    expect(items.find((i) => i.label === 'Minimise')?.section).toBe('viewState');
   });
 
   it('Move Category Up is disabled on the first non-default category (canMoveUp false), Down stays enabled', async () => {
     const items = await build({ isDefault: false, minimised: false, canMoveUp: false, canMoveDown: true });
-    expect(items.find((i) => i.label === 'Move Category Up')?.disabled).toBe(true);
-    expect(items.find((i) => i.label === 'Move Category Down')?.disabled ?? false).toBe(false);
+    expect(items.find((i) => i.label === 'Move Up')?.disabled).toBe(true);
+    expect(items.find((i) => i.label === 'Move Down')?.disabled ?? false).toBe(false);
   });
 
   it('Move Category Down is disabled on the last non-default category (canMoveDown false), Up stays enabled', async () => {
     const items = await build({ isDefault: false, minimised: false, canMoveUp: true, canMoveDown: false });
-    expect(items.find((i) => i.label === 'Move Category Up')?.disabled ?? false).toBe(false);
-    expect(items.find((i) => i.label === 'Move Category Down')?.disabled).toBe(true);
+    expect(items.find((i) => i.label === 'Move Up')?.disabled ?? false).toBe(false);
+    expect(items.find((i) => i.label === 'Move Down')?.disabled).toBe(true);
   });
 
   it('the default category draws Rename Category ONLY — no divider — even when canMoveUp/canMoveDown are both true', async () => {
     const items = await build({ isDefault: true, minimised: false, canMoveUp: true, canMoveDown: true });
 
-    expect(shapeOf(items)).toEqual(['Rename Category']);
-    expect(items.find((i) => i.label === 'Delete Category')).toBeUndefined();
-    expect(items.find((i) => i.label === 'Move Category Up')).toBeUndefined();
-    expect(items.find((i) => i.label === 'Move Category Down')).toBeUndefined();
-    expect(items.find((i) => i.label === 'Minimise Category')).toBeUndefined();
+    expect(shapeOf(items)).toEqual(['Rename']);
+    expect(items.find((i) => i.label === 'Delete')).toBeUndefined();
+    expect(items.find((i) => i.label === 'Move Up')).toBeUndefined();
+    expect(items.find((i) => i.label === 'Move Down')).toBeUndefined();
+    expect(items.find((i) => i.label === 'Minimise')).toBeUndefined();
   });
 
   it('every item carries an icon token (Rename rename, Delete destroy, Move Up/Down moveUp/moveDown, Minimise collapse/expand)', async () => {
     const collapsed = await build({ isDefault: false, minimised: false });
-    expect(collapsed.find((i) => i.label === 'Rename Category')?.icon).toBe('rename');
-    expect(collapsed.find((i) => i.label === 'Delete Category')?.icon).toBe('destroy');
-    expect(collapsed.find((i) => i.label === 'Move Category Up')?.icon).toBe('moveUp');
-    expect(collapsed.find((i) => i.label === 'Move Category Down')?.icon).toBe('moveDown');
-    expect(collapsed.find((i) => i.label === 'Minimise Category')?.icon).toBe('collapse');
+    expect(collapsed.find((i) => i.label === 'Rename')?.icon).toBe('rename');
+    expect(collapsed.find((i) => i.label === 'Delete')?.icon).toBe('destroy');
+    expect(collapsed.find((i) => i.label === 'Move Up')?.icon).toBe('moveUp');
+    expect(collapsed.find((i) => i.label === 'Move Down')?.icon).toBe('moveDown');
+    expect(collapsed.find((i) => i.label === 'Minimise')?.icon).toBe('collapse');
 
     const expanded = await build({ isDefault: false, minimised: true });
     // The row is `checked` while minimised (the Word Wrap
@@ -2262,12 +2262,12 @@ describe('046 T120 — the category header menu draws [content, navigate, viewSt
 
   it('the Minimise Category label carries the checkmark while minimised, at a STABLE test id (the Word Wrap idiom)', async () => {
     const collapsed = await build({ isDefault: false, minimised: false });
-    const row1 = collapsed.find((i) => i.label === 'Minimise Category');
+    const row1 = collapsed.find((i) => i.label === 'Minimise');
     expect(row1?.testId ?? `menu-item-${row1?.label}`).toBe('menu-item-Minimise Category');
 
     const expanded = await build({ isDefault: false, minimised: true });
-    const row2 = expanded.find((i) => i.label?.startsWith('Minimise Category'));
-    expect(row2?.label).toBe('Minimise Category');
+    const row2 = expanded.find((i) => i.label?.startsWith('Minimise'));
+    expect(row2?.label).toBe('Minimise');
     expect(row2?.checked).toBe(true);
     expect(row2?.testId).toBe('menu-item-Minimise Category');
   });
@@ -2288,24 +2288,24 @@ describe('046 T120 — the category header menu draws [content, navigate, viewSt
       onMoveDown,
     });
 
-    items.find((i) => i.label === 'Rename Category')?.onClick?.();
+    items.find((i) => i.label === 'Rename')?.onClick?.();
     expect(onRename).toHaveBeenCalledTimes(1);
     expect(onDelete).not.toHaveBeenCalled();
     expect(onToggleMinimised).not.toHaveBeenCalled();
     expect(onMoveUp).not.toHaveBeenCalled();
     expect(onMoveDown).not.toHaveBeenCalled();
 
-    items.find((i) => i.label === 'Delete Category')?.onClick?.();
+    items.find((i) => i.label === 'Delete')?.onClick?.();
     expect(onDelete).toHaveBeenCalledTimes(1);
 
-    items.find((i) => i.label === 'Move Category Up')?.onClick?.();
+    items.find((i) => i.label === 'Move Up')?.onClick?.();
     expect(onMoveUp).toHaveBeenCalledTimes(1);
     expect(onMoveDown).not.toHaveBeenCalled();
 
-    items.find((i) => i.label === 'Move Category Down')?.onClick?.();
+    items.find((i) => i.label === 'Move Down')?.onClick?.();
     expect(onMoveDown).toHaveBeenCalledTimes(1);
 
-    items.find((i) => i.label === 'Minimise Category')?.onClick?.();
+    items.find((i) => i.label === 'Minimise')?.onClick?.();
     expect(onToggleMinimised).toHaveBeenCalledTimes(1);
   });
 
@@ -2313,7 +2313,7 @@ describe('046 T120 — the category header menu draws [content, navigate, viewSt
     const onRename = vi.fn();
     const items = await build({ isDefault: true, minimised: false, onRename });
 
-    items.find((i) => i.label === 'Rename Category')?.onClick?.();
+    items.find((i) => i.label === 'Rename')?.onClick?.();
     expect(onRename).toHaveBeenCalledTimes(1);
   });
 });

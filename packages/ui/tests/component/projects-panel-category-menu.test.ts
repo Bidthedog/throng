@@ -62,7 +62,7 @@ const now = '2026-01-01T00:00:00.000Z';
 const DEFAULT_ID = 'default';
 
 function makeCategory(id: string, name: string, opts: Partial<ProjectCategoryDto> = {}): ProjectCategoryDto {
-  return { id, name, isDefault: id === DEFAULT_ID, minimised: false, createdAt: now, updatedAt: now, ...opts };
+  return { id, name, isDefault: id === DEFAULT_ID, minimised: false, position: 0, createdAt: now, updatedAt: now, ...opts };
 }
 function makeProject(id: string, categoryId: string, opts: Partial<ProjectDto> = {}): ProjectDto {
   return {
@@ -109,7 +109,8 @@ function makeServer(projects: ProjectDto[], categories: ProjectCategoryDto[]) {
         const rest = orderedIds
           .map((id) => state.categories.find((c) => c.id === id))
           .filter((c): c is ProjectCategoryDto => !!c);
-        state.categories = [...def, ...rest];
+        // As the repository does: each category's index becomes its position, which the list orders by.
+        state.categories = [...def, ...rest.map((c, i) => ({ ...c, position: i + 1 }))];
         return { categories: state.categories };
       }
       default:
@@ -221,7 +222,7 @@ describe('the non-default header menu (contracts/menus.md §2)', () => {
 
     await screen.findByTestId('context-menu');
     expect(screen.getByTestId('menu-item-Minimise Category')).toHaveAttribute('aria-checked', 'true');
-    expect(drawnIcon(screen.getByTestId('menu-checked-Minimise Category'))).toBe(iconMarkup('menuChecked'));
+    expect(drawnIcon(screen.getByTestId('menu-checked-Minimise'))).toBe(iconMarkup('menuChecked'));
   });
 });
 
@@ -369,6 +370,14 @@ describe('F2 and Delete on a category header', () => {
  * today (`:30-45`) — no Move Category Up/Down item exists in either menu's output yet, so every
  * `screen.getByTestId('menu-item-Move Category …')` below throws "not found" against today's code.
  */
+
+/** The category headers, top to bottom, as the list draws them. */
+const headerOrder = (): string[] =>
+  [...document.querySelectorAll('[data-testid^="category-header-"]')]
+    .map((h) => h.getAttribute('data-testid') ?? '')
+    .filter((id) => /^category-header-[^-]+(-[a-z])?$/.test(id))
+    .map((id) => id.slice('category-header-'.length));
+
 describe('Move Category Up / Move Category Down (FR-083)', () => {
   function threeNonDefaultFixture() {
     return makeServer(
@@ -429,6 +438,8 @@ describe('Move Category Up / Move Category Down (FR-083)', () => {
     const call = server.invoke.mock.calls.find(([m]) => m === 'projects.categories.reorder')!;
     const { orderedIds } = call[1] as { orderedIds: string[] };
     expect(orderedIds.indexOf('cat-b')).toBeLessThan(orderedIds.indexOf('cat-a'));
+    // …and the list redraws in the new order, not the order the categories were made in.
+    await waitFor(() => expect(headerOrder()).toEqual(['default', 'cat-b', 'cat-a', 'cat-c']));
   });
 
   it('Move Category Down calls the store’s reorder, moving the category later', async () => {

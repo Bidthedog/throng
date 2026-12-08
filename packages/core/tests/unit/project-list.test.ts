@@ -19,19 +19,19 @@ interface Cat {
   name: string;
   isDefault: boolean;
   minimised: boolean;
-  createdAt: string;
+  position: number;
 }
 interface Proj {
   id: string;
   categoryId: string;
 }
 
-const cat = (id: string, createdAt: string, extra: Partial<Cat> = {}): Cat => ({
+const cat = (id: string, position: number, extra: Partial<Cat> = {}): Cat => ({
   id,
   name: id,
   isDefault: false,
   minimised: false,
-  createdAt,
+  position,
   ...extra,
 });
 const proj = (id: string, categoryId: string): Proj => ({ id, categoryId });
@@ -46,20 +46,20 @@ function shape(rows: ReadonlyArray<ListRow<Proj, Cat>>): string[] {
 }
 
 describe('listRows', () => {
-  it('lists the default category first, then the rest by createdAt, then by id', () => {
-    // Deliberately out of order on input: the default is last and two share a createdAt.
+  it('lists the default category first, then the rest by position, then by id', () => {
+    // Deliberately out of order on input: the default is last and two share a position.
     const categories = [
-      cat('zeta', '2026-01-02'),
-      cat('beta', '2026-01-01'),
-      cat('alpha', '2026-01-02'),
-      cat('def', '2026-05-05', { isDefault: true }),
+      cat('zeta', 2),
+      cat('beta', 1),
+      cat('alpha', 2),
+      cat('def', 0, { isDefault: true }),
     ];
     const rows = listRows<Proj, Cat>([], categories, null);
     expect(shape(rows)).toEqual(['[def:0:fixed]', '[beta:0]', '[alpha:0]', '[zeta:0]']);
   });
 
   it('lists each category’s projects in position order — the order they arrive in', () => {
-    const categories = [cat('def', '2026-01-01', { isDefault: true }), cat('work', '2026-01-02')];
+    const categories = [cat('def', 1, { isDefault: true }), cat('work', 2)];
     // A global order interleaving the two categories: each category keeps its own subsequence.
     const projects = [proj('p1', 'work'), proj('p2', 'def'), proj('p3', 'work'), proj('p4', 'def')];
     expect(shape(listRows(projects, categories, null))).toEqual([
@@ -74,8 +74,8 @@ describe('listRows', () => {
 
   it('emits only the header for a minimised category, with a count that includes the hidden', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
     ];
     const projects = [proj('a', 'def'), proj('b', 'old'), proj('c', 'old')];
     expect(shape(listRows(projects, categories, 'a'))).toEqual(['[def:1:fixed]', 'a', '[old:2]']);
@@ -83,8 +83,8 @@ describe('listRows', () => {
 
   it('pins the active project under its minimised header', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
     ];
     const projects = [proj('a', 'def'), proj('b', 'old'), proj('c', 'old')];
     const rows = listRows(projects, categories, 'c');
@@ -95,8 +95,8 @@ describe('listRows', () => {
 
   it('keeps every LOADED project under its minimised header, in order, and hides the unloaded (#489, FR-052a)', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
     ];
     const projects = [proj('a', 'def'), proj('b', 'old'), proj('c', 'old'), proj('d', 'old'), proj('e', 'old')];
     // `a` active elsewhere; `b` and `d` loaded; `c` and `e` not. The count still counts all four.
@@ -119,9 +119,9 @@ describe('listRows', () => {
 
   it('says how many of a category’s projects are shown, so a minimised header can tell what it hides (#489, FR-051a)', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
-      cat('open', '2026-01-03'),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
+      cat('open', 3),
     ];
     const projects = [proj('a', 'def'), proj('b', 'old'), proj('c', 'old'), proj('d', 'old'), proj('e', 'open')];
     const headers = listRows(projects, categories, 'a', new Set(['a', 'b'])).flatMap((r) =>
@@ -135,13 +135,13 @@ describe('listRows', () => {
   });
 
   it('never marks a project in an EXPANDED category as pinned, active or not', () => {
-    const categories = [cat('def', '2026-01-01', { isDefault: true })];
+    const categories = [cat('def', 1, { isDefault: true })];
     const rows = listRows([proj('a', 'def')], categories, 'a');
     expect(rows[1]).toMatchObject({ kind: 'project', pinned: false });
   });
 
   it('makes every category but the default collapsible', () => {
-    const categories = [cat('def', '2026-01-01', { isDefault: true }), cat('x', '2026-01-02')];
+    const categories = [cat('def', 1, { isDefault: true }), cat('x', 2)];
     const headers = listRows<Proj, Cat>([], categories, null).filter((r) => r.kind === 'category');
     expect(headers.map((h) => (h.kind === 'category' ? [h.category.id, h.collapsible] : null))).toEqual([
       ['def', false],
@@ -150,13 +150,13 @@ describe('listRows', () => {
   });
 
   it('lists an empty category with a count of 0', () => {
-    const categories = [cat('def', '2026-01-01', { isDefault: true }), cat('empty', '2026-01-02')];
+    const categories = [cat('def', 1, { isDefault: true }), cat('empty', 2)];
     const rows = listRows([proj('a', 'def')], categories, null);
     expect(rows.at(-1)).toMatchObject({ kind: 'category', count: 0 });
   });
 
   it('lists a project whose category is unknown under the default — never loses it (R9 heal rule)', () => {
-    const categories = [cat('def', '2026-01-01', { isDefault: true })];
+    const categories = [cat('def', 1, { isDefault: true })];
     const rows = listRows([proj('a', ''), proj('b', 'gone')], categories, null);
     expect(shape(rows)).toEqual(['[def:2:fixed]', 'a', 'b']);
   });
@@ -169,7 +169,7 @@ describe('listRows', () => {
   });
 
   it('keeps a project with no resolvable category listed when there is no default category', () => {
-    const categories = [cat('work', '2026-01-02')];
+    const categories = [cat('work', 2)];
     const projects = [proj('a', 'gone'), proj('w', 'work'), proj('b', '')];
     const rows = listRows(projects, categories, null);
     // Nothing to heal them into, so they lead the list, headerless, in position order.
@@ -181,9 +181,9 @@ describe('listRows', () => {
 describe('reachableProjectIds', () => {
   it('is every listed project in row order, including the pinned active one (FR-012, SC-007)', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
-      cat('new', '2026-01-03'),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
+      cat('new', 3),
     ];
     const projects = [proj('a', 'def'), proj('b', 'old'), proj('c', 'old'), proj('d', 'new')];
     expect(reachableProjectIds(listRows(projects, categories, 'c'))).toEqual(['a', 'c', 'd']);
@@ -193,9 +193,9 @@ describe('reachableProjectIds', () => {
 
   it('includes the loaded projects a minimised category still shows, so the chords match the screen (#489, FR-012a)', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
-      cat('new', '2026-01-03'),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
+      cat('new', 3),
     ];
     const projects = [proj('a', 'def'), proj('b', 'old'), proj('c', 'old'), proj('d', 'new')];
     const ids = reachableProjectIds(listRows(projects, categories, 'a', new Set(['a', 'c'])));
@@ -225,9 +225,9 @@ describe('stepProject (FR-011)', () => {
 
   it('skips projects in a minimised category', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
-      cat('new', '2026-01-03'),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
+      cat('new', 3),
     ];
     const projects = [proj('a', 'def'), proj('hidden', 'old'), proj('d', 'new')];
     const ids = reachableProjectIds(listRows(projects, categories, 'a'));
@@ -237,9 +237,9 @@ describe('stepProject (FR-011)', () => {
 
   it('steps out of a pinned active row in both directions', () => {
     const categories = [
-      cat('def', '2026-01-01', { isDefault: true }),
-      cat('old', '2026-01-02', { minimised: true }),
-      cat('new', '2026-01-03'),
+      cat('def', 1, { isDefault: true }),
+      cat('old', 2, { minimised: true }),
+      cat('new', 3),
     ];
     const projects = [proj('a', 'def'), proj('b', 'old'), proj('pinned', 'old'), proj('d', 'new')];
     const ids = reachableProjectIds(listRows(projects, categories, 'pinned'));
