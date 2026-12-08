@@ -588,6 +588,10 @@ describe('the rows the tree draws (004 FR-004/005/016, migrated from explorer.e2
     expect(rowLabels(tree)).toEqual(['demo', 'src', 'README.md']);
     expect(listed).toEqual(['']);
   });
+  it('reads a hidden entry as a glob, as the project search list does (#827)', async () => {
+    const { tree } = await mount({ hiddenPaths: ['*.txt'] });
+    expect(rowLabels(tree)).toEqual(['demo', 'src', 'README.md']);
+  });
   it('brings a path BACK when it stops being hidden, with no second listing (US8 FR-043)', async () => {
     /*
      * MIGRATED FROM `project-settings.e2e.ts:39` (035 T056) — the half the dialog's own tests cannot

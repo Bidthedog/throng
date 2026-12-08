@@ -16,7 +16,7 @@ import { LATEST_VERSION } from '@throng/persistence';
  * Re-layered from integration: it reads a constant and opens no database.
  */
 describe('the schema version and the migration chain agree', () => {
-  it('LATEST_VERSION is 15 — 073 adds a CSV\'s per-file grid column widths (v13), 074 a project\'s safe HTML preview sources (v14), #692 the attention ledger (v15)', () => {
-    expect(LATEST_VERSION).toBe(15);
+  it('LATEST_VERSION is 16 — 073 adds a CSV\'s per-file grid column widths (v13), 074 a project\'s safe HTML preview sources (v14), #692 the attention ledger (v15), #827 a project\'s hidden paths as globs (v16)', () => {
+    expect(LATEST_VERSION).toBe(16);
   });
 });

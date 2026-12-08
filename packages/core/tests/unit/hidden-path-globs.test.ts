@@ -5,6 +5,7 @@ import {
   hiddenPathGlobs,
   isExcluded,
 } from '../../src/explorer/exclude.js';
+import { pathToSearchGlob, searchExcludeGlobs } from '../../src/search/search-exclude.js';
 
 /**
  * 033 FR-069a / FR-069c — the per-project hidden set, expressed as globs.
@@ -22,9 +23,9 @@ import {
  *
  * ══ WHY ESCAPING IS NOT A DETAIL ══
  *
- * A hidden path is a LITERAL. A glob is a pattern. A file the user genuinely named `a[1].ts` becomes
- * a character class the moment it is used as a pattern unhandled — and a character class matches
- * `a1.ts`, so hiding one file would hide a different one and leave the one the user picked visible.
+ * Each entry is a glob, in the project search list's syntax (#827). A path chosen from a menu is stored
+ * through `pathToSearchGlob`: a file the user genuinely named `a[1].ts` would otherwise become a
+ * character class that matches `a1.ts` and leaves the one the user picked visible.
  */
 describe('hiddenPathGlobs (FR-069a)', () => {
   it('yields nothing for an empty hidden set', () => {
@@ -52,15 +53,15 @@ describe('hiddenPathGlobs (FR-069a)', () => {
     expect(excluded('src/other.ts')).toBe(false);
   });
 
-  it('escapes glob metacharacters, so a literal name is matched literally', () => {
-    const excluded = compileExcluder([...hiddenPathGlobs(['src/a[1].ts'])]);
+  it('a path stored escaped is matched literally', () => {
+    const excluded = compileExcluder([...hiddenPathGlobs([pathToSearchGlob('src/a[1].ts')])]);
     expect(excluded('src/a[1].ts'), 'the file the user actually hid').toBe(true);
     expect(excluded('src/a1.ts'), 'a character class would have swallowed this one').toBe(false);
   });
 
-  it('escapes the other metacharacters a real file name can carry', () => {
+  it('a path stored escaped keeps every other metacharacter a real file name can carry literal', () => {
     const names = ['src/what?.ts', 'src/star*.ts', 'src/{a,b}.ts', 'src/plus+one.ts', 'src/(x).ts'];
-    const excluded = compileExcluder([...hiddenPathGlobs(names)]);
+    const excluded = compileExcluder([...hiddenPathGlobs(names.map(pathToSearchGlob))]);
     for (const name of names) expect(excluded(name), name).toBe(true);
     // The neighbours each pattern would have caught unescaped.
     expect(excluded('src/whatX.ts')).toBe(false);
@@ -91,11 +92,18 @@ describe('hiddenPathGlobs (FR-069a)', () => {
     expect(hiddenPathGlobs([undefined as unknown as string, 'docs'])).toEqual(['docs', 'docs/**']);
   });
 
-  it('normalises a leading slash and back-slash separators (#229)', () => {
-    // Hidden paths are built by `joinRel` as root-relative POSIX, but this layer has been handed
-    // both spellings before and the cost of tolerating them here is two replaces.
-    const excluded = compileExcluder([...hiddenPathGlobs(['/docs', 'src\\vendor'])]);
-    expect(excluded('docs/guide.md')).toBe(true);
-    expect(excluded('src/vendor/lib.js')).toBe(true);
+  it('reads an entry as a glob, in the same syntax as the project search list (#827)', () => {
+    const entries = ['**/fixtures', 'src/*.gen.ts'];
+    expect(hiddenPathGlobs(entries)).toEqual(
+      searchExcludeGlobs({ global: [], useGlobal: false, project: entries, extra: [] }),
+    );
+    const excluded = compileExcluder(hiddenPathGlobs(entries));
+    expect(excluded('a/b/fixtures/one.json')).toBe(true);
+    expect(excluded('src/api.gen.ts')).toBe(true);
+    expect(excluded('src/api.ts')).toBe(false);
+  });
+
+  it('drops an entry that does not compile rather than failing the whole list', () => {
+    expect(hiddenPathGlobs(['src/[', 'docs'])).toEqual(['docs', 'docs/**']);
   });
 });

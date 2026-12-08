@@ -4,6 +4,7 @@
  * list is the VS Code `files.exclude` defaults. Pure (picomatch is pure JS).
  */
 import picomatch from 'picomatch';
+import { searchExcludeGlobs } from '../search/search-exclude.js';
 
 /**
  * Default exclude globs — the VS Code `files.exclude` defaults, plus `**\/node_modules` (FR-070).
@@ -49,50 +50,20 @@ export function compileExcluder(globs: readonly string[]): (relPath: string) => 
 }
 
 /**
- * Every character picomatch would read as a PATTERN rather than as itself.
+ * Turn a project's hidden list ("Hide in this project", **Hidden in File Explorer**) into globs for
+ * {@link compileExcluder}.
  *
- * `/` is deliberately absent: a hidden path is a root-relative POSIX path and its separators are
- * separators. Everything else here would silently change which files a literal name matches.
- */
-const GLOB_METACHARACTERS = /[\\*?[\]{}()!+@|^$]/g;
-
-/**
- * Turn the per-project hidden set (004, "Hide in this project") into globs for {@link compileExcluder}
- * (033, FR-069a, plan D3).
+ * Each entry is a glob in the same syntax as the project's Find in Files list (#827): the two lists
+ * share {@link searchExcludeGlobs}, so an entry means the same in either. A path chosen from a menu is
+ * stored escaped (`pathToSearchGlob`), so `a[1].ts` still hides that file and not `a1.ts`.
  *
- * ══ WHY GLOBS, AND NOT A SET ══
- *
- * The tree hides a folder by REMOVING ITS NODE, so its descendants disappear implicitly and nobody
- * ever had to think about them. The file index is FLAT, so a `hidden.has(rel)` there would hide
- * `docs` — which is not even in the index, because the index holds files — and go on listing
- * `docs/guide.md`. Each entry therefore becomes TWO patterns, `p` and `p/**`.
- *
- * ══ WHY THIS IS NOT A SECOND EXCLUSION MECHANISM (FR-069c) ══
- *
- * Its output is APPENDED to the glob list and compiled by the same `compileExcluder`, so there is
- * exactly one predicate in the system and therefore exactly one answer to "is this file hidden?".
- * That is FR-069c satisfied by construction rather than by care — there is no second rule set that
- * could drift from the first, because there is no second rule set.
- *
- * ══ WHY THE ESCAPING IS LOAD-BEARING ══
- *
- * A hidden path is a LITERAL and a glob is a pattern. A file genuinely named `a[1].ts` becomes a
- * character class if it is used as a pattern unhandled — which matches `a1.ts` and not `a[1].ts`, so
- * hiding one file would hide a different one and leave the chosen one visible.
+ * Each entry also yields `entry/**`: the tree hides a folder by removing its node, but the file
+ * index is flat and would otherwise go on listing the files beneath a hidden folder. Its output is
+ * appended to the glob list and compiled by the same `compileExcluder`, so there is one predicate and
+ * one answer to "is this file hidden?".
  */
 export function hiddenPathGlobs(paths: readonly string[]): string[] {
-  const globs: string[] = [];
-  for (const raw of paths) {
-    if (typeof raw !== 'string') continue;
-    // Roots and their descendants reach this layer as both `a/b` and `a\b` (#229), and a hidden path
-    // written with a leading slash is the same path. Normalise before escaping, never after — the
-    // escape would otherwise turn the separator into a literal backslash.
-    const rel = raw.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
-    if (rel.length === 0) continue; // an empty pattern matches at the root — the whole project
-    const literal = rel.replace(GLOB_METACHARACTERS, (c) => `\\${c}`);
-    globs.push(literal, `${literal}/**`);
-  }
-  return globs;
+  return searchExcludeGlobs({ global: [], useGlobal: false, project: paths, extra: [] });
 }
 
 /**

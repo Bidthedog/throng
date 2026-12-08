@@ -146,9 +146,12 @@ export function FileExplorerPane({
                 projectId={activeProject.id}
                 projectNameOf={(id) => projects.find((p) => p.id === id)?.name}
                 hiddenPaths={activeProject.hiddenPaths}
-                onHide={(relPath) =>
-                  void setProjectHidden(activeProject.id, [...activeProject.hiddenPaths, relPath])
-                }
+                // #827 — the hidden list is a glob list, so a chosen path is stored escaped, as the search list's is.
+                onHide={(relPath) => {
+                  const glob = pathToSearchGlob(relPath);
+                  if (activeProject.hiddenPaths.includes(glob)) return;
+                  void setProjectHidden(activeProject.id, [...activeProject.hiddenPaths, glob]);
+                }}
                 // 060 FR-033 — the same per-project idea for the search. The store REPLACES the list,
                 // so the existing entries go with the new one; a path already there is not added twice.
                 onExcludeFromSearch={(relPath) => {

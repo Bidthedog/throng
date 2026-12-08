@@ -68,7 +68,7 @@ import {
   onUndoStacksChanged,
   undoRecordingSettled,
 } from './transfer-completion.js';
-import { logCaught, logExpected } from '@throng/core';
+import { compileExcluder, hiddenPathGlobs, logCaught, logExpected } from '@throng/core';
 
 /** react-arborist rejects empty-string ids, so the root (relPath "") uses this
  *  non-empty sentinel as its node id; logic keys off `relPath`, not `id`. */
@@ -754,8 +754,8 @@ export function useExplorerData(
     setChildrenMap((prev) => new Map([...prev].map(([dir, kids]) => [dir, sortNodes(kids, sortOrder)])));
   }, [sortOrder]);
 
-  // Project-scoped hidden paths (004), applied on top of the global excludeGlobs.
-  const hiddenSet = useMemo(() => new Set(hiddenPaths), [hiddenPaths]);
+  // The project's hidden list, applied on top of the global excludeGlobs. Its entries are globs (#827).
+  const isHidden = useMemo(() => compileExcluder(hiddenPathGlobs(hiddenPaths)), [hiddenPaths]);
 
   /*
    * 081 US8 (FR-070, FR-072a) — which listed entries git ignores, per folder: `dir → relPaths` (no trailing `/`).
@@ -854,7 +854,7 @@ export function useExplorerData(
     const build = (dir: string, inIgnored: boolean): TreeNodeData[] => {
       const ignoredHere = ignoredByDir.get(dir);
       return (childrenMap.get(dir) ?? [])
-        .filter((k) => !hiddenSet.has(k.relPath))
+        .filter((k) => !isHidden(k.relPath))
         .map((k) => {
           const ignored = inIgnored || (ignoredHere?.has(k.relPath) ?? false);
           const node: TreeNodeData = ignored ? { ...k, ignored } : { ...k };
@@ -864,7 +864,7 @@ export function useExplorerData(
     return [
       { id: ROOT_ID, name: rootName, kind: 'folder', relPath: '', isSymlink: false, children: build('', false) },
     ];
-  }, [childrenMap, rootName, hiddenSet, ignoredByDir]);
+  }, [childrenMap, rootName, isHidden, ignoredByDir]);
 
   // Snapshot the currently-open folder relPaths from react-arborist (the source
   // of truth for open-state), excluding the always-open root.
@@ -1416,7 +1416,7 @@ export function useExplorerData(
             open: false,
           })),
         };
-        const targets = immediateChildFolders(anchorView, relPath).filter((r) => !hiddenSet.has(r));
+        const targets = immediateChildFolders(anchorView, relPath).filter((r) => !isHidden(r));
         if (targets.length === 0) return;
 
         // D10 — the loads are issued TOGETHER and the opens applied in ONE pass, exactly as
@@ -1431,7 +1431,7 @@ export function useExplorerData(
         persist(selectedId);
       })().catch((error: unknown) => console.error('[explorer] expand all children failed', error));
     },
-    [treeRef, ensureLoaded, hiddenSet, persist, selectedId],
+    [treeRef, ensureLoaded, isHidden, persist, selectedId],
   );
 
   /*
