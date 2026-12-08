@@ -285,11 +285,17 @@ describe('cost on a 10,000-line rendered document (Principle XII, SC-005)', { ta
       window.getSelection()!.removeAllRanges();
       window.getSelection()!.addRange(r);
     };
+    // Every dispatch below lands with no frame pending, so each runs the handler's whole path. The handler's cost is
+    // the best of them, not the first alone: one dispatch measured 32 ms on a CI runner against ~0.1 ms alone, a
+    // stall in the runner (#465's, for the frames) rather than in a handler that only schedules.
+    const handlerSamples: number[] = [];
+    const timedChange = (): void => {
+      const t0 = performance.now();
+      document.dispatchEvent(new Event('selectionchange'));
+      handlerSamples.push(performance.now() - t0);
+    };
     select(first);
-    const t0 = performance.now();
-    document.dispatchEvent(new Event('selectionchange'));
-    const handler = performance.now() - t0;
-    expect(handler).toBeLessThan(10);
+    timedChange();
     expect(requested).toHaveBeenCalledTimes(1);
     expect(registry.size).toBe(0);
 
@@ -327,7 +333,7 @@ describe('cost on a 10,000-line rendered document (Principle XII, SC-005)', { ta
       runIdle();
       if (i === 0) idleBuild = performance.now() - t2;
       select(second);
-      document.dispatchEvent(new Event('selectionchange'));
+      timedChange();
       const t3 = performance.now();
       flush();
       afterIdleFrames.push(performance.now() - t3);
@@ -341,12 +347,13 @@ describe('cost on a 10,000-line rendered document (Principle XII, SC-005)', { ta
     const warmFrames: number[] = [];
     for (const node of [third, second, third, second, third]) {
       select(node);
-      document.dispatchEvent(new Event('selectionchange'));
+      timedChange();
       const t4 = performance.now();
       flush();
       warmFrames.push(performance.now() - t4);
     }
     const warm = Math.min(...warmFrames);
+    const handler = Math.min(...handlerSamples);
     vi.restoreAllMocks();
 
     const summary =
@@ -355,6 +362,7 @@ describe('cost on a 10,000-line rendered document (Principle XII, SC-005)', { ta
       `${afterIdle.toFixed(1)} ms after idle, ${warm.toFixed(1)} ms warm`;
     // Shown for the PR body with `--silent=false`, which prints a passing test's console output.
     console.info(summary);
+    expect(handler).toBeLessThan(10);
     expect(painted).toBeGreaterThanOrEqual(2000);
     expect(made.length).toBeGreaterThanOrEqual(painted);
     expect(afterIdle).toBeLessThan(100);
