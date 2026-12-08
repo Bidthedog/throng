@@ -152,9 +152,16 @@ Both work whether the project is loaded or not.
 Each project can hide files from its File Explorer, or keep them out of its searches, without changing any other project.
 Either way, Quick Open stops offering them in that project.
 
-1. Right-click the file or folder in the File Explorer.
-2. Choose **Hide in this project** or **Exclude from Find in Files in this project**.
-3. To undo either, open the project settings from the File Explorer's cog; it lists both.
+1. Right-click the file or folder in the File Explorer and choose **Hide in this project** or
+   **Exclude from Find in Files in this project**.
+2. To add a pattern instead, open the project settings from the File Explorer's cog, press **+** beside
+   **Hidden in File Explorer** or **Hidden to Find & Replace**, type it and press **Enter**.
+3. To undo an entry, press its **✕** in the project settings.
+
+Both lists take the same patterns: a path relative to the project folder, such as `build/out`, or a glob such as
+`**/fixtures` or `*.snap`. Separate several with `;`. An entry that names a folder covers everything inside it.
+Under each list, the project settings show the global list that applies to every project; the **cog** beside the
+heading opens it in Preferences.
 
 ## Read a project's row at a glance
 
