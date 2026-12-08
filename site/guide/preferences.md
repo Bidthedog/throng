@@ -19,7 +19,8 @@ throng without blocking it, so you can watch a change land while you make it.
 1. Click the cog at the top right of the window.
 2. Choose **Settings**. **Ctrl+,** (**Cmd+,** on a Mac) gets you there too.
 3. From the keyboard, the tabs are one stop: **Left** and **Right** move between them, **Home** and **End** go to the
-   first and last. **Tab** moves on to the buttons beside them, walked with **Left** and **Right** too.
+   first and last. **Tab** moves on to the buttons beside them, walked with **Left** and **Right** too, as are the
+   buttons on the title bar. **Tab** stays inside Preferences: past the last control it goes back to the first.
 4. Press **Esc** to close Preferences. Focus goes back to the button or menu you opened it from.
 
 ![The preferences window, on its Settings tab](images/preferences/change-a-setting.png)
