@@ -19,16 +19,35 @@ export function groupOf(el: Element | null): string | null {
   return el?.closest(`[${GROUP}]`)?.getAttribute(GROUP) ?? null;
 }
 
-/** Every member of `group` under `root`, in DOM order, disabled ones included. */
+const MEMBER = 'button:not([data-tab-skip]), [role="button"]:not([data-tab-skip])';
+
+/**
+ * Every member of `group` under `root`, in DOM order, disabled ones included: a holder that is itself a button, and the
+ * buttons inside each holder. Asked holder by holder, because one root-wide query with descendant selectors made
+ * jsdom match every button in the window against every holder, seconds a test in the Preferences window.
+ */
 function membersOf(root: ParentNode, group: string): HTMLElement[] {
   // Group names are fixed slugs in the source (`projects-head`), never user text, so they need no escaping.
-  const sel = `[${GROUP}="${group}"]`;
-  const member = (s: string): string => `${s}:not([data-tab-skip])`;
-  return Array.from(
-    root.querySelectorAll<HTMLElement>(
-      [`${sel} ${member('button')}`, `${sel} ${member('[role="button"]')}`, `${member('button')}${sel}`].join(', '),
-    ),
-  );
+  const holders = Array.from(root.querySelectorAll<HTMLElement>(`[${GROUP}="${group}"]`));
+  const found = new Set<HTMLElement>();
+  for (const holder of holders) {
+    if (holder instanceof HTMLButtonElement && !holder.hasAttribute('data-tab-skip')) found.add(holder);
+    for (const el of holder.querySelectorAll<HTMLElement>(MEMBER)) found.add(el);
+  }
+  const members = Array.from(found);
+  if (holders.length > 1) {
+    members.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  }
+  return members;
+}
+
+/** Whether a mutation can change a group's members or stop: it touches a holder, or something inside or holding one. */
+function touchesGroup(m: MutationRecord): boolean {
+  const target = m.target instanceof Element ? m.target : m.target.parentElement;
+  if (target?.closest(`[${GROUP}]`)) return true;
+  if (m.type !== 'childList') return false;
+  const holds = (n: Node): boolean => n instanceof Element && (n.hasAttribute(GROUP) || n.querySelector(`[${GROUP}]`) !== null);
+  return Array.from(m.addedNodes).some(holds) || Array.from(m.removedNodes).some(holds);
 }
 
 export const usableMember = (el: HTMLElement): boolean =>
@@ -114,7 +133,10 @@ export function useTabGroups(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const root = ref.current;
     if (!root) return undefined;
-    const observer = new MutationObserver(() => normaliseTabGroups(root));
+    // Only a change that can move a group's stop: a terminal or a list redrawing its rows touches no group.
+    const observer = new MutationObserver((records) => {
+      if (records.some(touchesGroup)) normaliseTabGroups(root);
+    });
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', GROUP] });
     const onFocusIn = (e: FocusEvent): void => {
       const t = e.target;
