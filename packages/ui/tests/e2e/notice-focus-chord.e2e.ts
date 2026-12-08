@@ -88,7 +88,9 @@ test('the notice chord reaches the app while a real shell has the keyboard', { t
       const terminalPanel = await firstPanelId(win);
       await win.getByTestId(`panel-type-select-${terminalPanel}`).selectOption('terminal');
       await win.getByTestId(`panel-type-form-${terminalPanel}`).getByTestId('terminal-flavour').selectOption(TEST_SHELL);
-      await win.getByTestId(`panel-type-confirm-${terminalPanel}`).click();
+      // From the keyboard: an elevated run (a hosted Windows runner) raises the dropped-files toast as the project
+      // opens, and this test's 60 s toasts keep it over Confirm for longer than a click waits.
+      await win.getByTestId(`panel-type-confirm-${terminalPanel}`).press('Enter');
       await expect(win.getByTestId(`terminal-${terminalPanel}`)).toContainText(basename(root), {
         timeout: 30_000,
       });

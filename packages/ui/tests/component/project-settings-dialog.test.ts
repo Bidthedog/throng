@@ -900,7 +900,7 @@ describe('each list scrolls on its own and Close stays in view (FR-036)', () => 
   const css = readFileSync(
     resolve(__dirname, '../../src/renderer/project-settings/project-settings.css'),
     'utf8',
-  );
+  ).replace(/\r\n/g, '\n');
   const rule = (selector: string): string => {
     const found = new RegExp(`(^|\\n)${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(css);
     if (!found) throw new Error(`no ${selector} rule in project-settings.css`);
