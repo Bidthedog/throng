@@ -118,7 +118,9 @@ function TabChip({
   closeDisabled,
   onRenameCommit,
   onStartRename,
+  onKeyRename,
   onClose,
+  onKeyClose,
   onMenu,
 }: {
   tab: Tab;
@@ -133,7 +135,11 @@ function TabChip({
   /** The new title, or `null` when the box is leaving without a change (see `commit`). */
   onRenameCommit: (title: string | null) => void;
   onStartRename: () => void;
+  /** F2 on the chip: the same rename, with the keyboard handed back to the chip when it ends. */
+  onKeyRename: () => void;
   onClose: () => void;
+  /** Delete on the chip: the same destroy, with the keyboard moved to the tab in its place. */
+  onKeyClose: () => void;
   onMenu: (state: TabMenuState) => void;
 }): ReactElement {
   const ws = useWorkspace();
@@ -499,10 +505,19 @@ function TabChip({
       onKeyDown={(e) => {
         // Enter or Space on the chip itself opens the tab, as a click does; the rename box's keys are its own.
         if (e.target !== e.currentTarget || renaming) return;
-        if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+        const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+        if ((e.key === 'Enter' || e.key === ' ') && plain) {
           e.preventDefault();
           if (!active) holdFocus(e.currentTarget);
           ws.setActiveTab(tab.id);
+        } else if (e.key === 'F2' && plain) {
+          // F2 and Delete on the focused chip, as on a project row: the tab menu's Rename and Destroy Tab, by the same
+          // functions, so the confirmations are the menu's.
+          e.preventDefault();
+          onKeyRename();
+        } else if (e.key === 'Delete' && plain && !closeDisabled) {
+          e.preventDefault();
+          onKeyClose();
         }
       }}
     >
@@ -903,6 +918,14 @@ export function TabGroup(): ReactElement {
     });
     return () => registerTabRename(null);
   }, []);
+  /** The tab F2 renamed from the strip: Enter or Esc in the name box hands the keyboard back to its chip. */
+  const returnFocusChip = useRef<string | null>(null);
+  useEffect(() => {
+    if (renamingTabId !== null || returnFocusChip.current === null) return;
+    const tabId = returnFocusChip.current;
+    returnFocusChip.current = null;
+    refocusAndHold(`tab-${tabId}`, 6);
+  }, [renamingTabId]);
   useEffect(() => {
     if (renamingTabId !== null || returnFocusPanel.current === null) return;
     const panelId = returnFocusPanel.current;
@@ -1627,9 +1650,9 @@ export function TabGroup(): ReactElement {
     return `Panels in this destroy also appear in ${names.length} sub-workspace${names.length === 1 ? '' : 's'} (${names.join(', ')}). They leave ${names.length === 1 ? 'it' : 'them'}.`;
   };
 
-  const confirmCloseTab = async (tabId: string): Promise<void> => {
+  const confirmCloseTab = async (tabId: string): Promise<boolean> => {
     const tab = layout.tabs.find((t) => t.id === tabId);
-    if (!tab) return;
+    if (!tab) return false;
     const tabPanels = collectPanels(tab.root);
     const panels = tabPanels.length;
     const subs = runningSubprocessCount(tab.root);
@@ -1640,7 +1663,7 @@ export function TabGroup(): ReactElement {
     // no-op. Destroy the sub-workspace instead (terminating its live terminals).
     if (subWin !== null && layout.tabs.length <= 1) {
       // 082 FR-118 — unsaved work is asked about first, once, whatever the confirmation level.
-      if (!(await confirmDirtyDestroy(tabPanels, layout, origin, tab.title))) return;
+      if (!(await confirmDirtyDestroy(tabPanels, layout, origin, tab.title))) return false;
       const ok = await confirm({
         title: 'Destroy sub-workspace',
         message: `Destroy “${tab.title}”? It has ${panels} panel${panels === 1 ? '' : 's'}, ${subs} of which ${subs === 1 ? 'is' : 'are'} active. ${describeSessionEffect(tabPanels, origin)}`.trim(),
@@ -1649,14 +1672,14 @@ export function TabGroup(): ReactElement {
         cancelLabel: 'Cancel',
         danger: true,
       });
-      if (!ok) return;
+      if (!ok) return false;
       destroyPanels(tabPanels, origin);
       await destroySubWorkspace(services.subWorkspaces, subWin.id);
-      return;
+      return true;
     }
 
     // 082 FR-118, FR-121 — the dirty prompt comes before every destroy confirmation, at every level.
-    if (!(await confirmDirtyDestroy(tabPanels, layout, origin, tab.title))) return;
+    if (!(await confirmDirtyDestroy(tabPanels, layout, origin, tab.title))) return false;
     const plan = planConfirmations('tab', settings.confirmations);
     const warningMessage = subWorkspaceWarning(tabPanels);
     if (plan.dialogs > 0 || warningMessage !== undefined) {
@@ -1668,7 +1691,7 @@ export function TabGroup(): ReactElement {
         cancelLabel: 'Cancel',
         danger: true,
       });
-      if (!ok) return;
+      if (!ok) return false;
     }
     if (plan.wryFinal) {
       const sure = await confirm({
@@ -1678,10 +1701,24 @@ export function TabGroup(): ReactElement {
         cancelLabel: 'No, I concede',
         danger: true,
       });
-      if (!sure) return;
+      if (!sure) return false;
     }
     destroyPanels(tabPanels, origin);
     ws.closeTab(tabId);
+    return true;
+  };
+
+  /*
+   * Delete on a tab the keyboard is on: the menu's Destroy Tab, and then the keyboard stays on the strip, on the tab
+   * that takes the destroyed one's place, or the one before it when the last went (the maintainer, 2026-12-08).
+   */
+  const destroyFromKeyboard = async (tabId: string): Promise<void> => {
+    const ids = layout.tabs.map((x) => x.id);
+    const at = ids.indexOf(tabId);
+    if (!(await confirmCloseTab(tabId))) return;
+    const rest = ids.filter((id) => id !== tabId);
+    const next = rest[Math.min(at, rest.length - 1)];
+    if (next !== undefined) refocusAndHold(`tab-${next}`, 6);
   };
   destroyTabRef.current = (id) => void confirmCloseTab(id);
 
@@ -1866,7 +1903,12 @@ export function TabGroup(): ReactElement {
                   setRenamingTabId(null);
                 }}
                 onStartRename={() => setRenamingTabId(tab.id)}
+                onKeyRename={() => {
+                  returnFocusChip.current = tab.id;
+                  setRenamingTabId(tab.id);
+                }}
                 onClose={() => void confirmCloseTab(tab.id)}
+                onKeyClose={() => void destroyFromKeyboard(tab.id)}
                 onMenu={(s) => openMenu(s.x, s.y, menuItems(s.tabId))}
               />
             ))}
