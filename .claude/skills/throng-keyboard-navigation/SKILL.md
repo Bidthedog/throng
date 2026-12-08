@@ -159,6 +159,9 @@ bar, window controls.
    went with the hidden pane hands focus to Show. A panel's minimise button is one
    element in both states, so focus stays on it. Anything else that removes the focused control must likewise hand
    focus on, never drop it to the window:
+   - a tab destroyed with Delete on its chip hands focus to the chip in its place, or the one before when the last
+     went (`destroyFromKeyboard` in `workspace/tab-group.tsx`); F2 on a chip hands focus back to it when the name box
+     closes, on Enter or Esc, never to the panel;
    - a removed row (a destroyed sub-workspace, a removed project) hands focus to the row that moves into its place,
      the one above for the last row, or the list's New button when none is left. Do it only when focus left with the
      row or its confirmation dialog, and wait for the row to be gone before focusing, since the store may update

@@ -61,7 +61,8 @@ The tab strip holds the project's tabs, each its own arrangement of panels, and 
 Tabs keep separate jobs apart within one project, each with its own panels and layout.
 
 1. Click **+** on the tab strip to add a tab. Where it lands is a [Tabs setting](../../docs/preferences.md#tabs).
-2. Double-click a tab, or press **Ctrl+Shift+Alt+F2**, to rename it.
+2. Double-click a tab, or press **Ctrl+Shift+Alt+F2**, to rename it. With the keyboard on a tab in the strip,
+   **F2** renames it and **Delete** destroys it.
 3. Drag a tab to reorder it.
 4. Rest the pointer on a tab's close button, then click it to close the tab. Destroying a tab, or every other tab,
    first asks about unsaved files, once for the whole action and naming each one. Its confirmation then says what

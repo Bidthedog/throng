@@ -1477,3 +1477,71 @@ describe('a press on a tab’s close control never starts a tab drag (#406)', ()
     release();
   });
 });
+
+describe('F2 and Delete on a tab the keyboard is on', () => {
+  it('F2 opens the rename box, as the menu’s Rename does', async () => {
+    mount();
+    await ready();
+    const chip = chips()[0]!;
+    act(() => chip.focus());
+    fireEvent.keyDown(chip, { key: 'F2' });
+    expect(await screen.findByTestId(`tab-rename-input-${chipIds()[0]}`)).toBeInTheDocument();
+  });
+
+  it.each(['{Enter}', '{Escape}'])('after F2, %s in the name box hands the keyboard back to the tab', async (key) => {
+    const { user } = mount();
+    await ready();
+    const id = chipIds()[0]!;
+    act(() => chips()[0]!.focus());
+    fireEvent.keyDown(chips()[0]!, { key: 'F2' });
+    await screen.findByTestId(`tab-rename-input-${id}`);
+    await user.keyboard(key);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId(`tab-${id}`)));
+  });
+
+  /** Accept every confirmation the destroy asks, however many the confirmation level makes it. */
+  async function acceptAll(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      const accept = await screen.findByTestId('confirm-accept', {}, { timeout: 300 }).catch(() => null);
+      if (accept === null) return;
+      await user.click(accept);
+      await waitFor(() => expect(screen.queryByTestId('confirm-accept')).not.toBe(accept));
+    }
+  }
+
+  it('after Delete, the keyboard moves to the tab that takes its place, or the one before when the last went', async () => {
+    const { user } = mount();
+    await ready();
+    for (let n = 2; n <= 3; n++) {
+      await user.click(screen.getByTestId('tab-add'));
+      await waitFor(() => expect(chips()).toHaveLength(n));
+      await dismissRename(user);
+    }
+    const [first, second, third] = chipIds();
+    act(() => screen.getByTestId(`tab-${first}`).focus());
+    fireEvent.keyDown(screen.getByTestId(`tab-${first}`), { key: 'Delete' });
+    await acceptAll(user);
+    await waitFor(() => expect(chipIds()).toEqual([second, third]));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId(`tab-${second}`)));
+
+    act(() => screen.getByTestId(`tab-${third}`).focus());
+    fireEvent.keyDown(screen.getByTestId(`tab-${third}`), { key: 'Delete' });
+    await acceptAll(user);
+    await waitFor(() => expect(chipIds()).toEqual([second]));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId(`tab-${second}`)));
+  });
+
+  it('Delete asks to destroy the tab, as the menu’s Destroy Tab does', async () => {
+    const { user } = mount();
+    await ready();
+    await user.click(screen.getByTestId('tab-add'));
+    await waitFor(() => expect(chips()).toHaveLength(2));
+    await dismissRename(user);
+    const chip = chips()[0]!;
+    act(() => chip.focus());
+    fireEvent.keyDown(chip, { key: 'Delete' });
+    expect(await screen.findByTestId('confirm-dialog')).toBeVisible();
+    await user.click(screen.getByTestId('confirm-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+  });
+});
