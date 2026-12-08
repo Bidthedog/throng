@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KeyboardModePill } from '../../src/renderer/statusbar/keyboard-mode-pill.js';
@@ -45,22 +45,32 @@ const focus = (el: HTMLElement): void => act(() => el.focus());
 describe('the keyboard mode pill', () => {
   it('names the mode focus is in, and is filled outside App Mode', () => {
     const el = mount();
-    expect([pill().textContent, pill().dataset.mode]).toEqual(['App Mode', 'app']);
+    expect([pill().textContent, pill().dataset.mode]).toEqual(['App Mode (Mouse)', 'app']);
     focus(el.frame);
-    expect([pill().textContent, pill().dataset.mode]).toEqual(['Workspace Mode', 'workspace']);
+    expect([pill().textContent, pill().dataset.mode]).toEqual(['Workspace Mode (Mouse)', 'workspace']);
     focus(el.head);
-    expect([pill().textContent, pill().dataset.mode]).toEqual(['Panel Mode', 'panel']);
+    expect([pill().textContent, pill().dataset.mode]).toEqual(['Panel Mode (Mouse)', 'panel']);
     focus(el.content);
-    expect([pill().textContent, pill().dataset.mode]).toEqual(['Panel Body Mode', 'panelBody']);
+    expect([pill().textContent, pill().dataset.mode]).toEqual(['Panel Body Mode (Mouse)', 'panelBody']);
     focus(el.outside);
-    expect(pill().textContent).toBe('App Mode');
+    expect(pill().textContent).toBe('App Mode (Mouse)');
   });
 
   it('keeps the mode a menu or dialog was opened from', () => {
     const el = mount();
     focus(el.content);
     focus(el.menuItem);
-    expect(pill().textContent).toBe('Panel Body Mode');
+    expect(pill().textContent).toBe('Panel Body Mode (Mouse)');
+  });
+
+  it('names the input in use beside the mode: the keyboard after a key, the mouse after a press', () => {
+    const el = mount();
+    focus(el.frame);
+    expect(pill().textContent).toBe('Workspace Mode (Mouse)');
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect([pill().textContent, pill().dataset.input]).toEqual(['Workspace Mode (Keyboard)', 'keyboard']);
+    fireEvent.pointerDown(el.content);
+    expect([pill().textContent, pill().dataset.input]).toEqual(['Workspace Mode (Mouse)', 'mouse']);
   });
 
   it('is no Tab stop', () => {

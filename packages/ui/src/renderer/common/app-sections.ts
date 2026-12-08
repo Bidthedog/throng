@@ -137,15 +137,31 @@ export function moveToSection(step: 1 | -1): void {
  */
 export const SECTION_WALK = 'data-section-walk';
 
-/** Mark every element of section `id` (or of none) with `data-section-focus`, which `theme.css` draws. */
-function markElement(root: HTMLElement, el: HTMLElement): void {
-  for (const other of root.querySelectorAll<HTMLElement>(`[${FOCUS}]`)) other.removeAttribute(FOCUS);
-  root.toggleAttribute(SECTION_WALK, true);
-  el.setAttribute(FOCUS, 'true');
+/**
+ * On a panel's body box while the keyboard is inside the content (Panel Body Mode), beside `data-section-focus`:
+ * `theme.css` draws that box a pixel thicker than the same box in Panel Mode, so the two modes look different.
+ */
+export const BODY_MODE = 'data-panel-body-mode';
+
+/** Clear every mark under `root`. */
+function clearMarks(root: HTMLElement): void {
+  for (const el of root.querySelectorAll<HTMLElement>(`[${FOCUS}]`)) {
+    el.removeAttribute(FOCUS);
+    el.removeAttribute(BODY_MODE);
+  }
 }
 
+/** Mark one element with `data-section-focus` (and, for a body in Panel Body Mode, {@link BODY_MODE}). */
+function markElement(root: HTMLElement, el: HTMLElement, bodyMode = false): void {
+  clearMarks(root);
+  root.toggleAttribute(SECTION_WALK, true);
+  el.setAttribute(FOCUS, 'true');
+  el.toggleAttribute(BODY_MODE, bodyMode);
+}
+
+/** Mark every element of section `id` (or of none) with `data-section-focus`, which `theme.css` draws. */
 function markSection(root: HTMLElement, id: string | null): void {
-  for (const el of root.querySelectorAll<HTMLElement>(`[${FOCUS}]`)) el.removeAttribute(FOCUS);
+  clearMarks(root);
   root.toggleAttribute(SECTION_WALK, id !== null);
   if (id === null) return;
   for (const el of sectionElements(root, id)) el.setAttribute(FOCUS, 'true');
@@ -215,7 +231,7 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
       const body = !walking && modality.keyboard() && keyboardModeOf(t) === 'panelBody' ? bodyStop(panelOf(t) ?? '', doc) : null;
       if (body) {
         fitBodyBox(body);
-        markElement(root, body);
+        markElement(root, body, true);
         return;
       }
       markSection(root, walking ? sectionOf(t) : null);

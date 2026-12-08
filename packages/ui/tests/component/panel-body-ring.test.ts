@@ -53,6 +53,18 @@ describe('Panel Body Mode draws the panel’s body box', () => {
     fireEvent.keyDown(window, { key: 'Enter' });
     act(() => byId('surface').focus());
     expect(ringed()).toEqual(['body']);
+    // Marked as Panel Body Mode, which theme.css draws a pixel thicker than Panel Mode's box.
+    expect(byId('body')).toHaveAttribute('data-panel-body-mode');
+  });
+
+  it('marks the body as Panel Mode, not Panel Body Mode, while the body is a Panel Mode stop', () => {
+    render(h(Window));
+    fireEvent.keyDown(window, { key: 'Enter' });
+    // The body takes a tabindex only while it holds focus as a Panel Mode stop.
+    byId('body').tabIndex = -1;
+    act(() => byId('body').focus());
+    expect(ringed()).toEqual(['body']);
+    expect(byId('body')).not.toHaveAttribute('data-panel-body-mode');
   });
 
   it('keeps the body ringed while the keyboard moves inside the content', () => {
