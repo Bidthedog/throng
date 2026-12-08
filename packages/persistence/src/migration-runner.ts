@@ -14,6 +14,7 @@ import { applyMigrationV12, MIGRATION_V12_VERSION } from './migrations/v12-proje
 import { applyMigrationV13, MIGRATION_V13_VERSION } from './migrations/v13-grid-column-widths.js';
 import { applyMigrationV14, MIGRATION_V14_VERSION } from './migrations/v14-project-html-safe-sources.js';
 import { applyMigrationV15, MIGRATION_V15_VERSION } from './migrations/v15-attention-ledger.js';
+import { applyMigrationV16, MIGRATION_V16_VERSION } from './migrations/v16-hidden-paths-as-globs.js';
 
 /**
  * Whether `error` says the store is locked by another connection: the sign that a second background component is
@@ -102,6 +103,10 @@ const MIGRATIONS: readonly Migration[] = [
   {
     version: MIGRATION_V15_VERSION,
     up: applyMigrationV15,
+  },
+  {
+    version: MIGRATION_V16_VERSION,
+    up: applyMigrationV16,
   },
 ];
 
