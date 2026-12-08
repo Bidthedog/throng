@@ -145,5 +145,5 @@ describe('Themes tab WCAG AA mark (078 US3)', () => {
       await waitFor(() => expect(screen.getByTestId('theme-select')).toHaveProperty('value', name));
       expect(screen.queryByTestId(MARK), name).not.toBeNull();
     }
-  });
+  }, 30_000); // fifteen themes in turn: 3 s here, past 15 s on a slow hosted macOS runner
 });
