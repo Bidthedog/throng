@@ -395,7 +395,23 @@ per-process record, `sessions/<pid>.json` under `CLAUDE_CONFIG_DIR` (default `~/
 session id. It checks the record against the process — the pid, then its start time from
 `/proc/<pid>/stat` on Linux or the record's own start time against the process table's on Windows — and
 recovers the original arguments (a NUL-split `/proc/<pid>/cmdline`, or the Windows command line split
-by core's `splitWindowsCommandLine`). Core's `claudeResumeCommand` then builds `claude --resume <id>`
+by core's `splitWindowsCommandLine`). With Claude Code's background sessions, a resumed session forks
+into a new one that a background process outside the panel's tree runs: the panel's record then names
+that job in `parkedJobId`, and the resolver takes the session id from the `kind: "bg"` record whose
+`jobId` matches, so the panel resumes the conversation's current session rather than forking the old
+one again. A parked job with no record keeps the panel's own id. Resuming a session that a background
+job is already running turns the panel's process into `claude attach <job>`, which writes no record.
+That agent view moves between the session list and any session without a reliable change to its
+command line (`attach <job>` or `agents`), so the resolver reads the terminal title first: Claude Code
+sets it to the open session's name (and blanks it now and then, so the daemon hands over the last
+non-empty title), matched against the background records' `name`, `jobId` (a new
+session's name until Claude Code names it) and `formerNames`. On the list itself (title `claude agents`)
+it reports `agent-list`, and the panel remembers the plain command, so a restart returns the user to
+wherever they last were. With no usable title, an attached view falls back to its job's record. The
+resume command keeps only the executable. A session nothing has been said in yet (a fresh `claude`, or
+`claude --resume` left on its picker) has no transcript under `projects/`, so resuming it would fail:
+the resolver checks the transcript file exists, without opening it, and otherwise reports
+`no-conversation`, which keeps the plain command. Core's `claudeResumeCommand` then builds `claude --resume <id>`
 with the user's other flags kept, and the command notification carries it as `memoryCommand` beside the
 plain command. The renderer stores it only for a panel that remembers its last running command. The read
 is time-bounded and never touches the terminal; a miss is a debug line in `daemon.log`, never a notice.

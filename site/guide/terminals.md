@@ -111,7 +111,9 @@ A terminal can remember the command it was running, and run it again when throng
 3. When the terminal next starts, the command runs again by itself.
 
 For Claude Code, throng remembers the command that resumes that exact session, so the conversation picks
-up where it stopped, even after a reboot.
+up where it stopped, even after a reboot. It follows you around Claude Code: if you moved to another
+session from its agent list, or a background session took the conversation over, the terminal resumes the
+session you were last in, and if you were on the agent list, it opens the list again.
 
 ## Give terminals useful names
 
