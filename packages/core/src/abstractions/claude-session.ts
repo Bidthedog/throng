@@ -8,7 +8,16 @@ export interface ClaudeSessionProcess {
 }
 
 /** Why no session was identified (068 FR-047); logged at debug, never raised as a notice. */
-export type ClaudeSessionMiss = 'not-claude' | 'no-record' | 'mismatch' | 'unreadable' | 'timeout';
+export type ClaudeSessionMiss =
+  | 'not-claude'
+  | 'no-record'
+  | 'mismatch'
+  | 'unreadable'
+  | 'timeout'
+  /** Claude Code's session list (`claude agents`) is showing, with no session open: the plain command is where the user is. */
+  | 'agent-list'
+  /** The session has no conversation yet (a fresh `claude`, or `claude --resume`'s picker): resuming it would fail. */
+  | 'no-conversation';
 
 /**
  * What only the operating system knows about a process, read to match it against Claude Code's
@@ -24,9 +33,14 @@ export interface IProcessIdentity {
 
 /** Reads Claude Code's own session record for a running process (068 FR-043, FR-049). */
 export interface IClaudeSessionResolver {
-  /** The running Claude Code session for this process tree, or a reason it has none. Never throws. */
+  /**
+   * The running Claude Code session for this process tree, or a reason it has none. Never throws.
+   * `title` is the terminal's current title: Claude Code's session list names the session it has open
+   * only there.
+   */
   resolve(
     foreground: ClaudeSessionProcess,
     descendants: readonly ClaudeSessionProcess[],
+    title?: string,
   ): Promise<{ sessionId: string; argv: readonly string[] } | { none: ClaudeSessionMiss }>;
 }
