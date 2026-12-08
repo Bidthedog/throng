@@ -226,7 +226,7 @@ describe('the header (FR-050, FR-051, FR-061)', () => {
 
     const toggle = screen.getByTestId('category-toggle-cat-a');
     expect(toggle).toHaveAttribute('title', 'Minimise category');
-  });
+  }, 30_000); // 1,234 projects: 2 s here, past 15 s on a slow hosted macOS runner
 
   it('the default category draws no toggle, unlike a non-default one (FR-050)', async () => {
     const server = makeServer(
