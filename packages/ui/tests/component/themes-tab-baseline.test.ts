@@ -87,11 +87,12 @@ function mountTwoThemes(bee: Theme = B) {
 
 async function switchTo(name: string): Promise<void> {
   const user = userEvent.setup({ delay: null });
-  // The select renders before the theme list resolves, so wait for the option itself.
+  // The select renders before the theme list resolves, so wait for the option itself. The window's first mount takes
+  // seconds on a loaded runner (the Linux component job missed the default second); the panel-help test allows 10.
   await waitFor(() => {
     const select = screen.getByTestId('theme-select');
     expect(within(select).getByRole('option', { name })).toBeInTheDocument();
-  });
+  }, { timeout: 10_000 });
   await user.selectOptions(screen.getByTestId('theme-select'), name);
 }
 
