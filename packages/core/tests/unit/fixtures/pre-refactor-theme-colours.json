@@ -688,7 +688,7 @@
     "errorText": "#cccccc",
     "success": "#3fb950",
     "railBg": "#141414",
-    "border": "#2f2020",
+    "border": "#553a3a",
     "statusBarBg": "#1a1a1a",
     "terminalBg": "#1a1a1a",
     "terminalFg": "#cccccc",
@@ -725,7 +725,7 @@
     "accentText": "#000000",
     "dangerText": "#ffffff",
     "scrollbarTrack": "#1a1a1a",
-    "scrollbarThumb": "#2f2020"
+    "scrollbarThumb": "#553a3a"
   },
   "Ubuntu": {
     "appBg": "#2c001e",

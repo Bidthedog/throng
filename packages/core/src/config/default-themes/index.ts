@@ -998,7 +998,7 @@ const DEFAULT_THEME_DEFINITIONS: Record<string, () => Theme> = {
   Debian: () => makeTheme('Debian', {
     bg: '#1a1a1a', sidebar: '#141414', surface: '#242424', surfaceActive: '#2f2020',
     text: '#cccccc', textMuted: '#888888', accent: '#ff5c8f', danger: '#d70a53',
-    border: '#2f2020', terminalBg: '#1a1a1a', selection: '#4a1226',
+    border: '#553a3a', terminalBg: '#1a1a1a', selection: '#4a1226',
     // 078 FR-005c: the accent is a lighter pink so its count pill stands off the dark panels (5.95:1, was 3.36:1),
     // with black text on it (7.18:1). The crimson stays the danger colour.
     onAccent: '#000000',

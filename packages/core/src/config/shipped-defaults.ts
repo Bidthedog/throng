@@ -453,7 +453,28 @@ import { setAtPath } from './metadata.js';
 // Bumped by 083 Phases 2b and 3 (49 → 50): a KEYBINDINGS payload. `panel.toggleFlag` moves from Ctrl+Alt+G to
 // Ctrl+Alt+F on Windows and Linux; macOS keeps Option+Cmd+G, as Option+Cmd+F is Replace. Every earlier version since
 // the v1 review wrote the row, so it moves only through the guarded rewrite: {@link V49_KEYBINDINGS}.
-export const SHIPPED_DEFAULTS_VERSION = 50;
+// Bumped by #827 (50 → 51): an existing VALUE moves. Debian's border was its active surface colour, `#2f2020`, which
+// draws at 1:1 on its `#242424` surface, so no list box, rule or field outline showed. It is `#553a3a` now, with the
+// six colours derived from it. Every earlier version wrote the old values into the theme file, so this is the guarded
+// value rewrite: {@link V50_MOVED_COLOURS} records what 50 wrote, and {@link planThemeValueUpgrade} moves a token only
+// where the file still holds exactly that. No leaf is added or removed, so the theme-leaves fixture records no change.
+export const SHIPPED_DEFAULTS_VERSION = 51;
+
+/**
+ * Debian's border and the colours derived from it, as shipped-defaults version 50 and every earlier version wrote them
+ * (#827). A frozen literal for {@link V19_MOVED_COLOURS}' reason: the live values are the new ones.
+ */
+export const V50_MOVED_COLOURS: Readonly<Record<string, Readonly<Record<string, string>>>> = deepFreeze({
+  Debian: {
+    border: '#2f2020',
+    cancelButtonBorder: '#2f2020',
+    cancelButtonHoverBorder: '#2f2020',
+    linkHintBorder: '#2f2020',
+    scrollbarThumb: '#2f2020',
+    panelNoticeFilesTint: '#2f202038',
+    panelNoticeFileRule: '#2f20208c',
+  },
+});
 
 /**
  * The colours this branch's interim shipped-defaults-39 builds wrote that differ from both version 38 and today: Debian's
@@ -1642,6 +1663,13 @@ export function planThemeValueUpgrade(args: {
     const v39 = V39_MOVED_COLOURS[name];
     if (v39) {
       for (const [token, was] of Object.entries(v39)) {
+        moveIfStill(`colours.${token}`, was, (shippedTheme.colours as Record<string, string>)[token]);
+      }
+    }
+    // #827 (50 → 51): Debian's border, against version 50's record.
+    const v50 = V50_MOVED_COLOURS[name];
+    if (v50) {
+      for (const [token, was] of Object.entries(v50)) {
         moveIfStill(`colours.${token}`, was, (shippedTheme.colours as Record<string, string>)[token]);
       }
     }
