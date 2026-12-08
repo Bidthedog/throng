@@ -41,10 +41,27 @@ describe('Panel Body Mode’s ring is the panel’s body box, for every panel ty
 
   it('a surface the content focuses as a whole draws no outline of its own', () => {
     const theme = read('theme.css');
-    expect(declarationsOf(theme, '.panel-box__body [data-panel-focus-first]:focus-visible, .preview-panel__body:focus-visible').get('outline')).toBe(
-      'none',
-    );
+    expect(
+      declarationsOf(
+        theme,
+        '.panel-box__body [data-panel-focus-first]:not(input, select, textarea, button):focus-visible, .preview-panel__body:focus-visible',
+      ).get('outline'),
+    ).toBe('none');
     expect(declarationsOf(read('preview/providers/pdf/pdf.css'), '.preview-pdf:focus-visible').get('outline')).toBe('none');
+  });
+
+  it('a form control that is the panel’s first stop keeps its own ring (the Blank Panel’s Panel Type drop-down)', () => {
+    const theme = read('theme.css');
+    // Every rule that takes the outline from a first-stop surface leaves the form controls out.
+    const suppressions = [...theme.matchAll(/([^{};]*\[data-panel-focus-first\][^{};]*)\{[^{}]*outline:\s*none/g)];
+    expect(suppressions.length).toBeGreaterThan(0);
+    for (const [, selector] of suppressions) {
+      const marks = selector.split('[data-panel-focus-first]').length - 1;
+      expect(selector.split('[data-panel-focus-first]:not(input, select, textarea, button)').length - 1).toBe(marks);
+    }
+    expect(declarationsOf(read('panel-type/panel-type.css'), ".panel-type-form select:focus, .panel-type-form input[type='text']:focus").get('outline')).toMatch(
+      /solid/,
+    );
   });
 
   it.each([

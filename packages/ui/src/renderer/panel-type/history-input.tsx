@@ -130,7 +130,9 @@ export function HistoryInput({
               setActive(Math.min(active, left - 1));
             }
           } else if (e.key === 'Escape' && shown) {
-            // Closes the list only; the dialog around the form does not see it.
+            // Closes the list only; the dialog around the form does not see it, and a used Esc leaves the keyboard mode
+            // as it is (the next Esc steps out).
+            e.preventDefault();
             e.stopPropagation();
             setOpen(false);
             setActive(-1);

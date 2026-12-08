@@ -11,7 +11,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, useEffect, type ReactElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultLayout, type Panel, type WorkspaceLayout } from '@throng/core';
 import { mountTabGroup, type MountedTabGroup } from './helpers/mount-tab-group.js';
 import {
@@ -100,6 +100,32 @@ describe('Esc is left to an inline editor outside the maximised tab (review 3)',
 
   // DELETED: 'an Esc with focus on nothing in particular still steps back' — maximise-panel.test.ts
   // 'restores the maximised panel and consumes the key' is the same mount, press and assertions.
+});
+
+describe('Esc closes an open list in the Focus Mode panel before it steps back', () => {
+  it('a history field showing its suggestions keeps its Esc', async () => {
+    await mount();
+    act(() => maximisePanel('t1', 'p1'));
+    const field = add(document.createElement('input'), screen.getByTestId('panel-body-p1'));
+    field.setAttribute('role', 'combobox');
+    field.setAttribute('aria-expanded', 'true');
+    field.focus();
+    expect(esc(field)).toBe(false);
+    expect(shape()).toEqual(['panel:p1']);
+  });
+
+  it('a drop-down list with its picker open keeps its Esc; closed, the Esc steps back', async () => {
+    await mount();
+    act(() => maximisePanel('t1', 'p1'));
+    const select = screen.getByTestId('panel-type-select-p1');
+    act(() => select.focus());
+    const open = vi.spyOn(select, 'matches').mockImplementation((s: string) => s === ':open');
+    expect(esc(select)).toBe(false);
+    expect(shape()).toEqual(['panel:p1']);
+    open.mockRestore();
+    expect(esc(select)).toBe(true);
+    expect(shape()).toEqual([]);
+  });
 });
 
 describe('a find bar in a hidden panel does not block the step back (review 5)', () => {

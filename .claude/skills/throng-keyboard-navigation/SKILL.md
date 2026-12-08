@@ -129,6 +129,13 @@ bar, window controls.
      origin) prevents it first, and only an unused Esc steps out. A terminal (`.xterm`) never loses it. Content that
      takes Esc for itself must `preventDefault` it. Esc aimed at a menu or dialog never steps out: the context menu
      hears Esc on the window too, after the mode handler, so the handler skips `[role="menu"]` and dialogs outright.
+     A control showing its list (`listOpen` in `common/open-list.ts`: a `select` matching `:open`, a combobox with
+     `aria-expanded="true"`) keeps its Esc the same way, and so does Focus Mode's capture-phase step back
+     (`maximise-layer.tsx`), which hears Esc before any field: the first Esc closes the list, the next steps out. A
+     `select`'s picker sends no event when it opens or closes, so read `:open` at the press; never track it. throng's
+     drop-downs are `appearance: base-select`: while the picker is open, focus is on one of its `option`s, so the Esc
+     is aimed at the option. Ask the `select` round the target (`closest`), or the guard misses it and the
+     `preventDefault` of the step out cancels the picker's own close.
    - Mark a header or status bar with `panelChrome(part, panelId)` (a `data-tab-group` plus the chrome marker) and
      the body with `panelBody(panelId)`. The body is no tab group (its buttons are the content's) and takes a
      tabindex only while it holds focus as a stop, so a click in the content never lands on it. Its box is an
@@ -136,7 +143,10 @@ bar, window controls.
      status bar out of its panel. The section chords step on from the frame when focus is on a Panel Mode stop.
    - A panel's own form names its first stop with `data-panel-focus-first` when DOM order would put something else
      first (the blank form's type picker sits after its guide link). In that form Enter in a text box or on a
-     checkbox moves to the next control.
+     checkbox moves to the next control, Ctrl+Enter (Cmd+Enter) on any control submits it, as the grid's cell dialog
+     commits, and Confirm comes before Clear in the Tab order. A surface marked `data-panel-focus-first` draws no outline
+     of its own (the body box is its ring), but a form control carrying the marker keeps its own: the rule in
+     `theme.css` excludes `input, select, textarea, button`, or the Panel Type drop-down shows no focus at all.
 5. **Leaving a panel's content uses the section chords**: `focus.nextSection` Ctrl+Shift+Alt+S and
    `focus.previousSection` Ctrl+Shift+Alt+A (macOS Shift+Alt+Cmd), window family, matched on the physical key. They
    were chosen because no panel uses them; any new panel binding must leave them alone. `focus.panel`
