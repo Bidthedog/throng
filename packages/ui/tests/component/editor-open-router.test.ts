@@ -135,9 +135,15 @@ describe('a default open action of Preview opens the preview, not an editor (FR-
 
   it('openFromQuickOpen does the same, and still answers that a file was opened', async () => {
     const result = await openFromQuickOpen(sliceWs(), 'tab-1', README, 'lastActive', route(PREVIEW));
-    expect(opened).toEqual([{ absPath: README, projectId: PROJECT }]);
+    // Quick Open's target toggle governs the preview as it does an editor (#827).
+    expect(opened).toEqual([{ absPath: README, projectId: PROJECT, target: { mode: 'lastActive' } }]);
     expect(openFileInTab).not.toHaveBeenCalled();
     expect(result).toBe(true);
+  });
+
+  it('openFromQuickOpen asks for a new preview when its target says new (#827)', async () => {
+    await openFromQuickOpen(sliceWs(), 'tab-1', README, 'new', route(PREVIEW));
+    expect(opened).toEqual([{ absPath: README, projectId: PROJECT, target: { mode: 'new' } }]);
   });
 
   it('a file already open in an editor goes to the same preview.open, with no requester (FR-053)', async () => {
@@ -214,7 +220,7 @@ describe('a refusal from main falls through to the editor route, not a false "op
 
     const result = await openFromQuickOpen(sliceWs(), 'tab-1', README, 'lastActive', route(PREVIEW));
 
-    expect(opened).toEqual([{ absPath: README, projectId: PROJECT }]);
+    expect(opened).toEqual([{ absPath: README, projectId: PROJECT, target: { mode: 'lastActive' } }]);
     expect(openFileInTab).toHaveBeenCalledOnce();
     expect(result).toBe(false);
   });
@@ -449,7 +455,6 @@ describe('Quick Open’s choice goes through the router (T135)', () => {
       root: ROOT,
       ...(projectId !== undefined ? { projectId } : {}),
       index: { status: 'ready', paths: ['README.md', 'src/app.ts'] },
-      invokedFrom: null,
       includeHidden: false,
       onIncludeHiddenChange: () => {},
       onDismiss: () => {},
@@ -464,7 +469,7 @@ describe('Quick Open’s choice goes through the router (T135)', () => {
     await user.keyboard('README');
     await user.keyboard('{Enter}');
 
-    await waitFor(() => expect(opened).toEqual([{ absPath: README, projectId: PROJECT }]));
+    await waitFor(() => expect(opened).toEqual([{ absPath: README, projectId: PROJECT, target: { mode: 'lastActive' } }]));
     expect(openFileInTab).not.toHaveBeenCalled();
   });
 

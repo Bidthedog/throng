@@ -18,8 +18,12 @@ so `src/app` finds `src/renderer/app.tsx`, and it ranks the closest matches firs
 
 1. Press **Ctrl+Shift+T** to open **Quick Open**.
 2. Type any part of the file's name or path.
-3. Choose whether it opens in this editor or a new one, then press **Enter**. **Esc**, the **✕** or a click on the
-   dimmed window closes it.
+3. Press **Enter** to open it. **Esc**, the **✕** or a click on the dimmed window closes Quick Open.
+
+The first button in the title bar picks where the file lands: the last active panel of its type, or a new panel. It
+works for every type: an editor for a source file, and the matching preview for an image, a PDF, HTML, SVG, a CSV and
+the rest. Rest the pointer on it to see which it is set to. It starts on
+[Open files in](../../docs/preferences.md#editor.openTarget) each time.
 
 Quick Open leaves out whatever the File Explorer hides and whatever Find in Files skips, in this project and in
 every project. When the file you want sits in one of those folders, press **Show this project's hidden and search-excluded files** beside the

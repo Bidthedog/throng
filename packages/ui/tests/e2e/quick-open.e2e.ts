@@ -20,9 +20,9 @@
  * Two ids this feature adds beyond the shipped component:
  *
  *   quickopen-truncated  the FR-014 count line (P4) — fixed by §5
- *   quickopen-target     the FR-010 target control (§6) — NOT fixed by any contract; named here and
- *                        in `quick-open-target.e2e.ts`, which owns its behaviour. This file asserts
- *                        only its ABSENCE (FR-011), which is the half nothing else covers.
+ *   quickopen-target     the target toggle — NOT fixed by any contract; named here and in
+ *                        `quick-open-target.e2e.ts`, which owns its behaviour. This file asserts it is
+ *                        drawn when Quick Open opens from a terminal (#827).
  */
 import { TEST_SHELL } from './harness.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -235,14 +235,8 @@ test('from a focused terminal the chord opens a centred modal, sends the shell n
       const vp = await viewport(win);
       expect(Math.abs(box.x + box.w / 2 - vp.width / 2)).toBeLessThanOrEqual(2);
 
-      /*
-       * FR-011 / T3 — invoked from a TERMINAL, the target control is absent.
-       *
-       * The in-editor case is `quick-open-target.e2e.ts`'s. Without this half nothing asserts the
-       * control is CONDITIONAL at all: a control drawn unconditionally passes every assertion in
-       * that file.
-       */
-      await expect(win.getByTestId('quickopen-target')).toHaveCount(0);
+      // #827 — the target toggle is drawn on every invocation, from a terminal too.
+      await expect(win.getByTestId('quickopen-target')).toBeVisible();
 
       // AS-5 / Q6 — Escape closes, opens nothing, and puts focus back in the terminal.
       await win.keyboard.press('Escape');

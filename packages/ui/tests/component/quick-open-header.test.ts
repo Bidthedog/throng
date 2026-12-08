@@ -58,7 +58,7 @@
  * in this file** — every one of them goes through `mount()`, which awaits the query input before a
  * test body begins. Nothing here can pass against an empty document.
  */
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,7 +67,6 @@ import type { ThrongBridge } from '../../src/renderer/state/bridge.js';
 import { WorkspaceClient } from '../../src/renderer/state/workspace-client.js';
 import { WorkspaceProvider } from '../../src/renderer/state/workspace-store.js';
 import { ConfigProvider, useConfigLoaded } from '../../src/renderer/config/config-store.js';
-import { removeEditorState, setEditorState } from '../../src/renderer/editor/editor-state.js';
 import { QuickOpen } from '../../src/renderer/navigate/quick-open.js';
 import type { FileIndexView } from '../../src/renderer/navigate/use-file-index.js';
 import { rememberedInput, resetRememberedInput } from '../../src/renderer/navigate/navigation-store.js';
@@ -201,8 +200,6 @@ function WhenSettingsAreLive({ children }: { children: ReactNode }): ReactElemen
 }
 
 interface MountOptions {
-  /** `null` is the chord arriving from a terminal, the tree or a placeholder (FR-011). */
-  invokedFrom?: { editorPanelId: string } | null;
   /**
    * A settings document served through the real `ConfigProvider`. Omitted, no provider is mounted
    * and ConfigContext's SHIPPED defaults apply — which is the state T2's default case is about.
@@ -228,17 +225,11 @@ async function mount(options: MountOptions = {}) {
     });
   }
 
-  // The editor panel really holds a file, so the destination sentence names it the way the panel
-  // header does — `panelDisplayTitle` reads the live editor state first and the panel config second.
-  setEditorState(EDITOR_PANEL, { filePath: OPEN_FILE, displayName: 'README.md' });
-
   const client = new WorkspaceClient(fakeBridge());
   const tree = (index: FileIndexView): ReactElement => {
     const subject = createElement(QuickOpen, {
       root: ROOT,
       index,
-      invokedFrom:
-        options.invokedFrom === undefined ? { editorPanelId: EDITOR_PANEL } : options.invokedFrom,
       includeHidden: options.includeHidden ?? false,
       onIncludeHiddenChange,
       onDismiss,
@@ -269,7 +260,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  removeEditorState(EDITOR_PANEL);
   Reflect.deleteProperty(window, 'throng');
 });
 
@@ -289,40 +279,19 @@ const focused = (): string =>
 const insideModal = (): boolean =>
   document.activeElement?.closest('[data-testid="quickopen"]') != null;
 
-/**
- * The destination sentence, once the workspace layout has landed.
- *
- * `QuickOpenTarget` reads the panel out of `ws.layout`, which arrives one microtask after mount —
- * before it does, the sentence legitimately drops the parenthesis because there is no panel to name.
- * Waiting for the named form is what stops a race being read as a missing name.
- */
-async function namedDestination(): Promise<HTMLElement> {
-  return waitFor(() => {
-    const label = screen.getByTestId('quickopen-target-label');
-    expect(label.textContent ?? '').toContain('(README)');
-    return label;
-  });
-}
-
 /* ══════════════════════════════════════════════════════════════════════════ *
  * `:177` — the shape of the header, and where the keyboard starts
  * ══════════════════════════════════════════════════════════════════════════ */
 
-describe('invoked from inside an editor (AS-11, AS-11a, T1–T3, T6, P7, P8, E3)', () => {
-  // The target control is drawn (T3, FR-011): the order test below asserts it is in the DOM and the preselect test reads it.
-  it('puts it ABOVE the input, which is what makes Shift+Tab reach it (P7)', async () => {
+describe('the target toggle (AS-11, AS-11a, T2, T6, P8, E3)', () => {
+  it('sits in the title bar, before the exclusion toggle, on every invocation (#827)', async () => {
     await mount();
 
-    /*
-     * DOM order, not pixels — deliberately, and the migrated test says so too. "Above" is a claim
-     * about tab order here: the control being first is the whole mechanism behind E5 below.
-     */
-    const order = Array.from(
-      screen.getByTestId('quickopen').querySelectorAll('[data-testid]'),
-    ).map((el) => el.getAttribute('data-testid') ?? '');
-
-    expect(order).toContain('quickopen-target');
-    expect(order.indexOf('quickopen-target')).toBeLessThan(order.indexOf('quickopen-input'));
+    expect(target().closest('.throng-modal__header'), 'the target toggle is not in the modal title bar').not.toBeNull();
+    expect(target().nextElementSibling).toBe(hidden());
+    // A bare icon: one icon, no words.
+    expect(target().querySelectorAll('.icon')).toHaveLength(1);
+    expect(target().textContent?.trim()).toBe('');
   });
 
   it('opens preselected from `editor.openTarget`, which is `lastActive` at the shipped default (T2)', async () => {
@@ -330,18 +299,18 @@ describe('invoked from inside an editor (AS-11, AS-11a, T1–T3, T6, P7, P8, E3)
     expect(target()).toHaveAttribute('data-value', 'lastActive');
   });
 
-  it('carries a hover title naming BOTH the current value and the alternative (T6)', async () => {
-    /*
-     * Stronger than the migrated assertion, which only required the title to be non-empty. The
-     * constitution asks for a hover title naming what pressing it DOES, and a title that recited
-     * only the current destination would satisfy "not empty" while telling the user nothing about
-     * the choice — which is the exact defect FR-068 was raised for on the visible label.
-     */
-    await mount();
+  it('carries a hover title naming BOTH the current value and the alternative, for every panel type (T6, #827)', async () => {
+    const { user } = await mount();
 
-    const title = target().getAttribute('title') ?? '';
-    expect(title).toContain('the currently active editor');
-    expect(title).toContain('a new editor panel in this tab');
+    expect(target()).toHaveAttribute(
+      'title',
+      'Opens in the last active editor or preview for the file’s type — press to open in a new panel instead',
+    );
+    await user.click(target());
+    expect(target()).toHaveAttribute(
+      'title',
+      'Opens in a new panel — press to open in the last active editor or preview for the file’s type instead',
+    );
   });
 
   it('starts with the caret in the query field, and TYPING goes there (AS-11a, P8)', async () => {
@@ -373,9 +342,9 @@ describe('invoked from inside an editor (AS-11, AS-11a, T1–T3, T6, P7, P8, E3)
       expect(insideModal(), `Tab #${i + 1} escaped the modal — focus on ${focused()}`).toBe(true);
     }
 
-    // The title bar leads the box: the exclusion toggle, the (?) and the ✕, so the wrap from the input lands on the
-    // toggle first. The target row sits above the input, where Shift+Tab from the query reaches it.
-    expect(seen).toEqual(['quickopen-hidden', 'quickopen-help', 'quickopen-close', 'quickopen-target', 'quickopen-input']);
+    // The title bar leads the box: the target toggle, the exclusion toggle, the (?) and the ✕, so the wrap from the
+    // input lands on the target toggle first.
+    expect(seen).toEqual(['quickopen-target', 'quickopen-hidden', 'quickopen-help', 'quickopen-close', 'quickopen-input']);
   });
 });
 
@@ -383,8 +352,7 @@ describe('invoked from inside an editor (AS-11, AS-11a, T1–T3, T6, P7, P8, E3)
  * `:311` — Shift+Tab and Space
  * ══════════════════════════════════════════════════════════════════════════ */
 
-describe('Shift+Tab reaches the control and Space changes it (AS-11b, T4, E5)', () => {
-  // Shift+Tab from the query input landing on the target is asserted by the Space test below (and the Enter test).
+describe('Space changes the toggle (AS-11b, T4)', () => {
   it('Space toggles the value, opens nothing and dismisses nothing', async () => {
     const { user, onDismiss } = await mount();
 
@@ -392,8 +360,7 @@ describe('Shift+Tab reaches the control and Space changes it (AS-11b, T4, E5)', 
     await user.keyboard('README');
     expect(rows()).toHaveLength(1);
 
-    await user.tab({ shift: true });
-    expect(target()).toHaveFocus();
+    target().focus();
 
     await user.keyboard(' ');
     expect(target()).toHaveAttribute('data-value', 'new');
@@ -420,8 +387,7 @@ describe('Enter is claimed only from the query input (AS-11c, E1, FR-010b)', () 
     await user.keyboard('README');
     expect(rows()).toHaveLength(1);
 
-    await user.tab({ shift: true });
-    expect(target()).toHaveFocus();
+    target().focus();
     await user.keyboard('{Enter}');
 
     expect(target()).toHaveAttribute('data-value', 'new');
@@ -443,13 +409,12 @@ describe('Enter is claimed only from the query input (AS-11c, E1, FR-010b)', () 
     await user.keyboard('README');
     expect(rows()).toHaveLength(1);
 
-    // Leave the control on "a new editor panel" by the KEYBOARD route, so focus comes back to the
-    // input — a click on the header would move focus out of it and the Enter below would be
-    // answered by the control, which is the very thing this test is about.
-    await user.tab({ shift: true });
+    // Leave the control on "a new panel" by the keyboard, then go back to the input: the Enter below must be the
+    // input's, not answered by the control, which is the very thing this test is about.
+    target().focus();
     await user.keyboard(' ');
     expect(target()).toHaveAttribute('data-value', 'new');
-    await user.tab();
+    input.focus();
     expect(input).toHaveFocus();
 
     await user.keyboard('{Enter}');
@@ -470,12 +435,8 @@ describe('Enter is claimed only from the query input (AS-11c, E1, FR-010b)', () 
     expect(call[3], 'the control’s value did not reach the router').toBe('new');
   });
 
-  it('with no target control the invocation follows the SETTING, not a control that is not there', async () => {
-    /*
-     * FR-011's other half, and the branch `invokedFrom === null ? openTarget : target.current`
-     * chooses. Nothing else at any layer reads that ternary.
-     */
-    const { user } = await mount({ invokedFrom: null });
+  it('an untouched toggle opens at the SETTING’s value', async () => {
+    const { user } = await mount();
 
     await user.keyboard('README');
     expect(rows()).toHaveLength(1);
@@ -504,9 +465,7 @@ describe('the preselection is the SETTING, read live (T2)', () => {
     await mount({ settings: { version: 1, editor: { openTarget: 'new' } } });
 
     await waitFor(() => expect(target()).toHaveAttribute('data-value', 'new'));
-    expect(screen.getByTestId('quickopen-target-label')).toHaveTextContent(
-      'Will open in a new editor',
-    );
+    expect(target().getAttribute('title')).toMatch(/^Opens in a new panel/);
   });
 });
 
@@ -514,15 +473,13 @@ describe('the preselection is the SETTING, read live (T2)', () => {
  * `:656` — the two header controls, and which of them is conditional
  * ══════════════════════════════════════════════════════════════════════════ */
 
-describe('the exclusion toggle sits in the title bar; the target control keeps the header row (FR-069)', () => {
-  it('draws the toggle in the title bar, just before the (?), and the target in the row above the input', async () => {
+describe('the exclusion toggle sits in the title bar (FR-069)', () => {
+  it('draws the toggle in the title bar, just before the (?)', async () => {
     await mount();
 
     const titleBar = hidden().closest('.throng-modal__header');
     expect(titleBar, 'the exclusion toggle is not in the modal title bar').not.toBeNull();
     expect(hidden().nextElementSibling).toBe(screen.getByTestId('quickopen-help'));
-    expect(target().closest('.picker__header'), 'the target control left its header row').not.toBeNull();
-    expect(target().closest('.throng-modal__header')).toBeNull();
   });
 
   it('titles the toggle with the action it takes while the hidden files are left out', async () => {
@@ -537,19 +494,6 @@ describe('the exclusion toggle sits in the title bar; the target control keeps t
     expect(hidden()).toHaveAttribute('data-value', 'include');
   });
 
-  it('draws the toggle even when the target control is NOT drawn (FR-011 vs FR-069)', async () => {
-    /*
-     * The header used to be built as a whole only when the chord came from an editor, so a toggle
-     * inside it silently vanished for every invocation from the tree or a terminal — which is most
-     * of them.
-     */
-    await mount({ invokedFrom: null });
-
-    expect(screen.queryByTestId('quickopen-target')).toBeNull();
-    expect(hidden()).toBeVisible();
-    expect(hidden()).toHaveAttribute('data-value', 'exclude');
-  });
-
   it('reports a flip UPWARDS rather than holding a value of its own', async () => {
     // The toggle selects WHICH INDEX the window mirrors, so `NavigationChrome` owns the value. A
     // copy held in the control would be a second source of truth for a question main is answering.
@@ -560,49 +504,6 @@ describe('the exclusion toggle sits in the title bar; the target control keeps t
     expect(onIncludeHiddenChange).toHaveBeenCalledWith(true);
     // …and it did NOT flip itself: the prop is still `false`, so the control still says `exclude`.
     expect(hidden()).toHaveAttribute('data-value', 'exclude');
-  });
-});
-
-/* ══════════════════════════════════════════════════════════════════════════ *
- * A STRENGTHENING, not a replacement — `:228` keeps its declaration (see the header)
- * ══════════════════════════════════════════════════════════════════════════ */
-
-describe('the control says where the file will land IN WORDS (SC-020, FR-068)', () => {
-  it('names the destination panel by the file it holds', async () => {
-    await mount();
-
-    const label = await namedDestination();
-    expect(label).toHaveTextContent('Will open in the active editor (README)');
-  });
-
-  it('is ONE click target — the icon and the words inside a single button', async () => {
-    await mount();
-    await namedDestination();
-
-    const button = target();
-    expect(button.tagName).toBe('BUTTON');
-    expect(button.querySelectorAll('button')).toHaveLength(0);
-    expect(button.querySelectorAll('.icon')).toHaveLength(1);
-    expect(
-      within(button).getByTestId('quickopen-target-label'),
-      'the label is not inside the button',
-    ).toBeVisible();
-  });
-
-  it('clicking the WORDS operates it, and the sentence follows the value both ways', async () => {
-    // The assertion FR-068 is actually about: an icon with a label BESIDE it passes every other
-    // check in this file and fails here.
-    const { user } = await mount();
-    await namedDestination();
-
-    await user.click(screen.getByTestId('quickopen-target-label'));
-    expect(target()).toHaveAttribute('data-value', 'new');
-    expect(target()).toHaveTextContent('Will open in a new editor');
-    expect(target()).not.toHaveTextContent('active editor');
-
-    await user.click(screen.getByTestId('quickopen-target-label'));
-    expect(target()).toHaveAttribute('data-value', 'lastActive');
-    expect(target()).toHaveTextContent('Will open in the active editor (README)');
   });
 });
 

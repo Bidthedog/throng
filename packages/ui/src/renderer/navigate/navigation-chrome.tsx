@@ -23,7 +23,6 @@ import { useTransientOverlay } from '../common/transient-overlay.js';
 import { useProjects } from '../state/projects-store.js';
 import { useWorkspace } from '../state/workspace-store.js';
 import { useAppSettings } from '../config/config-store.js';
-import { getActivePane } from '../workspace/active-pane.js';
 import { useSubWorkspaceWindow } from '../workspace/subworkspace-window-context.js';
 import {
   applyRememberSettings,
@@ -192,14 +191,6 @@ export function NavigationChrome(): ReactElement | null {
    * matters as much as the panel kind: with the File Explorer pane active the user is in the tree,
    * whatever panel the workspace last had.
    */
-  const openFrom = (): { editorPanelId: string } | null =>
-    getActivePane() === 'workspace' && activePanel?.kind === 'editor' && activePanelId !== null
-      ? { editorPanelId: activePanelId }
-      : null;
-
-  // Read through a ref so the registration below is not re-installed on every layout change.
-  const open = useRef(openFrom);
-  open.current = openFrom;
   const rootRef = useRef(root);
   rootRef.current = root;
 
@@ -208,7 +199,7 @@ export function NavigationChrome(): ReactElement | null {
       // A5 — no root for this window means the modal does not open, and never lists a previous
       // project's files. The command is still resolved and still swallowed; it simply does nothing.
       if (rootRef.current === null || rootRef.current === '') return false;
-      setNavigationModal({ kind: 'quickOpen', invokedFrom: open.current() });
+      setNavigationModal({ kind: 'quickOpen' });
       return true;
     };
     registerQuickOpen(opener);
@@ -235,7 +226,6 @@ export function NavigationChrome(): ReactElement | null {
       // 044 FR-052 — the project that root is, by the same rule, for a preview a pick may open.
       projectId={ownedBySub ? null : (originProject?.id ?? activeProject?.id ?? null)}
       index={index}
-      invokedFrom={modal.invokedFrom}
       includeHidden={includeHidden}
       onIncludeHiddenChange={setIncludeHidden}
       onDismiss={closeNavigationModal}

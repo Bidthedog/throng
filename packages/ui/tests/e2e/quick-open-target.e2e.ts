@@ -22,10 +22,7 @@
  *   data-value="lastActive" | "new"  its current value, in the SHIPPED `editor.openTarget`
  *                                    vocabulary — the same two strings the setting takes, so the
  *                                    preselection in T2 is a comparison rather than a translation.
- *   data-testid="quickopen-target-label"  the sentence INSIDE that one button (FR-068). Named so a
- *                                    test can click the WORDS rather than the icon, which is the
- *                                    specific thing "make them one button" means to a user.
- *   data-testid="quickopen-hidden"   the FR-069 exclusion toggle, the target button's sibling
+ *   data-testid="quickopen-hidden"   the exclusion toggle, beside the target toggle in the title bar
  *   data-value="exclude" | "include" what it is doing NOW, not what pressing it would do — the same
  *                                    convention `quickopen-target` follows
  *
@@ -77,10 +74,8 @@ const createProject = (win: Page, name: string, root: string): Promise<void> =>
 const target = (win: Page) => win.getByTestId('quickopen-target');
 
 /**
- * A project with one editor panel, focused — the context FR-011 makes the control conditional on.
- *
- * Returns the panel id. Every test here starts from the same place, and the absence case (invoked
- * from a terminal, no control) is `quick-open.e2e.ts`'s, not this file's.
+ * A project with one editor panel, focused. Returns the panel id. Invoked from a terminal is
+ * `quick-open.e2e.ts`'s case: the toggle is drawn there too (#827).
  */
 async function editorWithProject(win: Page, name: string, root: string): Promise<string> {
   await settle(win);
@@ -126,10 +121,9 @@ async function editorWithProject(win: Page, name: string, root: string): Promise
  *     which is the property `navigation-chrome.tsx` depends on and which nothing checked
  *
  * WHAT DID NOT MOVE, AND WHY:
- *   - `:228`’s "the modal must not JUMP as the sentence changes length" — a `boundingBox()`
- *     compared across the toggle. jsdom has no layout engine, so that assertion has no meaning
- *     there at any fidelity (FR-049). Its WORDING half IS re-proved at the component layer, as a
- *     STRENGTHENING rather than a replacement: `:228` keeps its declaration below.
+ *   - `:228`’s "the modal must not JUMP as the sentence changes length". The sentence went with
+ *     #827, which made the control a bare icon in the title bar; its declaration below now clicks
+ *     that icon in the real window.
  *   - the one-buffer cases and the two hiding mechanisms. Those are `openFileInTab`’s decisions
  *     and a real project’s exclusion rules, neither of which is the header.
  *
@@ -139,12 +133,11 @@ async function editorWithProject(win: Page, name: string, root: string): Promise
  */
 
 /*
- * NARROWED (test-suite audit) to the one claim only a layout engine can make: the modal must not JUMP
- * as the target sentence changes length. The wording, the panel name, the single-button shape and the
- * click-the-words toggle are `component/quick-open-header.test.ts` "the control says where the file
- * will land IN WORDS (SC-020, FR-068)"; jsdom has no layout, so the box comparison stays.
+ * The two title-bar toggles in the real window: the target toggle flips where the next file lands, and the
+ * exclusion toggle changes this invocation only. Their titles, order and keyboard handling are
+ * `component/quick-open-header.test.ts`.
  */
-test('the modal does not jump as the target sentence changes length (SC-020, FR-068); the exclusion toggle changes this invocation only (FR-069b)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+test('the title-bar target toggle flips its value; the exclusion toggle changes this invocation only (FR-069b)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
   const tree = createDeepTree('throng-qot-words-');
   try {
     await runApp(async (_app, win) => {
@@ -152,11 +145,10 @@ test('the modal does not jump as the target sentence changes length (SC-020, FR-
       await openQuickOpen(win);
       await expect(target(win)).toHaveAttribute('data-value', 'lastActive');
 
-      // `.picker` is a fixed-width card, so the two strings resize the button and nothing else.
-      const boxBefore = await win.getByTestId('quickopen').boundingBox();
-      await win.getByTestId('quickopen-target-label').click();
+      // #827 — the target toggle is an icon in the modal's title bar.
+      await expect(win.locator('.throng-modal__header').getByTestId('quickopen-target')).toBeVisible();
+      await target(win).click();
       await expect(target(win)).toHaveAttribute('data-value', 'new');
-      expect(await win.getByTestId('quickopen').boundingBox(), 'SC-020: the card does not jump').toEqual(boxBefore);
 
       // Merged in from "the toggle changes this invocation only": same project, same deep tree, same modal.
       // FR-069b - the shipped setting is "exclude", so the modal opens excluding.
@@ -216,10 +208,7 @@ test('the modal does not jump as the target sentence changes length (SC-020, FR-
 /* ────────────────────────────────────────────────────────────────────────────────────────────────
  * The exclusion toggle — FR-069 to FR-069c, SC-018, SC-022
  *
- * It lives here because this file owns `.picker__header`, and FR-069 draws the toggle as the target
- * button's SIBLING in it. The two controls are also asymmetric on purpose — the target button
- * carries its explanation as text (FR-068) and this one is an icon with a hover title — so a spec
- * that saw only one of them would read that asymmetry as a defect.
+ * It lives here because it sits beside the target toggle in the modal's title bar.
  *
  * ══ WHY BOTH HALVES OF SC-018 ARE ASSERTED SEPARATELY ══
  *

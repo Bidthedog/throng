@@ -646,7 +646,7 @@ Where an opened file lands: the last active editor (reused), or a new editor pan
 
 **Default:** `lastActive` · **Values:** `lastActive` · `new`
 
-`lastActive` loads the file into the editor you used last in the tab, adding it to that editor's Back history, and opens a new editor only when the tab has none; if that editor has unsaved changes, it asks what to do with them first. `new` gives every file a panel of its own. Either way, a file already open in an editor is brought forward there instead of opening twice. A preview's **Open in Editor** follows this too.
+`lastActive` loads the file into the editor you used last in the tab, adding it to that editor's Back history, and opens a new editor only when the tab has none; if that editor has unsaved changes, it asks what to do with them first. `new` gives every file a panel of its own. Either way, a file already open in an editor is brought forward there instead of opening twice. A preview's **Open in Editor** follows this too. Quick Open's target toggle starts on this value, and the choice applies to a preview a pick opens as well as an editor.
 
 ### Delete files to
 
