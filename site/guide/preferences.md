@@ -52,7 +52,8 @@ leave the box.
 1. Find the setting.
 2. Change its value.
 
-A number outside its range turns the box red, and a notice gives the range.
+A number outside its range turns the box red, and a notice gives the range. When a button elsewhere in throng
+opens Preferences at a setting, that setting's row flashes so you can find it.
 
 ## Pick a colour
 

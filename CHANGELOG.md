@@ -43,8 +43,11 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Changed
 
-- Quick Open leaves out what a project excludes from Find in Files, as well as what it hides in the File Explorer;
-  the toggle in its title bar shows both. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
+- Quick Open leaves out whatever Find in Files skips, as well as what the File Explorer hides; the toggle in its
+  title bar shows them all. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
+- A project's **Hidden in File Explorer** list takes glob patterns, like its **Hidden to Find & Replace** list, and
+  the project settings dialog is wider, with an add form behind each **+** and each list drawn in a box. ([guide](https://throng-ide.com/guide/projects/#hide-files-in-one-project-or-keep-them-out-of-its-searches), [#827](https://github.com/Bidthedog/throng/issues/827))
+- A link that opens Preferences at a setting, key binding or theme setting flashes it briefly. ([guide](https://throng-ide.com/guide/preferences/#change-a-setting), [#827](https://github.com/Bidthedog/throng/issues/827))
 - Copying a notification or a panel banner writes one layout everywhere: Timestamp, Component, Message and
   Exception, one per line, then any panels it lists. ([guide](https://throng-ide.com/guide/notifications/#keep-order-and-clear-the-notifications-panel), [#776](https://github.com/Bidthedog/throng/issues/776), [#782](https://github.com/Bidthedog/throng/issues/782))
 - A panel banner whose retry finds nothing changed flashes instead of adding "That did not work", and an editor or
