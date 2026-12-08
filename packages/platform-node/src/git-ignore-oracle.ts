@@ -43,6 +43,8 @@ export interface GitIgnoreOracleOptions {
 const MAX_OUTPUT = 16 * 1024 * 1024;
 /** git's exit code for "not a git repository", among other fatal errors. */
 const NOT_A_REPOSITORY = 128;
+/** The name git refuses in `fatal: pathspec 'link/' is beyond a symbolic link`. */
+const BEYOND_SYMLINK = /pathspec '([^']+)' is beyond a symbolic link/;
 
 /** The empty repositories this process made, removed when it exits. */
 const scratchRepos = new Set<string>();
@@ -137,17 +139,37 @@ export class GitIgnoreOracle implements IgnoreOracle {
 
   private async ask(root: string, parent: string, names: readonly string[]): Promise<string[]> {
     const cwd = parent === '' ? root : join(root, ...parent.split('/'));
-    let outcome = await this.checkIgnore([], cwd, names);
+    // What git is asked, mapped back to the name the caller gave.
+    const asked = new Map(names.map((name) => [name, name]));
+    let outcome = await this.askAll([], cwd, asked);
     if ('failed' in outcome && outcome.failed === NOT_A_REPOSITORY) {
       // FR-073: no repository holds this folder, so the project's own `.gitignore` files answer, with the project root
       // standing in for a repository's.
       const scratch = await this.scratch();
       if (typeof scratch !== 'string') outcome = scratch;
-      else outcome = await this.checkIgnore([`--git-dir=${scratch}`, `--work-tree=${root}`], cwd, names);
+      else outcome = await this.askAll([`--git-dir=${scratch}`, `--work-tree=${root}`], cwd, asked);
     }
-    if ('names' in outcome) return outcome.names;
+    if ('names' in outcome) return outcome.names.map((name) => asked.get(name) ?? name);
     if (outcome.failed !== 1) this.logOnce(root, outcome.why);
     return [];
+  }
+
+  /**
+   * `checkIgnore` over `asked`'s keys. A symlink to a folder is asked as `link/`, which git refuses for the whole batch
+   * ("beyond a symbolic link", exit 128, the same code as "not a git repository"). Git holds a symlink as a file, so the
+   * refused name is asked again without its slash, re-keyed in `asked`, and its siblings keep their answers.
+   */
+  private async askAll(repoArgs: readonly string[], cwd: string, asked: Map<string, string>): Promise<Outcome> {
+    let outcome = await this.checkIgnore(repoArgs, cwd, [...asked.keys()]);
+    for (let tries = asked.size; tries > 0 && 'failed' in outcome; tries -= 1) {
+      const refused = BEYOND_SYMLINK.exec(outcome.why)?.[1];
+      const original = refused === undefined ? undefined : asked.get(refused);
+      if (refused === undefined || original === undefined || !refused.endsWith('/')) break;
+      asked.delete(refused);
+      asked.set(refused.slice(0, -1), original);
+      outcome = await this.checkIgnore(repoArgs, cwd, [...asked.keys()]);
+    }
+    return outcome;
   }
 
   private checkIgnore(repoArgs: readonly string[], cwd: string, names: readonly string[]): Promise<Outcome> {
