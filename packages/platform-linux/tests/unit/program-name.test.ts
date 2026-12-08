@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { skipUnlessLinux } from '@throng/core/testing';
 import { describe, expect, it } from 'vitest';
 import { programName, type ProcRow } from '../../src/proc-table.js';
 
@@ -10,9 +11,12 @@ import { programName, type ProcRow } from '../../src/proc-table.js';
 const row = (comm: string): ProcRow => ({ pid: process.pid, comm }) as unknown as ProcRow;
 
 describe('programName', () => {
-  it.each(['MainThread', 'node-MainThread'])('names a process whose main thread is %s by its executable', (comm) => {
-    expect(programName(row(comm))).toBe(basename(process.execPath));
-  });
+  it.skipIf(skipUnlessLinux('reads /proc/<pid>/exe')).each(['MainThread', 'node-MainThread'])(
+    'names a process whose main thread is %s by its executable',
+    (comm) => {
+      expect(programName(row(comm))).toBe(basename(process.execPath));
+    },
+  );
 
   it('keeps an ordinary kernel name as it is', () => {
     expect(programName(row('bash'))).toBe('bash');

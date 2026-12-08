@@ -47,11 +47,13 @@ describe('migration v15', () => {
       db.exec('DROP TABLE attention_ledger');
       db.pragma('user_version = 14');
       const result = runMigrations(db);
-      expect([result.from, result.to, LATEST_VERSION]).toEqual([14, 15, 15]);
+      // Later migrations run on past v15, so the run ends at the latest version, whatever it is now.
+      expect(LATEST_VERSION).toBeGreaterThanOrEqual(15);
+      expect([result.from, result.to]).toEqual([14, LATEST_VERSION]);
       expect(hasTable(db)).toBe(true);
       new AttentionLedgerRepository(db).save([entry('a', 1)]);
       const again = runMigrations(db);
-      expect([again.from, again.to]).toEqual([15, 15]);
+      expect([again.from, again.to]).toEqual([LATEST_VERSION, LATEST_VERSION]);
       expect(new AttentionLedgerRepository(db).load().map((e) => e.panelId)).toEqual(['a']);
     } finally {
       db.close();
