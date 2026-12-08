@@ -76,24 +76,24 @@
   padding-right: var(--ps-gutter);
 }
 
-/* The add form the add toggle opens: a bordered box holding the field, then its submit in the column. */
-.project-settings__add {
-  display: grid;
-  grid-template-columns: 1fr var(--ps-button);
-  align-items: center;
-  column-gap: 8px;
-  padding: 6px var(--ps-gutter) 6px 6px;
-  /* Transparent until the keyboard opens the form, so the row does not shift when the border shows. */
-  border: 1px solid transparent;
-  border-radius: 4px;
+/* The field a row edits in. It takes the row's own height and puts its text where the row's text sits (the row's 6px
+   inset, less the field's 1px border), so confirming swaps field for entry with nothing moving. */
+.project-settings__editing {
+  padding-left: 0;
 }
 
-.project-settings__add--keyboard {
-  border-color: var(--throng-colour-accent);
-}
-
-.project-settings__add-input {
+.project-settings__entry-input {
+  box-sizing: border-box;
   min-width: 0;
+  height: var(--ps-button);
+  padding: 0 5px;
+  font-family: var(--throng-font-editor-family, monospace);
+  font-size: 12px;
+}
+
+/* Opened by a click, the field under the pointer keeps its resting border: the accent marks where the keyboard went. */
+.project-settings__entry-input--quiet:focus-visible {
+  border-color: var(--border);
 }
 
 .project-settings__notice {
@@ -133,9 +133,10 @@
 .hidden-path,
 .search-exclude {
   display: grid;
-  grid-template-columns: 1fr var(--ps-button);
+  /* The entry (or its field), then edit and remove (or confirm and cancel). */
+  grid-template-columns: 1fr var(--ps-button) var(--ps-button);
   align-items: center;
-  column-gap: 8px;
+  column-gap: 4px;
   padding: 2px 0 2px 6px;
   border-radius: 4px;
 }

@@ -154,9 +154,10 @@ Either way, Quick Open stops offering them in that project.
 
 1. Right-click the file or folder in the File Explorer and choose **Hide in this project** or
    **Exclude from Find in Files in this project**.
-2. To add a pattern instead, open the project settings from the File Explorer's cog, press **+** beside
-   **Hidden in File Explorer** or **Hidden to Find & Replace**, type it and press **Enter**.
-3. To undo an entry, press its **✕** in the project settings.
+2. To add a pattern instead, open the project settings from the File Explorer's cog and press **+** beside
+   **Hidden in File Explorer** or **Hidden to Find & Replace**. A new row opens at the end of the list: type the
+   pattern and press **Enter**, or **Esc** to drop it.
+3. To change an entry, press its pencil and edit it in place; to undo one, press its **✕**.
 
 Both lists take the same patterns: a path relative to the project folder, such as `build/out`, or a glob such as
 `**/fixtures` or `*.snap`. Separate several with `;`. An entry that names a folder covers everything inside it.
