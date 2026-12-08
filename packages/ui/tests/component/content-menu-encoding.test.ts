@@ -81,6 +81,15 @@ async function openSubmenu(_h: Awaited<ReturnType<typeof mount>>, testId: string
   return parent;
 }
 
+/** A submenu of the editor's body menu, opened. */
+async function openBodySubmenu(h: Awaited<ReturnType<typeof mount>>, testId: string): Promise<HTMLElement> {
+  await openBodyMenu(h);
+  const parent = await screen.findByTestId(testId);
+  fireEvent.click(parent);
+  await waitFor(() => expect(parent.querySelector('ul')).not.toBeNull());
+  return parent;
+}
+
 // MOVED DOWN (pass 2): "the builders: every row declares the viewState section" renders nothing; it is
 // `unit/content-menu-encoding-builders.test.ts`.
 
@@ -138,16 +147,19 @@ describe('the Encoding and Line Endings items (059 FR-058)', () => {
     expect(screen.getByTestId('menu-item-line-ending-mixed')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('the body menu holds Insert Line Break (LF) / (CR) / (CRLF), straight after Copy Line Down', async () => {
+  it('the body menu holds an Insert submenu straight after Copy Line Down, with Line Break (LF) / (CR) / (CRLF)', async () => {
     const h = await mount();
     await openBodyMenu(h);
-    const rows = [...document.querySelectorAll('[data-testid="context-menu"] [data-testid^="menu-item-"]')].map((r) =>
-      r.getAttribute('data-testid'),
-    );
-    const at = rows.indexOf('menu-item-Copy Line Down');
-    expect(rows.slice(at + 1, at + 4)).toEqual(INSERT_ROWS);
-    // The key binder's labels, so the menu and the bindings editor name the command alike.
-    expect(screen.getByTestId('menu-item-insert-line-break-cr')).toHaveTextContent(/^Insert Line Break \(CR\)$/);
+    const top = [...document.querySelectorAll('[data-testid="context-menu"] [data-testid^="menu-item-"]')]
+      .filter((r) => r.parentElement?.closest('[data-testid^="menu-item-"]') === null)
+      .map((r) => r.getAttribute('data-testid'));
+    expect(top[top.indexOf('menu-item-Copy Line Down') + 1]).toBe('menu-item-Insert');
+    expect(screen.queryByTestId('menu-item-insert-line-break-lf'), 'the rows sit in the submenu').toBeNull();
+    const parent = screen.getByTestId('menu-item-Insert');
+    fireEvent.click(parent);
+    await waitFor(() => expect(parent.querySelector('ul')).not.toBeNull());
+    expect(submenuRows(parent)).toEqual(INSERT_ROWS);
+    expect(screen.getByTestId('menu-item-insert-line-break-cr')).toHaveTextContent(/^Line Break \(CR\)$/);
   });
 
   const CHORDS = {
@@ -176,7 +188,7 @@ describe('the Encoding and Line Endings items (059 FR-058)', () => {
 
   it('shows Insert Line Break’s chord on the body menu once bound (FR-041)', async () => {
     const h = await mount({ keybindings: CHORDS });
-    await openBodyMenu(h);
+    await openBodySubmenu(h, 'menu-item-Insert');
     expect(screen.getByTestId('menu-item-insert-line-break-crlf')).toHaveTextContent('Ctrl+Alt+J');
   });
 });
@@ -184,7 +196,7 @@ describe('the Encoding and Line Endings items (059 FR-058)', () => {
 describe('Insert Line Break (059 FR-061)', () => {
   it('from the menu: a line break at the caret, dispatched with its chosen ending', async () => {
     const h = await mount();
-    await openBodyMenu(h);
+    await openBodySubmenu(h, 'menu-item-Insert');
     fireEvent.click(screen.getByTestId('menu-item-insert-line-break-lf'));
     await waitFor(() =>
       expect(h.dispatched).toContainEqual(expect.objectContaining({ insertedLineEnding: 'lf' })),

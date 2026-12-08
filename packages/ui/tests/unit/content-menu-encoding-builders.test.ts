@@ -45,6 +45,7 @@ describe('the builders (059 FR-055, FR-057, FR-061)', () => {
   it('Insert Line Break declares the content section', () => {
     const items = insertLineBreakItems({ insert: () => {} });
     expect(items.map((i) => i.testId)).toEqual(LINE_ENDING_ROWS.slice(4));
+    expect(items[1]?.label).toBe('Line Break (CR)');
     for (const item of items) expect(item.section).toBe('content');
   });
 });
