@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { cleanupTemp, createProject, daemonPid, daemonRpc, firstPanelId, openApp, panelIds, runTypedCommand, splitPanelViaMenu } from './harness.js';
+import { cleanupTemp, closePanelViaHeader, createProject, daemonPid, daemonRpc, firstPanelId, openApp, panelIds, runTypedCommand, splitPanelViaMenu } from './harness.js';
 import type { OpenApp } from './harness.js';
 import { writeSettingsAtomic } from './helpers/config-write.js';
 
@@ -685,7 +685,7 @@ const previewIds = (win: Page): Promise<string[]> =>
   win.locator('[data-testid^="preview-body-"]').evaluateAll((els) => els.map((e) => (e.getAttribute('data-testid') ?? '').replace('preview-body-', '')));
 
 async function closePreview(win: Page, previewId: string): Promise<void> {
-  await win.getByTestId(`panel-close-${previewId}`).click();
+  await closePanelViaHeader(win, previewId); // a narrow preview's header has no ✕, only its menu (#785)
   const dialog = win.getByTestId('confirm-dialog');
   if (await dialog.isVisible().catch(() => false)) await win.getByTestId('confirm-accept').click();
   await expect(win.getByTestId(`preview-body-${previewId}`)).toHaveCount(0, { timeout: 60_000 });
