@@ -199,7 +199,12 @@ export class EditorService {
         relativeFolder: relativeFolderOf(req.absPath, req.ownerRoot),
       };
     } catch (e) {
-      logCaught('editor-service: load', e);
+      const code = (e as NodeJS.ErrnoException | null)?.code;
+      if (code === 'ELOOP' || code === 'ENOENT' || code === 'ENOTDIR') {
+        logExpected('editor-service: load', 'a link that loops, or a file gone since it was listed, cannot be read; the panel says so', e);
+      } else {
+        logCaught('editor-service: load', e);
+      }
       return { ok: false, reason: 'io', error: message(e) };
     }
   }
