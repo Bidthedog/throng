@@ -92,7 +92,8 @@
 
 .panel-type-form__actions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: safe flex-end;
   gap: 8px;
   margin-top: auto;
   padding-top: 8px;

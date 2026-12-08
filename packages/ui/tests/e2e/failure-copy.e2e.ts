@@ -87,15 +87,18 @@ function lines(text: string): string[] {
  * a set comparison would pass on a copy that scrambled it.
  */
 function expectRenderedIsCopied(rendered: string[], copied: string[]): void {
+  // Searched by position in the whole copy, not line by line: a banner renders its message and the path it names as
+  // two lines, where the copy's Message line carries both, so the path follows the message inside one copied line.
+  const text = copied.join('\n');
   let from = 0;
   for (const line of rendered) {
-    const at = copied.findIndex((c, i) => i >= from && c.includes(line));
+    const at = text.indexOf(line, from);
     expect(
       at,
       `the notice renders "${line}" and the copied text does not carry it (in order) — ` +
-        `copied:\n${copied.join('\n')}`,
+        `copied:\n${text}`,
     ).toBeGreaterThanOrEqual(0);
-    from = at + 1;
+    from = at + line.length;
   }
 }
 
