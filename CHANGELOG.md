@@ -50,6 +50,8 @@ What changed in each release of throng, written for someone deciding whether to 
   new one. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
 - A project's **Hidden in File Explorer** list takes glob patterns, like its **Hidden to Find & Replace** list, and
   the project settings dialog is wider, each list drawn in a box: **+** opens a new row to type in, and each entry edits in place. ([guide](https://throng-ide.com/guide/projects/#hide-files-in-one-project-or-keep-them-out-of-its-searches), [#827](https://github.com/Bidthedog/throng/issues/827))
+- Insert Line Break (LF), (CR) and (CRLF) move from the editor's title menu to an **Insert** submenu on its body
+  menu, as **Line Break (LF)**, **(CR)** and **(CRLF)**. ([guide](https://throng-ide.com/guide/editing/#change-encoding-or-line-endings), [#442](https://github.com/Bidthedog/throng/issues/442))
 - On a Blank Panel, **Ctrl+Enter** (**Cmd+Enter** on macOS) anywhere on the form confirms it, and **Confirm** comes
   before **Clear**. **Esc** on an open drop-down or history list closes the list and leaves you on the field; the next
   **Esc** steps out of the panel, or out of Focus Mode. ([guide](https://throng-ide.com/guide/layout/#choose-what-a-panel-shows), [#442](https://github.com/Bidthedog/throng/issues/442))

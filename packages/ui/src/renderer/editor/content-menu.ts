@@ -314,20 +314,31 @@ export function lineEndingMenuItems(a: LineEndingMenuArgs): MenuAction[] {
 }
 
 /**
- * 059 FR-061 — Insert Line Break (LF) / (CR) / (CRLF), the content menu's explicit route to a mixed document:
- * a line break with THAT ending at each caret, as an ordinary undoable edit. Enter keeps the dominant ending.
- * Labelled as the key binder names the three commands, so the two surfaces agree. On the body menu, in a group of
- * their own after Copy Line Up and Copy Line Down: they change the line at the caret, not the whole file.
+ * 059 FR-061 — Line Break (LF) / (CR) / (CRLF), the content menu's explicit route to a mixed document: a line break
+ * with THAT ending at each caret, as an ordinary undoable edit. Enter keeps the dominant ending. On the body menu, in
+ * the Insert submenu ({@link insertSubmenu}) after Copy Line Up and Copy Line Down: they change the line at the caret,
+ * not the whole file.
  */
 export function insertLineBreakItems(a: InsertLineBreakArgs): MenuAction[] {
   return ENDING_ORDER.map((ending) => ({
-    label: `Insert Line Break (${ENDING_NAME[ending]})`,
+    label: `Line Break (${ENDING_NAME[ending]})`,
     testId: `menu-item-insert-line-break-${ending}`,
     section: 'content' as const,
     group: 'insert',
     shortcut: a.chords?.[ending],
     onClick: () => a.insert(ending),
   }));
+}
+
+/** The body menu's Insert submenu: everything the menu inserts at the caret (the maintainer, 2026-12-08). */
+export function insertSubmenu(a: InsertLineBreakArgs): MenuAction {
+  return {
+    label: 'Insert',
+    testId: 'menu-item-Insert',
+    section: 'content',
+    group: 'insert',
+    submenu: insertLineBreakItems(a),
+  };
 }
 
 /**
@@ -472,7 +483,7 @@ export function editorContentMenu(args: ContentMenuArgs): MenuAction[] {
         view.focus();
       },
     },
-    ...(args.insertLineBreak !== undefined ? insertLineBreakItems(args.insertLineBreak) : []),
+    ...(args.insertLineBreak !== undefined ? [insertSubmenu(args.insertLineBreak)] : []),
     /*
      * v1 review (#732), superseding 043 FR-015's placement — Find and Replace, in Content because both act on the
      * text: Find moves the caret through it and Replace rewrites it. A group of their own below Undo / Redo. Each
