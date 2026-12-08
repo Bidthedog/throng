@@ -15,6 +15,9 @@
  * and a row in view vertically still gets react-arborist's HORIZONTAL reveal (#220), which is the
  * half of `scrollTo` react-window never did and has nothing wrong with it.
  *
+ * react-arborist 4.1 asks for the scroll a click's focus and selection make through `scrollQuietly`, not `scrollTo`, so
+ * the guard wraps both.
+ *
  * A CENTRED scroll passes straight through (#794): a reveal (Follow the active file, Find in
  * File Explorer) puts its row on the pane's middle line even when the row is already in view.
  */
@@ -24,6 +27,8 @@ const GUARDED = Symbol('throng.visibleRowScroll');
 /** The slice of `TreeApi` the guard reads. Narrow, so a test can stand one up without a tree. */
 export interface ScrollableTree {
   scrollTo: (identity: unknown, align?: 'auto' | 'smart' | 'center' | 'end' | 'start') => Promise<void> | undefined;
+  /** react-arborist 4.1's scroll for focus and selection, which goes round `scrollTo`; absent before 4.1. */
+  scrollQuietly?: (identity: unknown, align?: 'auto' | 'smart' | 'center' | 'end' | 'start') => void;
   readonly idToIndex: Record<string, number>;
   readonly rowHeight: number;
   readonly listEl: { current: HTMLElement | null };
@@ -54,16 +59,24 @@ export function guardVisibleRowScroll(tree: object): void {
   // members read here are checked for, not assumed.
   const api = tree as ScrollableTree;
   if (api[GUARDED]) return;
-  const original = api.scrollTo.bind(api);
-  api.scrollTo = (identity, align) => {
+  /** True when the row is already in full view: only its horizontal reveal is done, and the scroll is not asked for. */
+  const inView = (identity: unknown, align: string | undefined): boolean => {
     const id = idOf(identity);
     const el = api.listEl.current;
     const index = id === null ? undefined : api.idToIndex[id];
-    if (align !== 'center' && el && id !== null && index !== undefined && rowFullyVisible(el, index, api.rowHeight)) {
-      api.scrollToNodeHorizontally?.(api.get?.(id));
-      return Promise.resolve();
+    if (align === 'center' || !el || id === null || index === undefined || !rowFullyVisible(el, index, api.rowHeight)) {
+      return false;
     }
-    return original(identity, align);
+    api.scrollToNodeHorizontally?.(api.get?.(id));
+    return true;
   };
+  const original = api.scrollTo.bind(api);
+  api.scrollTo = (identity, align) => (inView(identity, align) ? Promise.resolve() : original(identity, align));
+  if (api.scrollQuietly) {
+    const quiet = api.scrollQuietly.bind(api);
+    api.scrollQuietly = (identity, align) => {
+      if (!inView(identity, align)) quiet(identity, align);
+    };
+  }
   api[GUARDED] = true;
 }

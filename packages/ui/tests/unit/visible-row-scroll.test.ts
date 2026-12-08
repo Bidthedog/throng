@@ -81,4 +81,22 @@ describe('guardVisibleRowScroll (#419)', () => {
     await api.scrollTo('last');
     expect(inner).toHaveBeenCalledTimes(1);
   });
+
+  it('guards the quiet scroll a click’s selection and focus ask for too (react-arborist 4.1)', () => {
+    // react-arborist 4.1 scrolls for focus and selection through `scrollQuietly`, not `scrollTo`, so a guard on
+    // `scrollTo` alone let a click on the last row lift the tree by the horizontal scrollbar's height again.
+    const quiet = vi.fn();
+    const api: ScrollableTree = {
+      scrollTo: vi.fn(() => Promise.resolve()),
+      scrollQuietly: quiet,
+      idToIndex: { top: 0, last: 59 },
+      rowHeight: ROW,
+      listEl: { current: { scrollTop: 1048, clientHeight: 392 } as HTMLElement },
+    };
+    guardVisibleRowScroll(api);
+    api.scrollQuietly!('last');
+    expect(quiet).not.toHaveBeenCalled();
+    api.scrollQuietly!('top');
+    expect(quiet).toHaveBeenCalledWith('top', undefined);
+  });
 });
