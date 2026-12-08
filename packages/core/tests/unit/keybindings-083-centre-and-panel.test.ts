@@ -70,7 +70,7 @@ describe('083 Phases 2b and 3 shipped defaults', () => {
   });
 
   it('is shipped-defaults version 50', () => {
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(50);
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(51);
   });
 });
 

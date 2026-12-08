@@ -652,9 +652,9 @@ describe.skipIf(skipOnMacos('upgrades a Windows or Linux seed from before v14; n
     // and 055 to 29 (its twelve resource monitor icon tokens), and 069 to 34 (icons leave every theme),
     // then to 35 (`fileIconOther` reaches every theme file, FR-070), 075 to 36 (the callout colours), and 077 to 37 (the
     // settings unit renames), and #105 to 38 (the readable editor selections), and 078 to 39 (the text on the accent and danger fills),
-    // then 40, and 081 to 41 (`sizes.ignoredEntryOpacity`), and the v1 review to 42 (four outlining chords, #732), and #748 to 43 (`sizes.pictureHatchOpacity`), and #750 to 44 (the tints), and #779 to 45 (six JSON-tab tints retired), and #799 to 46 (`fileIconPdf`), and 083 Phase 1 to 47 (`Ctrl+,` and the main-row zoom reset), and 083 Phases 2b and 3 to 48 (the panel moves on I, J, K and L, the pane toggles on U and O), then 49 (next and previous tab on Ctrl+Shift+PageDown and PageUp), then 50 (the panel flag on Ctrl+Alt+F).
-    expect(SHIPPED_DEFAULTS_VERSION).toBe(50);
-    expect(await service.readAppliedVersion()).toBe(50);
+    // then 40, and 081 to 41 (`sizes.ignoredEntryOpacity`), and the v1 review to 42 (four outlining chords, #732), and #748 to 43 (`sizes.pictureHatchOpacity`), and #750 to 44 (the tints), and #779 to 45 (six JSON-tab tints retired), and #799 to 46 (`fileIconPdf`), and 083 Phase 1 to 47 (`Ctrl+,` and the main-row zoom reset), and 083 Phases 2b and 3 to 48 (the panel moves on I, J, K and L, the pane toggles on U and O), then 49 (next and previous tab on Ctrl+Shift+PageDown and PageUp), then 50 (the panel flag on Ctrl+Alt+F), and #827 to 51 (Debian's border).
+    expect(SHIPPED_DEFAULTS_VERSION).toBe(51);
+    expect(await service.readAppliedVersion()).toBe(51);
   });
 
   it('a second upgrade writes nothing', async () => {
