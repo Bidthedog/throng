@@ -55,8 +55,8 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  /* Stronger than textMuted so the icons don't read as faint. */
-  color: var(--throng-colour-text);
+  /* The panel title buttons' look (the maintainer, 2026-12-08): dimmed at rest, full strength on hover. */
+  color: var(--text-dim, var(--throng-colour-text));
   cursor: pointer;
   line-height: 1;
 }
@@ -69,17 +69,21 @@
 }
 
 
-/* #794 — Follow the active file is a setting toggle (`setting-toggle.css` draws on and off). On the toolbar it takes the
-   toolbar's own surfaces: the pressed and hover background of the buttons beside it, and the off line's outline cut
-   in the pane's background rather than the status strip's. */
-.explorer-toolbar__btn.setting-toggle[aria-pressed='true'],
+/* #794 — Follow the active file is a setting toggle (`setting-toggle.css` draws on and off). On the toolbar it looks as
+   the panel title buttons do: no pressed background, so hover never reads as on; the hover background of the buttons
+   beside it, and the off line's outline cut in the pane's background rather than the status strip's. */
+.explorer-toolbar__btn.setting-toggle[aria-pressed='true'] {
+  background: transparent;
+}
 :where(body:not([data-window-blurred])) .explorer-toolbar__btn.setting-toggle:hover {
   background: var(--throng-colour-hoverSurface);
 }
 
-.explorer-toolbar__btn.setting-toggle[aria-pressed='false']::after,
-.explorer-toolbar__btn.setting-toggle[aria-pressed='false']:hover::after {
+.explorer-toolbar__btn.setting-toggle[aria-pressed='false']::after {
   box-shadow: 0 0 0 1px var(--bg-raised);
+}
+.explorer-toolbar__btn.setting-toggle[aria-pressed='false']:hover::after {
+  box-shadow: 0 0 0 1px var(--throng-colour-hoverSurface);
 }
 
 .explorer-toolbar__btn:disabled {

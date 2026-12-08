@@ -93,8 +93,10 @@
 /* Every action control is the same size, whatever glyph a theme gives it: the icons range
  * from a wide emoji to a two-letter "Aa", so the box is fixed and the glyph is centred and
  * scaled to fit inside it rather than being allowed to set the button's dimensions. */
-/* 021 (FR-027) — the find bar's action buttons are Confirm-type (they act on the search), so they
-   consume only the Confirm tokens for rest / hover / pressed — no borrowed accent or border. */
+/* The find bar's buttons look and act as the panel title buttons do (the maintainer, 2026-12-08, superseding 021
+   FR-027's Confirm look): no box at rest, the dimmed glyph; pointed at, `hoverSurface` behind the full-strength glyph.
+   Match case and Whole word are icon toggles (`setting-toggle.css`). The border stays, transparent, so the box is the
+   same size it always was. */
 /* #381 — the box is DERIVED from `--throng-size-icon`, the size `.icon` gives the glyph, plus
    everything `border-box` spends on both sides: padding AND border. It was a frozen 24px, which is
    the default glyph and nothing more, so raising `sizes.iconPx` one step clipped every glyph here.
@@ -115,27 +117,17 @@
   padding: 3px;
   overflow: hidden;
   line-height: 1;
-  color: var(--throng-colour-confirmButtonText);
+  color: var(--text-dim, var(--throng-colour-text));
   text-align: center;
   cursor: pointer;
-  background: var(--throng-colour-confirmButtonBg);
-  border: 1px solid var(--throng-colour-confirmButtonBorder);
-  border-radius: 3px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
 }
 
-.find-bar-btn:hover:not(:disabled) {
-  color: var(--throng-colour-confirmButtonHoverText);
-  background: var(--throng-colour-confirmButtonHoverBg);
-  border-color: var(--throng-colour-confirmButtonHoverBorder);
-}
-
-/* An engaged match-mode toggle reads as SELECTED, the `surfaceActive` role, as its twin `.fif-btn--on` does. It was
-   the Confirm hover pair, which every bundled theme sets to the resting Confirm colours, so a toggle looked the same
-   on and off. */
-.find-bar-btn--on {
+:where(body:not([data-window-blurred])) .find-bar-btn:hover:not(:disabled) {
   color: var(--throng-colour-text);
-  background: var(--throng-colour-surfaceActive);
-  border-color: var(--throng-colour-border);
+  background: var(--throng-colour-hoverSurface);
 }
 
 .find-bar-btn:disabled {

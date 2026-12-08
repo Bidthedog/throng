@@ -203,14 +203,16 @@
   text-align: center;
   cursor: pointer;
   background: transparent;
-  border: var(--fif-btn-border) solid transparent;
-  border-radius: 3px;
+  /* Bordered at rest, as the app's own icon buttons are (`.pane-collapse`), otherwise the panel title buttons' look,
+     its match modes icon toggles in `setting-toggle.css` (the maintainer, 2026-12-08). */
+  border: var(--fif-btn-border) solid var(--throng-colour-border);
+  border-radius: 4px;
+  --icon-toggle-cut: var(--throng-colour-appBg);
 }
 
 :where(body:not([data-window-blurred])) .fif-btn:hover:not(:disabled) {
   color: var(--throng-colour-text);
   background: var(--throng-colour-hoverSurface);
-  border-color: var(--throng-colour-border);
 }
 
 /* The Clear that sits inside a field (FR-080a).
@@ -230,6 +232,8 @@
 .fif-btn--clear {
   position: absolute;
   right: 2px;
+  /* Inside the input: no border of its own over the input's. */
+  border-color: transparent;
 }
 
 /* No hover BOX for the clear: it sits inside the input, over its right-hand edge, so `.fif-btn`'s
@@ -241,8 +245,8 @@
   border-color: transparent;
 }
 
-/* An engaged toggle — a match mode, or the grouping in force — reads as SELECTED, which is the
-   `surfaceActive` role rather than the hover one. */
+/* The grouping in force reads as SELECTED among its options, the `surfaceActive` role rather than the hover one. The
+   on/off match modes are icon toggles instead, struck through when off. */
 .fif-btn--on {
   color: var(--throng-colour-text);
   background: var(--throng-colour-surfaceActive);

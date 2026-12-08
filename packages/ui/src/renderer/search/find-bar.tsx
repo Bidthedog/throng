@@ -28,6 +28,7 @@ import {
   useVisibleFindSession,
 } from './search-store.js';
 import './find-bar.css';
+import '../common/setting-toggle.css';
 
 /**
  * What the counter SAYS — `N of M`, the no-results state, or nothing at all (043 FR-014).
@@ -189,7 +190,7 @@ export function FindBar({ panelId }: FindBarProps): React.JSX.Element | null {
         <div className="find-bar-group">
           <button
             type="button"
-            className={`find-bar-btn${session.modes.caseSensitive ? ' find-bar-btn--on' : ''}`}
+            className="find-bar-btn icon-toggle"
             data-testid="find-match-case"
             aria-pressed={session.modes.caseSensitive}
             title={withChord('Match case', firstBinding(keybindings, 'search.toggleCaseSensitive'))}
@@ -199,7 +200,7 @@ export function FindBar({ panelId }: FindBarProps): React.JSX.Element | null {
           </button>
           <button
             type="button"
-            className={`find-bar-btn${session.modes.wholeWord ? ' find-bar-btn--on' : ''}`}
+            className="find-bar-btn icon-toggle"
             data-testid="find-whole-word"
             aria-pressed={session.modes.wholeWord}
             title={withChord('Whole word', firstBinding(keybindings, 'search.toggleWholeWord'))}

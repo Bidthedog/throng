@@ -174,12 +174,14 @@
 
 /* A view button that is on (Fit while the view is fitted, a PDF's page layout): the accent, in the diagram, picture
    and PDF toolbars alike (pdf.css). */
-.preview-diagram-frame__toolbar [aria-pressed='true'] {
-  background: var(--throng-colour-accent);
+/* The panel title buttons' look (the maintainer, 2026-12-08): no border on hover, and Fit an icon toggle
+   (`setting-toggle.css`), struck through while the view is not fitted, its line cut in the toolbar's own surface. */
+.preview-diagram-frame__toolbar {
+  --icon-toggle-cut: var(--throng-colour-surfaceActive);
 }
 
-.preview-diagram-frame__toolbar [aria-pressed='true'] .icon {
-  color: var(--throng-colour-accentText);
+:where(body:not([data-window-blurred])) .preview-diagram-frame__toolbar .icon-button:hover:not(:disabled) {
+  border-color: transparent;
 }
 
 .preview-diagram-frame:hover .preview-diagram-frame__toolbar,

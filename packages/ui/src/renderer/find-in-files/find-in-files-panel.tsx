@@ -100,6 +100,7 @@ import { returnFromFindInFiles } from './find-in-files-origin.js';
 import { findInFilesConfigOf, findInFilesQueryFrom } from './panel-config.js';
 import { usePanelFocusTarget } from '../workspace/panel-focus.js';
 import './find-in-files.css';
+import '../common/setting-toggle.css';
 
 /**
  * The Clear an input carries while — and only while — it has something to clear (FR-080).
@@ -1005,7 +1006,7 @@ export function FindInFilesPanel({
         <div className="fif-controls">
           <button
             type="button"
-            className={`fif-btn${state.replaceEnabled ? ' fif-btn--on' : ''}`}
+            className="fif-btn icon-toggle"
             data-testid={`fif-toggle-replace-${panelId}`}
             aria-pressed={state.replaceEnabled}
             aria-expanded={state.replaceEnabled}
@@ -1020,7 +1021,7 @@ export function FindInFilesPanel({
         <div className="fif-controls">
           <button
             type="button"
-            className={`fif-btn${state.modes.caseSensitive ? ' fif-btn--on' : ''}`}
+            className="fif-btn icon-toggle"
             data-testid={`fif-match-case-${panelId}`}
             aria-pressed={state.modes.caseSensitive}
             title="Match case"
@@ -1030,7 +1031,7 @@ export function FindInFilesPanel({
           </button>
           <button
             type="button"
-            className={`fif-btn${state.modes.wholeWord ? ' fif-btn--on' : ''}`}
+            className="fif-btn icon-toggle"
             data-testid={`fif-whole-word-${panelId}`}
             aria-pressed={state.modes.wholeWord}
             title="Whole word"
@@ -1042,7 +1043,7 @@ export function FindInFilesPanel({
               match modes because it is the same kind of thing: a switch on what the query matches. */}
           <button
             type="button"
-            className={`fif-btn${state.useExcludeGlobs ? ' fif-btn--on' : ''}`}
+            className="fif-btn icon-toggle"
             data-testid={`fif-use-excludes-${panelId}`}
             aria-pressed={state.useExcludeGlobs}
             title={`Global search exclusions ${state.useExcludeGlobs ? 'enabled' : 'disabled'}. Edit ‘${EXCLUDE_GLOBS_LABEL}’ in Preferences to change.`}
@@ -1074,7 +1075,7 @@ export function FindInFilesPanel({
               preference itself, so every panel follows; pressed while results show collapsed. */}
           <button
             type="button"
-            className={`fif-btn${showCollapsed ? ' fif-btn--on' : ''}`}
+            className="fif-btn icon-toggle"
             data-testid={`fif-show-results-${panelId}`}
             aria-pressed={showCollapsed}
             title={`${SHOW_RESULTS_LABEL}: ${showCollapsed ? 'Collapsed' : 'Expanded'} — click to show them ${showCollapsed ? 'expanded' : 'collapsed'}. Changes the ‘${SHOW_RESULTS_LABEL}’ preference.`}

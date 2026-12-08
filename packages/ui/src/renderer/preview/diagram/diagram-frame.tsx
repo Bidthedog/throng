@@ -80,6 +80,7 @@ import {
   type DiagramZoomPoint,
 } from './diagram-zoom.js';
 import './diagram.css';
+import '../../common/setting-toggle.css';
 import { logCaught } from '@throng/core';
 import { primaryModifierHeld } from '../../config/host-modifiers.js';
 import { panelOwnView, recordRememberedView, rememberedViewOf, setPanelOwnView } from '../remembered-view-store.js';
@@ -667,7 +668,7 @@ export function DiagramFrame({
   const inside = (
     <>
       <div className="preview-diagram-frame__toolbar" role="toolbar" aria-label={`${noun} view`}>
-        <IconButton token="diagramFit" title={titles.fit} onClick={onFit} ariaPressed={fitPressed} />
+        <IconButton token="diagramFit" className="icon-button icon-toggle" title={titles.fit} onClick={onFit} ariaPressed={fitPressed} />
         <IconButton token="zoomIn" title={titles.zoomIn} onClick={() => zoomBy(ZOOM_STEP)} />
         <IconButton token="diagramZoomReset" title={titles.actual} onClick={onZoomActual} />
         <IconButton token="zoomOut" title={titles.zoomOut} onClick={() => zoomBy(1 / ZOOM_STEP)} />
