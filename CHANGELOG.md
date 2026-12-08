@@ -45,6 +45,9 @@ What changed in each release of throng, written for someone deciding whether to 
 
 - Quick Open leaves out whatever Find in Files skips, as well as what the File Explorer hides; the toggle in its
   title bar shows them all. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
+- Quick Open's choice between the last active panel and a new one is an icon in its title bar, there every time it
+  opens, and applies to previews too: an image, PDF, HTML, SVG or CSV lands in the last active preview of its type or a
+  new one. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
 - A project's **Hidden in File Explorer** list takes glob patterns, like its **Hidden to Find & Replace** list, and
   the project settings dialog is wider, each list drawn in a box: **+** opens a new row to type in, and each entry edits in place. ([guide](https://throng-ide.com/guide/projects/#hide-files-in-one-project-or-keep-them-out-of-its-searches), [#827](https://github.com/Bidthedog/throng/issues/827))
 - A link that opens Preferences at a setting, key binding or theme setting flashes it briefly. ([guide](https://throng-ide.com/guide/preferences/#change-a-setting), [#827](https://github.com/Bidthedog/throng/issues/827))

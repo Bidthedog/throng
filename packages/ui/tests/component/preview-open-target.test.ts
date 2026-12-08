@@ -196,9 +196,10 @@ describe('open-router.ts sends the target too, through the same real opener (047
     }
   });
 
-  it("openFromQuickOpen sends the setting's mode the same way", async () => {
+  // #827 — Quick Open's target toggle decides for a preview as for an editor: `new` wins over the setting's Last Active.
+  it("openFromQuickOpen sends the target toggle's mode, over the preview setting's", async () => {
     const m: MountedPreviewWindow = await mountMarkdownPreview('# T\n\nwords\n', undefined, {
-      settings: { editor: { previews: { openTarget: 'new' } } },
+      settings: { editor: { previews: { openTarget: 'lastActive' } } },
     });
     try {
       await screen.findByText('words', {}, COLD);
@@ -207,7 +208,7 @@ describe('open-router.ts sends the target too, through the same real opener (047
       if (!tabId) throw new Error('no tab in the mounted layout');
 
       await act(async () => {
-        await openFromQuickOpen(m.ws(), tabId, `${ROOT}/notes.md`, 'lastActive', route());
+        await openFromQuickOpen(m.ws(), tabId, `${ROOT}/notes.md`, 'new', route());
       });
 
       expect(m.preview.open).toHaveBeenCalledWith(

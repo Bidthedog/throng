@@ -87,7 +87,12 @@ export interface OpenRoute {
  * when it does but main REFUSES it (044 US4 fix round 1, item 5) — a refusal is not an open, and a
  * caller like Quick Open (FR-061) must not treat it as one.
  */
-async function openedAsPreview(absPath: string, route: OpenRoute, keepFocus = false): Promise<boolean> {
+async function openedAsPreview(
+  absPath: string,
+  route: OpenRoute,
+  opts: { keepFocus?: boolean; target?: EditorOpenTarget } = {},
+): Promise<boolean> {
+  const { keepFocus = false, target } = opts;
   const action = defaultOpenActionFor(route.registry, route.previews, absPath);
   // 074 FR-018 — no throng panel at all: the OS default program opens it, and that counts as opened.
   if (action === 'os') {
@@ -97,7 +102,12 @@ async function openedAsPreview(absPath: string, route: OpenRoute, keepFocus = fa
   if (!route.projectId) return false;
   if (action !== 'preview') return false;
   // 047 FR-081, FR-083 — from File Explorer: the tree keeps the keyboard, and the preview flashes instead.
-  return requestPreviewOpen({ absPath, projectId: route.projectId, ...(keepFocus ? { keepFocus, flash: true } : {}) });
+  return requestPreviewOpen({
+    absPath,
+    projectId: route.projectId,
+    ...(target !== undefined ? { target: { mode: target } } : {}),
+    ...(keepFocus ? { keepFocus, flash: true } : {}),
+  });
 }
 
 /**
@@ -137,7 +147,7 @@ export async function openFromTree(
 ): Promise<boolean> {
   // 047 FR-081 — the tree keeps the keyboard, whether the file opens as a preview or in an editor.
   if (await openedIntoEmptyPreview(ws, absPath, route)) return true;
-  if (await openedAsPreview(absPath, route, true)) return true;
+  if (await openedAsPreview(absPath, route, { keepFocus: true })) return true;
   const tabId = ws.layout?.activeTabId;
   if (!tabId) return false;
   return route.openInEditor(ws, tabId, absPath, openTarget, range, { flash: true });
@@ -146,6 +156,9 @@ export async function openFromTree(
 /**
  * A Quick Open pick (FR-052; 033 FR-009). Answers whether a file opened, which Quick Open reads to decide
  * whether to remember its query (033 FR-061) — the editor route's own answer passes straight through.
+ *
+ * `openTarget` is Quick Open's target toggle, and it governs whichever panel the file opens in (#827): the last active
+ * editor or a new one, or the last active preview of the file's type or a new one.
  */
 export async function openFromQuickOpen(
   ws: WorkspaceContextValue,
@@ -154,7 +167,7 @@ export async function openFromQuickOpen(
   openTarget: EditorOpenTarget,
   route: OpenRoute,
 ): Promise<boolean> {
-  if (await openedAsPreview(absPath, route)) return true;
+  if (await openedAsPreview(absPath, route, { target: openTarget })) return true;
   // 048 FR-129 — the file is under the root Quick Open listed, and `route.projectId` is that root's
   // project; in a sub-workspace window the editor it creates must be that project's.
   return route.openInEditor(

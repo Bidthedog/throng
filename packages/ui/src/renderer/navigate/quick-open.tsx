@@ -53,7 +53,6 @@ export function QuickOpen({
   root,
   projectId,
   index,
-  invokedFrom,
   includeHidden,
   onIncludeHiddenChange,
   onDismiss,
@@ -77,8 +76,6 @@ export function QuickOpen({
    * between the walk and the user's first keystroke, which is worse, because it passes.
    */
   index: FileIndexView;
-  /** The editor panel the chord came from, or `null` from a terminal, the tree or a placeholder. */
-  invokedFrom: { editorPanelId: string } | null;
   /**
    * FR-069 — is this search seeing what the project hides?
    *
@@ -196,7 +193,7 @@ export function QuickOpen({
         ws,
         tabId,
         absPath,
-        invokedFrom === null ? openTarget : target.current,
+        target.current,
         {
           registry,
           previews: settings.editor.previews,
@@ -308,28 +305,19 @@ export function QuickOpen({
         )
       }
       /*
-       * The exclusion toggle acts on the whole search, so it sits in the title bar beside the (?), drawn
-       * whenever the modal is. The body's header row holds only the target control.
+       * Both toggles act on the whole search, so they sit in the title bar beside the (?), drawn whenever the modal is
+       * (#827): where the chosen file lands, then whether the hidden files are listed.
        */
-      titleActions={<QuickOpenHidden includeHidden={includeHidden} onChange={onIncludeHiddenChange} />}
-      /*
-       * The target control's row. "The currently active editor" has no meaning from a terminal or the
-       * tree, so the row is drawn only when the chord came from an editor. It stays above the input, so
-       * `Shift+Tab` from the query still reaches it.
-       */
-      header={
-        invokedFrom === null ? undefined : (
-          <div className="picker__header">
-            <QuickOpenTarget
-              initial={openTarget}
-              // FR-068 — the button names its destination panel, so it needs to know which one.
-              panelId={invokedFrom.editorPanelId}
-              onChange={(next) => {
-                target.current = next;
-              }}
-            />
-          </div>
-        )
+      titleActions={
+        <>
+          <QuickOpenTarget
+            initial={openTarget}
+            onChange={(next) => {
+              target.current = next;
+            }}
+          />
+          <QuickOpenHidden includeHidden={includeHidden} onChange={onIncludeHiddenChange} />
+        </>
       }
       onChoose={choose}
       onDismiss={onDismiss}

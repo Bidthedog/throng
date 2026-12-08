@@ -24,9 +24,9 @@
  */
 import { useSyncExternalStore } from 'react';
 
-/** Which modal is on screen, if any. `invokedFrom` decides whether the target control is drawn. */
+/** Which modal is on screen, if any. */
 export type NavigationModal =
-  | { kind: 'quickOpen'; invokedFrom: { editorPanelId: string } | null }
+  | { kind: 'quickOpen' }
   | { kind: 'gotoLine'; panelId: string }
   | null;
 
