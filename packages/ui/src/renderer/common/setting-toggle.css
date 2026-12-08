@@ -72,3 +72,48 @@
 :where(body:not([data-window-blurred])) .context-menu__item:hover .setting-toggle-icon--off::after {
   box-shadow: 0 0 0 1px var(--throng-colour-menuItemHoverSurface, var(--accent));
 }
+
+/*
+ * An icon toggle on a toolbar, drawn as the panel title buttons are (the maintainer, 2026-12-08): the find bar's and
+ * Find in Files' match modes, File Explorer's Follow the active file, and a preview's Fit. No pressed background,
+ * so the pointer's hover (`hoverSurface` behind the full-strength glyph) never reads as the toggle's on state. On is
+ * the full-strength glyph; off is the muted glyph with the line struck through it, as a setting toggle's. A surface
+ * names the background the line's outline is cut in with `--icon-toggle-cut`.
+ */
+.icon-toggle {
+  position: relative;
+}
+
+.icon-toggle[aria-pressed='true'],
+.icon-toggle[aria-pressed='true'] .icon {
+  color: var(--throng-colour-text);
+}
+
+.icon-toggle[aria-pressed='false'],
+.icon-toggle[aria-pressed='false'] .icon {
+  color: var(--throng-colour-textMuted);
+}
+
+.icon-toggle[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--throng-size-icon, 16px) * 1.18);
+  height: calc(var(--throng-size-icon, 16px) / 12);
+  border-radius: 1px;
+  background: var(--throng-colour-textMuted);
+  box-shadow: 0 0 0 1px var(--icon-toggle-cut, transparent);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+
+:where(body:not([data-window-blurred])) .icon-toggle:hover:not(:disabled),
+:where(body:not([data-window-blurred])) .icon-toggle:hover:not(:disabled) .icon {
+  color: var(--throng-colour-text);
+}
+
+:where(body:not([data-window-blurred])) .icon-toggle[aria-pressed='false']:hover:not(:disabled)::after {
+  background: var(--throng-colour-text);
+  box-shadow: 0 0 0 1px var(--throng-colour-hoverSurface);
+}
