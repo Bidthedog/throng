@@ -58,8 +58,14 @@ class FakeHost implements IPtyHost {
   async forceEnd(): Promise<{ survivors: never[] }> {
     return { survivors: [] };
   }
-  onData(): () => void {
+  private dataHandlers: ((data: string) => void)[] = [];
+  onData(_handle: PtyHandle, cb: (data: string) => void): () => void {
+    this.dataHandlers.push(cb);
     return () => {};
+  }
+  /** Output from the shell, as every session this host started hears it. */
+  emit(data: string): void {
+    for (const h of this.dataHandlers) h(data);
   }
   private exitHandlers: ((e: PtyExit) => void)[] = [];
   onExit(_handle: PtyHandle, cb: (e: PtyExit) => void): () => void {
@@ -609,8 +615,10 @@ describe('068 Claude Code session resume — memoryCommand on the shared observa
   class FakeResolver implements IClaudeSessionResolver {
     answers = new Map<number, Outcome>();
     calls: number[] = [];
-    resolve(foreground: ClaudeSessionProcess): Promise<Outcome> {
+    titles: (string | undefined)[] = [];
+    resolve(foreground: ClaudeSessionProcess, _descendants: readonly ClaudeSessionProcess[], title?: string): Promise<Outcome> {
       this.calls.push(foreground.pid);
+      this.titles.push(title);
       return Promise.resolve(this.answers.get(foreground.pid) ?? { none: 'no-record' });
     }
   }
@@ -714,6 +722,54 @@ describe('068 Claude Code session resume — memoryCommand on the shared observa
     s.host.children = [claude(2002)];
     await sleep(200);
     expect(s.published.at(-1)).not.toHaveProperty('memoryCommand');
+  });
+
+  it('a Claude Code process back on its session list remembers the list, not the session it left (#826)', async () => {
+    const s = resumeService();
+    await s.attach('p1');
+    s.host.children = [claude(2001, 'claude agents')];
+    s.resolver.answers.set(2001, { sessionId: SESSION_A, argv: ['claude'] });
+    await sleep(100);
+    expect(s.published.at(-1)).toMatchObject({ memoryCommand: `claude --resume ${SESSION_A}` });
+
+    // The user stepped back to the list: same process, same command line.
+    s.resolver.answers.set(2001, { none: 'agent-list' });
+    await sleep(200);
+    expect(s.published.at(-1)).toMatchObject({ command: 'claude agents' });
+    expect(s.published.at(-1)).not.toHaveProperty('memoryCommand');
+  });
+
+  it('a Claude Code process whose session has no conversation remembers the plain command (#826)', async () => {
+    const s = resumeService();
+    await s.attach('p1');
+    s.host.children = [claude(2001, 'claude --resume')];
+    s.resolver.answers.set(2001, { sessionId: SESSION_A, argv: ['claude'] });
+    await sleep(100);
+    expect(s.published.at(-1)).toMatchObject({ memoryCommand: `claude --resume ${SESSION_A}` });
+
+    s.resolver.answers.set(2001, { none: 'no-conversation' });
+    await sleep(200);
+    expect(s.published.at(-1)).toMatchObject({ command: 'claude --resume' });
+    expect(s.published.at(-1)).not.toHaveProperty('memoryCommand');
+  });
+
+  it('hands the panel title to the resolver (#826)', async () => {
+    const s = resumeService();
+    await s.attach('p1');
+    s.host.emit('\x1b]0;mt826b\x07');
+    s.host.children = [claude(2001, 'claude agents')];
+    await sleep(100);
+    expect(s.resolver.titles.at(-1)).toBe('mt826b');
+  });
+
+  it('hands the resolver the last title shown, not a blank one Claude Code sets inside a session (#826)', async () => {
+    const s = resumeService();
+    await s.attach('p1');
+    s.host.emit('\x1b]0;mt826b\x07');
+    s.host.emit('\x1b]0;\x07');
+    s.host.children = [claude(2001, 'claude agents')];
+    await sleep(100);
+    expect(s.resolver.titles.at(-1)).toBe('mt826b');
   });
 
   it('a different shell image is quoted for its own shell (FR-041a)', async () => {

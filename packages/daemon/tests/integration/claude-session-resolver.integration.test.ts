@@ -125,7 +125,7 @@ describe.skipIf(skipUnlessLinux('reads real /proc argv and start times'))('Claud
     expect(opened).toEqual([join(configDir, 'sessions', `${pid}.json`)]);
   });
 
-  it('picks up a record rewritten under the same pid, while identity is cached by pid and start time', async () => {
+  it('picks up a record rewritten under the same pid, while the start marker is cached by pid and start time', async () => {
     const pid = startChild();
     const start = procStartOf(pid);
     writeRecord(pid, { pid, sessionId: SESSION, procStart: start });
@@ -133,7 +133,7 @@ describe.skipIf(skipUnlessLinux('reads real /proc argv and start times'))('Claud
     const { LinuxProcessIdentity } = await import('@throng/platform-linux');
     const real = new LinuxProcessIdentity();
     const counting: IProcessIdentity = {
-      argv: (p) => (identityReads++, real.argv(p)),
+      argv: (p) => real.argv(p),
       startMarker: (p) => (identityReads++, real.startMarker(p)),
     };
     const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: counting, timeoutMs: 2000 });
@@ -207,6 +207,178 @@ describe('ClaudeSessionResolver without a real process', () => {
     for (let pid = 1000; pid < 1600; pid += 1) await resolver.resolve(claudeProc(pid, pid), []);
 
     expect(resolver.cachedIdentityCount).toBeLessThanOrEqual(256);
+  });
+
+  /*
+   * #826 — Claude Code's background sessions fork a resumed conversation into a new session run by a
+   * `claude bg-spare` process outside the panel's tree. The panel's own record keeps the id it was
+   * resumed with and names the fork only through `parkedJobId`; the fork's record carries that job id.
+   */
+  const PANEL_PID = 461894;
+  const BG_PID = 460365;
+  const FORKED = '10b226d0-1bfa-407b-bb4c-8c822e5c2998';
+  const panelIdentity: IProcessIdentity = { argv: async () => ['claude', '--resume', SESSION], startMarker: async () => '630252' };
+
+  it('resumes the session a background fork continued the conversation in, not the one the panel was resumed with', async () => {
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: panelIdentity, readFile: trackingRead, timeoutMs: 2000 });
+    writeRecord(PANEL_PID, { pid: PANEL_PID, sessionId: SESSION, procStart: '630252', kind: 'interactive', parkedJobId: '10b226d0' });
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, procStart: '628512', kind: 'bg', jobId: '10b226d0' });
+    writeFileSync(join(configDir, 'sessions', `${BG_PID}.abc123.key`), 'secret');
+
+    const result = await resolver.resolve(claudeProc(PANEL_PID), []);
+
+    expect(result).toEqual({ sessionId: FORKED, argv: ['claude', '--resume', SESSION] });
+    expect(opened.filter((path) => path.endsWith('.key'))).toEqual([]);
+  });
+
+  it('keeps the panel session when its parked job has no record, or the record is not a background session with a valid id', async () => {
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: panelIdentity, timeoutMs: 2000 });
+    writeRecord(PANEL_PID, { pid: PANEL_PID, sessionId: SESSION, procStart: '630252', kind: 'interactive', parkedJobId: '4e43a07b' });
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toMatchObject({ sessionId: SESSION });
+
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: 'not a uuid; rm -rf', kind: 'bg', jobId: '4e43a07b' });
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toMatchObject({ sessionId: SESSION });
+
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, kind: 'interactive', jobId: '4e43a07b' });
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toMatchObject({ sessionId: SESSION });
+
+    writeRecord(BG_PID, '{not json');
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toMatchObject({ sessionId: SESSION });
+  });
+
+  /*
+   * #826 — `claude --resume <id>` of a session a background job is running turns the panel's process into
+   * `claude attach <job>`, which writes no record of its own. Its session is the job's.
+   */
+  it('resumes the background session an attached panel is showing', async () => {
+    const attach: IProcessIdentity = { argv: async () => ['/home/u/.local/bin/claude', 'attach', '10b226d0'], startMarker: async () => '630252' };
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: attach, timeoutMs: 2000 });
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, procStart: '628512', kind: 'bg', jobId: '10b226d0' });
+
+    const result = await resolver.resolve({ pid: PANEL_PID, startedAt: 1, commandLine: '/home/u/.local/bin/claude attach 10b226d0' }, []);
+
+    expect(result).toEqual({ sessionId: FORKED, argv: ['/home/u/.local/bin/claude'] });
+  });
+
+  /*
+   * #826 — Claude Code's session list (`claude agents`) opens a session in the same process, whose
+   * command line never changes. Only the terminal title says where the user is: the open session's
+   * name, or `claude agents` on the list.
+   */
+  const agentsView: IProcessIdentity = { argv: async () => ['/home/u/.local/bin/claude', 'agents'], startMarker: async () => '630252' };
+  const agentsProc = { pid: PANEL_PID, startedAt: 1, commandLine: '/home/u/.local/bin/claude agents' };
+
+  it('resumes the session the session list has open, found by the terminal title', async () => {
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: agentsView, timeoutMs: 2000 });
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, procStart: '628512', kind: 'bg', jobId: '10b226d0', name: 'mt826b' });
+
+    const result = await resolver.resolve(agentsProc, [], 'mt826b');
+
+    expect(result).toEqual({ sessionId: FORKED, argv: ['/home/u/.local/bin/claude'] });
+  });
+
+  it('is agent-list while the session list itself is showing', async () => {
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: agentsView, timeoutMs: 2000 });
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, procStart: '628512', kind: 'bg', jobId: '10b226d0', name: 'mt826b' });
+
+    expect(await resolver.resolve(agentsProc, [], 'claude agents')).toEqual({ none: 'agent-list' });
+    expect(await resolver.resolve(agentsProc, [], '3 awaiting input · claude agents')).toEqual({ none: 'agent-list' });
+    expect(await resolver.resolve(agentsProc, [])).toEqual({ none: 'agent-list' });
+  });
+
+  /*
+   * #826 — Claude Code rewrites its own command line: `claude --resume <id>` becomes `claude attach <job>`,
+   * then `claude agents`, all under one pid and start time.
+   */
+  it('reads the command line afresh for a process that rewrote it', async () => {
+    let argv = ['claude', '--resume', SESSION];
+    const rewriting: IProcessIdentity = { argv: async () => argv, startMarker: async () => '630252' };
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: rewriting, timeoutMs: 2000 });
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, kind: 'bg', jobId: '10b226d0', name: 'mt826b' });
+
+    expect(await resolver.resolve(agentsProc, [], '')).toEqual({ none: 'no-record' });
+    argv = ['claude', 'agents'];
+    expect(await resolver.resolve(agentsProc, [], 'claude agents')).toEqual({ none: 'agent-list' });
+    expect(await resolver.resolve(agentsProc, [], 'mt826b')).toMatchObject({ sessionId: FORKED });
+  });
+
+  /*
+   * #826 — `claude --resume` with no id shows a picker, and a fresh `claude` has not been sent anything:
+   * both write a record whose session has no conversation yet, and `claude --resume <that id>` fails
+   * with "No conversation found".
+   */
+  const pickerIdentity: IProcessIdentity = { argv: async () => ['claude', '--resume'], startMarker: async () => '630252' };
+  const CWD = '/data/storage/git/throng_tests/UPPER TEST';
+  const transcriptIn = (dir: string, id: string): void => {
+    mkdirSync(join(configDir, 'projects', dir), { recursive: true });
+    writeFileSync(join(configDir, 'projects', dir, `${id}.jsonl`), '');
+  };
+
+  it('is no-conversation for a session nothing has been said in yet', async () => {
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: pickerIdentity, readFile: trackingRead, timeoutMs: 2000 });
+    writeRecord(PANEL_PID, { pid: PANEL_PID, sessionId: SESSION, procStart: '630252', kind: 'interactive', cwd: CWD });
+
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toEqual({ none: 'no-conversation' });
+    expect(opened.filter((path) => path.endsWith('.jsonl')), 'a conversation was read').toEqual([]);
+  });
+
+  it('resumes a session whose conversation exists, under its folder or any other', async () => {
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: pickerIdentity, timeoutMs: 2000 });
+    writeRecord(PANEL_PID, { pid: PANEL_PID, sessionId: SESSION, procStart: '630252', kind: 'interactive', cwd: CWD });
+
+    transcriptIn('-data-storage-git-throng-tests-other', SESSION);
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toMatchObject({ sessionId: SESSION });
+
+    transcriptIn('-data-storage-git-throng-tests-UPPER-TEST', NEXT_SESSION);
+    writeRecord(PANEL_PID, { pid: PANEL_PID, sessionId: NEXT_SESSION, procStart: '630252', kind: 'interactive', cwd: CWD });
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toMatchObject({ sessionId: NEXT_SESSION });
+  });
+
+  it('is no-record, not agent-list, for a title that names no session yet (a new session shows its prompt first)', async () => {
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: agentsView, timeoutMs: 2000 });
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, procStart: '628512', kind: 'bg', jobId: '10b226d0', name: 'mt826b' });
+
+    expect(await resolver.resolve(agentsProc, [], 'Reply with the…')).toEqual({ none: 'no-record' });
+  });
+
+  it('follows the title, not the attach target, once an attached panel moves to the list or another session', async () => {
+    const attach: IProcessIdentity = { argv: async () => ['claude', 'attach', '10b226d0'], startMarker: async () => '630252' };
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: attach, timeoutMs: 2000 });
+    const S2 = 'cdc9b389-0000-4000-8000-000000000000';
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, kind: 'bg', jobId: '10b226d0', name: 'mt826b' });
+    writeRecord(BG_PID + 1, { pid: BG_PID + 1, sessionId: S2, kind: 'bg', jobId: 'cdc9b389', name: 'codeword skill invocation' });
+    const proc = { pid: PANEL_PID, startedAt: 1, commandLine: 'claude attach 10b226d0' };
+
+    expect(await resolver.resolve(proc, [], '')).toMatchObject({ sessionId: FORKED });
+    expect(await resolver.resolve(proc, [], 'claude agents')).toEqual({ none: 'agent-list' });
+    expect(await resolver.resolve(proc, [], '✳ codeword skill invocation')).toMatchObject({ sessionId: S2 });
+  });
+
+  it('finds a new session by the job id it is named after until Claude Code names it, or by a former name', async () => {
+    const attach: IProcessIdentity = { argv: async () => ['claude', 'attach', '10b226d0'], startMarker: async () => '630252' };
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: attach, timeoutMs: 2000 });
+    const S2 = 'cdc9b389-0000-4000-8000-000000000000';
+    writeRecord(BG_PID, { pid: BG_PID, sessionId: FORKED, kind: 'bg', jobId: '10b226d0', name: 'mt826b' });
+    writeRecord(BG_PID + 1, {
+      pid: BG_PID + 1,
+      sessionId: S2,
+      kind: 'bg',
+      jobId: 'cdc9b389',
+      name: 'codeword skill invocation',
+      formerNames: [{ name: 'draft name', until: 1, sessionId: S2 }],
+    });
+    const proc = { pid: PANEL_PID, startedAt: 1, commandLine: 'claude attach 10b226d0' };
+
+    expect(await resolver.resolve(proc, [], 'cdc9b389')).toMatchObject({ sessionId: S2 });
+    expect(await resolver.resolve(proc, [], 'draft name')).toMatchObject({ sessionId: S2 });
+  });
+
+  it('is no-record for an attached panel whose job has no background record', async () => {
+    const attach: IProcessIdentity = { argv: async () => ['claude', 'attach', '4e43a07b'], startMarker: async () => '630252' };
+    const resolver = new ClaudeSessionResolver({ configDir, os: 'linux', identity: attach, timeoutMs: 2000 });
+    mkdirSync(join(configDir, 'sessions'), { recursive: true });
+
+    expect(await resolver.resolve(claudeProc(PANEL_PID), [])).toEqual({ none: 'no-record' });
   });
 
   it('on Windows refuses a stale record whose pid was reused by a process that started at another time', async () => {
