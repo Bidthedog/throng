@@ -87,10 +87,29 @@ function fakeDaemon(initial: ProjectDto[]) {
   const setHiddenCalls: { id: string; hiddenPaths: string[] }[] = [];
   const setSearchExcludesCalls: { id: string; searchExcludeGlobs: string[] }[] = [];
   const setHtmlSafeSourcesCalls: { id: string; htmlSafeSources: string[] }[] = [];
+  /*
+   * A write held open, the way main's round trip holds it in the app: the reply waits for `release`, which lets it
+   * through or fails it. Unset, every reply is immediate.
+   */
+  let gate: Promise<boolean> | null = null;
+  const holdWrites = (): ((outcome: 'ok' | 'fail') => void) => {
+    let open: (ok: boolean) => void = () => {};
+    gate = new Promise<boolean>((resolve) => {
+      open = resolve;
+    });
+    return (outcome) => {
+      gate = null;
+      open(outcome === 'ok');
+    };
+  };
 
   const bridge: ThrongBridge = {
     invoke<TResult>(method: string, params?: unknown): Promise<TResult> {
       methods.push(method);
+      if (gate !== null && method.startsWith('projects.set') && method !== 'projects.setActive') {
+        const held = gate;
+        return held.then((ok) => (ok ? bridge.invoke<TResult>(method, params) : Promise.reject(new Error('write refused'))));
+      }
       let reply: unknown;
       switch (method) {
         case 'projects.list':
@@ -140,7 +159,7 @@ function fakeDaemon(initial: ProjectDto[]) {
     },
   };
 
-  return { client: new ProjectsClient(bridge), methods, setHiddenCalls, setSearchExcludesCalls, setHtmlSafeSourcesCalls };
+  return { client: new ProjectsClient(bridge), methods, setHiddenCalls, setSearchExcludesCalls, setHtmlSafeSourcesCalls, holdWrites };
 }
 
 /**
@@ -178,7 +197,7 @@ function Host({ onClose }: { onClose: () => void }): ReactElement {
 }
 
 async function mount(initial: ProjectDto[]) {
-  const { client, methods, setHiddenCalls, setSearchExcludesCalls, setHtmlSafeSourcesCalls } = fakeDaemon(initial);
+  const { client, methods, setHiddenCalls, setSearchExcludesCalls, setHtmlSafeSourcesCalls, holdWrites } = fakeDaemon(initial);
   const onClose = vi.fn();
   const user = userEvent.setup({ delay: null });
   render(
@@ -187,7 +206,7 @@ async function mount(initial: ProjectDto[]) {
   // The store loads its list asynchronously on mount. Every test starts from a loaded store, so a
   // "no projects" assertion can never be a race with the first `projects.list`.
   await waitFor(() => expect(screen.getByTestId('store-state')).toHaveTextContent('ready'));
-  return { user, onClose, methods, setHiddenCalls, setSearchExcludesCalls, setHtmlSafeSourcesCalls };
+  return { user, onClose, methods, setHiddenCalls, setSearchExcludesCalls, setHtmlSafeSourcesCalls, holdWrites };
 }
 
 /**
@@ -215,6 +234,9 @@ const rows = (): HTMLElement[] =>
   Array.from(dialog().querySelectorAll<HTMLElement>('li.hidden-path'));
 
 const rowText = (): string[] => rows().map((r) => r.textContent ?? '');
+
+/** Each row's entry, as drawn: the editor row has none. */
+const entryText = (): string[] => rows().map((r) => r.querySelector('.hidden-path__path')?.textContent ?? '');
 
 /** Open a section's add form from the add button in its heading (#827). */
 async function openAdd(user: { click: (el: Element) => Promise<void> }, prefix: string): Promise<void> {
@@ -574,7 +596,57 @@ describe('the Hidden in File Explorer add box (FR-035)', () => {
 
     await waitFor(() => expect(rowText().join('|')).toContain('build/out'));
     expect(setHiddenCalls).toEqual([{ id: 'p1', hiddenPaths: ['a.txt', 'build/out'] }]);
-    expect(screen.getByTestId('hidden-path-add-input')).toHaveValue('');
+    // The entry takes the new row's place.
+    expect(screen.queryByTestId('hidden-path-add-input')).toBeNull();
+  });
+
+  /*
+   * #827 — confirming swaps the row for the entry with nothing moving. The list used to wait for the write's round
+   * trip, so the row vanished and the entry arrived a moment later: the list shrank by a row and grew back.
+   */
+  it('shows a confirmed entry in the new row’s place while the write is still on its way (#827)', async () => {
+    const { user, onClose, holdWrites } = await mount([project('p1', 'Demo', ['a.txt'])]);
+    await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
+    await user.type(screen.getByTestId('hidden-path-add-input'), 'build/out');
+    const release = holdWrites();
+
+    await user.keyboard('{Enter}');
+
+    expect(entryText()).toEqual(['a.txt', 'build/out']);
+    expect(screen.queryByTestId('hidden-path-add-input')).toBeNull();
+    release('ok');
+    await waitFor(() => expect(screen.getByTestId('hidden-path-edit-build/out')).toBeVisible());
+    expect(entryText()).toEqual(['a.txt', 'build/out']);
+  });
+
+  it('shows an edited entry in its own place while the write is still on its way (#827)', async () => {
+    const { user, onClose, holdWrites } = await mount([project('p1', 'Demo', ['a.txt', 'b.txt'])]);
+    await openProject(user, 'open-p1', onClose);
+    await user.click(screen.getByTestId('hidden-path-edit-a.txt'));
+    await user.clear(screen.getByTestId('hidden-path-edit-input'));
+    await user.type(screen.getByTestId('hidden-path-edit-input'), '*.md');
+    const release = holdWrites();
+
+    await user.keyboard('{Enter}');
+
+    expect(entryText()).toEqual(['*.md', 'b.txt']);
+    release('ok');
+    await waitFor(() => expect(screen.getByTestId('hidden-path-edit-*.md')).toBeVisible());
+  });
+
+  it('goes back to the stored list when the write fails (#827)', async () => {
+    const { user, onClose, holdWrites } = await mount([project('p1', 'Demo', ['a.txt'])]);
+    await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
+    await user.type(screen.getByTestId('hidden-path-add-input'), 'build/out');
+    const release = holdWrites();
+    await user.keyboard('{Enter}');
+    expect(entryText()).toEqual(['a.txt', 'build/out']);
+
+    release('fail');
+
+    await waitFor(() => expect(entryText()).toEqual(['a.txt']));
   });
 
   it('adds from the add button, taking globs separated by semicolons as the search list does (#827)', async () => {
@@ -613,18 +685,94 @@ describe('the Hidden in File Explorer add box (FR-035)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('marks the add form only when the keyboard opened it (#827)', async () => {
+  it('marks the new row’s field only when the keyboard opened it (#827)', async () => {
     const { user, onClose } = await mount([project('p1', 'Demo', [])]);
     await openProject(user, 'open-p1', onClose);
-    const form = (): Element => screen.getByTestId('hidden-path-add-input').parentElement!;
+    const field = (): Element => screen.getByTestId('hidden-path-add-input');
 
     await openAdd(user, 'hidden-path');
-    expect(form()).not.toHaveClass('project-settings__add--keyboard');
+    expect(field()).toHaveClass('project-settings__entry-input--quiet');
     await user.keyboard('{Escape}');
 
     screen.getByTestId('hidden-path-add-toggle').focus();
     await user.keyboard('{Enter}');
-    expect(form()).toHaveClass('project-settings__add--keyboard');
+    expect(field()).not.toHaveClass('project-settings__entry-input--quiet');
+  });
+
+  it('opens the new row as the list’s last row, focused, with "None" gone while it is open (#827)', async () => {
+    const { user, onClose } = await mount([project('p1', 'Demo', [])]);
+    await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
+
+    const list = screen.getByTestId('project-settings-list');
+    const rows = list.querySelectorAll('li');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.contains(screen.getByTestId('hidden-path-add-input'))).toBe(true);
+    expect(rows[0]).toHaveClass('hidden-path');
+    expect(screen.queryByTestId('project-settings-empty')).toBeNull();
+    expect(screen.getByTestId('hidden-path-add-input')).toHaveFocus();
+  });
+
+  it('cancels the new row from its cancel button, adding nothing, and returns focus to the add button (#827)', async () => {
+    const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', [])]);
+    await openProject(user, 'open-p1', onClose);
+    await openAdd(user, 'hidden-path');
+
+    await user.type(screen.getByTestId('hidden-path-add-input'), 'dist');
+    await user.click(screen.getByTestId('hidden-path-add-cancel'));
+
+    expect(screen.queryByTestId('hidden-path-add-input')).toBeNull();
+    expect(setHiddenCalls).toEqual([]);
+    expect(screen.getByTestId('hidden-path-add-toggle')).toHaveFocus();
+  });
+
+  it('edits an entry in its own place, from its edit button (#827)', async () => {
+    const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', ['a.txt', 'b.txt', 'c.txt'])]);
+    await openProject(user, 'open-p1', onClose);
+
+    await user.click(screen.getByTestId('hidden-path-edit-b.txt'));
+    const field = screen.getByTestId('hidden-path-edit-input');
+    expect(field).toHaveValue('b.txt');
+    expect(field).toHaveFocus();
+    // The field stands in the row's own place.
+    expect(screen.getByTestId('project-settings-list').querySelectorAll('li')[1]!.contains(field)).toBe(true);
+
+    await user.clear(field);
+    await user.type(field, '*.md');
+    await user.click(screen.getByTestId('hidden-path-edit-confirm'));
+
+    await waitFor(() => expect(setHiddenCalls).toHaveLength(1));
+    expect(setHiddenCalls[0]).toEqual({ id: 'p1', hiddenPaths: ['a.txt', '*.md', 'c.txt'] });
+    expect(screen.queryByTestId('hidden-path-edit-input')).toBeNull();
+  });
+
+  it('leaves an entry as it was when its edit is cancelled with Escape, without closing the dialog (#827)', async () => {
+    const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', ['a.txt'])]);
+    await openProject(user, 'open-p1', onClose);
+
+    await user.click(screen.getByTestId('hidden-path-edit-a.txt'));
+    await user.type(screen.getByTestId('hidden-path-edit-input'), 'zzz{Escape}');
+
+    expect(screen.queryByTestId('hidden-path-edit-input')).toBeNull();
+    expect(setHiddenCalls).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('hidden-path-edit-a.txt')).toHaveFocus();
+  });
+
+  it('writes nothing when an edit is confirmed unchanged, and keeps the row open on an invalid pattern (#827)', async () => {
+    const { user, onClose, setHiddenCalls } = await mount([project('p1', 'Demo', ['a.txt'])]);
+    await openProject(user, 'open-p1', onClose);
+
+    await user.click(screen.getByTestId('hidden-path-edit-a.txt'));
+    await user.keyboard('{Enter}');
+    expect(setHiddenCalls).toEqual([]);
+
+    await user.click(screen.getByTestId('hidden-path-edit-a.txt'));
+    await user.clear(screen.getByTestId('hidden-path-edit-input'));
+    await user.type(screen.getByTestId('hidden-path-edit-input'), '[[{Enter}');
+    expect(setHiddenCalls).toEqual([]);
+    expect(screen.getByTestId('hidden-path-edit-input')).toHaveValue('[');
+    expect(screen.getAllByTestId('hidden-path-notice')).toHaveLength(1);
   });
 
   it('adds nothing for an empty box or a path already hidden', async () => {
@@ -732,16 +880,16 @@ describe('each list scrolls on its own and Close stays in view (FR-036)', () => 
     expect(searchSection().contains(close)).toBe(false);
   });
 
-  it('puts the add row OUTSIDE the scrolling list, so a long list never scrolls it away', async () => {
+  it('puts the new row at the end of a long list, and focuses it so the list scrolls to it (#827)', async () => {
+    // Supersedes the add row kept outside the list: the new row is a row of the list, and focusing it brings it into view.
     const { user, onClose } = await mount([project('p1', 'Demo', many, many)]);
     await openProject(user, 'open-p1', onClose);
-    await openAdd(user, 'search-exclude');
     await openAdd(user, 'hidden-path');
 
     const explorerList = within(explorerSection()).getByTestId('project-settings-list');
-    const searchList = within(searchSection()).getByTestId('project-settings-search-list');
-    expect(explorerList.contains(screen.getByTestId('hidden-path-add-input'))).toBe(false);
-    expect(searchList.contains(screen.getByTestId('search-exclude-add-input'))).toBe(false);
+    const rows = explorerList.querySelectorAll('li');
+    expect(rows[rows.length - 1]!.contains(screen.getByTestId('hidden-path-add-input'))).toBe(true);
+    expect(screen.getByTestId('hidden-path-add-input')).toHaveFocus();
   });
 
   /*
@@ -787,26 +935,35 @@ describe('each list scrolls on its own and Close stays in view (FR-036)', () => 
    * is a grid whose last column is the button's width, and each is inset by the list's stable scrollbar gutter,
    * so a list that scrolls does not pull its buttons out of line with the ones above it.
    */
-  it('puts every button of a section in one right-hand column', () => {
-    for (const selector of ['.project-settings__add', '.search-exclude']) {
-      expect(rule(selector), selector).toMatch(/grid-template-columns:\s*1fr var\(--ps-button\)/);
+  it('puts every button of a section in two right-hand columns', () => {
+    // A row's edit and remove (or its field's confirm and cancel) stand under the heading's add and Preferences buttons.
+    for (const selector of ['.hidden-path,\n.search-exclude', '.project-settings__section-head']) {
+      expect(rule(selector), selector).toMatch(/grid-template-columns:\s*1fr var\(--ps-button\) var\(--ps-button\)/);
+      expect(rule(selector), selector).toMatch(/column-gap:\s*4px/);
     }
     // The heading's last column is the Preferences shortcut, with the add toggle just left of it.
     expect(rule('.project-settings__section-head')).toMatch(
       /grid-template-columns:\s*1fr var\(--ps-button\) var\(--ps-button\)/,
     );
     expect(rule('.project-settings__section-head')).toMatch(/padding-right:\s*var\(--ps-gutter\)/);
-    expect(rule('.project-settings__add')).toMatch(/padding:\s*6px var\(--ps-gutter\) 6px 6px/);
     expect(rule('.search-exclude')).toMatch(/padding:\s*2px 0 2px 6px/);
     expect(rule('.project-settings__list')).toMatch(/scrollbar-gutter:\s*stable/);
     expect(rule('.project-settings .icon-button')).toMatch(/width:\s*var\(--ps-button\)/);
   });
 
-  it('separates the sections with a rule, draws each list in a border, and the add form in one only from the keyboard', () => {
+  it('separates the sections with a rule, draws each list in a border, and accents a field only from the keyboard', () => {
     expect(rule('.project-settings__rule')).toMatch(/border-top:\s*1px solid var\(--border\)/);
     expect(rule('.project-settings__list')).toMatch(/border:\s*1px solid/);
-    expect(rule('.project-settings__add')).toMatch(/border:\s*1px solid transparent/);
-    expect(rule('.project-settings__add--keyboard')).toMatch(/border-color:\s*var\(--throng-colour-accent\)/);
+    expect(rule('.project-settings__entry-input--quiet:focus-visible')).toMatch(/border-color:\s*var\(--border\)/);
+  });
+
+  it('sizes a row’s field to the row, its text where the entry’s sits, so confirming moves nothing (#827)', () => {
+    expect(rule('.project-settings__entry-input')).toMatch(/height:\s*var\(--ps-button\)/);
+    // The row's 6px inset is the field's 1px border plus 5px padding.
+    expect(rule('.project-settings__editing')).toMatch(/padding-left:\s*0/);
+    expect(rule('.project-settings__entry-input')).toMatch(/padding:\s*0 5px/);
+    expect(rule('.hidden-path__path')).toMatch(/font-size:\s*12px/);
+    expect(rule('.project-settings__entry-input')).toMatch(/font-size:\s*12px/);
   });
 
   it('sets each global list in smaller text than its description (069 FR-053, #638)', () => {
@@ -925,15 +1082,28 @@ describe('the Safe HTML preview sources list (074 FR-072a)', () => {
     expect(setHtmlSafeSourcesCalls).toEqual([]);
   });
 
-  it('keeps its list in its OWN scroll container, with the add row outside it', async () => {
+  it('keeps its list in its OWN scroll container, the new row its last row (#827)', async () => {
     const { user, onClose } = await mount(p);
     await openProject(user, 'open-p1', onClose);
     await openAdd(user, 'html-source');
 
     const list = within(htmlSection()).getByTestId('project-settings-html-list');
     expect(list).toHaveClass('project-settings__list');
-    expect(list.contains(screen.getByTestId('html-source-add-input'))).toBe(false);
+    expect(list.contains(screen.getByTestId('html-source-add-input'))).toBe(true);
     expect(list.contains(screen.getByTestId('project-settings-close'))).toBe(false);
+  });
+
+  it('edits a source in place, normalising it as an added one is (#827)', async () => {
+    const { user, onClose, setHtmlSafeSourcesCalls } = await mount(p);
+    await openProject(user, 'open-p1', onClose);
+
+    await user.click(screen.getByTestId('html-source-edit-https://*.example.org'));
+    await user.clear(screen.getByTestId('html-source-edit-input'));
+    await user.type(screen.getByTestId('html-source-edit-input'), 'fonts.example.net{Enter}');
+
+    await waitFor(() => expect(setHtmlSafeSourcesCalls).toHaveLength(1));
+    expect(setHtmlSafeSourcesCalls[0]!.htmlSafeSources).toContain('https://fonts.example.net');
+    expect(setHtmlSafeSourcesCalls[0]!.htmlSafeSources).not.toContain('https://*.example.org');
   });
 
   it('draws icon controls with titles that name the entry', async () => {

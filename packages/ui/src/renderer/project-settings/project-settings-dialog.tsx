@@ -18,15 +18,15 @@ import './project-settings.css';
  *
  * Three sections, each drawn by {@link ListSection}: the File Explorer's hidden list (`hiddenPaths`),
  * Find & Replace's (`searchExcludeGlobs`) and the safe HTML preview sources (`htmlSafeSources`, 074
- * FR-072a). Each is a heading with its add and Preferences buttons, an add form the add button opens,
- * the list in its OWN bordered scroll container, and the global list that also applies. A rule
- * separates the sections.
+ * FR-072a). Each is a heading with its add and Preferences buttons, the list in its OWN bordered scroll
+ * container, whose rows edit in place, and the global list that also applies. A rule separates the sections.
  *
  * The two hidden lists take the same glob syntax (#827): an entry is a glob, a path chosen from a menu
- * is stored escaped, and both add forms parse with `parseExcludeBox`.
+ * is stored escaped, and both parse what is typed with `parseExcludeBox`.
  *
  * Every write REPLACES the stored list (`setHidden`, `setSearchExcludes`, `setHtmlSafeSources`), so
- * adding is the list plus one and removing is a filter over what the renderer is already holding.
+ * adding is the list plus one, editing replaces an entry in its place, and removing is a filter over what the
+ * renderer is already holding.
  *
  * NOTE ON SCOPE (FR-045): these are PROJECT settings, and they deliberately do not go anywhere near the
  * Preferences window's settings registry — which is user-scoped, audited for completeness, and wired to
@@ -34,63 +34,89 @@ import './project-settings.css';
  * project-scoped keys would cost far more than the dialog it saved.
  */
 
-/** Test ids and words that differ between the three sections. */
+/** Test ids that differ between the three sections. */
 interface SectionIds {
   /** `data-testid` of the section. */
   section: string;
   list: string;
   empty: string;
+  /** The add button in the heading. */
   addToggle: string;
+  /** The new row's field, its confirm and its cancel. */
   addInput: string;
   addButton: string;
+  addCancel: string;
   notice: string;
   prefs: string;
   globals: string;
-  /** Prefix of each row's remove button test id; the entry follows. */
+  /** Prefixes of each row's edit and remove buttons; the entry follows. */
+  edit: string;
   remove: string;
+  /** The field, confirm and cancel of a row being edited. */
+  editInput: string;
+  editConfirm: string;
+  editCancel: string;
 }
 
+/** A taken entry: the list written, and the write on its way. */
+type Saved = { next: readonly string[]; written: Promise<unknown> };
+
+/** What a section's editor row is doing: adding a new entry, or editing the entry at `index`. */
+type Editing = { kind: 'new' } | { kind: 'edit'; index: number };
+
 /**
- * The add form a section's add button opens: a field and a submit button, `Enter` adding and `Escape`
- * closing it (without closing the dialog). It draws the accent border only when the keyboard opened it, to show
- * where focus went; opened by a click, the field under the pointer needs no marking.
+ * The row a section edits in: a field in the row's own place, then confirm and cancel where the row's edit and remove
+ * buttons sit, so confirming swaps it for the entry with nothing moving. `Enter` confirms and `Escape` cancels
+ * (without closing the dialog).
  *
- * `onAdd` answers whether the text was taken. A refusal keeps the text so it can be corrected; an
- * acceptance, or a no-op such as a duplicate, empties the field and leaves it open for the next one.
+ * `onSave` answers whether the text was taken; a refusal keeps the row open with the text, to be corrected. The field
+ * draws the accent border only when the keyboard opened it: opened by a click, the field under the pointer needs no
+ * marking.
  */
-function AddForm({
-  ids,
+function EditorRow({
+  rowClass,
+  initial,
+  inputTestId,
+  confirmTestId,
+  cancelTestId,
   placeholder,
   label,
-  addTitle,
-  onAdd,
+  confirmTitle,
+  byKeyboard,
+  onSave,
   onEdit,
   onClose,
-  byKeyboard,
 }: {
-  ids: SectionIds;
+  rowClass: string;
+  initial: string;
+  inputTestId: string;
+  confirmTestId: string;
+  cancelTestId: string;
   placeholder: string;
   label: string;
-  addTitle: string;
-  onAdd: (text: string) => boolean;
+  confirmTitle: string;
+  byKeyboard: boolean;
+  onSave: (text: string) => boolean;
   onEdit: () => void;
   onClose: () => void;
-  byKeyboard: boolean;
 }): ReactElement {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initial);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
-  const submit = (): void => {
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+  const confirm = (): void => {
     if (text.trim() === '') return;
-    if (onAdd(text)) setText('');
+    if (onSave(text)) onClose();
   };
   return (
-    <div className={`project-settings__add${byKeyboard ? ' project-settings__add--keyboard' : ''}`}>
+    <li className={`${rowClass} project-settings__editing`}>
       <input
         ref={input}
         type="text"
-        className="field project-settings__add-input"
-        data-testid={ids.addInput}
+        className={`field project-settings__entry-input${byKeyboard ? '' : ' project-settings__entry-input--quiet'}`}
+        data-testid={inputTestId}
         value={text}
         placeholder={placeholder}
         aria-label={label}
@@ -100,7 +126,7 @@ function AddForm({
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
-            // The form closes; the dialog stays.
+            // The row closes; the dialog stays.
             e.preventDefault();
             e.stopPropagation();
             onClose();
@@ -108,23 +134,19 @@ function AddForm({
           }
           if (e.key !== 'Enter') return;
           e.preventDefault();
-          submit();
+          confirm();
         }}
       />
-      <IconButton
-        token="send"
-        className="icon-button project-settings__add-button"
-        testId={ids.addButton}
-        title={addTitle}
-        onClick={submit}
-      />
-    </div>
+      <IconButton token="send" className="icon-button project-settings__confirm" testId={confirmTestId} title={confirmTitle} onClick={confirm} />
+      <IconButton token="dismiss" className="icon-button project-settings__cancel" testId={cancelTestId} title="Cancel" onClick={onClose} />
+    </li>
   );
 }
 
 /**
- * One section: `<title> [+] [cog]`, the add form while open, the list (bordered, scrolling on its own,
- * possibly empty) with a remove button per row, then the global list that also applies.
+ * One section: `<title> [+] [cog]`, the list (bordered, scrolling on its own, possibly empty) with an edit and a remove
+ * button per row, then the global list that also applies. The add button opens a new row at the end of the list; the
+ * edit button turns its row into a field in place.
  */
 function ListSection({
   title,
@@ -132,6 +154,7 @@ function ListSection({
   entries,
   rowClass,
   rowNote,
+  editTitle,
   removeTitle,
   onRemove,
   add,
@@ -147,19 +170,88 @@ function ListSection({
   rowClass: string;
   /** A row's extra state: a class to add and a hover title saying why. */
   rowNote?: (entry: string) => { className: string; title: string } | null;
+  editTitle: (entry: string) => string;
   removeTitle: (entry: string) => string;
   onRemove: (entry: string) => void;
-  add: { placeholder: string; label: string; title: string; onAdd: (text: string) => boolean; onEdit: () => void };
+  add: {
+    placeholder: string;
+    label: string;
+    title: string;
+    /**
+     * Saves `text` as a new entry, or in place of `replacing`. `null` refuses it; otherwise the list it wrote and the
+     * write, which settles once the store holds the list or the write has failed.
+     */
+    onSave: (text: string, replacing: string | null) => Saved | null;
+    onEdit: () => void;
+  };
   notice: string | null;
   prefsTitle: string;
   onPrefs: () => void;
   globalsLabel: string;
   globals: readonly string[];
 }): ReactElement {
-  // How the add form was opened, or null while it is closed.
-  const [adding, setAdding] = useState<'pointer' | 'keyboard' | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  /*
+   * The list just written, drawn until the write settles. The store has the list only once main answers, and drawing
+   * `entries` meanwhile dropped the confirmed row for that moment: the list shrank by a row and grew back (#827).
+   * A failed write settles too, and the stored list comes back.
+   */
+  const [written, setWritten] = useState<readonly string[] | null>(null);
+  const shown = written ?? entries;
+  const save = (text: string, replacing: string | null): boolean => {
+    const saved = add.onSave(text, replacing);
+    if (saved === null) return false;
+    setWritten(saved.next);
+    const settle = (): void => setWritten((cur) => (cur === saved.next ? null : cur));
+    saved.written.then(settle, settle);
+    return true;
+  };
+  // Whether the keyboard opened the editor row (Enter or Space raises a click with no click count).
+  const [byKeyboard, setByKeyboard] = useState(false);
+  // Where focus goes once the editor row closes: the add button, or the edit button of the row at an index.
+  const [returnFocus, setReturnFocus] = useState<'add' | number | null>(null);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (returnFocus === null) return;
+    const root = section.current;
+    const target =
+      returnFocus === 'add'
+        ? root?.querySelector<HTMLElement>('.project-settings__add-toggle')
+        : root?.querySelectorAll<HTMLElement>('.project-settings__edit')[returnFocus];
+    (target ?? root?.querySelector<HTMLElement>('.project-settings__add-toggle'))?.focus();
+    setReturnFocus(null);
+  }, [returnFocus]);
+
+  const open = (next: Editing, event: { detail: number }): void => {
+    add.onEdit();
+    setByKeyboard(event.detail === 0);
+    setEditing(next);
+  };
+  const close = (): void => {
+    add.onEdit();
+    setReturnFocus(editing?.kind === 'edit' ? editing.index : 'add');
+    setEditing(null);
+  };
+  const editor = (initial: string, replacing: string | null, testIds: [string, string, string]): ReactElement => (
+    <EditorRow
+      key={replacing === null ? '\u0000new' : `\u0000edit\u0000${replacing}`}
+      rowClass={rowClass}
+      initial={initial}
+      inputTestId={testIds[0]}
+      confirmTestId={testIds[1]}
+      cancelTestId={testIds[2]}
+      placeholder={add.placeholder}
+      label={replacing === null ? add.label : `Edit ${replacing}`}
+      confirmTitle={replacing === null ? add.title : 'Save this entry'}
+      byKeyboard={byKeyboard}
+      onSave={(text) => save(text, replacing)}
+      onEdit={add.onEdit}
+      onClose={close}
+    />
+  );
+
   return (
-    <section className="project-settings__group" data-testid={ids.section}>
+    <section ref={section} className="project-settings__group" data-testid={ids.section}>
       <div className="project-settings__section-head">
         <h4 className="section-heading project-settings__section">{title}</h4>
         <IconButton
@@ -167,9 +259,8 @@ function ListSection({
           className="icon-button project-settings__add-toggle"
           testId={ids.addToggle}
           title={add.title}
-          ariaPressed={adding !== null}
-          // A click the keyboard raised (Enter or Space on the button) carries no click count.
-          onClick={(event) => setAdding((open) => (open !== null ? null : event.detail === 0 ? 'keyboard' : 'pointer'))}
+          ariaPressed={editing?.kind === 'new'}
+          onClick={(event) => (editing?.kind === 'new' ? close() : open({ kind: 'new' }, event))}
         />
         <IconButton
           token="settings"
@@ -179,49 +270,47 @@ function ListSection({
           onClick={onPrefs}
         />
       </div>
-      {adding !== null ? (
-        <AddForm
-          ids={ids}
-          placeholder={add.placeholder}
-          label={add.label}
-          addTitle={add.title}
-          onAdd={add.onAdd}
-          onEdit={add.onEdit}
-          onClose={() => setAdding(null)}
-          byKeyboard={adding === 'keyboard'}
-        />
-      ) : null}
       {notice !== null ? (
         <p className="project-settings__notice" data-testid={ids.notice} role="status">
           {notice}
         </p>
       ) : null}
       <ul className="project-settings__list" data-testid={ids.list} aria-label={title}>
-        {entries.length === 0 ? (
+        {shown.length === 0 && editing?.kind !== 'new' ? (
           <li className="project-settings__empty" data-testid={ids.empty}>
             None
           </li>
-        ) : (
-          entries.map((entry) => {
-            const note = rowNote?.(entry) ?? null;
-            return (
-              <li key={entry} className={`${rowClass}${note ? ` ${note.className}` : ''}`}>
-                <span className="hidden-path__path" title={note?.title}>
-                  {entry}
-                </span>
-                {/* 083 FR-031 — removes the entry: the danger hover. */}
-                <IconButton
-                  token="destroy"
-                  dataAttrs={DESTRUCTIVE_ATTR}
-                  className="icon-button hidden-path__remove"
-                  testId={`${ids.remove}${entry}`}
-                  title={removeTitle(entry)}
-                  onClick={() => onRemove(entry)}
-                />
-              </li>
-            );
-          })
-        )}
+        ) : null}
+        {shown.map((entry, index) => {
+          if (editing?.kind === 'edit' && editing.index === index) {
+            return editor(entry, entry, [ids.editInput, ids.editConfirm, ids.editCancel]);
+          }
+          const note = rowNote?.(entry) ?? null;
+          return (
+            <li key={entry} className={`${rowClass}${note ? ` ${note.className}` : ''}`}>
+              <span className="hidden-path__path" title={note?.title}>
+                {entry}
+              </span>
+              <IconButton
+                token="rename"
+                className="icon-button project-settings__edit"
+                testId={`${ids.edit}${entry}`}
+                title={editTitle(entry)}
+                onClick={(event) => open({ kind: 'edit', index }, event)}
+              />
+              {/* 083 FR-031 — removes the entry: the danger hover. */}
+              <IconButton
+                token="destroy"
+                dataAttrs={DESTRUCTIVE_ATTR}
+                className="icon-button hidden-path__remove"
+                testId={`${ids.remove}${entry}`}
+                title={removeTitle(entry)}
+                onClick={() => onRemove(entry)}
+              />
+            </li>
+          );
+        })}
+        {editing?.kind === 'new' ? editor('', null, [ids.addInput, ids.addButton, ids.addCancel]) : null}
       </ul>
       <div className="project-settings__globals" data-testid={ids.globals}>
         <p className="project-settings__globals-desc">{globalsLabel}</p>
@@ -255,22 +344,30 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
   const searchHidden = activeProject.searchExcludeGlobs ?? [];
   const projectSources = activeProject.htmlSafeSources ?? [];
 
+  /** `next` written unless it is `existing` unchanged. */
+  const writeIfChanged = (existing: readonly string[], next: string[], write: (next: string[]) => Promise<void>): Saved => {
+    const changed = next.length !== existing.length || next.some((entry, i) => entry !== existing[i]);
+    return { next, written: changed ? write(next) : Promise.resolve() };
+  };
+
   /**
-   * Both hidden lists add the same way (#827): the text is parsed as `;`-separated globs, nothing is
-   * written behind an entry that does not compile, and an entry already listed is not added twice.
+   * Both hidden lists save the same way (#827): the text is parsed as `;`-separated globs, nothing is written behind an
+   * entry that does not compile, and an entry already listed is not added twice. An edited entry is replaced in its own
+   * place.
    */
-  const addGlobs =
-    (existing: readonly string[], setInvalid: (invalid: string[]) => void, write: (next: string[]) => void) =>
-    (text: string): boolean => {
+  const saveGlobs =
+    (existing: readonly string[], setInvalid: (invalid: string[]) => void, write: (next: string[]) => Promise<void>) =>
+    (text: string, replacing: string | null): Saved | null => {
       const parsed = parseExcludeBox(text);
       if (parsed.invalid.length > 0) {
         setInvalid(parsed.invalid);
-        return false;
+        return null;
       }
       setInvalid([]);
-      const fresh = parsed.globs.filter((g, i) => !existing.includes(g) && parsed.globs.indexOf(g) === i);
-      if (fresh.length > 0) write([...existing, ...fresh]);
-      return true;
+      const others = existing.filter((e) => e !== replacing);
+      const fresh = parsed.globs.filter((g, i) => !others.includes(g) && parsed.globs.indexOf(g) === i);
+      const at = replacing === null ? others.length : existing.indexOf(replacing);
+      return writeIfChanged(existing, [...others.slice(0, at), ...fresh, ...others.slice(at)], write);
     };
 
   /*
@@ -285,15 +382,19 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
   };
 
   /** 074 FR-072a — what is wrong with an entry that is not a source, in the user's words. */
-  const addSource = (text: string): boolean => {
+  const saveSource = (text: string, replacing: string | null): Saved | null => {
     const source = normaliseSafeSource(text);
     if (source === null) {
       setSourceProblem(safeSourceFault(text));
-      return false;
+      return null;
     }
     setSourceProblem(null);
-    if (!projectSources.includes(source)) void setHtmlSafeSources(activeProject.id, [...projectSources, source]);
-    return true;
+    const others = projectSources.filter((s) => s !== replacing);
+    const fresh = others.includes(source) ? [] : [source];
+    const at = replacing === null ? others.length : projectSources.indexOf(replacing);
+    return writeIfChanged(projectSources, [...others.slice(0, at), ...fresh, ...others.slice(at)], (next) =>
+      setHtmlSafeSources(activeProject.id, next),
+    );
   };
 
   const invalidNotice = (invalid: readonly string[]): string | null =>
@@ -328,10 +429,15 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
             addToggle: 'hidden-path-add-toggle',
             addInput: 'hidden-path-add-input',
             addButton: 'hidden-path-add',
+            addCancel: 'hidden-path-add-cancel',
             notice: 'hidden-path-notice',
             prefs: 'project-settings-explorer-prefs',
             globals: 'project-settings-globals',
+            edit: 'hidden-path-edit-',
             remove: 'hidden-path-remove-',
+            editInput: 'hidden-path-edit-input',
+            editConfirm: 'hidden-path-edit-confirm',
+            editCancel: 'hidden-path-edit-cancel',
           }}
           entries={hidden}
           rowClass="hidden-path"
@@ -341,6 +447,7 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
               ? { className: 'hidden-path--also-excluded', title: 'Also matched by a global exclusion' }
               : null
           }
+          editTitle={(entry) => `Edit ${entry}`}
           removeTitle={(entry) => `Stop hiding ${entry}`}
           onRemove={(entry) =>
             void setProjectHidden(
@@ -352,7 +459,7 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
             placeholder: globPlaceholder,
             label: 'Pattern to hide in the File Explorer',
             title: 'Hide a pattern in the File Explorer',
-            onAdd: addGlobs(hidden, setHiddenInvalid, (next) => void setProjectHidden(activeProject.id, next)),
+            onSave: saveGlobs(hidden, setHiddenInvalid, (next) => setProjectHidden(activeProject.id, next)),
             onEdit: () => setHiddenInvalid([]),
           }}
           notice={invalidNotice(hiddenInvalid)}
@@ -373,13 +480,19 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
             addToggle: 'search-exclude-add-toggle',
             addInput: 'search-exclude-add-input',
             addButton: 'search-exclude-add',
+            addCancel: 'search-exclude-add-cancel',
             notice: 'search-exclude-notice',
             prefs: 'project-settings-search-prefs',
             globals: 'project-settings-search-globals',
+            edit: 'search-exclude-edit-',
             remove: 'search-exclude-remove-',
+            editInput: 'search-exclude-edit-input',
+            editConfirm: 'search-exclude-edit-confirm',
+            editCancel: 'search-exclude-edit-cancel',
           }}
           entries={searchHidden}
           rowClass="search-exclude"
+          editTitle={(entry) => `Edit ${entry}`}
           removeTitle={(entry) => `Stop hiding ${entry} from Find in Files`}
           onRemove={(entry) =>
             void setSearchExcludes(
@@ -391,7 +504,7 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
             placeholder: globPlaceholder,
             label: 'Pattern to hide from Find in Files',
             title: 'Hide a pattern from Find in Files',
-            onAdd: addGlobs(searchHidden, setSearchInvalid, (next) => void setSearchExcludes(activeProject.id, next)),
+            onSave: saveGlobs(searchHidden, setSearchInvalid, (next) => setSearchExcludes(activeProject.id, next)),
             onEdit: () => setSearchInvalid([]),
           }}
           notice={invalidNotice(searchInvalid)}
@@ -412,13 +525,19 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
             addToggle: 'html-source-add-toggle',
             addInput: 'html-source-add-input',
             addButton: 'html-source-add',
+            addCancel: 'html-source-add-cancel',
             notice: 'html-source-notice',
             prefs: 'project-settings-html-prefs',
             globals: 'project-settings-html-globals',
+            edit: 'html-source-edit-',
             remove: 'html-source-remove-',
+            editInput: 'html-source-edit-input',
+            editConfirm: 'html-source-edit-confirm',
+            editCancel: 'html-source-edit-cancel',
           }}
           entries={projectSources}
           rowClass="search-exclude"
+          editTitle={(source) => `Edit ${source}`}
           removeTitle={(source) => `Stop allowing HTML previews to load from ${source}`}
           onRemove={(source) =>
             void setHtmlSafeSources(
@@ -430,7 +549,7 @@ export function ProjectSettingsDialog({ onClose }: { onClose: () => void }): Rea
             placeholder: 'https address, e.g. https://cdn.example.com',
             label: 'Source an HTML preview may load from',
             title: 'Allow HTML previews to load from a source',
-            onAdd: addSource,
+            onSave: saveSource,
             onEdit: () => setSourceProblem(null),
           }}
           notice={sourceProblem}
