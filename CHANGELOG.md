@@ -29,6 +29,8 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+## 1.0.0-beta5 — 2026-12-08
+
 ### Added
 
 - The File Explorer has icons for PDFs (in red), word-processor documents and Mermaid diagrams, and draws more image
@@ -43,6 +45,9 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Changed
 
+- Every panel that shows a file, an editor or a preview, follows under one setting, **Follow the active file**, and
+  the File Explorer toolbar gains a toggle for it. The tree opens the file's folders, centres its row and flashes it
+  once. ([guide](https://throng-ide.com/guide/files/#use-the-file-explorer-toolbar), [#794](https://github.com/Bidthedog/throng/issues/794))
 - Quick Open leaves out whatever Find in Files skips, as well as what the File Explorer hides; the toggle in its
   title bar shows them all. ([guide](https://throng-ide.com/guide/finding/#open-any-file-by-name), [#827](https://github.com/Bidthedog/throng/issues/827))
 - Quick Open's choice between the last active panel and a new one is an icon in its title bar, there every time it
@@ -98,9 +103,13 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- A terminal running Claude Code comes back after a restart wherever the user last was in it: the background
+  session that took the conversation over, the session attached from the agent list, or the agent list itself. It
+  kept resuming the first session id, so each restart forked the conversation and lost what was sent since.
+  ([#826](https://github.com/Bidthedog/throng/issues/826))
 - Reordering project categories, by dragging a header or with **Move Up** / **Move Down**, now sticks: the list
-  drew them back in the order they were made. A dragged header is now highlighted, with a line where it will land, and the pointer shows a grab hand over a header and while dragging.
-
+  drew them back in the order they were made. A dragged header is now highlighted, with a line where it will land,
+  and the pointer shows a grab hand over a header and while dragging.
 - On a Blank Panel, a click on the Panel Type label opens the drop-down; it opened the help, which only the **?**
   beside it does now.
 - A folder that holds a symlink to another folder fades its git-ignored entries again; the link had stopped git
