@@ -25,6 +25,7 @@ import { useContextMenuOptional } from '../context-menu-provider.js';
 import { ColourField } from '../common/colour-picker.js';
 import { moveAmongRowControls } from '../common/row-controls.js';
 import { subWorkspaceMenu } from './subworkspace-menu.js';
+import { movedBy } from '../common/move-in-list.js';
 import { setActivePane, useActivePane } from '../workspace/active-pane.js';
 
 const dragId = (id: string): string => `subws|${id}`;
@@ -391,7 +392,7 @@ export function SubworkspacesPanel({
               />
             </li>
           ) : (
-            subWorkspaces.map((sw) => {
+            subWorkspaces.map((sw, index) => {
               const loaded = loadedIds.has(sw.id);
               return (
                 <li
@@ -418,6 +419,10 @@ export function SubworkspacesPanel({
                       onRename: () => startRename(sw.id),
                       onChangeColour: () => openColour(sw.id),
                       onDestroy: () => void destroy(sw.id, sw.name),
+                      canMoveUp: index > 0,
+                      canMoveDown: index < subWorkspaces.length - 1,
+                      onMoveUp: () => void reorder(movedBy(subWorkspaces.map((s) => s.id), index, -1)),
+                      onMoveDown: () => void reorder(movedBy(subWorkspaces.map((s) => s.id), index, 1)),
                     }));
                   }}
                 >

@@ -759,6 +759,12 @@
   font-size: 12px;
 }
 
+/* The row's Add binding button, after its chords: the keyboard's route to a new one. */
+.keybinding-add {
+  flex: 0 0 auto;
+  margin-left: 6px;
+}
+
 /* Capture modal (US3). */
 
 /* The content of the key-capture and name dialogs; the box and scrim are the shared modal's (common/modal, #732). */

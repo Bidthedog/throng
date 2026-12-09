@@ -27,7 +27,7 @@ its modifiers. Every command has one scope, and the scope names its family:
   so a command without a scope fails to compile, and `packages/core/tests/unit/keybindings-tiers.test.ts`
   fails a default outside its family that is not on the exceptions.
 - `Ctrl+Shift+<key>` belongs to no family. The defaults on it are recorded exceptions: New Folder (Windows' own
-  chord) and the terminal's scroll and paste chords (Windows Terminal's and the Linux terminals'), each live only where
+  chord) and the terminal's scroll, paste, copy and text-selection chords (Windows Terminal's and the Linux terminals'), each live only where
   no shell or editor loses a key.
 - **A terminal-live default MUST NOT take a key a hosted shell's line editor binds by default** (bash, zsh, fish,
   PSReadLine in Windows and Emacs mode, cmd) unless the loss is recorded with its reason in
@@ -103,7 +103,7 @@ its modifiers. Every command has one scope, and the scope names its family:
 ## Outside the families
 
 - **Outside the families:**
-  - function keys (`F2`, `F3` / `Shift+F3`, `F11`, `Shift+F10`, `Ctrl+F5`), which carry
+  - function keys (`F2`, `F3` / `Shift+F3`, `F7`, `F11`, `Shift+F10`, `Ctrl+F5`), which carry
     OS and editor conventions of their own;
   - mouse gestures;
   - **multi-stroke chords** (a first stroke, then a second key, such as `Ctrl+E,W` or

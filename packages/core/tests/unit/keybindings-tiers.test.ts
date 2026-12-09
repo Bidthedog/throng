@@ -248,6 +248,8 @@ describe('the chord-family guard (083 FR-001)', () => {
       'terminal.pageUp': ['PageUp'], // 083 re-plan row 16: the pager keys, registered
       'terminal.pageDown': ['PageDown'],
       'terminal.paste': ['Ctrl+Shift+V'], // 083 re-plan D3: new; Ctrl+V reaches the shell
+      'terminal.copy': ['Ctrl+Shift+C'], // 083 slice 1 row 12: new; taken only while text is selected
+      'terminal.selectionMode': ['Ctrl+Shift+M'], // 083 slice 1 row 12: new, Windows Terminal's mark mode
       'terminal.redraw': ['Ctrl+F5'],
       'editor.cutLine': ['Ctrl+X'],
       'editor.indentLines': ['Tab'],
@@ -293,6 +295,7 @@ describe('the chord-family guard (083 FR-001)', () => {
       'grid.deleteColumns': [],
       // 075 FR-064 — new command, scoped to {preview}.
       'preview.print': ['Ctrl+P'],
+      'preview.caretBrowsing': ['F7'], // 083 slice 1 row 13: new, Chromium's caret browsing key
       // Print… for an editor's document — new command, scoped to {editor}.
       'editor.print': ['Ctrl+P'],
       // 059 FR-041 — unbound.

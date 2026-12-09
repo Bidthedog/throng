@@ -262,8 +262,10 @@ describe('next and previous tab (decision 2)', () => {
       destroyTabDisabled: false,
       destroyOthersDisabled: false,
       stepDisabled: false,
+      moveLeftDisabled: false,
+      moveRightDisabled: false,
       detach: null,
-      actions: { rename: () => {}, destroyTab: () => {}, destroyOthers: () => {}, step: (id, step) => void stepTab(m!.ws(), id, step) },
+      actions: { rename: () => {}, destroyTab: () => {}, destroyOthers: () => {}, step: (id, step) => void stepTab(m!.ws(), id, step), move: () => {} },
     });
     act(() => items.find((i) => i.label === 'Next Tab')?.onClick?.());
     await waitFor(() => expect(activeTab()).toBe('t3'));

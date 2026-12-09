@@ -110,6 +110,8 @@ You choose the order of the Projects pane by dragging, within a category or into
 1. Drag a project by its row.
 2. Drop it where you want it, in the same category or another one.
 3. Changed your mind mid-drag? Press **Esc**.
+4. Without the mouse, open a project's menu (**Shift+F10**) and choose **Move Up** or **Move Down**. It moves within
+   its category.
 
 ## Unload a project you are not using
 

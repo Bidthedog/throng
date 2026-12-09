@@ -90,6 +90,8 @@ export const DIAGRAM_MIN_SCALE = 0.1;
 export const DIAGRAM_RESIZE_DEBOUNCE_MS = 150;
 /** How far an arrow key moves a picture that outgrows its panel, as a scrolling box steps for one. */
 const SCROLL_STEP_PX = 40;
+/** How far Shift with an arrow pans a diagram. */
+const PAN_STEP_LARGE_PX = 200;
 /** The viewport's `min-height` in diagram.css: room for the toolbar however small Fit makes the drawing. */
 const VIEWPORT_MIN_HEIGHT = 36;
 /** The viewport's class while a middle-button pan is in progress: it shows the move cursor (`diagram.css`). */
@@ -495,7 +497,27 @@ export function DiagramFrame({
   // window's, and Ctrl+wheel the zoom's.
   const onViewportKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>): void => {
-      if (!scrolls || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!scrolls) {
+        // 083 slice 1 row 10 — a diagram had no keyboard pan: the arrows move the focused diagram's view as a
+        // middle-button drag does, Shift for a larger step, and Home puts it back in the middle.
+        const step = e.shiftKey ? PAN_STEP_LARGE_PX : SCROLL_STEP_PX;
+        const pan: Record<string, [number, number]> = {
+          ArrowLeft: [step, 0],
+          ArrowRight: [-step, 0],
+          ArrowUp: [0, step],
+          ArrowDown: [0, -step],
+        };
+        if (e.key === 'Home' && !e.shiftKey) setView((v) => ({ ...v, x: 0, y: 0 }));
+        else {
+          const by = pan[e.key];
+          if (by === undefined) return;
+          setView((v) => ({ ...v, x: v.x + by[0], y: v.y + by[1] }));
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const el = e.currentTarget;
       const page = Math.max(SCROLL_STEP_PX, el.clientHeight - SCROLL_STEP_PX);
       const by: Record<string, [number, number]> = {

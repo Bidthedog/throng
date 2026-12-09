@@ -61,6 +61,9 @@ const EXPECTED_KEYS = [
   'fileDocument',
   'fileMermaid',
   'opensInDefaultProgram',
+  // The tab menu's Move Left and Move Right, the keyboard's route to the order a drag sets.
+  'moveLeft',
+  'moveRight',
 ];
 
 describe('icon keys (069 FR-010 to FR-012)', () => {
@@ -78,9 +81,9 @@ describe('icon keys (069 FR-010 to FR-012)', () => {
   // #785 added `panelActions`, the menu button that stands in for a narrow panel's title-bar buttons.
   // #794 added `followActiveFile`, the File Explorer toolbar's Follow the active file toggle.
   // #799 added `filePdf`, `fileDocument`, `fileMermaid` and `opensInDefaultProgram`, the File Explorer's OS badge.
-  it('is the 208 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag), three from #748 (the picture backdrop, the unset colour field and Pick from Screen), one from #772 (Show front matter) one from #785 (a narrow panel’s menu button) one from #794 (Follow the active file) and four from #799 (PDF, document and Mermaid files, and the OS badge)', () => {
+  it('is the 210 keys: the 110 of 068, without the dead `notifications`, plus forty-two from 069, three from 076, thirteen from 073 (the CSV cell dialog toggle, the grid menu icons, the CSV and Spreadsheet preview icons and the workbook Read-only marker), nine from 074, sixteen from 075, one from 078, one from 080 (Open in browser) two from 081 (the title-bar file buttons), two from the v1 review (Flag and Unflag), three from #748 (the picture backdrop, the unset colour field and Pick from Screen), one from #772 (Show front matter) one from #785 (a narrow panel’s menu button) one from #794 (Follow the active file) four from #799 (PDF, document and Mermaid files, and the OS badge) and two from the keyboard review (the tab menu’s Move Left and Move Right)', () => {
     expect([...ICON_KEYS]).toEqual(EXPECTED_KEYS);
-    expect(ICON_KEYS).toHaveLength(208);
+    expect(ICON_KEYS).toHaveLength(210);
     expect(ICON_KEYS).not.toContain('notifications');
   });
 

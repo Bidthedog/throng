@@ -25,6 +25,10 @@ export interface TerminalContentMenuActions {
   paste: () => void;
   /** v1 review (#732) — open this terminal's find bar (`search.find`). Absent draws no Find row. */
   find?: () => void;
+  /** 083 slice 1 row 12 — start the keyboard selection (`terminal.selectionMode`). Absent draws no Select Text row. */
+  selectText?: () => void;
+  /** 083 slice 1 row 11 — open the Link menu for the `index`th of `links`. */
+  openLink?: (index: number) => void;
 }
 
 /** 076 FR-005 — one status-bar toggle as its menu item: the label, the resolved value, the chord and the flip. */
@@ -44,6 +48,12 @@ export interface TerminalContentMenuArgs {
   findChord?: string;
   /** The chord `terminal.paste` is bound to right now, or undefined when it is unbound. */
   pasteChord?: string;
+  /** The chord `terminal.copy` is bound to right now (083 slice 1 row 12), or undefined when it is unbound. */
+  copyChord?: string;
+  /** The chord `terminal.selectionMode` is bound to right now, or undefined when it is unbound. */
+  selectChord?: string;
+  /** 083 slice 1 row 11 — the links marked in view, by their text; none draws no Links row. */
+  links?: readonly string[];
   actions: TerminalContentMenuActions;
 }
 
@@ -57,8 +67,20 @@ export function terminalContentMenu(args: TerminalContentMenuArgs): MenuAction[]
     icon: 'copy',
     section: 'content',
     disabled: selection.length === 0,
+    // 083 slice 1 row 12: `terminal.copy` (Ctrl+Shift+C; Cmd+C on macOS), taken only while text is selected.
+    shortcut: args.copyChord,
     onClick: () => actions.copySelection(),
   });
+  if (actions.selectText !== undefined) {
+    const selectText = actions.selectText;
+    items.push({
+      label: 'Select Text',
+      icon: 'selectAll',
+      section: 'content',
+      shortcut: args.selectChord,
+      onClick: () => selectText(),
+    });
+  }
   items.push({
     label: 'Paste',
     icon: 'paste',
@@ -86,6 +108,20 @@ export function terminalContentMenu(args: TerminalContentMenuArgs): MenuAction[]
       group: 'search',
       shortcut: args.findChord,
       onClick: () => find(),
+    });
+  }
+
+  /*
+   * 083 slice 1 row 11 — the keyboard's route to a link: the Link menu opens only over a hovered link, so the body menu
+   * lists the links in view, and choosing one opens that link's menu. Navigate, as Go to Row… is on a grid.
+   */
+  const links = args.links ?? [];
+  if (links.length > 0 && actions.openLink !== undefined) {
+    const open = actions.openLink;
+    items.push({
+      label: 'Links',
+      section: 'navigate',
+      submenu: links.map((label, i) => ({ label, section: 'navigate' as const, onClick: () => open(i) })),
     });
   }
 

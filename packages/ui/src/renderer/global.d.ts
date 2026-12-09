@@ -198,6 +198,10 @@ declare global {
         layout: (top: number) => void;
         ready: () => void;
         onState: (cb: (state: { title: string; canGoBack: boolean; canGoForward: boolean }) => void) => () => void;
+        /** 083 — Tab past this document's edge hands the keyboard to the guide; Esc closes the window. */
+        focusGuide?: (edge: 'first' | 'last') => void;
+        close?: () => void;
+        onFocusToolbar?: (cb: (edge: 'first' | 'last') => void) => () => void;
       };
       /** 080 FR-063 — the external-link prompt window's bridge. */
       /** 080 FR-070 — main asks this window to show the external-link prompt inline; it answers with the id. */

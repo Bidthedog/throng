@@ -308,4 +308,6 @@ filePdf.svg - The icon shown beside a PDF document in the tree.
 fileDocument.svg - The icon shown beside a word-processor document in the tree, such as a Word, OpenDocument or rich text file.
 fileMermaid.svg - The icon shown beside a Mermaid diagram file in the tree.
 opensInDefaultProgram.svg - The badge on a file in the tree that throng cannot open itself, which opens in the program your operating system uses for it.
+moveLeft.svg - The icon on the tab menu row that moves the tab one place to the left along the tab strip.
+moveRight.svg - The icon on the tab menu row that moves the tab one place to the right along the tab strip.
 ---- icon keys: end ----

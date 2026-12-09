@@ -66,6 +66,7 @@
  * The view state is `{ page, offset }` (offset: how far into that page, 0 – 1). A re-render after the file
  * changes on disk keeps the reader at the same page where it still exists, else the last page (FR-064).
  */
+import { registerCaretBrowsing } from '../../caret-browsing.js';
 import {
   useCallback,
   useEffect,
@@ -307,6 +308,8 @@ export function PdfBody({
   const tabbing = useRef(false);
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  // 083 slice 1 row 13 — F7's caret runs through the pages' text layers.
+  useEffect(() => registerCaretBrowsing(panelId, () => scrollerRef.current), [panelId]);
   // 074 FR-068a — the PDF's text layers are the page's text: the panel's Select All and Ctrl+A select within the
   // pages, as an HTML page's do (FR-085a), never the whole window.
   useEffect(() => {

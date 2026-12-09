@@ -351,6 +351,10 @@
     "menu": "Panel title menu ▸ Print…",
     "vscode": null
   },
+  "preview.caretBrowsing": {
+    "menu": "–",
+    "vscode": null
+  },
   "preview.toggleSyncScroll": {
     "menu": "Panel title menu ▸ Synchronise Scrolling; Editor status bar ▸ Synchronise Scrolling icon; Preview status bar ▸ Synchronise Scrolling icon",
     "vscode": null
@@ -434,6 +438,14 @@
   "terminal.paste": {
     "menu": "Terminal body menu ▸ Paste",
     "vscode": "Ctrl+Shift+V"
+  },
+  "terminal.copy": {
+    "menu": "Terminal body menu ▸ Copy",
+    "vscode": "Ctrl+Shift+C"
+  },
+  "terminal.selectionMode": {
+    "menu": "Terminal body menu ▸ Select Text",
+    "vscode": null
   },
   "terminal.redraw": {
     "menu": "Panel title menu ▸ Refresh / redraw terminal",

@@ -25,7 +25,7 @@ import { createGridWorker } from '../../../grid/worker-factory.js';
 import { GRID_MAX_CELLS } from '@throng/core/csv';
 import { useAppSettings, useKeybindings } from '../../../config/config-store.js';
 import { useContextMenu } from '../../../context-menu-provider.js';
-import { spreadsheetMenu } from './spreadsheet-menu.js';
+import { spreadsheetMenu, stepSheet } from './spreadsheet-menu.js';
 import { requestReadOnlyFlash } from '../../read-only-marker.js';
 import type { WorkbookRead, WorkbookRefusal, WorkbookSheetRead } from './workbook-read.js';
 import type { WorkbookParseReply } from './spreadsheet-handler.js';
@@ -272,7 +272,12 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
         copyFormat,
         keybindings,
         ...(gridToggles !== undefined ? { toggles: gridToggles } : {}),
+        sheets: sheets.map((s) => ({ name: s.name, current: s.name === sheet?.name })),
         actions: {
+          showSheet: (name) => {
+            switchTo(name);
+            requestAnimationFrame(() => gridRef.current?.focus());
+          },
           copy: (format) => copy(range, format),
           selectAll: () => grid.selectAll(),
           goToRow: goTo.open,
@@ -284,7 +289,8 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
       });
       openMenu(point.x, point.y, items);
     },
-    [bodyRowCount, colCount, copy, copyFormat, goTo.open, gridToggles, keybindings, openMenu, resetWidth, sheetWidths],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- switchTo reads only refs and a state setter
+    [bodyRowCount, colCount, copy, copyFormat, goTo.open, gridToggles, keybindings, openMenu, resetWidth, sheetWidths, sheets, sheet],
   );
 
   // 075 FR-075b — what Print… prints: the sheet on screen, every row, read when it runs; with First row is header on,
@@ -334,7 +340,27 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
   }
 
   return (
-    <div className="preview-grid-body preview-grid-body-sheets" data-testid={`spreadsheet-body-${panelId}`} ref={printRootRef}>
+    <div
+      className="preview-grid-body preview-grid-body-sheets"
+      data-testid={`spreadsheet-body-${panelId}`}
+      ref={printRootRef}
+      onKeyDownCapture={(e) => {
+        // 083 slice 1 row 9 — Excel's Ctrl+PageDown and Ctrl+PageUp show the next and previous sheet, from the grid or the
+        // strip: the grid keeps Tab, so the strip is no stop it passes through.
+        if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || (e.key !== 'PageDown' && e.key !== 'PageUp')) return;
+        const next = stepSheet(sheets, sheet?.name ?? null, e.key === 'PageDown' ? 1 : -1);
+        if (next === null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        switchTo(next);
+        const inStrip = e.target instanceof Element && e.target.closest('.preview-grid-sheets') !== null;
+        requestAnimationFrame(() =>
+          inStrip
+            ? document.querySelector<HTMLElement>(`[data-testid="spreadsheet-sheet-${CSS.escape(next)}"]`)?.focus()
+            : gridRef.current?.focus(),
+        );
+      }}
+    >
       {sheet !== null && 'overBound' in sheet ? (
         // FR-057: a sheet past the bound is not drawn; one notice names the bound in place of the grid (044 FR-026).
         // #779 — the notice draws in the panel's banner slot, the sheet tabs stay, and the grid's place stays empty.
@@ -372,12 +398,33 @@ export function SpreadsheetBody(props: PreviewBodyProps): ReactElement {
         />
       )}
       {goTo.dialog}
-      <div className="preview-grid-sheets" role="tablist" aria-label="Sheets">
+      <div
+        className="preview-grid-sheets"
+        role="tablist"
+        aria-label="Sheets"
+        // 083 slice 1 row 9 — one Tab stop, the sheet shown; Left and Right (Home, End) show and focus the next one.
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+          const at = sheets.findIndex((s) => s.name === sheet?.name);
+          const to =
+            e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? sheets.length - 1 : null;
+          if (to === null) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const target = sheets[Math.max(0, Math.min(sheets.length - 1, to))];
+          if (target === undefined) return;
+          switchTo(target.name);
+          requestAnimationFrame(() =>
+            document.querySelector<HTMLElement>(`[data-testid="spreadsheet-sheet-${CSS.escape(target.name)}"]`)?.focus(),
+          );
+        }}
+      >
         {sheets.map((s) => (
           <button
             key={s.name}
             type="button"
             role="tab"
+            tabIndex={s.name === sheet?.name ? 0 : -1}
             aria-selected={s.name === sheet?.name}
             className={`preview-grid-sheet${s.hidden ? ' preview-grid-sheet-hidden' : ''}`}
             data-testid={`spreadsheet-sheet-${s.name}`}

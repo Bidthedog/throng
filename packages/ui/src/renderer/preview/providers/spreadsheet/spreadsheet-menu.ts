@@ -29,11 +29,14 @@ export interface SpreadsheetMenuArgs {
   copyFormat?: PreviewCopyFormat;
   /** The panel's Wrap and lock toggles; absent draws none. */
   toggles?: GridViewToggles;
+  /** 083 slice 1 row 9 — the workbook's sheets, in order, for the Sheet submenu; the shown one checked. */
+  sheets?: readonly { name: string; current: boolean }[];
   actions: GridColumnSizingActions & {
     /** Copy the selection the right-click left, in `format` (the setting's when absent). */
     copy(format?: PreviewCopyFormat): void;
     selectAll(): void;
     goToRow(): void;
+    showSheet?(name: string): void;
   };
 }
 
@@ -56,6 +59,25 @@ export function spreadsheetMenu(args: SpreadsheetMenuArgs): MenuAction[] {
             goToRow,
             ...sizing,
           ];
+  // 083 slice 1 row 9 — the keyboard's route to another sheet: the strip under the grid is a pointer target the grid's
+  // Tab never reaches. On every menu, as Go to Row… is; drawn only for a workbook of more than one sheet.
+  const sheets = args.sheets ?? [];
+  if (sheets.length > 1 && a.showSheet) {
+    const show = a.showSheet;
+    items.push({
+      label: 'Sheet',
+      icon: 'previewSpreadsheet',
+      section: 'navigate',
+      submenu: sheets.map((s) => ({ label: s.name, section: 'navigate' as const, checked: s.current, onClick: () => show(s.name) })),
+    });
+  }
   items.push(...gridViewToggleRows(args.toggles));
   return items;
+}
+
+/** The sheet `step` places from `current`, or null at either end (or with no sheet shown). */
+export function stepSheet(sheets: readonly { name: string }[], current: string | null, step: 1 | -1): string | null {
+  const at = sheets.findIndex((s) => s.name === current);
+  if (at === -1) return null;
+  return sheets[at + step]?.name ?? null;
 }

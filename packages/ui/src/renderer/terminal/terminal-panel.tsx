@@ -47,7 +47,8 @@ import {
 } from './command-store.js';
 import { peekTerminalCwd, useTerminalCwd } from './cwd-store.js';
 import { ensureAppTerminatingBridge, isAppTerminating, onAppCloseCancelled } from './app-terminating.js';
-import { setTerminalDebugLogging, terminalDebug } from './debug-log.js';
+import { setTerminalDebugLogging } from './debug-log.js';
+import { copyTerminalText } from './copy-terminal-text.js';
 import { reportToLog } from '../diagnostics-log.js';
 import { useActiveTheme, useKeybindings, useAppSettings } from '../config/config-store.js';
 import { TerminalStatusBar } from './terminal-status-bar.js';
@@ -384,7 +385,8 @@ export function TerminalPanel({
   );
   // 083 re-plan rows 15 and 16: paste and the pager keys, resolved from the LIVE bindings so a rebind moves them.
   const keyCommand = useCallback(
-    (e: KeyboardEvent, programOwnsKeyboard: boolean) => terminalKeyCommand(keybindings, e, programOwnsKeyboard),
+    (e: KeyboardEvent, programOwnsKeyboard: boolean, hasSelection: boolean) =>
+      terminalKeyCommand(keybindings, e, programOwnsKeyboard, hasSelection),
     [keybindings],
   );
   // Per-panel TERMINAL zoom (012, FR-012 / per-instance): the effective font size is
@@ -393,10 +395,13 @@ export function TerminalPanel({
   // result). Rounded to a whole pixel for crisp glyphs.
   const effectiveFontSize = Math.round(font.size * zoomFactor(panelZoomLevel(panel)));
   const apiRef = useRef<TerminalApi | null>(null);
+  // 083 slice 1 row 11 — the Links submenu opens the Link menu, which is built below the body menu.
+  const openTerminalLinkMenuRef = useRef<(x: number, y: number, link: HoveredLink) => void>(() => undefined);
 
   /** The panel's ORDINARY menu — Copy/Paste and the rest. Never carries a link row any more (FR-169). */
   const openContentMenu = useCallback(
     (x: number, y: number, selection: string): void => {
+      const links = apiRef.current?.visibleLinks() ?? [];
       // 033 US5 (T063) — the items live in `terminal-content-menu.ts`, which declares their sections;
       // `ContextMenu` derives the dividers from those. Nothing here decides where a divider goes.
       openMenu(
@@ -406,19 +411,17 @@ export function TerminalPanel({
           selection,
           findChord: firstBinding(keybindings, 'search.find'),
           pasteChord: firstBinding(keybindings, 'terminal.paste'),
+          copyChord: firstBinding(keybindings, 'terminal.copy'),
+          selectChord: firstBinding(keybindings, 'terminal.selectionMode'),
+          links: links.map((l) => l.label),
           actions: {
-            copySelection: () => {
-              // #290 — the copy symptom: Copy enabled, clipboard unchanged. Record what was sent and
-              // whether the write came back, so a log from the fault can tell the two halves apart.
-              terminalDebug(panel.id, 'menu-copy', { selectionLength: selection.length });
-              void window.throng?.terminal
-                ?.writeClipboard?.(selection)
-                .then(
-                  () => terminalDebug(panel.id, 'menu-copy-written', {}),
-                  (error: unknown) =>
-                    terminalDebug(panel.id, 'menu-copy-failed', { error: String(error) }),
-                );
+            openLink: (i) => {
+              const chosen = links[i];
+              // After the row's own click has closed this menu, or the close would take the Link menu with it.
+              if (chosen !== undefined) setTimeout(() => openTerminalLinkMenuRef.current(x, y, chosen.link), 0);
             },
+            copySelection: () => copyTerminalText(panel.id, selection, 'menu'),
+            selectText: () => apiRef.current?.startSelectionMode(),
             paste: () => apiRef.current?.paste(),
             // v1 review (#732) — the same store action `search.find` runs.
             find: () => openFind(panel.id, 'terminal'),
@@ -511,6 +514,7 @@ export function TerminalPanel({
     },
     [openContentMenu, openTerminalLinkMenu],
   );
+  openTerminalLinkMenuRef.current = openTerminalLinkMenu;
 
   useEffect(() => {
     markTerminalRunning(panel.id);

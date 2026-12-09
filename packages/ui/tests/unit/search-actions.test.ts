@@ -248,6 +248,24 @@ describe('the terminal keys the re-plan moved (083 rows 14 to 16, D3)', () => {
     }
   });
 
+  // 083 slice 1 row 12 (D3): copy on Ctrl+Shift+C (Cmd+C on macOS) only while text is selected.
+  it('copies on Ctrl+Shift+C only while text is selected, and hands it to the shell otherwise', () => {
+    for (const os of ['windows', 'linux'] as const) {
+      const chord = key('C', { ctrlKey: true, shiftKey: true });
+      expect(withHostTraits(os, () => terminalKeyCommand(DEFAULT_KEYBINDINGS, chord, false, true)), os).toBe('terminal.copy');
+      expect(reachesProgram(os, chord), `${os} with nothing selected`).toBe(true);
+      expect(reachesProgram(os, key('c', { ctrlKey: true })), `${os} Ctrl+C`).toBe(true);
+    }
+    expect(withHostTraits('macos', () => terminalKeyCommand(DEFAULT_KEYBINDINGS, key('c', { metaKey: true }), false, true))).toBe('terminal.copy');
+  });
+
+  it('starts the keyboard selection on Ctrl+Shift+M, whoever owns the keyboard', () => {
+    for (const os of ['windows', 'linux', 'macos'] as const) {
+      const chord = os === 'macos' ? key('M', { metaKey: true, shiftKey: true }) : key('M', { ctrlKey: true, shiftKey: true });
+      expect(command(os, chord, true), os).toBe('terminal.selectionMode');
+    }
+  });
+
   it('follows a rebind: the new chord runs the command and the old one no longer does', () => {
     const rebound: Keybindings = {
       ...DEFAULT_KEYBINDINGS,

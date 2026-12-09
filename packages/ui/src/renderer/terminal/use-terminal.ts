@@ -44,6 +44,7 @@ import {
   activateTerminalHyperlink,
   followTerminalLink,
   hoveredLinkFromUri,
+  terminalLinkRequest,
   hyperlinkTargetKind,
   plainClickShowsHint,
   type TerminalLinkDeps,
@@ -85,6 +86,11 @@ import {
 } from './diagnostics.js';
 import { requestRedraw, registerTerminalRefresh } from './redraw.js';
 import { terminalDebug, terminalDebugEnabled } from './debug-log.js';
+import { copyTerminalText } from './copy-terminal-text.js';
+import { selectionRange, startSelection, stepSelection, type SelectionModeState } from './selection-mode.js';
+
+/** On the terminal's host while the keyboard selection is on (083 slice 1 row 12): the status the user reads. */
+export const SELECTION_MODE_CLASS = 'terminal-selection-mode';
 
 /** #290 debug — the DEC modes worth a log line: the screens, alternate scroll, and mouse reporting. */
 const DEBUG_LOGGED_MODES = new Set<number>([47, 1047, 1049, 1007, ...MOUSE_REPORTING_MODES]);
@@ -165,6 +171,18 @@ export interface TerminalApi {
    * a menu opening (FR-037, FR-155), and its position.
    */
   getHoveredLink(): HoveredLink | null;
+  /**
+   * 083 slice 1 row 11 — every link marked in view, top to bottom, once each: what the body menu's Links submenu
+   * lists, so a link can be followed without the pointer. `label` is the link as the screen shows it.
+   */
+  visibleLinks(): readonly VisibleTerminalLink[];
+  /** 083 slice 1 row 12 — start selecting text from the keyboard, at the cursor (`terminal.selectionMode`). */
+  startSelectionMode(): void;
+}
+
+export interface VisibleTerminalLink {
+  readonly label: string;
+  readonly link: HoveredLink;
 }
 
 export interface UseTerminalOptions {
@@ -305,7 +323,7 @@ export interface UseTerminalOptions {
    * The terminal command this keydown runs in the terminal itself (`terminal.paste`, `terminal.pageUp`,
    * `terminal.pageDown`), resolved from the live bindings, or null to hand the key on (083 re-plan rows 15, 16).
    */
-  keyCommand?: (e: KeyboardEvent, programOwnsKeyboard: boolean) => TerminalKeyCommand | null;
+  keyCommand?: (e: KeyboardEvent, programOwnsKeyboard: boolean, hasSelection: boolean) => TerminalKeyCommand | null;
   /**
    * Whether this terminal is the ACTIVE panel of the active tab, read at focus time (issue 144).
    *
@@ -358,6 +376,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
   // change when the theme does — the mount effect must not freeze yesterday's copies.
   const reserveKeyRef = useRef(opts.reserveKey);
   const keyCommandRef = useRef(opts.keyCommand);
+  const startMarkingRef = useRef<() => void>(() => undefined);
   const decorationsRef = useRef(opts.searchDecorations);
   const onSearchCountRef = useRef(opts.onSearchCount);
   // 045 — the link collaborators follow the same rule as the search ones above: read through refs,
@@ -741,6 +760,33 @@ export function useTerminal(opts: UseTerminalOptions): void {
         },
         bracketedPaste: () => applicationReadingInput(kitty),
         getHoveredLink: () => hoveredLink,
+        startSelectionMode: () => startMarkingRef.current(),
+        visibleLinks: () => {
+          const seen = new Set<string>();
+          const out: VisibleTerminalLink[] = [];
+          const ordered = [...viewLinks].sort((a, b) => a.range.start.y - b.range.start.y || a.range.start.x - b.range.start.x);
+          for (const mark of ordered) {
+            const link: HoveredLink | null =
+              mark.kind === 'web'
+                ? { kind: 'web', uri: mark.text }
+                : mark.kind === 'osc8'
+                  ? linksEnabled()
+                    ? hoveredLinkFromUri(mark.uri, linkSite(), currentAllowlist())
+                    : null
+                  : {
+                      kind: 'file',
+                      request: terminalLinkRequest({ text: mark.text, kind: 'detectedPath', site: linkSite() }),
+                      ...(mark.position === undefined ? {} : { position: mark.position }),
+                      ...(mark.positionText === undefined ? {} : { positionText: mark.positionText }),
+                    };
+            if (link === null) continue;
+            const label = mark.text + (mark.positionText ?? '');
+            if (seen.has(label)) continue;
+            seen.add(label);
+            out.push({ label, link });
+          }
+          return out;
+        },
       };
       registerTerminalFocus(panelId, opts.apiRef.current);
     }
@@ -873,7 +919,71 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // reserveKeyRef is read through a REF, never captured: the predicate depends on the user's
     // bindings and on whether a find bar is open, both of which change while this terminal
     // lives. A captured copy would keep reserving yesterday's chord and leak today's to the shell.
+    /*
+     * 083 slice 1 row 12 — the keyboard selection (`selection-mode.ts`). While it is on, every key is its own: none
+     * reaches the program, and none runs a throng command but copy and the mode's own toggle. Focus leaving the
+     * terminal ends it, keeping what was selected.
+     */
+    let marking: SelectionModeState | null = null;
+    const drawMarking = (state: SelectionModeState): void => {
+      const buffer = term.buffer.active;
+      const range = selectionRange(state, term.cols);
+      term.select(range.column, range.row, range.length);
+      const y = state.head.y;
+      if (y < buffer.viewportY) term.scrollToLine(y);
+      else if (y >= buffer.viewportY + term.rows) term.scrollToLine(y - term.rows + 1);
+    };
+    const endMarking = (clear: boolean): void => {
+      if (marking === null) return;
+      marking = null;
+      if (clear) term.clearSelection();
+      container?.classList.remove(SELECTION_MODE_CLASS);
+    };
+    const startMarking = (): void => {
+      const buffer = term.buffer.active;
+      marking = startSelection({ x: Math.min(buffer.cursorX, term.cols - 1), y: buffer.baseY + buffer.cursorY });
+      container?.classList.add(SELECTION_MODE_CLASS);
+      drawMarking(marking);
+    };
+    const copyMarked = (route: 'chord' | 'selection-mode'): void => {
+      const text = term.getSelection();
+      if (text.length > 0) copyTerminalText(panelId, text, route);
+    };
+    startMarkingRef.current = () => {
+      startMarking();
+      term.focus();
+    };
+    term.textarea?.addEventListener('blur', () => endMarking(false));
     term.attachCustomKeyEventHandler((e) => {
+      if (marking !== null) {
+        if (e.type !== 'keydown') return false;
+        e.preventDefault();
+        const command = keyCommandRef.current?.(e, false, true) ?? null;
+        if (command === 'terminal.copy') {
+          copyMarked('selection-mode');
+          endMarking(true);
+          return false;
+        }
+        if (command === 'terminal.selectionMode') {
+          endMarking(true);
+          return false;
+        }
+        const step = stepSelection(marking, e.key, e.shiftKey, {
+          cols: term.cols,
+          lines: term.buffer.active.length,
+          rows: term.rows,
+        });
+        if (step?.kind === 'move') {
+          marking = step.state;
+          drawMarking(marking);
+        } else if (step?.kind === 'copy') {
+          copyMarked('selection-mode');
+          endMarking(true);
+        } else if (step?.kind === 'exit') {
+          endMarking(true);
+        }
+        return false;
+      }
       /*
        * 046 FR-017, FR-117 — a release never pulls focus back. xterm's keyup handler calls `focus()` for every release
        * but Shift, Ctrl and Alt, and a keyup's target is fixed when its dispatch starts: a capture-phase listener that
@@ -958,7 +1068,17 @@ export function useTerminal(opts: UseTerminalOptions): void {
        * chord is kept off the pty. Ctrl+V and Shift+Insert are no longer taken: they reach the program.
        * Both are checked AFTER reserveKey so a user who binds the chord to a throng action still wins.
        */
-      const command = keyCommandRef.current?.(e, programOwnsKeyboard) ?? null;
+      const command = keyCommandRef.current?.(e, programOwnsKeyboard, term.hasSelection()) ?? null;
+      if (command === 'terminal.copy') {
+        e.preventDefault();
+        copyMarked('chord');
+        return false;
+      }
+      if (command === 'terminal.selectionMode') {
+        e.preventDefault();
+        startMarking();
+        return false;
+      }
       if (command === 'terminal.pageUp' || command === 'terminal.pageDown') {
         e.preventDefault();
         term.scrollPages(command === 'terminal.pageUp' ? -1 : 1);

@@ -50,7 +50,6 @@ const NONE = 'no command, and no key the surface handles, performs it';
 const PICK = 'one entry of a list the user picks from: no key names an entry';
 const SEARCH_SCOPE =
   'search.findInFiles / search.replaceInFiles keep the panel’s scope and term; this row resets the panel to the right-clicked node (043 FR-091)';
-const TERMINAL_COPY = 'Ctrl+C is the shell’s interrupt: a terminal has no copy chord (#142)';
 const NEXT_MARKED = 'focus.nextMarkedPanel walks every project; this row walks this project alone (057 FR-106)';
 const CELL_DIALOG = 'F2 and Enter edit in the cell; no key opens the dialog';
 const GRID_TOGGLE = 'a per-panel view toggle with no command in Key Bindings (073 FR-013, FR-039a)';
@@ -120,10 +119,12 @@ const NO_KEY: Readonly<Record<string, string>> = {
   'Panel header › Open in Editor': NONE,
   'Panel header › Refresh': NONE,
   'Panel header › Edit Long Cells in Dialog': NONE,
+  'Tab › Move Left': NONE,
+  'Tab › Move Right': NONE,
   'Tab › Sync to › *': PICK,
   'Tab › Destroy Tab': NONE,
   'Tab › Destroy other tabs': NONE,
-  'Terminal › Copy': TERMINAL_COPY,
+  'Terminal › Links › *': PICK,
   'Cog › Key Bindings': NONE,
   'Cog › Themes': NONE,
   'Cog › Open Logs Folder': NONE,
@@ -169,17 +170,24 @@ const NO_KEY: Readonly<Record<string, string>> = {
   'Spreadsheet corner › Auto Fit Columns': NONE,
   'Spreadsheet corner › Column Width…': NONE,
   'Spreadsheet corner › Reset Column Widths': NONE,
+  'Spreadsheet cell › Sheet › *': PICK,
+  'Spreadsheet column header › Sheet › *': PICK,
+  'Spreadsheet corner › Sheet › *': PICK,
   'Project › Edit': NONE,
   'Project › Rename': NONE,
   'Project › Remove': NONE,
   'Project › Open in OS Explorer': NONE,
   'Project › Copy Path › *': PICK,
   'Project › Go to Next Marked Panel': NEXT_MARKED,
+  'Project › Move Up': NONE,
+  'Project › Move Down': NONE,
   'Project › Move to Category › *': PICK,
   'Project › Unload Project': NONE,
   'Project › Unload Project and End Terminals': NONE,
   'Sub-workspace › Rename': NONE,
   'Sub-workspace › Change Colour': NONE,
+  'Sub-workspace › Move Up': NONE,
+  'Sub-workspace › Move Down': NONE,
   'Sub-workspace › Destroy': NONE,
   'Category › Rename': NONE,
   'Category › Delete': NONE,

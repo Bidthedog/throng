@@ -55,6 +55,8 @@ The guide is one key away while you work.
    opens [Find a setting](preferences.md#find-a-setting); otherwise it opens the top of the tab's page.
 3. Use **Back** and **Forward** (or **Alt+Left** and **Alt+Right**) to step between pages, and **Open in browser**
    to read the same page on throng-ide.com.
+4. From the keyboard, **Tab** moves between the Help window's toolbar and the page, the arrow keys move along the
+   toolbar, and **Esc** closes the window.
 
 > [!NOTE]
 > In a terminal, F1 goes to the program running there. Use the cog menu instead.

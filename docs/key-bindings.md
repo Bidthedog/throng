@@ -681,6 +681,21 @@ Open Print Preview for the active preview, to choose a printer and page settings
 
 Open Print Preview for the active preview (every type but HTML): choose a printer, paper, orientation, margins, scale, centring, pages and copies, see the pages as they will print, then print them or save them as a PDF. It never prints without showing Print Preview first.
 
+### Caret browsing
+
+**Cog › Key Bindings › Navigate**
+
+`preview.caretBrowsing`
+
+Move a text caret through the active preview’s text; Shift+arrows select.
+
+**Default:** `F7` · **Scope:** Preview
+
+Chromium’s and Firefox’s caret browsing key. It puts a text caret in the active preview, at the first text in view or
+in what you have already selected there. The arrows, `Home`, `End` and the word and page keys move it as in an editor,
+with Shift held they select, and the copy key copies. Nothing in the document can be changed. Press `F7` again to put
+the caret away; the selection stays.
+
 The mouse's own back and forward buttons do the same as **Back** and **Forward** over an editor or
 preview panel; they are not a rebindable chord.
 
@@ -1556,6 +1571,33 @@ Paste the clipboard into the focused terminal.
 
 `Ctrl+V` always reaches the shell or the running program: quoted insert at a bash prompt, visual block in vim.
 
+### Copy
+
+**Cog › Key Bindings › Terminal**
+
+`terminal.copy`
+
+Copy the focused terminal’s selected text. With nothing selected the key reaches the shell.
+
+**Default:** `Ctrl+Shift+C` · **Scope:** Terminal
+
+The key is the terminal’s only while text is selected, so PowerShell’s own `Ctrl+Shift+C` still works at a prompt
+with nothing selected. `Ctrl+C` always reaches the shell.
+
+### Select text
+
+**Cog › Key Bindings › Terminal**
+
+`terminal.selectionMode`
+
+Select text in the focused terminal by keyboard: Shift+arrows extend, Enter copies, Esc leaves.
+
+**Default:** `Ctrl+Shift+M` · **Scope:** Terminal
+
+Windows Terminal’s mark mode. It starts at the cursor. The arrows, `Home`, `End`, `PageUp` and `PageDown` move it,
+and with Shift held they extend the selection from where it started. `Enter` or the Copy key copies the selection and
+leaves; `Esc` leaves without copying. No key reaches the shell while it is on.
+
 ### Refresh / redraw terminal
 
 **Cog › Key Bindings › Terminal**
@@ -1639,6 +1681,7 @@ different:
 | Scroll to top | `terminal.scrollToTop` | `Cmd+Home` | Cmd never reaches the shell, so no Shift is needed |
 | Scroll to bottom | `terminal.scrollToBottom` | `Cmd+End` | Cmd never reaches the shell |
 | Paste | `terminal.paste` | `Cmd+V` | The Mac convention; Cmd never reaches the shell |
+| Copy | `terminal.copy` | `Cmd+C` | The Mac convention; Cmd never reaches the shell |
 | Toggle match case | `search.toggleCaseSensitive` | `Option+Cmd+C` | Option+C types a character; VS Code's Mac chord |
 | Toggle whole word | `search.toggleWholeWord` | `Option+Cmd+W` | Option+W types a character; VS Code's Mac chord |
 | Back | `navigate.back` | `Cmd+[` | The Mac convention |

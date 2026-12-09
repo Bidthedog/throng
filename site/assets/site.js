@@ -159,6 +159,39 @@
       var link = linkOf(e.target);
       if (link && !link.contains(e.relatedTarget)) linkStatus.classList.remove('shown');
     });
+
+    // The Help window is two documents, its toolbar and this page. Tab past this page's last stop goes to the toolbar's
+    // first, Shift+Tab before its first to the toolbar's last, and an Esc nothing here used closes the window. This page
+    // has no bridge to throng, so it says so on its console, which throng reads from this scheme's pages alone.
+    var STOPS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), ' +
+      'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    var stops = function () {
+      return Array.prototype.filter.call(document.querySelectorAll(STOPS), function (el) {
+        return el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert], dialog:not([open])');
+      });
+    };
+    var tell = function (what) { console.info('throng-help:key:' + what); };
+    window.__throngFocusEdge = function (edge) {
+      var all = stops();
+      var el = edge === 'last' ? all[all.length - 1] : all[0];
+      if (el) el.focus();
+    };
+    document.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Tab') {
+        var all = stops();
+        var at = all.indexOf(document.activeElement);
+        var edge = e.shiftKey ? at <= 0 : at === all.length - 1 || all.length === 0;
+        if (!edge) return;
+        e.preventDefault();
+        tell(e.shiftKey ? 'toolbar-last' : 'toolbar-first');
+      } else if (e.key === 'Escape' && !e.shiftKey) {
+        // A search box holding text keeps Esc for clearing it.
+        var t = e.target;
+        if (t && t.matches && t.matches('input, textarea') && t.value) return;
+        tell('close');
+      }
+    });
   }
 
   // A screenshot opens full size in a modal; without script its link opens the image itself.
