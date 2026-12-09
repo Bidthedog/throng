@@ -257,8 +257,14 @@ export default defineConfig({
            * staying well short of letting a genuine hang sit unnoticed. A hung test is hung, not
            * three times slow, so tripling the budget costs the signal nothing — whereas the
            * inherited 5 s was already producing false failures on real hardware.
+           *
+           * 60 s on a hosted macOS runner. Measured there against here, same tests: a Preferences revert 0.8 s here and
+           * past 15 s there, a 1,234-project list 2 s and past 15 s, a terminal replay 0.1 s and past 5 s. That is 12-18x,
+           * not the 3x this layer's 15 s was sized for, and it varies by runner: the same commit's component job took
+           * 846 s on one macOS runner and 1,375 s on the other. Raising one test at a time left the next to be found by a
+           * failed release (pipeline 48154410020, release runs 48190120858 and 48195962292).
            */
-          testTimeout: 15_000,
+          testTimeout: process.platform === 'darwin' && process.env.CI ? 60_000 : 15_000,
         },
       },
       {
