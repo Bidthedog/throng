@@ -175,7 +175,8 @@ the review that matters.
    empty is a refusal, so an unwritten changelog cannot pass as an uneventful release.
 
 4. **The date is the date it will publish**, in `YYYY-MM-DD`. Get it from `date "+%Y-%m-%d"`, not
-   from memory.
+   from memory. It is checked again before every tag push ([step 10](#10-tag)), because a release that
+   runs past midnight publishes on a later day than the one it was written on.
 
 ## 4. The version bump — one decision, eight files
 
@@ -392,6 +393,19 @@ full on the tagged tree before anything is signed or published, so no pre-tag ga
 ## 10. Tag
 
 The tag is cut on `master`, after the merge, and pushing it is what starts the release.
+
+**Before every tag push, the first and each re-cut, check the section's date against the day it will
+publish.** The tag's run takes about 1.5 h, so a tag pushed after 22:30 publishes the next day: the date
+is that day. 1.0.0-beta5 was dated 2026-12-08 when its release commit merged, was re-cut three times
+after midnight, and published on 2026-12-09 under the old date.
+
+```sh
+git show origin/master:CHANGELOG.md | grep -m1 "^## <version> "   # the heading's date
+date "+%Y-%m-%d"                                                  # today; tomorrow's after 22:30
+```
+
+A date that no longer matches is fixed before the tag, through its own PR that changes the heading line
+only, merged on its CI verdict. Then tag the new master commit.
 
 ```sh
 git switch master && git pull
