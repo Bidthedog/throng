@@ -428,18 +428,18 @@ describe('the tab hands the write path the map it built (FR-033)', () => {
   });
 
   it('a bare single key binds, with no modifier required', async () => {
-    // Migrated from `:143`. F7 is unbound in the shipped table, so it adds cleanly.
+    // Migrated from `:143`. F8 is unbound in the shipped table, so it adds cleanly.
     const { docs } = recordWrites();
     const { user } = mountTab();
 
     await user.dblClick(screen.getByTestId('binding-view.toggleExplorer'));
     await screen.findByTestId('capture-modal');
-    press('F7');
+    press('F8');
 
     await waitFor(() => expect(docs.length).toBeGreaterThan(0));
     // 046 iterate round 1 (FR-102): view.toggleExplorer's shipped chord moved to tier 1, and to K by
     // iterate round 3 (FR-117).
-    expect(lastMap(docs)?.['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+O', 'F7']); // O since 083 Phases 2b and 3
+    expect(lastMap(docs)?.['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+O', 'F8']); // O since 083 Phases 2b and 3
   });
 });
 
