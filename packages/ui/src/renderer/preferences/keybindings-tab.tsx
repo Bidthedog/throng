@@ -373,6 +373,14 @@ export function KeybindingsTab({
                       <em className="keybinding-chord__unbound">unbound</em>
                     )}
                   </span>
+                  {/* The keyboard's route to a new chord; a double-click on the row is the pointer's. */}
+                  <IconButton
+                    token="add"
+                    className="keybinding-add"
+                    testId={`binding-${d.key}-add`}
+                    title={`Add a binding for ${d.label}`}
+                    onClick={() => setCapturing({ action, label: d.label })}
+                  />
                 </div>
                 <RowActions
                   kind="binding"

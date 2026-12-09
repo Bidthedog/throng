@@ -388,6 +388,21 @@ describe('the tab hands the write path the map it built (FR-033)', () => {
     expect(modal.textContent ?? '').toMatch(/projects/i);
   });
 
+  it('the row\'s Add binding button opens the capture modal for THAT action, from the keyboard', async () => {
+    // 083 slice 1 row 1 — a double-click is the pointer's route; a keyboard-only user needs a control.
+    recordWrites();
+    const { user } = mountTab();
+
+    const add = screen.getByTestId('binding-view.toggleProjects-add');
+    expect(add.tagName).toBe('BUTTON');
+    expect(add).toHaveAccessibleName(/add a binding/i);
+    add.focus();
+    await user.keyboard('{Enter}');
+
+    const modal = await screen.findByTestId('capture-modal');
+    expect(modal.textContent ?? '').toMatch(/projects/i);
+  });
+
   it('a captured chord reaches writeConfig ADDED to what was bound, not replacing it', async () => {
     /*
      * Migrated from `:128`. The E2E polled `keybindings.json` for

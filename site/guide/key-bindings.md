@@ -31,16 +31,16 @@ Resting the pointer on any button in throng also shows its shortcut.
 
 ## Change a shortcut
 
-**Cog menu › Key Bindings › a command's chord**
+**Cog menu › Key Bindings › a command's Add a binding button**
 
 You can give any command the keys your fingers already know from another editor. throng saves the change at
 once, and every open window picks it up.
 
-1. Click the command's chord.
-2. Press the new one.
+1. Click **+** (**Add a binding**) at the end of the command's row, or double-click the row.
+2. Press the new chord.
 3. If another command already has it, throng names that command and offers **Reassign**.
 
-You can remove a chord altogether, or add a second one, from the same row.
+The new chord is added beside any the command already has. The **×** on a chord removes it.
 
 ## Use two-key chords
 
