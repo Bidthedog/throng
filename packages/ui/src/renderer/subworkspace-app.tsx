@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { collectPanels, countPanels } from '@throng/core';
 import type { WorkspaceLoadSubsResult } from '@throng/ipc-contract';
 import { claimAndSeedPanelState } from './workspace/panel-state-capture.js';
@@ -24,6 +24,8 @@ import { TransientScrim } from './common/transient-scrim.js';
 import { SearchKeybindings } from './search/search-keybindings.js';
 import { SUB_WORKSPACE_CAPABILITIES, WindowDispatcher } from './keybindings/window-dispatcher.js';
 import { TitleBar } from './title-bar/title-bar.js';
+import { SECTIONS_ROOT, useAppSections } from './common/app-sections.js';
+import { useTabGroups } from './common/tab-groups.js';
 import { windowTitle } from './common/window-title.js';
 import { HoverSuppression } from './common/use-hover-suppression.js';
 import { TerminalTitleContextFeeder } from './terminal/title-context.js';
@@ -132,6 +134,11 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
   // an editor or preview held here — and the failure listener is per renderer realm, so a write that
   // fails in this window is reported in this window, once, or not at all.
   useConfigWriteFailureNotices();
+  // 083 slice 1 row 4 — the main window's keyboard model, mounted the same way: the section ring (here the tab strip,
+  // the workspace and the window controls), the arrows inside a group, the four modes and Esc stepping out.
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  useTabGroups(sectionsRef);
+  useAppSections(sectionsRef);
   useEffect(
     () =>
       window.throng?.subWorkspace?.onChanged((id) => {
@@ -204,7 +211,7 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
           <WindowDispatcher capabilities={SUB_WORKSPACE_CAPABILITIES} />
           {/* Editor keybindings + save/discard/notice dialogs — so a sub-workspace-
               owned editor can be saved and destroyed here too (FR-077). */}
-          <div className="throng-root" data-modal-inert-root="">
+          <div className="throng-root" data-modal-inert-root="" ref={sectionsRef} {...{ [SECTIONS_ROOT]: '' }}>
             {/* Sub-workspace custom title bar (007, FR-007): identity + window
                 controls, NO cog (the preferences entry point is main-window only). */}
             <TitleBar
