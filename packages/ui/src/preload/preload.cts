@@ -525,6 +525,14 @@ contextBridge.exposeInMainWorld('throng', {
       ipcRenderer.on('throng:help:cover', handler);
       return () => ipcRenderer.removeListener('throng:help:cover', handler);
     },
+    // 083 — the keyboard's crossings between this toolbar and the guide, and Esc closing the window.
+    focusGuide: (edge: 'first' | 'last') => ipcRenderer.send('throng:help:focusGuide', edge),
+    close: () => ipcRenderer.send('throng:help:close'),
+    onFocusToolbar: (cb: (edge: 'first' | 'last') => void) => {
+      const handler = (_event: unknown, edge: 'first' | 'last'): void => cb(edge);
+      ipcRenderer.on('throng:help:focusToolbar', handler);
+      return () => ipcRenderer.removeListener('throng:help:focusToolbar', handler);
+    },
     layout: (top: number) => ipcRenderer.send('throng:help:layout', top),
     ready: () => ipcRenderer.send('throng:help:ready'),
     onState: (cb: (state: { title: string; canGoBack: boolean; canGoForward: boolean }) => void) => {

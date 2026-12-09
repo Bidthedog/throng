@@ -11,6 +11,7 @@ import { NotificationProvider } from '../common/notification.js';
 import { OpenExternalFailedNotice } from '../common/open-external-failed-notice.js';
 import { LinkPromptHost } from '../link-prompt/link-prompt-host.js';
 import { useHelpKey } from './use-help-key.js';
+import { focusToolbarEdge, helpToolbarKey, toolbarStops } from './help-keys.js';
 import { ConfigProvider, useActiveTheme } from '../config/config-store.js';
 import { ThemeProvider } from '../theme/theme-provider.js';
 import { TitleBar } from '../title-bar/title-bar.js';
@@ -72,6 +73,24 @@ function HelpShell(): ReactElement {
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', report);
+    };
+  }, []);
+
+  // 083 — Tab crosses to the guide at this document's edges, and Esc closes the window (help-keys.ts). Bubbling, so a
+  // control that uses either key first keeps it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const action = helpToolbarKey(e, toolbarStops(), document.activeElement);
+      if (!action) return;
+      e.preventDefault();
+      if (action.kind === 'close') window.throng?.help?.close?.();
+      else window.throng?.help?.focusGuide?.(action.edge);
+    };
+    window.addEventListener('keydown', onKey);
+    const stop = window.throng?.help?.onFocusToolbar?.((edge) => focusToolbarEdge(edge));
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      stop?.();
     };
   }, []);
 

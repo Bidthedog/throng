@@ -6,7 +6,21 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { historyStepFor, viewBoundsFor } from '../../src/main/help-window-model.js';
+import { helpKeySignal, historyStepFor, viewBoundsFor } from '../../src/main/help-window-model.js';
+
+describe('the guide page telling the window about a key it leaves (083 slice 1 row 3)', () => {
+  it('reads each signal from a page on the guide scheme', () => {
+    expect(helpKeySignal('throng-help:key:toolbar-first', 'throng-help://app/assets/site.js', 'throng-help')).toBe('toolbar-first');
+    expect(helpKeySignal('throng-help:key:toolbar-last', 'throng-help://app/assets/site.js', 'throng-help')).toBe('toolbar-last');
+    expect(helpKeySignal('throng-help:key:close', 'throng-help://app/assets/site.js', 'throng-help')).toBe('close');
+  });
+
+  it('ignores any other line, and any page not on the scheme', () => {
+    expect(helpKeySignal('throng-help:key:quit', 'throng-help://app/assets/site.js', 'throng-help')).toBeNull();
+    expect(helpKeySignal('hello', 'throng-help://app/assets/site.js', 'throng-help')).toBeNull();
+    expect(helpKeySignal('throng-help:key:close', 'https://example.com/x.js', 'throng-help')).toBeNull();
+  });
+});
 
 const key = (key: string, mods: Partial<{ alt: boolean; control: boolean; meta: boolean; shift: boolean }> = {}) => ({
   type: 'keyDown',
