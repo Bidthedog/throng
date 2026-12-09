@@ -29,7 +29,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
-## 1.0.0-beta5 — 2026-12-08
+## 1.0.0-beta5 — 2026-12-09
 
 ### Added
 
