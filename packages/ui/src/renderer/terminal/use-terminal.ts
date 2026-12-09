@@ -44,6 +44,7 @@ import {
   activateTerminalHyperlink,
   followTerminalLink,
   hoveredLinkFromUri,
+  terminalLinkRequest,
   hyperlinkTargetKind,
   plainClickShowsHint,
   type TerminalLinkDeps,
@@ -165,6 +166,16 @@ export interface TerminalApi {
    * a menu opening (FR-037, FR-155), and its position.
    */
   getHoveredLink(): HoveredLink | null;
+  /**
+   * 083 slice 1 row 11 — every link marked in view, top to bottom, once each: what the body menu's Links submenu
+   * lists, so a link can be followed without the pointer. `label` is the link as the screen shows it.
+   */
+  visibleLinks(): readonly VisibleTerminalLink[];
+}
+
+export interface VisibleTerminalLink {
+  readonly label: string;
+  readonly link: HoveredLink;
 }
 
 export interface UseTerminalOptions {
@@ -741,6 +752,32 @@ export function useTerminal(opts: UseTerminalOptions): void {
         },
         bracketedPaste: () => applicationReadingInput(kitty),
         getHoveredLink: () => hoveredLink,
+        visibleLinks: () => {
+          const seen = new Set<string>();
+          const out: VisibleTerminalLink[] = [];
+          const ordered = [...viewLinks].sort((a, b) => a.range.start.y - b.range.start.y || a.range.start.x - b.range.start.x);
+          for (const mark of ordered) {
+            const link: HoveredLink | null =
+              mark.kind === 'web'
+                ? { kind: 'web', uri: mark.text }
+                : mark.kind === 'osc8'
+                  ? linksEnabled()
+                    ? hoveredLinkFromUri(mark.uri, linkSite(), currentAllowlist())
+                    : null
+                  : {
+                      kind: 'file',
+                      request: terminalLinkRequest({ text: mark.text, kind: 'detectedPath', site: linkSite() }),
+                      ...(mark.position === undefined ? {} : { position: mark.position }),
+                      ...(mark.positionText === undefined ? {} : { positionText: mark.positionText }),
+                    };
+            if (link === null) continue;
+            const label = mark.text + (mark.positionText ?? '');
+            if (seen.has(label)) continue;
+            seen.add(label);
+            out.push({ label, link });
+          }
+          return out;
+        },
       };
       registerTerminalFocus(panelId, opts.apiRef.current);
     }

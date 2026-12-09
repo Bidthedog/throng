@@ -292,7 +292,8 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
         findChord: bound('search.find'),
         // 083 re-plan row 15: Paste shows `terminal.paste`'s live chord, no longer the fixed Ctrl+V.
         pasteChord: bound('terminal.paste'),
-        actions: { copySelection: noop, paste: noop, find: noop },
+        links: ['https://example.com', 'src/app.ts:42'],
+        actions: { copySelection: noop, paste: noop, find: noop, openLink: noop },
       }),
   },
   {

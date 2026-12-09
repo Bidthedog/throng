@@ -179,3 +179,32 @@ describe('the terminal Link menu — Open In ▸ is the File Explorer’s (081 F
   });
 });
 
+// 083 slice 1 row 11 — the Link menu opened only over a hovered link, so a link could not be followed from the keyboard.
+describe('the terminal body menu’s Links submenu', () => {
+  it('lists the links in view, and choosing one opens that link’s Link menu', async () => {
+    const m = await mountBoth();
+    captured.apiRef!.current = {
+      getSelection: () => '',
+      getHoveredLink: () => null,
+      visibleLinks: () => [
+        { label: WRITTEN, link: { kind: 'file', request: { text: WRITTEN, kind: 'detectedPath', panelId: 'p-term', baseDirectory: ROOT } } },
+      ],
+    };
+    rightClickTerminal();
+    await waitFor(() => expect(document.querySelector('[data-testid="menu-item-Links"]')).not.toBeNull());
+    menuItem('Links').click();
+    await waitFor(() => expect(document.querySelector(`[data-testid="menu-item-${WRITTEN}"]`)).not.toBeNull());
+    menuItem(WRITTEN).click();
+    expect(await openInRows()).toContain('New Editor');
+    expect(m.resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws no Links row with no link in view', async () => {
+    await mountBoth();
+    captured.apiRef!.current = { getSelection: () => '', getHoveredLink: () => null, visibleLinks: () => [] };
+    rightClickTerminal();
+    await waitFor(() => expect(document.querySelector('[data-testid="menu-item-Paste"]')).not.toBeNull());
+    expect(document.querySelector('[data-testid="menu-item-Links"]')).toBeNull();
+  });
+});
+

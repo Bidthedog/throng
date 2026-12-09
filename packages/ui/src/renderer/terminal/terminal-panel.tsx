@@ -393,10 +393,13 @@ export function TerminalPanel({
   // result). Rounded to a whole pixel for crisp glyphs.
   const effectiveFontSize = Math.round(font.size * zoomFactor(panelZoomLevel(panel)));
   const apiRef = useRef<TerminalApi | null>(null);
+  // 083 slice 1 row 11 — the Links submenu opens the Link menu, which is built below the body menu.
+  const openTerminalLinkMenuRef = useRef<(x: number, y: number, link: HoveredLink) => void>(() => undefined);
 
   /** The panel's ORDINARY menu — Copy/Paste and the rest. Never carries a link row any more (FR-169). */
   const openContentMenu = useCallback(
     (x: number, y: number, selection: string): void => {
+      const links = apiRef.current?.visibleLinks() ?? [];
       // 033 US5 (T063) — the items live in `terminal-content-menu.ts`, which declares their sections;
       // `ContextMenu` derives the dividers from those. Nothing here decides where a divider goes.
       openMenu(
@@ -406,7 +409,13 @@ export function TerminalPanel({
           selection,
           findChord: firstBinding(keybindings, 'search.find'),
           pasteChord: firstBinding(keybindings, 'terminal.paste'),
+          links: links.map((l) => l.label),
           actions: {
+            openLink: (i) => {
+              const chosen = links[i];
+              // After the row's own click has closed this menu, or the close would take the Link menu with it.
+              if (chosen !== undefined) setTimeout(() => openTerminalLinkMenuRef.current(x, y, chosen.link), 0);
+            },
             copySelection: () => {
               // #290 — the copy symptom: Copy enabled, clipboard unchanged. Record what was sent and
               // whether the write came back, so a log from the fault can tell the two halves apart.
@@ -511,6 +520,7 @@ export function TerminalPanel({
     },
     [openContentMenu, openTerminalLinkMenu],
   );
+  openTerminalLinkMenuRef.current = openTerminalLinkMenu;
 
   useEffect(() => {
     markTerminalRunning(panel.id);

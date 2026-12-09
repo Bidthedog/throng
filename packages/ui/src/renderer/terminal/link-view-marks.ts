@@ -140,7 +140,13 @@ export function createLinkViewMarks(deps: LinkViewMarksDeps): LinkViewMarks {
       for (const candidate of scanned.paths.slice(0, MAX_LINK_CANDIDATES_PER_LINE)) {
         if (taken.some((t) => candidate.start < t.end && t.start < candidate.end)) continue;
         taken.push(candidate);
-        links.push({ kind: 'file', text: candidate.text, range: rangeOf(line, candidate) });
+        links.push({
+          kind: 'file',
+          text: candidate.text,
+          range: rangeOf(line, candidate),
+          ...(candidate.position === undefined ? {} : { position: candidate.position }),
+          ...(candidate.positionText === undefined ? {} : { positionText: candidate.positionText }),
+        });
       }
     }
     for (const osc of deps.oscLinksInView()) {

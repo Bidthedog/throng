@@ -126,6 +126,7 @@ const NO_KEY: Readonly<Record<string, string>> = {
   'Tab › Destroy Tab': NONE,
   'Tab › Destroy other tabs': NONE,
   'Terminal › Copy': TERMINAL_COPY,
+  'Terminal › Links › *': PICK,
   'Cog › Key Bindings': NONE,
   'Cog › Themes': NONE,
   'Cog › Open Logs Folder': NONE,
