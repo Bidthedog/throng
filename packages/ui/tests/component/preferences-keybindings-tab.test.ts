@@ -558,6 +558,66 @@ describe('Reassign moves a chord between two actions (FR-033/034)', () => {
     // And the previous owner loses it.
     expect(map['view.toggleProjects']).toEqual([]);
   });
+
+  it('a conflict stops the capture and puts focus on Reassign, so the keyboard can press it (083 slice 1 row 2)', async () => {
+    const { docs } = recordWrites();
+    const { user } = mountTab();
+
+    screen.getByTestId('binding-view.toggleExplorer-add').focus();
+    await user.keyboard('{Enter}');
+    await screen.findByTestId('capture-modal');
+    press('u', { ctrlKey: true, altKey: true, shiftKey: true });
+
+    const reassign = await screen.findByTestId('capture-reassign');
+    await waitFor(() => expect(reassign).toHaveFocus());
+    // The trap and the button row skip elements with no offsetParent, which jsdom reports for every element; read it
+    // as a browser would (confirm-modality.test.ts).
+    const real = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get(this: HTMLElement): Element | null {
+        return this.parentElement;
+      },
+    });
+    try {
+      // Tab is the dialog's again, not a chord: nothing takes it from the browser, and the capture neither records nor
+      // refuses it. (Where the browser then puts focus, jsdom cannot show; the hand-test covers it.)
+      const live = screen.getByTestId('capture-live').textContent;
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      act(() => {
+        reassign.dispatchEvent(tab);
+      });
+      expect(tab.defaultPrevented).toBe(false);
+      expect(screen.getByTestId('capture-live').textContent).toBe(live);
+      expect(screen.queryByTestId('capture-error')).toBeNull();
+      // The arrows walk the buttons.
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByTestId('capture-retry')).toHaveFocus();
+      await user.keyboard('{ArrowLeft}');
+      expect(reassign).toHaveFocus();
+    } finally {
+      if (real) Object.defineProperty(HTMLElement.prototype, 'offsetParent', real);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent');
+    }
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(lastMap(docs)?.['view.toggleProjects']).toEqual([]));
+    expect(lastMap(docs)?.['view.toggleExplorer']).toEqual(['Ctrl+Shift+Alt+O', 'Ctrl+Shift+Alt+U']);
+  });
+
+  it('Try again clears the conflict and captures the next press', async () => {
+    const { docs } = recordWrites();
+    const { user } = mountTab();
+
+    await user.dblClick(screen.getByTestId('binding-view.toggleExplorer'));
+    await screen.findByTestId('capture-modal');
+    press('u', { ctrlKey: true, altKey: true, shiftKey: true });
+    await user.click(await screen.findByTestId('capture-retry'));
+    expect(screen.queryByTestId('capture-conflict')).toBeNull();
+
+    press('F9', { ctrlKey: true, altKey: true, shiftKey: true });
+    await waitFor(() => expect(lastMap(docs)?.['view.toggleExplorer']).toContain('Ctrl+Shift+Alt+F9'));
+  });
 });
 
 /* ────────────────────────────────────────────────────────────────────────── *
