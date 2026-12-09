@@ -54,7 +54,7 @@ import {
   cleanupTemp,
   markdownOpensInEditor,
 } from './harness.js';
-import { openGotoLine, openQuickOpen, quickOpenRows } from './helpers/navigation.js';
+import { GOTO_LINE_CHORD, QUICK_OPEN_CHORD, openGotoLine, openQuickOpen, quickOpenRows } from './helpers/navigation.js';
 import { writeSettingsAtomic } from './helpers/config-write.js';
 
 /* ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -221,20 +221,46 @@ async function openSettings(app: ElectronApplication, win: Page): Promise<Page> 
 }
 
 /** Open Quick Open, read its input, and close again — the probe both "off" assertions poll. */
+/*
+ * A probe's own waits are short (PROBE_WAIT), and the polls that repeat it are long (PROBE_POLL). With
+ * the 15 s expect default inside a 15 s poll, one chord the window dropped spent the whole poll on its
+ * first probe, never pressed the chord again, and reported only that the poll ran out (macOS, release
+ * run 48210162689). A short wait fails that probe with its own error, and the poll presses again.
+ */
+const PROBE_WAIT = { timeout: 5_000 };
+const PROBE_POLL = 30_000;
+
+/**
+ * A probe for `expect.poll`, which rethrows a probe that throws rather than polling again: a failed
+ * probe dismisses whatever it opened and answers with its error, so the poll retries and, if it runs
+ * out, prints the last error as what it received.
+ */
+function polled(win: Page, probe: (win: Page) => Promise<string>): () => Promise<string> {
+  return () =>
+    probe(win).catch(async (e: unknown) => {
+      await win.keyboard.press('Escape');
+      return `probe failed: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`;
+    });
+}
+
 async function quickOpenInputValue(win: Page): Promise<string> {
-  await openQuickOpen(win);
+  await win.keyboard.press(QUICK_OPEN_CHORD);
+  await expect(win.getByTestId('quickopen')).toBeVisible(PROBE_WAIT);
+  await expect(win.getByTestId('quickopen-input')).toBeFocused(PROBE_WAIT);
   const value = (await inputState(win.getByTestId('quickopen-input'))).value;
   await win.keyboard.press('Escape');
-  await expect(win.getByTestId('quickopen')).toHaveCount(0);
+  await expect(win.getByTestId('quickopen')).toHaveCount(0, PROBE_WAIT);
   return value;
 }
 
 /** The same probe for Go To Line. Requires the editor to be the active panel. */
 async function gotoLineInputValue(win: Page): Promise<string> {
-  await openGotoLine(win);
+  await win.keyboard.press(GOTO_LINE_CHORD);
+  await expect(win.getByTestId('gotoline')).toBeVisible(PROBE_WAIT);
+  await expect(win.getByTestId('gotoline-input')).toBeFocused(PROBE_WAIT);
   const value = (await inputState(win.getByTestId('gotoline-input'))).value;
   await win.keyboard.press('Escape');
-  await expect(win.getByTestId('gotoline')).toHaveCount(0);
+  await expect(win.getByTestId('gotoline')).toHaveCount(0, PROBE_WAIT);
   return value;
 }
 
@@ -406,15 +432,15 @@ test('both toggles live in Editor · Navigation, ship off, and turning them off 
          * costs nothing and changes nothing.
          */
         await expect
-          .poll(() => quickOpenInputValue(win), {
-            timeout: 15_000,
+          .poll(polled(win, quickOpenInputValue), {
+            timeout: PROBE_POLL,
             message: 'Quick Open kept the remembered query after the setting was turned off',
           })
           .toBe('');
 
         await expect
-          .poll(() => gotoLineInputValue(win), {
-            timeout: 15_000,
+          .poll(polled(win, gotoLineInputValue), {
+            timeout: PROBE_POLL,
             message: 'Go To Line kept the remembered number after the setting was turned off',
           })
           .toBe('');
