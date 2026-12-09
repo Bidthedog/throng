@@ -255,9 +255,11 @@ bar, window controls.
     `data-tab-group` walked with Left and Right; the pickers (Quick Open, the tab list) use it, so Tab goes title bar,
     the picker's header control, then the search box, whose Up and Down move the highlighted result with the caret
     left in the box. The results are never a Tab stop of their own.
-21. **While the key binding capture box is open, no app command runs.** `claimModalKeys()` makes
+21. **While the key binding capture box is listening, no app command runs.** `claimModalKeys()` makes
     `shortcutHeldByModal` hold every key, so the window dispatcher stands aside. A press in progress is dropped when
-    the window loses focus, because its keyups go to another window.
+    the window loses focus, because its keyups go to another window. A conflict stops the listening: the claim is
+    released (it is held only while capturing), keys reach the dialog again, and focus goes to **Reassign**, or to
+    **Try again** where no reassign is offered.
 22. **F2 renames and Delete deletes a project category from its header**, as on a project row. Delete asks one
     confirmation, by key or menu, through the same function as the header menu's Delete Category; the default
     category has no Delete.
@@ -270,6 +272,27 @@ bar, window controls.
     draws a ring round its whole surface (a grid, a PDF, a page, a picture); a whole surface it focuses draws no
     outline; a control inside the content keeps its own ring. All of it is the keyboard's: reached with the pointer,
     only the panel's border shows, wherever the click landed.
+24. **Every window gets the same model.** A sub-workspace window mounts `useTabGroups` and `useAppSections` on a root
+    carrying `SECTIONS_ROOT`, as the main window does. The Help window is its own: Tab crosses between its toolbar (a
+    roving group) and the guide page in the view, through `throng:help:focusGuide` / `throng:help:focusToolbar` and
+    `window.__throngFocusEdge` in `site/assets/site.js`; Esc in either closes the window.
+25. **Every reorder a drag offers has a menu row.** Tabs have Move Left and Move Right; projects (within their
+    category) and sub-workspaces have Move Up and Move Down, disabled at the ends. They call the store's own reorder
+    (`common/move-in-list.ts` for the order).
+26. **A delete from the File Explorer keeps the keyboard in the tree**, on the next row not deleted after the last
+    deleted one, else the one before (`explorer/row-after-delete.ts`), when focus was in the tree or was lost.
+27. **A grid selects whole rows on Shift+Space and whole columns on Ctrl+Space**, as Excel does, and the keyboard menu
+    is then the rows' or columns' menu. A workbook's sheets switch on Ctrl+PageDown / Ctrl+PageUp from the grid or the
+    strip; the strip is one roving stop, and every grid menu has a Sheet submenu.
+28. **A focused diagram pans on the arrows**, Shift for a larger step, Home back to the middle. A picture that scrolls
+    keeps its own arrows.
+29. **A terminal's text is reachable from the keyboard.** The body menu lists the links in view (Links ▸), each opening
+    that link's menu. `terminal.selectionMode` (Ctrl+Shift+M) is a mark mode in `terminal/selection-mode.ts`: while
+    it is on every key is the mode's, and focus leaving ends it. `terminal.copy` (Ctrl+Shift+C) is taken only while
+    text is selected, so PSReadLine keeps the key otherwise. Every copy goes through `copy-terminal-text.ts`.
+30. **A preview's text takes a caret on F7** (`preview.caretBrowsing`, `preview/caret-browsing.ts`): the body root is
+    made editable with every edit refused, so the engine's own caret keys move and select. The Markdown, PDF and HTML
+    bodies register their root; a new text preview does the same.
 
 ## Adding something the keyboard must reach
 
@@ -329,6 +352,10 @@ bar, window controls.
 | A panel move from Panel Body Mode left a grid, PDF, HTML, SVG, image or diagram preview ringed under its content, though Enter had drawn it on top | The move focused the panel's registered surface (a preview's outer body host, ringed by an outline) where Enter focuses the content's `data-panel-focus-first` surface | The move enters through `enterPanel`, the function Enter calls |
 | A click in an HTML preview's page left the keyboard ring drawn | The page is the frame's own document, so the press never reached the root's `pointerdown` listener | `frame-input.ts` replays every press in the page as a `pointerdown` on the frame element; any other same-origin frame needs the same |
 | A test's synthetic chord, fired with `window.dispatchEvent`, never reached the capture box | At the window every listener runs in the order it was added, capture or not, so the modal guard heard and stopped the keydown first | Dispatch a synthetic key on `document.activeElement`, where a real key starts |
+| Tab out of the key binding capture box did nothing after a conflict | The claim was still held, and `stopHeldShortcut` prevented every key | Hold the claim only while capturing (rule 21) |
+| A component test of a control hidden by layout passed in jsdom but not in the app | jsdom has no layout: `offsetParent` is null for everything, so a visibility check on it rejects every element there and passes nothing in the app | Test visibility with `checkVisibility` or a class, never `offsetParent` |
+| A submenu leaf that opened another menu opened nothing | The context menu runs the leaf's `onClick` and then closes, which took the new menu with it | Open the second menu on the next tick (`setTimeout(…, 0)`), as the terminal's Links ▸ does |
+| Caret browsing lost the reader's selection | Focusing the root moved the selection | Take the range inside the root before focusing, and put it back after |
 | A forwarded scroll chord left a stray letter in bash (`Hnode`) | Under the kitty protocol `Ctrl+Shift+Home` reaches readline as `\e[1;6H`, which it does not bind, and it inserts the final byte | A test that presses one to read state clears the byte after (Backspace off macOS) |
 
 ## Seeing it in the built app
