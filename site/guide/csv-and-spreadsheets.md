@@ -34,6 +34,8 @@ start editing keeps the arrows for its own caret until you finish.
    previous one.
 2. Press **Enter** or **F2**, or double-click, to edit a cell.
 3. Press **Delete** to clear it.
+4. Press **Shift+Space** to select the whole rows the selection spans, or **Ctrl+Space** for its whole columns. The
+   menu key (**Shift+F10**) then opens the rows' or columns' menu, with **Delete Rows** or **Delete Columns**.
 
 ## Insert rows and columns
 
@@ -119,7 +121,8 @@ The spreadsheet preview opens Excel, LibreOffice and Numbers workbooks without a
 every sheet, with a switcher along the bottom.
 
 1. Click the `.xlsx`, `.xls`, `.ods` or `.numbers` file (or one of their relatives).
-2. Switch sheets with the switcher along the bottom.
+2. Switch sheets with the switcher along the bottom, or with **Ctrl+PageDown** and **Ctrl+PageUp** as in Excel.
+   The grid's menu also lists every sheet under **Sheet**.
 
 > [!NOTE]
 > Workbooks are read-only, and their values are drawn in a muted colour to show it. Select and copy cells, and

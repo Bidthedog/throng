@@ -58,7 +58,7 @@ time you open it.
 1. Use the buttons on its row to reopen or destroy it, or right-click it for **Open**, **Rename**,
    **Change Colour** and **Destroy**.
 2. Double-click its name to rename it, or click its swatch to recolour it.
-3. Drag its grip to reorder the list.
+3. Drag its grip to reorder the list, or choose **Move Up** or **Move Down** on its menu.
 4. From the keyboard, **Tab** past the panel's buttons into the list, move with the arrow keys, **Home** and
    **End**, and press **Enter** to open the highlighted sub-workspace. **Right** and **Left** move between its
    swatch and buttons, and **Escape** goes back to the row.
@@ -77,6 +77,8 @@ together with the main window.
 1. Click a window: it comes to the front on its own, without dragging the others with it.
 2. Close the main window and the sub-workspaces close with it.
 3. Reopen throng: each window comes back at its size and position.
+4. A sub-workspace window takes the keyboard as the main window does: **Tab** walks its tab strip and workspace,
+   and the [keyboard modes](layout.md#move-around-with-the-keyboard) work the same inside it.
 
 > [!NOTE]
 > On macOS, closing a window hides it, as Mac apps do.

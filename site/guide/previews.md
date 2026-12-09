@@ -72,7 +72,9 @@ headings in Markdown, pages in a PDF, rows in a CSV.
 You can paste rendered content into another program, keeping its formatting, or as plain text. Pictures
 and diagrams copy as images.
 
-1. Select what you want, then right-click.
+1. Select what you want, then right-click. To select from the keyboard in a Markdown, PDF or HTML preview, press
+   [F7](../../docs/key-bindings.md#preview.caretBrowsing) for a text caret: the arrows move it, Shift with them
+   selects, and **F7** again puts it away.
 2. Choose **Copy as** › **Rich Text** or **Plain Text**. The one marked **Ctrl+C** is the format the copy format
    setting picks, and the one **Ctrl+C** copies in.
 3. For pictures and diagrams, choose **Copy Image**.

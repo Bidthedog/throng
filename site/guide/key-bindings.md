@@ -38,7 +38,8 @@ once, and every open window picks it up.
 
 1. Click **+** (**Add a binding**) at the end of the command's row, or double-click the row.
 2. Press the new chord.
-3. If another command already has it, throng names that command and offers **Reassign**.
+3. If another command already has it, throng names that command, stops listening, and offers **Reassign**. Choose
+   **Try again** to press a different chord instead.
 
 The new chord is added beside any the command already has. The **×** on a chord removes it.
 
