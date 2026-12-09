@@ -119,6 +119,31 @@ describe('a diagram that fills its panel — a standalone .mmd preview (FR-046a,
   });
 });
 
+// 083 slice 1 row 10 — a zoomed diagram could be panned only with the middle button.
+describe('the arrows pan a focused diagram', () => {
+  it('moves the view a step per arrow, Shift a larger one, and Home puts it back in the middle', () => {
+    const { layer, viewport, button } = mountFilling(800, 300);
+    fireEvent.click(button('Zoom 100%')); // 800×300 at 1:1 in 400×200 → (−200, −50)
+    expect(layer().style.transform).toBe('translate(-200px, -50px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'ArrowRight' });
+    expect(layer().style.transform).toBe('translate(-240px, -50px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'ArrowDown', shiftKey: true });
+    expect(layer().style.transform).toBe('translate(-240px, -250px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(viewport(), { key: 'ArrowUp' });
+    expect(layer().style.transform).toBe('translate(-200px, -210px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'Home' });
+    expect(layer().style.transform).toBe('translate(-200px, -50px) scale(1)');
+  });
+
+  it('leaves a chord with Ctrl, Alt or Cmd to the window', () => {
+    const { layer, viewport } = mountFilling(800, 300);
+    const before = layer().style.transform;
+    expect(fireEvent.keyDown(viewport(), { key: 'ArrowRight', ctrlKey: true })).toBe(true);
+    expect(layer().style.transform).toBe(before);
+  });
+});
+
 /** FR-046m (manual test change request, 2026-10-13) — an inline diagram's box keeps its height. */
 describe('an inline diagram’s box height (FR-046m, 2026-10-13)', () => {
   it('is the fitted drawing’s, and does not change when the diagram is zoomed', () => {
