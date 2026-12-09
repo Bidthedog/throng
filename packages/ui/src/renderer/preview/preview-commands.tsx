@@ -35,6 +35,7 @@ import {
   supportsScrollSync,
 } from '@throng/core';
 import { followFocusedPreviewLink, openPreviewHeadingOutline, printPreviewFromPanel } from './preview-panel-handles.js';
+import { toggleCaretBrowsing } from './caret-browsing.js';
 import { isGridCommand, runCsvGridCommand } from '../grid/grid-commands.js';
 import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { currentEditorPreviewAffordance } from '../editor/editor-preview.js';
@@ -166,6 +167,7 @@ export function PreviewCommands(): null {
           action !== 'preview.toggleSyncScroll' &&
           action !== 'preview.goToHeading' &&
           action !== 'preview.print' &&
+          action !== 'preview.caretBrowsing' &&
           !isGridCommand(action)) ||
         !layout ||
         getActivePane() !== 'workspace'
@@ -211,6 +213,11 @@ export function PreviewCommands(): null {
         if (panel?.kind !== PREVIEW_KIND) return;
         e.preventDefault();
         printPreviewFromPanel(panel.id);
+        return;
+      }
+      if (action === 'preview.caretBrowsing') {
+        // 083 slice 1 row 13 — the active preview's caret, where its body offers one; elsewhere F7 is left alone.
+        if (panel?.kind === PREVIEW_KIND && toggleCaretBrowsing(panel.id)) e.preventDefault();
         return;
       }
       if (action === 'preview.goToHeading') {

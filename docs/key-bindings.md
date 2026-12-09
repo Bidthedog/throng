@@ -681,6 +681,21 @@ Open Print Preview for the active preview, to choose a printer and page settings
 
 Open Print Preview for the active preview (every type but HTML): choose a printer, paper, orientation, margins, scale, centring, pages and copies, see the pages as they will print, then print them or save them as a PDF. It never prints without showing Print Preview first.
 
+### Caret browsing
+
+**Cog › Key Bindings › Navigate**
+
+`preview.caretBrowsing`
+
+Move a text caret through the active preview’s text; Shift+arrows select.
+
+**Default:** `F7` · **Scope:** Preview
+
+Chromium’s and Firefox’s caret browsing key. It puts a text caret in the active preview, at the first text in view or
+in what you have already selected there. The arrows, `Home`, `End` and the word and page keys move it as in an editor,
+with Shift held they select, and the copy key copies. Nothing in the document can be changed. Press `F7` again to put
+the caret away; the selection stays.
+
 The mouse's own back and forward buttons do the same as **Back** and **Forward** over an editor or
 preview panel; they are not a rebindable chord.
 

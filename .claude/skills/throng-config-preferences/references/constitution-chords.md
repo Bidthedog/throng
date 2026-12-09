@@ -103,7 +103,7 @@ its modifiers. Every command has one scope, and the scope names its family:
 ## Outside the families
 
 - **Outside the families:**
-  - function keys (`F2`, `F3` / `Shift+F3`, `F11`, `Shift+F10`, `Ctrl+F5`), which carry
+  - function keys (`F2`, `F3` / `Shift+F3`, `F7`, `F11`, `Shift+F10`, `Ctrl+F5`), which carry
     OS and editor conventions of their own;
   - mouse gestures;
   - **multi-stroke chords** (a first stroke, then a second key, such as `Ctrl+E,W` or

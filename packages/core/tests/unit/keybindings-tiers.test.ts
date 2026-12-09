@@ -295,6 +295,7 @@ describe('the chord-family guard (083 FR-001)', () => {
       'grid.deleteColumns': [],
       // 075 FR-064 — new command, scoped to {preview}.
       'preview.print': ['Ctrl+P'],
+      'preview.caretBrowsing': ['F7'], // 083 slice 1 row 13: new, Chromium's caret browsing key
       // Print… for an editor's document — new command, scoped to {editor}.
       'editor.print': ['Ctrl+P'],
       // 059 FR-041 — unbound.

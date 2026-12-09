@@ -351,6 +351,10 @@
     "menu": "Panel title menu ▸ Print…",
     "vscode": null
   },
+  "preview.caretBrowsing": {
+    "menu": "–",
+    "vscode": null
+  },
   "preview.toggleSyncScroll": {
     "menu": "Panel title menu ▸ Synchronise Scrolling; Editor status bar ▸ Synchronise Scrolling icon; Preview status bar ▸ Synchronise Scrolling icon",
     "vscode": null

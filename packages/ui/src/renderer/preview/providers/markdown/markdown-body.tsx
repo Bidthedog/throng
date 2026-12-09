@@ -73,6 +73,7 @@
  *   never see the keys, and would ignore the binding if it did.
  */
 import { createPortal } from 'react-dom';
+import { registerCaretBrowsing } from '../../caret-browsing.js';
 import {
   useCallback,
   useEffect,
@@ -1304,6 +1305,9 @@ export function MarkdownBody({
     if (drawn === null) return;
     onToggleTaskRef.current?.(taskToggleFor(box, drawn.text));
   }, []);
+
+  // 083 slice 1 row 13 — F7's caret runs through the rendered document.
+  useEffect(() => registerCaretBrowsing(panelId, () => bodyRef.current), [panelId]);
 
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>): void => {

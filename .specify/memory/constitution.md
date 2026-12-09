@@ -5,10 +5,11 @@ Version change: 9.7.0 → 9.8.0 (amendment approved by the maintainer, 2026-12-0
 Bump rationale: MINOR. Spec 083 slice 1 (#442): the terminal gains a keyboard route to its text. `terminal.copy`
                 takes Ctrl+Shift+C, only while text is selected, so the key reaches the shell otherwise; and
                 `terminal.selectionMode` takes Ctrl+Shift+M, Windows Terminal's mark-mode chord. macOS uses Cmd+C and
-                Shift+Cmd+M, which never reach the shell.
+                Shift+Cmd+M, which never reach the shell. Caret browsing in a preview takes F7, Chromium's and
+                Firefox's key, live in previews only.
                 - Not MAJOR: no guarantee is withdrawn.
-                - MINOR, which decides it: two chords join the exhaustive family exceptions, in the terminal's
-                  Ctrl+Shift entry.
+                - MINOR, which decides it: three chords join the exhaustive family exceptions: two in the
+                  terminal's Ctrl+Shift entry, and F7 with the function keys.
 Modified principles: IV. Native Terminal Support, the family exceptions. Detail in the throng-config-preferences
                 skill (references/constitution-chords.md).
 Added sections: none. Removed sections: none.
@@ -218,7 +219,8 @@ modifiers. The binding detail of the rules below is in the `throng-config-prefer
   - **`editor.saveAll` `Ctrl+Shift+S` and `editor.saveAs` `Ctrl+Alt+S`**, kept as a pair by the
     maintainer's decision;
   - **`search.replaceAll` `Ctrl+Alt+Enter`**, live only while an editor's find bar is open;
-  - the function keys **`F2`** (`file.rename`), **`F3` / `Shift+F3`**, **`F11`**, **`Shift+F10`**,
+  - the function keys **`F2`** (`file.rename`), **`F3` / `Shift+F3`**, **`F7`** (`preview.caretBrowsing`, previews
+    only, Chromium's and Firefox's caret browsing key), **`F11`**, **`Shift+F10`**,
     **`Ctrl+Shift+Alt+F4`** (`panel.destroy`) and **`Ctrl+Shift+Alt+F2`** (`tabs.rename`);
   - **`focus.cycle` `Ctrl+`` and `focus.cycleBack` `Ctrl+Shift+``**: Shift only reverses the
     direction of the same pair;

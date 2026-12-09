@@ -272,6 +272,8 @@ export type ActionId =
   | 'preview.goToHeading'
   /* 075 FR-064 — opens Print Preview for the active preview. `preview`-only; never prints directly. */
   | 'preview.print'
+  /** 083 slice 1 row 13 (D2) — caret browsing in the active preview's body, as Chromium and Firefox offer it. */
+  | 'preview.caretBrowsing'
   /*
    * 073 FR-038 — the CSV Preview Editor's insert commands, acting on the focused grid's active cell. Each is
    * also on the grid's row or column menu (every panel action has a menu item, and the reverse).
@@ -593,6 +595,7 @@ export const COMMAND_SCOPES: CommandScopes = {
   'grid.deleteRows': GRID_SURFACES,
   'grid.deleteColumns': GRID_SURFACES,
   'preview.print': PRINT_SURFACES,
+  'preview.caretBrowsing': PRINT_SURFACES,
 };
 
 /** The modifier held to drag a rectangular selection. Platform-keyed, like the chords (FR-017e). */
@@ -826,6 +829,8 @@ const WINDOWS_BINDINGS: PlatformBindings = {
      * {preview} alone and never live in a terminal; macOS derives `Cmd+P`.
      */
     'preview.print': ['Ctrl+P'],
+    // 083 slice 1 row 13 (D2): Chromium's and Firefox's caret browsing key.
+    'preview.caretBrowsing': ['F7'],
     /*
      * Print… for an editor's document — the same chord as the preview's, one command per panel type (Principle IV),
      * on the disjoint {editor} scope, so a terminal still receives `^P`. A brand-new command: the per-read fill

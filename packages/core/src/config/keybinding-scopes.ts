@@ -122,6 +122,7 @@ export const CHORD_SCOPE: Readonly<Record<ActionId, ChordScope>> = {
   'preview.followLink': 'content',
   'preview.goToHeading': 'content',
   'preview.print': 'content',
+  'preview.caretBrowsing': 'content',
   'markdown.toggleSection': 'content',
   'markdown.toggleAll': 'content',
   'markdown.collapseSection': 'content',

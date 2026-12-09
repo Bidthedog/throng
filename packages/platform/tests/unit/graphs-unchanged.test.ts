@@ -61,6 +61,8 @@ const ADDED_AFTER_070 = new Set([
   // 083 slice 1 row 12: the terminal's copy and text-selection commands, new.
   'terminal.copy',
   'terminal.selectionMode',
+  // 083 slice 1 row 13: caret browsing in a preview, new.
+  'preview.caretBrowsing',
 ]);
 
 /**

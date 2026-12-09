@@ -219,7 +219,7 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('previews', 'choose-what-opens-when-you-open-a-file', 'Choose what opens when you open a file'),
   task('previews', 'keep-a-file-and-its-preview-in-step', 'Keep a file and its preview in step', { commands: ['preview.toggleSyncScroll'] }),
   task('previews', 'move-around-a-preview', 'Move around a preview', { commands: ['preview.goToHeading', 'preview.followLink', 'navigate.back', 'navigate.forward'] }),
-  task('previews', 'copy-from-a-preview', 'Copy from a preview'),
+  task('previews', 'copy-from-a-preview', 'Copy from a preview', { commands: ['preview.caretBrowsing'] }),
   task('previews', 'print-a-preview-or-save-it-as-a-pdf', 'Print a preview or save it as a PDF', { commands: ['preview.print'] }),
   task('previews', 'when-a-preview-cannot-show-a-file', 'When a preview cannot show a file'),
   task('markdown', 'write-markdown-and-see-it-rendered', 'Write Markdown and see it rendered', { previewTypes: ['markdown'] }),

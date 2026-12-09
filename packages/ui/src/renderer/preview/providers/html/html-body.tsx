@@ -43,6 +43,7 @@ import { listenToFrameMiddleDrag } from './frame-middle-drag.js';
 import { previewRefreshCount } from '../../refresh-preview.js';
 import { BlockedResourcesNotice, blockedFromViolation } from './blocked-notice.js';
 import './html.css';
+import { registerCaretBrowsing } from '../../caret-browsing.js';
 
 /** The exact sandbox the frame carries (research R6a; pinned by `html-preview.test.ts`). */
 export const HTML_FRAME_SANDBOX = 'allow-same-origin allow-popups';
@@ -241,6 +242,16 @@ export function HtmlBody({
   // Removes the listeners in the frame's current document (another realm: no AbortSignal, see `frame-input.ts`).
   const stopListening = useRef<(() => void) | null>(null);
   useEffect(() => () => stopListening.current?.(), []);
+  // 083 slice 1 row 13 — F7's caret runs through the page, in the frame's own document.
+  useEffect(
+    () =>
+      registerCaretBrowsing(panelId, () => {
+        const frame = frameRef.current;
+        frame?.focus();
+        return frame?.contentDocument?.body ?? null;
+      }),
+    [panelId],
+  );
 
   const onFrameLoad = useCallback((): void => {
     const frame = frameRef.current;

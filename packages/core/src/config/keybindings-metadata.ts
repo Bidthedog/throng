@@ -348,6 +348,12 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Print…',
     'Open Print Preview for the active preview. Previews only.',
   ),
+  chord(
+    'preview.caretBrowsing',
+    'Navigate',
+    'Caret browsing',
+    'Move a text caret through the active preview’s text; Shift+arrows select.',
+  ),
 
   // File Explorer (resolved while the File Explorer pane has focus)
   chord('file.rename', 'File Explorer', 'Rename', 'Rename the selected file or folder.'),
