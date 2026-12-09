@@ -136,7 +136,7 @@ function terminalActionOf(keybindings: Keybindings, e: ChordEventLike): ActionId
 }
 
 /** The commands a terminal's own key handler runs, because they act on that terminal's view or pty. */
-export type TerminalKeyCommand = 'terminal.paste' | 'terminal.pageUp' | 'terminal.pageDown';
+export type TerminalKeyCommand = 'terminal.paste' | 'terminal.pageUp' | 'terminal.pageDown' | 'terminal.copy' | 'terminal.selectionMode';
 
 /**
  * The command a terminal's key handler runs for this keydown instead of handing it to the program, or null.
@@ -153,9 +153,13 @@ export function terminalKeyCommand(
   keybindings: Keybindings,
   e: ChordEventLike,
   programOwnsKeyboard: boolean,
+  /** The terminal holds a selection: only then is `terminal.copy` throng's (083 slice 1 row 12, D3). */
+  hasSelection = false,
 ): TerminalKeyCommand | null {
   const action = terminalActionOf(keybindings, e);
-  if (action === 'terminal.paste') return action;
+  if (action === 'terminal.paste' || action === 'terminal.selectionMode') return action;
+  // With nothing selected the chord reaches the shell: PSReadLine's own Ctrl+Shift+C copies its line.
+  if (action === 'terminal.copy') return hasSelection ? action : null;
   if ((action === 'terminal.pageUp' || action === 'terminal.pageDown') && !programOwnsKeyboard) return action;
   return null;
 }

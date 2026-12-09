@@ -67,7 +67,7 @@ family; **unbound**, no default on any platform.
 | `panel.zoomOut` | `Ctrl+Alt+-` `Ctrl+WheelDown` | = | `Alt+Meta+-` `Meta+WheelDown` | Panel title menu ▸ Zoom ▸ Zoom Out; Preview toolbar ▸ Zoom out icon (picture, PDF, diagram) | – |  |
 | `panel.zoomReset` | `Ctrl+Alt+Numpad0` `Ctrl+Alt+0` `Ctrl+MiddleClick` | = | `Alt+Meta+Numpad0` `Alt+Meta+0` `Meta+MiddleClick` | Panel title menu ▸ Zoom ▸ Reset Zoom; Preview toolbar ▸ Fit / Zoom 100% icon (unverified) | – |  |
 
-## Content (81): one modifier or none
+## Content (83): one modifier or none
 
 | Command | Windows | Linux | macOS | Menu | VS Code | Flags |
 |---|---|---|---|---|---|---|
@@ -139,6 +139,7 @@ family; **unbound**, no default on any platform.
 | `search.replaceCurrent` | `Alt+Enter` | = | `Alt+Enter` | Find bar ▸ Replace match button | Ctrl+Shift+1 |  |
 | `search.toggleCaseSensitive` | `Alt+C` | = | `Alt+Meta+C` | Find bar ▸ Match case | Alt+C |  |
 | `search.toggleWholeWord` | `Alt+W` | = | `Alt+Meta+W` | Find bar ▸ Whole word | Alt+W |  |
+| `terminal.copy` | `Ctrl+Shift+C` | = | `Meta+C` | Terminal body menu ▸ Copy | Ctrl+Shift+C | exception |
 | `terminal.pageDown` | `PageDown` | = | `PageDown` | – | – |  |
 | `terminal.pageUp` | `PageUp` | = | `PageUp` | – | – |  |
 | `terminal.paste` | `Ctrl+Shift+V` | = | `Meta+V` | Terminal body menu ▸ Paste | Ctrl+Shift+V | exception |
@@ -149,6 +150,7 @@ family; **unbound**, no default on any platform.
 | `terminal.scrollPageUp` | `Shift+PageUp` | = | `Shift+PageUp` | – | Shift+PageUp |  |
 | `terminal.scrollToBottom` | `Ctrl+Shift+End` | = | `Meta+End` | – | Ctrl+End (unverified) | exception |
 | `terminal.scrollToTop` | `Ctrl+Shift+Home` | = | `Meta+Home` | – | Ctrl+Home (unverified) | exception |
+| `terminal.selectionMode` | `Ctrl+Shift+M` | = | `Shift+Meta+M` | Terminal body menu ▸ Select Text | – | exception |
 | `terminal.toggleNotifications` | – | = | – | Panel title menu ▸ Terminal notifications; Terminal status bar ▸ Terminal notifications toggle | – | unbound |
 | `terminal.toggleRememberCommand` | – | = | – | Panel title menu ▸ Remember the last running command; Terminal status bar ▸ Remember the last running command toggle | – | unbound |
 | `terminal.toggleRememberDirectory` | – | = | – | Panel title menu ▸ Reopen in the last directory; Terminal status bar ▸ Reopen in the last directory toggle | – | unbound |

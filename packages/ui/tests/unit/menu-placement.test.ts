@@ -37,6 +37,7 @@ const BODY_ROWS = new Set([
   'Copy as',
   'Paste',
   'Select All',
+  'Select Text',
   'Undo',
   'Redo',
   // Edits to the content.

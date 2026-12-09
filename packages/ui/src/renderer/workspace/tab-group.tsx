@@ -1825,7 +1825,7 @@ export function TabGroup(): ReactElement {
         destroyOthers: (id) => void confirmCloseOthers(id),
         step: (id, step) => void stepTab(ws, id, step),
         move: (id, step) => {
-          const at = ws.layout.tabs.findIndex((t) => t.id === id);
+          const at = ws.layout?.tabs.findIndex((t) => t.id === id) ?? -1;
           if (at >= 0) ws.reorderTab(id, at + step);
         },
       },

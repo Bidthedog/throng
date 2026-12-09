@@ -142,6 +142,10 @@ export type ActionId =
   | 'terminal.pageUp'
   | 'terminal.pageDown'
   | 'terminal.paste'
+  /** 083 slice 1 row 12 — copy the terminal's selection; the chord reaches the shell while nothing is selected. */
+  | 'terminal.copy'
+  /** 083 slice 1 row 12 — select text from the keyboard, as Windows Terminal's mark mode. */
+  | 'terminal.selectionMode'
   /**
    * 028 (#163) — redraw the focused terminal deliberately. The user's only cure for a mis-rendered
    * terminal used to be dragging a panel divider a pixel or two: an accidental discovery, dependent
@@ -536,6 +540,8 @@ export const COMMAND_SCOPES: CommandScopes = {
   'terminal.pageUp': TERMINAL_ONLY,
   'terminal.pageDown': TERMINAL_ONLY,
   'terminal.paste': TERMINAL_ONLY,
+  'terminal.copy': TERMINAL_ONLY,
+  'terminal.selectionMode': TERMINAL_ONLY,
   // TERMINAL_ONLY, not PANELS: a redraw has no meaning in an editor or the file tree, and a chord
   // throng consumes never reaches the shell — so the shadow is kept to the one surface that earns it.
   'terminal.redraw': TERMINAL_ONLY,
@@ -882,6 +888,10 @@ const WINDOWS_BINDINGS: PlatformBindings = {
     'terminal.pageDown': ['PageDown'],
     // 083 re-plan D3: paste on Ctrl+Shift+V, the Linux terminals' chord, so Ctrl+V always reaches the shell or program.
     'terminal.paste': ['Ctrl+Shift+V'],
+    // 083 slice 1 row 12 (D1, D3): Windows Terminal's copy and mark-mode chords. Copy takes the key only while text is
+    // selected, so Ctrl+Shift+C reaches the shell otherwise.
+    'terminal.copy': ['Ctrl+Shift+C'],
+    'terminal.selectionMode': ['Ctrl+Shift+M'],
     /*
      * Ctrl+F5 — "hard refresh" in every browser and Visual Studio, so users guess it.
      *
@@ -1096,6 +1106,7 @@ export const MACOS_BINDING_OVERRIDES: Readonly<Record<string, readonly string[]>
   'terminal.scrollToTop': ['Meta+Home'],
   'terminal.scrollToBottom': ['Meta+End'],
   'terminal.paste': ['Meta+V'],
+  'terminal.copy': ['Meta+C'],
   // Option+C and Option+W type characters on macOS; VS Code's find toggles there are Option+Cmd+C and Option+Cmd+W.
   'search.toggleCaseSensitive': ['Alt+Meta+C'],
   'search.toggleWholeWord': ['Alt+Meta+W'],

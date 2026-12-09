@@ -58,6 +58,9 @@ const ADDED_AFTER_070 = new Set([
   'terminal.paste',
   'terminal.pageUp',
   'terminal.pageDown',
+  // 083 slice 1 row 12: the terminal's copy and text-selection commands, new.
+  'terminal.copy',
+  'terminal.selectionMode',
 ]);
 
 /**

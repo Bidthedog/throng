@@ -25,6 +25,8 @@ export interface TerminalContentMenuActions {
   paste: () => void;
   /** v1 review (#732) — open this terminal's find bar (`search.find`). Absent draws no Find row. */
   find?: () => void;
+  /** 083 slice 1 row 12 — start the keyboard selection (`terminal.selectionMode`). Absent draws no Select Text row. */
+  selectText?: () => void;
   /** 083 slice 1 row 11 — open the Link menu for the `index`th of `links`. */
   openLink?: (index: number) => void;
 }
@@ -46,6 +48,10 @@ export interface TerminalContentMenuArgs {
   findChord?: string;
   /** The chord `terminal.paste` is bound to right now, or undefined when it is unbound. */
   pasteChord?: string;
+  /** The chord `terminal.copy` is bound to right now (083 slice 1 row 12), or undefined when it is unbound. */
+  copyChord?: string;
+  /** The chord `terminal.selectionMode` is bound to right now, or undefined when it is unbound. */
+  selectChord?: string;
   /** 083 slice 1 row 11 — the links marked in view, by their text; none draws no Links row. */
   links?: readonly string[];
   actions: TerminalContentMenuActions;
@@ -61,8 +67,20 @@ export function terminalContentMenu(args: TerminalContentMenuArgs): MenuAction[]
     icon: 'copy',
     section: 'content',
     disabled: selection.length === 0,
+    // 083 slice 1 row 12: `terminal.copy` (Ctrl+Shift+C; Cmd+C on macOS), taken only while text is selected.
+    shortcut: args.copyChord,
     onClick: () => actions.copySelection(),
   });
+  if (actions.selectText !== undefined) {
+    const selectText = actions.selectText;
+    items.push({
+      label: 'Select Text',
+      icon: 'selectAll',
+      section: 'content',
+      shortcut: args.selectChord,
+      onClick: () => selectText(),
+    });
+  }
   items.push({
     label: 'Paste',
     icon: 'paste',

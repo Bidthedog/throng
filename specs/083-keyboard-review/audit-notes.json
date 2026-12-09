@@ -435,6 +435,14 @@
     "menu": "Terminal body menu ▸ Paste",
     "vscode": "Ctrl+Shift+V"
   },
+  "terminal.copy": {
+    "menu": "Terminal body menu ▸ Copy",
+    "vscode": "Ctrl+Shift+C"
+  },
+  "terminal.selectionMode": {
+    "menu": "Terminal body menu ▸ Select Text",
+    "vscode": null
+  },
   "terminal.redraw": {
     "menu": "Panel title menu ▸ Refresh / redraw terminal",
     "vscode": null

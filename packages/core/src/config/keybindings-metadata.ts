@@ -624,6 +624,13 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
   chord('terminal.pageUp', 'Terminal', 'Page up', 'Scroll the scrollback up a page while no program is reading input.'),
   chord('terminal.pageDown', 'Terminal', 'Page down', 'Scroll the scrollback down a page while no program is reading input.'),
   chord('terminal.paste', 'Terminal', 'Paste', 'Paste the clipboard into the focused terminal.'),
+  chord('terminal.copy', 'Terminal', 'Copy', 'Copy the focused terminal’s selected text. With nothing selected the key reaches the shell.'),
+  chord(
+    'terminal.selectionMode',
+    'Terminal',
+    'Select text',
+    'Select text in the focused terminal by keyboard: Shift+arrows extend, Enter copies, Esc leaves.',
+  ),
   chord(
     'terminal.redraw',
     'Terminal',

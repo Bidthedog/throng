@@ -156,7 +156,7 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('terminals', 'reopen-in-the-folder-you-were-last-in', 'Reopen in the folder you were last in', { commands: ['terminal.toggleRememberDirectory'] }),
   task('terminals', 'pick-up-where-you-left-off-including-claude-code-sessions', 'Pick up where you left off, including Claude Code sessions', { commands: ['terminal.toggleRememberCommand'] }),
   task('terminals', 'give-terminals-useful-names', 'Give terminals useful names'),
-  task('terminals', 'copy-paste-and-drop-paths', 'Copy, paste and drop paths', { commands: ['terminal.paste'] }),
+  task('terminals', 'copy-paste-and-drop-paths', 'Copy, paste and drop paths', { commands: ['terminal.paste', 'terminal.copy', 'terminal.selectionMode'] }),
   task('terminals', 'search-what-scrolled-past', 'Search what scrolled past', { commands: ['search.find', 'search.findNext', 'search.findPrevious'] }),
   task('terminals', 'scroll-and-know-which-keys-reach-the-shell', 'Scroll, and know which keys reach the shell', { commands: ['terminal.scrollLineUp', 'terminal.scrollLineDown', 'terminal.scrollPageUp', 'terminal.scrollPageDown', 'terminal.scrollToTop', 'terminal.scrollToBottom', 'terminal.pageUp', 'terminal.pageDown'] }),
   task('terminals', 'follow-links-in-terminal-output', 'Follow links in terminal output'),

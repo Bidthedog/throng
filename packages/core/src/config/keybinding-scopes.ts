@@ -151,6 +151,8 @@ export const CHORD_SCOPE: Readonly<Record<ActionId, ChordScope>> = {
   'terminal.pageUp': 'content',
   'terminal.pageDown': 'content',
   'terminal.paste': 'content',
+  'terminal.copy': 'content',
+  'terminal.selectionMode': 'content',
   'terminal.redraw': 'content',
   'terminal.toggleRememberCommand': 'content',
   'terminal.toggleRememberDirectory': 'content',
@@ -214,6 +216,8 @@ export const CHORD_FAMILY_EXCEPTIONS: readonly ChordFamilyException[] = [
   { action: 'terminal.scrollToTop', chord: 'Ctrl+Shift+Home', clause: TERMINAL_CHORDS },
   { action: 'terminal.scrollToBottom', chord: 'Ctrl+Shift+End', clause: TERMINAL_CHORDS },
   { action: 'terminal.paste', chord: 'Ctrl+Shift+V', clause: TERMINAL_CHORDS },
+  { action: 'terminal.copy', chord: 'Ctrl+Shift+C', clause: TERMINAL_CHORDS },
+  { action: 'terminal.selectionMode', chord: 'Ctrl+Shift+M', clause: TERMINAL_CHORDS },
 ];
 
 /** The modifier set a single-stroke token carries, honouring the `+` key's own literal `+`. */

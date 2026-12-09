@@ -50,7 +50,6 @@ const NONE = 'no command, and no key the surface handles, performs it';
 const PICK = 'one entry of a list the user picks from: no key names an entry';
 const SEARCH_SCOPE =
   'search.findInFiles / search.replaceInFiles keep the panel’s scope and term; this row resets the panel to the right-clicked node (043 FR-091)';
-const TERMINAL_COPY = 'Ctrl+C is the shell’s interrupt: a terminal has no copy chord (#142)';
 const NEXT_MARKED = 'focus.nextMarkedPanel walks every project; this row walks this project alone (057 FR-106)';
 const CELL_DIALOG = 'F2 and Enter edit in the cell; no key opens the dialog';
 const GRID_TOGGLE = 'a per-panel view toggle with no command in Key Bindings (073 FR-013, FR-039a)';
@@ -125,7 +124,6 @@ const NO_KEY: Readonly<Record<string, string>> = {
   'Tab › Sync to › *': PICK,
   'Tab › Destroy Tab': NONE,
   'Tab › Destroy other tabs': NONE,
-  'Terminal › Copy': TERMINAL_COPY,
   'Terminal › Links › *': PICK,
   'Cog › Key Bindings': NONE,
   'Cog › Themes': NONE,
