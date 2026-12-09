@@ -559,6 +559,27 @@ describe('renaming a Tab from its menu (migrated from ux-refinements.e2e.ts:249)
   });
 });
 
+describe('Move Left and Move Right on the tab menu (083 slice 1 row 6)', () => {
+  it('move the tab one place along the strip, each disabled at its end', async () => {
+    const { user } = mount();
+    await ready();
+    await user.click(screen.getByTestId('tab-add'));
+    await dismissRename(user);
+    await waitFor(() => expect(chips()).toHaveLength(2));
+    const [first, second] = chipIds();
+
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId(`tab-${first}`) });
+    expect((await screen.findByTestId('menu-item-Move Left')).getAttribute('aria-disabled')).toBe('true');
+    await user.click(screen.getByTestId('menu-item-Move Right'));
+    await waitFor(() => expect(chipIds()).toEqual([second, first]));
+
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId(`tab-${first}`) });
+    expect((await screen.findByTestId('menu-item-Move Right')).getAttribute('aria-disabled')).toBe('true');
+    await user.click(screen.getByTestId('menu-item-Move Left'));
+    await waitFor(() => expect(chipIds()).toEqual([first, second]));
+  });
+});
+
 describe('Destroy other tabs (FR-043, migrated from ux-refinements.e2e.ts:249)', () => {
   it('takes two confirmations and leaves exactly the chosen tab', async () => {
     const { user } = mount();

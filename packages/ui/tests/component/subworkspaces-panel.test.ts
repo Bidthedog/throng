@@ -247,6 +247,27 @@ describe('deleting takes the configured double confirmation', () => {
   });
 });
 
+describe('Move Up and Move Down on the row menu (083 slice 1 row 6)', () => {
+  it('moves the row one place through the reorder the grip uses, each disabled at its end', async () => {
+    const server = makeServer([sw('swA', 'Detached A'), sw('swB', 'Detached B')]);
+    await mount(server);
+    await waitFor(() => expect(names()).toEqual(['Detached A', 'Detached B']));
+
+    fireEvent.contextMenu(screen.getByTestId('subworkspace-item-swA'));
+    expect((await screen.findByTestId('menu-item-Move Up')).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByTestId('menu-item-Move Down'));
+    await waitFor(() =>
+      expect(server.invoke).toHaveBeenCalledWith('subworkspace.reorder', { orderedIds: ['swB', 'swA'] }),
+    );
+    await waitFor(() => expect(names()).toEqual(['Detached B', 'Detached A']));
+
+    fireEvent.contextMenu(screen.getByTestId('subworkspace-item-swA'));
+    expect((await screen.findByTestId('menu-item-Move Down')).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByTestId('menu-item-Move Up'));
+    await waitFor(() => expect(names()).toEqual(['Detached A', 'Detached B']));
+  });
+});
+
 describe('drag-to-reorder by the grip', () => {
   const ROW = 40;
   function layoutRows(): void {
@@ -419,12 +440,19 @@ describe('a sub-workspace’s own menu (083 FR-023)', () => {
     await screen.findByTestId('menu-item-Open');
   };
 
-  it('lists Rename, Change Colour, Open and Destroy, and nothing else', async () => {
+  it('lists Rename, Change Colour, Open, Move Up, Move Down and Destroy, and nothing else', async () => {
     await mount(makeServer([sw('swA', 'A')]));
     await screen.findByTestId('subworkspace-name-swA');
     await rowMenu('swA');
     const labels = [...document.querySelectorAll('[data-testid^="menu-item-"]')].map((el) => el.getAttribute('data-testid'));
-    expect(labels).toEqual(['menu-item-Rename', 'menu-item-Change Colour', 'menu-item-Open', 'menu-item-Destroy']);
+    expect(labels).toEqual([
+      'menu-item-Rename',
+      'menu-item-Change Colour',
+      'menu-item-Open',
+      'menu-item-Move Up',
+      'menu-item-Move Down',
+      'menu-item-Destroy',
+    ]);
   });
 
   it('Open opens it, as its Open button does', async () => {

@@ -1809,6 +1809,8 @@ export function TabGroup(): ReactElement {
       destroyTabDisabled,
       destroyOthersDisabled: layout.tabs.length <= 1,
       stepDisabled: layout.tabs.length <= 1,
+      moveLeftDisabled: layout.tabs.findIndex((t) => t.id === tabId) <= 0,
+      moveRightDisabled: layout.tabs.findIndex((t) => t.id === tabId) >= layout.tabs.length - 1,
       keybindings,
       detach: detach
         ? {
@@ -1822,6 +1824,10 @@ export function TabGroup(): ReactElement {
         destroyTab: (id) => void confirmCloseTab(id),
         destroyOthers: (id) => void confirmCloseOthers(id),
         step: (id, step) => void stepTab(ws, id, step),
+        move: (id, step) => {
+          const at = ws.layout.tabs.findIndex((t) => t.id === id);
+          if (at >= 0) ws.reorderTab(id, at + step);
+        },
       },
     });
 

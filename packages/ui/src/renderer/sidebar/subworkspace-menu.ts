@@ -3,7 +3,11 @@
  * its control or gesture calls. Open is the row's Open button and Enter; Rename is a double-click on the name;
  * Change Colour opens the row's swatch; Destroy is the row's Destroy button, confirmations and all.
  *
- * Sections: content (Rename, Change Colour) · navigate (Open) · destroy (Destroy), drawn in the application's order.
+ * Move Up and Move Down are the keyboard's route to the order the grip's drag sets (083 slice 1 row 6), through the
+ * same reorder; each is disabled at its end of the list.
+ *
+ * Sections: content (Rename, Change Colour) · navigate (Open, Move Up, Move Down) · destroy (Destroy), drawn in the
+ * application's order.
  */
 import type { MenuAction } from '../workspace/context-menu.js';
 
@@ -15,6 +19,10 @@ export interface SubWorkspaceMenuArgs {
   onRename: () => void;
   onChangeColour: () => void;
   onDestroy: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
 }
 
 export function subWorkspaceMenu(args: SubWorkspaceMenuArgs): MenuAction[] {
@@ -22,6 +30,8 @@ export function subWorkspaceMenu(args: SubWorkspaceMenuArgs): MenuAction[] {
     { label: 'Rename', icon: 'rename', section: 'content', onClick: args.onRename },
     { label: 'Change Colour', icon: 'colourPicker', section: 'content', onClick: args.onChangeColour },
     { label: 'Open', icon: 'detach', section: 'navigate', shortcut: OPEN_SHORTCUT, onClick: args.onOpen },
+    { label: 'Move Up', icon: 'moveUp', section: 'navigate', disabled: !args.canMoveUp, onClick: args.onMoveUp },
+    { label: 'Move Down', icon: 'moveDown', section: 'navigate', disabled: !args.canMoveDown, onClick: args.onMoveDown },
     { label: 'Destroy', icon: 'destroy', section: 'destroy', onClick: args.onDestroy },
   ];
 }

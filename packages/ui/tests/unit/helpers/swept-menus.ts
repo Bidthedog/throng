@@ -276,9 +276,11 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
         destroyTabDisabled: false,
         destroyOthersDisabled: false,
         stepDisabled: false,
+      moveLeftDisabled: false,
+      moveRightDisabled: false,
         detach: { subWorkspaces: [{ id: 's1', name: 'Sub One' }], detachToNew: noop, syncToExisting: noop },
         keybindings: ALL_BOUND,
-        actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop },
+        actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop, move: noop },
       }),
   },
   { name: 'Split button', build: () => splitMenuItems('p1', ALL_BOUND, noop) },
@@ -337,6 +339,10 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
     build: () =>
       projectMenu({
         loaded: true,
+        canMoveUp: true,
+        canMoveDown: true,
+        onMoveUp: noop,
+        onMoveDown: noop,
         defaultAction: 'keepRunning',
         onEdit: noop,
         onRename: noop,
@@ -356,7 +362,7 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
     build: () =>
       categoryMenu({ isDefault: false, minimised: false, canMoveUp: true, canMoveDown: true, onRename: noop, onDelete: noop, onToggleMinimised: noop, onMoveUp: noop, onMoveDown: noop }),
   },
-  { name: 'Sub-workspace', build: () => subWorkspaceMenu({ onOpen: noop, onRename: noop, onChangeColour: noop, onDestroy: noop }) },
+  { name: 'Sub-workspace', build: () => subWorkspaceMenu({ onOpen: noop, onRename: noop, onChangeColour: noop, onDestroy: noop, canMoveUp: true, canMoveDown: true, onMoveUp: noop, onMoveDown: noop }) },
   { name: 'Notifications panel', build: () => buildPanelMenu({ order: 'newest', onSetOrder: noop, onDismissAll: noop, minimised: false, onToggleMinimise: noop, hasEntries: true }) },
   {
     name: 'Notification',

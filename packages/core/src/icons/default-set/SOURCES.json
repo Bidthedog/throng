@@ -413,10 +413,10 @@
       "lucide": "refresh-cw"
     },
     "navigateBack": {
-      "lucide": "arrow-left"
+      "lucide": "move-left"
     },
     "navigateForward": {
-      "lucide": "arrow-right"
+      "lucide": "move-right"
     },
     "openInBrowser": {
       "lucide": "external-link"
@@ -639,6 +639,12 @@
     },
     "opensInDefaultProgram": {
       "lucide": "monitor-up"
+    },
+    "moveLeft": {
+      "lucide": "move-left"
+    },
+    "moveRight": {
+      "lucide": "move-right"
     }
   }
 }

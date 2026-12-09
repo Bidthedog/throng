@@ -806,7 +806,24 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
    *  a focused row reach the SAME handler through `menu.open`'s activeElement redirect (T075). */
   const openProjectMenu = (e: { preventDefault(): void; clientX: number; clientY: number }, project: ProjectDto): void => {
     e.preventDefault();
+    // The project's category, in the order drawn: Move Up and Move Down swap it with its neighbour there.
+    const own = rows.find((r) => r.kind === 'project' && r.project.id === project.id);
+    const ownCategory = own?.kind === 'project' ? own.categoryId : project.categoryId;
+    const siblings = rows.flatMap((r) => (r.kind === 'project' && r.categoryId === ownCategory ? [r.project.id] : []));
+    const at = siblings.indexOf(project.id);
+    const moveBy = (step: -1 | 1): void => {
+      const neighbour = siblings[at + step];
+      if (neighbour === undefined) return;
+      const order = projects.map((p) => p.id);
+      const [i, j] = [order.indexOf(project.id), order.indexOf(neighbour)];
+      [order[i], order[j]] = [neighbour, project.id];
+      void reorderProjects(order);
+    };
     const items = projectMenu({
+      canMoveUp: at > 0,
+      canMoveDown: at !== -1 && at < siblings.length - 1,
+      onMoveUp: () => moveBy(-1),
+      onMoveDown: () => moveBy(1),
       loaded: loadedIds.has(project.id),
       // FR-081 — read at open time, so a Preferences change shows on the next open with no restart.
       defaultAction: settings.projects.unloadTerminalAction,
