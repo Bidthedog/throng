@@ -476,6 +476,34 @@ describe('DataGrid context menu', () => {
     fireEvent.contextMenu(g.root);
     expect(g.onContextMenu).toHaveBeenCalledOnce();
   });
+
+  // 083 slice 1 row 8 — no key selected a whole row or column, and the keyboard menu was always the cell's.
+  it('Shift+Space selects the rows of the selection, and the keyboard menu is then the row menu', () => {
+    const g = setup();
+    g.key('ArrowDown');
+    g.key('ArrowDown', { shiftKey: true });
+    g.key(' ', { shiftKey: true });
+    expect(g.onSelectionChange).toHaveBeenLastCalledWith({ anchor: { row: 1, col: 0 }, active: { row: 2, col: 0 }, rows: true });
+    asKeyboardMenu(() => fireEvent.contextMenu(g.root, { clientX: 1, clientY: 1 }));
+    expect(g.onContextMenu.mock.calls[0]![0]).toEqual({ kind: 'row', row: 2 });
+    expect(g.onCommitEdit).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+Space selects the columns of the selection, and the keyboard menu is then the column menu', () => {
+    const g = setup();
+    g.key('ArrowRight');
+    g.key(' ', { ctrlKey: true });
+    expect(g.onSelectionChange).toHaveBeenLastCalledWith({ anchor: { row: 49, col: 1 }, active: { row: 0, col: 1 } });
+    asKeyboardMenu(() => fireEvent.contextMenu(g.root, { clientX: 1, clientY: 1 }));
+    expect(g.onContextMenu.mock.calls[0]![0]).toEqual({ kind: 'column', col: 1 });
+  });
+
+  it('a select-all keeps the cell menu', () => {
+    const g = setup();
+    g.key('a', { ctrlKey: true });
+    asKeyboardMenu(() => fireEvent.contextMenu(g.root, { clientX: 1, clientY: 1 }));
+    expect(g.onContextMenu.mock.calls[0]![0]).toMatchObject({ kind: 'cell' });
+  });
 });
 
 describe('DataGrid column resize (FR-006)', () => {

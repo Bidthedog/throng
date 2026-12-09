@@ -1069,10 +1069,24 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   const openKeyboardMenu = (): void => {
     lastKeyboardMenu.current = Date.now();
-    const { row, col } = selRef.current.active;
-    const el = rootRef.current?.querySelector(`[data-grid-cell][data-row="${row}"][data-col="${col}"]`);
-    const r = (el ?? rootRef.current)?.getBoundingClientRect();
-    openMenu({ kind: 'cell', row, col }, { x: r?.left ?? 0, y: r?.bottom ?? 0 });
+    const cur = selRef.current;
+    const { row, col } = cur.active;
+    const near = (selector: string): { x: number; y: number } => {
+      const r = (rootRef.current?.querySelector(selector) ?? rootRef.current)?.getBoundingClientRect();
+      return { x: r?.left ?? 0, y: r?.bottom ?? 0 };
+    };
+    // 083 slice 1 row 8 — whole rows or whole columns selected (Shift+Space, Ctrl+Space, the gutter, the letters): the
+    // keyboard opens their menu, as a right-click on their header does, so Delete Rows and Delete Columns are reachable.
+    if (cur.rows) {
+      openMenu({ kind: 'row', row }, near(`[data-grid-rowheader][data-row="${row}"]`));
+      return;
+    }
+    const whole = selectedColumns(cur, dataRows, dataCols);
+    if (whole && !(whole.left === 0 && whole.right >= dataCols - 1)) {
+      openMenu({ kind: 'column', col }, near(`[data-grid-colheader][data-col="${col}"]`));
+      return;
+    }
+    openMenu({ kind: 'cell', row, col }, near(`[data-grid-cell][data-row="${row}"][data-col="${col}"]`));
   };
 
   const onContextMenuEvent = (e: ReactMouseEvent<HTMLDivElement>): void => {
@@ -1164,6 +1178,15 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           return;
         }
       }
+    }
+
+    // 083 slice 1 row 8 — Excel's keys for the rows (Shift+Space) or the columns (Ctrl+Space) the selection spans. The
+    // Control key on every platform: Cmd+Space is the system's.
+    if (e.key === ' ' && !e.altKey && !e.metaKey && e.shiftKey !== e.ctrlKey) {
+      consume();
+      const cur = selRef.current;
+      commitSel(e.shiftKey ? selectRow(cur.active.row, cur) : selectColumn(cur.active.col, dataRows, cur), false);
+      return;
     }
 
     let move: GridMoveKey | null = null;
