@@ -115,7 +115,9 @@ describe('replaying what a terminal kept', () => {
   it('shows the panel only once the replay has been applied', async () => {
     mountTerminal();
     await waitFor(() => expect(container.classList.contains('terminal-replaying')).toBe(true));
-    await waitFor(() => expect(container.classList.contains('terminal-replaying')).toBe(false), { timeout: 5000 });
+    // The order is the claim, not the speed: xterm parses a slice per timer turn, and on a loaded hosted macOS runner
+    // the replay took past 5 s where it takes 0.1 s here (release run 48190120858).
+    await waitFor(() => expect(container.classList.contains('terminal-replaying')).toBe(false), { timeout: 20_000 });
     expect(xterm().buffer.active.length).toBeGreaterThan(2000);
-  });
+  }, 30_000);
 });
