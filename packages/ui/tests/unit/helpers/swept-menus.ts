@@ -228,7 +228,7 @@ export const csv = (target: CsvGridMenuArgs['target'], copied: CsvGridMenuArgs['
     actions: new Proxy({} as CsvGridMenuArgs['actions'], { get: () => noop }),
   });
 export const sheet = (target: CsvGridMenuArgs['target']): MenuAction[] =>
-  spreadsheetMenu({ target, sel: target.kind === 'corner' ? everyCell : gridSel, rowCount: 5, colCount: 5, keybindings: ALL_BOUND, copyFormat: 'rich', toggles: GRID_TOGGLES, actions: { copy: noop, selectAll: noop, goToRow: noop, columnWidth: noop, resetWidth: noop, fitColumns: noop } });
+  spreadsheetMenu({ target, sel: target.kind === 'corner' ? everyCell : gridSel, rowCount: 5, colCount: 5, keybindings: ALL_BOUND, copyFormat: 'rich', toggles: GRID_TOGGLES, sheets: [{ name: 'Data', current: true }, { name: 'Notes', current: false }], actions: { copy: noop, selectAll: noop, goToRow: noop, showSheet: noop, columnWidth: noop, resetWidth: noop, fitColumns: noop } });
 
 export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
   { name: 'Explorer file', build: () => explorer('file', 'src/app.ts') },

@@ -60,6 +60,7 @@ const BODY_ROWS = new Set([
   'Go to Heading…',
   'Go to Row…',
   'Go to Page…',
+  'Sheet',
   // How the body draws it.
   'Word Wrap',
   'View Whitespace',
