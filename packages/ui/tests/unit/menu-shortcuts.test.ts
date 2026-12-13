@@ -118,7 +118,6 @@ const NO_KEY: Readonly<Record<string, string>> = {
   'Panel header › Copy details': NONE,
   'Panel header › Clear panel type': NONE,
   'Panel header › Open in Editor': NONE,
-  'Panel header › Refresh': NONE,
   'Panel header › Edit Long Cells in Dialog': NONE,
   'Tab › Sync to › *': PICK,
   'Tab › Destroy Tab': NONE,

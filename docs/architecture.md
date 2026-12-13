@@ -747,6 +747,12 @@ only a preview panel id, never a folder, and containment is checked twice: once 
 spelling, and again on the realpath'd file and root, so a symlink or junction cannot reach outside
 the project.
 
+Each image a page loads over that protocol is also recorded against its preview
+(`preview-asset-watch.ts`): main watches the image's folder, and when the file's modified time or size
+changes, or the file appears or goes, sends the preview a new `assetRevision`. The Markdown and HTML
+bodies put that revision, plus the panel's Refresh count, on their image URLs, so the image is fetched
+again while the document's text and the reader's place stay as they were.
+
 **Wikilinks and embeds** are resolved by main in one batch per render (`resolveWikiTargets`): each
 target's candidates, from the document's folder then the project root, come from core's
 `wikiCandidates`, and the first that exists wins. That one answer governs the link's click, hover text,

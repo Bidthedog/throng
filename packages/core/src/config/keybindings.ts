@@ -268,6 +268,8 @@ export type ActionId =
   | 'preview.goToHeading'
   /* 075 FR-064 — opens Print Preview for the active preview. `preview`-only; never prints directly. */
   | 'preview.print'
+  /* #849 — re-read the active preview's document and every image it shows, keeping the reader's place. `preview`-only. */
+  | 'preview.refresh'
   /*
    * 073 FR-038 — the CSV Preview Editor's insert commands, acting on the focused grid's active cell. Each is
    * also on the grid's row or column menu (every panel action has a menu item, and the reverse).
@@ -388,6 +390,8 @@ const GO_TO_HEADING_SURFACES = new Set<DispatchScope>(['preview']);
 const GRID_SURFACES = new Set<DispatchScope>(['preview']);
 /** 075 FR-064 — Print… is live in a preview only: never in an editor, a terminal or File Explorer. */
 const PRINT_SURFACES = new Set<DispatchScope>(['preview']);
+/** #849 — Refresh is live in a preview only; a terminal's Ctrl+F5 is its own Redraw, on a disjoint scope. */
+const PREVIEW_REFRESH_SURFACES = new Set<DispatchScope>(['preview']);
 /**
  * The scope of every registered command (016, FR-017b0). Declared here, beside the chords, so a
  * new command cannot be added without answering "where is this live?" — the completeness test
@@ -587,6 +591,7 @@ export const COMMAND_SCOPES: CommandScopes = {
   'grid.deleteRows': GRID_SURFACES,
   'grid.deleteColumns': GRID_SURFACES,
   'preview.print': PRINT_SURFACES,
+  'preview.refresh': PREVIEW_REFRESH_SURFACES,
 };
 
 /** The modifier held to drag a rectangular selection. Platform-keyed, like the chords (FR-017e). */
@@ -820,6 +825,12 @@ const WINDOWS_BINDINGS: PlatformBindings = {
      * {preview} alone and never live in a terminal; macOS derives `Cmd+P`.
      */
     'preview.print': ['Ctrl+P'],
+    /*
+     * #849 — Refresh for a preview: the chord the terminal's Redraw uses (`terminal.redraw`), so one chord means "draw
+     * this again" across panel types, each on its own disjoint scope. Bare F5 stays unbound, as it is for terminals.
+     * A brand-new command: the per-read fill supplies it to saved installs, no bump. macOS takes Shift+Cmd+F5.
+     */
+    'preview.refresh': ['Ctrl+F5'],
     /*
      * Print… for an editor's document — the same chord as the preview's, one command per panel type (Principle IV),
      * on the disjoint {editor} scope, so a terminal still receives `^P`. A brand-new command: the per-read fill
@@ -1068,7 +1079,7 @@ export function ctrlToMeta(token: string): string {
  * - Reserved by macOS ({@link MACOS_RESERVED_CHORDS}): `focus.cycle`/`focus.cycleBack` keep Windows' own Ctrl+backtick,
  *   because Cmd+backtick is macOS's window switcher; `search.replace` takes Option+Cmd+F, the Mac convention, because
  *   Cmd+H hides the app; the Markdown fold chords keep Ctrl+M (Cmd+M minimises; their scope never includes a terminal);
- *   `terminal.redraw` takes Shift+Cmd+F5, because Cmd+F5 turns VoiceOver on.
+ *   `terminal.redraw` and `preview.refresh` take Shift+Cmd+F5, because Cmd+F5 turns VoiceOver on.
  * - Taken from macOS's own text navigation, which Option+Arrow drives in every text field: `navigate.back`/`forward`
  *   take Cmd+[ and Cmd+] (the Mac convention for back and forward), and the column-select moves take
  *   Ctrl+Shift+Option+Arrow, so Option+Arrow and Shift+Option+Arrow still move and select by word.
@@ -1092,6 +1103,7 @@ export const MACOS_BINDING_OVERRIDES: Readonly<Record<string, readonly string[]>
   'markdown.collapseAllInside': ['Ctrl+M,Shift+S'],
   'markdown.expandAllInside': ['Ctrl+M,Shift+E'],
   'terminal.redraw': ['Shift+Meta+F5'],
+  'preview.refresh': ['Shift+Meta+F5'],
   // Cmd never reaches the shell, so macOS keeps Cmd+Home / Cmd+End and pastes on Cmd+V.
   'terminal.scrollToTop': ['Meta+Home'],
   'terminal.scrollToBottom': ['Meta+End'],

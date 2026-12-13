@@ -60,6 +60,8 @@ export interface PreviewPanelState {
    * away; `undefined` until an update carries one, which reads as "every file change is a navigation".
    */
   navigationSeq?: number;
+  /** #848 — main's count of changes to the images this run's page shows (`PreviewUpdate.assetRevision`), kept like `navigationSeq`. */
+  assetRevision?: number;
 }
 
 /**
@@ -122,6 +124,7 @@ export function applyPreviewUpdate(update: PreviewUpdate, source: ViewStateSourc
   if (previous !== undefined && update.revision <= previous.revision) return false;
   // 044 T177 — the count main last named; an update that carries none leaves the one held.
   const navigationSeq = update.navigationSeq ?? previous?.navigationSeq;
+  const assetRevision = update.assetRevision ?? previous?.assetRevision;
   /*
    * 048 FR-084 (review R3) — the attach answer to a view shown again, at a revision it missed while hidden. The
    * place it carries is the one this view stored when it detached; tagged `'attach'` it would read as an
@@ -148,6 +151,7 @@ export function applyPreviewUpdate(update: PreviewUpdate, source: ViewStateSourc
     // Present only when main set it; an update without one keeps the reader where they are (FR-024).
     ...(reattach ?? (update.viewState !== undefined ? { viewState: update.viewState, viewStateSource: source } : {})),
     ...(navigationSeq !== undefined ? { navigationSeq } : {}),
+    ...(assetRevision !== undefined ? { assetRevision } : {}),
   };
   states.set(update.panelId, next);
   emit();

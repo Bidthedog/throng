@@ -52,7 +52,7 @@ import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { releasePreviewView } from '../preview/forget-preview-panel.js';
 import { requestPreviewOpen } from '../preview/open-preview.js';
 import { runPreviewEditorRoute } from '../preview/open-in-editor.js';
-import { refreshPreviewPanel } from '../preview/refresh-preview.js';
+import { runPreviewRefresh } from '../preview/refresh-preview.js';
 import { toggleSyncScroll } from '../preview/sync-scroll-toggle.js';
 import { shownPreviewFailure, shownPreviewFailureFacts } from '../preview/preview-notice.js';
 import { useEditorPreviewAffordance } from '../editor/editor-preview.js';
@@ -1026,12 +1026,8 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
                 navigateForward: () => {
                   void navigatePanelHistory(wsRef.current, panel.id, 'forward');
                 },
-                // 044 FR-028 — re-read the source now, ignoring the update delay.
-                refreshPreview: () => {
-                  void refreshPreviewPanel(panel.id).catch((error: unknown) =>
-                    console.error('[preview] refresh failed', error),
-                  );
-                },
+                // 044 FR-028 — re-read the source now, ignoring the update delay. #849: `preview.refresh` runs the same.
+                refreshPreview: () => runPreviewRefresh(panel.id),
                 // 044 FR-015b — the SAME function the status bar's button and the body menu's row run; it
                 // reads parented-or-standalone from the store when chosen, so both rows reach it.
                 openInEditor: () =>

@@ -86,6 +86,7 @@ import type { EditorService, LoadResult } from './editor-service.js';
 import type { MovePair } from './files-service.js';
 import type { PreviewLookup, PreviewRunRef } from './preview-protocol.js';
 import { namesPath } from './shared-file-watcher.js';
+import { assetSignatureFrom, PreviewAssetWatch } from './preview-asset-watch.js';
 import { EXTERNAL_DELETE_SETTLE_MS } from './external-delete-settle.js';
 
 /**
@@ -191,7 +192,7 @@ export interface PreviewServiceDeps {
   /** `EditorService.load` — the standalone read path (FR-025). */
   reader: Pick<EditorService, 'load'>;
   /** `size` (074 FR-012) — optional, so a harness without it simply skips the provider size cap. */
-  fs: Pick<IFileSystem, 'exists' | 'stat' | 'realpath'> & Partial<Pick<IFileSystem, 'size'>>;
+  fs: Pick<IFileSystem, 'exists' | 'stat' | 'realpath'> & Partial<Pick<IFileSystem, 'size' | 'modifiedAt'>>;
   fileWatcher: IFileWatcher;
   /** Read live: a changed delay, max wait, size limit or provider toggle applies to the next use. */
   settings: () => AppSettings;
@@ -265,6 +266,10 @@ interface PreviewRun {
    * move (undo, redo) brings the path back inside, or a navigation moves the run to a file of its project.
    */
   movedOut: boolean;
+  /** #848 — the images this run's page loaded, followed on disk; created by the first asset request. */
+  assets?: PreviewAssetWatch;
+  /** #848 — how many times one of those images changed, sent on every update once it is above 0. */
+  assetRevision?: number;
 }
 
 /**
@@ -345,6 +350,27 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
   run(previewPanelId: string): PreviewRunRef | undefined {
     const run = this.runs.get(previewPanelId);
     return run && { projectRoot: run.projectRoot, filePath: run.filePath, providerId: run.providerId };
+  }
+
+  /**
+   * #848 — the run's page loaded the asset at `absPath`: follow it, so a change to the image on disk sends the run's
+   * viewers a new `assetRevision` (and nothing else changes: the document is not re-read for it).
+   */
+  assetRequested(previewPanelId: string, absPath: string): void {
+    const run = this.runs.get(previewPanelId);
+    if (!run) return;
+    run.assets ??= new PreviewAssetWatch(this.deps.fileWatcher, assetSignatureFrom(this.deps.fs.modifiedAt?.bind(this.deps.fs)), () => {
+      if (this.runs.get(run.panelId) !== run) return; // a run that has ended
+      run.assetRevision = (run.assetRevision ?? 0) + 1;
+      this.emit(run, null);
+    });
+    run.assets.add(absPath);
+  }
+
+  /** #848 — stop following the images of the page the run showed: it moved to another file, or ended. */
+  private dropAssets(run: PreviewRun): void {
+    run.assets?.dispose();
+    run.assets = undefined;
   }
 
   /**
@@ -1177,6 +1203,7 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
     leavingIndex: number | undefined,
   ): void {
     this.snapshotFoldOnLeave(run, leavingIndex);
+    this.dropAssets(run);
     // 073 T035 — the run's own grid document (clean: a dirty one never moves, see `holdsUnsavedGridDocument`)
     // is released once the run has left it, so the file it held reads as having no document again (FR-060).
     const leftGridDocument = this.ownGridDocument(run);
@@ -1755,6 +1782,7 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
 
   private dropRun(run: PreviewRun): void {
     run.scheduler?.cancel();
+    this.dropAssets(run);
     if (run.source.kind === 'disk') run.source.watch.dispose();
     this.clearDeleteSettle(run);
     run.readSeq += 1;
@@ -1803,6 +1831,7 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
     };
     if (run.source.kind === 'document' && isGridDocumentId(run.source.documentPanelId)) update.ownsDocument = true;
     if (viewState !== undefined) update.viewState = viewState;
+    if (run.assetRevision !== undefined) update.assetRevision = run.assetRevision;
     return update;
   }
 

@@ -67,6 +67,12 @@ export interface PreviewUpdate {
    */
   navigationSeq?: number;
   /**
+   * #848 — how many times an image this run's page loaded from the asset route has changed, appeared or gone on
+   * disk. A body puts it on its asset URLs, so the browser fetches the image again; the document's own text is not
+   * re-read for it. Absent until the first such change (read as 0).
+   */
+  assetRevision?: number;
+  /**
    * 073 data-model §3 — the run follows a document the preview itself opened (a CSV Preview Editor's grid
    * document): `parent` is `null` because no editor holds it, and `dirty` is that document's. Absent = false.
    */

@@ -8,14 +8,15 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMarkdownRenderer } from '../../src/renderer/preview/providers/markdown/markdown-renderer.js';
 import { MarkdownBody } from '../../src/renderer/preview/providers/markdown/markdown-body.js';
 import type { PreviewBodyProps } from '../../src/renderer/preview/provider-view.js';
 import { findHeading } from '../../src/renderer/preview/link-dom.js';
-import { COLD, mountMarkdownPreview } from './helpers/mount-preview-panel.js';
+import { __resetPreviewRefreshes, refreshPreviewPanel } from '../../src/renderer/preview/refresh-preview.js';
+import { COLD, README, mountMarkdownPreview, previewUpdate } from './helpers/mount-preview-panel.js';
 
 const HOSTILE = resolve(process.cwd(), 'packages/ui/tests/fixtures/preview/hostile.md');
 const ROOT = 'D:/proj';
@@ -33,6 +34,7 @@ const img = (fragment: DocumentFragment): HTMLImageElement => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  __resetPreviewRefreshes(); // a Refresh in one test must not name a revision on the next one's images
   document.body.replaceChildren();
 });
 
@@ -64,6 +66,62 @@ describe('a relative image resolves against the document and is served by throng
     expect(image.hasAttribute('src')).toBe(false);
     expect(image.getAttribute('alt')).toBe('outside');
     expect(image.hasAttribute('data-throng-alt')).toBe(true);
+  });
+});
+
+// #848 — an image changed on disk is fetched again: the body's image revision rides on a project image's URL. A remote
+// image keeps its own URL, and a live edit with no new revision keeps the project image's.
+describe('an image changed on disk is named by a new URL (#848)', () => {
+  it('puts the revision on a project image and never on a remote one', () => {
+    const out = createMarkdownRenderer().render('![a](a.png) ![b](https://example.test/b.png)', {
+      panelId: 'pv-1',
+      docPath: DOC,
+      projectRoot: ROOT,
+      remoteImages: true,
+      imageRevision: 3,
+    }).fragment;
+    const [local, remote] = [...out.querySelectorAll('img')];
+    expect(local!.getAttribute('src')).toBe('throng-preview://asset/pv-1/docs/a.png?rev=3');
+    expect(remote!.getAttribute('src')).toBe('https://example.test/b.png');
+  });
+
+  it('gives every copy of a shown image a new URL when the update carries a new asset revision', async () => {
+    const text = 'Before ![pic](a.png) and ![again](a.png) after\n';
+    const srcOf = (alt: string): string => screen.getByAltText(alt).getAttribute('src') ?? '';
+    const m = await mountMarkdownPreview(text);
+    try {
+      await screen.findByAltText('pic', {}, COLD);
+      const first = srcOf('pic');
+      const edited = text.replace('after', 'later');
+      m.push(previewUpdate({ panelId: m.id, filePath: README, providerId: 'markdown', revision: 5, content: { kind: 'text', text: edited } }));
+      await screen.findByText(/later/);
+      expect(srcOf('pic'), 'a live edit names the same URL').toBe(first);
+
+      m.push(previewUpdate({ panelId: m.id, filePath: README, providerId: 'markdown', revision: 6, content: { kind: 'text', text: edited }, assetRevision: 1 }));
+
+      await waitFor(() => expect(srcOf('pic')).not.toBe(first));
+      expect(srcOf('pic')).toMatch(/^throng-preview:\/\/asset\/[^/]+\/a\.png\?rev=\d+$/);
+      expect(srcOf('again')).toBe(srcOf('pic'));
+    } finally {
+      m.unmount();
+    }
+  });
+
+  // #849 — Refresh reloads the document and its images, so the images get a new URL though the text is unchanged.
+  it('gives a shown image a new URL after a Refresh', async () => {
+    const text = 'Before ![pic](a.png) after\n';
+    const m = await mountMarkdownPreview(text);
+    try {
+      const first = (await screen.findByAltText('pic', {}, COLD)).getAttribute('src');
+      const same = previewUpdate({ panelId: m.id, filePath: README, providerId: 'markdown', revision: 7, content: { kind: 'text', text } });
+      vi.mocked(window.throng!.preview!.refresh).mockResolvedValueOnce({ update: same } as never);
+      await act(async () => {
+        await refreshPreviewPanel(m.id);
+      });
+      await waitFor(() => expect(screen.getByAltText('pic').getAttribute('src')).not.toBe(first));
+    } finally {
+      m.unmount();
+    }
   });
 });
 

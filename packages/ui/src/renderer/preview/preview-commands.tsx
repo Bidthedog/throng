@@ -58,6 +58,7 @@ import {
 } from './open-preview.js';
 import { resolveKeydown } from '../config/chord-key.js';
 import { panelModalOpen } from '../common/modal-store.js';
+import { runPreviewRefresh } from './refresh-preview.js';
 
 /**
  * Whether `panel` shows the Synchronise Scrolling toggle (FR-122a), decided as its surfaces decide it: an
@@ -166,6 +167,7 @@ export function PreviewCommands(): null {
           action !== 'preview.toggleSyncScroll' &&
           action !== 'preview.goToHeading' &&
           action !== 'preview.print' &&
+          action !== 'preview.refresh' &&
           !isGridCommand(action)) ||
         !layout ||
         getActivePane() !== 'workspace'
@@ -211,6 +213,14 @@ export function PreviewCommands(): null {
         if (panel?.kind !== PREVIEW_KIND) return;
         e.preventDefault();
         printPreviewFromPanel(panel.id);
+        return;
+      }
+      if (action === 'preview.refresh') {
+        // #849 — the title menu's Refresh, from the keyboard: the same function, for the active preview. Elsewhere the
+        // key is left alone (a terminal's Ctrl+F5 is its own Redraw, on a disjoint scope).
+        if (panel?.kind !== PREVIEW_KIND) return;
+        e.preventDefault();
+        runPreviewRefresh(panel.id);
         return;
       }
       if (action === 'preview.goToHeading') {

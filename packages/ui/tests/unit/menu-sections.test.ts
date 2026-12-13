@@ -1433,6 +1433,8 @@ describe('a preview panel’s header menu draws exactly contracts/menus-and-cont
     expect(find('Back')?.disabled).toBe(true);
     expect(find('Forward')?.disabled ?? false).toBe(false);
     expect(find('Refresh')?.icon).toBe('refresh');
+    // #849 — the row shows the chord that runs the same Refresh (`preview.refresh`).
+    expect(find('Refresh')?.shortcut).toBe('Ctrl+F5');
     expect(find('Open in Editor')?.icon).toBe('editorPanel');
 
     for (const label of ['Refresh', 'Open in Editor', 'Forward', 'Find in File Explorer', 'Open in OS Explorer', 'Close Panel']) {

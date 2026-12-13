@@ -47,6 +47,7 @@ import { PREVIEW_PROVIDER_VIEWS } from '../../../src/renderer/preview/providers/
 import { PreviewCommands } from '../../../src/renderer/preview/preview-commands.js';
 import { setActivePane } from '../../../src/renderer/workspace/active-pane.js';
 import { __resetPreviewStore } from '../../../src/renderer/preview/preview-store.js';
+import { __resetPreviewRefreshes } from '../../../src/renderer/preview/refresh-preview.js';
 
 export const PROJECT = 'proj-1';
 export const ROOT = 'D:/proj';
@@ -212,7 +213,10 @@ export async function mountMarkdownPreview(
   // The store is per window and module-level: every mount here reuses panel id `p1`, and a previous
   // test's revision would make this mount's attach look stale.
   // 050 R26 — a REMOUNT keeps the window's store: the preview store outlives the panel's view.
-  if (!opts.keepPreviewStore) __resetPreviewStore();
+  if (!opts.keepPreviewStore) {
+    __resetPreviewStore();
+    __resetPreviewRefreshes();
+  }
   __resetPreviewOpenStore();
   const providerId = opts.providerId ?? 'markdown';
   const updateListeners = new Set<(u: PreviewUpdate) => void>();

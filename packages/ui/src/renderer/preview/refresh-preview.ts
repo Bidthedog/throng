@@ -23,6 +23,28 @@ export function previewRefreshCount(panelId: string): number {
   return refreshes.get(panelId) ?? 0;
 }
 
+/**
+ * #848, #849 — the revision a body names on its asset URLs: this window's Refresh count for the panel plus main's
+ * count of changes to the images it shows. Either moving gives every image a new URL, so the browser fetches it
+ * again; a live edit of the document moves neither, and fetches nothing.
+ */
+export function previewImageRevision(panelId: string, assetRevision: number | undefined): number {
+  return previewRefreshCount(panelId) + (assetRevision ?? 0);
+}
+
+/**
+ * #849 — the Refresh command, for every route that runs it: the title menu's Refresh row and `preview.refresh`'s
+ * chord. A failure is logged, never thrown at the menu or the key handler.
+ */
+export function runPreviewRefresh(panelId: string): void {
+  void refreshPreviewPanel(panelId).catch((error: unknown) => console.error('[preview] refresh failed', error));
+}
+
+/** Tests only: forget every panel's Refresh count, as a fresh window holds none. */
+export function __resetPreviewRefreshes(): void {
+  refreshes.clear();
+}
+
 /** Ask main to refresh `panelId`'s preview and apply its answer. `false` with no preview bridge. */
 export async function refreshPreviewPanel(panelId: string): Promise<boolean> {
   const bridge = window.throng?.preview;

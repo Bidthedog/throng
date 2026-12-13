@@ -156,10 +156,13 @@ function displayTarget(raw: string): string {
   return stripBidiControls(shown);
 }
 
-/** `relPath` as a `throng-preview://asset/` URL: the panel id and every segment percent-encoded. */
-export function assetUrl(panelId: string, relPath: string): string {
+/**
+ * `relPath` as a `throng-preview://asset/` URL: the panel id and every segment percent-encoded. #848 — a `revision`
+ * above 0 rides on it as `?rev=`, so an image changed on disk, or a Refresh, gives the image a new URL to fetch.
+ */
+export function assetUrl(panelId: string, relPath: string, revision = 0): string {
   const path = relPath.split('/').map(encodeURIComponent).join('/');
-  return `throng-preview://asset/${encodeURIComponent(panelId)}/${path}`;
+  return `throng-preview://asset/${encodeURIComponent(panelId)}/${path}${revision > 0 ? `?rev=${revision}` : ''}`;
 }
 
 /** Per-render state the hooks read. `null` outside a `sanitize` call. */
@@ -290,7 +293,7 @@ export function createSanitiser(root: WindowLike = window): MarkdownSanitiser {
         ? ({ kind: 'blocked' } as const)
         : resolvePreviewImage(src, { docPath: env.docPath, projectRoot: env.projectRoot, remoteImages: env.remoteImages });
     if (image.kind === 'project' && env !== undefined) {
-      node.setAttribute('src', assetUrl(env.panelId, image.relPath));
+      node.setAttribute('src', assetUrl(env.panelId, image.relPath, env.imageRevision));
     } else if (image.kind === 'remote') {
       node.setAttribute('src', image.url);
     } else {
