@@ -99,6 +99,14 @@ const CROSSES: readonly Case[] = [
   { line: String.raw`(see [D:\a b\c])`, spans: [String.raw`D:\a b\c`], why: 'nested: `(see …)` holds no path, the inner `[…]` does' },
   { line: String.raw`([C:\my dir\x])`, spans: [String.raw`C:\my dir\x`], why: 'nested, both enclosing the same path' },
   { line: String.raw`(C:\a (b)\c d)`, spans: [String.raw`C:\a (b)\c d`], why: 'brackets pair by depth, so the outer pair holds the whole path' },
+  // #845: a comma is a path character, so a known extension ends an enclosure's path only when more words follow it
+  { line: '(/a/b/c, d.pdf)', spans: ['/a/b/c, d.pdf'], why: '#845: `/a/b/c,` carries no known extension, so the enclosure holds the whole name' },
+  { line: String.raw`X (D:\my notes\x), then go.`, spans: [String.raw`D:\my notes\x`], why: '#845: no word ends in a known extension, so the enclosure still needs no terminator' },
+  // #845 review: a known extension cuts only when no separator follows it, so a folder named `Node.js` stays inside
+  { line: '`' + String.raw`C:\Users\me\Node.js Projects\app\index.ts` + '`', spans: [String.raw`C:\Users\me\Node.js Projects\app\index.ts`], why: '#845: backticks keep a path whose folder ends in a known extension' },
+  { line: '`/home/u/Next.js App/src/page.tsx`', spans: ['/home/u/Next.js App/src/page.tsx'], why: '#845: the same, POSIX form' },
+  { line: 'cd "/Users/me/Vue.js app/src"', spans: ['/Users/me/Vue.js app/src'], why: '#845: quotes keep a folder named for an extension' },
+  { line: String.raw`(C:\me\Node.js Projects\a.md, see above)`, spans: [String.raw`C:\me\Node.js Projects\a.md`], why: '#845: the last extension word before the prose ends it' },
   { line: String.raw`D:\a "b c.md"`, spans: [String.raw`D:\a`, 'b c.md'], why: 'the scan never takes a quote; the quoted text is its own span' },
   // ── rule 2, curly braces ──
   { line: String.raw`{C:\my dir\a.md}`, spans: [String.raw`C:\my dir\a.md`], why: 'braces enclose like any bracket' },
@@ -146,6 +154,17 @@ const STAYS: readonly Case[] = [
   { line: String.raw`C:\a.txt C:\b.txt`, spans: [String.raw`C:\a.txt`, String.raw`C:\b.txt`], why: 'two anchored tokens' },
   { line: '/usr/bin and /etc', spans: ['/usr/bin', '/etc'], why: 'the scan never takes a word that begins an anchored path' },
   { line: String.raw`D:\temp https://example.com/x.md`, spans: [String.raw`D:\temp`], why: 'the scan never takes a URL, even one ending `.md`' },
+  // #845: inside an enclosure, the first word ending in a known extension ends the path, as rule 3 does outside one
+  { line: 'X (/a/b/c-d.pdf, foo into the bar), then go.', spans: ['/a/b/c-d.pdf'], why: '#845: the prose after `.pdf,` is not part of the path' },
+  { line: 'Print X v1.1 (/a/b/c-d.pdf, foo into the bar and baz put away, foo back out after), then go.', spans: ['/a/b/c-d.pdf'], why: '#845, Claude Code sample' },
+  { line: 'X (/a/b/c-d.pdf foo), then go.', spans: ['/a/b/c-d.pdf'], why: '#845: no comma needed, the known extension ends it' },
+  { line: String.raw`X (C:\x\y.pdf, some words), then go.`, spans: [String.raw`C:\x\y.pdf`], why: '#845: drive form' },
+  { line: String.raw`(\\share\x\y.pdf, some words)`, spans: [String.raw`\\share\x\y.pdf`], why: '#845: UNC form' },
+  { line: '(./x/y.md, some words)', spans: ['./x/y.md'], why: '#845: announced relative' },
+  { line: '[~/x/y.md and more]', spans: ['~/x/y.md'], why: '#845: home-relative, square brackets' },
+  { line: '(/a/b/c-d.ts:12, foo bar)', spans: ['/a/b/c-d.ts'], why: '#845: a positioned known extension ends it too' },
+  { line: String.raw`"C:\x\y.md and more"`, spans: [String.raw`C:\x\y.md`], why: '#845: quotes follow the same rule as brackets' },
+  { line: '(/a/b,c/d.pdf)', spans: ['/a/b,c/d.pdf'], why: '#845: a comma inside a path is kept' },
   { line: String.raw`(see D:\temp here)`, spans: [String.raw`D:\temp`], why: '`(see …)` holds no path, so the default applies inside it' },
   { line: String.raw`(D:\a b\c`, spans: [String.raw`D:\a`], why: 'unbalanced `(`: no enclosure, no terminator' },
   { line: String.raw`D:\a b\c)`, spans: [String.raw`D:\a`], why: 'unbalanced `)`: no enclosure, no terminator' },
