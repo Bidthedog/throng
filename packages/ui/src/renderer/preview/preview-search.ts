@@ -23,6 +23,7 @@
 import { countOf, indexFrom, NO_MATCHES, seedFrom, stepIndex, type MatchModes, type Match, type SearchCount } from '@throng/core';
 import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
+import { scrollNodeIntoView } from './node-reveal.js';
 import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, type TextModelNode } from './preview-search-model.js';
 import { logExpected } from '@throng/core';
 
@@ -342,7 +343,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
 
   /**
    * FR-040 (reveal), then bring the current match into view — a no-op with no current match. Skips
-   * ITS OWN `scrollIntoView` when `revealBeforeScroll` reports it started a reveal (T050): the match's
+   * ITS OWN scroll (`scrollNodeIntoView`) when `revealBeforeScroll` reports it started a reveal (T050): the match's
    * element is still `hidden` until the fold state reaches the DOM, and the panel finishes the scroll
    * once it does.
    */
@@ -353,8 +354,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     if (!start) return;
     const node = start.node as unknown as Node;
     if (revealBeforeScroll(node)) return;
-    const el = node.nodeType === 1 ? (node as unknown as Element) : node.parentElement;
-    el?.scrollIntoView({ block: 'center' });
+    scrollNodeIntoView(node);
   };
 
   return {
@@ -462,9 +462,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       model = buildPreviewTextModel(h as unknown as TextModelNode);
       const start = locate(model, m.from);
       if (!start) return;
-      const node = start.node as unknown as Node;
-      const el = node.nodeType === 1 ? (node as unknown as Element) : node.parentElement;
-      el?.scrollIntoView({ block: 'center' });
+      scrollNodeIntoView(start.node as unknown as Node);
     },
 
     scrolled(): void {

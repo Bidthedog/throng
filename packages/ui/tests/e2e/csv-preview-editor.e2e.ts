@@ -20,6 +20,17 @@ import { openApp, createProject, cleanupTemp, type OpenApp } from './harness.js'
 
 const CSV = 'name,note\r\n"Smith, J","said ""hi"""\r\nLee,plain\r\n';
 
+/**
+ * #856 — wider and taller than any panel: every value is unique, so each Find below has exactly one match. Row 6 holds
+ * `edge<c>Q` in every column (the test picks the column at run time, from where the panel's edge falls), row 5 column
+ * 1 holds `west1Q`, and column 0 holds `rowA<r>Z`.
+ */
+const WIDE_COLS = 40;
+const WIDE_ROWS = 60;
+const WIDE_CSV = Array.from({ length: WIDE_ROWS }, (_, r) =>
+  Array.from({ length: WIDE_COLS }, (_, c) => (r === 6 ? `edge${c}Q` : r === 5 && c === 1 ? 'west1Q' : c === 0 ? `rowA${r}Z` : `v${r}x${c}`)).join(','),
+).join('\n') + '\n';
+
 let shared: OpenApp | undefined;
 let root = '';
 
@@ -31,6 +42,7 @@ test.beforeAll(async () => {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['first sheet']]), 'Alpha');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['second sheet']]), 'Beta');
   writeFileSync(join(root, 'book.xlsx'), XLSX.write(wb, { bookType: 'xlsx', type: 'buffer' }) as Buffer);
+  writeFileSync(join(root, 'wide.csv'), WIDE_CSV);
   shared = await openApp();
   await createProject(shared.win, 'CsvPreview', root);
 });
@@ -88,4 +100,99 @@ test('a CSV cell edited in the grid saves only that field, and a workbook previe
   await expect(firstCell()).toHaveText('second sheet');
   await win.keyboard.press('Enter');
   await expect(win.getByLabel('Cell value')).toHaveCount(0);
+});
+
+/*
+ * #856 — Find reveals its match the way the grid reveals a cell. Only a real engine lays the grid out: the sticky row
+ * numbers and locked column drawn over the cells, the scrollbar, and which element is on top at a point. jsdom lays
+ * nothing out, so a reveal there cannot be told from no reveal at all.
+ */
+test('Find in a CSV Preview brings each match fully into view, clear of a locked column, and leaves one in view alone', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+  const win = shared!.win;
+  const id = await previewFromTree(win, 'wide.csv');
+  const grid = win.getByTestId(`csv-grid-${id}`);
+  const cell = (r: number, c: number) => grid.locator(`[data-grid-cell][data-row="${r}"][data-col="${c}"]`);
+  await expect(cell(1, 0)).toHaveText('rowA1Z', { timeout: 8000 });
+  const scroller = grid.locator('.data-grid__scroller');
+  const scroll = () => scroller.evaluate((s) => ({ left: s.scrollLeft, top: s.scrollTop }));
+  /**
+   * Whether the start of the cell's text is what a reader sees there: not under the row numbers, a locked column or a
+   * scrollbar. Its start, not its centre: a panel narrower than a column cannot show the whole cell.
+   */
+  const onTopAtStart = (r: number, c: number) =>
+    cell(r, c).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + 8, box.top + box.height / 2)?.closest('[data-grid-cell]');
+      return top === el;
+    });
+  /** Whether the current match's frame is drawn inside the cell. */
+  const framedOn = (r: number, c: number) =>
+    cell(r, c).evaluate((el) => {
+      const frame = document.querySelector('.preview-match-frame--current');
+      if (frame === null) return false;
+      const f = frame.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const x = f.left + f.width / 2;
+      const y = f.top + f.height / 2;
+      return x > box.left && x < box.right && y > box.top && y < box.bottom;
+    });
+  const bar = win.getByTestId(`find-bar-${id}`);
+  // Every query has one match, so the count reads the same before and after a new one lands: clear it first, so the
+  // count can only read "1 of 1" again once the new query has run.
+  const find = async (value: string) => {
+    await bar.getByTestId('find-input').fill('');
+    await expect(bar.getByTestId('find-count')).not.toHaveText(/of/);
+    await bar.getByTestId('find-input').fill(value);
+    await expect(bar.getByTestId('find-count')).toHaveText(/^1 of 1$/);
+  };
+
+  // The first column on row 6 whose cell is drawn but not wholly inside the window: to the right, off screen.
+  const offRight = await grid.evaluate((g) => {
+    const s = g.querySelector('.data-grid__scroller')!.getBoundingClientRect();
+    const cells = [...g.querySelectorAll<HTMLElement>('[data-grid-cell][data-row="6"]')];
+    const past = cells.find((c) => c.getBoundingClientRect().right > s.right - 20);
+    return past ? Number(past.getAttribute('data-col')) : -1;
+  });
+  expect(offRight, 'a drawn column reaches past the right edge').toBeGreaterThan(0);
+  await cell(2, 1).click();
+  await win.keyboard.press('ControlOrMeta+F');
+  await expect(bar).toBeVisible();
+  await find(`edge${offRight}Q`);
+  await expect.poll(() => onTopAtStart(6, offRight), { timeout: 4000 }).toBe(true);
+  // The current match's outline follows the grid's scroll: it is drawn on the match, not where the cell was before.
+  await expect.poll(() => framedOn(6, offRight), { timeout: 4000 }).toBe(true);
+  // …and when the reader scrolls the grid by hand: a frame left behind would outline whatever cell scrolled under it.
+  await scroller.evaluate((s) => {
+    s.scrollLeft -= 30;
+  });
+  await expect.poll(() => framedOn(6, offRight), { timeout: 4000 }).toBe(true);
+
+  // With the first column locked, a match to the left is revealed beside the locked column, not under it.
+  await win.getByTestId(`preview-lock-column-${id}`).click();
+  await scroller.evaluate((s, at) => {
+    s.scrollLeft = at;
+  }, await cell(6, 4).evaluate((el) => (el as HTMLElement).offsetLeft));
+  await expect(cell(5, 1)).toBeAttached();
+  await find('west1Q');
+  await expect.poll(() => onTopAtStart(5, 1), { timeout: 4000 }).toBe(true);
+  await expect.poll(() => framedOn(5, 1), { timeout: 4000 }).toBe(true);
+  await win.getByTestId(`preview-lock-column-${id}`).click();
+
+  // A match already in full view does not move the grid at all.
+  await scroller.evaluate((s) => {
+    s.scrollLeft = 0;
+    s.scrollTop = 0;
+  });
+  const lastInView = await grid.evaluate((g) => {
+    const s = g.querySelector('.data-grid__scroller')!.getBoundingClientRect();
+    const rows = [...g.querySelectorAll<HTMLElement>('[data-grid-cell][data-col="0"]')].filter((c) => c.getBoundingClientRect().bottom < s.bottom - 20);
+    return Math.max(...rows.map((c) => Number(c.getAttribute('data-row'))));
+  });
+  expect(lastInView).toBeGreaterThan(6);
+  const before = await scroll();
+  await find(`rowA${lastInView}Z`);
+  await bar.getByTestId('find-next').click();
+  await expect(bar.getByTestId('find-count')).toHaveText(/^1 of 1$/);
+  expect(await scroll()).toEqual(before);
+  await win.keyboard.press('Escape');
 });

@@ -18,13 +18,46 @@ export function registerNodeRevealer(root: Element, reveal: (node: Node) => bool
   };
 }
 
-/** Open what the nearest registered body folds around `node`; whether anything was. */
-export function revealNodeAt(node: Node): boolean {
+/** The callback the nearest root registered in `registry` for `node`, if any. */
+function nearest(registry: WeakMap<Element, (node: Node) => boolean>, node: Node): ((node: Node) => boolean) | undefined {
   let el: Element | null = node instanceof Element ? node : node.parentElement;
   while (el !== null) {
-    const reveal = revealers.get(el);
-    if (reveal !== undefined) return reveal(node);
+    const found = registry.get(el);
+    if (found !== undefined) return found;
     el = el.parentElement;
   }
-  return false;
+  return undefined;
+}
+
+/** Open what the nearest registered body folds around `node`; whether anything was. */
+export function revealNodeAt(node: Node): boolean {
+  return nearest(revealers, node)?.(node) ?? false;
+}
+
+/*
+ * #856 — a body that lays its content out itself (a virtualised grid, with its sticky row numbers and locked first row
+ * and column) brings a node into view its own way: `scrollIntoView` knows nothing of what the grid draws over its cells,
+ * so it can leave a match under a locked column, and it moves a match already in view. A scroller answers `true` when
+ * it has scrolled the node into view; `false` leaves the node to the default.
+ */
+const scrollers = new WeakMap<Element, (node: Node) => boolean>();
+
+/** Register `scroll` as the way everything under `root` is brought into view. Returns the call that removes it. */
+export function registerNodeScroller(root: Element, scroll: (node: Node) => boolean): () => void {
+  scrollers.set(root, scroll);
+  return () => {
+    if (scrollers.get(root) === scroll) scrollers.delete(root);
+  };
+}
+
+/**
+ * Bring `node` into view: through the nearest registered body's own scroller, or, under none (or one that declines it),
+ * centred by `scrollIntoView`. Every route that brings a preview's node into view — find's current match, a Find in
+ * Files match revealed — comes through here.
+ */
+export function scrollNodeIntoView(node: Node): void {
+  if (nearest(scrollers, node)?.(node) === true) return;
+  // By node type, not `instanceof`: a node in an HTML Preview's frame is an element of that frame's realm.
+  const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  el?.scrollIntoView({ block: 'center' });
 }

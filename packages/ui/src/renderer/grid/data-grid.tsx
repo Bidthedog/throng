@@ -75,6 +75,7 @@ import {
 } from './grid-selection.js';
 import { CELL_PADDING_X, fitColumnWidth, wrappedLineCount, type MeasureText } from './fit.js';
 import { primaryModifierHeld } from '../config/host-modifiers.js';
+import { registerNodeScroller } from '../preview/node-reveal.js';
 import { isKeyboardMenu } from '../workspace/keyboard-menu.js';
 import './grid.css';
 
@@ -723,6 +724,23 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     },
     [colV, gutterW, headerH, lockFirstColumn, lockFirstRow, rowH, rowV, viewport, widthOf],
   );
+
+  // #856 — a preview's Find (and a Find in Files match revealed) brings a cell's text into view through the grid's own
+  // reveal: clear of the header, the row numbers and a locked first row or column, and not moved when already in view.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    return registerNodeScroller(root, (node) => {
+      const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+      const cellEl = el?.closest<HTMLElement>('[data-grid-cell]');
+      if (!cellEl || !root.contains(cellEl)) return false;
+      const row = Number(cellEl.dataset['row']);
+      const col = Number(cellEl.dataset['col']);
+      if (!Number.isInteger(row) || !Number.isInteger(col)) return false;
+      ensureVisible(row, col);
+      return true;
+    });
+  }, [ensureVisible]);
 
   const commitSel = useCallback(
     (next: GridSelection, reveal = true): void => {
