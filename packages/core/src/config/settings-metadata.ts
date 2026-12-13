@@ -1125,7 +1125,7 @@ export const SETTINGS_METADATA: MetadataRegistry = [
     key: 'editor.links.knownFileExtensions',
     label: 'File extensions that end a spaced path',
     description:
-      'Extensions that mark where an unquoted path with spaces ends, in terminals and editors.',
+      'Extensions that mark where a path with spaces ends, in terminals and editors.',
     group: 'Editor',
     subgroup: 'Links',
     control: 'array',

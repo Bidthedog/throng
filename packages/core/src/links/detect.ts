@@ -33,7 +33,9 @@ import type { LinkCandidate, LinkPosition, Span } from './types.js';
  *  1. DEFAULT. A path stops at the first space; bare tokens keep rules A – D.
  *  2. ENCLOSED. Backticks, a matched `"…"` or `'…'`, or a matched `()`, `<>`, `[]`, `{}` hold one
  *     candidate, spaces and all, when their trimmed contents look like a path by rules A – D (FR-179e);
- *     otherwise the enclosure is ignored and its contents obey the default. Brackets pair by depth and
+ *     otherwise the enclosure is ignored and its contents obey the default. The candidate ends at the first
+ *     word that ends in a KNOWN extension (#845), so `(/a/b.pdf, more words)` is `/a/b.pdf`; with no such
+ *     word before the last, the contents are taken whole and need no terminator. Brackets pair by depth and
  *     the innermost pair holding a path wins. A quote or backtick opens only at the start of the line,
  *     after whitespace or after an opening bracket, so an apostrophe (`it's`) never opens one.
  *  3. SCAN. A token that is anchored or contains a separator scans forward word by word across SINGLE
@@ -294,13 +296,49 @@ function enclosedReadings(line: string, from: number, to: number, options: Detec
   let end = to;
   while (start < end && /\s/.test(line[start])) start += 1;
   while (end > start && /\s/.test(line[end - 1])) end -= 1;
-  const found: LinkCandidate[] = [];
+  let found: LinkCandidate[] = [];
   if (end > start) emitReadings(found, line.slice(start, end), start, looksLikePath);
   // The readings first: the sentence rule re-scans the whole contents, and contents that read as no path (a JSON
   // object, a parenthesised clause) are an empty answer either way. Asked first, it made every bracket pair on a line
   // of nested brackets re-scan its contents — ten times the line's own cost (2026-11-21, a CSV of JSON documents).
-  if (found.length === 0 || holdsASentence(line.slice(start, end), options)) return [];
+  if (found.length === 0) return [];
+  // #845: contents that start like a path end at the first word carrying a known extension, as rule 3's scan does
+  // outside an enclosure. Asked only of contents that already read as a path, for the same cost reason.
+  const pathEnd = knownExtensionEnd(line, start, end, options.knownExtensions ?? KNOWN_FILE_EXTENSIONS);
+  if (pathEnd < end) {
+    found = [];
+    emitReadings(found, line.slice(start, pathEnd), start, looksLikePath);
+    if (found.length === 0) return [];
+  }
+  if (holdsASentence(line.slice(start, end), options)) return [];
   return found;
+}
+
+/**
+ * #845: where an enclosure's path ends. The first word of the contents `[start, end)` that ends in a KNOWN extension
+ * ends it, so `(/a/b.pdf, foo into the bar)` is `/a/b.pdf` and not the clause. Only a known extension cuts: a trailing
+ * separator does not (`"\\host\folder one\ folder"` is one name), and contents with no such word before their last are
+ * taken whole (`(D:\my notes\x)`, `(/a/b/c, d.pdf)`). A comma is a path character, so it never cuts on its own.
+ */
+function knownExtensionEnd(line: string, start: number, end: number, known: ReadonlySet<string>): number {
+  const words = /\S+/g;
+  words.lastIndex = start;
+  let word: RegExpExecArray | null;
+  while ((word = words.exec(line)) !== null) {
+    const wordEnd = word.index + word[0].length;
+    if (wordEnd >= end) break;
+    if (endsInKnownExtension(word[0], known)) return wordEnd;
+  }
+  return end;
+}
+
+/** A word, with its edge punctuation and position suffix off, whose last segment ends in a known extension. */
+function endsInKnownExtension(word: string, known: ReadonlySet<string>): boolean {
+  const text = trim(word).text;
+  const base = splitPosition(text)?.base ?? text;
+  const last = base.slice(Math.max(base.lastIndexOf('/'), base.lastIndexOf('\\')) + 1);
+  const dot = last.lastIndexOf('.');
+  return dot > 0 && known.has(last.slice(dot + 1).toLowerCase());
 }
 
 /** FR-188f: two default-rule paths in `text` with a word belonging to neither between them. */

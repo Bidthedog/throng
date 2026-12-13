@@ -1872,11 +1872,11 @@ Each entry is a URI scheme, the part before the colon in `mailto:` or `slack://`
 
 `editor.links.knownFileExtensions`
 
-Extensions that mark where an unquoted path with spaces ends, in terminals and editors.
+Extensions that mark where a path with spaces ends, in terminals and editors.
 
 **Default:** The extensions throng ships with · **Values:** A list, each with or without its leading dot, any case; may be empty
 
-A program often prints a path with spaces without quoting it, such as `D:\My Files\report final.pdf`. throng reads such a path as one link up to an extension in this list, so the whole path is clickable rather than only `D:\My`. Each entry is taken with or without its leading dot, and in any case. An empty list means an unquoted path ends at its first space. Once you have edited it, extensions added in a later release do not appear in it.
+A program often prints a path with spaces without quoting it, such as `D:\My Files\report final.pdf`. throng reads such a path as one link up to an extension in this list, so the whole path is clickable rather than only `D:\My`. A path in brackets or quotes ends at one too, so `(D:\My Files\report.pdf, see page 2)` links only the path; brackets or quotes around a path with no such extension still hold the whole of it. Each entry is taken with or without its leading dot, and in any case. An empty list means an unquoted path ends at its first space. Once you have edited it, extensions added in a later release do not appear in it.
 
 ### Navigation
 
