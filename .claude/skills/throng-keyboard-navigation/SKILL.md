@@ -121,7 +121,8 @@ bar, window controls.
    - **Tab in Panel Body Mode loops inside the body** (`keepTabInPanel`), skipping a status bar drawn inside it. An
      HTML page's frame is its own document, whose keys never reach the panel: `frame-input.ts` sends Tab past the
      page's edges to the body's other controls (`bodyTabStops`), or wraps inside the page when there are none, and
-     replays a plain Esc on the frame element. A wrap that lands on the frame enters the page at its first or last stop
+     replays a plain Esc on the frame element. Every key in the page, replayed or not, also reaches the window as a
+     `FRAME_KEY` event on the frame element, which the modality tracker and the body box hear. A wrap that lands on the frame enters the page at its first or last stop
      (`focusTabStop`). The loop is the view's controls, then the document, then the controls: the PDF view handles
      both edges itself, because its links run on past the pages drawn.
    - **Esc is heard last** (a bubbling window listener in `app-sections.ts`): anything that uses Esc (a dialog, a
@@ -266,7 +267,8 @@ bar, window controls.
     Mode boxes the stop Tab is on (title bar, body or status bar), and Panel Body Mode boxes the body, both while the
     panel's border keeps its project colour. The body box is `.panel-box__body[data-section-focus]::after`, set by
     `app-sections.ts` for the body stop and, in Panel Body Mode, for focus the keyboard put anywhere in the content
-    (`InputModality.keyboard()`: a key was the last input, so focus the app moves at start draws nothing). No content
+    (`InputModality.keyboard()`: a key was the last input, so focus the app moves at start draws nothing), and for a
+    key pressed in content the pointer put focus in (`onKeyInBody`): that key switches to the keyboard. No content
     draws a ring round its whole surface (a grid, a PDF, a page, a picture); a whole surface it focuses draws no
     outline; a control inside the content keeps its own ring. All of it is the keyboard's: reached with the pointer,
     only the panel's border shows, wherever the click landed.
@@ -327,6 +329,7 @@ bar, window controls.
 | Preferences as a panel: its title bar covered the top of the keyboard ring | The focused root's outline paints under the positioned title bar | An `::after` ring stacked above the bar (rule 13) |
 | Ctrl+Shift+Alt+V focused a toast with no ring | Script focus, which `:focus-visible` did not match | The `data-keyboard-focus` mark (rule 19) |
 | A panel move from Panel Body Mode left a grid, PDF, HTML, SVG, image or diagram preview ringed under its content, though Enter had drawn it on top | The move focused the panel's registered surface (a preview's outer body host, ringed by an outline) where Enter focuses the content's `data-panel-focus-first` surface | The move enters through `enterPanel`, the function Enter calls |
+| A click into a panel's content, then Enter, left the body unboxed though the keys acted on it | The box was drawn only on `focusin`, and a key pressed where focus already is moves nothing | `app-sections.ts` also draws it on a keydown in the content (`onKeyInBody`), after the modality tracker has said "keyboard". An HTML preview's page keeps its arrows and paging, so they never reach the window as keydowns: `frame-input.ts` sends every key in the page to the window as `FRAME_KEY`, which both hear |
 | A click in an HTML preview's page left the keyboard ring drawn | The page is the frame's own document, so the press never reached the root's `pointerdown` listener | `frame-input.ts` replays every press in the page as a `pointerdown` on the frame element; any other same-origin frame needs the same |
 | A test's synthetic chord, fired with `window.dispatchEvent`, never reached the capture box | At the window every listener runs in the order it was added, capture or not, so the modal guard heard and stopped the keydown first | Dispatch a synthetic key on `document.activeElement`, where a real key starts |
 | A forwarded scroll chord left a stray letter in bash (`Hnode`) | Under the kitty protocol `Ctrl+Shift+Home` reaches readline as `\e[1;6H`, which it does not bind, and it inserts the final byte | A test that presses one to read state clears the byte after (Backspace off macOS) |

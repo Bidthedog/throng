@@ -8,6 +8,13 @@
  * A press switches the document to pointer; a key switches it back. A focus that lands while the pointer holds
  * the document is the pointer's. Listens in the capture phase so no handler below can hide the input from it.
  */
+/**
+ * A key pressed in a same-origin frame's page (an HTML Preview), told to the window as this bubbling event on the frame
+ * element. The page keeps its own arrows, paging and typing, so they never reach the window as a `keydown`; the
+ * window still needs to know the keyboard is in use.
+ */
+export const FRAME_KEY = 'throng-frame-key';
+
 export interface InputModality {
   /** Whether the last input in the document was a pointer press. */
   pointer(): boolean;
@@ -35,6 +42,7 @@ export function trackInputModality(doc: Document): InputModality {
   // section highlight.
   const keys: Document | Window = doc.defaultView ?? doc;
   keys.addEventListener('keydown', onKey, true);
+  keys.addEventListener(FRAME_KEY, onKey, true);
   return {
     pointer: () => pointer,
     keyboard: () => keyboard,
@@ -42,6 +50,7 @@ export function trackInputModality(doc: Document): InputModality {
       doc.removeEventListener('pointerdown', onPress, true);
       doc.removeEventListener('mousedown', onPress, true);
       keys.removeEventListener('keydown', onKey, true);
+      keys.removeEventListener(FRAME_KEY, onKey, true);
     },
   };
 }

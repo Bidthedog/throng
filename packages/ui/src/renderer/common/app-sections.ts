@@ -15,7 +15,7 @@
  */
 import { useEffect, type RefObject } from 'react';
 import { GROUP, isGroupMember, moveInTabGroup } from './tab-groups.js';
-import { trackInputModality } from './input-modality.js';
+import { FRAME_KEY, trackInputModality } from './input-modality.js';
 import { installSettledFocusTracker } from './settled-focus.js';
 import { bodyStop, CHROME, fitBodyBox, isBodyStop, movePanelStop, panelLevelOf } from './panel-chrome.js';
 import { listOpen } from './open-list.js';
@@ -228,13 +228,25 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
       }
       // Panel Body Mode, reached from the keyboard: the panel's body box, the one ring for every panel type. The
       // content draws no box round itself; reached with the pointer, only the panel's frame shows it is active.
-      const body = !walking && modality.keyboard() && keyboardModeOf(t) === 'panelBody' ? bodyStop(panelOf(t) ?? '', doc) : null;
-      if (body) {
-        fitBodyBox(body);
-        markElement(root, body, true);
-        return;
-      }
+      if (!walking && markBodyMode(t)) return;
       markSection(root, walking ? sectionOf(t) : null);
+    };
+    // Box the body of the panel whose content `t` is in, while a key was the last input. Returns whether it did.
+    const markBodyMode = (t: Element | null): boolean => {
+      const body = modality.keyboard() && keyboardModeOf(t) === 'panelBody' ? bodyStop(panelOf(t) ?? '', doc) : null;
+      if (!body) return false;
+      fitBodyBox(body);
+      markElement(root, body, true);
+      return true;
+    };
+    // A key pressed in content the pointer put focus in switches Panel Body Mode to the keyboard without moving focus,
+    // so no focusin draws the box: the key draws it. Heard after the modality tracker, which has just said "keyboard".
+    // A key an HTML Preview's page keeps for itself reaches the window only as `FRAME_KEY`, so that draws it too.
+    const onKeyInBody = (): void => {
+      const active = doc.activeElement;
+      if (!active || !root.contains(active)) return;
+      if (bodyStop(panelOf(active) ?? '', doc)?.hasAttribute(BODY_MODE)) return;
+      markBodyMode(active);
     };
     const onFocusOut = (e: FocusEvent): void => {
       const next = e.relatedTarget instanceof Element ? e.relatedTarget : null;
@@ -242,6 +254,8 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
     };
     // A press is the pointer's, even on the element that already has focus (no focusin then): the highlight goes.
     const onPress = (): void => markSection(root, null);
+    win.addEventListener('keydown', onKeyInBody, true);
+    win.addEventListener(FRAME_KEY, onKeyInBody, true);
     win.addEventListener('keydown', onKeyDown, true);
     win.addEventListener('keydown', onEscape);
     // A re-render that removes the focused element keeps the keyboard in its mode (`mode-keeper.ts`).
@@ -251,6 +265,8 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
     root.addEventListener('pointerdown', onPress, true);
     return () => {
       modality.stop();
+      win.removeEventListener('keydown', onKeyInBody, true);
+      win.removeEventListener(FRAME_KEY, onKeyInBody, true);
       win.removeEventListener('keydown', onKeyDown, true);
       win.removeEventListener('keydown', onEscape);
       stopModeKeeper();

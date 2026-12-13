@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { isAppKey, listenToFrameInput } from '../../src/renderer/preview/providers/html/frame-input.js';
 import { focusTabStop } from '../../src/renderer/common/panel-tab-stop.js';
+import { FRAME_KEY } from '../../src/renderer/common/input-modality.js';
 
 let stop: (() => void) | undefined;
 
@@ -59,6 +60,17 @@ describe('a key in the page (FR-083a)', () => {
     inPage(doc).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'A', shiftKey: true, bubbles: true }));
     expect(seen.filter((e) => e.type === 'keydown')).toHaveLength(0);
     expect(isAppKey({ key: 'p', ctrlKey: false, altKey: false, metaKey: true })).toBe(true);
+  });
+
+  it('tells the window of every key in the page, the page’s own included, so it knows the keyboard is in use', async () => {
+    const { frame, doc } = await mount();
+    const told: Event[] = [];
+    window.addEventListener(FRAME_KEY, (e) => told.push(e), true);
+    const W = pageWindow(doc);
+    for (const key of ['ArrowDown', 'PageDown', 'a', 'F2']) {
+      inPage(doc).dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+    expect(told.map((e) => e.target)).toEqual([frame, frame, frame, frame]);
   });
 
   it('replays a plain Esc, so Esc in the page steps out of the panel’s content as it does anywhere else', async () => {

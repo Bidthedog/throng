@@ -16,9 +16,12 @@
  * | a right-click                     | a `contextmenu` at the point under the pointer   | the panel's body menu       |
  * | the platform copy                 | a `copy`; the page's own is prevented when the replay was | the panel's copy routing |
  *
- * Plain typing, arrows and paging stay the page's (it scrolls and selects with them) and are never replayed.
+ * Plain typing, arrows and paging stay the page's (it scrolls and selects with them) and are never replayed. Every key,
+ * replayed or not, is also told to the window as a `FRAME_KEY` event on the frame element, so the window knows the
+ * keyboard is in use (`input-modality.ts`).
  */
 
+import { FRAME_KEY } from '../../../common/input-modality.js';
 import { installNoMiddlePaste } from '../../../common/no-middle-paste.js';
 import { bodyTabStops } from '../../../common/panel-tab-stop.js';
 
@@ -101,6 +104,9 @@ export function listenToFrameInput(frame: HTMLIFrameElement, doc: Document): () 
   on(
     'keydown',
     (e) => {
+      // Every key, the page's own included: the window learns the keyboard is in use (the Panel Body Mode box), first,
+      // so a Tab that leaves the page or a replayed key is already the keyboard's when the window acts on it.
+      frame.dispatchEvent(new Event(FRAME_KEY, { bubbles: true, composed: true }));
       if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
         keepTabInPage(frame, doc, e);
         return;

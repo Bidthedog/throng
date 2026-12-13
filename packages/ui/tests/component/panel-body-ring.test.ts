@@ -8,6 +8,7 @@ import { createElement as h, useRef } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { useAppSections } from '../../src/renderer/common/app-sections.js';
 import { panelBody, panelChrome } from '../../src/renderer/common/panel-chrome.js';
+import { listenToFrameInput } from '../../src/renderer/preview/providers/html/frame-input.js';
 
 function Window(): ReturnType<typeof h> {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -83,6 +84,46 @@ describe('Panel Body Mode draws the panel’s body box', () => {
     fireEvent.pointerDown(byId('surface'));
     act(() => byId('surface').focus());
     expect(ringed()).toEqual([]);
+  });
+
+  // #846: a click put focus in the content, then a key switched to the keyboard. Focus never moved, so no focusin.
+  it('rings the body when a key is pressed in content the pointer put focus in', () => {
+    render(h(Window));
+    fireEvent.pointerDown(byId('surface'));
+    act(() => byId('surface').focus());
+    expect(ringed()).toEqual([]);
+    fireEvent.keyDown(byId('surface'), { key: 'Enter' });
+    expect(ringed()).toEqual(['body']);
+    expect(byId('body')).toHaveAttribute('data-panel-body-mode');
+  });
+
+  it('keeps the body unringed while the pointer is the last input in the content', () => {
+    render(h(Window));
+    fireEvent.pointerDown(byId('surface'));
+    act(() => byId('surface').focus());
+    fireEvent.keyDown(byId('surface'), { key: 'Enter' });
+    fireEvent.pointerDown(byId('surface'));
+    expect(ringed()).toEqual([]);
+  });
+
+  // #846: an HTML Preview's page is the frame's own document. The page keeps its arrows and paging (they scroll it), so
+  // the window never hears them as keydowns, and the key that switches to the keyboard must still draw the box.
+  it('rings the body when a key the page keeps is pressed in a same-origin page the pointer focused', async () => {
+    render(h(Window));
+    const frame = document.createElement('iframe');
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    byId('surface').replaceWith(frame);
+    await loaded;
+    const page = frame.contentDocument!;
+    const stop = listenToFrameInput(frame, page);
+    const W = page.defaultView as Window & typeof globalThis;
+    page.body.dispatchEvent(new W.MouseEvent('pointerdown', { bubbles: true }));
+    act(() => frame.focus());
+    expect(ringed()).toEqual([]);
+    page.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(ringed()).toEqual(['body']);
+    expect(byId('body')).toHaveAttribute('data-panel-body-mode');
+    stop();
   });
 
   it('draws nothing for focus the app moved on its own, before any key was pressed', () => {
