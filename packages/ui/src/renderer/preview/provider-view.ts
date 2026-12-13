@@ -18,6 +18,7 @@ import type { PreviewLinkWording } from './link-dom.js';
 import type { TaskToggle } from './task-toggle.js';
 
 import type { SyncMark, SyncMarkSource } from './sync-mark-store.js';
+import type { SyncCaret } from './scroll-sync-policy.js';
 
 /** One per-panel grid toggle: whether it is on for this panel, and its flip. */
 export interface GridViewToggle {
@@ -109,6 +110,14 @@ export interface PreviewBodyProps {
    * absent reads as `false`.
    */
   syncEcho?: boolean;
+  /**
+   * #854 — the linked editor's caret while it is on screen there (`scroll-sync-policy.ts`'s `SyncCaret`), and `null`
+   * otherwise; handed down only where `syncLine` is. While it is present the caret's line anchors the body in place of
+   * `syncLine`: a caret that moved (`caretMoved`) brings its block to the height the line has in the editor
+   * (`caretBlockOffset`), and a live update keeps that block where it is drawn. An echo is recorded and never placed.
+   * Once it is `null` the body follows `syncLine` again. Optional: a body that ignores it follows `syncLine` alone.
+   */
+  syncCaret?: SyncCaret | null;
   /**
    * 044 FR-121f — the source line of the block now at the top, for any scroll this body did NOT make to
    * follow `syncLine`: the reader's wheel, scrollbar or keyboard, a heading jump, a live update's kept place,

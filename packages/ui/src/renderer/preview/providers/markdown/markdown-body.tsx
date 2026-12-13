@@ -115,7 +115,7 @@ import { followModifierHeld, showPlainClickHint } from '../../../links/link-gest
 import { useActiveTheme, useAppSettings, useIconSets, useKeybindings } from '../../../config/config-store.js';
 import { linkScanOptions } from '../../../links/link-scan-options.js';
 import type { MarkdownRenderer } from './markdown-renderer.js';
-import { placeOnStep, shouldDrive, shouldFollow } from '../../scroll-sync-policy.js';
+import { caretBlockOffset, caretMoved, placeOnStep, shouldDrive, shouldFollow, type SyncCaret } from '../../scroll-sync-policy.js';
 import {
   captureScrollAnchor,
   remapAnchorLine,
@@ -384,6 +384,7 @@ export function MarkdownBody({
   navigationSeq,
   syncLine,
   syncEcho,
+  syncCaret,
   onTopLineChange,
   onTopLineRead,
   syncMark: syncMarkProp,
@@ -720,6 +721,11 @@ export function MarkdownBody({
   /** FR-121g — whether `syncLine` is where the editor went to follow this body. */
   const syncEchoRef = useRef(syncEcho === true);
   syncEchoRef.current = syncEcho === true;
+  /** #854 — the editor's caret while it is on screen there: it anchors this body in place of `syncLine`. */
+  const syncCaretRef = useRef<SyncCaret | null>(syncCaret ?? null);
+  syncCaretRef.current = syncCaret ?? null;
+  /** #854 — the last caret placed or recorded, so a caret is placed once — never again by an update or an echo. */
+  const caretAppliedRef = useRef<{ line: number; ratio: number } | null>(null);
   /** FR-121e/h — how a place handed to this body lands. */
   const placePolicyRef = useRef(placePolicy ?? 'restore');
   placePolicyRef.current = placePolicy ?? 'restore';
@@ -796,6 +802,8 @@ export function MarkdownBody({
   const applyPendingSync = useCallback((scroller: HTMLElement): void => {
     const line = syncLineRef.current;
     const body = bodyRef.current;
+    // #854 — the caret on screen anchors the body; the top line waits, unapplied, until the caret is off screen.
+    if (syncCaretRef.current !== null) return;
     if (line === null || line === syncedRef.current || body === null) return;
     syncedRef.current = line;
     if (syncEchoRef.current) return;
@@ -806,6 +814,57 @@ export function MarkdownBody({
     index.scrollLineToTop(scroller, line);
     ownScrollTop.current = scroller.scrollTop;
   }, []);
+
+  /**
+   * #854 — before a live update replaces the blocks: where the caret's block is drawn now, when the caret anchors this
+   * body and its block is in view. `before` is the text drawn, `after` the text coming, which the caret's line numbers.
+   */
+  const caretHoldBefore = useCallback((scroller: HTMLElement, before: string, after: string): { line: number; offset: number } | null => {
+    const caret = syncCaretRef.current;
+    if (caret === null) return null;
+    const drawnLine = remapAnchorLine({ line: caret.line, offsetRatio: 0 }, after, before).line;
+    const at = blockIndex.current!.lineOffset(scroller, drawnLine);
+    if (at === null || at.offset >= at.viewport || at.offset + at.height <= 0) return null;
+    return { line: caret.line, offset: at.offset };
+  }, []);
+
+  /** #854 — after the update: put the caret's block back where it was drawn. `false` when there is no block to hold. */
+  const holdCaretAfter = useCallback((scroller: HTMLElement, hold: { line: number; offset: number }): boolean => {
+    const index = blockIndex.current!;
+    index.invalidate();
+    const at = index.lineOffset(scroller, hold.line);
+    if (at === null) return false;
+    scroller.scrollTop += at.offset - hold.offset;
+    return true;
+  }, []);
+
+  /** #854 — the caret as it stands counts as applied: a place that wins over the editor is not pulled away by it. */
+  const claimCaret = useCallback((): void => {
+    const caret = syncCaretRef.current;
+    caretAppliedRef.current = caret === null ? null : { line: caret.line, ratio: caret.ratio };
+  }, []);
+
+  /**
+   * #854 — bring the caret's block to the height the caret's line has in the editor, once per caret that moved; an echo
+   * is only recorded. Like a sync scroll, the scroll it makes is this body's own and drives nothing back.
+   */
+  const applyPendingCaret = useCallback((scroller: HTMLElement): void => {
+    const caret = syncCaretRef.current;
+    if (caret === null) {
+      caretAppliedRef.current = null;
+      return;
+    }
+    if (bodyRef.current === null || !caretMoved(caret, caretAppliedRef.current)) {
+      if (caret.echo) claimCaret();
+      return;
+    }
+    claimCaret();
+    const at = blockIndex.current!.lineOffset(scroller, caret.line);
+    if (at === null) return;
+    pendingPlace.current = null;
+    scroller.scrollTop += at.offset - caretBlockOffset({ ratio: caret.ratio, viewport: at.viewport, block: at.height, within: at.within });
+    ownScrollTop.current = scroller.scrollTop;
+  }, [claimCaret]);
 
   /** FR-107, FR-121e, FR-121h — what a place handed to this body does, under the chrome's policy. */
   const placeActionFor = useCallback((place: unknown, crossFile: boolean): PlaceAction => {
@@ -845,6 +904,9 @@ export function MarkdownBody({
         // The editor's line places the preview, as a sync scroll: it drives nothing back (FR-121e, FR-121h).
         syncedRef.current = null;
         applyPendingSync(scroller);
+        // #854 — or, with the caret on screen in the editor, the caret's line does.
+        caretAppliedRef.current = null;
+        applyPendingCaret(scroller);
         return;
       }
       if (action === 'keep') {
@@ -854,6 +916,7 @@ export function MarkdownBody({
         restoreScrollAnchor(scroller, anchor);
         pendingPlace.current = { anchor, report: false };
         syncedRef.current = syncLineRef.current;
+        claimCaret();
         ownScrollTop.current = scroller.scrollTop;
         return;
       }
@@ -868,10 +931,11 @@ export function MarkdownBody({
       // a document is such a place too, except where FR-121e gives it to the editor ('sync' above). Then the
       // editor follows the place restored (FR-121f).
       syncedRef.current = syncLineRef.current;
+      claimCaret();
       ownScrollTop.current = null;
       scheduleReport();
     },
-    [applyPendingSync, scheduleReport],
+    [applyPendingSync, applyPendingCaret, claimCaret, scheduleReport],
   );
 
   /** 048 FR-083 — at a settle point, put a pending place back where it belongs under the layout as it now is. */
@@ -914,6 +978,28 @@ export function MarkdownBody({
       scheduleReport();
     }
   }, [syncLine, syncEcho, filePath, text, applyPendingSync, scheduleReport]);
+
+  /*
+   * #854 — the caret moved in the editor, or the editor scrolled under it: its block goes to the caret's height now, if
+   * the body already shows this file's text (otherwise the draw places it). A caret gone off screen hands the body back
+   * to the editor's top line, which may have moved while the caret held it.
+   */
+  const caretLine = syncCaret?.line ?? null;
+  const caretRatio = syncCaret?.ratio ?? null;
+  const caretEcho = syncCaret?.echo === true;
+  useEffect(() => {
+    const body = bodyRef.current;
+    const drawn = shown.current;
+    if (body === null || drawn === null || drawn.filePath !== filePath || drawn.text !== text) return;
+    const scroller = scrollerOf(body);
+    if (caretLine === null) {
+      if (caretAppliedRef.current === null) return;
+      caretAppliedRef.current = null;
+      applyPendingSync(scroller);
+      return;
+    }
+    applyPendingCaret(scroller);
+  }, [caretLine, caretRatio, caretEcho, filePath, text, applyPendingSync, applyPendingCaret]);
 
   /*
    * 044 US7b fix round 1, item 4 — a place that arrives for the file ALREADY drawn: a re-attaching view
@@ -1047,12 +1133,22 @@ export function MarkdownBody({
           // 048 FR-083 — a place still settling is the reader's place, not the unsettled layout's.
           const pending = pendingPlace.current;
           const anchor = pending?.anchor ?? captureScrollAnchor(scroller);
+          // #854 — with the caret on screen in the editor, its block holds where it is drawn, if it is in view: an
+          // edit or a save that changes the height of anything above it moves nothing the user is looking at.
+          const caretHold = pending === null ? caretHoldBefore(scroller, previous.text, text) : null;
           // MT-02 — only the blocks that changed are replaced; the rest stay the very same elements.
           if (!reconcileBlocks(body, fragment, previousPristine, pristine)) body.replaceChildren(fragment);
           const kept = anchor === null ? null : remapAnchorLine(anchor, previous.text, text);
           if (kept !== null) restoreScrollAnchor(scroller, kept);
           if (pending !== null && kept !== null) pendingPlace.current = { ...pending, anchor: kept };
-          if ((anchor !== null && kept !== null && kept.line !== anchor.line) || reportDeferred.current) {
+          if (caretHold !== null && holdCaretAfter(scroller, caretHold)) {
+            // This body's own place: nothing to tell the editor, whose caret is where it was.
+            if (reportDeferred.current) {
+              reportDeferred.current = false;
+              ownScrollTop.current = null;
+              scheduleReport();
+            } else if (reportFrame.current === null) ownScrollTop.current = scroller.scrollTop;
+          } else if ((anchor !== null && kept !== null && kept.line !== anchor.line) || reportDeferred.current) {
             // FR-121f — a kept place whose block was renumbered drives the editor; so does a report the chrome
             // deferred while this text was on its way (U2).
             reportDeferred.current = false;
@@ -1083,6 +1179,7 @@ export function MarkdownBody({
             // A followed link (no place): its start position — or the fragment the chrome scrolls to next —
             // drives the new file's editor, and that editor's own line does not move it (FR-121f; analysis C2).
             syncedRef.current = syncLineRef.current;
+            claimCaret();
             ownScrollTop.current = null;
             scheduleReport();
           }
@@ -1090,6 +1187,11 @@ export function MarkdownBody({
         // FR-113 — an editor line that changed while this draw was on its way. An unchanged one does nothing,
         // so the update path above keeps its captured anchor.
         applyPendingSync(scroller);
+        // #854 — a caret that moved while this draw was on its way, measured over the blocks just drawn.
+        if (syncCaretRef.current !== null) {
+          blockIndex.current?.invalidate();
+          applyPendingCaret(scroller);
+        }
         shown.current = { text, filePath: file, ...(navigated !== undefined ? { navigationSeq: navigated } : {}) };
         // 047 R6 — the gutter's toggles and a collapsed section's hidden blocks, over what THIS draw just
         // inserted. After the place above, not before: a toggle's own gutter offset must never be measured
@@ -1190,7 +1292,7 @@ export function MarkdownBody({
     // it is a re-point (T177) — and links and images resolve against it either way. The project, the panel
     // and the remote-image setting change what they resolve to; the front matter setting changes what is
     // drawn at the top. `navigationSeq` is read, not depended on: it never moves without the file moving.
-  }, [text, filePath, projectRoot, panelId, remoteImages, frontMatter, linkScan, typesetMath, renderMermaid, embedTick, claimDiagrams, applyPendingSync, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor]);
+  }, [text, filePath, projectRoot, panelId, remoteImages, frontMatter, linkScan, typesetMath, renderMermaid, embedTick, claimDiagrams, applyPendingSync, applyPendingCaret, caretHoldBefore, holdCaretAfter, claimCaret, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor]);
 
   /*
    * 047 US3 — the reader (or the chrome) toggled a section, Collapse/Expand All, or the gutter setting

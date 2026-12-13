@@ -42,11 +42,14 @@ click in the File Explorer or a followed link uses it.
 **A preview beside its editor**
 
 A preview beside its editor redraws as you type and scrolls with the editor, so the part you are writing
-stays in view in both.
+stays in view in both. While the caret is on screen in the editor, the preview shows the caret's line at
+the same height, and keeps it there as you type and save.
 
 1. Open the file in an editor, and its preview in a panel beside it.
-2. Type: the preview follows, and scrolls with you.
-3. Click **Open in Editor** in the preview to jump back to the source.
+2. Click a line, or move to it with the arrow keys: the preview brings that line's content into view.
+3. Type and save: the content you are editing stays where it is in the preview.
+4. Scroll the editor until the caret is off screen, and the preview follows the editor's top line instead.
+5. Click **Open in Editor** in the preview to jump back to the source.
 
 ## Move around a preview
 

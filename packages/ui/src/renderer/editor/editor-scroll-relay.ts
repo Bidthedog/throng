@@ -49,8 +49,11 @@
 import { EditorView } from '@codemirror/view';
 import type { StateEffect } from '@codemirror/state';
 import {
+  editorCaretOnScreen,
   editorCentreLine,
   editorTopLine,
+  publishEditorCaret,
+  type CaretView,
   forgetEditorTopLine,
   noteEditorScrolled,
   publishEditorDocLines,
@@ -74,6 +77,15 @@ export interface RelayView extends TopLineView {
     };
   };
   dispatch(spec: { effects: StateEffect<unknown> }): void;
+  /** #854 — where the caret is drawn. A view that cannot say (a test's fake) publishes no caret. */
+  coordsAtPos?: CaretView['coordsAtPos'];
+}
+
+/** #854 — the view's caret while it is on screen, or `null`. */
+function caretOf(view: RelayView): { line: number; ratio: number } | null {
+  const state = view.state as Partial<CaretView['state']> & RelayView['state'];
+  if (view.coordsAtPos === undefined || state.selection === undefined) return null;
+  return editorCaretOnScreen(view as unknown as CaretView);
 }
 
 /** The animation-frame pair — `window`'s in the app, a hand-driven one in tests. */
@@ -85,8 +97,8 @@ export interface RelayFrames {
 export interface EditorScrollRelay {
   /** The view's initial placement has run: apply a held request, and apply later ones at once. */
   ready(): void;
-  /** An editor update: republish when the document or the geometry changed (R-E1). */
-  onUpdate(update: { docChanged: boolean; geometryChanged: boolean }): void;
+  /** An editor update: republish when the document, the geometry or the selection changed (R-E1; #854). */
+  onUpdate(update: { docChanged: boolean; geometryChanged: boolean; selectionSet?: boolean }): void;
   /** The view is going: remove the listener, cancel frames, forget the line and unregister. */
   dispose(): void;
 }
@@ -115,11 +127,18 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
     }
   };
 
+  /** #854 — the caret while it is on screen, published before the top line so a preview reads both together. */
+  const publishCaret = (fromSync: boolean): void => {
+    const caret = caretOf(view);
+    publishEditorCaret(panelId, caret === null ? null : { ...caret, fromSync });
+  };
+
   const publish = (): void => {
     publishFrame = null;
     if (disposed) return;
     // U2 — the line count first, so a preview reading the new line also sees which document it numbers.
     publishEditorDocLines(panelId, view.state.doc.lines);
+    publishCaret(armed);
     publishEditorTopLine(panelId, editorTopLine(view), armed);
     if (armed && scrolledSinceDispatch) disarm();
   };
@@ -145,6 +164,7 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
     if (publishFrame !== null) frames.caf(publishFrame);
     publishFrame = null;
     publishEditorDocLines(panelId, view.state.doc.lines);
+    publishCaret(true);
     publishEditorTopLine(panelId, editorTopLine(view), true);
   };
 
@@ -192,6 +212,7 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
   // A preview that mounted first finds out this view exists, and where it is (FR-113).
   publishEditorDocLines(panelId, view.state.doc.lines);
   const unregisterCentre = registerEditorCentreReader(panelId, () => editorCentreLine(view));
+  publishCaret(false);
   publishEditorTopLine(panelId, editorTopLine(view));
 
   return {
@@ -205,7 +226,8 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
       }
     },
     onUpdate(update): void {
-      if (update.docChanged || update.geometryChanged) schedulePublish();
+      // #854 — a caret that moved with no scroll (a click, an arrow key) is published too.
+      if (update.docChanged || update.geometryChanged || update.selectionSet === true) schedulePublish();
     },
     dispose(): void {
       if (disposed) return;

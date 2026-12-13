@@ -722,7 +722,12 @@ test('scrolling either side of a parented preview moves the other, a caret move 
     expect(subPixel, `no follow left the preview's block a fraction of a pixel below its edge: ${landings.join(', ')}`).not.toBeNull();
     const landed = subPixel!;
     expect(landed.previewSeen, `the preview followed the editor's block (editor top line ${landed.editorTop})`).toBe(landed.editorBlock);
+    // #854 — the click puts the caret on screen mid-editor, and its line now anchors the preview: the preview brings
+    // that line's block to the same height. Typing there then moves neither side.
     await clickVisibleEditorLine(win, editorId);
+    await frames(win, 30);
+    const clicked = await settledSync(win, editorId, previewId);
+    expect(clicked.editorTop, 'the click scrolled the editor').toBe(landed.editorTop);
     for (const key of ['Q', 'Backspace']) {
       await win.keyboard.press(key);
       if (key === 'Q') await expect(preview).toContainText('Q', { timeout: 5000 });
@@ -731,13 +736,13 @@ test('scrolling either side of a parented preview moves the other, a caret move 
       const typed = await settledSync(win, editorId, previewId);
       expect(
         typed.previewScrollTop,
-        `after typing ${key} mid-screen, the preview moved (its top block ${landed.previewSeen} was ${landed.previewSeenTop}px below the edge)`,
-      ).toBe(landed.previewScrollTop);
+        `after typing ${key} mid-screen, the preview moved (its top block ${clicked.previewSeen} was ${clicked.previewSeenTop}px below the edge)`,
+      ).toBe(clicked.previewScrollTop);
       expect(typed.editorTop, `after typing ${key} mid-screen, the editor's top line moved`).toBe(landed.editorTop);
     }
 
-    // (2) A caret move in the EDITOR — Go to Line, far below, into the tall code block — moves the preview's
-    //     top block to the block the editor's top line is in (FR-121, analyze I1).
+    // (2) A caret move in the EDITOR — Go to Line, far below, into the tall code block — moves the preview to the
+    //     caret's place in that block (#854), which leaves the code block at the preview's top (FR-121, analyze I1).
     await clickVisibleEditorLine(win, editorId);
     await openGotoLine(win);
     await win.keyboard.type('300');
@@ -758,15 +763,19 @@ test('scrolling either side of a parented preview moves the other, a caret move 
       .toBe(codeLine);
     await expectNoOscillation(win, editorId, previewId, 'Go to Line');
 
-    // …and Ctrl+End: the preview follows to the block of the editor's new top line, or as near as its own
-    //    end allows.
+    // …and Ctrl+End: #854 — the caret, on screen at the end of the editor, anchors the preview, so the last block
+    //    (the caret's) is in view there.
     await win.keyboard.press('ControlOrMeta+End');
     await expect.poll(async () => (await readSync(win, editorId, previewId)).editorTop).toBeGreaterThan(jumped.editorTop);
     const ended = await settledSync(win, editorId, previewId);
-    expect(
-      ended.previewTop === ended.editorBlock || ended.previewAtBottom,
-      `after Ctrl+End the preview's top block is ${ended.previewTop}, the editor's is ${ended.editorBlock}, and the preview is not at its end`,
-    ).toBe(true);
+    const lastBlockInView = await win.evaluate((id) => {
+      const host = document.querySelector<HTMLElement>(`[data-testid="preview-body-${id}"]`)!;
+      const blocks = [...host.querySelectorAll<HTMLElement>('[data-source-line]')];
+      const r = blocks[blocks.length - 1]!.getBoundingClientRect();
+      const h = host.getBoundingClientRect();
+      return r.top >= h.top - 1 && r.bottom <= h.bottom + 1;
+    }, previewId);
+    expect(lastBlockInView, `after Ctrl+End the caret's block is not in view in the preview (top block ${ended.previewTop})`).toBe(true);
     expect(ended.previewScrollTop).toBeGreaterThan(jumped.previewScrollTop);
     await expectNoOscillation(win, editorId, previewId, 'Ctrl+End');
 
@@ -777,8 +786,12 @@ test('scrolling either side of a parented preview moves the other, a caret move 
     console.log(
       `[T237 typing at the end] preview at its end: ${ended.previewAtBottom}; preview top block ${ended.previewTop}, editor's ${ended.editorBlock}`,
     );
-    // The file ends with a line break: step back onto the last paragraph's line, which is on screen.
+    // The file ends with a line break: step back onto the last paragraph's line, which is on screen. #854 — a caret
+    // on a new line re-anchors the preview on that line, so where the preview is is read after the step.
     await win.keyboard.press('ArrowLeft');
+    await frames(win, 30);
+    const stepped = await settledSync(win, editorId, previewId);
+    expect(stepped.editorTop, 'the step back scrolled the editor').toBe(ended.editorTop);
     for (const key of ['x', 'Backspace']) {
       await win.keyboard.press(key);
       if (key === 'x') await expect(editor.locator('.cm-content')).toContainText('scroll.x', { timeout: 5000 });
@@ -790,7 +803,7 @@ test('scrolling either side of a parented preview moves the other, a caret move 
       await frames(win, 30);
       const typed = await settledSync(win, editorId, previewId);
       expect(typed.editorTop, `after typing ${key} at the end, the editor's top line moved`).toBe(ended.editorTop);
-      expect(typed.previewScrollTop, `after typing ${key} at the end, the preview moved`).toBe(ended.previewScrollTop);
+      expect(typed.previewScrollTop, `after typing ${key} at the end, the preview moved`).toBe(stepped.previewScrollTop);
     }
 
     // …and writing new LINES there never sends the editor up (hands-on report 2026-09-17: typing below the last

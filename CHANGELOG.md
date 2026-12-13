@@ -33,6 +33,12 @@ What changed in each release of throng, written for someone deciding whether to 
 
 - Clicking a panel's ✕ leaves focus where it was, so the File Explorer keeps its selection when you close a panel from it ([guide](https://throng-ide.com/guide/layout/#close-a-panel)).
 
+### Fixed
+
+- With Synchronise Scrolling on, the line you are editing anchors the preview beside it: the preview shows that line's
+  content at the height the line has in the editor, and keeps it there as you type and save, rather than jumping.
+  ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#854](https://github.com/Bidthedog/throng/issues/854))
+
 ## 1.0.0-beta5 — 2026-12-09
 
 ### Added

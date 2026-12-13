@@ -126,7 +126,8 @@ export function forgetEditorTopLine(panelId: string): void {
   scrollers.delete(panelId);
   centres.delete(panelId);
   const hadCount = docLines.delete(panelId);
-  if (lines.delete(panelId) || hadCount) emit();
+  const hadCaret = carets.delete(panelId);
+  if (lines.delete(panelId) || hadCount || hadCaret) emit();
 }
 
 /**
@@ -214,6 +215,34 @@ export function editorCentreLine(view: TopLineView): number {
   return nonBlankSyncLine({ count: doc.lines, text: (n: number) => doc.line(n + 1).text }, line) ?? line;
 }
 
+/** What {@link editorCaretOnScreen} reads of an editor view — a real `EditorView` satisfies it unchanged. */
+export interface CaretView {
+  scrollDOM: { getBoundingClientRect(): { top: number; height?: number } };
+  coordsAtPos(pos: number): { top: number; bottom: number } | null;
+  state: {
+    selection: { main: { head: number } };
+    doc: { lineAt(pos: number): { number: number; from: number } };
+  };
+}
+
+/**
+ * #854 — the caret's line (0-based) and the height its first row has in the viewport (0 at the top, 1 at the bottom,
+ * to a thousandth), or `null` when the caret is off screen. The caret is on screen while any of its row is inside the
+ * viewport. A line whose start is scrolled above the viewport (a long wrapped line) sits at 0.
+ */
+export function editorCaretOnScreen(view: CaretView): { line: number; ratio: number } | null {
+  const box = view.scrollDOM.getBoundingClientRect();
+  const height = box.height ?? 0;
+  if (!(height > 0)) return null;
+  const head = view.state.selection.main.head;
+  const caret = view.coordsAtPos(head);
+  if (caret === null || caret.bottom <= box.top || caret.top >= box.top + height) return null;
+  const line = view.state.doc.lineAt(head);
+  const start = line.from === head ? caret : (view.coordsAtPos(line.from) ?? caret);
+  const ratio = Math.min(1, Math.max(0, (start.top - box.top) / height));
+  return { line: line.number - 1, ratio: Math.round(ratio * 1000) / 1000 };
+}
+
 /*
  * 081 FR-032 (R7) — an editor scroll that moved the view without moving its top line: inside a long wrapped line, the
  * centre moves on while the top stays put. The top-line store dedupes that frame away, so the scroll relay reports it
@@ -241,8 +270,51 @@ export function subscribeEditorScrolled(panelId: string, listener: () => void): 
   };
 }
 
+/*
+ * #854 — the editor's caret, for the preview beside it. While the caret is on screen in the editor, its line anchors
+ * the preview: the preview draws that line's block at the same height in its own viewport (`ratio`, 0 at the top and 1
+ * at the bottom), and keeps it there through edits and saves. `null` once the caret is off screen, and the preview
+ * follows the editor's top line instead. `fromSync`, as on {@link EditorTopLine}: the caret moved on screen only
+ * because the editor followed a preview, so the preview does not move again for it.
+ */
+export interface EditorCaret {
+  /** The caret's line, 0-based. */
+  line: number;
+  /** Where the top of that line sits in the editor's viewport: 0 at its top, 1 at its bottom. */
+  ratio: number;
+  fromSync: boolean;
+}
+
+const carets = new Map<string, EditorCaret | null>();
+
+/**
+ * Publish an editor panel's caret, or `null` when it is off screen. The same value twice emits nothing and keeps the
+ * snapshot object, as {@link publishEditorTopLine} does.
+ */
+export function publishEditorCaret(panelId: string, caret: EditorCaret | null): void {
+  if (carets.has(panelId) && sameCaret(carets.get(panelId)!, caret)) return;
+  carets.set(panelId, caret === null ? null : { ...caret });
+  emit();
+}
+
+function sameCaret(a: EditorCaret | null, b: EditorCaret | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.line === b.line && a.ratio === b.ratio && a.fromSync === b.fromSync;
+}
+
+/** The editor panel's caret while it is on screen, or `null`: off screen, or no mounted view of it here. */
+export function editorCaretOf(panelId: string): EditorCaret | null {
+  return carets.get(panelId) ?? null;
+}
+
+/** Subscribe a component to ONE editor panel's caret; `null` panel id reads `null`. */
+export function useEditorCaret(panelId: string | null): EditorCaret | null {
+  return useSyncExternalStore(subscribeEditorTopLine, () => (panelId === null ? null : editorCaretOf(panelId)));
+}
+
 /** Test-only: clear all state. */
 export function __resetEditorScrollStore(): void {
+  carets.clear();
   lines.clear();
   centres.clear();
   scrollers.clear();

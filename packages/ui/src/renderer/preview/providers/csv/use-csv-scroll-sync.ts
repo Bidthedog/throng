@@ -16,10 +16,17 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { recordAtLine, recordStartLines, type CsvModel } from '@throng/core/csv';
 import type { DataGridHandle } from '../../../grid/data-grid.js';
+import { caretMoved, type SyncCaret } from '../../scroll-sync-policy.js';
 
 export interface CsvScrollSyncProps {
   syncLine?: number | null | undefined;
   syncEcho?: boolean | undefined;
+  /**
+   * #854 — the editor's caret while it is on screen there: its record anchors the grid in place of `syncLine`, as many
+   * visible rows down as the caret's line is down the editor. Rows keep their places through an edit, so only a caret
+   * that moved (`caretMoved`) scrolls the grid.
+   */
+  syncCaret?: SyncCaret | null | undefined;
   onTopLineChange?: ((line: number, centreLine?: number | null) => boolean | void) | undefined;
   onTopLineRead?: ((read: () => number | null) => void) | undefined;
 }
@@ -38,7 +45,7 @@ export interface CsvScrollSync {
 export function useCsvScrollSync(
   grid: RefObject<DataGridHandle | null>,
   parsed: { text: string; model: CsvModel } | null,
-  { syncLine, syncEcho, onTopLineChange, onTopLineRead }: CsvScrollSyncProps,
+  { syncLine, syncEcho, syncCaret, onTopLineChange, onTopLineRead }: CsvScrollSyncProps,
 ): CsvScrollSync {
   const cache = useRef<{ of: typeof parsed; starts: Int32Array } | null>(null);
   const parsedRef = useRef(parsed);
@@ -114,17 +121,38 @@ export function useCsvScrollSync(
     [],
   );
 
-  // The editor scrolled: follow it, once per changed line.
+  /** #854 — the last caret placed or recorded. */
+  const caretApplied = useRef<{ line: number; ratio: number } | null>(null);
+  const caretLine = syncCaret?.line ?? null;
+  const caretRatio = syncCaret?.ratio ?? null;
+  const caretEcho = syncCaret?.echo === true;
+
+  // The editor scrolled: follow it, once per changed line. #854 — or, with its caret on screen, follow the caret.
   useEffect(() => {
     if (line === null) {
       applied.current = null;
+      caretApplied.current = null;
       deferred.current = false;
       return;
     }
     const g = grid.current;
     const s = getStarts();
     if (g === null || s === null || s.length === 0) return;
-    if (line !== applied.current) {
+    if (caretLine !== null && caretRatio !== null) {
+      const caret = { line: caretLine, ratio: caretRatio, echo: caretEcho };
+      if (caretMoved(caret, caretApplied.current)) {
+        const rows = Math.max(1, (g.centreRow() - g.topRow()) * 2);
+        const row = Math.max(0, recordAtLine(s, caretLine) - Math.round(Math.min(1, Math.max(0, caretRatio)) * rows));
+        if (g.topRow() !== row) {
+          g.scrollRowToTop(row);
+          own.current = g.getScroll().top;
+        }
+      }
+      caretApplied.current = { line: caretLine, ratio: caretRatio };
+    } else {
+      caretApplied.current = null;
+    }
+    if ((caretLine === null || caretRatio === null) && line !== applied.current) {
       applied.current = line;
       if (!echo) {
         const row = recordAtLine(s, line);
@@ -138,7 +166,7 @@ export function useCsvScrollSync(
       deferred.current = false;
       schedule();
     }
-  }, [line, echo, parsed, grid, schedule, getStarts]);
+  }, [line, echo, caretLine, caretRatio, caretEcho, parsed, grid, schedule, getStarts]);
 
   // FR-121h — the chrome reads the line at the top when it adopts an editor.
   useEffect(() => {

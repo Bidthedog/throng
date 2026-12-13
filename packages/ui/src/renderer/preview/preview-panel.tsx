@@ -253,11 +253,13 @@ import {
   editorCentreLineOf,
   requestEditorTopLine,
   subscribeEditorScrolled,
+  useEditorCaret,
   useEditorDocLines,
   useEditorTopLine,
+  type EditorCaret,
   type EditorTopLine,
 } from '../editor/editor-scroll-store.js';
-import { pairStart } from './scroll-sync-policy.js';
+import { pairStart, type SyncCaret } from './scroll-sync-policy.js';
 import { usePreviewProviders } from './provider-registry-context.js';
 import { clearPreviewReservation, previewReservationFor } from './preview-reservations.js';
 import { useMiddleDragScroll } from './middle-drag-scroll.js';
@@ -2205,8 +2207,25 @@ export function PreviewPanel({
   const releasing = live !== null && !behind && reportDropped.current && lastPassed.current?.value !== live;
   const syncLine = follow?.line ?? null;
   const syncEcho = follow !== null && (follow.fromSync || releasing || follow === echoFor.current);
+  /*
+   * #854 — the editor's caret, while it is on screen there, anchors the body in place of its top line. Handed down only
+   * where the line is, and held with it while the drawn text is behind: the caret's line numbers the editor's text.
+   */
+  const parentCaret = useEditorCaret(syncing ? parentId : null);
+  const lastPassedCaret = useRef<{ parent: string; value: EditorCaret | null } | null>(null);
+  const liveCaret = live === null ? null : parentCaret;
+  const followCaret =
+    held !== null ? (lastPassedCaret.current?.parent === parentId ? lastPassedCaret.current.value : null) : follow === null ? null : liveCaret;
+  const caretLine = followCaret?.line ?? null;
+  const caretRatio = followCaret?.ratio ?? null;
+  const caretEcho = followCaret?.fromSync === true;
+  const syncCaret = useMemo<SyncCaret | null>(
+    () => (caretLine === null || caretRatio === null ? null : { line: caretLine, ratio: caretRatio, echo: caretEcho }),
+    [caretLine, caretRatio, caretEcho],
+  );
   useEffect(() => {
     lastPassed.current = follow === null || parentId === null ? null : { parent: parentId, value: follow };
+    lastPassedCaret.current = follow === null || parentId === null ? null : { parent: parentId, value: followCaret };
     if (releasing) echoFor.current = follow;
     if (!behind) reportDropped.current = false;
   });
@@ -2785,6 +2804,7 @@ export function PreviewPanel({
             navigationSeq={state.navigationSeq}
             syncLine={syncLine}
             syncEcho={syncEcho}
+            syncCaret={syncCaret}
             onTopLineChange={onTopLineChange}
             onTopLineRead={onTopLineRead}
             syncMarkSource={syncMarkSrc}
