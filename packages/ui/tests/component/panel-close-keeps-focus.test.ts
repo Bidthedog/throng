@@ -252,6 +252,34 @@ describe('closing a panel with its X keeps focus where it was (#852)', () => {
     expect(revealed(), 'the File Explorer followed a panel the user never went to').toEqual([]);
   });
 
+  it('follows the next panel the user clicks into when the close changed no file', async () => {
+    const { user, explorer } = await mount('e1');
+    // Neither e1 nor the panel its close leaves active shows a file (a terminal, a blank panel), so closing e1 changes
+    // no file and nothing takes the pass the close gives.
+    act(() => {
+      removeEditorState('e1');
+      removeEditorState('e2');
+    });
+    await settle();
+    focusExplorer(explorer);
+
+    await user.click(screen.getByTestId('panel-close-e1'));
+    await waitFor(() => expect(panelIds()).toEqual(['e2', 'e3']));
+    await settle();
+    // The panels left re-open as they move, so e3's file is seeded again.
+    act(() => {
+      setEditorState('e3', { filePath: `${ROOT}/c.ts`, displayName: 'c.ts', dirty: false, ownerKind: 'project', ownerRoot: ROOT });
+    });
+    await settle();
+    expect.soft(revealed(), 'the File Explorer followed the close').toEqual([]);
+
+    await user.click(screen.getByTestId('panel-e3'));
+    await settle();
+
+    expect(activePanel()).toBe('e3');
+    expect(revealed(), 'a pass left by the close swallowed the user\'s click').toEqual(['c.ts']);
+  });
+
   it('moves on to the next panel, and the File Explorer follows it, when the closed panel had focus', async () => {
     const { user } = await mount('e1');
     focusPanel('e1');
