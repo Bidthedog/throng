@@ -319,15 +319,19 @@ function enclosedReadings(line: string, from: number, to: number, options: Detec
  * ends it, so `(/a/b.pdf, foo into the bar)` is `/a/b.pdf` and not the clause. Only a known extension cuts: a trailing
  * separator does not (`"\\host\folder one\ folder"` is one name), and contents with no such word before their last are
  * taken whole (`(D:\my notes\x)`, `(/a/b/c, d.pdf)`). A comma is a path character, so it never cuts on its own.
+ * A word cuts only when the words after it hold no separator, so they read as prose: a folder named for a known
+ * extension stays inside the path (`` `C:\me\Node.js Projects\app\index.ts` ``, `"/me/Vue.js app/src"`), which keeps
+ * FR-179b's verbatim reading of an enclosed path that carries on past such a folder.
  */
 function knownExtensionEnd(line: string, start: number, end: number, known: ReadonlySet<string>): number {
+  const lastSeparator = Math.max(line.lastIndexOf('/', end - 1), line.lastIndexOf('\\', end - 1));
   const words = /\S+/g;
   words.lastIndex = start;
   let word: RegExpExecArray | null;
   while ((word = words.exec(line)) !== null) {
     const wordEnd = word.index + word[0].length;
     if (wordEnd >= end) break;
-    if (endsInKnownExtension(word[0], known)) return wordEnd;
+    if (wordEnd > lastSeparator && endsInKnownExtension(word[0], known)) return wordEnd;
   }
   return end;
 }

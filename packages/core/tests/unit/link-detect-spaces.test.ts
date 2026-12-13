@@ -102,6 +102,11 @@ const CROSSES: readonly Case[] = [
   // #845: a comma is a path character, so a known extension ends an enclosure's path only when more words follow it
   { line: '(/a/b/c, d.pdf)', spans: ['/a/b/c, d.pdf'], why: '#845: `/a/b/c,` carries no known extension, so the enclosure holds the whole name' },
   { line: String.raw`X (D:\my notes\x), then go.`, spans: [String.raw`D:\my notes\x`], why: '#845: no word ends in a known extension, so the enclosure still needs no terminator' },
+  // #845 review: a known extension cuts only when no separator follows it, so a folder named `Node.js` stays inside
+  { line: '`' + String.raw`C:\Users\me\Node.js Projects\app\index.ts` + '`', spans: [String.raw`C:\Users\me\Node.js Projects\app\index.ts`], why: '#845: backticks keep a path whose folder ends in a known extension' },
+  { line: '`/home/u/Next.js App/src/page.tsx`', spans: ['/home/u/Next.js App/src/page.tsx'], why: '#845: the same, POSIX form' },
+  { line: 'cd "/Users/me/Vue.js app/src"', spans: ['/Users/me/Vue.js app/src'], why: '#845: quotes keep a folder named for an extension' },
+  { line: String.raw`(C:\me\Node.js Projects\a.md, see above)`, spans: [String.raw`C:\me\Node.js Projects\a.md`], why: '#845: the last extension word before the prose ends it' },
   { line: String.raw`D:\a "b c.md"`, spans: [String.raw`D:\a`, 'b c.md'], why: 'the scan never takes a quote; the quoted text is its own span' },
   // ── rule 2, curly braces ──
   { line: String.raw`{C:\my dir\a.md}`, spans: [String.raw`C:\my dir\a.md`], why: 'braces enclose like any bracket' },
