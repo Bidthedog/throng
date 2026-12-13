@@ -266,7 +266,8 @@ bar, window controls.
     Mode boxes the stop Tab is on (title bar, body or status bar), and Panel Body Mode boxes the body, both while the
     panel's border keeps its project colour. The body box is `.panel-box__body[data-section-focus]::after`, set by
     `app-sections.ts` for the body stop and, in Panel Body Mode, for focus the keyboard put anywhere in the content
-    (`InputModality.keyboard()`: a key was the last input, so focus the app moves at start draws nothing). No content
+    (`InputModality.keyboard()`: a key was the last input, so focus the app moves at start draws nothing), and for a
+    key pressed in content the pointer put focus in (`onKeyInBody`): that key switches to the keyboard. No content
     draws a ring round its whole surface (a grid, a PDF, a page, a picture); a whole surface it focuses draws no
     outline; a control inside the content keeps its own ring. All of it is the keyboard's: reached with the pointer,
     only the panel's border shows, wherever the click landed.
@@ -327,6 +328,7 @@ bar, window controls.
 | Preferences as a panel: its title bar covered the top of the keyboard ring | The focused root's outline paints under the positioned title bar | An `::after` ring stacked above the bar (rule 13) |
 | Ctrl+Shift+Alt+V focused a toast with no ring | Script focus, which `:focus-visible` did not match | The `data-keyboard-focus` mark (rule 19) |
 | A panel move from Panel Body Mode left a grid, PDF, HTML, SVG, image or diagram preview ringed under its content, though Enter had drawn it on top | The move focused the panel's registered surface (a preview's outer body host, ringed by an outline) where Enter focuses the content's `data-panel-focus-first` surface | The move enters through `enterPanel`, the function Enter calls |
+| A click into a panel's content, then Enter, left the body unboxed though the keys acted on it | The box was drawn only on `focusin`, and a key pressed where focus already is moves nothing | `app-sections.ts` also draws it on a keydown in the content (`onKeyInBody`), after the modality tracker has said "keyboard" |
 | A click in an HTML preview's page left the keyboard ring drawn | The page is the frame's own document, so the press never reached the root's `pointerdown` listener | `frame-input.ts` replays every press in the page as a `pointerdown` on the frame element; any other same-origin frame needs the same |
 | A test's synthetic chord, fired with `window.dispatchEvent`, never reached the capture box | At the window every listener runs in the order it was added, capture or not, so the modal guard heard and stopped the keydown first | Dispatch a synthetic key on `document.activeElement`, where a real key starts |
 | A forwarded scroll chord left a stray letter in bash (`Hnode`) | Under the kitty protocol `Ctrl+Shift+Home` reaches readline as `\e[1;6H`, which it does not bind, and it inserts the final byte | A test that presses one to read state clears the byte after (Backspace off macOS) |

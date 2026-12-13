@@ -85,6 +85,26 @@ describe('Panel Body Mode draws the panel’s body box', () => {
     expect(ringed()).toEqual([]);
   });
 
+  // #846: a click put focus in the content, then a key switched to the keyboard. Focus never moved, so no focusin.
+  it('rings the body when a key is pressed in content the pointer put focus in', () => {
+    render(h(Window));
+    fireEvent.pointerDown(byId('surface'));
+    act(() => byId('surface').focus());
+    expect(ringed()).toEqual([]);
+    fireEvent.keyDown(byId('surface'), { key: 'Enter' });
+    expect(ringed()).toEqual(['body']);
+    expect(byId('body')).toHaveAttribute('data-panel-body-mode');
+  });
+
+  it('keeps the body unringed while the pointer is the last input in the content', () => {
+    render(h(Window));
+    fireEvent.pointerDown(byId('surface'));
+    act(() => byId('surface').focus());
+    fireEvent.keyDown(byId('surface'), { key: 'Enter' });
+    fireEvent.pointerDown(byId('surface'));
+    expect(ringed()).toEqual([]);
+  });
+
   it('draws nothing for focus the app moved on its own, before any key was pressed', () => {
     render(h(Window));
     act(() => byId('surface').focus());
