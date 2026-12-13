@@ -141,6 +141,11 @@ export interface MigrationResult {
  * column and heals any that are missing — even when no version migration ran.
  */
 export function runMigrations(db: ThrongDatabase): MigrationResult {
+  // #860: the write-ahead log, so a commit appends and returns instead of flushing the database and a rollback journal
+  // to disk while every other daemon call waits. The mode is stored in the file, so this is a no-op on every start but
+  // the first. It is set here rather than on open because switching needs the store to itself: a second daemon losing
+  // the start-up race fails here as busy, inside the caller's race handling.
+  db.pragma('journal_mode = WAL');
   const from = Number(db.pragma('user_version', { simple: true }));
 
   let applied = false;

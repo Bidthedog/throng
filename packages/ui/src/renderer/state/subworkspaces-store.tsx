@@ -12,6 +12,12 @@ import type { NoticeSubject } from '@throng/core';
 import type { SubWorkspaceMetaDto } from '@throng/ipc-contract';
 import type { SubWorkspacesClient } from './subworkspaces-client.js';
 import { logCaught } from '@throng/core';
+import { trackPending } from '../common/pending-action.js';
+
+/** The pending key of an action on one sub-workspace's row (`PendingOverlay`, #860). */
+export function subWorkspacePendingKey(id: string): string {
+  return `subworkspace:${id}`;
+}
 
 export interface SubWorkspacesContextValue {
   subWorkspaces: SubWorkspaceMetaDto[];
@@ -162,7 +168,7 @@ export function SubWorkspacesProvider({
         }
       },
       rename: async (id, name) => {
-        await client.rename(id, name);
+        await trackPending(subWorkspacePendingKey(id), () => client.rename(id, name));
         await refresh();
         // Tell an open sub-workspace window so its title (and dominant-colour accent)
         // update live — its onChanged handler re-reads the identity (name/colour).
@@ -182,7 +188,7 @@ export function SubWorkspacesProvider({
         window.throng?.subWorkspace?.notifyChanged(id);
       },
       remove: async (id) => {
-        await client.remove(id);
+        await trackPending(subWorkspacePendingKey(id), () => client.remove(id));
         // If the sub-workspace's window is open, close it — a deleted
         // sub-workspace must not linger on screen.
         window.throng?.subWorkspace?.close(id);

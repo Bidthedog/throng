@@ -38,6 +38,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - With Synchronise Scrolling on, the line you are editing anchors the preview beside it: the preview shows that line's
   content at the height the line has in the editor, and keeps it there as you type and save, rather than jumping.
   ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#854](https://github.com/Bidthedog/throng/issues/854))
+- Expanding a category, or another change in the Projects or Sub-workspaces list, no longer fails when the background service is briefly busy. throng asks a second time and shows a busy mark while it waits, and saving no longer makes the service wait for the disk. A change that still gets no answer says so in plain words. ([guide](https://throng-ide.com/guide/troubleshooting/#the-background-service-is-slow-to-answer), [#860](https://github.com/Bidthedog/throng/issues/860))
 
 ## 1.0.0-beta5 — 2026-12-09
 

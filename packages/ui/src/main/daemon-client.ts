@@ -88,8 +88,11 @@ export class DaemonClient {
         run();
       };
 
+      // #860: when this process has itself been busy past the budget, Node runs the expired timer BEFORE it reads the
+      // socket, so a reply the daemon already sent would be thrown away as a timeout. Waiting one turn of the loop
+      // (`setImmediate` runs after the poll phase) lets a reply that is already here win.
       const timer = setTimeout(
-        () => finish(() => reject(new RpcTimeoutError(method))),
+        () => setImmediate(() => finish(() => reject(new RpcTimeoutError(method)))),
         timeoutMs ?? this.settings.pingTimeoutMs,
       );
 
@@ -141,8 +144,9 @@ export class DaemonClient {
         resolve(status);
       };
 
+      // A reply already here wins over the timer, as in `callUnchecked` (#860).
       const timer = setTimeout(
-        () => finish({ available: false, reason: 'timeout' }),
+        () => setImmediate(() => finish({ available: false, reason: 'timeout' })),
         this.settings.pingTimeoutMs,
       );
 

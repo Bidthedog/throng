@@ -22,6 +22,9 @@ import {
   groupAffected,
   ungroupedAffected,
   isTransportFailure,
+  isDaemonTimeout,
+  DAEMON_TIMEOUT_CAUSE_KEY,
+  DAEMON_TIMEOUT_MESSAGE,
   joinedPanels,
   mergeAffected,
   noticeLogRecord,
@@ -1908,6 +1911,9 @@ export function speakFailure(
     const cause: FailureCause = { kind: 'daemon-stopped', subject: 'throng', raw };
     return { message: causeMessage(cause), causeKey: causeKey(cause), copyDetail: raw };
   }
+  // #860 — a daemon call that ran out of time names its RPC method, which is nothing a user can act on. The raw text
+  // goes to Copy and the log; the notice says what happened.
+  if (isDaemonTimeout(raw)) return { message: DAEMON_TIMEOUT_MESSAGE, causeKey: DAEMON_TIMEOUT_CAUSE_KEY, copyDetail: raw };
   const kind = kindFromMessage(raw);
   if (!kind) return { message: raw }; // FR-011b — unmatched failures are untouched
   /*

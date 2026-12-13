@@ -649,3 +649,62 @@ describe('the selected project row is filled with its colour (#489, FR-072a)', (
     expect(cssRule('.category-header').get('background')).toBe('var(--throng-colour-categoryHeaderBackground)');
   });
 });
+
+describe('an expand the daemon is slow to answer (#860)', () => {
+  /*
+   * Layer: component — what the header draws while its own change waits, and what the notice says when the change
+   * fails, over the real panel, store and notice provider. UI main's retry is `daemon-call-stall.contract.test.ts`'s.
+   */
+  async function mountSlow(): Promise<{ answer: (fail?: Error) => void }> {
+    const server = makeServer(
+      [makeProject('p1', DEFAULT_ID), makeProject('p2', 'cat-a')],
+      [makeCategory(DEFAULT_ID, 'In Progress'), makeCategory('cat-a', 'Side Quests', { minimised: true })],
+    );
+    const invoke = server.bridge.invoke as unknown as ReturnType<typeof vi.fn>;
+    const real = invoke.getMockImplementation() as (method: string, params?: unknown) => Promise<unknown>;
+    let settle: (fail?: Error) => void = () => {};
+    invoke.mockImplementation(async (method: string, params?: unknown) => {
+      if (method !== 'projects.categories.setMinimised') return real(method, params);
+      await new Promise<void>((resolve, reject) => {
+        settle = (fail) => (fail ? reject(fail) : resolve());
+      });
+      return real(method, params);
+    });
+    await mount(server);
+    await screen.findByTestId('category-toggle-cat-a');
+    return { answer: (fail) => settle(fail) };
+  }
+
+  it('shows a spinner over the header while it waits, and takes it away when the answer comes', async () => {
+    const { answer } = await mountSlow();
+    fireEvent.click(screen.getByTestId('category-toggle-cat-a'));
+
+    const spinner = await screen.findByTestId('pending-category:cat-a', undefined, { timeout: 2_000 });
+    // A child of the header itself, so it overlays the header rather than taking a row of its own.
+    expect(spinner.parentElement).toBe(screen.getByTestId('category-header-cat-a'));
+    expect(spinner).toHaveAttribute('role', 'status');
+
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByTestId('pending-category:cat-a')).toBeNull());
+    expect(screen.getByTestId('category-header-cat-a')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says in plain words that the daemon did not answer, with no RPC name', async () => {
+    const { answer } = await mountSlow();
+    fireEvent.click(screen.getByTestId('category-toggle-cat-a'));
+    await act(async () => answer(new RpcError('RPC "projects.categories.setMinimised" timed out', null)));
+
+    const notice = await screen.findByTestId('project-error');
+    expect(notice).toHaveTextContent("throng's background service did not answer in time.");
+    expect(notice.textContent).not.toMatch(/RPC|setMinimised|timed out/);
+    expect(screen.queryByTestId('pending-category:cat-a')).toBeNull();
+  });
+
+  it('draws the spinner over its host without taking space', () => {
+    const css = readFileSync(resolve(process.cwd(), 'packages/ui/src/renderer/common/pending-action.css'), 'utf8');
+    const overlay = css.replace(/\/\*[\s\S]*?\*\//g, ' ').match(/\.throng-pending-overlay\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(overlay).toMatch(/position:\s*absolute/);
+    expect(overlay).toMatch(/inset:\s*0/);
+    expect(overlay).toMatch(/pointer-events:\s*none/);
+  });
+});

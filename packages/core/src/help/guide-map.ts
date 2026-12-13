@@ -291,6 +291,7 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('resources', 'see-which-folders-throng-is-holding', 'See which folders throng is holding'),
   task('resources', 'read-the-figures', 'Read the figures'),
   task('troubleshooting', 'the-background-service-has-stopped', 'The background service has stopped'),
+  task('troubleshooting', 'the-background-service-is-slow-to-answer', 'The background service is slow to answer'),
   task('troubleshooting', 'a-terminal-will-not-start', 'A terminal will not start'),
   task('troubleshooting', 'a-file-will-not-move-rename-or-delete', 'A file will not move, rename or delete'),
   task('troubleshooting', 'live-updates-stopped-linux', 'Live updates stopped (Linux)'),

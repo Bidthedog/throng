@@ -20,6 +20,10 @@ export function openDatabase(settings: IPersistenceSettings): ThrongDatabase {
     // Foreign-key enforcement is per-connection in SQLite; enable it so
     // ON DELETE CASCADE (workspace_layout → projects) fires (migration v2 / FR-006).
     db.pragma('foreign_keys = ON');
+    // #860: statements run on the daemon's only thread, so a commit that waits for the disk holds every other call.
+    // With the write-ahead log `runMigrations` switches on, NORMAL commits without a flush; a checkpoint flushes.
+    // Per connection, so it is set on every open.
+    db.pragma('synchronous = NORMAL');
     return db;
   } catch (error) {
     throw new Error(

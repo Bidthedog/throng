@@ -24,6 +24,17 @@ import {
   markProjectSwitchPending,
 } from '../workspace/active-pane.js';
 import { logExpected } from '@throng/core';
+import { trackPending } from '../common/pending-action.js';
+
+/** The pending key of an action on one project's row (`PendingOverlay`). */
+export function projectPendingKey(id: string): string {
+  return `project:${id}`;
+}
+
+/** The pending key of an action on one category's header (`PendingOverlay`). */
+export function categoryPendingKey(id: string): string {
+  return `category:${id}`;
+}
 
 export interface ProjectsContextValue {
   projects: ProjectDto[];
@@ -271,9 +282,10 @@ export function ProjectsProvider({
   // `label` completes "an error occurred when you tried to …", so a failed reorder no longer reports
   // a bare RPC string with no hint of which action produced it.
   const run = useCallback(
-    async (label: string, subject: NoticeSubject, action: () => Promise<unknown>): Promise<boolean> => {
+    async (label: string, subject: NoticeSubject, action: () => Promise<unknown>, pendingKey?: string): Promise<boolean> => {
       try {
-        await action();
+        // #860 — the row the action is about shows a spinner while the daemon call (and its one retry) is out.
+        await (pendingKey ? trackPending(pendingKey, action) : action());
         fail(null);
         await refresh();
         window.throng?.projects?.notifyChanged?.(); // sync other windows
@@ -345,9 +357,10 @@ export function ProjectsProvider({
         }
       },
       loadProject: (id) => markLoaded(id),
-      updateProject: (params) => run('update', projectSubject(params.id), () => client.update(params)),
+      updateProject: (params) =>
+        run('update', projectSubject(params.id), () => client.update(params), projectPendingKey(params.id)),
       deleteProject: async (id) => {
-        await run('delete', projectSubject(id), () => client.remove(id));
+        await run('delete', projectSubject(id), () => client.remove(id), projectPendingKey(id));
         setOpenedId((cur) => (cur === id ? null : cur)); // closing what was open
         setLoadedIds((prev) => {
           if (!prev.has(id)) return prev;
@@ -400,6 +413,7 @@ export function ProjectsProvider({
         if (willChangeProject && getActivePane() === 'projects') markProjectSwitchPending(id);
         setOpenedId(id); // open on demand (lazy)
         markLoaded(id);
+        // The row's lead glyph already turns while a project opens (#702), so this wait marks nothing more.
         const opened = await run('open', projectSubject(id), () => client.setActive(id));
         if (!opened) {
           setOpenedId(previousId);
@@ -417,7 +431,7 @@ export function ProjectsProvider({
         await run('reorder your projects', { kind: 'none' }, () => client.reorder(orderedIds));
       },
       setProjectHidden: async (id, hiddenPaths) => {
-        await run('change what is hidden in', projectSubject(id), () => client.setHidden(id, hiddenPaths));
+        await run('change what is hidden in', projectSubject(id), () => client.setHidden(id, hiddenPaths), projectPendingKey(id));
       },
       setSearchExcludes: async (id, searchExcludeGlobs) => {
         await run('change what Find in Files skips in', projectSubject(id), () =>
@@ -457,12 +471,12 @@ export function ProjectsProvider({
         }
       },
       renameCategory: (id, name) =>
-        run('rename', categorySubject(id), () => client.renameCategory(id, name)),
-      deleteCategory: (id) => run('delete', categorySubject(id), () => client.deleteCategory(id)),
+        run('rename', categorySubject(id), () => client.renameCategory(id, name), categoryPendingKey(id)),
+      deleteCategory: (id) => run('delete', categorySubject(id), () => client.deleteCategory(id), categoryPendingKey(id)),
       setCategoryMinimised: (id, minimised) =>
-        run('change', categorySubject(id), () => client.setCategoryMinimised(id, minimised)),
+        run('change', categorySubject(id), () => client.setCategoryMinimised(id, minimised), categoryPendingKey(id)),
       moveProject: (id, categoryId, orderedIds) =>
-        run('move', projectSubject(id), () => client.moveProject(id, categoryId, orderedIds)),
+        run('move', projectSubject(id), () => client.moveProject(id, categoryId, orderedIds), projectPendingKey(id)),
       // NO SUBJECT — a category reorder is about the LIST, not any one category (FR-027), the same
       // reasoning `reorderProjects` above already uses.
       reorderCategories: (orderedIds) =>

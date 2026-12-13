@@ -29,6 +29,7 @@ export { execFileOffLoop, type OffLoopExecOptions } from './off-loop-exec.js';
 export { GitIgnoreOracle, type ExecLike, type GitIgnoreOracleOptions } from './git-ignore-oracle.js';
 export { STDERR_TAIL_CHARS, logChildFailure, watchChild, type WatchChildOptions } from './watch-child.js';
 export { clearStaleSocket } from './stale-socket.js';
+export { watchEventLoopStalls, EVENT_LOOP_STALL_THRESHOLD_MS, type EventLoopStallOptions } from './event-loop-stall.js';
 // 070 R1 — the POSIX code Linux and macOS share.
 export * from './posix/index.js';
 export { NodeExecutableProbe } from './node-executable-probe.js';

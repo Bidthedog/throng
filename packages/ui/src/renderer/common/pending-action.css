@@ -1,0 +1,19 @@
+/* #860 — the spinner over a component whose action is waiting on the daemon (`pending-action.tsx`).
+ *
+ * The overlay is absolutely positioned over its host, so it takes no space: the host's height, width and text stay
+ * where they were when it appears and when it goes. The host becomes the overlay's containing block only while the
+ * overlay is there; `position: relative` with no offsets moves nothing. The veil is the theme's own background,
+ * mixed to translucent, so the host stays readable beneath it. */
+:has(> .throng-pending-overlay) {
+  position: relative;
+}
+
+.throng-pending-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  pointer-events: none;
+}

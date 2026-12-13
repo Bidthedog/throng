@@ -169,7 +169,7 @@ import {
 } from './instance-paths.js';
 import { checkoutOfDaemonEntry, createProgramsPush, ensureDaemon, pingDaemon, pushExternalPrograms, resolveDaemonNodeExe } from './daemon-lifecycle.js';
 import { fork, spawn } from 'node:child_process';
-import { watchChild } from '@throng/platform-node';
+import { watchChild, watchEventLoopStalls } from '@throng/platform-node';
 import { isDevToolsToggle } from './devtools-toggle.js';
 import { createMacLifecycle } from './mac-lifecycle.js';
 import { openFileHandler } from './open-file.js';
@@ -182,7 +182,7 @@ import { registerResourcesIpc, type ResourcesIpcSurface } from './resources-ipc.
 import { MONITOR_MIN_SIZE, ResourceMonitorWindow } from './resource-monitor-window.js';
 import { wireFloatingLayering, yieldFloatingWindows } from './floating-window-layering.js';
 import { retargetThemesIconSet } from './icon-set-themes.js';
-import { DaemonRpcError, type DaemonClient } from './daemon-client.js';
+import type { DaemonClient } from './daemon-client.js';
 import { ElectronDisplayInfo } from './electron-display-info.js';
 import { loadWindowState, saveWindowState } from './window-state.js';
 import { wireSessionEnd } from './session-end.js';
@@ -244,27 +244,7 @@ import { NoticeOs } from './notice-os.js';
 import { DaemonSupervisor } from './daemon-supervisor.js';
 import { registerTerminalIpc, UNLOAD_RPC_TIMEOUT_MS } from './terminal-ipc.js';
 import { TerminalOutputRoutes } from './terminal-output-routes.js';
-
-/** Result envelope for the generic renderer RPC bridge — preserves JSON-RPC
- *  error codes across the contextBridge boundary (002 / research D10). */
-type RpcEnvelope =
-  | { ok: true; result: unknown }
-  | { ok: false; error: { code: number | null; message: string } };
-
-async function invokeDaemon(
-  daemonClient: DaemonClient,
-  method: string,
-  params: unknown,
-): Promise<RpcEnvelope> {
-  try {
-    const result = await daemonClient.call<unknown>(method, params);
-    return { ok: true, result };
-  } catch (error) {
-    logCaught(`main: daemon call ${method}`, error);
-    const code = error instanceof DaemonRpcError ? error.code : null;
-    return { ok: false, error: { code, message: (error as Error).message } };
-  }
-}
+import { invokeDaemon } from './daemon-invoke.js';
 
 function resolveFromHere(relativePath: string): string {
   return fileURLToPath(new URL(relativePath, import.meta.url));
@@ -824,6 +804,8 @@ diagnostics.log.info(
   `throng starting — pid ${process.pid}, packaged=${app.isPackaged}, data=${app.getPath('userData')}`,
 );
 installCrashHandlers(diagnostics, app);
+// #860: a blocked main loop makes daemon calls time out too; the log says when and for how long.
+watchEventLoopStalls({ warn: (message) => diagnostics.log.warn(message) });
 // 066 FR-005 — every window, whoever opens it: its hangs, preload and first-load failures are fatal
 // records, and its console reaches main.log as component `renderer` (the backstop, research R1).
 app.on('browser-window-created', (_event, win) => {

@@ -17,6 +17,7 @@ import type { IDaemonSettings, IPersistenceSettings, IPlatformInfo } from '@thro
 import { isStoreBusy, runMigrations, type ThrongDatabase } from '@throng/persistence';
 import { createDaemonContainer, DAEMON_TYPES } from './composition-root.js';
 import { IpcServer } from './ipc-server.js';
+import { watchEventLoopStalls } from '@throng/platform-node';
 import { TerminalService } from './terminal-service.js';
 import { reapOrphans } from './reap-orphans.js';
 import type { ExternalProgramResolver } from './external-program-resolver.js';
@@ -132,6 +133,8 @@ async function main(): Promise<void> {
         `unhandledRejection: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`,
       );
     });
+    // #860: every call to the daemon waits while its loop is blocked, so a stall is recorded where it happened.
+    watchEventLoopStalls({ warn: (message) => diagnostics.warn(message) });
   }
 
   // The agent host records its failures here, not only on the panel it fails (066 FR-005).
