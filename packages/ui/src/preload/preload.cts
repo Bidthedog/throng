@@ -80,6 +80,13 @@ ipcRenderer.on('throng:linkPrompt:ask', (_event: unknown, request: LinkPromptReq
   else linkPromptWaiting.push(request);
 });
 
+// The Help window's cover in force (a still, or an empty image for a plain cover), kept from the preload's
+// start: main hides the guide when it sends one, and a page that subscribed later would leave its place uncovered.
+let helpCover: Uint8Array | null = null;
+ipcRenderer.on('throng:help:cover', (_event: unknown, png: Uint8Array | null) => {
+  helpCover = png;
+});
+
 contextBridge.exposeInMainWorld('throng', {
   // The host OS family, so the renderer can render paths with native separators
   // (FR-101) — Windows uses '\\', everything else '/'.
@@ -520,9 +527,11 @@ contextBridge.exposeInMainWorld('throng', {
     forward: () => ipcRenderer.send('throng:help:forward'),
     openInBrowser: () => ipcRenderer.send('throng:help:openInBrowser'),
     // 080 FR-070 — a still of the guide to show while a dialog covers the window (null: the guide is back).
+    // A cover can come before the page subscribes, as an ask can (below): a subscriber starts from the one in force.
     onCover: (cb: (png: Uint8Array | null) => void) => {
       const handler = (_event: unknown, png: Uint8Array | null): void => cb(png);
       ipcRenderer.on('throng:help:cover', handler);
+      if (helpCover) cb(helpCover);
       return () => ipcRenderer.removeListener('throng:help:cover', handler);
     },
     layout: (top: number) => ipcRenderer.send('throng:help:layout', top),
