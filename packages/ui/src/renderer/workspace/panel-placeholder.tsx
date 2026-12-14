@@ -80,7 +80,8 @@ import { useDetach } from './detach-context.js';
 import { useSubWorkspaceWindow } from './subworkspace-window-context.js';
 import { destroySubWorkspace } from './destroy-sub-workspace.js';
 import { edgeDropId, panelDragId, useDragState } from './drag-state.js';
-import { setActivePane, useActivePane } from './active-pane.js';
+import { getActivePane, setActivePane, useActivePane } from './active-pane.js';
+import { passNextActiveFileChange } from '../explorer/follow-pass.js';
 import { useWindowFocus } from './use-window-focus.js';
 import { usePanelFlash } from './panel-flash.js';
 import { useTerminalCommandVersion } from '../terminal/command-store.js';
@@ -422,6 +423,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
     // The name every prompt and confirm below gives the panel: what its header shows, never the stored fallback title
     // ("Blank Panel 3"), which the reader cannot find on screen (MT-16 / MT-107 walk-through, 2026-11-21).
     const shownName = fullTitle;
+    // #852 — read before any prompt takes focus: is the user somewhere else (the File Explorer, the Projects pane)
+    // while this, the active panel, closes? Then the panel the close leaves active is not somewhere they went.
+    const closedFromElsewhere = isActive && getActivePane() !== 'workspace';
     // Dirty-editor guard (FR-006a): destroying a Panel with unsaved editor content
     // prompts save/discard/cancel before anything else. Cancel aborts entirely.
     const editorActions = getEditorActions(panel.id);
@@ -600,6 +604,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
      * to the blank form instead, which remembers the type it had for the form to offer.
      */
     if (!inSubWorkspace && totalPanels <= 1) ws.clearPanelType(panel.id);
+    if (closedFromElsewhere) passNextActiveFileChange();
     ws.removePanel(panel.id);
     // Cascade to the sub-workspaces ONLY when destroying from the project (FR-026).
     // A sub-workspace destroy stays local (no broadcast → the project is untouched).
@@ -701,7 +706,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       tabIndex={-1}
       data-active-dimmed={isActiveDimmed}
       data-zoom={panelZoomLevel(panel)}
-      onPointerDown={() => {
+      onPointerDown={(e) => {
+        // #852 — a press on the close button leaves focus where it was, so it activates nothing.
+        if (e.target instanceof Element && e.target.closest('[data-panel-close]')) return;
         ws.setActivePanel(tabId, panel.id);
         setActivePane('workspace'); // a workspace Panel is now active (gates Ctrl+S)
         if (panel.kind === 'editor') setLastActiveEditor(tabId, panel.id); // FR-010
@@ -1272,6 +1279,10 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             ariaLabel={`${panelVerb} panel`}
             disabled={tabModal}
             testId={`panel-close-${panel.id}`}
+            // #852 — the press changes no focus: the frame's pointer-down passes it by (so the panel is not made active),
+            // and the button does not take focus from where it is. It still bubbles, so an open menu closes on it.
+            dataAttrs={{ 'data-panel-close': '' }}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => void destroyPanel()}
           />
           ) : null}

@@ -77,6 +77,7 @@ import { REVEAL_IN_TREE_EVENT } from './reveal-in-tree.js';
 import { moveToSection } from '../common/app-sections.js';
 import { findTypeAheadMatch, typeAheadChar, TypeAheadTerm } from './tree-type-ahead.js';
 import { resolveKeydown } from '../config/chord-key.js';
+import { takeActiveFileChangePass } from './follow-pass.js';
 
 /** The File Explorer's name as the UI shows it: its pane title, and the place its notices name (068 FR-061). */
 export const FILE_EXPLORER_NAME = 'File Explorer';
@@ -181,7 +182,10 @@ export function useFollowActiveFile({
    */
   const landedFromTree = useRef(false);
   useEffect(() => {
-    landedFromTree.current = activePanelRel !== null && (takeTreeOpenRef.current?.(activePanelRel) ?? 'none') !== 'none';
+    // #852 — a change left by closing the active panel from outside the workspace is not followed either.
+    const passed = takeActiveFileChangePass();
+    const opened = activePanelRel !== null && (takeTreeOpenRef.current?.(activePanelRel) ?? 'none') !== 'none';
+    landedFromTree.current = opened || passed;
   }, [activePanelRel]);
   useEffect(() => {
     // A file the tree opened needs no reveal: its row is where the user clicked it, and scrolling it to the middle moves

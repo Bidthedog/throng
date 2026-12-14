@@ -299,7 +299,9 @@ In Panel Body Mode every key is the panel's own: a terminal completes with **Tab
 
 **A panel's menu › Destroy Panel, its header ✕, or Ctrl+Shift+Alt+F4**
 
-Destroying a panel removes it from its tab, and ends a terminal's program with it.
+Destroying a panel removes it from its tab, and ends a terminal's program with it. A click on **✕** leaves focus
+where it was: closing a panel while you work in the File Explorer keeps the File Explorer focused and its selection
+where it is.
 
 1. Choose **Destroy Panel** from the panel's menu, click **✕** in its header, or press
    **Ctrl+Shift+Alt+F4**.
