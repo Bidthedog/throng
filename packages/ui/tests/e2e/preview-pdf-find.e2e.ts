@@ -146,11 +146,15 @@ async function frameAgreement(win: Page, id: string): Promise<{ frames: number; 
  * Returns the call that puts the window back as it was.
  */
 async function setWindowHeight(app: ElectronApplication, win: Page, height: number): Promise<() => Promise<void>> {
+  const innerWidth = await win.evaluate(() => window.innerWidth);
+  // The size is read before the unmaximise: on macOS an unmaximise restores the window's earlier, narrower frame, and a
+  // window under the Explorer's auto-collapse width folds the Explorer to its rail, taking the tree the test clicks with
+  // it (macOS xcode-27, run 49240695126). The width is held where it was.
   const original = await app.evaluate(({ BrowserWindow }, h) => {
     const bw = BrowserWindow.getAllWindows()[0]!;
     const maximized = bw.isMaximized();
-    if (maximized) bw.unmaximize();
     const size = bw.getContentSize();
+    if (maximized) bw.unmaximize();
     bw.setContentSize(size[0]!, h);
     return { maximized, size };
   }, height);
@@ -158,16 +162,17 @@ async function setWindowHeight(app: ElectronApplication, win: Page, height: numb
   await expect
     .poll(
       () =>
-        app.evaluate(({ BrowserWindow }, h) => {
+        app.evaluate(({ BrowserWindow }, o) => {
           const bw = BrowserWindow.getAllWindows()[0]!;
           const [w, ch] = bw.getContentSize();
-          if (ch !== h) bw.setContentSize(w!, h);
-          return ch;
-        }, height),
-      { timeout: 10_000, message: `the window never took a ${height}px height` },
+          if (w !== o.w || ch !== o.h) bw.setContentSize(o.w, o.h);
+          return `${w}x${ch}`;
+        }, { w: original.size[0]!, h: height }),
+      { timeout: 10_000, message: `the window never took a ${original.size[0]}x${height} content size` },
     )
-    .toBe(height);
-  await expect.poll(() => win.evaluate(() => window.innerHeight), { timeout: 10_000 }).toBe(height);
+    .toBe(`${original.size[0]}x${height}`);
+  await expect.poll(() => win.evaluate(() => `${window.innerWidth}x${window.innerHeight}`), { timeout: 10_000 }).toBe(`${innerWidth}x${height}`);
+  await expect(win.getByTestId('file-explorer-tree'), 'the Explorer is still open after the resize').toBeVisible();
   return async () => {
     await app.evaluate(({ BrowserWindow }, o) => {
       const bw = BrowserWindow.getAllWindows()[0]!;
