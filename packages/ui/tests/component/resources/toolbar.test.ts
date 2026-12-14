@@ -18,11 +18,14 @@ import { frame, sampleHierarchy, withNetwork } from '../helpers/resource-fixture
 import { drawnIcon, iconMarkup } from '../helpers/icon-markup.js';
 
 const writePatch = vi.fn(() => Promise.resolve({ ok: true }));
+/** The config read the provider made, once it has made one: `mount` waits on it, not on the control appearing. */
+let configRead: Promise<unknown> | undefined;
 
 function stubConfig(resourceMonitor: Record<string, number> = {}): void {
+  configRead = undefined;
   window.throng = {
     config: {
-      get: () => Promise.resolve({ settings: { resourceMonitor }, theme: THRONG_THEME }),
+      get: () => (configRead = Promise.resolve({ settings: { resourceMonitor }, theme: THRONG_THEME })),
       onChange: () => () => {},
       writePatch,
     },
@@ -43,7 +46,13 @@ afterEach(() => {
 async function mount(resourceMonitor: Record<string, number> = {}): Promise<void> {
   stubConfig(resourceMonitor);
   render(createElement(ConfigProvider, null, createElement(Fragment, null, createElement(FilterField), createElement(ToolbarControls))));
-  // The config arrives asynchronously; the interval control reads it.
+  // The config arrives asynchronously; the interval control reads it. The control is drawn before the config lands,
+  // with the default range, so waiting for the control alone let a slow runner read 2 to 60 where the stored window
+  // allowed 30 to 60 (macOS macos-26 component job, run 49266371812). Wait for the read itself, and its render.
+  await waitFor(() => expect(configRead).toBeDefined());
+  await act(async () => {
+    await configRead;
+  });
   await waitFor(() => expect(screen.getByTestId('monitor-interval')).toBeInTheDocument());
 }
 
