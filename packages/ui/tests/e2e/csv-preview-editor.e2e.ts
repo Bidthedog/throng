@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import * as XLSX from 'xlsx';
-import { openApp, createProject, cleanupTemp, type OpenApp } from './harness.js';
+import { openApp, createProject, cleanupTemp, geom, headerControlDrawn, type OpenApp } from './harness.js';
 
 const CSV = 'name,note\r\n"Smith, J","said ""hi"""\r\nLee,plain\r\n';
 
@@ -114,6 +114,19 @@ test('Find in a CSV Preview brings each match fully into view, clear of a locked
   const cell = (r: number, c: number) => grid.locator(`[data-grid-cell][data-row="${r}"][data-col="${c}"]`);
   await expect(cell(1, 0)).toHaveText('rowA1Z', { timeout: 8000 });
   const scroller = grid.locator('.data-grid__scroller');
+  // Focus Mode gives the grid the whole window. Without it the preview shares the window with the two the test above
+  // opened, and on a 1024 px display (a hosted macOS runner's) its grid was 146 px wide: narrower than column 0, so no
+  // column lay past the edge for Find to reveal. The header draws the control only when it is wide enough; its menu
+  // always carries the row.
+  if (await headerControlDrawn(win, id, 'panel-maximise')) {
+    await win.getByTestId(`panel-maximise-${id}`).click();
+  } else {
+    await win.getByTestId(`panel-handle-${id}`).click({ button: 'right' });
+    await win.getByTestId('menu-item-Enter Focus Mode').click();
+  }
+  await expect(win.getByTestId('tab-body')).toHaveAttribute('data-maximised', id);
+  // The side panes leave and the panel grows over a few frames: measure the grid once it has stopped moving.
+  await geom(scroller);
   const scroll = () => scroller.evaluate((s) => ({ left: s.scrollLeft, top: s.scrollTop }));
   /**
    * Whether the start of the cell's text is what a reader sees there: not under the row numbers, a locked column or a

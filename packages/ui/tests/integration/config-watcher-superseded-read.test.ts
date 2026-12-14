@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_KEYBINDINGS,
@@ -135,12 +135,28 @@ describe('a read the write path overtook (#341, #333)', () => {
     const store = new GatedStore(root, NOTHING_TO_PROTECT);
     const { watcher, fire } = fakeWatcher();
     const sent: ConfigPayload[] = [];
+    /*
+     * Reads the watcher has finished. `loadIconSets` is the last step of every read, and the
+     * broadcast decision follows it in the next microtask, so a count here plus one macrotask tells
+     * the test the decision has been made. A fixed sleep cannot: on a slow macOS runner the second
+     * read outlived a 50 ms wait, the assertion saw nothing sent, and the read finished after
+     * `afterEach` had deleted the config root.
+     */
+    let readsDone = 0;
+    const settled = async (reads: number): Promise<void> => {
+      await vi.waitFor(() => expect(readsDone).toBe(reads), { timeout: 5000 });
+      await new Promise((r) => setTimeout(r, 0));
+    };
 
     startConfigWatcher({
       store,
       watcher,
       config: { configRoot: root } as never,
       broadcast: (p) => sent.push(p),
+      loadIconSets: () => {
+        readsDone += 1;
+        return [];
+      },
       policy: { attempts: 1, intervalMs: 0 },
     });
 
@@ -155,7 +171,7 @@ describe('a read the write path overtook (#341, #333)', () => {
     ]);
 
     store.openGate();
-    await new Promise((r) => setTimeout(r, 50));
+    await settled(1);
 
     // The read it was holding described the pre-edit file. Broadcasting it would revert every
     // window to a document the file no longer contains.
@@ -164,7 +180,7 @@ describe('a read the write path overtook (#341, #333)', () => {
     // The write's own watcher event carries the current document, which is what makes dropping the
     // stale one free rather than lossy.
     fire();
-    await new Promise((r) => setTimeout(r, 50));
+    await settled(2);
 
     expect(sent).toHaveLength(1);
     expect(sent[0].keybindings.bindings['zoom.in']).toEqual(

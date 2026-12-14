@@ -213,7 +213,10 @@ test('a right-click in the HTML page opens the body menu for the selection there
         const texts = [...doc.body.children].map((c) => flat(c.textContent)).filter((t) => t !== '');
         const first = texts[0];
         const last = texts.at(-1);
-        return first !== undefined && last !== undefined && text.startsWith(first) && text.endsWith(last);
+        if (first !== undefined && last !== undefined && text.startsWith(first) && text.endsWith(last)) return true;
+        // What Select All left selected instead, so a failure says which part of the page it held (flaky on macOS
+        // xcode-27, run 49275173267).
+        return `selected ${text.length} chars "${text.slice(0, 40)}…${text.slice(-40)}", page "${first?.slice(0, 40)}…${last?.slice(-40)}", focus ${doc.hasFocus()}`;
       }),
     )
     .toBe(true);

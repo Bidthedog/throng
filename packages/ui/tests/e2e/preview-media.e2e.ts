@@ -382,20 +382,46 @@ test('a fitted SVG holds still at an app zoom whose rounding overflows it, and r
               };
               const first = read();
               await new Promise((r) => setTimeout(r, 600));
+              // Both macOS runners (run 49253192006) held a stale scale through this wait in a viewport that had stopped
+              // moving, 0.156875 against the 0.210625 its 337 px width fits, and refitted within 100 ms of the sampling
+              // below. A resize reaches the picture through a ResizeObserver, whose notes are delivered only when a frame
+              // runs, so the second read also waits for two frames; the sampling logs how long those took.
+              await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
               return !first.startsWith('null') && read() === first;
             }),
           { timeout: 10_000 },
         )
         .toBe(true);
-      const seen = await frame.evaluate(async (f) => {
+      // Sampled over a window in which the viewport's outer box held still: a window in which the box moved is sampled
+      // again, since a picture must follow its viewport, and a picture that refits without end inside a still box still
+      // shows two states and fails.
+      const { seen, trace } = await frame.evaluate(async (f) => {
         const vp = f.querySelector('.preview-diagram-frame__viewport') as HTMLElement;
-        const states = new Set<string>();
-        for (let i = 0; i < 20; i++) {
-          states.add(`${f.getAttribute('data-scale')} ${vp.offsetWidth - vp.clientWidth}x${vp.offsetHeight - vp.clientHeight}`);
-          await new Promise((r) => setTimeout(r, 40));
+        const box = (): string => { const r = vp.getBoundingClientRect(); return `${r.width}x${r.height}`; };
+        const t0 = performance.now();
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        const framesMs = Math.round(performance.now() - t0);
+        // Each distinct state with when it was first seen, the viewport's inner and outer size and the window's width:
+        // printed on every run, so a refit shows what moved with it.
+        const trace: string[] = [];
+        let states = new Set<string>();
+        for (let attempt = 0; attempt < 10; attempt++) {
+          states = new Set<string>();
+          const from = box();
+          let moved = false;
+          for (let i = 0; i < 20; i++) {
+            const state = `${f.getAttribute('data-scale')} ${vp.offsetWidth - vp.clientWidth}x${vp.offsetHeight - vp.clientHeight}`;
+            if (!states.has(state)) trace.push(`${Math.round(performance.now() - t0)}ms ${state} inner ${vp.clientWidth}x${vp.clientHeight} box ${box()} window ${window.innerWidth}x${window.innerHeight}`);
+            states.add(state);
+            if (box() !== from) moved = true;
+            await new Promise((r) => setTimeout(r, 40));
+          }
+          if (!moved && box() === from) break;
+          trace.push(`${Math.round(performance.now() - t0)}ms box moved from ${from} to ${box()}, sampling again`);
         }
-        return [...states];
+        return { seen: [...states], trace: [`two frames took ${framesMs}ms`, ...trace] };
       });
+      console.log(`[fitted SVG] app zoom ${factor}: ${trace.join(' | ')}`);
       expect(seen, `app zoom ${factor}: one scale, no scrollbar`).toHaveLength(1);
       expect(seen[0], `app zoom ${factor}: no scrollbar`).toMatch(/ 0x0$/);
     }

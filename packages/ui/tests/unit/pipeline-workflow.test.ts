@@ -380,6 +380,17 @@ describe('the dispatch inputs reach the jobs (FR-017, contract: Dispatch inputs)
     expect(JSON.stringify(upload?.with)).toContain('round-');
   });
 
+  it('the plan checks out every repository file its script reads', () => {
+    // The plan's checkout is sparse. A macOS stress run reads the runner label from .github/macos-runners.json, and a
+    // checkout without it failed the plan with "Could not open file" (run 49254543334).
+    const checkout = (pipeline.jobs.plan?.steps ?? []).find((s) => s.uses?.startsWith('actions/checkout'));
+    const files = String(checkout?.with?.['sparse-checkout'] ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const script = readFileSync(join(ROOT, 'scripts', 'ci-plan.sh'), 'utf8');
+    const read = [...script.matchAll(/\.\.\/(\.github\/[\w./-]+)/g)].map((m) => m[1]);
+    expect(read).toContain('.github/macos-runners.json');
+    for (const file of ['scripts/ci-plan.sh', ...read]) expect(files, file).toContain(file);
+  });
+
   it('the hand tests run only on a dispatch that asked for them', () => {
     expect(pipeline.jobs['hand-tests']?.if).toContain("needs.plan.outputs.hand_tests == 'true'");
   });

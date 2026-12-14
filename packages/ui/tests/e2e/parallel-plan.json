@@ -65,6 +65,7 @@
     "panel-zoom.e2e.ts": "FOCUS",
     "performance.e2e.ts": "TIMING",
     "csv-preview-performance.e2e.ts": "TIMING",
+    "csv-preview-editor.e2e.ts": "FOCUS",
     "preview-media-performance.e2e.ts": "TIMING",
     "preview-html-frame.e2e.ts": "FOCUS",
     "phase9.e2e.ts": "FOCUS",
