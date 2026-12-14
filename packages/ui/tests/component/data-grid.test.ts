@@ -16,6 +16,7 @@ import {
   type DataGridProps,
 } from '../../src/renderer/grid/data-grid.js';
 import { asKeyboardMenu } from '../../src/renderer/workspace/keyboard-menu.js';
+import { scrollNodeIntoView } from '../../src/renderer/preview/node-reveal.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -1364,6 +1365,55 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
     g.key('ArrowRight');
     g.key('Home');
     expect(sel(g).active).toEqual({ row: 2, col: 1 });
+  });
+
+  describe("Find's reveal of a match in a cell (#856)", () => {
+    // The fallback window is 800 px wide, less the 40 px row numbers: 760 px of cells. Column C (index 2) starts at 240.
+    const WIDE = 1500;
+    const textOf = (g: ReturnType<typeof setup>, r: number, c: number): Node =>
+      g.cellAt(r, c).querySelector('.data-grid__cell-text')!.firstChild!;
+    /** A match whose box sits at `left`..`right` in the cells' coordinates, in row 0, with the grid at scrollLeft `sl`. */
+    const matchAt = (left: number, right: number, sl: number): Range =>
+      ({
+        getBoundingClientRect: () =>
+          ({ left: left - sl + GUTTER, right: right - sl + GUTTER, top: HEADER + 4, bottom: HEADER + 18, width: right - left, height: 14 }) as DOMRect,
+      }) as unknown as Range;
+
+    it('leaves a match already in view where it is, though its cell is wider than the view', () => {
+      const g = setup({ colCount: 6, columnWidths: { 2: WIDE } });
+      scrollTo(g.root, { top: 0, left: 0 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 2), matchAt(246, 280, 0)));
+      expect(scrollerOf(g).scrollLeft).toBe(0);
+    });
+
+    it('brings a match out of view in a wide cell to the edge of the view, not the whole cell', () => {
+      const g = setup({ colCount: 6, columnWidths: { 2: WIDE } });
+      scrollTo(g.root, { top: 0, left: 0 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 2), matchAt(1600, 1640, 0)));
+      expect(scrollerOf(g).scrollLeft).toBe(1640 - 760);
+    });
+
+    it('a match to the left of the view lands clear of the locked column', () => {
+      const g = setup({ colCount: 50, lockFirstColumn: true });
+      scrollTo(g.root, { top: 0, left: 600 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(606, 630, 600)));
+      expect(scrollerOf(g).scrollLeft).toBe(606 - 120);
+    });
+
+    it('with no box for the match, a cell wider than the view shows its start, not its end', () => {
+      const g = setup({ colCount: 6, columnWidths: { 2: WIDE } });
+      scrollTo(g.root, { top: 0, left: 0 });
+      act(() => g.ref.current!.scrollToCell(0, 2));
+      expect(scrollerOf(g).scrollLeft).toBe(240);
+    });
+
+    it('declines a node outside its cells, which falls back to scrollIntoView', () => {
+      const g = setup();
+      const header = g.root.querySelector<HTMLElement>('[role="columnheader"]')!;
+      const spy = vi.spyOn(header, 'scrollIntoView').mockImplementation(() => {});
+      scrollNodeIntoView(header);
+      expect(spy).toHaveBeenCalledWith({ block: 'center' });
+    });
   });
 
   it('with nothing locked Ctrl+Home still goes to A1', () => {

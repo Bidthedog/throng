@@ -694,8 +694,13 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     };
   }, []);
 
-  const ensureVisible = useCallback(
-    (row: number, col: number): void => {
+  /**
+   * Scroll the least distance that brings `part` of the cell at `row`, `col` into view (the whole cell when no part is
+   * given), in the cells' own coordinates. A part larger than the view shows its start: its top and left are where the
+   * text begins, so a cell wider or taller than the view is never revealed as its far end alone.
+   */
+  const revealCellPart = useCallback(
+    (row: number, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
       const el = scrollRef.current;
       if (!el) return;
       const { w, h } = viewport();
@@ -706,23 +711,55 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const lockedH = lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
       const lockedW = lockFirstColumn ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
       const rm = rowV.measurementsCache[row];
-      const top = rm ? rm.start : row * rowH;
-      const bottom = rm ? rm.end : top + rowH;
+      const top = part?.top ?? (rm ? rm.start : row * rowH);
+      const bottom = part?.bottom ?? (rm ? rm.end : top + rowH);
       let st = el.scrollTop;
       if (!(lockFirstRow && row === 0)) {
         if (top - lockedH < st) st = top - lockedH;
-        else if (bottom > st + bodyH) st = bottom - bodyH;
+        else if (bottom > st + bodyH) st = Math.min(bottom - bodyH, top - lockedH);
       }
       const m = colV.measurementsCache[col];
       let sl = el.scrollLeft;
       if (m && !(lockFirstColumn && col === 0)) {
-        if (m.start - lockedW < sl) sl = m.start - lockedW;
-        else if (m.end > sl + bodyW) sl = m.end - bodyW;
+        const left = part?.left ?? m.start;
+        const right = part?.right ?? m.end;
+        if (left - lockedW < sl) sl = left - lockedW;
+        else if (right > sl + bodyW) sl = Math.min(right - bodyW, left - lockedW);
       }
       if (st !== el.scrollTop) el.scrollTop = Math.max(0, st);
       if (sl !== el.scrollLeft) el.scrollLeft = Math.max(0, sl);
     },
     [colV, gutterW, headerH, lockFirstColumn, lockFirstRow, rowH, rowV, viewport, widthOf],
+  );
+  const ensureVisible = useCallback((row: number, col: number): void => revealCellPart(row, col), [revealCellPart]);
+
+  /**
+   * Where `range` (or, with none, `el`) sits in the cell at `row`, `col`, in the cells' own coordinates and kept within
+   * the cell; undefined when it has no box on screen, which leaves the reveal to the whole cell.
+   */
+  const textPart = useCallback(
+    (
+      cellEl: Element,
+      el: Element | null,
+      range: Range | undefined,
+      row: number,
+      col: number,
+    ): { top: number; bottom: number; left: number; right: number } | undefined => {
+      const scroller = scrollRef.current;
+      const box = (range ?? (el && el !== cellEl ? el : null))?.getBoundingClientRect();
+      if (!scroller || !box || (box.width === 0 && box.height === 0)) return undefined;
+      const rm = rowV.measurementsCache[row];
+      const m = colV.measurementsCache[col];
+      if (!rm || !m) return undefined;
+      const origin = scroller.getBoundingClientRect();
+      const x0 = origin.left + scroller.clientLeft - scroller.scrollLeft + gutterW;
+      const y0 = origin.top + scroller.clientTop - scroller.scrollTop + headerH;
+      const within = (a: number, lo: number, hi: number): number => Math.min(Math.max(a, lo), hi);
+      const left = within(box.left - x0, m.start, m.end);
+      const top = within(box.top - y0, rm.start, rm.end);
+      return { left, right: within(box.right - x0, left, m.end), top, bottom: within(box.bottom - y0, top, rm.end) };
+    },
+    [colV, gutterW, headerH, rowV],
   );
 
   // #856 — a preview's Find (and a Find in Files match revealed) brings a cell's text into view through the grid's own
@@ -730,17 +767,17 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    return registerNodeScroller(root, (node) => {
+    return registerNodeScroller(root, (node, range) => {
       const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
       const cellEl = el?.closest<HTMLElement>('[data-grid-cell]');
       if (!cellEl || !root.contains(cellEl)) return false;
       const row = Number(cellEl.dataset['row']);
       const col = Number(cellEl.dataset['col']);
       if (!Number.isInteger(row) || !Number.isInteger(col)) return false;
-      ensureVisible(row, col);
+      revealCellPart(row, col, textPart(cellEl, el, range, row, col));
       return true;
     });
-  }, [ensureVisible]);
+  }, [revealCellPart, textPart]);
 
   const commitSel = useCallback(
     (next: GridSelection, reveal = true): void => {

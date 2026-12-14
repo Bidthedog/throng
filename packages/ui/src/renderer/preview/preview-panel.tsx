@@ -1659,7 +1659,7 @@ export function PreviewPanel({
       else createCssHighlightPainter(panelId).paint([range], 0);
     };
     const scroll = (): void => {
-      scrollNodeIntoView(target);
+      scrollNodeIntoView(target, range);
       mark();
     };
     if (unfolding) requestAnimationFrame(scroll);

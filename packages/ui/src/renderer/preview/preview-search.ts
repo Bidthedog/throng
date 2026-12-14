@@ -354,7 +354,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     if (!start) return;
     const node = start.node as unknown as Node;
     if (revealBeforeScroll(node)) return;
-    scrollNodeIntoView(node);
+    scrollNodeIntoView(node, rangesFor([m])[0]);
   };
 
   return {
@@ -462,7 +462,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       model = buildPreviewTextModel(h as unknown as TextModelNode);
       const start = locate(model, m.from);
       if (!start) return;
-      scrollNodeIntoView(start.node as unknown as Node);
+      scrollNodeIntoView(start.node as unknown as Node, rangesFor([m])[0]);
     },
 
     scrolled(): void {
