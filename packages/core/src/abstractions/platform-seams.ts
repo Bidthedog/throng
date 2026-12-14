@@ -72,9 +72,11 @@ export interface IEndpointSecurity {
   /**
    * Prepares to create the endpoint at `address`, owner-only. `begin` runs just before the server listens and throws
    * when the endpoint cannot be made private; `end` runs once it is listening, or has failed to, and is safe to call twice.
-   * `listenCalled`, when given, runs right after the synchronous `listen` call returns, before the event loop turns.
+   * `listenCalled`, when given, runs right after the synchronous `listen` call returns, before the event loop turns, and
+   * is told whether the server is listening. It throws when the endpoint it finds cannot be made private, and the server
+   * is then closed rather than served.
    */
-  createOwnerOnly(address: string, options?: EndpointOptions): { begin(): void; end(): void; listenCalled?(): void };
+  createOwnerOnly(address: string, options?: EndpointOptions): { begin(): void; end(): void; listenCalled?(listening: boolean): void };
   /**
    * Whether the process serving `address` runs as the current account. `false` when it is another account's or when it
    * cannot be told, so a caller that gets `false` sends nothing and ends no process. Rejects with
@@ -106,6 +108,9 @@ export interface EndpointOptions {
 export interface ListeningServer {
   listen(address: string, onListening: () => void): unknown;
   once(event: 'error', listener: (error: Error) => void): unknown;
+  /** As `net.Server` reports it. A server that does not say is taken to be listening once `listen` returns. */
+  readonly listening?: boolean;
+  close?(): unknown;
 }
 
 /**
@@ -127,8 +132,16 @@ export function listenOwnerOnly(
       scope.end();
       onListening();
     });
-    scope.listenCalled?.();
   } catch (error) {
+    scope.end();
+    throw error;
+  }
+  try {
+    scope.listenCalled?.(server.listening !== false);
+  } catch (error) {
+    // The endpoint exists but could not be made private: take it down rather than serve it. A closed server never
+    // reports listening, so `onListening` does not run.
+    server.close?.();
     scope.end();
     throw error;
   }

@@ -187,6 +187,12 @@ exists to keep that content from running script in a renderer document.
 - **Per-user endpoint.** `packages/core/src/config/pipe-endpoint.ts` derives the daemon's pipe name
   from a per-user token, so each account uses its own name. `THRONG_PIPE_NAME` overrides it for tests and dev
   instances.
+- **Pipe access list on Windows.** Node creates a named pipe with no security descriptor, which would give it the
+  named pipe default: read for Everyone and Anonymous. Once `listen` has created a pipe, and before the event loop
+  accepts a connection, `windows-endpoint-security.ts` replaces the pipe's access list with a protected one: full
+  access for SYSTEM and for the account allowed to use the endpoint, read-control only for the owner (through the
+  OWNER RIGHTS entry), nothing for anyone else. The list covers every instance of the pipe, including the ones libuv
+  creates as clients connect. A pipe whose list cannot be set is closed, not served.
 - **Owner-only socket folder on Linux and macOS.** Sockets live under `$XDG_RUNTIME_DIR/throng`, or a
   `throng-<uid>` folder in the temp directory, or `$TMPDIR/throng` on macOS. `ensureOwnerOnlyDir`
   (`packages/platform-node/src/posix/owner-only-dir.ts`) refuses a folder that is a symlink or belongs to another
@@ -209,11 +215,10 @@ exists to keep that content from running script in a renderer document.
   (`packages/platform-windows/src/windows-de-elevated-launcher.ts`). The agent owns its pipe server, and the
   elevated daemon connects down to it. The agent pipe name carries the daemon pid and a random suffix
   (`packages/daemon/src/composition-root.ts`). An elevated daemon outlives the elevated UI that started it, so its own
-  pipe is owned by the Administrators group (`ipc-server.ts`, `windows-endpoint-security.ts`). A pipe Node makes
-  takes the named pipe default access list: full control for SYSTEM, Administrators and the owner, read for Everyone
-  and Anonymous. A normal-rights process of the same account holds Administrators as deny-only, so it can open the
-  pipe for reading at most and cannot send it a request for an elevated terminal. A normal launch that meets it
-  cannot confirm it and shows the could-not-reach notice. Linux and macOS have no elevation path.
+  pipe is owned by the Administrators group, and its access list names Administrators and SYSTEM only
+  (`ipc-server.ts`, `windows-endpoint-security.ts`). A normal-rights process of the same account holds Administrators
+  as deny-only, so it cannot open the pipe at all. A normal launch that meets it cannot confirm it and shows the
+  could-not-reach notice. Linux and macOS have no elevation path.
 - **External programs.** Every program throng, its background component or its terminals start, shells included,
   runs from an absolute path the user confirmed in Preferences. throng starts none by bare name and none found in
   the folder it was launched from or in an opened project (`packages/core/src/config/external-programs.ts`). An
@@ -229,9 +234,11 @@ exists to keep that content from running script in a renderer document.
 
 ### Residual risks to review
 
-- On Windows the pipes use the operating system's default security descriptor, and clients do not verify the
-  identity of the process serving a pipe. On a shared Windows host, review what another account can do with the
-  daemon, PTY agent and instance-lock pipe names, including creating one first.
+- On a shared Windows host, review what another account can do with the daemon, PTY agent and instance-lock pipe
+  names, including creating one first.
+- A pipe carries the default access list from the moment `listen` creates it until the access list is set, inside the
+  same synchronous call. A client of another account that opens the pipe in that moment keeps a read-only
+  connection. It cannot send a request, and no throng server writes to a client before the client speaks.
 - How the per-user endpoint token distinguishes accounts, and whether two accounts can derive the same name.
 - How the PTY agent accepts, authenticates and tracks the connections it serves.
 - The daemon trusts every request from a client that can connect; it does not authenticate the client beyond the
@@ -239,10 +246,11 @@ exists to keep that content from running script in a renderer document.
 - Availability across accounts when the owner-only folder check refuses a folder another account created.
 - An elevated daemon's pipe gives full control to the Administrators group, not one account: an elevated process of
   another administrator account can connect. Such a process already holds rights over every process on the machine.
-- Narrowing the token's default access list while a pipe is created does not change the pipe's access list: Node
-  passes no security descriptor, so the pipe takes the named pipe default. Every account can open a throng pipe for
-  reading, and the de-elevated PTY agent's pipe, which the user owns, gives full control to every process of the same
-  account.
+- The de-elevated PTY agent's pipe names the user's own account, because the agent runs with Administrators
+  deny-only and creates each new instance of its pipe with that token. Every normal-rights process of the same
+  account can therefore open it. The agent admits one connection, which its daemon takes at start, and its hello
+  check wants the daemon's pid, which the pipe name carries. Such a process could act on the agent directly anyway,
+  since the agent runs as the same account at the same rights.
 - Elevated throng on Windows makes every shell it starts elevated by design; the de-elevation path covers only
   the non-elevated terminals of an elevated instance.
 

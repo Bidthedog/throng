@@ -50,6 +50,9 @@ What changed in each release of throng, written for someone deciding whether to 
   you undid, or a file another program changed while it was open, left a recovery copy behind that replaced the newer
   file's text on the next start.
   ([guide](https://throng-ide.com/guide/editing/#get-your-work-back-after-a-crash), [#881](https://github.com/Bidthedog/throng/issues/881))
+- On Windows, other accounts on the machine can no longer open throng's pipes. Each pipe had the system's default
+  access list, which lets every account open it for reading; it now admits only your account, or only programs
+  running as administrator where that is the rule. ([#893](https://github.com/Bidthedog/throng/issues/893))
 - Find in a CSV or spreadsheet preview searches every cell of the file or sheet, not only the cells on screen and
   near it, and Next and Previous scroll the grid to each match.
   ([guide](https://throng-ide.com/guide/finding/#find-in-a-preview-or-a-terminal), [#875](https://github.com/Bidthedog/throng/issues/875))
