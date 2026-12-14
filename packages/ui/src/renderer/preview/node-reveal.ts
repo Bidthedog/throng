@@ -18,13 +18,48 @@ export function registerNodeRevealer(root: Element, reveal: (node: Node) => bool
   };
 }
 
-/** Open what the nearest registered body folds around `node`; whether anything was. */
-export function revealNodeAt(node: Node): boolean {
-  let el: Element | null = node instanceof Element ? node : node.parentElement;
+/** The callback the nearest root registered in `registry` for `node`, if any. */
+function nearest<F>(registry: WeakMap<Element, F>, node: Node): F | undefined {
+  // By node type, not `instanceof`: a node in an HTML Preview's frame is an element of that frame's realm.
+  let el: Element | null = node.nodeType === 1 ? (node as Element) : node.parentElement;
   while (el !== null) {
-    const reveal = revealers.get(el);
-    if (reveal !== undefined) return reveal(node);
+    const found = registry.get(el);
+    if (found !== undefined) return found;
     el = el.parentElement;
   }
-  return false;
+  return undefined;
+}
+
+/** Open what the nearest registered body folds around `node`; whether anything was. */
+export function revealNodeAt(node: Node): boolean {
+  return nearest(revealers, node)?.(node) ?? false;
+}
+
+/*
+ * #856 — a body that lays its content out itself (a virtualised grid, with its sticky row numbers and locked first row
+ * and column) brings a node into view its own way: `scrollIntoView` knows nothing of what the grid draws over its cells,
+ * so it can leave a match under a locked column, and it moves a match already in view. A scroller answers `true` when
+ * it has scrolled the node into view; `false` leaves the node to the default. `range`, when the caller has one, is the
+ * text to show: a cell wider or taller than the view cannot show all of itself, so the scroller shows that text.
+ */
+export type NodeScroller = (node: Node, range?: Range) => boolean;
+const scrollers = new WeakMap<Element, NodeScroller>();
+
+/** Register `scroll` as the way everything under `root` is brought into view. Returns the call that removes it. */
+export function registerNodeScroller(root: Element, scroll: NodeScroller): () => void {
+  scrollers.set(root, scroll);
+  return () => {
+    if (scrollers.get(root) === scroll) scrollers.delete(root);
+  };
+}
+
+/**
+ * Bring `node` (and `range` within it, when given) into view: through the nearest registered body's own scroller, or,
+ * under none (or one that declines it), centred by `scrollIntoView`. Every route that brings a preview's node into
+ * view — find's current match, a Find in Files match revealed — comes through here.
+ */
+export function scrollNodeIntoView(node: Node, range?: Range): void {
+  if (nearest(scrollers, node)?.(node, range) === true) return;
+  const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  el?.scrollIntoView({ block: 'center' });
 }

@@ -273,7 +273,7 @@ import {
   taskNoticeTestId,
   type TaskToggle,
 } from './task-toggle.js';
-import { revealNodeAt } from './node-reveal.js';
+import { revealNodeAt, scrollNodeIntoView } from './node-reveal.js';
 import './preview.css';
 import './match-frames.css';
 import { formatGrouped, logCaught, logExpected, nonBlankSyncLine, pathForms, relPathUnderRoot } from '@throng/core';
@@ -848,12 +848,17 @@ export function PreviewPanel({
     // or a fold repaints through `refresh()` / `repaintFrames()`.
     const body = bodyHostRef.current;
     const repaint = (): void => controller.repaintFrames();
-    const scrolled = (): void => controller.scrolled();
-    body?.addEventListener('scroll', scrolled, { passive: true });
+    // #856 — a scroller INSIDE the body (a grid's) moves its text away from frames anchored to the body's content, so
+    // its scroll repaints them; the body's own scroll needs only `scrolled()`. Captured: a scroll event does not bubble.
+    const scrolled = (event: Event): void => {
+      if (event.target === body) controller.scrolled();
+      else repaint();
+    };
+    body?.addEventListener('scroll', scrolled, { passive: true, capture: true });
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(repaint);
     if (body) observer?.observe(body);
     return () => {
-      body?.removeEventListener('scroll', scrolled);
+      body?.removeEventListener('scroll', scrolled, { capture: true });
       observer?.disconnect();
       searchControllerRef.current = null;
       occurrences.dispose();
@@ -1634,7 +1639,7 @@ export function PreviewPanel({
         return;
       }
       const unfoldingDiagram = revealBeforeScrollRef.current(diagram) === true;
-      const scrollToDiagram = (): void => diagram.scrollIntoView({ block: 'center' });
+      const scrollToDiagram = (): void => scrollNodeIntoView(diagram);
       if (unfoldingDiagram) requestAnimationFrame(scrollToDiagram);
       else scrollToDiagram();
       // Marked for a moment, as find marks its current match; restarted if it is revealed again meanwhile.
@@ -1654,7 +1659,7 @@ export function PreviewPanel({
       else createCssHighlightPainter(panelId).paint([range], 0);
     };
     const scroll = (): void => {
-      target.scrollIntoView({ block: 'center' });
+      scrollNodeIntoView(target, range);
       mark();
     };
     if (unfolding) requestAnimationFrame(scroll);

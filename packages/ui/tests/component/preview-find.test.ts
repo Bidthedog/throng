@@ -725,6 +725,15 @@ describe('the match-frame layer on a mounted preview panel (FR-074, R16)', () =>
       await new Promise((r) => setTimeout(r, 60)); // longer than a requestAnimationFrame
       expect(measured).toBe(0);
       expect([...layer.children]).toEqual(kids);
+
+      // #856 — a scroller INSIDE the body (a grid's) moves the text out from under the frames, so its scroll, which
+      // does not bubble, re-measures and repaints them.
+      const inner = body.querySelector<HTMLElement>('.preview-markdown')!;
+      act(() => {
+        inner.dispatchEvent(new Event('scroll'));
+      });
+      await waitFor(() => expect(measured).toBeGreaterThan(0));
+      expect(layer.querySelectorAll('.preview-match-frame')).toHaveLength(3);
       rangeProto.getClientRects = measure as () => unknown;
 
       act(() => closeFind(mounted.id));
