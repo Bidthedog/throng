@@ -256,3 +256,44 @@ describe('re-pointing an editor drops the OLD file recovery temp (migrated from 
     expect(existsSync(tempFor('p1'))).toBe(false);
   });
 });
+
+/**
+ * #881 — a snapshot exists only while its document holds unsaved changes.
+ *
+ * A clean document's snapshot is the file's own text. On the next launch it is restored as unsaved edits
+ * whenever it differs from the file, so over a file another program changed in the meantime the older text
+ * comes back marked dirty, and a Ctrl+S writes it over the newer file.
+ */
+describe('a clean document leaves no recovery snapshot (#881)', () => {
+  it('an edit undone back to the saved text removes the snapshot, and none is written after', async () => {
+    const { coord } = makeCoordinator();
+    const file = join(root, 'doc.txt');
+    await writeFile(file, 'seed\n');
+    coord.register(meta('p1', file), 'seed\n');
+    editDocument(coord, meta('p1', file), 'seedX\n');
+    await recoveryWritten('p1');
+
+    coord.undo('p1', 'view-1');
+    expect(coord.getContent('p1')).toMatchObject({ text: 'seed\n', dirty: false });
+    await recoveryRemoved('p1', 1_000);
+    await wait(40); // NON-EVENT SETTLE — a debounced write would land within four debounce intervals
+    expect(existsSync(tempPath('p1'))).toBe(false);
+  });
+
+  it('a remove waits for a snapshot write already in flight for the panel', async () => {
+    const recovery = new EditorRecovery(recoveryDir);
+    const writing = recovery.write('p1', { version: 1, text: 'in flight' });
+    await recovery.remove('p1');
+    await writing;
+    expect(existsSync(tempPath('p1'))).toBe(false);
+  });
+
+  it('stripping histories does not put back a snapshot removed while it ran', async () => {
+    const recovery = new EditorRecovery(recoveryDir);
+    await recovery.write('p1', { version: 1, text: 'secret', history: { undo: [], redo: [] } });
+    const purging = recovery.purgeHistories();
+    const removing = recovery.remove('p1');
+    await Promise.all([purging, removing]);
+    expect(existsSync(tempPath('p1'))).toBe(false);
+  });
+});

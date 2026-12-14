@@ -46,6 +46,10 @@ What changed in each release of throng, written for someone deciding whether to 
   programs running as administrator, whatever the system's default owner policy. A program running with normal rights
   can no longer use it to start an administrator terminal without a UAC prompt. throng started normally shows a notice saying to start throng as administrator to get back to
   those terminals. ([guide](https://throng-ide.com/guide/terminals/#run-a-terminal-as-administrator-windows), [#880](https://github.com/Bidthedog/throng/issues/880))
+- An editor with no unsaved changes no longer comes back after a restart showing older text marked unsaved. An edit
+  you undid, or a file another program changed while it was open, left a recovery copy behind that replaced the newer
+  file's text on the next start.
+  ([guide](https://throng-ide.com/guide/editing/#get-your-work-back-after-a-crash), [#881](https://github.com/Bidthedog/throng/issues/881))
 - Find in a CSV or spreadsheet preview searches every cell of the file or sheet, not only the cells on screen and
   near it, and Next and Previous scroll the grid to each match.
   ([guide](https://throng-ide.com/guide/finding/#find-in-a-preview-or-a-terminal), [#875](https://github.com/Bidthedog/throng/issues/875))

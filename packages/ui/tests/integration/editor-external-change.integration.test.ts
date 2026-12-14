@@ -1,4 +1,5 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -78,6 +79,22 @@ describe('editor soft external-change detection (FR-028)', () => {
     expect(relay).toBeTruthy();
     expect(relay?.reset?.dirty).toBe(false);
     expect(coord.getContent('p1')).toMatchObject({ text: 'v2-external\n', dirty: false });
+  });
+
+  it('a CLEAN live reload removes a snapshot the document still had (#881)', async () => {
+    // A snapshot of a clean document: the file's own text, left by an edit that was undone (or by an older
+    // build). Kept over a live reload, it differs from the file and comes back as unsaved edits on relaunch.
+    const file = join(root, 'doc.txt');
+    const snapshotFile = join(recoveryDir, encodeURIComponent('p1'));
+    await writeFile(file, 'v1\n');
+    await coord.load({ ...meta('p1', file) });
+    await watchStarted();
+    await new EditorRecovery(recoveryDir).write('p1', { version: 1, text: 'v1\n' });
+
+    await writeFile(file, 'v2-external\n');
+    await until(() => synced.find((m) => m.panelId === 'p1' && m.reset?.text === 'v2-external\n'));
+    expect(coord.getContent('p1')).toMatchObject({ text: 'v2-external\n', dirty: false });
+    expect(await until(() => (existsSync(snapshotFile) ? undefined : true))).toBe(true);
   });
 
   it('a DIRTY editor gets a one-shot "changed on disk" notice, buffer untouched', async () => {
