@@ -387,12 +387,24 @@ test('a fitted SVG holds still at an app zoom whose rounding overflows it, and r
           { timeout: 10_000 },
         )
         .toBe(true);
+      // Sampled over a window in which the viewport's outer box held still. The hosted macOS xcode-27 runner (run
+      // 49240695126) saw one refit after the 600 ms hold above, 0.01875 then 0.07875 with no scrollbar either time: a
+      // late relayout that moved the viewport, which a picture must follow. A window in which the box moved is sampled
+      // again; a picture that refits without end inside a still box still shows two states and fails.
       const seen = await frame.evaluate(async (f) => {
         const vp = f.querySelector('.preview-diagram-frame__viewport') as HTMLElement;
-        const states = new Set<string>();
-        for (let i = 0; i < 20; i++) {
-          states.add(`${f.getAttribute('data-scale')} ${vp.offsetWidth - vp.clientWidth}x${vp.offsetHeight - vp.clientHeight}`);
-          await new Promise((r) => setTimeout(r, 40));
+        const box = (): string => { const r = vp.getBoundingClientRect(); return `${r.width}x${r.height}`; };
+        let states = new Set<string>();
+        for (let attempt = 0; attempt < 10; attempt++) {
+          states = new Set<string>();
+          const from = box();
+          let moved = false;
+          for (let i = 0; i < 20; i++) {
+            states.add(`${f.getAttribute('data-scale')} ${vp.offsetWidth - vp.clientWidth}x${vp.offsetHeight - vp.clientHeight}`);
+            if (box() !== from) moved = true;
+            await new Promise((r) => setTimeout(r, 40));
+          }
+          if (!moved && box() === from) break;
         }
         return [...states];
       });
