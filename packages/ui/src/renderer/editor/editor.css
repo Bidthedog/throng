@@ -135,8 +135,11 @@
      above it, it otherwise took the scroller's last pixel: at zoom 1 for a pointer between device pixels, and a whole
      device row at a fractional zoom or display scale. A press on the bottom of the editor's or a grid's horizontal
      scrollbar landed on the strip instead of starting a drag. A clip path is hit-tested at the box's exact edge. It also clips what overflows, so it is lifted while a
-     picker that pops upward out of the strip is open (the rule below). */
-  clip-path: inset(0);
+     picker that pops upward out of the strip is open (the rule below).
+     Top and bottom only: the sides stay open. In a panel narrower than the trailing controls (language, wrap, sync,
+     Preview), those controls run past the strip's right edge; a clip on the sides cut them off, and the Preview button
+     of a narrow Markdown editor could not be seen or clicked. */
+  clip-path: inset(0 -100vmax);
   background: var(--throng-colour-editorStatusStripBg, #151a23);
   color: var(--throng-colour-editorStatusStripFg, #a7b4c8);
   border-top: 1px solid var(--throng-colour-border, #2a3344);
