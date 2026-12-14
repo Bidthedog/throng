@@ -61,17 +61,26 @@ async function setZoom(app: ElectronApplication, win: Page, zoom: number): Promi
   await expect.poll(() => win.evaluate(() => window.devicePixelRatio)).toBeCloseTo(zoom, 2);
 }
 
+/** The scroller's box and scroll extent: what the presses below are aimed from. */
+function layoutOf(win: Page, selector: string): Promise<string> {
+  return win.evaluate((s) => {
+    const e = document.querySelector<HTMLElement>(s)!;
+    const r = e.getBoundingClientRect();
+    return `${r.left},${r.top} ${r.width}x${r.height} scroll ${e.scrollWidth}/${e.clientWidth}`;
+  }, selector);
+}
+
 /** The bottom half of `selector`'s horizontal scrollbar, as the device rows a real mouse can press. */
-async function bottomRows(win: Page, selector: string): Promise<{ rows: number[]; x: number; dpr: number; middle: number; bottom: number }> {
+async function bottomRows(win: Page, selector: string): Promise<{ rows: number[]; x: number; dpr: number; middle: number; bottom: number; layout: string }> {
   await expect
     .poll(() => win.evaluate((s) => { const e = document.querySelector<HTMLElement>(s); return e !== null && e.scrollWidth > e.clientWidth; }, selector), { timeout: 15_000 })
     .toBe(true);
-  // A zoom change re-lays the splits out over several frames after devicePixelRatio has moved, so the box is read only
-  // once two reads in a row agree.
+  // A zoom change re-lays the splits out over several frames after devicePixelRatio has moved, so the box and the
+  // scroll extent are read only once two reads in a row agree.
   let last = '';
   await expect
     .poll(async () => {
-      const now = await win.evaluate((s) => JSON.stringify(document.querySelector(s)!.getBoundingClientRect()), selector);
+      const now = await layoutOf(win, selector);
       const still = now === last;
       last = now;
       return still;
@@ -89,7 +98,7 @@ async function bottomRows(win: Page, selector: string): Promise<{ rows: number[]
     }
     // Scrolled halfway (below), the thumb is centred on the bar, whatever its length.
     return { rows, x: r.left + e.clientLeft + e.clientWidth / 2, dpr, middle: bottom - thickness / 2, bottom };
-  }, selector);
+  }, selector).then(async (m) => ({ ...m, layout: await layoutOf(win, selector) }));
 }
 
 /** Every eighth of a CSS pixel from the bar's middle to its box's bottom edge that does not hit the scroller. */
@@ -218,9 +227,37 @@ async function paintedButDead(app: ElectronApplication, win: Page, label: string
   return dead;
 }
 
-/** Press on each row, drag sideways, and return the rows that did not scroll and the sub-pixel points that missed the scroller. */
+/**
+ * Press on each row, drag sideways, and return the rows that did not scroll and the sub-pixel points that missed the
+ * scroller. Every press is aimed from one reading of the scroller's box, so a bar whose box or extent moved while it was
+ * pressed is measured again: on the hosted macOS xcode-27 runner (run 49240695126) every press on the CSV grid's bar at
+ * zoom 1.1 paged it left by about 256 px and the capture found only track under the aim, as if the thumb had moved.
+ */
 async function deadRows(app: ElectronApplication, win: Page, label: string, selector: string): Promise<string[]> {
-  const { rows, x, dpr, middle, bottom } = await bottomRows(win, selector);
+  for (let attempt = 1; ; attempt += 1) {
+    const measured = await bottomRows(win, selector);
+    // The painted-thumb check can throw (no thumb under the aim), so its verdict waits on the same question.
+    const outcome = await deadRowsAt(app, win, label, selector, measured).then(
+      (dead) => ({ dead, error: undefined as unknown }),
+      (error: unknown) => ({ dead: [] as string[], error }),
+    );
+    const after = await layoutOf(win, selector);
+    const moved = after !== measured.layout;
+    if (moved) console.log(`[#862] ${label} @${measured.dpr.toFixed(3)}: the box moved while pressed, ${measured.layout} -> ${after}`);
+    if (!moved || attempt === 3) {
+      if (outcome.error !== undefined) throw outcome.error;
+      return outcome.dead;
+    }
+  }
+}
+
+async function deadRowsAt(
+  app: ElectronApplication,
+  win: Page,
+  label: string,
+  selector: string,
+  { rows, x, dpr, middle, bottom, layout }: Awaited<ReturnType<typeof bottomRows>>,
+): Promise<string[]> {
   // The guard against a vacuous pass or a misleading red: the bar's middle row must be the scroller's own, or the
   // press would be measuring whatever else the layout put there.
   const own = await win.evaluate(({ s, px, py }) => document.elementFromPoint(px, py) === document.querySelector(s), { s: selector, px: x, py: middle });
@@ -236,7 +273,7 @@ async function deadRows(app: ElectronApplication, win: Page, label: string, sele
     map.push(`${(y * dpr).toFixed(0)}:${moved > 0 ? `+${moved}` : `DEAD(${moved})`}`);
     if (moved <= 0) dead.push(`${label} @${dpr.toFixed(3)} device row ${(y * dpr).toFixed(0)} (y=${y.toFixed(2)}) hit ${hit}, scrollLeft ${start} moved ${moved}`);
   }
-  console.log(`[#862] ${label} @${dpr.toFixed(3)} ${map.join(' ')}`);
+  console.log(`[#862] ${label} @${dpr.toFixed(3)} ${map.join(' ')} (box ${layout})`);
   dead.push(...(await strayHits(win, label, selector, x, middle, bottom, dpr)));
   dead.push(...(await paintedButDead(app, win, label, selector, x, bottom, dpr)));
   return dead;
