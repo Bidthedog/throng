@@ -113,6 +113,14 @@ export interface WorkspaceContextValue {
   loading: boolean;
   /** True when a previously-saved layout could not be restored (US3). */
   restoreFailed: boolean;
+  /**
+   * #884 — the project whose layout could not be loaded at all, or `null`. While it is set `layout` is `null`:
+   * the outgoing project's layout is never left on screen under the new project's name, so no edit can be saved
+   * into it.
+   */
+  loadFailedFor: string | null;
+  /** #884 — load the active project's layout again. Resolves `true` when it loaded, `false` when it failed again. */
+  retryLoad(): Promise<boolean>;
   /** Returns the new Tab's id so the caller can immediately rename it. */
   addTab(): string;
   /**
@@ -244,6 +252,10 @@ export function WorkspaceProvider({
   const reloadModeRef = useRef(reloadMode);
   reloadModeRef.current = reloadMode;
   const [restoreFailed, setRestoreFailed] = useState(false);
+  const [loadFailedFor, setLoadFailedFor] = useState<string | null>(null);
+  // #884 — bumped by `retryLoad` to re-run the load effect; `retryWaiters` are settled by that load's outcome.
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryWaiters = useRef<Array<(ok: boolean) => void>>([]);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The layout pending a debounced save, so it can be flushed immediately on a
   // project switch or unmount rather than being dropped (no silent data loss).
@@ -383,9 +395,16 @@ export function WorkspaceProvider({
     // Unchanged behaviour: these two fire-and-forget exactly as they did before the drain
     // gave `flushSave` a return type. `void` states that this caller is not the drain.
     void flushSave();
+    const settleRetries = (ok: boolean): void => {
+      const waiting = retryWaiters.current;
+      retryWaiters.current = [];
+      for (const settle of waiting) settle(ok);
+    };
+    setLoadFailedFor(null);
     if (!activeProjectId) {
       setLayout(null);
       setRestoreFailed(false);
+      settleRetries(false);
       return;
     }
     /*
@@ -408,6 +427,7 @@ export function WorkspaceProvider({
       .load(activeProjectId)
       .then((result) => {
         if (cancelled) return;
+        settleRetries(true);
         /*
          * 039 FR-022/FR-028/FR-029a/FR-032 (#293) — decide every terminal Panel's reload state HERE.
          *
@@ -502,7 +522,16 @@ export function WorkspaceProvider({
       })
       .catch((error: unknown) => {
         logCaught('workspace-store: load the layout', error);
-        if (!cancelled) setRestoreFailed(false);
+        if (cancelled) return;
+        /*
+         * #884 — publish NO layout for a project that did not load. The outgoing project's layout would
+         * otherwise stay on screen under this project's name, and every edit would be saved into it (saves are
+         * keyed by the layout held). The workspace pane shows the one failure, with Try again.
+         */
+        setLayout(null);
+        setRestoreFailed(false);
+        setLoadFailedFor(activeProjectId);
+        settleRetries(false);
       })
       .finally(() => {
         if (!cancelled) {
@@ -515,7 +544,7 @@ export function WorkspaceProvider({
       // On switch/unmount, persist whatever was queued for this project.
       void flushSave();
     };
-  }, [activeProjectId, client, flushSave, scheduleSave]);
+  }, [activeProjectId, client, flushSave, scheduleSave, loadAttempt]);
 
 
   const apply = useCallback(
@@ -535,6 +564,12 @@ export function WorkspaceProvider({
       layout,
       loading,
       restoreFailed,
+      loadFailedFor,
+      retryLoad: () =>
+        new Promise<boolean>((resolve) => {
+          retryWaiters.current.push(resolve);
+          setLoadAttempt((n) => n + 1);
+        }),
       addTab: () => {
         const tab = newId();
         apply((l) => opAddTab(l, { tab, panel: newId() }, newTabPosition.current));
@@ -674,7 +709,7 @@ export function WorkspaceProvider({
           return { ...l, sidePanes: next };
         }),
     }),
-    [layout, loading, restoreFailed, apply, scheduleSave, client, boundForSave],
+    [layout, loading, restoreFailed, loadFailedFor, apply, scheduleSave, client, boundForSave],
   );
 
   /*

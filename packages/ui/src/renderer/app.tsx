@@ -31,6 +31,7 @@ import { PanelDestroySync } from './workspace/panel-destroy-sync.js';
 import { PanelStateSync } from './workspace/panel-state-sync.js';
 import { PanelNameSync } from './workspace/panel-name-sync.js';
 import { useErrorNotice } from './common/notification.js';
+import { PanelFailureBanner } from './common/panel-failure-banner.js';
 import { windowTitle } from './common/window-title.js';
 import { HoverSuppression } from './common/use-hover-suppression.js';
 import { AppClosePrompt } from './app-close-prompt.js';
@@ -242,7 +243,8 @@ export function AppTitleBar(): ReactElement {
  * split placeholder Panels, or an empty state when no project is selected.
  */
 export function WorkspacePane(): ReactElement {
-  const { layout, restoreFailed } = useWorkspace();
+  const { layout, restoreFailed, loadFailedFor, retryLoad } = useWorkspace();
+  const { projects } = useProjects();
 
   // 018 / FR-051 — the restore notice was the fifth idiom, and the only NON-DISMISSABLE one: a
   // stateless component with no dismiss path, so the only way to be rid of it was to make the
@@ -261,6 +263,25 @@ export function WorkspacePane(): ReactElement {
     'restore your previous layout',
   );
 
+  if (!layout && loadFailedFor !== null) {
+    /*
+     * #884 — the active project's layout could not be loaded. ONE inline failure (a toast cannot carry the
+     * Try again button), naming the project; no layout is published, so nothing here can edit another project's.
+     */
+    const name = projects.find((p) => p.id === loadFailedFor)?.name ?? 'this project';
+    return (
+      <main className="pane pane--workspace" data-testid="workspace-pane">
+        <PanelFailureBanner
+          panelId="workspace-load"
+          testId="workspace-load-failure"
+          headline={`${name}'s workspace could not be loaded.`}
+          subject={{ kind: 'project', name }}
+          notified={false}
+          onRetry={retryLoad}
+        />
+      </main>
+    );
+  }
   if (!layout) {
     return (
       <main className="pane pane--workspace" data-testid="workspace-pane">
