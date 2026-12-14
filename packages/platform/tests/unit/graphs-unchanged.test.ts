@@ -58,6 +58,8 @@ const ADDED_AFTER_070 = new Set([
   'terminal.paste',
   'terminal.pageUp',
   'terminal.pageDown',
+  // #849: a preview's Refresh, on Ctrl+F5 in the preview scope, which no command held there.
+  'preview.refresh',
 ]);
 
 /**
