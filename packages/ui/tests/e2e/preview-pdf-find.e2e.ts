@@ -187,23 +187,6 @@ async function setWindowHeight(app: ElectronApplication, win: Page, height: numb
   };
 }
 
-test('PDF Find leaves no stray match outline after Next, Previous or a scroll (#851)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
-  const win = shared!.win;
-  /*
-   * A view shorter than a page, as a macOS runner's window gives: a match on a page whose text is not laid out yet has
-   * no place on the page until it is, so a step that only centres the page leaves the match, near the page's top,
-   * above the view. Each page here is 792px at Actual size, its match about 93px down. The PDF is opened from the tree
-   * before the window shrinks.
-   */
-  const id = await openPdfPreview(win, 'needles.pdf');
-  const restoreWindow = await setWindowHeight(shared!.app, win, 600);
-  try {
-    await strayOutlines(win, id);
-  } finally {
-    await restoreWindow();
-  }
-});
-
 async function strayOutlines(win: Page, id: string): Promise<void> {
   const bar = await find(win, id, 'needle');
   await expect(bar.getByTestId('find-count')).toHaveText(`1 of ${NEEDLE_PAGES}`, { timeout: 20_000 });
@@ -340,5 +323,27 @@ test('a PDF regenerated on disk reloads as the file now is: its page count and i
     await expect.poll(() => textOfPages(win, id), { timeout: 15_000, message: `the ${word} revision's text` }).toBe(expected);
     await win.keyboard.press('Escape');
     await expect(bar).toBeHidden();
+  }
+});
+
+/*
+ * Last in the file: it shrinks the window, and on a 1024 px display (the hosted macOS runners) any resize lets the
+ * Explorer fold to its rail, which it does below about 1,060 px; restoring the size does not bring the tree back, and
+ * a later test that opens its PDF from the tree could not (run 49256353765).
+ */
+test('PDF Find leaves no stray match outline after Next, Previous or a scroll (#851)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+  const win = shared!.win;
+  /*
+   * A view shorter than a page, as a macOS runner's window gives: a match on a page whose text is not laid out yet has
+   * no place on the page until it is, so a step that only centres the page leaves the match, near the page's top,
+   * above the view. Each page here is 792px at Actual size, its match about 93px down. The PDF is opened from the tree
+   * before the window shrinks.
+   */
+  const id = await openPdfPreview(win, 'needles.pdf');
+  const restoreWindow = await setWindowHeight(shared!.app, win, 600);
+  try {
+    await strayOutlines(win, id);
+  } finally {
+    await restoreWindow();
   }
 });
