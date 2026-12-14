@@ -213,6 +213,14 @@ export interface PreviewServiceDeps {
   gridDocumentLeft?: (panelId: string) => void;
   /** 073 FR-033b — save the run's own grid document (the prompt's "Save & open"); `false` when the save did not complete. */
   saveGridDocument?: (panelId: string) => Promise<boolean>;
+  /**
+   * #882 — a CSV Preview Editor's run is about to start: `CsvGridService` brings back the unsaved edits its grid
+   * document held when throng last stopped, so the run follows that document from its first frame.
+   */
+  restoreGridDocument?: (
+    panelId: string,
+    at: { projectId: string; projectRoot: string; filePath: string; windowId: string },
+  ) => Promise<void>;
 }
 
 type RunSource = { kind: 'document'; documentPanelId: string } | { kind: 'disk'; watch: Disposable };
@@ -1685,6 +1693,18 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
     const contained = await this.realContainment(filePath, root);
     if (overtaken()) return this.abandonAttach(req);
     if (contained === false) return this.refuseAttach(req, 'outside-project');
+    // Before the run exists, so the document lookup below finds a restored grid document and follows it.
+    if (provider.editable === true && this.deps.restoreGridDocument !== undefined) {
+      try {
+        await this.deps.restoreGridDocument(panelId, { projectId: req.projectId, projectRoot: root, filePath, windowId: String(webContentsId) });
+      } catch (error) {
+        logCaught('preview-service: restore a grid document', error);
+      }
+      if (overtaken()) {
+        this.deps.runEnded?.(panelId); // the restored grid document has no panel left to show it
+        return this.abandonAttach(req);
+      }
+    }
 
     // Another window may have created it while this one was checking.
     const raced = this.runs.get(panelId);

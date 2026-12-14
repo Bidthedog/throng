@@ -21,6 +21,7 @@
 import { logExpected, samePath, textFingerprint, validateGridOperation, resolveGridOperation, type CsvGridOperation } from '@throng/core';
 import { GRID_DOCUMENT_PREFIX, isGridDocumentId } from './editor-coordinator.js';
 import type { LoadResult, SaveResult } from './editor-service.js';
+import type { RecoverySnapshot } from './editor-recovery.js';
 
 /** The view a grid edit names to the authority: never a renderer replica's id (see `BULK_EDIT_VIEW_ID`). */
 export const GRID_VIEW_ID = '__throng:csv-grid__';
@@ -50,6 +51,17 @@ export interface CsvGridEditors {
   save(payload: { panelId: string; absPath?: string }): Promise<SaveResult | { ok: false; reason: string; error: string }>;
   destroy(panelId: string): void;
   getContent(panelId: string): { dirty: boolean } | null;
+  recoverOne(panelId: string): Promise<RecoverySnapshot | null>;
+  restoreRecovered(panelId: string, text: string, history?: RecoverySnapshot['history'], format?: RecoverySnapshot['format']): void;
+  discardRecovery(panelId: string): Promise<void>;
+}
+
+/** Where a CSV Preview Editor's file lives, before its run exists: what opening its grid document needs. */
+export interface GridDocumentAt {
+  projectId: string;
+  projectRoot: string;
+  filePath: string;
+  windowId: string;
 }
 
 /** The CSV run behind a preview panel — `PreviewService.gridRun` / `flush` satisfy it. */
@@ -127,13 +139,48 @@ export class CsvGridService {
     return this.apply(req.panelId, run.filePath, operation, req.textFingerprint);
   }
 
+  /**
+   * A CSV Preview Editor is opening (a launch, a reload): bring back the unsaved edits its grid document held when
+   * throng last stopped, as an editor's mount does (#882). They are restored dirty against the file, so the panel
+   * shows them marked unsaved and Save writes them.
+   *
+   * The snapshot is dropped, never restored, when it holds what the file already holds, and when another document
+   * already holds the file: that document's own recovery governs it, and a snapshot left behind would be restored
+   * over the file on some later launch. A file that cannot be read keeps its snapshot for a launch that can.
+   */
+  restore(panelId: string, at: GridDocumentAt): Promise<void> {
+    return this.serial(panelId, async () => {
+      const id = gridDocumentIdFor(panelId);
+      const snapshot = await this.editors.recoverOne(id);
+      if (snapshot === null) return;
+      if (this.editors.documentFor(at.filePath) !== null) {
+        await this.editors.discardRecovery(id);
+        return;
+      }
+      const loaded = await this.load(id, at);
+      if (!loaded.ok) return;
+      if (loaded.text === snapshot.text) {
+        this.editors.destroy(id); // clean: the grid follows the file, and the destroy removes the snapshot
+        return;
+      }
+      this.editors.restoreRecovered(id, snapshot.text, snapshot.history, snapshot.format);
+    });
+  }
+
   /** Open the file as this preview's grid document (data-model §3). False when it could not be read. */
-  private async openGridDocument(
-    panelId: string,
-    run: NonNullable<ReturnType<CsvGridRuns['gridRun']>>,
-  ): Promise<boolean> {
-    const result = await this.editors.load({
-      panelId: gridDocumentIdFor(panelId),
+  private async openGridDocument(panelId: string, run: GridDocumentAt): Promise<boolean> {
+    const result = await this.load(gridDocumentIdFor(panelId), run);
+    if (!result.ok) {
+      // The run's own read already shows why (FR-026); this is the trace of the refused edit (FR-072).
+      logExpected('csv-grid: open the grid document', `the file could not be opened as a document (${result.reason})`, new Error(result.error));
+      return false;
+    }
+    return true;
+  }
+
+  private load(id: string, run: GridDocumentAt): Promise<LoadResult> {
+    return this.editors.load({
+      panelId: id,
       windowId: run.windowId,
       ownerKind: 'project',
       ownerProjectId: run.projectId,
@@ -142,12 +189,6 @@ export class CsvGridService {
       tabId: null,
       absPath: run.filePath,
     });
-    if (!result.ok) {
-      // The run's own read already shows why (FR-026); this is the trace of the refused edit (FR-072).
-      logExpected('csv-grid: open the grid document', `the file could not be opened as a document (${result.reason})`, new Error(result.error));
-      return false;
-    }
-    return true;
   }
 
   private apply(panelId: string, absPath: string, operation: CsvGridOperation, shown?: string): GridEditResponse {

@@ -59,6 +59,9 @@ What changed in each release of throng, written for someone deciding whether to 
 - Expanding a category, or another change in the Projects or Sub-workspaces list, no longer fails when the background service is briefly busy. throng asks a second time and shows a busy mark while it waits, and saving no longer makes the service wait for the disk. A change that still gets no answer says so in plain words. ([guide](https://throng-ide.com/guide/troubleshooting/#the-background-service-is-slow-to-answer), [#860](https://github.com/Bidthedog/throng/issues/860))
 - Find in a PDF preview tints each match instead of covering it with a solid box, so the matched word stays readable.
   The two tints are theme settings of their own, PDF Find Match Highlight and PDF Find Current Match Highlight. ([#850](https://github.com/Bidthedog/throng/issues/850))
+- A CSV Preview Editor's unsaved edits come back after a crash, marked unsaved, as an editor's do. They were lost
+  when no text editor had the file open.
+  ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#edit-a-csv-file-as-a-grid), [#882](https://github.com/Bidthedog/throng/issues/882))
 - Find in a PDF preview no longer leaves match outlines behind when you scroll the PDF or step between pages. ([#851](https://github.com/Bidthedog/throng/issues/851))
 - A PDF preview that reloads while you scroll it draws every page from the new file. A page could stay blank before. ([#853](https://github.com/Bidthedog/throng/issues/853))
 - With Auto Save on, closing a window no longer brings back a file you deleted while an editor had it open. Only
