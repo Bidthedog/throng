@@ -995,6 +995,8 @@ export function MarkdownBody({
     if (caretLine === null) {
       if (caretAppliedRef.current === null) return;
       caretAppliedRef.current = null;
+      // The caret moved the body off the last top line applied, so that line applies again even if it has not moved.
+      syncedRef.current = null;
       applyPendingSync(scroller);
       return;
     }

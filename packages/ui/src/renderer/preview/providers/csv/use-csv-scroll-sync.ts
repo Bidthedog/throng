@@ -149,6 +149,8 @@ export function useCsvScrollSync(
         }
       }
       caretApplied.current = { line: caretLine, ratio: caretRatio };
+      // The caret anchors the grid, off the last top line applied: once it leaves the screen, that line applies again.
+      applied.current = null;
     } else {
       caretApplied.current = null;
     }

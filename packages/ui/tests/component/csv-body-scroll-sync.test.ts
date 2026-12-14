@@ -167,6 +167,16 @@ describe('#854 — the caret on screen in the editor anchors the grid', () => {
     m.update({ syncLine: 150, syncCaret: caret(160, 0.5) });
     expect(top).toBe(150 * ROW);
   });
+
+  it('returns to the editor’s top line when the caret leaves the screen without that line moving', () => {
+    const m = mount(plain(300));
+    m.update({ syncLine: 100, syncCaret: null });
+    expect(top).toBe(100 * ROW);
+    m.update({ syncLine: 100, syncCaret: caret(120, 0.5) });
+    expect(top).toBe(110 * ROW);
+    m.update({ syncLine: 100, syncCaret: null });
+    expect(top).toBe(100 * ROW);
+  });
 });
 
 describe('the CSV scrolls, the editor follows (FR-033c, FR-121f)', () => {

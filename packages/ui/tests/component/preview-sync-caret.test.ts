@@ -171,6 +171,18 @@ describe('the caret’s line anchors a synchronised preview (#854)', () => {
     await waitFor(() => expect(host().scrollTop).toBe(720));
   });
 
+  it('returns to the editor’s top line when the caret leaves the screen without that line moving', async () => {
+    await mountParented();
+    editorAt(10, null);
+    await waitFor(() => expect(host().scrollTop).toBe(200));
+    editorAt(10, { line: 30, ratio: 0.5 });
+    await waitFor(() => expect(offsetOf(15)).toBe(200));
+
+    // A splitter drag, a zoom or an unfold takes the caret off screen; line 10 stays at the editor's top.
+    editorAt(10, null);
+    await waitFor(() => expect(host().scrollTop).toBe(200));
+  });
+
   it('a reader’s scroll of the preview still drives the editor, and the caret it moves on screen moves nothing back', async () => {
     await mountParented();
     editorAt(10, { line: 30, ratio: 0.5 });
