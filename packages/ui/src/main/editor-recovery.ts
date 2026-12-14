@@ -3,8 +3,9 @@
  * FR-041/042/043; extended by 016 FR-027/FR-027a/FR-027b).
  *
  * Writes each open document's in-progress content to `%APPDATA%\throng\recovery\<panelId>`
- * continuously while it is open (independent of auto-save, and NOT a dirty signal — FR-053),
- * restores it on launch matched by panelId, and removes it on full save / editor close. Owned by UI
+ * while it holds unsaved changes (independent of auto-save, and NOT a dirty signal — FR-053),
+ * restores it on launch matched by panelId, and removes it once the document is clean again (save,
+ * undo back to the saved text, revert, live reload — #881) or its editor closes. Owned by UI
  * main; uses `node:fs` directly (this is a UI-main module, not core).
  *
  * ## The snapshot is STRUCTURED (016, T088)
@@ -211,14 +212,24 @@ export class EditorRecovery {
    * path and forgotten on another — this is the only place a history reaches the disk.
    */
   async write(panelId: string, snapshot: RecoverySnapshot): Promise<void> {
-    // Queue behind this panel's previous write, whatever became of it — a failed snapshot must not
+    await this.queue(panelId, () => this.writeOnce(panelId, snapshot));
+  }
+
+  /**
+   * Run `op` on this panel's snapshot file once every earlier operation on it has settled.
+   *
+   * Writes, removes and history purges all go through here (#881). A remove that did not wait deleted the file
+   * while a write was still in flight, and the write's rename then put the snapshot back after a save.
+   */
+  private async queue(panelId: string, op: () => Promise<void>): Promise<void> {
+    // Queue behind this panel's previous operation, whatever became of it — a failed snapshot must not
     // wedge the next one, so the chain is joined on settle rather than on success.
     const previous = this.writeChains.get(panelId) ?? Promise.resolve();
     const mine = previous
       .catch((error: unknown) => {
         logExpected('editor-recovery: wait for prior snapshot write', 'a prior write that failed has already been reported to its own caller', error);
       })
-      .then(() => this.writeOnce(panelId, snapshot));
+      .then(op);
     // Held in a local so the cleanup below can recognise it. Comparing against
     // `writeChains.get(panelId)` alone cannot: it returns whatever is stored, which right after
     // this line is always THIS promise, so the old `=== undefined` test never fired and the map
@@ -272,7 +283,7 @@ export class EditorRecovery {
 
   /** Remove a panel's recovery temp — content AND history, in one act (full save / close). */
   async remove(panelId: string): Promise<void> {
-    await rm(join(this.dir, safeName(panelId)), { force: true });
+    await this.queue(panelId, () => rm(join(this.dir, safeName(panelId)), { force: true }));
   }
 
   /**
@@ -295,9 +306,13 @@ export class EditorRecovery {
     for (const name of names) {
       if (name.endsWith('.tmp')) continue;
       try {
-        const snap = parseSnapshot(await readFile(join(this.dir, name), 'utf8'));
-        if (!snap?.history) continue;
-        await this.write(decodeName(name), { version: snap.version, text: snap.text });
+        // Read and rewritten inside the panel's queue, so a save or close that removes the snapshot meanwhile
+        // is not undone by this rewrite (#881).
+        const panelId = decodeName(name);
+        await this.queue(panelId, async () => {
+          const snap = parseSnapshot(await readFile(join(this.dir, name), 'utf8'));
+          if (snap?.history) await this.writeOnce(panelId, { version: snap.version, text: snap.text });
+        });
       } catch (error) {
         if (isAbsent(error)) logExpected('editor-recovery: purge snapshot history', 'a snapshot removed by a save or close after the folder was listed', error);
         else logCaught('editor-recovery: purge snapshot history', error);

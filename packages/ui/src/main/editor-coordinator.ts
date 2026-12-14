@@ -1496,7 +1496,7 @@ export class EditorCoordinator {
     }
 
     if (!doc.authority.dirty) doc.diskChanged = false; // clean again → clear any pending notice
-    this.scheduleRecovery(doc); // (debounced; independent of dirty — FR-041/053)
+    this.scheduleRecovery(doc); // (debounced; removes the snapshot instead when clean — #881)
     this.relay({ panelId: doc.panelId, change: canonical });
     if (canonical.lineFormat || canonical.encoding) this.relayFormat(doc); // 059 FR-055, FR-061
     this.notifyAfterMutation(doc, true);
@@ -3153,6 +3153,7 @@ export class EditorCoordinator {
       doc.authority.adoptEncoding({ encoding: res.encoding, hasBom: res.hasBom });
       const before = doc.authority.doc;
       doc.authority.reset(res.text, true, formatOf(res));
+      this.scheduleRecovery(doc); // clean: drops a snapshot the old text left behind (#881)
       this.broadcastReset(doc);
       this.relayFormat(doc);
       this.notifyAfterMutation(doc, !doc.authority.doc.eq(before));
@@ -3222,8 +3223,19 @@ export class EditorCoordinator {
     await Promise.all(pending);
   }
 
+  /**
+   * A snapshot exists only while the document holds unsaved changes (#881). A clean document's snapshot is its
+   * file's text as it was: on the next launch it differs from a file changed meanwhile, and is restored over it
+   * as unsaved edits. So a document that is clean again (an undo back to the saved text, a live reload) has its
+   * snapshot removed, and any write still waiting on the debounce is dropped.
+   */
   private scheduleRecovery(doc: CoordDoc): void {
     if (doc.recoveryTimer) clearTimeout(doc.recoveryTimer);
+    if (!doc.authority.dirty) {
+      doc.recoveryTimer = undefined;
+      void this.recovery.remove(doc.panelId);
+      return;
+    }
     const ms = this.deps.recoveryDebounceMs ?? 400;
     doc.recoveryTimer = setTimeout(() => {
       doc.recoveryTimer = undefined;
