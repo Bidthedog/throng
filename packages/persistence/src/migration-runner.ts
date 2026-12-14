@@ -126,6 +126,11 @@ export interface MigrationResult {
    * of its actual schema (see `schema-guard.ts`).
    */
   repairs: ColumnRepair[];
+  /**
+   * The journal mode the store runs in: `wal` normally. Anything else means SQLite could not switch (a filesystem
+   * without shared memory, such as a network share), and the store has gone back to flushing every commit.
+   */
+  journalMode: string;
 }
 
 /**
@@ -145,7 +150,10 @@ export function runMigrations(db: ThrongDatabase): MigrationResult {
   // to disk while every other daemon call waits. The mode is stored in the file, so this is a no-op on every start but
   // the first. It is set here rather than on open because switching needs the store to itself: a second daemon losing
   // the start-up race fails here as busy, inside the caller's race handling.
-  db.pragma('journal_mode = WAL');
+  const journalMode = String(db.pragma('journal_mode = WAL', { simple: true })).toLowerCase();
+  // SQLite leaves the mode as it was, with no error, when it cannot switch. `synchronous = NORMAL` is only safe
+  // with the write-ahead log: in a rollback journal a power cut mid-commit can corrupt the store. So go back to FULL.
+  if (journalMode !== 'wal') db.pragma('synchronous = FULL');
   const from = Number(db.pragma('user_version', { simple: true }));
 
   let applied = false;
@@ -173,5 +181,5 @@ export function runMigrations(db: ThrongDatabase): MigrationResult {
   const repairs = reconcileSchema(db);
 
   const to = Number(db.pragma('user_version', { simple: true }));
-  return { from, to, applied, repairs };
+  return { from, to, applied, repairs, journalMode };
 }

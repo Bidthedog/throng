@@ -282,6 +282,32 @@ describe('drag-to-reorder by the grip', () => {
     await waitFor(() => expect(names()).toEqual(['Detached B', 'Detached A']));
   });
 
+  it('shows a spinner over the list while a reorder waits on the daemon (#860)', async () => {
+    const server = makeServer([sw('swA', 'Detached A'), sw('swB', 'Detached B')]);
+    const real = server.invoke.getMockImplementation()!;
+    let answer: () => void = () => {};
+    server.invoke.mockImplementation(async (method: string, params?: unknown) => {
+      if (method === 'subworkspace.reorder') await new Promise<void>((resolve) => (answer = resolve));
+      return real(method, params);
+    });
+    await mount(server);
+    await waitFor(() => expect(names()).toEqual(['Detached A', 'Detached B']));
+    layoutRows();
+
+    const grip = screen.getByTestId('subworkspace-grip-swB');
+    fireEvent.pointerDown(grip, { isPrimary: true, button: 0, pointerId: 1, clientX: 10, clientY: 50 });
+    fireEvent.pointerMove(document, { isPrimary: true, pointerId: 1, clientX: 10, clientY: 40 });
+    await waitFor(() => expect(document.querySelectorAll('.subworkspace-item--dragging')).toHaveLength(1));
+    fireEvent.pointerMove(document, { isPrimary: true, pointerId: 1, clientX: 10, clientY: 5 });
+    fireEvent.pointerUp(document, { isPrimary: true, pointerId: 1, clientX: 10, clientY: 5 });
+
+    // A reorder is about the list, not one row, so the list carries the mark.
+    const spinner = await screen.findByTestId('pending-subworkspaces-list', undefined, { timeout: 2_000 });
+    expect(spinner.parentElement).toBe(screen.getByTestId('subworkspace-list'));
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByTestId('pending-subworkspaces-list')).toBeNull());
+  });
+
   // dnd-kit cancels a pointer drag on Escape (and on a resize or the window hiding) through onDragCancel, never onDragEnd.
   it('Escape mid-drag ends the drag with nothing moved: no dragging row, no indicator, no tracking', async () => {
     const server = makeServer([sw('swA', 'Detached A'), sw('swB', 'Detached B')]);

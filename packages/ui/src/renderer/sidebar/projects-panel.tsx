@@ -51,7 +51,7 @@ import {
 import { useAppSettings } from '../config/config-store.js';
 import { writeConfigPatch } from '../config/write-config.js';
 import { useWorkspace } from '../state/workspace-store.js';
-import { categoryPendingKey, projectPendingKey, useProjects } from '../state/projects-store.js';
+import { categoryPendingKey, projectPendingKey, PROJECTS_LIST_PENDING_KEY, useProjects } from '../state/projects-store.js';
 import { PendingOverlay } from '../common/pending-action.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { FolderPicker } from '../common/folder-picker.js';
@@ -1668,6 +1668,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
               />
             </li>
           ) : null}
+          <PendingOverlay pendingKey={PROJECTS_LIST_PENDING_KEY} label="Changing your projects" />
         </ul>
       </DndContext>
       {(() => {

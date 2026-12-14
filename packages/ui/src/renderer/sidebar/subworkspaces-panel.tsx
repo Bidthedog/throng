@@ -10,7 +10,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { formatGrouped, planConfirmations } from '@throng/core';
-import { subWorkspacePendingKey, useSubWorkspaces } from '../state/subworkspaces-store.js';
+import { subWorkspacePendingKey, SUBWORKSPACES_LIST_PENDING_KEY, useSubWorkspaces } from '../state/subworkspaces-store.js';
 import { useDetach } from '../workspace/detach-context.js';
 import { useWorkspaceOptional } from '../state/workspace-store.js';
 import { confirmDirtySubWorkspaceDelete, panelsOf, releaseSubWorkspacePanels } from '../workspace/destroy-panels.js';
@@ -508,6 +508,7 @@ export function SubworkspacesPanel({
               );
             })
           )}
+          <PendingOverlay pendingKey={SUBWORKSPACES_LIST_PENDING_KEY} label="Changing your sub-workspaces" />
         </ul>
       </DndContext>
       )}

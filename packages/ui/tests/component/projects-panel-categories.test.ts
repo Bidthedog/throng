@@ -700,6 +700,31 @@ describe('an expand the daemon is slow to answer (#860)', () => {
     expect(screen.queryByTestId('pending-category:cat-a')).toBeNull();
   });
 
+  it('shows a spinner over the list while a new category waits, since it has no row yet', async () => {
+    const server = makeServer([makeProject('p1', DEFAULT_ID)], [makeCategory(DEFAULT_ID, 'In Progress')]);
+    const invoke = server.bridge.invoke as unknown as ReturnType<typeof vi.fn>;
+    const real = invoke.getMockImplementation() as (method: string, params?: unknown) => Promise<unknown>;
+    let answer: () => void = () => {};
+    invoke.mockImplementation(async (method: string, params?: unknown) => {
+      if (method === 'projects.categories.create') await new Promise<void>((resolve) => (answer = resolve));
+      return real(method, params);
+    });
+    await mount(server);
+
+    let created!: Promise<unknown>;
+    act(() => {
+      created = store.createCategory('Work');
+    });
+    const spinner = await screen.findByTestId('pending-projects-list', undefined, { timeout: 2_000 });
+    expect(spinner.parentElement).toBe(screen.getByTestId('project-list'));
+
+    await act(async () => {
+      answer();
+      await created;
+    });
+    await waitFor(() => expect(screen.queryByTestId('pending-projects-list')).toBeNull());
+  });
+
   it('draws the spinner over its host without taking space', () => {
     const css = readFileSync(resolve(process.cwd(), 'packages/ui/src/renderer/common/pending-action.css'), 'utf8');
     const overlay = css.replace(/\/\*[\s\S]*?\*\//g, ' ').match(/\.throng-pending-overlay\s*\{([^}]*)\}/)?.[1] ?? '';

@@ -95,6 +95,18 @@ describe('a category change while the daemon is briefly busy', () => {
     expect(envelope.ok).toBe(false);
     expect(server.requests()).toBe(1);
   });
+
+  it.each(['projects.reorder', 'projects.categories.reorder', 'subworkspace.reorder'])(
+    'never repeats %s, so an older order cannot land after the next drag',
+    async (method) => {
+      const server = await servingWithDelays(PIPE, () => BUDGET_MS * 4);
+
+      const envelope = await invokeDaemon(clientFor(PIPE), method, { orderedIds: ['a', 'b'] });
+
+      expect(envelope.ok).toBe(false);
+      expect(server.requests()).toBe(1);
+    },
+  );
 });
 
 /*

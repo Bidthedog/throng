@@ -47,4 +47,16 @@ describe('a commit to the daemon store (#860)', () => {
     // 1 is NORMAL: in WAL mode, only a checkpoint waits for the disk.
     expect(daemonStore().pragma('synchronous', { simple: true })).toBe(1);
   });
+
+  it('reports the journal mode, and flushes every commit again when the store could not switch', () => {
+    // SQLite gives no error when it cannot switch; it keeps the mode it had. An in-memory store is one it never
+    // switches, standing in for a file on a share without shared memory. NORMAL with a rollback journal can corrupt
+    // the store on a power cut, so the store must be back on FULL (2).
+    const db = openDatabase({ databasePath: ':memory:' });
+    open.push(db);
+    const result = runMigrations(db);
+
+    expect(result.journalMode).toBe('memory');
+    expect(db.pragma('synchronous', { simple: true })).toBe(2);
+  });
 });

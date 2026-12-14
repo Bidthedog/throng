@@ -19,6 +19,9 @@ export function subWorkspacePendingKey(id: string): string {
   return `subworkspace:${id}`;
 }
 
+/** The pending key of an action on the list as a whole: a reorder, or a create whose row does not exist yet. */
+export const SUBWORKSPACES_LIST_PENDING_KEY = 'subworkspaces-list';
+
 export interface SubWorkspacesContextValue {
   subWorkspaces: SubWorkspaceMetaDto[];
   /**
@@ -154,7 +157,7 @@ export function SubWorkspacesProvider({
       markLoaded,
       create: async () => {
         try {
-          const created = await client.create();
+          const created = await trackPending(SUBWORKSPACES_LIST_PENDING_KEY, () => client.create());
           await refresh();
           return created;
         } catch (error) {
@@ -181,7 +184,7 @@ export function SubWorkspacesProvider({
         // "closes the moment you mouse-down"). Persisting without re-rendering keeps
         // the picker open and the swatch live.
         setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour } : s)));
-        await client.recolour(id, colour);
+        await trackPending(subWorkspacePendingKey(id), () => client.recolour(id, colour));
         // Tell an open sub-workspace window so its dominant accent follows live —
         // safe for the picker because the relay excludes this (sender) window, so
         // OUR list never remounts mid-pick (colour syncs like the name does).
@@ -206,7 +209,7 @@ export function SubWorkspacesProvider({
           const byId = new Map(prev.map((s) => [s.id, s]));
           return orderedIds.map((id) => byId.get(id)).filter((s): s is typeof prev[number] => !!s);
         });
-        await client.reorder(orderedIds);
+        await trackPending(SUBWORKSPACES_LIST_PENDING_KEY, () => client.reorder(orderedIds));
       },
     }),
     [subWorkspaces, loadedIds, error, errorAction, errorSubject, reportError, clearError, open, markLoaded, refresh, client],

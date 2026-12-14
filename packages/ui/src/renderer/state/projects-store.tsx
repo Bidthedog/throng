@@ -36,6 +36,9 @@ export function categoryPendingKey(id: string): string {
   return `category:${id}`;
 }
 
+/** The pending key of an action on the list as a whole: a reorder, or a create whose row does not exist yet. */
+export const PROJECTS_LIST_PENDING_KEY = 'projects-list';
+
 export interface ProjectsContextValue {
   projects: ProjectDto[];
   /** Project categories (046 FR-050 – FR-057), in list order — default category first. */
@@ -282,10 +285,16 @@ export function ProjectsProvider({
   // `label` completes "an error occurred when you tried to …", so a failed reorder no longer reports
   // a bare RPC string with no hint of which action produced it.
   const run = useCallback(
-    async (label: string, subject: NoticeSubject, action: () => Promise<unknown>, pendingKey?: string): Promise<boolean> => {
+    async (
+      label: string,
+      subject: NoticeSubject,
+      action: () => Promise<unknown>,
+      pendingKey: string | null,
+    ): Promise<boolean> => {
       try {
-        // #860 — the row the action is about shows a spinner while the daemon call (and its one retry) is out.
-        await (pendingKey ? trackPending(pendingKey, action) : action());
+        // #860 — what the action is about (a row, or the list) shows a spinner while the daemon call and its one
+        // retry are out. The key is required so a new action cannot leave it out; only an open passes null.
+        await (pendingKey === null ? action() : trackPending(pendingKey, action));
         fail(null);
         await refresh();
         window.throng?.projects?.notifyChanged?.(); // sync other windows
@@ -341,7 +350,7 @@ export function ProjectsProvider({
       refresh,
       createProject: async (input, opts) => {
         try {
-          const created = await client.create(input);
+          const created = await trackPending(PROJECTS_LIST_PENDING_KEY, () => client.create(input));
           fail(null);
           // A freshly created project opens immediately — unless the caller asked only to load it (067 FR-035).
           if (opts?.activate !== false) setOpenedId(created.id);
@@ -414,7 +423,7 @@ export function ProjectsProvider({
         setOpenedId(id); // open on demand (lazy)
         markLoaded(id);
         // The row's lead glyph already turns while a project opens (#702), so this wait marks nothing more.
-        const opened = await run('open', projectSubject(id), () => client.setActive(id));
+        const opened = await run('open', projectSubject(id), () => client.setActive(id), null);
         if (!opened) {
           setOpenedId(previousId);
           if (!wasLoaded) unmarkLoaded(id);
@@ -428,19 +437,19 @@ export function ProjectsProvider({
       reorderProjects: async (orderedIds) => {
         // NO SUBJECT: a reorder is about the LIST, not about any one project in it, and picking one
         // of them would name a project that did not fail (FR-027).
-        await run('reorder your projects', { kind: 'none' }, () => client.reorder(orderedIds));
+        await run('reorder your projects', { kind: 'none' }, () => client.reorder(orderedIds), PROJECTS_LIST_PENDING_KEY);
       },
       setProjectHidden: async (id, hiddenPaths) => {
         await run('change what is hidden in', projectSubject(id), () => client.setHidden(id, hiddenPaths), projectPendingKey(id));
       },
       setSearchExcludes: async (id, searchExcludeGlobs) => {
         await run('change what Find in Files skips in', projectSubject(id), () =>
-          client.setSearchExcludes(id, searchExcludeGlobs),
+          client.setSearchExcludes(id, searchExcludeGlobs), projectPendingKey(id),
         );
       },
       setHtmlSafeSources: async (id, htmlSafeSources) => {
         await run('change the safe HTML preview sources of', projectSubject(id), () =>
-          client.setHtmlSafeSources(id, htmlSafeSources),
+          client.setHtmlSafeSources(id, htmlSafeSources), projectPendingKey(id),
         );
       },
       unloadProject: (id) => {
@@ -459,7 +468,7 @@ export function ProjectsProvider({
       // controller ruling — New Category… from a project's menu also moves that project into it).
       createCategory: async (name) => {
         try {
-          const created = await client.createCategory(name);
+          const created = await trackPending(PROJECTS_LIST_PENDING_KEY, () => client.createCategory(name));
           fail(null);
           await refresh();
           window.throng?.projects?.notifyChanged?.();
@@ -480,7 +489,7 @@ export function ProjectsProvider({
       // NO SUBJECT — a category reorder is about the LIST, not any one category (FR-027), the same
       // reasoning `reorderProjects` above already uses.
       reorderCategories: (orderedIds) =>
-        run('reorder your categories', { kind: 'none' }, () => client.reorderCategories(orderedIds)),
+        run('reorder your categories', { kind: 'none' }, () => client.reorderCategories(orderedIds), PROJECTS_LIST_PENDING_KEY),
     }),
     [
       projects,

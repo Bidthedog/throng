@@ -21,7 +21,7 @@ Your terminals run in a background service, separate from the window. If that se
 
 **The row you clicked, then a notice**
 
-Your projects, categories and sub-workspaces are saved by the background service. While it is busy, for example when the disk is working hard just after you sign in, the row you clicked shows a turning busy mark. throng asks a second time on its own, and the mark stays until the change lands. If the second try also gets no answer, a notice says the background service did not answer in time.
+Your projects, categories and sub-workspaces are saved by the background service. While it is busy, for example when the disk is working hard just after you sign in, the row you clicked shows a turning busy mark, or the whole list does when you reorder it or add to it. For most changes throng asks a second time on its own, and the mark stays until the change lands. If the second try also gets no answer, a notice says the background service did not answer in time.
 
 1. Wait for the busy mark on the row to go.
 2. If a notice says the service did not answer in time, wait a moment and repeat what you did.

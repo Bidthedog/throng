@@ -355,8 +355,9 @@ only a checkpoint flushes. In the default rollback journal every commit flushed 
 the disk was busy every other daemon call waited behind it.
 
 **A slow answer.** A daemon call that runs past its budget is sent once more by main when it is safe to
-repeat (`RETRY_SAFE_METHODS` in `@throng/ipc-contract`: reads, and writes that set a value), and the
-renderer's row for that action shows a spinner while it waits (`common/pending-action.tsx`). Both
+repeat (`RETRY_SAFE_METHODS` in `@throng/ipc-contract`: reads, and writes that set a value, but no reorder), and
+the renderer shows a spinner while it waits (`common/pending-action.tsx`), over the action's row, or over the list
+for a reorder or a create. Both
 processes log an `event loop was blocked for N s` line whenever their own loop was held up for a second
 or more.
 

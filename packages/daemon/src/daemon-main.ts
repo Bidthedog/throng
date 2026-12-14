@@ -189,6 +189,12 @@ async function main(): Promise<void> {
   console.log(
     `[throng-daemon] store ready at ${persistenceSettings.databasePath} (user_version ${migration.to})`,
   );
+  if (migration.journalMode !== 'wal') {
+    // Every commit waits for the disk again, so a busy disk can stall the daemon as it did before the write-ahead log.
+    console.warn(
+      `[throng-daemon] the store could not switch to the write-ahead log (journal_mode ${migration.journalMode}); every commit waits for the disk`,
+    );
+  }
   if (migration.repairs.length > 0) {
     // Schema drift was healed (the store's user_version was ahead of its actual
     // columns — see schema-guard.ts). Surface it loudly: it indicates a DB left
