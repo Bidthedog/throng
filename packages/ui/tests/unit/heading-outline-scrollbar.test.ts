@@ -38,7 +38,7 @@ function backgroundTokenOf(selector: string, css = CSS): string | undefined {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const rule = new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`).exec(css);
   if (!rule) return undefined;
-  return /background\s*:\s*var\(--throng-colour-([A-Za-z0-9]+)/.exec(rule[1]!)?.[1];
+  return /background(?:-color)?\s*:\s*var\(--throng-colour-([A-Za-z0-9]+)/.exec(rule[1]!)?.[1];
 }
 
 const themes: Record<string, Theme> = { throng: THRONG_THEME, ...ALL_DEFAULT_THEMES };

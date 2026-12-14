@@ -11,7 +11,7 @@
  *
  * ══ HOW A ROW IS MEASURED ══
  *
- * Two probes per bar. First a drag: the thumb (scrolled halfway, so centred on the bar) is pressed at
+ * Three probes per bar. First a drag: the thumb (scrolled halfway, so centred on the bar) is pressed at
  * y = k / devicePixelRatio for every device row k whose centre lies in the bottom half of the bar, dragged sideways,
  * and `scrollLeft` read. Then a hit test at every eighth of a CSS pixel down the bottom half to the box's edge:
  * a pointer can report positions between device pixels (macOS trackpad points, Wayland's fixed-point coordinates,
@@ -19,10 +19,16 @@
  *
  * Measured before the fix: at zoom 1 the strip took the bottom 0.875 px of both bars, which only the sub-pixel probe
  * reaches; at 1.1 (the editor's bar) and 1.25 and 1.65 (the CSV Preview's grid) it took a whole device row as well.
- * What the hit test does not assert is the drag at sub-pixel positions: Chromium rounds the press to a whole pixel
- * measured from the scroller's own top, so where that top sits between pixels the last fraction of the bottom row
- * can miss the thumb while still hitting the scroller. No stylesheet rule moves that, and it is not the strip's.
  * The map of every row is logged on every run, failing or not, so a regression shows where it moved to.
+ *
+ * Third, the drag at sub-pixel positions, against what is painted. Chromium takes a press on a `::-webkit-scrollbar`
+ * thumb only up to a fraction of a device pixel short of the scroller's outer edge, whatever the scroller's top:
+ * measured on a bare scroller placed at top fractions 0, 0.3, 0.5 and 0.8, the last 0.5 CSS px at zoom 1 and the last
+ * 0.375 at zoom 1.25 hit the scroller and start nothing, while a default (unstyled) scrollbar takes every pixel it
+ * paints. In the app the dead part of the last painted row reached 0.8 of a device pixel (the CSV grid at zoom 1.1).
+ * So the last painted row of the thumb was only partly grabbable. The probe captures the column of device pixels under the press through Electron and presses every eighth
+ * of a CSS pixel down the bar's bottom 2 px whose row is painted in the thumb's colour: each must start a drag. The fix
+ * leaves the thumb's outer pixel unpainted (theme.css), so what is painted and what takes the press agree.
  *
  * The fix clips the strip's hit area to its box, and lifts the clip while a picker that pops upward out of the strip
  * is open; the last step opens the language picker and checks it still takes the pointer above the strip.
@@ -99,8 +105,120 @@ async function strayHits(win: Page, label: string, selector: string, x: number, 
   }, { s: selector, px: x, from: middle, to: bottom, label, dpr });
 }
 
+/** Scroll `selector` halfway, so the thumb is centred on the bar, and return the offset once it has held for two frames. */
+async function centreThumb(win: Page, selector: string): Promise<number> {
+  return win.evaluate(async (s) => {
+    const e = document.querySelector<HTMLElement>(s)!;
+    const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    const target = Math.round((e.scrollWidth - e.clientWidth) / 2);
+    const near = (): boolean => Math.abs(e.scrollLeft - target) <= 1;
+    for (let i = 0; i < 10; i += 1) {
+      e.scrollLeft = target;
+      await frames();
+      if (!near()) continue;
+      await frames();
+      if (near()) break;
+    }
+    return e.scrollLeft;
+  }, selector);
+}
+
+/** Press the thumb at (x, y), drag sideways, and return how far `scrollLeft` moved. */
+async function pressAndDrag(win: Page, selector: string, x: number, y: number): Promise<{ start: number; moved: number }> {
+  // On the hosted Linux runner every other row read as dead while its press hit the scroller itself, and each dead
+  // row followed one whose drag had run to the end of the content. A thumb drag can reach `scrollLeft` frames
+  // later, so each press starts from an offset that has held for two frames, drags a short way, and is read once its
+  // own drag has arrived.
+  const start = await centreThumb(win, selector);
+  await win.mouse.move(x, y);
+  await win.mouse.down();
+  await win.mouse.move(x + DRAG_PX / 2, y, { steps: 4 });
+  await win.mouse.move(x + DRAG_PX, y, { steps: 4 });
+  await win.mouse.up();
+  const read = (): Promise<number> => win.evaluate((s) => document.querySelector<HTMLElement>(s)!.scrollLeft, selector);
+  // Polled, not read once: a press that never scrolls costs the bound, one that does returns at once.
+  await expect.poll(async () => (await read()) - start, { timeout: 1500, intervals: [50, 100, 200] }).toBeGreaterThan(0).catch(() => undefined);
+  return { start, moved: (await read()) - start };
+}
+
+/**
+ * The colour Chromium painted down one device-pixel column, from CSS y `from` to `to`, through Electron's own capture:
+ * one entry per device row, as `[r, g, b]`. Only the pixel says which rows the thumb covers; layout cannot.
+ */
+async function paintedColumn(app: ElectronApplication, x: number, from: number, to: number): Promise<{ firstRow: number; rows: number[][] }> {
+  return app.evaluate(async ({ BrowserWindow }, a) => {
+    const wc = BrowserWindow.getAllWindows()[0]!.webContents;
+    const zoom = wc.getZoomFactor();
+    // capturePage takes window DIPs (CSS px times zoom); the bitmap comes back at the display's own scale.
+    const y0 = Math.floor(a.from * zoom);
+    const h = Math.ceil(a.to * zoom) - y0 + 1;
+    const img = await wc.capturePage({ x: Math.floor(a.x * zoom), y: y0, width: 1, height: h });
+    const scale = img.getSize().height / h;
+    const bmp = img.toBitmap();
+    const width = img.getSize().width;
+    const rows: number[][] = [];
+    for (let i = 0; i < img.getSize().height; i += 1) {
+      const o = i * width * 4;
+      rows.push([bmp[o + 2]!, bmp[o + 1]!, bmp[o]!]); // BGRA
+    }
+    return { firstRow: Math.round(y0 * scale), rows };
+  }, { x, from, to });
+}
+
+/**
+ * Every eighth of a CSS pixel down the bottom two pixels of the bar whose device row is painted in the thumb's colour,
+ * and does not start a drag. A pointer reports positions between device pixels (macOS trackpad points, Wayland's
+ * fixed-point coordinates, XI2's), and Chromium takes a press on a `::-webkit-scrollbar` thumb only up to half a device
+ * pixel short of the scroller's edge: the last half of the thumb's last painted row looked grabbable and was not.
+ */
+async function paintedButDead(app: ElectronApplication, win: Page, label: string, selector: string, x: number, bottom: number, dpr: number): Promise<string[]> {
+  const thumb = await win.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--throng-colour-scrollbarThumb)';
+    document.body.appendChild(probe);
+    const rgb = getComputedStyle(probe).color.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
+    probe.remove();
+    return rgb;
+  });
+  await centreThumb(win, selector);
+  // Off the bar, so no hover state repaints the thumb while it is captured.
+  await win.mouse.move(x, bottom - 200);
+  const from = bottom - 2;
+  const { firstRow, rows } = await paintedColumn(app, x, from, bottom);
+  const isThumb = (y: number): boolean => {
+    const row = Math.floor(y * dpr);
+    // Chromium snaps a box to whole device rows: a row whose centre lies below the box's edge is painted by whatever
+    // sits below it (the status strip, which on the shipped theme is the thumb's colour), not by the bar.
+    if ((row + 0.5) / dpr >= bottom) return false;
+    const px = rows[row - firstRow];
+    return px !== undefined && px.every((v, i) => Math.abs(v - thumb[i]!) <= 8);
+  };
+  const dead: string[] = [];
+  const map: string[] = [];
+  let painted = 0;
+  let below = false;
+  for (let y = from; y < bottom; y += 0.125) {
+    // The thumb is one run of rows from the top of this window down. Once a row is not the thumb, nothing lower is:
+    // the strip under the bar can share the thumb's colour, and a row of it inside the box's last fraction of a pixel
+    // would otherwise read as thumb.
+    if (below || !isThumb(y)) { below ||= painted > 0; map.push(`${(y - bottom).toFixed(3)}:-`); continue; }
+    painted += 1;
+    const { start, moved } = await pressAndDrag(win, selector, x, y);
+    map.push(`${(y - bottom).toFixed(3)}:${moved > 0 ? 'd' : 'DEAD'}`);
+    if (moved <= 0) {
+      dead.push(`${label} @${dpr.toFixed(3)} y=${y.toFixed(3)} (box bottom ${bottom.toFixed(3)}) is painted as the thumb, scrollLeft ${start} moved ${moved}`);
+      // One dead point fails the bar; each costs the poll's whole bound, so the rest of a broken bar is not pressed.
+      break;
+    }
+  }
+  console.log(`[#862] ${label} @${dpr.toFixed(3)} painted thumb, last 2 px: ${map.join(' ')} (device rows from ${firstRow}: ${rows.map((r) => r.join('/')).join(' ')}; thumb ${thumb.join('/')})`);
+  // The guard against a vacuous pass: the capture must have found the thumb in the bar's bottom two pixels at all.
+  expect(painted, `${label} @${dpr.toFixed(3)}: the thumb must be painted in the bar's bottom 2 px (column ${rows.map((r) => r.join('/')).join(' ')}, thumb ${thumb.join('/')})`).toBeGreaterThan(0);
+  return dead;
+}
+
 /** Press on each row, drag sideways, and return the rows that did not scroll and the sub-pixel points that missed the scroller. */
-async function deadRows(win: Page, label: string, selector: string): Promise<string[]> {
+async function deadRows(app: ElectronApplication, win: Page, label: string, selector: string): Promise<string[]> {
   const { rows, x, dpr, middle, bottom } = await bottomRows(win, selector);
   // The guard against a vacuous pass or a misleading red: the bar's middle row must be the scroller's own, or the
   // press would be measuring whatever else the layout put there.
@@ -109,33 +227,7 @@ async function deadRows(win: Page, label: string, selector: string): Promise<str
   const map: string[] = [];
   const dead: string[] = [];
   for (const y of rows) {
-    // On the hosted Linux runner every other row read as dead while its press hit the scroller itself, and each dead
-    // row followed one whose drag had run to the end of the content. A thumb drag can reach `scrollLeft` frames
-    // later, so each row starts from an offset that has held for two frames, drags a short way, and is read once its
-    // own drag has arrived.
-    const start = await win.evaluate(async (s) => {
-      const e = document.querySelector<HTMLElement>(s)!;
-      const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-      const target = Math.round((e.scrollWidth - e.clientWidth) / 2);
-      const near = (): boolean => Math.abs(e.scrollLeft - target) <= 1;
-      for (let i = 0; i < 10; i += 1) {
-        e.scrollLeft = target;
-        await frames();
-        if (!near()) continue;
-        await frames();
-        if (near()) break;
-      }
-      return e.scrollLeft;
-    }, selector);
-    await win.mouse.move(x, y);
-    await win.mouse.down();
-    await win.mouse.move(x + DRAG_PX / 2, y, { steps: 4 });
-    await win.mouse.move(x + DRAG_PX, y, { steps: 4 });
-    await win.mouse.up();
-    const read = (): Promise<number> => win.evaluate((s) => document.querySelector<HTMLElement>(s)!.scrollLeft, selector);
-    // Polled, not read once: a row that never scrolls costs the bound, a row that does returns at once.
-    await expect.poll(async () => (await read()) - start, { timeout: 1500, intervals: [50, 100, 200] }).toBeGreaterThan(0).catch(() => undefined);
-    const moved = (await read()) - start;
+    const { start, moved } = await pressAndDrag(win, selector, x, y);
     const hit = await win.evaluate(({ px, py }) => {
       const e = document.elementFromPoint(px, py);
       return e === null ? 'nothing' : `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}`;
@@ -145,6 +237,7 @@ async function deadRows(win: Page, label: string, selector: string): Promise<str
   }
   console.log(`[#862] ${label} @${dpr.toFixed(3)} ${map.join(' ')}`);
   dead.push(...(await strayHits(win, label, selector, x, middle, bottom, dpr)));
+  dead.push(...(await paintedButDead(app, win, label, selector, x, bottom, dpr)));
   return dead;
 }
 
@@ -169,8 +262,8 @@ test('a horizontal scrollbar above a status bar drags from its bottom pixel row,
       await expect(win.locator('[data-testid^="csv-grid-"] .data-grid__scroller')).toBeVisible({ timeout: 15_000 });
       for (const zoom of ZOOMS) {
         await setZoom(app, win, zoom);
-        dead.push(...(await deadRows(win, 'CSV Preview grid', '[data-testid^="csv-grid-"] .data-grid__scroller')));
-        dead.push(...(await deadRows(win, 'editor', '.cm-editor .cm-scroller')));
+        dead.push(...(await deadRows(app, win, 'CSV Preview grid', '[data-testid^="csv-grid-"] .data-grid__scroller')));
+        dead.push(...(await deadRows(app, win, 'editor', '.cm-editor .cm-scroller')));
       }
       await setZoom(app, win, 1);
       expect(dead, 'every row in the bottom half of the bar must start a drag, and every point of it hit the scroller').toEqual([]);
