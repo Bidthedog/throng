@@ -24,7 +24,7 @@ import { countOf, indexFrom, NO_MATCHES, seedFrom, stepIndex, type MatchModes, t
 import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
 import { scrollNodeIntoView } from './node-reveal.js';
-import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, sourceTextAt, type TextModelNode } from './preview-search-model.js';
+import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, paintableMatches, sourceTextAt, type TextModelNode } from './preview-search-model.js';
 import { logExpected } from '@throng/core';
 
 /** The two named highlights this feature paints (R1); colours come from theme tokens in `preview.css`. */
@@ -375,12 +375,13 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     const out: Range[] = [];
     currentRange = -1;
     if (h) {
-      matches.forEach((m, i) => {
-        const range = rangeOf(m, h);
-        if (range === null) return;
+      // #875 — only the matches the body draws now can have a range: a grid repaints on every scroll step.
+      for (const i of paintableMatches(model, matches)) {
+        const range = rangeOf(matches[i]!, h);
+        if (range === null) continue;
         if (i === current) currentRange = out.length;
         out.push(range);
-      });
+      }
     }
     ranges = out;
     painter.paint(ranges, currentRange);

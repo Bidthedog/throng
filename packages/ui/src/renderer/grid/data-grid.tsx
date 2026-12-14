@@ -814,29 +814,30 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   /** The drawn text node of each text on screen, by text index; rebuilt on first ask after each draw. */
   const drawnTexts = useRef<Map<number, Node> | null>(null);
   const drawListeners = useRef(new Set<() => void>());
-  const textSource = useMemo<TextSource>(
-    () => ({
+  const textSource = useMemo<TextSource>(() => {
+    const drawnMap = (): Map<number, Node> => {
+      let map = drawnTexts.current;
+      if (map !== null) return map;
+      map = new Map();
+      const { heads: h, colCount: cc, rowCount: rc } = findState.current;
+      const root = rootRef.current;
+      for (const label of root?.querySelectorAll<HTMLElement>('[data-grid-colheader] .data-grid__colhead-label') ?? []) {
+        const col = numAttr(label.parentElement, 'data-col');
+        if (col !== null && col < h && label.firstChild) map.set(col, label.firstChild);
+      }
+      for (const text of root?.querySelectorAll<HTMLElement>('[data-grid-cell] .data-grid__cell-text') ?? []) {
+        const row = numAttr(text.parentElement, 'data-row');
+        const col = numAttr(text.parentElement, 'data-col');
+        if (row === null || col === null || row >= rc || col >= cc || !text.firstChild) continue;
+        map.set(h + row * cc + col, text.firstChild);
+      }
+      drawnTexts.current = map;
+      return map;
+    };
+    return {
       texts: () => findState.current.texts(),
-      nodeAt: (index) => {
-        let map = drawnTexts.current;
-        if (map === null) {
-          map = new Map();
-          const { heads: h, colCount: cc, rowCount: rc } = findState.current;
-          const root = rootRef.current;
-          for (const label of root?.querySelectorAll<HTMLElement>('[data-grid-colheader] .data-grid__colhead-label') ?? []) {
-            const col = numAttr(label.parentElement, 'data-col');
-            if (col !== null && col < h && label.firstChild) map.set(col, label.firstChild);
-          }
-          for (const text of root?.querySelectorAll<HTMLElement>('[data-grid-cell] .data-grid__cell-text') ?? []) {
-            const row = numAttr(text.parentElement, 'data-row');
-            const col = numAttr(text.parentElement, 'data-col');
-            if (row === null || col === null || row >= rc || col >= cc || !text.firstChild) continue;
-            map.set(h + row * cc + col, text.firstChild);
-          }
-          drawnTexts.current = map;
-        }
-        return (map.get(index) as unknown as TextModelNode | undefined) ?? null;
-      },
+      nodeAt: (index) => (drawnMap().get(index) as unknown as TextModelNode | undefined) ?? null,
+      drawn: () => drawnMap().keys(),
       reveal: (index) => {
         const { heads: h, colCount: cc, reveal } = findState.current;
         if (index < h) reveal(null, index);
@@ -846,9 +847,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         drawListeners.current.add(listener);
         return () => void drawListeners.current.delete(listener);
       },
-    }),
-    [],
-  );
+    };
+  }, []);
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;

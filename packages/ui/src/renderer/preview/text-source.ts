@@ -22,6 +22,11 @@ export interface TextSource {
   texts(): readonly string[];
   /** The drawn text node holding text `index`, or `null` while the body has not drawn it. */
   nodeAt(index: number): TextModelNode | null;
+  /**
+   * The index of every text the body has drawn now, in any order. Find paints only the matches in these, so a
+   * repaint costs what is on screen, not every match in the file.
+   */
+  drawn(): Iterable<number>;
   /** Bring text `index` into view. The body draws it on its next redraw, which it reports through `onDrawn`. */
   reveal(index: number): void;
   /** Called after each redraw that changes which texts are drawn. Returns the call that removes the listener. */

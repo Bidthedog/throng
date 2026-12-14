@@ -286,6 +286,58 @@ export function sourceTextAt(model: PreviewTextModel, offset: number): { source:
   return null;
 }
 
+/** The first index in `matches` (sorted by `from`) whose `from` is at or after `offset`. */
+function firstFromAt(matches: readonly Match[], offset: number): number {
+  let lo = 0;
+  let hi = matches.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (matches[mid]!.from < offset) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * #875 — the indices, ascending, of the matches that can have a range now: every match outside a source's block, and
+ * each match in a source text the body has drawn. A grid's block can hold millions of matches while it draws a few
+ * hundred cells, and Find repaints on every redraw, so a repaint looks up the drawn texts' matches rather than trying
+ * every match in the file.
+ */
+export function paintableMatches(model: PreviewTextModel, matches: readonly Match[]): number[] {
+  const out: number[] = [];
+  let next = 0;
+  for (const entry of model.entries) {
+    if (entry.source === undefined) continue;
+    const blockStart = firstFromAt(matches, entry.from);
+    for (let i = next; i < blockStart; i++) out.push(i);
+    next = firstFromAt(matches, entry.to);
+    const { keys, starts, lengths } = entry.block;
+    for (const index of entry.source.drawn()) {
+      // `keys` ascends, so the drawn text's place in the block is a binary search away.
+      let lo = 0;
+      let hi = keys.length - 1;
+      let k = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const key = keys[mid]!;
+        if (key === index) {
+          k = mid;
+          break;
+        }
+        if (key < index) lo = mid + 1;
+        else hi = mid - 1;
+      }
+      if (k < 0) continue;
+      const from = entry.from + starts[k]!;
+      const to = from + lengths[k]!;
+      for (let i = firstFromAt(matches, from); i < matches.length && matches[i]!.from < to; i++) out.push(i);
+    }
+  }
+  for (let i = next; i < matches.length; i++) out.push(i);
+  return out.sort((a, b) => a - b);
+}
+
 /**
  * {@link locate} for a range's END: an offset on a join belongs to the node that ENDS there. Resolved into the next
  * node, a match ending at the end of a paragraph would end at offset 0 of the next one, and Chromium gives such a

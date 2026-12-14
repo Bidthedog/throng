@@ -18,6 +18,7 @@ import {
   findPreviewMatches,
   locate,
   locateEnd,
+  paintableMatches,
   sourceTextAt,
   type TextModelNode,
 } from '../../src/renderer/preview/preview-search-model.js';
@@ -177,6 +178,7 @@ describe('a registered text source (#875) — a body that draws only part of its
     const source: TextSource = {
       texts: () => texts,
       nodeAt: (i) => drawn[i] ?? null,
+      drawn: () => Object.keys(drawn).map(Number),
       reveal: (i) => void revealed.push(i),
       onDrawn: () => () => {},
     };
@@ -212,5 +214,28 @@ describe('a registered text source (#875) — a body that draws only part of its
     } finally {
       off();
     }
+  });
+
+  it('offers for painting the matches outside the source and in its drawn texts, never the rest of its block', () => {
+    // 10,000 cells that each hold "x" but one, three of them drawn: a repaint on a scroll step costs the three, not the
+    // 10,000 (a paint once resolved every match in the file).
+    const texts = Array.from({ length: 10_000 }, (_, i) => (i === 3 ? '' : 'x'));
+    const grid = el([]);
+    const { source } = sourceOver(texts, { 9_998: text('x'), 5: text('x'), 6: text('x') });
+    const off = registerTextSource(grid, source);
+    try {
+      const model = buildPreviewTextModel(el([text('x'), grid, text('x')]));
+      const matches = findPreviewMatches(model, 'x', { caseSensitive: false, wholeWord: false });
+      expect(matches).toHaveLength(10_001);
+      // Match 0 is before the grid and 10,000 after it; cell i > 3 is match i (cell 3 is empty, so not a line).
+      expect(paintableMatches(model, matches)).toEqual([0, 5, 6, 9_998, 10_000]);
+    } finally {
+      off();
+    }
+  });
+
+  it('offers every match when the model has no source', () => {
+    const model = buildPreviewTextModel(el([text('aaa')]));
+    expect(paintableMatches(model, findPreviewMatches(model, 'a', { caseSensitive: false, wholeWord: false }))).toEqual([0, 1, 2]);
   });
 });
