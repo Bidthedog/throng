@@ -143,6 +143,22 @@ export function SubWorkspacesProvider({
     return off;
   }, [reportError, subWorkspaces]);
 
+  /*
+   * #888 — a failed rename, recolour, delete or reorder says so through the same notice a failed create does, naming
+   * the sub-workspace, and never rejects: every caller fires these with `void`. Each catch logs the raw error.
+   */
+  const reportActionFailure = useCallback(
+    (what: string, action: string, id: string | null) => {
+      const name = id === null ? undefined : subWorkspaces.find((s) => s.id === id)?.name;
+      reportError(
+        `The sub-workspace could not be ${what}. The details are in the diagnostics log.`,
+        action,
+        name ? { kind: 'subWorkspace', name } : { kind: 'none' },
+      );
+    },
+    [reportError, subWorkspaces],
+  );
+
   const value = useMemo<SubWorkspacesContextValue>(
     () => ({
       subWorkspaces,
@@ -171,7 +187,13 @@ export function SubWorkspacesProvider({
         }
       },
       rename: async (id, name) => {
-        await trackPending(subWorkspacePendingKey(id), () => client.rename(id, name));
+        try {
+          await trackPending(subWorkspacePendingKey(id), () => client.rename(id, name));
+        } catch (error) {
+          logCaught('subworkspaces-store: rename a sub-workspace', error);
+          reportActionFailure('renamed', 'rename a sub-workspace', id);
+          return;
+        }
         await refresh();
         // Tell an open sub-workspace window so its title (and dominant-colour accent)
         // update live — its onChanged handler re-reads the identity (name/colour).
@@ -184,14 +206,28 @@ export function SubWorkspacesProvider({
         // "closes the moment you mouse-down"). Persisting without re-rendering keeps
         // the picker open and the swatch live.
         setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour } : s)));
-        await trackPending(subWorkspacePendingKey(id), () => client.recolour(id, colour));
+        try {
+          await trackPending(subWorkspacePendingKey(id), () => client.recolour(id, colour));
+        } catch (error) {
+          // The colour on screen was never saved: read the stored one back.
+          logCaught('subworkspaces-store: recolour a sub-workspace', error);
+          reportActionFailure('recoloured', 'recolour a sub-workspace', id);
+          await refresh();
+          return;
+        }
         // Tell an open sub-workspace window so its dominant accent follows live —
         // safe for the picker because the relay excludes this (sender) window, so
         // OUR list never remounts mid-pick (colour syncs like the name does).
         window.throng?.subWorkspace?.notifyChanged(id);
       },
       remove: async (id) => {
-        await trackPending(subWorkspacePendingKey(id), () => client.remove(id));
+        try {
+          await trackPending(subWorkspacePendingKey(id), () => client.remove(id));
+        } catch (error) {
+          logCaught('subworkspaces-store: delete a sub-workspace', error);
+          reportActionFailure('deleted', 'delete a sub-workspace', id);
+          return;
+        }
         // If the sub-workspace's window is open, close it — a deleted
         // sub-workspace must not linger on screen.
         window.throng?.subWorkspace?.close(id);
@@ -209,10 +245,17 @@ export function SubWorkspacesProvider({
           const byId = new Map(prev.map((s) => [s.id, s]));
           return orderedIds.map((id) => byId.get(id)).filter((s): s is typeof prev[number] => !!s);
         });
-        await trackPending(SUBWORKSPACES_LIST_PENDING_KEY, () => client.reorder(orderedIds));
+        try {
+          await trackPending(SUBWORKSPACES_LIST_PENDING_KEY, () => client.reorder(orderedIds));
+        } catch (error) {
+          // The order on screen was never saved: read the stored one back.
+          logCaught('subworkspaces-store: reorder the sub-workspaces', error);
+          reportActionFailure('reordered', 'reorder the sub-workspaces', null);
+          await refresh();
+        }
       },
     }),
-    [subWorkspaces, loadedIds, error, errorAction, errorSubject, reportError, clearError, open, markLoaded, refresh, client],
+    [subWorkspaces, loadedIds, error, errorAction, errorSubject, reportError, reportActionFailure, clearError, open, markLoaded, refresh, client],
   );
 
   return <SubWorkspacesContext.Provider value={value}>{children}</SubWorkspacesContext.Provider>;
