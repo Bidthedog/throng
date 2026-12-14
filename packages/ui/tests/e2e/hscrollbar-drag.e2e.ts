@@ -181,7 +181,7 @@ async function paintedColumn(app: ElectronApplication, x: number, from: number, 
  * device pixel short of the scroller's edge (up to 0.8 of one measured): the rest of the thumb's last painted row
  * looked grabbable and was not.
  */
-async function paintedButDead(app: ElectronApplication, win: Page, label: string, selector: string, x: number, bottom: number, dpr: number): Promise<string[]> {
+async function paintedButDead(app: ElectronApplication, win: Page, label: string, selector: string, x: number, bottom: number, dpr: number, stillAimed: () => Promise<void>): Promise<string[]> {
   const thumb = await win.evaluate(() => {
     const probe = document.createElement('div');
     probe.style.color = 'var(--throng-colour-scrollbarThumb)';
@@ -194,6 +194,7 @@ async function paintedButDead(app: ElectronApplication, win: Page, label: string
   // Off the bar, so no hover state repaints the thumb while it is captured.
   await win.mouse.move(x, bottom - 200);
   const from = bottom - 2;
+  await stillAimed();
   const { firstRow, rows } = await paintedColumn(app, x, from, bottom);
   const isThumb = (y: number): boolean => {
     const row = Math.floor(y * dpr);
@@ -227,6 +228,13 @@ async function paintedButDead(app: ElectronApplication, win: Page, label: string
   return dead;
 }
 
+/** Thrown when the scroller's box or extent no longer matches the reading its presses were aimed from. */
+class BoxMoved extends Error {
+  constructor(readonly now: string) {
+    super(`the box moved to ${now}`);
+  }
+}
+
 /**
  * Press on each row, drag sideways, and return the rows that did not scroll and the sub-pixel points that missed the
  * scroller. Every press is aimed from one reading of the scroller's box, so a bar whose box or extent moved while it was
@@ -236,17 +244,11 @@ async function paintedButDead(app: ElectronApplication, win: Page, label: string
 async function deadRows(app: ElectronApplication, win: Page, label: string, selector: string): Promise<string[]> {
   for (let attempt = 1; ; attempt += 1) {
     const measured = await bottomRows(win, selector);
-    // The painted-thumb check can throw (no thumb under the aim), so its verdict waits on the same question.
-    const outcome = await deadRowsAt(app, win, label, selector, measured).then(
-      (dead) => ({ dead, error: undefined as unknown }),
-      (error: unknown) => ({ dead: [] as string[], error }),
-    );
-    const after = await layoutOf(win, selector);
-    const moved = after !== measured.layout;
-    if (moved) console.log(`[#862] ${label} @${measured.dpr.toFixed(3)}: the box moved while pressed, ${measured.layout} -> ${after}`);
-    if (!moved || attempt === 3) {
-      if (outcome.error !== undefined) throw outcome.error;
-      return outcome.dead;
+    try {
+      return await deadRowsAt(app, win, label, selector, measured);
+    } catch (error) {
+      if (!(error instanceof BoxMoved) || attempt === 3) throw error;
+      console.log(`[#862] ${label} @${measured.dpr.toFixed(3)}: the box moved while pressed, ${measured.layout} -> ${error.now}, measuring again`);
     }
   }
 }
@@ -258,6 +260,11 @@ async function deadRowsAt(
   selector: string,
   { rows, x, dpr, middle, bottom, layout }: Awaited<ReturnType<typeof bottomRows>>,
 ): Promise<string[]> {
+  // Checked after every press, so a round aimed from a box that has since moved stops at once rather than pressing on.
+  const stillAimed = async (): Promise<void> => {
+    const now = await layoutOf(win, selector);
+    if (now !== layout) throw new BoxMoved(now);
+  };
   // The guard against a vacuous pass or a misleading red: the bar's middle row must be the scroller's own, or the
   // press would be measuring whatever else the layout put there.
   const own = await win.evaluate(({ s, px, py }) => document.elementFromPoint(px, py) === document.querySelector(s), { s: selector, px: x, py: middle });
@@ -266,6 +273,7 @@ async function deadRowsAt(
   const dead: string[] = [];
   for (const y of rows) {
     const { start, moved } = await pressAndDrag(win, selector, x, y);
+    await stillAimed();
     const hit = await win.evaluate(({ px, py }) => {
       const e = document.elementFromPoint(px, py);
       return e === null ? 'nothing' : `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}`;
@@ -275,7 +283,7 @@ async function deadRowsAt(
   }
   console.log(`[#862] ${label} @${dpr.toFixed(3)} ${map.join(' ')} (box ${layout})`);
   dead.push(...(await strayHits(win, label, selector, x, middle, bottom, dpr)));
-  dead.push(...(await paintedButDead(app, win, label, selector, x, bottom, dpr)));
+  dead.push(...(await paintedButDead(app, win, label, selector, x, bottom, dpr, stillAimed)));
   return dead;
 }
 
