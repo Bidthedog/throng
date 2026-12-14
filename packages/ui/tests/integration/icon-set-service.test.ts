@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ICON_SET } from '@throng/core';
-import { IconSetService } from '../../src/main/icon-set-service.js';
+import { IconSetService, MAX_ICON_FILE_BYTES } from '../../src/main/icon-set-service.js';
 
 /**
  * Spec 069 T019 / T031 — the icon set service against a real temp directory.
@@ -116,6 +116,35 @@ describe('listing and loading (FR-016, FR-027, FR-037)', () => {
     const set = svc.list()[0];
     expect(set.overrides.save).toBeUndefined();
     expect(set.failures.save).toBeTruthy();
+  });
+
+  it('refuses an icon file over the size limit without reading it, as it does an unreadable one (#885)', async () => {
+    put('mine', 'save.svg', `${GOOD.slice(0, -6)}<!--${'x'.repeat(MAX_ICON_FILE_BYTES)}--></svg>`);
+    put('mine', 'add.svg', GOOD);
+    const read: string[] = [];
+    const watched = {
+      ...fsp,
+      readFile: (async (path: string, opts?: unknown) => {
+        read.push(basename(path));
+        return (fsp.readFile as (p: string, o?: unknown) => Promise<unknown>)(path, opts);
+      }) as typeof fsp.readFile,
+    } as typeof fsp;
+    const svc = new IconSetService({ dir, fs: watched, eol: '\n', readme: 'x', trash });
+    await svc.init();
+    const set = svc.list()[0];
+    expect(set.overrides.save).toBeUndefined();
+    expect(set.failures.save).toMatch(/^Could not read the file: .*larger than/);
+    expect(Object.keys(set.overrides)).toEqual(['add']);
+    expect(read).not.toContain('save.svg');
+  });
+
+  it('loads an icon file of exactly the size limit', async () => {
+    const pad = MAX_ICON_FILE_BYTES - Buffer.byteLength(GOOD) - '<!---->'.length;
+    put('mine', 'save.svg', `${GOOD.slice(0, -6)}<!--${'x'.repeat(pad)}--></svg>`);
+    const svc = make();
+    await svc.init();
+    expect(svc.list()[0].failures.save).toBeUndefined();
+    expect(svc.list()[0].overrides.save).toContain('<path');
   });
 
   it('loads a save.svg holding <text>, <image> and <foreignObject> with none of them in its markup (FR-005)', async () => {

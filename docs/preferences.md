@@ -294,7 +294,8 @@ To change icons, make a set of your own and replace files in its folder:
    the file is already there, throng asks before replacing it.
 3. **Open folder** opens the set's folder (or the icon sets folder while **throng** is picked). Replace
    any `<key>.svg` with your own SVG, or copy a file with the right name straight in. A file being
-   there is all an override needs.
+   there is all an override needs. A file that is not an SVG, or is over 1 MB, is not used: its row says
+   why, and the default art is drawn.
 4. **Reload the icon sets from disk** loads your changes. throng does not watch the folders: it reads
    every set again when it starts and on every icon set control here: picking a set, the buttons
    beside the picker, and **Override** and **Reset** on a row.

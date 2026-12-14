@@ -281,7 +281,8 @@ renderer's pipeline, the sanitiser profile, the renderer's Content Security Poli
   `providers/spreadsheet/spreadsheet-worker.ts`) and the renderer draws cells as text. Size caps apply before
   main reads the bytes (`maxFileBytesFor`, `preview-protocol.ts`).
 - **Icon packs.** Main sanitises pack SVG once with a fail-closed allowlist that escapes anything it does not
-  recognise (`packages/core/src/config/svg-sanitise.ts`).
+  recognise, in time linear in the file's size (`packages/core/src/config/svg-sanitise.ts`). A file over 1 MB is
+  refused before it is read (`packages/ui/src/main/icon-set-service.ts`), so a shared pack cannot hold up start-up.
 - **Export and print.** Copied HTML uses a narrower export profile; printables carry `default-src 'none'` policies
   (`preview/print/printable.ts`, `pdf-printable.ts`, `renderer/print/text-printable.ts`).
 

@@ -33,7 +33,7 @@ import {
 /** The slice of `node:fs/promises` this service uses, injected (Principle IX). */
 export type IconSetFs = Pick<
   typeof nodeFs,
-  'readdir' | 'readFile' | 'writeFile' | 'mkdir' | 'copyFile' | 'rm' | 'rename'
+  'readdir' | 'readFile' | 'stat' | 'writeFile' | 'mkdir' | 'copyFile' | 'rm' | 'rename'
 >;
 
 export interface IconSetServiceDeps {
@@ -52,6 +52,15 @@ export type IconSetFailure = 'invalid-name' | 'exists' | 'source-unavailable' | 
 export type IconSetResult = { ok: true } | { ok: false; reason: IconSetFailure; message: string };
 
 const README_FILE = 'README.txt';
+
+/**
+ * The largest icon file read, in bytes. Every icon throng ships is under 2 KB, and a detailed
+ * hand-drawn icon is tens of KB; a file over this is not an icon. It is refused before it is read,
+ * so a huge file in a shared set costs neither the memory to hold it nor the time to sanitise it
+ * while start-up waits (#885).
+ */
+export const MAX_ICON_FILE_BYTES = 1024 * 1024;
+const TOO_LARGE = 'it is larger than 1 MB';
 
 function fail(reason: IconSetFailure, message: string): IconSetResult {
   return { ok: false, reason, message };
@@ -350,7 +359,18 @@ export class IconSetService {
 
   private async loadKey(folder: string, file: string, key: IconKey, set: UserIconSetDto): Promise<void> {
     try {
-      const markup = sanitiseSvg(await this.deps.fs.readFile(join(folder, file), 'utf8'));
+      const path = join(folder, file);
+      if ((await this.deps.fs.stat(path)).size > MAX_ICON_FILE_BYTES) {
+        set.failures[key] = `Could not read the file: ${TOO_LARGE}.`;
+        return;
+      }
+      const text = await this.deps.fs.readFile(path, 'utf8');
+      // The file may have grown since the stat; a UTF-8 string is never longer than its bytes.
+      if (text.length > MAX_ICON_FILE_BYTES) {
+        set.failures[key] = `Could not read the file: ${TOO_LARGE}.`;
+        return;
+      }
+      const markup = sanitiseSvg(text);
       if (markup === null) set.failures[key] = 'The file is not an SVG.';
       else set.overrides[key] = markup;
     } catch (error) {
