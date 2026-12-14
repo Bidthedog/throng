@@ -213,6 +213,23 @@
   background-color: var(--throng-colour-pdfSearchMatchCurrent);
 }
 
+/*
+ * The other highlights a preview paints on its text — the selection kept while the body is not focused, and the other
+ * instances of the selected word — lie over the canvas's text the same way. Their shared colours are opaque, so here
+ * each is mixed half-transparent, as the PDF Text Selection is from the Editor Selection: the word shows through.
+ */
+.preview-pdf__text span::highlight(throng-preview-selection-inactive) {
+  background-color: color-mix(in srgb, var(--throng-colour-editorSelectionInactive) 55%, transparent);
+}
+
+.preview-pdf__text span::highlight(throng-preview-occurrence) {
+  background-color: color-mix(in srgb, var(--throng-colour-searchMatchOccurrence) 50%, transparent);
+}
+
+.preview-pdf__text span::highlight(throng-preview-occurrence-inactive) {
+  background-color: color-mix(in srgb, var(--throng-colour-searchMatchOccurrenceInactive) 50%, transparent);
+}
+
 .preview-pdf__text br::selection {
   background: transparent;
 }
