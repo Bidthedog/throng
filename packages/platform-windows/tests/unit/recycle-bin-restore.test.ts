@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseRecycleBinListing,
   restoreFromRecycleBin,
+  strippedMatchCounts,
   type RecycleBinCandidate,
   type RecycleBinSession,
 } from '../../src/recycle-bin-restore.js';
@@ -73,15 +74,42 @@ describe('restoreFromRecycleBin — which recycled copy comes back', () => {
     expect(b.restored).toEqual([1]);
   });
 
-  it('refuses as ambiguous, restoring nothing, when stripped names cannot be told apart (#373)', async () => {
+  it('#887: refuses, restoring nothing, when the one item displayed as "notes" was recycled as another extension', async () => {
+    // notes.md was purged from the bin; notes.txt from the same folder is still there, displayed as "notes".
+    const b = bin([{ exact: false, extMatches: false, deletedAtMs: 1_000 }]);
+
+    await expect(restoreFromRecycleBin('C:\\p\\notes.md', 2_050, b.open)).rejects.toThrow(/not in recycle bin: C:\\p\\notes\.md/);
+    expect(b.restored).toEqual([]);
+    expect(b.cancelled()).toBe(true);
+  });
+
+  it('#887: refuses as not in the bin when every item displayed without an extension has another one', async () => {
     const b = bin([
       { exact: false, extMatches: false, deletedAtMs: 1_000 },
       { exact: false, extMatches: false, deletedAtMs: 2_000 },
     ]);
 
-    await expect(restoreFromRecycleBin(TARGET, 2_050, b.open)).rejects.toThrow(/ambiguous in recycle bin/);
+    await expect(restoreFromRecycleBin(TARGET, 2_050, b.open)).rejects.toThrow(/not in recycle bin/);
     expect(b.restored).toEqual([]);
     expect(b.cancelled()).toBe(true);
+  });
+
+  it('accepts a lone item displayed without an extension when the target has none to compare (#373)', async () => {
+    const b = bin([{ exact: false, extMatches: false, deletedAtMs: 1_000 }]);
+
+    await restoreFromRecycleBin('C:\\p\\Makefile', 2_050, b.open);
+
+    expect(b.restored).toEqual([0]);
+  });
+
+  it('refuses as ambiguous when a target with no extension matches several items (#373)', async () => {
+    const b = bin([
+      { exact: false, extMatches: false, deletedAtMs: 1_000 },
+      { exact: false, extMatches: false, deletedAtMs: 2_000 },
+    ]);
+
+    await expect(restoreFromRecycleBin('C:\\p\\Makefile', 2_050, b.open)).rejects.toThrow(/ambiguous in recycle bin/);
+    expect(b.restored).toEqual([]);
   });
 
   it('says what the bin held when nothing matches', async () => {
@@ -89,6 +117,25 @@ describe('restoreFromRecycleBin — which recycled copy comes back', () => {
 
     await expect(restoreFromRecycleBin(TARGET, 2_050, b.open)).rejects.toThrow(/not in recycle bin: C:\\p\\a\.txt \(scanned 0/);
     expect(b.cancelled()).toBe(true);
+  });
+});
+
+describe('strippedMatchCounts — whether an item displayed without its extension can be the target (#887)', () => {
+  const candidate = (over: Partial<RecycleBinCandidate>): RecycleBinCandidate => ({
+    index: 0,
+    exact: false,
+    extMatches: false,
+    deletedAtMs: 0,
+    ...over,
+  });
+
+  it.each([
+    { name: 'recycled with the target extension', c: { extMatches: true }, target: 'C:\\p\\notes.md', counts: true },
+    { name: 'recycled with another extension', c: { extMatches: false }, target: 'C:\\p\\notes.md', counts: false },
+    { name: 'the target has no extension', c: { extMatches: false }, target: 'C:\\p\\Makefile', counts: true },
+    { name: 'an exact name, which is not a stripped match', c: { exact: true, extMatches: true }, target: 'C:\\p\\notes.md', counts: false },
+  ])('$name: $counts', ({ c, target, counts }) => {
+    expect(strippedMatchCounts(candidate(c), target)).toBe(counts);
   });
 });
 
