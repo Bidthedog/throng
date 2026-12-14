@@ -35,6 +35,11 @@ export interface BlockRendererEntry {
   readonly lang: string;
   /** 074 — what the renderer draws, for its notices ("This picture could not be drawn"). Absent reads "diagram". */
   readonly noun?: string;
+  /**
+   * #848 — a failed draw drops the last good render instead of dimming it. A picture that no longer loads is gone or
+   * broken on disk, so its old pixels would show a file that is not there; a diagram mid-edit keeps its last good draw.
+   */
+  readonly dropsLastGood?: boolean;
   load(): Promise<BlockRenderer>;
 }
 

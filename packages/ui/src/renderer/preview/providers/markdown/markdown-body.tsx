@@ -536,6 +536,13 @@ export function MarkdownBody({
           const read = await reader(asset);
           return read.ok ? new Blob([read.bytes as Uint8Array<ArrayBuffer>], { type: read.mime }) : null;
         },
+        // #848 — a picture that failed to load because its file was deleted says it could not be read.
+        readable: async (url) => {
+          const asset = assetPathOf(url);
+          const reader = readSourceRef.current;
+          if (asset === null || reader === undefined) return true;
+          return (await reader(asset)).ok;
+        },
       }),
     [],
   );
