@@ -132,9 +132,9 @@
   position: relative;
   z-index: 5;
   /* #862 — the strip takes the pointer inside its own box and nowhere else. Positioned and painted after the scroller
-     above it, it otherwise won the device-pixel row the two share at a fractional zoom or display scale, and a press
-     on the bottom row of the editor's or a grid's horizontal scrollbar landed on the strip instead of starting a
-     drag. A clip path is hit-tested at the box's exact edge. It also clips what overflows, so it is lifted while a
+     above it, it otherwise took the scroller's last pixel: at zoom 1 for a pointer between device pixels, and a whole
+     device row at a fractional zoom or display scale. A press on the bottom of the editor's or a grid's horizontal
+     scrollbar landed on the strip instead of starting a drag. A clip path is hit-tested at the box's exact edge. It also clips what overflows, so it is lifted while a
      picker that pops upward out of the strip is open (the rule below). */
   clip-path: inset(0);
   background: var(--throng-colour-editorStatusStripBg, #151a23);

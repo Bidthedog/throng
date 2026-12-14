@@ -11,15 +11,18 @@
  *
  * ══ HOW A ROW IS MEASURED ══
  *
- * A real mouse reports whole device pixels, so the probe presses the thumb (scrolled halfway, so centred on the
- * bar) at y = k / devicePixelRatio for every device row k
- * whose centre lies in the bottom half of the bar, drags sideways, and reads `scrollLeft`. Presses at arbitrary
- * fractional CSS positions are NOT used: a point a real mouse cannot produce lands on whichever box rounding picks,
- * and an earlier probe that pressed at y + 0.5 found "dead rows" on every scroller in the app that no user can hit.
+ * Two probes per bar. First a drag: the thumb (scrolled halfway, so centred on the bar) is pressed at
+ * y = k / devicePixelRatio for every device row k whose centre lies in the bottom half of the bar, dragged sideways,
+ * and `scrollLeft` read. Then a hit test at every eighth of a CSS pixel down the bottom half to the box's edge:
+ * a pointer can report positions between device pixels (macOS trackpad points, Wayland's fixed-point coordinates,
+ * XI2's), and every one of them inside the scroller's box must land on the scroller, never on the strip below.
  *
- * The zoom factors are the ones measured to lose a row before the fix: 1.1 (the editor's bar, over its status
- * strip) and 1.25 and 1.65 (the CSV Preview's grid, over the preview's status bar). At zoom 1 every row already
- * dragged. The map of every row is logged on every run, failing or not, so a regression shows where it moved to.
+ * Measured before the fix: at zoom 1 the strip took the bottom 0.875 px of both bars, which only the sub-pixel probe
+ * reaches; at 1.1 (the editor's bar) and 1.25 and 1.65 (the CSV Preview's grid) it took a whole device row as well.
+ * What the hit test does not assert is the drag at sub-pixel positions: Chromium rounds the press to a whole pixel
+ * measured from the scroller's own top, so where that top sits between pixels the last fraction of the bottom row
+ * can miss the thumb while still hitting the scroller. No stylesheet rule moves that, and it is not the strip's.
+ * The map of every row is logged on every run, failing or not, so a regression shows where it moved to.
  *
  * The fix clips the strip's hit area to its box, and lifts the clip while a picker that pops upward out of the strip
  * is open; the last step opens the language picker and checks it still takes the pointer above the strip.
@@ -41,7 +44,7 @@ const CSV = [
 ].join('\n');
 const TXT = Array.from({ length: 80 }, (_, i) => `${i} ${'y'.repeat(500)}`).join('\n');
 
-const ZOOMS = [1.1, 1.25, 1.65];
+const ZOOMS = [1, 1.1, 1.25, 1.65];
 // Short enough that a drag from the middle never reaches the end of the content, where a further drag reads as none.
 const DRAG_PX = 30;
 
@@ -53,7 +56,7 @@ async function setZoom(app: ElectronApplication, win: Page, zoom: number): Promi
 }
 
 /** The bottom half of `selector`'s horizontal scrollbar, as the device rows a real mouse can press. */
-async function bottomRows(win: Page, selector: string): Promise<{ rows: number[]; x: number; dpr: number; middle: number }> {
+async function bottomRows(win: Page, selector: string): Promise<{ rows: number[]; x: number; dpr: number; middle: number; bottom: number }> {
   await expect
     .poll(() => win.evaluate((s) => { const e = document.querySelector<HTMLElement>(s); return e !== null && e.scrollWidth > e.clientWidth; }, selector), { timeout: 15_000 })
     .toBe(true);
@@ -79,13 +82,26 @@ async function bottomRows(win: Page, selector: string): Promise<{ rows: number[]
       if ((k + 0.5) / dpr >= bottom - thickness / 2) rows.push(k / dpr);
     }
     // Scrolled halfway (below), the thumb is centred on the bar, whatever its length.
-    return { rows, x: r.left + e.clientLeft + e.clientWidth / 2, dpr, middle: bottom - thickness / 2 };
+    return { rows, x: r.left + e.clientLeft + e.clientWidth / 2, dpr, middle: bottom - thickness / 2, bottom };
   }, selector);
 }
 
-/** Press on each row, drag sideways, and return the rows that did not scroll. */
+/** Every eighth of a CSS pixel from the bar's middle to its box's bottom edge that does not hit the scroller. */
+async function strayHits(win: Page, label: string, selector: string, x: number, middle: number, bottom: number, dpr: number): Promise<string[]> {
+  return win.evaluate(({ s, px, from, to, label, dpr }) => {
+    const e = document.querySelector(s);
+    const stray: string[] = [];
+    for (let y = from; y < to; y += 0.125) {
+      const hit = document.elementFromPoint(px, y);
+      if (hit !== e) stray.push(`${label} @${dpr.toFixed(3)} y=${y.toFixed(3)} (box bottom ${to.toFixed(3)}) hit ${hit === null ? 'nothing' : `${hit.tagName.toLowerCase()}.${String(hit.className).split(' ')[0]}`}`);
+    }
+    return stray;
+  }, { s: selector, px: x, from: middle, to: bottom, label, dpr });
+}
+
+/** Press on each row, drag sideways, and return the rows that did not scroll and the sub-pixel points that missed the scroller. */
 async function deadRows(win: Page, label: string, selector: string): Promise<string[]> {
-  const { rows, x, dpr, middle } = await bottomRows(win, selector);
+  const { rows, x, dpr, middle, bottom } = await bottomRows(win, selector);
   // The guard against a vacuous pass or a misleading red: the bar's middle row must be the scroller's own, or the
   // press would be measuring whatever else the layout put there.
   const own = await win.evaluate(({ s, px, py }) => document.elementFromPoint(px, py) === document.querySelector(s), { s: selector, px: x, py: middle });
@@ -128,10 +144,11 @@ async function deadRows(win: Page, label: string, selector: string): Promise<str
     if (moved <= 0) dead.push(`${label} @${dpr.toFixed(3)} device row ${(y * dpr).toFixed(0)} (y=${y.toFixed(2)}) hit ${hit}, scrollLeft ${start} moved ${moved}`);
   }
   console.log(`[#862] ${label} @${dpr.toFixed(3)} ${map.join(' ')}`);
+  dead.push(...(await strayHits(win, label, selector, x, middle, bottom, dpr)));
   return dead;
 }
 
-test('a horizontal scrollbar above a status bar drags from its bottom pixel row at a fractional zoom (#862)', { tag: ['@extended', '@editor', '@reserve:input'] }, async () => {
+test('a horizontal scrollbar above a status bar drags from its bottom pixel row, and the bar keeps every pixel of its box (#862)', { tag: ['@extended', '@editor', '@reserve:input'] }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'throng-hscroll-'));
   const cfgRoot = mkdtempSync(join(tmpdir(), 'throng-hscroll-cfg-'));
   writeFileSync(join(root, 'wide.csv'), CSV);
@@ -156,7 +173,7 @@ test('a horizontal scrollbar above a status bar drags from its bottom pixel row 
         dead.push(...(await deadRows(win, 'editor', '.cm-editor .cm-scroller')));
       }
       await setZoom(app, win, 1);
-      expect(dead, 'every row in the bottom half of the bar must start a drag').toEqual([]);
+      expect(dead, 'every row in the bottom half of the bar must start a drag, and every point of it hit the scroller').toEqual([]);
 
       // The strip's clip must not cut off the picker that pops upward out of it: the picker's middle, which sits over
       // the editor's text, takes the pointer.
