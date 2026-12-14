@@ -42,7 +42,8 @@ const CSV = [
 const TXT = Array.from({ length: 80 }, (_, i) => `${i} ${'y'.repeat(500)}`).join('\n');
 
 const ZOOMS = [1.1, 1.25, 1.65];
-const DRAG_PX = 120;
+// Short enough that a drag from the middle never reaches the end of the content, where a further drag reads as none.
+const DRAG_PX = 30;
 
 async function setZoom(app: ElectronApplication, win: Page, zoom: number): Promise<void> {
   await app.evaluate(({ BrowserWindow }, z) => {
@@ -92,9 +93,22 @@ async function deadRows(win: Page, label: string, selector: string): Promise<str
   const map: string[] = [];
   const dead: string[] = [];
   for (const y of rows) {
-    const start = await win.evaluate((s) => {
+    // On the hosted Linux runner every other row read as dead while its press hit the scroller itself, and each dead
+    // row followed one whose drag had run to the end of the content. A thumb drag can reach `scrollLeft` frames
+    // later, so each row starts from an offset that has held for two frames, drags a short way, and is read once its
+    // own drag has arrived.
+    const start = await win.evaluate(async (s) => {
       const e = document.querySelector<HTMLElement>(s)!;
-      e.scrollLeft = Math.round((e.scrollWidth - e.clientWidth) / 2);
+      const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      const target = Math.round((e.scrollWidth - e.clientWidth) / 2);
+      const near = (): boolean => Math.abs(e.scrollLeft - target) <= 1;
+      for (let i = 0; i < 10; i += 1) {
+        e.scrollLeft = target;
+        await frames();
+        if (!near()) continue;
+        await frames();
+        if (near()) break;
+      }
       return e.scrollLeft;
     }, selector);
     await win.mouse.move(x, y);
@@ -102,13 +116,16 @@ async function deadRows(win: Page, label: string, selector: string): Promise<str
     await win.mouse.move(x + DRAG_PX / 2, y, { steps: 4 });
     await win.mouse.move(x + DRAG_PX, y, { steps: 4 });
     await win.mouse.up();
-    const moved = (await win.evaluate((s) => document.querySelector<HTMLElement>(s)!.scrollLeft, selector)) - start;
+    const read = (): Promise<number> => win.evaluate((s) => document.querySelector<HTMLElement>(s)!.scrollLeft, selector);
+    // Polled, not read once: a row that never scrolls costs the bound, a row that does returns at once.
+    await expect.poll(async () => (await read()) - start, { timeout: 1500, intervals: [50, 100, 200] }).toBeGreaterThan(0).catch(() => undefined);
+    const moved = (await read()) - start;
     const hit = await win.evaluate(({ px, py }) => {
       const e = document.elementFromPoint(px, py);
       return e === null ? 'nothing' : `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}`;
     }, { px: x, py: y });
-    map.push(`${(y * dpr).toFixed(0)}:${moved > 0 ? 'drag' : 'DEAD'}`);
-    if (moved <= 0) dead.push(`${label} @${dpr.toFixed(3)} device row ${(y * dpr).toFixed(0)} (y=${y.toFixed(2)}) hit ${hit}`);
+    map.push(`${(y * dpr).toFixed(0)}:${moved > 0 ? `+${moved}` : `DEAD(${moved})`}`);
+    if (moved <= 0) dead.push(`${label} @${dpr.toFixed(3)} device row ${(y * dpr).toFixed(0)} (y=${y.toFixed(2)}) hit ${hit}, scrollLeft ${start} moved ${moved}`);
   }
   console.log(`[#862] ${label} @${dpr.toFixed(3)} ${map.join(' ')}`);
   return dead;
