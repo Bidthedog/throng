@@ -56,16 +56,23 @@ const updated = (): Promise<HTMLElement> => screen.findByTestId('monitor-updated
 
 describe('after it (FR-091, FR-121)', () => {
   it('reads “Updated <date and time> (<n> s ago)”, and the collecting message gives way to it', async () => {
-    await mountWindow();
-    expect(screen.getByTestId('monitor-loading')).toBeInTheDocument();
+    // The clock is faked: on the real one a slow runner took over 5 s to get here and read "(7 s ago)" (macOS
+    // xcode-27 component job, run 49275173267).
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 });
+    try {
+      await mountWindow();
+      expect(screen.getByTestId('monitor-loading')).toBeInTheDocument();
 
-    const at = Date.now() - 3000;
-    await push(1, { at });
+      const at = Date.now() - 3000;
+      await push(1, { at });
 
-    const line = await updated();
-    expect(screen.queryByTestId('monitor-loading')).toBeNull();
-    expect(line).toHaveClass('monitor-liveness');
-    expect(line.textContent).toBe(`Updated ${new Date(at).toLocaleString()} (3 s ago)`);
+      const line = await updated();
+      expect(screen.queryByTestId('monitor-loading')).toBeNull();
+      expect(line).toHaveClass('monitor-liveness');
+      expect(line.textContent).toBe(`Updated ${new Date(at).toLocaleString()} (3 s ago)`);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('counts up each second without another capture', async () => {
