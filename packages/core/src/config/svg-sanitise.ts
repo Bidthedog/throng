@@ -106,35 +106,95 @@ const ALLOWED_ATTRS = new Set([
 const REFERENCE_ATTRS = new Set(['href', 'xlink:href']);
 
 /**
- * A full tag, anchored, that RESPECTS QUOTES.
+ * A full tag, tried only where the scan stands (sticky), that RESPECTS QUOTES.
  *
- * The attribute run is `(?:"[^"]*"|'[^']*'|[^>"'])*` — a quoted string, OR a single-quoted string,
- * OR any char that is not `>` or a quote. So the tag ends at the first *unquoted* `>`, and — this is
- * the anti-bypass — an UNBALANCED quote makes the run unable to consume the stray `"`, the match
- * fails, and the caller escapes the `<` instead of trusting it.
+ * The attribute run is `(?:"[^"<]*"|'[^'<]*'|[^<>"'])*` — a quoted string, OR a single-quoted
+ * string, OR any char that is not `>`, `<` or a quote. So the tag ends at the first *unquoted* `>`,
+ * and — this is the anti-bypass — an UNBALANCED quote makes the run unable to consume the stray `"`,
+ * the match fails, and the caller escapes the `<` instead of trusting it.
+ *
+ * LINEAR TIME (#885). A malformed file must not hold up start-up, and every pack icon is sanitised
+ * before the first config payload. Three things keep one attempt bounded by the distance to the next
+ * `<`, so the whole scan is linear:
+ * - No part of a tag may contain `<`, quoted or not. An attribute value holding a raw `<` is not
+ *   well-formed XML, so no icon loses anything; the tag fails and is escaped like any other.
+ * - The name and the attribute run are each matched once and never given back: `(?=(…))\N` is an
+ *   atomic group. Backtracking into either could never produce a match (both stop only at a char
+ *   that cannot continue the tag), but V8 would still try every split.
+ * - The regex is sticky (`y`) and runs from `lastIndex`, so no attempt copies the rest of the input.
  */
-const TAG_RE = /^<(\/?)([a-zA-Z][a-zA-Z0-9:_-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)\/?>/;
-const ATTR = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+const TAG_RE = /<(\/?)(?=([a-zA-Z][a-zA-Z0-9:_-]*))\2(?=((?:"[^"<]*"|'[^'<]*'|[^<>"'])*))\3\/?>/y;
+/** One attribute, tried only at the first char of a name run that could start a name (see below). */
+const ATTR = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/y;
+const NAME_CHAR = /[-a-zA-Z0-9_:.]/;
+const NAME_START = /[a-zA-Z_:]/;
 
 /** Escape only `<` and `>`. `&` is left alone so the function is idempotent; text is not tag-parsed. */
 function escapeText(s: string): string {
   return s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/**
+ * Remove every span from an `opener` match to the first `closer` match after it, in one pass.
+ *
+ * This is what `replace(/opener[\s\S]*?closer/g, '')` does, without its quadratic failure: that
+ * regex, finding no closer, scans to the end of the input from EVERY later opener as well. Here the
+ * first opener with no closer ends the pass, because no later opener can have one either.
+ */
+function removeSpans(src: string, opener: RegExp, closer: RegExp): string {
+  const parts: string[] = [];
+  let kept = 0;
+  opener.lastIndex = 0;
+  let open: RegExpExecArray | null;
+  while ((open = opener.exec(src)) !== null) {
+    closer.lastIndex = open.index + open[0].length;
+    const close = closer.exec(src);
+    if (close === null) break;
+    parts.push(src.slice(kept, open.index));
+    kept = close.index + close[0].length;
+    opener.lastIndex = kept;
+  }
+  parts.push(src.slice(kept));
+  return parts.join('');
+}
+
 function stripDangerousElements(markup: string): string {
   let out = markup;
   for (const name of DANGEROUS_ELEMENTS) {
-    out = out.replace(new RegExp(`<${name}\\b[\\s\\S]*?</${name}\\s*>`, 'gi'), '');
-    out = out.replace(new RegExp(`<${name}\\b[^>]*/?>`, 'gi'), '');
+    // The element with its contents, then any opening tag left without a closing one.
+    out = removeSpans(out, new RegExp(`<${name}\\b`, 'gi'), new RegExp(`</${name}\\s*>`, 'gi'));
+    out = removeSpans(out, new RegExp(`<${name}\\b`, 'gi'), />/g);
   }
   return out;
 }
 
+/** Comments, CDATA, processing instructions and doctypes, dropped before the scan. */
+function stripMarkupDeclarations(markup: string): string {
+  let out = removeSpans(markup, /<!--/g, /-->/g);
+  out = removeSpans(out, /<!\[CDATA\[/gi, /\]\]>/g);
+  out = removeSpans(out, /<\?/g, /\?>/g);
+  return removeSpans(out, /<!DOCTYPE/gi, />/g);
+}
+
 function sanitiseAttributes(raw: string): string {
   const kept: string[] = [];
-  let match: RegExpExecArray | null;
-  ATTR.lastIndex = 0;
-  while ((match = ATTR.exec(raw)) !== null) {
+  let at = 0;
+  while (at < raw.length) {
+    // An attribute can only begin at the first char of a run of name chars that may start a name.
+    // Whether it matches depends only on what follows the whole run, so when it fails, every later
+    // start inside the same run fails too: skip the run. Trying each one, as a global regex would,
+    // made a long run with no `=` quadratic (#885).
+    if (!NAME_START.test(raw[at])) {
+      at += 1;
+      continue;
+    }
+    ATTR.lastIndex = at;
+    const match = ATTR.exec(raw);
+    if (match === null) {
+      while (at < raw.length && NAME_CHAR.test(raw[at])) at += 1;
+      continue;
+    }
+    at = ATTR.lastIndex;
     const name = match[1];
     const value = match[2] ?? match[3] ?? '';
     const lower = name.toLowerCase();
@@ -163,13 +223,7 @@ function sanitiseAttributes(raw: string): string {
 export function sanitiseSvg(markup: string): string | null {
   if (typeof markup !== 'string' || markup.trim() === '') return null;
 
-  const src = stripDangerousElements(
-    markup
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<!\[CDATA\[[\s\S]*?\]\]>/gi, '')
-      .replace(/<\?[\s\S]*?\?>/g, '')
-      .replace(/<!DOCTYPE[\s\S]*?>/gi, ''),
-  ).trim();
+  const src = stripDangerousElements(stripMarkupDeclarations(markup)).trim();
 
   // The root must BE an svg. A pack file that is not an icon is not an icon.
   if (!/^<svg[\s/>]/i.test(src)) return null;
@@ -187,7 +241,8 @@ export function sanitiseSvg(markup: string): string | null {
     }
     if (lt > i) out.push(escapeText(src.slice(i, lt)));
 
-    const m = TAG_RE.exec(src.slice(lt));
+    TAG_RE.lastIndex = lt;
+    const m = TAG_RE.exec(src);
     if (!m) {
       // Not a well-formed tag (e.g. an unbalanced-quote injection). Escape the `<` and carry on —
       // this is the fail-closed branch. Whatever follows becomes inert text.

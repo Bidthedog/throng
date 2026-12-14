@@ -56,3 +56,6 @@ of your own can replace any icon with an SVG you supply.
 1. Pick an icon set.
 2. To change individual icons, create a new set and override any icon in it.
 3. Click **Reset** on an icon to put it back.
+
+An icon file must be an SVG of 1 MB or less; one throng cannot use keeps the throng icon, and its row says
+why ([icon sets](../../docs/preferences.md#themes-and-icon-sets)).
