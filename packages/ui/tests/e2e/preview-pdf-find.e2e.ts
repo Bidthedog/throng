@@ -141,8 +141,58 @@ async function frameAgreement(win: Page, id: string): Promise<{ frames: number; 
   }, id);
 }
 
+/**
+ * Set the main window's content height, past a maximise (which ignores a resize), and wait for the renderer to take it.
+ * Returns the call that puts the window back as it was.
+ */
+async function setWindowHeight(app: ElectronApplication, win: Page, height: number): Promise<() => Promise<void>> {
+  const original = await app.evaluate(({ BrowserWindow }, h) => {
+    const bw = BrowserWindow.getAllWindows()[0]!;
+    const maximized = bw.isMaximized();
+    if (maximized) bw.unmaximize();
+    const size = bw.getContentSize();
+    bw.setContentSize(size[0]!, h);
+    return { maximized, size };
+  }, height);
+  // macOS animates an unmaximise, and a size set while it runs is overwritten when it ends: set it again until it holds.
+  await expect
+    .poll(
+      () =>
+        app.evaluate(({ BrowserWindow }, h) => {
+          const bw = BrowserWindow.getAllWindows()[0]!;
+          const [w, ch] = bw.getContentSize();
+          if (ch !== h) bw.setContentSize(w!, h);
+          return ch;
+        }, height),
+      { timeout: 10_000, message: `the window never took a ${height}px height` },
+    )
+    .toBe(height);
+  await expect.poll(() => win.evaluate(() => window.innerHeight), { timeout: 10_000 }).toBe(height);
+  return async () => {
+    await app.evaluate(({ BrowserWindow }, o) => {
+      const bw = BrowserWindow.getAllWindows()[0]!;
+      bw.setContentSize(o.size[0]!, o.size[1]!);
+      if (o.maximized) bw.maximize();
+    }, original);
+  };
+}
+
 test('PDF Find leaves no stray match outline after Next, Previous or a scroll (#851)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
   const win = shared!.win;
+  /*
+   * A view shorter than a page, as a macOS runner's window gives: a match on a page whose text is not laid out yet has
+   * no place on the page until it is, so a step that only centres the page leaves the match, near the page's top,
+   * above the view. Each page here is 792px at Actual size, its match about 93px down.
+   */
+  const restoreWindow = await setWindowHeight(shared!.app, win, 600);
+  try {
+    await strayOutlines(win);
+  } finally {
+    await restoreWindow();
+  }
+});
+
+async function strayOutlines(win: Page): Promise<void> {
   const id = await openPdfPreview(win, 'needles.pdf');
   const bar = await find(win, id, 'needle');
   await expect(bar.getByTestId('find-count')).toHaveText(`1 of ${NEEDLE_PAGES}`, { timeout: 20_000 });
@@ -182,7 +232,7 @@ test('PDF Find leaves no stray match outline after Next, Previous or a scroll (#
   await win.keyboard.press('Escape');
   await expect(bar).toBeHidden();
   await expect(win.locator(`[data-testid="preview-match-frames-${id}"] .preview-match-frame`), 'closing Find removes every outline').toHaveCount(0);
-});
+}
 
 type WriteMode = 'truncate' | 'in-place' | 'replace';
 

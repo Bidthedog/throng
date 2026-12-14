@@ -114,6 +114,7 @@ import {
   type DiagramZoomAction,
   type DiagramZoomPoint,
 } from '../../diagram/diagram-zoom.js';
+import { registerNodeScroller } from '../../node-reveal.js';
 import { getPanelSearch } from '../../../search/search-controller.js';
 import type { PreviewSearchController } from '../../preview-search.js';
 import { updateCount, useVisibleFindSession } from '../../../search/search-store.js';
@@ -609,6 +610,12 @@ export function PdfBody({
   const hasQueryRef = useRef(hasQuery);
   hasQueryRef.current = hasQuery;
   const findRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * #851 — the page Find was asked to bring a match into view on while that page's text was only held for Find, or null.
+   * Held text has no place on the page, so the page itself was brought into view; once its layer is laid out the match
+   * has one, and is brought into view then. The reader scrolling first takes the request back.
+   */
+  const revealOnLayout = useRef<number | null>(null);
   const scheduleFindRefresh = useCallback((): void => {
     if (!hasQueryRef.current || findRefreshTimer.current !== null) return;
     findRefreshTimer.current = setTimeout(() => {
@@ -617,9 +624,44 @@ export function PdfBody({
       if (engine === null || !hasQueryRef.current) return;
       const before = engine.currentFrom();
       updateCount(panelId, engine.refresh());
-      if (before === null && engine.currentFrom() !== null) engine.scrollToCurrent();
+      const waiting = revealOnLayout.current;
+      const laidOut =
+        waiting !== null &&
+        textBuilt.current.has(waiting) &&
+        pageEls.current.get(waiting)?.querySelector<HTMLElement>('.preview-pdf__text')?.dataset.findOnly === undefined;
+      if (laidOut) revealOnLayout.current = null;
+      if ((before === null || laidOut) && engine.currentFrom() !== null) engine.scrollToCurrent();
     }, 0);
   }, [panelId]);
+  // #851 — Find brings a match on a page whose text is held for it into view by its page, and again once the page has
+  // laid its text out (above). A match on a laid-out page is left to the default, which centres the match itself.
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (root === null) return undefined;
+    const unregister = registerNodeScroller(root, (node) => {
+      const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+      const pageEl = el?.closest<HTMLElement>('.preview-pdf__text[data-find-only]')?.closest<HTMLElement>('[data-pdf-page]');
+      if (pageEl == null || !root.contains(pageEl)) {
+        revealOnLayout.current = null;
+        return false;
+      }
+      revealOnLayout.current = Number(pageEl.dataset.pdfPage);
+      pageEl.scrollIntoView({ block: 'start' });
+      return true;
+    });
+    const readerMoved = (): void => {
+      revealOnLayout.current = null;
+    };
+    root.addEventListener('wheel', readerMoved, { passive: true });
+    root.addEventListener('pointerdown', readerMoved);
+    root.addEventListener('keydown', readerMoved);
+    return () => {
+      unregister();
+      root.removeEventListener('wheel', readerMoved);
+      root.removeEventListener('pointerdown', readerMoved);
+      root.removeEventListener('keydown', readerMoved);
+    };
+  }, []);
   useEffect(
     () => () => {
       if (findRefreshTimer.current !== null) clearTimeout(findRefreshTimer.current);

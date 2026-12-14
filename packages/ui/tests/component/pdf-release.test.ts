@@ -17,7 +17,7 @@ const openPdf = vi.hoisted(() => vi.fn<(bytes: Uint8Array) => Promise<PdfOpenRes
 vi.mock('../../src/renderer/preview/providers/pdf/pdf-renderer.js', () => ({ openPdf }));
 
 import { createCssHighlightPainter, createPreviewSearchController } from '../../src/renderer/preview/preview-search.js';
-import { __resetFindState, attachPanelSearch, getFindSession, openFind, setTerm } from '../../src/renderer/search/search-store.js';
+import { __resetFindState, attachPanelSearch, findNext, findPrevious, getFindSession, openFind, setTerm } from '../../src/renderer/search/search-store.js';
 import { exclusiveTextLayer } from '../../src/renderer/preview/providers/pdf/text-layer-guard.js';
 import { PdfBody } from '../../src/renderer/preview/providers/pdf/pdf-body.js';
 
@@ -201,6 +201,70 @@ describe('Find reads page text without keeping the pages (FR-069, T274)', () => 
     act(() => report(pages()[0]!, false));
     await waitFor(() => expect(layer(1).dataset.findOnly).toBeDefined());
     expect(layer(1).textContent).toBe('Text of page 1');
+  });
+});
+
+describe('a Find step onto a page whose text is held for Find (#851)', () => {
+  afterEach(() => __resetFindState());
+
+  it('brings the page into view, then the match itself once the page has laid its text out', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
+    const host = document.createElement('div');
+    host.style.setProperty('--throng-zoom-preview', '1');
+    host.setAttribute('data-panel-host', 'p1');
+    document.body.appendChild(host);
+    render(createElement(PdfBody, props()), { container: host });
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
+    openFind('p1', 'preview');
+    act(() => setTerm('p1', 'Text of page'));
+    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+    const layer = document.querySelector<HTMLElement>('[data-testid="pdf-text-p1-3"]')!;
+    await waitFor(() => expect(layer.dataset.findOnly).toBeDefined());
+    const scrolls = vi.mocked(Element.prototype.scrollIntoView);
+    scrolls.mockClear();
+    act(() => {
+      findNext('p1');
+      findNext('p1');
+    });
+    expect(getFindSession('p1')?.count).toEqual({ current: 3, total: 3 });
+    // Held text has no place on its page: the page is what is brought into view.
+    expect(scrolls.mock.contexts.at(-1)).toBe(pages()[2]);
+    // The page comes near and lays its text out: now the match has its place, and is brought into view by it.
+    act(() => report(pages()[2]!, true));
+    await waitFor(() => expect(layer.dataset.findOnly).toBeUndefined());
+    await waitFor(() => expect(layer.contains(scrolls.mock.contexts.at(-1) as Element)).toBe(true));
+    expect((scrolls.mock.contexts.at(-1) as Element).tagName).toBe('SPAN');
+  });
+
+  it('leaves the reader where they scrolled to, once they have moved before the page laid its text out', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
+    const host = document.createElement('div');
+    host.style.setProperty('--throng-zoom-preview', '1');
+    host.setAttribute('data-panel-host', 'p1');
+    document.body.appendChild(host);
+    render(createElement(PdfBody, props()), { container: host });
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
+    openFind('p1', 'preview');
+    act(() => setTerm('p1', 'Text of page'));
+    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+    const layer = document.querySelector<HTMLElement>('[data-testid="pdf-text-p1-3"]')!;
+    await waitFor(() => expect(layer.dataset.findOnly).toBeDefined());
+    act(() => findPrevious('p1'));
+    expect(getFindSession('p1')?.count).toEqual({ current: 3, total: 3 });
+    const scrolls = vi.mocked(Element.prototype.scrollIntoView);
+    // The reader turns the wheel before the page has laid its text out.
+    act(() => {
+      document.querySelector('[data-testid="preview-pdf-p1"]')!.dispatchEvent(new Event('wheel'));
+    });
+    scrolls.mockClear();
+    act(() => report(pages()[2]!, true));
+    await waitFor(() => expect(layer.dataset.findOnly).toBeUndefined());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(scrolls).not.toHaveBeenCalled();
   });
 });
 
