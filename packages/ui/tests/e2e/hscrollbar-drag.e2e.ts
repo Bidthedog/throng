@@ -168,8 +168,9 @@ async function paintedColumn(app: ElectronApplication, x: number, from: number, 
 /**
  * Every eighth of a CSS pixel down the bottom two pixels of the bar whose device row is painted in the thumb's colour,
  * and does not start a drag. A pointer reports positions between device pixels (macOS trackpad points, Wayland's
- * fixed-point coordinates, XI2's), and Chromium takes a press on a `::-webkit-scrollbar` thumb only up to half a device
- * pixel short of the scroller's edge: the last half of the thumb's last painted row looked grabbable and was not.
+ * fixed-point coordinates, XI2's), and Chromium takes a press on a `::-webkit-scrollbar` thumb only up to a fraction of a
+ * device pixel short of the scroller's edge (up to 0.8 of one measured): the rest of the thumb's last painted row
+ * looked grabbable and was not.
  */
 async function paintedButDead(app: ElectronApplication, win: Page, label: string, selector: string, x: number, bottom: number, dpr: number): Promise<string[]> {
   const thumb = await win.evaluate(() => {
