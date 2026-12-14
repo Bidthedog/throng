@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import process from 'node:process';
+import { isMainThread } from 'node:worker_threads';
 import { EndpointAbsentError, logCaught, logExpected, type EndpointOptions, type IEndpointSecurity } from '@throng/core';
 
 /** Every instance of the pipe was busy for the whole wait: who serves it was not asked, so nothing is known (082 FR-027). */
@@ -15,10 +16,15 @@ export class PipeBusyError extends Error {
  */
 export interface WindowsSecurityPort {
   /**
-   * Makes objects this process creates from now on reachable by the current user and the system only, and returns the
-   * function that puts the previous setting back. A named pipe made with no explicit security takes this setting.
+   * For an endpoint only elevated clients may use, makes what this process creates from now on owned by Administrators,
+   * and returns the function that puts the previous owner back. For any other endpoint it changes nothing.
    */
-  restrictNewObjectsToCurrentUser(elevatedClientsOnly: boolean): () => void;
+  ownNewObjects(elevatedClientsOnly: boolean): () => void;
+  /**
+   * Puts throng's access list on the pipe this process has just started to serve at `address`: SYSTEM and the account
+   * allowed to use it, nobody else. Throws when it cannot, so the pipe is not served without it.
+   */
+  protectPipe(address: string, elevatedClientsOnly: boolean): void;
   /**
    * Whether the process serving the named pipe `address` runs as the current user. `false` when it cannot be told.
    * Throws {@link PipeBusyError} when the pipe stayed busy, and {@link EndpointAbsentError} when no such pipe exists: neither is a refusal.
@@ -27,19 +33,25 @@ export interface WindowsSecurityPort {
 }
 
 /**
- * Endpoints on Windows (082 FR-026, FR-027). A pipe created by Node takes the process's default access list, which lets
- * other accounts read it. So, for the moment the pipe is created, that default is narrowed to the current user and the
- * system, and put back at once. Who serves a pipe is told from the server process the pipe names: its account must be the
+ * Endpoints on Windows (082 FR-026, FR-027). Node creates a named pipe with no security descriptor of its own, which gives
+ * it the named pipe default: read access for Everyone and Anonymous (#893). So once `listen` has created the pipe, and
+ * before the event loop accepts a single connection, the pipe's access list is replaced with one naming only SYSTEM and
+ * the account allowed to use it. Who serves a pipe is told from the server process the pipe names: its account must be the
  * current user's.
  */
 export class WindowsEndpointSecurity implements IEndpointSecurity {
   constructor(private readonly port: WindowsSecurityPort = nativeSecurityPort()) {}
 
-  createOwnerOnly(_address: string, options?: EndpointOptions): { begin(): void; end(): void } {
+  createOwnerOnly(address: string, options?: EndpointOptions): { begin(): void; end(): void; listenCalled(listening: boolean): void } {
+    const elevatedClientsOnly = options?.elevatedClientsOnly === true;
     let restore: (() => void) | undefined;
     return {
       begin: () => {
-        restore = this.port.restrictNewObjectsToCurrentUser(options?.elevatedClientsOnly === true);
+        restore = this.port.ownNewObjects(elevatedClientsOnly);
+      },
+      // A listen that failed made no pipe of ours: its error reaches the server's own handler.
+      listenCalled: (listening) => {
+        if (listening) this.port.protectPipe(address, elevatedClientsOnly);
       },
       end: () => {
         const put = restore;
@@ -67,11 +79,15 @@ const TOKEN_QUERY = 0x0008;
 const TOKEN_ADJUST_DEFAULT = 0x0080;
 const TOKEN_USER = 1;
 const TOKEN_OWNER = 4;
-const TOKEN_DEFAULT_DACL = 6;
-const GENERIC_ALL = 0x10000000;
+/** Every right a pipe has ("FA"). Named in full, not GENERIC_ALL: an access list set on an existing object is stored as given. */
+const FILE_ALL_ACCESS = 0x001f_01ff;
+const READ_CONTROL = 0x0002_0000;
 const ACL_REVISION = 2;
-/** An ACL header (8 bytes) and two access-allowed ACEs of at most 8 + 68 bytes each, with room to spare. */
+/** An ACL header (8 bytes) and three access-allowed ACEs of at most 8 + 68 bytes each, with room to spare. */
 const ACL_BYTES = 512;
+const SE_KERNEL_OBJECT = 6;
+const DACL_SECURITY_INFORMATION = 0x4;
+const PROTECTED_DACL_SECURITY_INFORMATION = 0x8000_0000;
 const FILE_READ_ATTRIBUTES = 0x80;
 const FILE_SHARE_READ_WRITE = 3;
 const OPEN_EXISTING = 3;
@@ -83,6 +99,12 @@ const PIPE_BUSY_ATTEMPTS = 4;
 const PIPE_BUSY_WAIT_MS = 500;
 const LOCAL_SYSTEM = 'S-1-5-18';
 const ADMINISTRATORS = 'S-1-5-32-544';
+/** OWNER RIGHTS: an ACE for it replaces the rights an owner otherwise holds implicitly (read and change the access list). */
+const OWNER_RIGHTS = 'S-1-3-4';
+/** libuv's `UV_NAMED_PIPE` in `uv_handle_type`. */
+const UV_NAMED_PIPE = 7;
+/** Room for any pipe name libuv returns, in UTF-8. */
+const PIPE_NAME_BYTES = 1024;
 
 /** A native pointer or handle as koffi 3 hands it over: a BigInt address, or `null` for NULL. */
 type Pointer = bigint | null;
@@ -101,23 +123,36 @@ interface Win32Security {
   getServerPid(pipe: Pointer, pid: number[]): number;
   openProcessToken(process: Pointer, access: number, token: Pointer[]): number;
   getTokenInformation(token: Pointer, infoClass: number, info: Buffer | null, length: number, returned: number[]): number;
-  setDefaultDacl(token: Pointer, infoClass: number, info: { DefaultDacl: Buffer | Pointer }, length: number): number;
   /** SetTokenInformation(TokenOwner): the owner the token gives what it creates. */
   setOwner(token: Pointer, infoClass: number, info: { Owner: Pointer }, length: number): number;
   /** `sizeof(TOKEN_OWNER)`. */
   readonly ownerSize: number;
   initializeAcl(acl: Buffer, length: number, revision: number): number;
   addAccessAllowedAce(acl: Buffer, revision: number, mask: number, sid: Pointer): number;
+  /** Returns a Win32 error code: 0 is success. */
+  setSecurityInfo(handle: Pointer, objectType: number, info: number, owner: null, group: null, dacl: Buffer, sacl: null): number;
+  checkTokenMembership(token: null, sid: Pointer, member: number[]): number;
   convertStringSid(text: string, sid: Pointer[]): number;
   equalSid(a: Pointer, b: Pointer): number;
   waitNamedPipe(name: string, timeout: number): number;
-  /** The pointer stored in the first eight bytes of `buffer` (TOKEN_USER.User.Sid, TOKEN_DEFAULT_DACL.DefaultDacl). */
+  /** The pointer stored in the first eight bytes of `buffer` (TOKEN_USER.User.Sid, TOKEN_OWNER.Owner). */
   leadingPointer(buffer: Buffer): Pointer;
-  /** `sizeof(TOKEN_DEFAULT_DACL)`. */
-  readonly defaultDaclSize: number;
+}
+
+/**
+ * The libuv calls that find the pipe handle behind a listening server, from the Node (or Electron) binary this process
+ * runs, which exports libuv for native addons. Every one is public libuv API.
+ */
+interface Libuv {
+  /** Calls `visit` with every handle on the main thread's loop. */
+  walk(visit: (handle: Pointer) => void): void;
+  handleGetType(handle: Pointer): number;
+  pipeGetsockname(handle: Pointer, buffer: Buffer, size: number[]): number;
+  fileno(handle: Pointer, fd: Pointer[]): number;
 }
 
 let bound: Win32Security | undefined;
+let boundUv: Libuv | undefined;
 
 /**
  * Binds the calls the first time one is needed, and never again: koffi's types and functions are process-wide, and the UI
@@ -129,7 +164,6 @@ function win32(): Win32Security {
   const koffi = require('koffi');
   const kernel32 = koffi.load('kernel32.dll');
   const advapi32 = koffi.load('advapi32.dll');
-  const defaultDacl = koffi.struct({ DefaultDacl: 'void *' });
   const owner = koffi.struct({ Owner: 'void *' });
   bound = {
     getCurrentProcess: kernel32.func('void *GetCurrentProcess()'),
@@ -145,21 +179,48 @@ function win32(): Win32Security {
     openProcessToken: advapi32.func('int OpenProcessToken(void *process, uint32_t access, _Out_ void **token)'),
     // `info` is a plain pointer: a Buffer passes its own memory, and null asks only for the size.
     getTokenInformation: advapi32.func('int GetTokenInformation(void *token, int infoClass, void *info, uint32_t length, _Out_ uint32_t *returned)'),
-    setDefaultDacl: advapi32.func('SetTokenInformation', 'int', ['void *', 'int', koffi.pointer(defaultDacl), 'uint32_t']),
     setOwner: advapi32.func('SetTokenInformation', 'int', ['void *', 'int', koffi.pointer(owner), 'uint32_t']),
     initializeAcl: advapi32.func('int InitializeAcl(void *acl, uint32_t length, uint32_t revision)'),
     addAccessAllowedAce: advapi32.func('int AddAccessAllowedAce(void *acl, uint32_t revision, uint32_t mask, void *sid)'),
+    setSecurityInfo: advapi32.func(
+      'uint32_t SetSecurityInfo(void *handle, int objectType, uint32_t info, void *owner, void *group, void *dacl, void *sacl)',
+    ),
+    checkTokenMembership: advapi32.func('int CheckTokenMembership(void *token, void *sid, _Out_ int *member)'),
     convertStringSid: advapi32.func('int ConvertStringSidToSidW(str16 text, _Out_ void **sid)'),
     equalSid: advapi32.func('int EqualSid(void *a, void *b)'),
     leadingPointer: (buffer) => koffi.decode(buffer, 'void *') as Pointer,
-    defaultDaclSize: koffi.sizeof(defaultDacl) as number,
     ownerSize: koffi.sizeof(owner) as number,
   } satisfies Win32Security;
   return bound;
 }
 
+/** Binds the libuv calls once, as {@link win32} does. The callback type is anonymous for the same reason as the struct. */
+function libuv(): Libuv {
+  if (boundUv) return boundUv;
+  const koffi = require('koffi');
+  const host = koffi.load(process.execPath);
+  const visitor = koffi.pointer(koffi.proto(null, 'void', ['void *', 'void *']));
+  const defaultLoop: () => Pointer = host.func('void *uv_default_loop()');
+  const walk: (loop: Pointer, visit: bigint, arg: null) => void = host.func('uv_walk', 'void', ['void *', visitor, 'void *']);
+  boundUv = {
+    walk: (visit) => {
+      const callback = koffi.register((handle: Pointer) => visit(handle), visitor) as bigint;
+      try {
+        walk(defaultLoop(), callback, null);
+      } finally {
+        koffi.unregister(callback);
+      }
+    },
+    handleGetType: host.func('int uv_handle_get_type(void *handle)'),
+    pipeGetsockname: host.func('int uv_pipe_getsockname(void *handle, void *buffer, _Inout_ size_t *size)'),
+    fileno: host.func('int uv_fileno(void *handle, _Out_ void **fd)'),
+  } satisfies Libuv;
+  return boundUv;
+}
+
 const NO_NATIVE_CALLS: WindowsSecurityPort = {
-  restrictNewObjectsToCurrentUser: () => () => undefined,
+  ownNewObjects: () => () => undefined,
+  protectPipe: () => undefined,
   pipeServerIsCurrentUser: () => false,
 };
 
@@ -167,7 +228,8 @@ const NO_NATIVE_CALLS: WindowsSecurityPort = {
 function nativeSecurityPort(): WindowsSecurityPort {
   if (process.platform !== 'win32') return NO_NATIVE_CALLS;
   return {
-    restrictNewObjectsToCurrentUser: (elevatedClientsOnly) => restrictNewObjectsToCurrentUser(win32(), elevatedClientsOnly),
+    ownNewObjects: (elevatedClientsOnly) => ownNewObjects(win32(), elevatedClientsOnly),
+    protectPipe: (address, elevatedClientsOnly) => protectPipe(win32(), libuv(), address, elevatedClientsOnly),
     pipeServerIsCurrentUser: (address) => pipeServerIsCurrentUser(win32(), address),
   };
 }
@@ -207,58 +269,100 @@ function withWellKnownSid<T>(api: Win32Security, text: string, use: (sid: Pointe
 }
 
 /**
- * Narrows the token's default DACL to the allowed client and the system, and returns the function that puts the previous one
- * back. Throws, before changing anything, when the previous DACL cannot be read: restoring a DACL that was never read would
- * leave the token with none, and objects made with no default DACL get no protection at all.
+ * The pipe's access list (#893): full access for SYSTEM and for whoever may use the endpoint, read-control only for its
+ * owner, and nothing for anyone else. Applied to one instance, it governs the pipe: every instance there is, and every one
+ * libuv creates later ([Named Pipe Security and Access Rights](https://learn.microsoft.com/windows/win32/ipc/named-pipe-security-and-access-rights)).
+ *
+ * Whoever may use it is also who serves it, since libuv creates each new instance with this process's token, and that
+ * needs read, write, access-list and create-instance rights on the pipe. So an endpoint for elevated clients only names
+ * Administrators when this process holds them, and names this account when it does not: the de-elevated terminal host
+ * runs with Administrators deny-only and could not create its next instance otherwise. That host's access list cannot keep
+ * out a normal-rights process of the same account; its hello check does that.
+ *
+ * Libuv created the pipe with WRITE_DAC on its instance handles, which is what makes this possible. The list is set before
+ * the event loop runs, so before any connection is accepted. A client that opened the pipe in the moment between its
+ * creation and this call holds at most read access, and every throng server waits for its client to speak first.
  */
-function restrictNewObjectsToCurrentUser(api: Win32Security, elevatedClientsOnly: boolean): () => void {
-  return withToken(api, api.getCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, (token) => {
-    // `previous` holds the token's own TOKEN_DEFAULT_DACL, whose DefaultDacl points into the same buffer (or is NULL when the
-    // token has none), so the buffer is what the restore passes back.
-    const previous = tokenInformation(api, token, TOKEN_DEFAULT_DACL);
-    const user = tokenInformation(api, token, TOKEN_USER); // TOKEN_USER.User.Sid points into this buffer
-    const acl = Buffer.alloc(ACL_BYTES);
-    if (api.initializeAcl(acl, acl.length, ACL_REVISION) === 0) throw new Error(`InitializeAcl failed (error ${api.getLastError()})`);
-    const allow = (sid: Pointer, who: string): void => {
-      // AddAccessAllowedAce copies the SID into the ACL, so the SID may be released once this returns.
-      if (api.addAccessAllowedAce(acl, ACL_REVISION, GENERIC_ALL, sid) === 0) {
-        throw new Error(`AddAccessAllowedAce(${who}) failed (error ${api.getLastError()})`);
-      }
-    };
-    // Who may open the endpoint: the current user, or (for a host an elevated component started) the Administrators group,
-    // which a normal-rights token of the same user holds only as deny-only and so cannot use.
-    if (elevatedClientsOnly) withWellKnownSid(api, ADMINISTRATORS, (sid) => allow(sid, 'administrators'));
-    else allow(api.leadingPointer(user), 'user');
-    withWellKnownSid(api, LOCAL_SYSTEM, (sid) => allow(sid, 'system'));
-    // The token copies the ACL, so `acl` need not outlive this call.
-    if (api.setDefaultDacl(token, TOKEN_DEFAULT_DACL, { DefaultDacl: acl }, api.defaultDaclSize) === 0) {
-      throw new Error(`SetTokenInformation(TokenDefaultDacl) failed (error ${api.getLastError()})`);
+function protectPipe(api: Win32Security, uv: Libuv, address: string, elevatedClientsOnly: boolean): void {
+  const pipe = servingHandle(uv, address);
+  const acl = Buffer.alloc(ACL_BYTES);
+  if (api.initializeAcl(acl, acl.length, ACL_REVISION) === 0) throw new Error(`InitializeAcl failed (error ${api.getLastError()})`);
+  const allow = (sid: Pointer, mask: number, who: string): void => {
+    // AddAccessAllowedAce copies the SID into the ACL, so the SID may be released once this returns.
+    if (api.addAccessAllowedAce(acl, ACL_REVISION, mask, sid) === 0) {
+      throw new Error(`AddAccessAllowedAce(${who}) failed (error ${api.getLastError()})`);
     }
-    const restoreOwner = elevatedClientsOnly ? ownNewObjectsAsAdministrators(api, token) : undefined;
-    return () => {
-      restoreOwner?.();
-      try {
-        withToken(api, api.getCurrentProcess(), TOKEN_ADJUST_DEFAULT, (again) => {
-          // Read from `previous` here, so the buffer the pointer leads into is alive for the call.
-          if (api.setDefaultDacl(again, TOKEN_DEFAULT_DACL, { DefaultDacl: api.leadingPointer(previous) }, api.defaultDaclSize) === 0) {
-            throw new Error(`SetTokenInformation(TokenDefaultDacl) restore failed (error ${api.getLastError()})`);
-          }
-        });
-      } catch (error) {
-        logCaught('windows-endpoint-security: restore the default access list', error);
-      }
-    };
-  });
+  };
+  withWellKnownSid(api, LOCAL_SYSTEM, (sid) => allow(sid, FILE_ALL_ACCESS, 'system'));
+  if (elevatedClientsOnly && holdsAdministrators(api)) {
+    withWellKnownSid(api, ADMINISTRATORS, (sid) => allow(sid, FILE_ALL_ACCESS, 'administrators'));
+  } else {
+    // TOKEN_USER.User.Sid points into this buffer, which outlives the call that copies it.
+    const user = withToken(api, api.getCurrentProcess(), TOKEN_QUERY, (token) => tokenInformation(api, token, TOKEN_USER));
+    allow(api.leadingPointer(user), FILE_ALL_ACCESS, 'user');
+  }
+  withWellKnownSid(api, OWNER_RIGHTS, (sid) => allow(sid, READ_CONTROL, 'owner rights'));
+  // Protected: the list is the whole of it, with nothing inherited or merged in.
+  const failure = api.setSecurityInfo(pipe, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, null, null, acl, null);
+  if (failure !== 0) throw new Error(`SetSecurityInfo on the pipe failed (error ${failure})`);
+}
+
+/** Whether this process's token holds Administrators enabled: elevated, not a normal-rights token where it is deny-only. */
+function holdsAdministrators(api: Win32Security): boolean {
+  const member = [0];
+  const ok = withWellKnownSid(api, ADMINISTRATORS, (sid) => api.checkTokenMembership(null, sid, member));
+  if (ok === 0) throw new Error(`CheckTokenMembership failed (error ${api.getLastError()})`);
+  return (member[0] ?? 0) !== 0;
 }
 
 /**
- * #880: who may use a named pipe made with no security descriptor of its own, which is how Node makes one, is decided by
- * the pipe's owner, not by the token's default DACL. Such a pipe takes the named pipe default (CreateNamedPipeW, its
- * lpSecurityAttributes): full control to SYSTEM, Administrators and the creator owner, read to Everyone and Anonymous.
- * Windows usually makes an administrator's objects owned by Administrators, but not always (a policy, or the built-in
- * Administrator account, can make the user the owner), and an owner that is the user hands full control to every
- * normal-rights process of the same account. So, for an endpoint only elevated clients may use, the owner is set to
- * Administrators for the creation: a normal-rights process then holds read access at most, and cannot send a request.
+ * The instance handle of the pipe this process serves at `address`, found among the main loop's libuv handles: a bound
+ * pipe server is the only kind whose socket name is its address. Node offers no handle for a pipe server on Windows.
+ */
+function servingHandle(uv: Libuv, address: string): Pointer {
+  // A worker has its own loop, and libuv's default loop belongs to the main thread.
+  if (!isMainThread) throw new Error('an owner-only pipe is served from the main thread only');
+  const wanted = pipeKey(address);
+  let found: Pointer = null;
+  let fault: unknown;
+  uv.walk((handle) => {
+    // Nothing may throw across the native callback; a fault is carried out and rethrown below.
+    try {
+      if (found !== null || uv.handleGetType(handle) !== UV_NAMED_PIPE) return;
+      const name = Buffer.alloc(PIPE_NAME_BYTES);
+      const size = [name.length];
+      if (uv.pipeGetsockname(handle, name, size) !== 0 || pipeKey(name.toString('utf8', 0, size[0] ?? 0)) !== wanted) return;
+      const fd: Pointer[] = [null];
+      if (uv.fileno(handle, fd) === 0) found = fd[0] ?? null;
+    } catch (error) {
+      fault = error;
+      logCaught('windows-endpoint-security: read a libuv handle while finding the served pipe', error);
+    }
+  });
+  if (fault !== undefined) throw fault instanceof Error ? fault : new Error(String(fault));
+  if (found === null) throw new Error(`no pipe served at ${address} was found to protect`);
+  return found;
+}
+
+/** A pipe address with its `\\.\pipe\` or `\\?\pipe\` prefix removed, case folded as Windows compares pipe names. */
+function pipeKey(address: string): string {
+  return address.replaceAll('/', '\\').replace(/^\\\\[.?]\\pipe\\/i, '').toLowerCase();
+}
+
+/**
+ * Makes what this process creates owned by Administrators, for an endpoint only elevated clients may use, and returns the
+ * function that puts the previous owner back. The access list {@link protectPipe} sets decides who may use the pipe and
+ * caps what its owner may do; the owner makes the pipe an administrators' object to every tool that reads it.
+ */
+function ownNewObjects(api: Win32Security, elevatedClientsOnly: boolean): () => void {
+  if (!elevatedClientsOnly) return () => undefined;
+  return withToken(api, api.getCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, (token) => ownNewObjectsAsAdministrators(api, token)) ?? (() => undefined);
+}
+
+/**
+ * #880: Windows usually makes an administrator's objects owned by Administrators, but not always (a policy, or the
+ * built-in Administrator account, can make the user the owner). So, for an endpoint only elevated clients may use, the
+ * owner is set to Administrators for the creation.
  *
  * Returns the function that puts the previous owner back, or nothing when the owner could not be changed: a token that
  * holds Administrators deny-only (the de-elevated terminal host) cannot name it as owner, and that endpoint keeps the

@@ -25,6 +25,7 @@ export const PROBE_PONG = 'pong';
 const TOKEN_ASSIGN_PRIMARY = 0x0001;
 const TOKEN_DUPLICATE = 0x0002;
 const TOKEN_QUERY = 0x0008;
+const TOKEN_USER = 1;
 const TOKEN_OWNER = 4;
 const DISABLE_MAX_PRIVILEGE = 0x1;
 const CREATE_NO_WINDOW = 0x0800_0000;
@@ -41,6 +42,7 @@ const READ_CONTROL = 0x0002_0000;
 const FILE_SHARE_READ_WRITE = 3;
 const OPEN_EXISTING = 3;
 const INVALID_HANDLE_VALUE = 0xffff_ffff_ffff_ffffn;
+const ERROR_ACCESS_DENIED = 5;
 
 /** The probe exits with one of these codes. */
 const PROBE = `
@@ -92,6 +94,8 @@ interface Calls {
     info: Buffer,
   ): number;
   getExitCodeProcess(handle: Pointer, code: number[]): number;
+  impersonateLoggedOnUser(token: Pointer): number;
+  revertToSelf(): number;
   createFile(name: string, access: number, share: number, security: null, disposition: number, flags: number, template: null): Pointer;
   getKernelObjectSecurity(handle: Pointer, info: number, descriptor: Buffer | null, length: number, needed: number[]): number;
   descriptorToString(descriptor: Buffer, revision: number, info: number, text: Pointer[], length: null): number;
@@ -124,6 +128,8 @@ function calls(): Calls {
       'int CreateProcessAsUserW(void *token, void *application, void *commandLine, void *processAttributes, void *threadAttributes, int inherit, uint32_t flags, void *environment, void *directory, void *startup, void *info)',
     ),
     getExitCodeProcess: kernel32.func('int GetExitCodeProcess(void *handle, _Out_ uint32_t *code)'),
+    impersonateLoggedOnUser: advapi32.func('int ImpersonateLoggedOnUser(void *token)'),
+    revertToSelf: advapi32.func('int RevertToSelf()'),
     createFile: kernel32.func(
       'void *CreateFileW(str16 name, uint32_t access, uint32_t share, void *security, uint32_t disposition, uint32_t flags, void *template)',
     ),
@@ -156,21 +162,71 @@ function check(ok: number, what: string, api: Calls): void {
   if (ok === 0) throw new Error(`${what} failed (error ${api.getLastError()})`);
 }
 
-/** This process's token with Administrators deny-only and every privilege but change-notify removed. */
-function restrictedToken(api: Calls): Pointer {
+/**
+ * This process's token with Administrators deny-only and every privilege but change-notify removed. With `withoutUser`
+ * the account's own SID is deny-only too, which leaves a token that matches only what every account holds (Everyone,
+ * Users, Authenticated Users and the like): another account, as far as an access list can tell.
+ */
+function restrictedToken(api: Calls, withoutUser = false): Pointer {
   const own: Pointer[] = [null];
   check(api.openProcessToken(api.getCurrentProcess(), TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY | TOKEN_QUERY, own), 'OpenProcessToken', api);
   const sid: Pointer[] = [null];
   try {
     check(api.convertStringSid(ADMINISTRATORS, sid), 'ConvertStringSidToSid', api);
-    const disable = Buffer.alloc(SID_AND_ATTRIBUTES_BYTES); // { PSID Sid; DWORD Attributes; } padded to 16 on x64
-    disable.writeBigUInt64LE(sid[0] ?? 0n, 0);
+    // TOKEN_USER.User.Sid points into this buffer, which stays alive until the token is made.
+    const user = withoutUser ? tokenInformation(api, own[0] ?? null, TOKEN_USER) : null;
+    const sids = user === null ? [sid[0] ?? 0n] : [sid[0] ?? 0n, api.leadingPointer(user) ?? 0n];
+    const disable = Buffer.alloc(SID_AND_ATTRIBUTES_BYTES * sids.length); // { PSID Sid; DWORD Attributes; } padded to 16 on x64
+    sids.forEach((each, index) => disable.writeBigUInt64LE(each, index * SID_AND_ATTRIBUTES_BYTES));
     const restricted: Pointer[] = [null];
-    check(api.createRestrictedToken(own[0] ?? null, DISABLE_MAX_PRIVILEGE, 1, disable, 0, null, 0, null, restricted), 'CreateRestrictedToken', api);
+    check(
+      api.createRestrictedToken(own[0] ?? null, DISABLE_MAX_PRIVILEGE, sids.length, disable, 0, null, 0, null, restricted),
+      'CreateRestrictedToken',
+      api,
+    );
     return restricted[0] ?? null;
   } finally {
     api.localFree(sid[0] ?? null);
     api.closeHandle(own[0] ?? null);
+  }
+}
+
+/** One token information class, in a buffer of the size the token reports. */
+function tokenInformation(api: Calls, token: Pointer, infoClass: number): Buffer {
+  const needed = [0];
+  api.getTokenInformation(token, infoClass, null, 0, needed); // fails by design, reporting the size it needs
+  const size = needed[0] ?? 0;
+  if (size < 8) throw new Error(`GetTokenInformation(${infoClass}) reported ${size} bytes (error ${api.getLastError()})`);
+  const buffer = Buffer.alloc(size);
+  check(api.getTokenInformation(token, infoClass, buffer, buffer.length, needed), `GetTokenInformation(${infoClass})`, api);
+  return buffer;
+}
+
+/**
+ * Opens the pipe at `address` for reading only, on this thread, as an identity that holds neither this account's SID nor
+ * Administrators, and says whether the system let it. Reading is the least an access list can grant, and the named pipe
+ * default grants it to Everyone. An opened pipe takes one instance for the moment it is held, and is closed at once.
+ */
+export function openForReadingAsAnotherIdentity(address: string): 'opened' | 'refused' | `failed (error ${number})` {
+  const api = calls();
+  const token = restrictedToken(api, true);
+  try {
+    check(api.impersonateLoggedOnUser(token), 'ImpersonateLoggedOnUser', api);
+    let pipe: Pointer;
+    let failure: number;
+    try {
+      pipe = api.createFile(address, GENERIC_READ, FILE_SHARE_READ_WRITE, null, OPEN_EXISTING, 0, null);
+      failure = api.getLastError();
+    } finally {
+      check(api.revertToSelf(), 'RevertToSelf', api);
+    }
+    if (pipe !== null && pipe !== INVALID_HANDLE_VALUE) {
+      api.closeHandle(pipe);
+      return 'opened';
+    }
+    return failure === ERROR_ACCESS_DENIED ? 'refused' : `failed (error ${failure})`;
+  } finally {
+    api.closeHandle(token);
   }
 }
 
