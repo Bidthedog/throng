@@ -57,6 +57,15 @@ function closestDeletion(matches: readonly RecycleBinCandidate[], deletedAt: num
 }
 
 /**
+ * Whether a candidate can be `originalPath`'s item. An exact name always can. A name displayed without its extension
+ * can only when its recycled file has the target's extension, or when the target has no extension to compare (#887).
+ */
+export function strippedMatchCounts(candidate: RecycleBinCandidate, originalPath: string): boolean {
+  if (candidate.exact) return false;
+  return candidate.extMatches || win32.extname(originalPath) === '';
+}
+
+/**
  * Which candidate is the item `originalPath` deleted at `deletedAt`.
  *
  * == THE SHELL ITEM NAME MAY HAVE NO EXTENSION (#373) ==
@@ -70,9 +79,10 @@ function closestDeletion(matches: readonly RecycleBinCandidate[], deletedAt: num
  *
  * With extensions hidden, app.ts and app.js both display as "app". Taking the first stripped match
  * restores whichever the shell enumerates first, and the undo still reports success. So a stripped
- * match counts only when its recycled file carries the target's extension; failing that, a lone
- * stripped match is accepted (#373's behaviour) and two or more are refused as ambiguous. Refusing
- * is safe — the undo degrades to the FR-008 refusal and the file stays recoverable by hand.
+ * match counts only when its recycled file carries the target's extension (`strippedMatchCounts`).
+ * One whose extension differs is a different file, even when it is the only one: accepting it (#887)
+ * restored notes.txt for an undo of notes.md once notes.md was purged from the bin. Refusing is safe —
+ * the undo degrades to the FR-008 refusal and the file stays recoverable by hand.
  *
  * == SEVERAL DELETIONS OF ONE PATH: THE CLOSEST AT OR BEFORE `deletedAt` (#708) ==
  *
@@ -84,7 +94,7 @@ export function chooseRecycleBinItem(listing: RecycleBinListing, originalPath: s
   const leafNoExt = win32.basename(originalPath, win32.extname(originalPath));
   const exact = listing.candidates.filter((c) => c.exact);
   if (exact.length > 0) return closestDeletion(exact, deletedAt);
-  const stripped = listing.candidates.filter((c) => !c.exact);
+  const stripped = listing.candidates.filter((c) => strippedMatchCounts(c, originalPath));
   const sameExt = stripped.filter((c) => c.extMatches);
   if (sameExt.length > 0) return closestDeletion(sameExt, deletedAt);
   if (stripped.length === 1) return stripped[0]!;
