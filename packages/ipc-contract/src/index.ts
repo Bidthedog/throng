@@ -258,3 +258,4 @@ export type {
 } from './resources.js';
 
 export * from './external-programs.js';
+export { RETRY_SAFE_METHODS } from './retry-safe.js';

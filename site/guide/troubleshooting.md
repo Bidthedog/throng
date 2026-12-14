@@ -17,6 +17,16 @@ Your terminals run in a background service, separate from the window. If that se
 1. Look for **↻** on the status bar.
 2. Click it. The service restarts and your terminals come back.
 
+## The background service is slow to answer
+
+**The row you clicked, then a notice**
+
+Your projects, categories and sub-workspaces are saved by the background service. While it is busy, for example when the disk is working hard just after you sign in, the row you clicked shows a turning busy mark, or the whole list does when you reorder it or add to it. For most changes throng asks a second time on its own, and the mark stays until the change lands. If the second try also gets no answer, a notice says the background service did not answer in time.
+
+1. Wait for the busy mark on the row to go.
+2. If a notice says the service did not answer in time, wait a moment and repeat what you did.
+3. If it keeps happening, [find the logs](#find-the-logs): `main.log` and `daemon.log` record each time a process was held up, and for how long.
+
 ## A terminal will not start
 
 **The terminal panel's banner**

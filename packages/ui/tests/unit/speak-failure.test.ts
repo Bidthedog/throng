@@ -99,3 +99,18 @@ describe('the heading has already named the subject (FR-023 / FR-027)', () => {
     expect(message).toBe('"Held" is open in another program.');
   });
 });
+
+describe('a daemon call that timed out (#860)', () => {
+  // What UI main hands the renderer when the daemon does not answer in time, as main.log recorded it.
+  const TIMED_OUT = 'RPC "projects.categories.setMinimised" timed out';
+
+  it('says so in plain words, with no RPC method name or raw error text', () => {
+    const { message } = speakFailure(TIMED_OUT, 'Work');
+    expect(message).not.toMatch(/RPC|projects\.categories|setMinimised|timed out/);
+    expect(message).toMatch(/throng/);
+  });
+
+  it('keeps the raw error for Copy', () => {
+    expect(speakFailure(TIMED_OUT, 'Work').copyDetail).toBe(TIMED_OUT);
+  });
+});

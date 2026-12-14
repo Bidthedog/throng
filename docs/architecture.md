@@ -349,7 +349,17 @@ sequenceDiagram
 SQLite's `user_version`. Every migration is idempotent. Every additive column is also registered in
 `schema-guard.ts`, which repairs a database left half-migrated by an intermediate build, so a store
 never reports "up to date" and then fails every write with `no such column`. The daemon logs any
-repair it makes.
+repair it makes. Statements run on the daemon's only thread, so the store uses SQLite's write-ahead log
+with `synchronous = NORMAL`: a commit appends to the log and returns without waiting for the disk, and
+only a checkpoint flushes. In the default rollback journal every commit flushed several files, and while
+the disk was busy every other daemon call waited behind it.
+
+**A slow answer.** A daemon call that runs past its budget is sent once more by main when it is safe to
+repeat (`RETRY_SAFE_METHODS` in `@throng/ipc-contract`: reads, and writes that set a value, but no reorder), and
+the renderer shows a spinner while it waits (`common/pending-action.tsx`), over the action's row, or over the list
+for a reorder or a create. Both
+processes log an `event loop was blocked for N s` line whenever their own loop was held up for a second
+or more.
 
 **Layout persistence.** The renderer's `workspace-store.tsx` writes the window and panel layout back
 through `workspace.save` as the user works, on a **400 ms debounce**. It flushes the pending write on

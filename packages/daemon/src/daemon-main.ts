@@ -17,6 +17,7 @@ import type { IDaemonSettings, IPersistenceSettings, IPlatformInfo } from '@thro
 import { isStoreBusy, runMigrations, type ThrongDatabase } from '@throng/persistence';
 import { createDaemonContainer, DAEMON_TYPES } from './composition-root.js';
 import { IpcServer } from './ipc-server.js';
+import { watchEventLoopStalls } from '@throng/platform-node';
 import { TerminalService } from './terminal-service.js';
 import { reapOrphans } from './reap-orphans.js';
 import type { ExternalProgramResolver } from './external-program-resolver.js';
@@ -132,6 +133,8 @@ async function main(): Promise<void> {
         `unhandledRejection: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`,
       );
     });
+    // #860: every call to the daemon waits while its loop is blocked, so a stall is recorded where it happened.
+    watchEventLoopStalls({ warn: (message) => diagnostics.warn(message) });
   }
 
   // The agent host records its failures here, not only on the panel it fails (066 FR-005).
@@ -186,6 +189,12 @@ async function main(): Promise<void> {
   console.log(
     `[throng-daemon] store ready at ${persistenceSettings.databasePath} (user_version ${migration.to})`,
   );
+  if (migration.journalMode !== 'wal') {
+    // Every commit waits for the disk again, so a busy disk can stall the daemon as it did before the write-ahead log.
+    console.warn(
+      `[throng-daemon] the store could not switch to the write-ahead log (journal_mode ${migration.journalMode}); every commit waits for the disk`,
+    );
+  }
   if (migration.repairs.length > 0) {
     // Schema drift was healed (the store's user_version was ahead of its actual
     // columns — see schema-guard.ts). Surface it loudly: it indicates a DB left

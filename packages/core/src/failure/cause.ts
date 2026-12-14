@@ -318,6 +318,24 @@ export function watchFailureMessage(reason: string): string {
   return 'Live updates have stopped for this project. Reopen it to resume watching for changes.';
 }
 
+/**
+ * Is this raw failure text a daemon call that ran out of time (#860)?
+ *
+ * `RpcTimeoutError`'s own message, `RPC "<method>" timed out`, possibly behind Electron's `Error invoking remote
+ * method '…':` wrapping. The daemon is reachable but did not answer within the call's budget — a stall, not a stop,
+ * so it is not a {@link isTransportFailure} and not the closed set's `daemon-stopped`: the same action usually works a
+ * moment later. The method name means nothing to the user, so it never reaches the notice's text.
+ */
+export function isDaemonTimeout(raw: string): boolean {
+  return /\bRPC "[^"]+" timed out\s*$/.test(raw.trim());
+}
+
+/** What a notice says for {@link isDaemonTimeout}: one sentence for every surface, so the wording lives here. */
+export const DAEMON_TIMEOUT_MESSAGE = "throng's background service did not answer in time. Try again in a moment.";
+
+/** One stall fails every call made during it: one key, so they raise one notice. */
+export const DAEMON_TIMEOUT_CAUSE_KEY = 'daemon-timeout:throng';
+
 export function isTransportFailure(raw: string): boolean {
   const text = raw.trim();
   // A named pipe in the text, or an ENOENT that mentions one — unambiguous.

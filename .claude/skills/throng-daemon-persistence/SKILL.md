@@ -59,6 +59,22 @@ database path in a test — take it from the harness.
 - The daemon build stamps a `BUILD_ID`; the daemon-spawning layers need `npm run build` first, which
   is why CI builds before running unit/integration/contract.
 
+## Never make a statement wait for the disk
+
+better-sqlite3 runs on the daemon's one thread, so a slow statement holds every RPC behind it. The store runs
+in write-ahead-log mode (`runMigrations` switches it on, inside the start-up race handling) with
+`synchronous = NORMAL` (`openDatabase`). Where SQLite cannot switch, `runMigrations` puts `synchronous` back to
+`FULL` and the daemon logs a warning: NORMAL without the write-ahead log can corrupt the store on a power cut. Do not switch back to the rollback journal, and do not add synchronous
+filesystem calls to a handler: a busy disk turns them into a timed-out call for every window.
+
+A new renderer method that is safe to send twice (a read, or a write that sets a value) goes into
+`RETRY_SAFE_METHODS` (`packages/ipc-contract/src/retry-safe.ts`), so main repeats it once after a timeout. A
+create, a delete, a reorder or a frequent background save does not: a repeated older call could land after a
+newer one.
+
+Every projects-store and sub-workspaces-store action that waits on the daemon runs under `trackPending`, keyed to
+its row, or to the list for a reorder or a create.
+
 ## Failure behaviour
 
 A dead or unreachable daemon is a **presented failure**, not a crash: see `core/src/failure/` and

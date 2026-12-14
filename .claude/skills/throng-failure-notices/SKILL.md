@@ -27,6 +27,10 @@ a *reason* derived from the error, distinct from the error:
 
 Do not add a sixth kind casually; widening a closed set is a spec-level decision.
 
+A daemon call that ran out of time is not one of the kinds: the daemon is there, only slow. `isDaemonTimeout`
+and `DAEMON_TIMEOUT_MESSAGE` in `cause.ts` recognise and word it, and `speakFailure` applies them, so no notice
+shows `RPC "<method>" timed out`.
+
 ## Where presentation lives
 
 - `packages/core/src/failure/` — `cause.ts`, `daemon-state.ts`.

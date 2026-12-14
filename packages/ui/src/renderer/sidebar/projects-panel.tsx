@@ -51,7 +51,8 @@ import {
 import { useAppSettings } from '../config/config-store.js';
 import { writeConfigPatch } from '../config/write-config.js';
 import { useWorkspace } from '../state/workspace-store.js';
-import { useProjects } from '../state/projects-store.js';
+import { categoryPendingKey, projectPendingKey, PROJECTS_LIST_PENDING_KEY, useProjects } from '../state/projects-store.js';
+import { PendingOverlay } from '../common/pending-action.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { FolderPicker } from '../common/folder-picker.js';
 import { setActivePane, useActivePane } from '../workspace/active-pane.js';
@@ -1448,6 +1449,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                     >
                       {formatGrouped(row.count)}
                     </span>
+                    <PendingOverlay pendingKey={categoryPendingKey(row.category.id)} label={`Changing ${row.category.name}`} />
                   </>
                 );
                 const headerClass = `category-header${row.category.isDefault ? '' : ' category-header--draggable'}${row.category.minimised ? ' category-header--minimised' : ''}${draggingCategoryId === row.category.id ? ' category-header--dragging' : ''}`;
@@ -1642,6 +1644,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                     onClick={() => void confirmDelete(project.id, project.name)}
                   />
                 </span>
+                <PendingOverlay pendingKey={projectPendingKey(project.id)} label={`Changing ${project.name}`} />
                 </DraggableProjectRow>
               );
             })
@@ -1665,6 +1668,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
               />
             </li>
           ) : null}
+          <PendingOverlay pendingKey={PROJECTS_LIST_PENDING_KEY} label="Changing your projects" />
         </ul>
       </DndContext>
       {(() => {
