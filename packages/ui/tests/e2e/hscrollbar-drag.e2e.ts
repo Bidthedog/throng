@@ -39,7 +39,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { runApp, createProject, cleanupTemp, firstPanelId } from './harness.js';
+import { openApp, createProject, cleanupTemp, firstPanelId, type OpenApp } from './harness.js';
 import { writeSettingsAtomic } from './helpers/config-write.js';
 
 const COLS = 40;
@@ -242,48 +242,64 @@ async function deadRows(app: ElectronApplication, win: Page, label: string, sele
   return dead;
 }
 
-test('a horizontal scrollbar above a status bar drags from its bottom pixel row, and the bar keeps every pixel of its box (#862)', { tag: ['@extended', '@editor', '@reserve:input'] }, async () => {
-  const root = mkdtempSync(join(tmpdir(), 'throng-hscroll-'));
-  const cfgRoot = mkdtempSync(join(tmpdir(), 'throng-hscroll-cfg-'));
+/*
+ * One app for the file, one test per zoom. All four zooms in one test pressed about 160 points and ran past the 60 s
+ * test timeout on the hosted Linux and Windows runners (each zoom took 10 to 17 s there, against about 5 locally); a
+ * zoom per test keeps every press and gives each its own budget. The file runs in order in one worker
+ * (`fullyParallel: false`), and each test sets its own zoom, so none depends on the zoom another left.
+ */
+let shared: OpenApp | undefined;
+let root = '';
+let cfgRoot = '';
+let pid = '';
+
+test.beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), 'throng-hscroll-'));
+  cfgRoot = mkdtempSync(join(tmpdir(), 'throng-hscroll-cfg-'));
   writeFileSync(join(root, 'wide.csv'), CSV);
   writeFileSync(join(root, 'wide.txt'), TXT);
   writeSettingsAtomic(cfgRoot, { editor: { defaultWordWrap: false } });
-  try {
-    await runApp(async (app, win) => {
-      await createProject(win, 'HScroll', root);
-      const dead: string[] = [];
-      // Two panels side by side: the first turned into the editor, the CSV Preview opened beside it. Both are opened
-      // once; a tree row re-renders while a zoom settles, so it is not clicked again.
-      const pid = await firstPanelId(win);
-      await win.getByTestId(`panel-type-select-${pid}`).selectOption('editor');
-      await win.getByTestId(`panel-type-confirm-${pid}`).click();
-      await win.getByTestId('file-explorer-tree').getByText('wide.txt', { exact: true }).click();
-      await expect(win.getByTestId(`editor-${pid}`).locator('.cm-scroller')).toBeVisible({ timeout: 15_000 });
-      await win.getByTestId('file-explorer-tree').getByText('wide.csv', { exact: true }).click();
-      await expect(win.locator('[data-testid^="csv-grid-"] .data-grid__scroller')).toBeVisible({ timeout: 15_000 });
-      for (const zoom of ZOOMS) {
-        await setZoom(app, win, zoom);
-        dead.push(...(await deadRows(app, win, 'CSV Preview grid', '[data-testid^="csv-grid-"] .data-grid__scroller')));
-        dead.push(...(await deadRows(app, win, 'editor', '.cm-editor .cm-scroller')));
-      }
-      await setZoom(app, win, 1);
-      expect(dead, 'every row in the bottom half of the bar must start a drag, and every point of it hit the scroller').toEqual([]);
-
-      // The strip's clip must not cut off the picker that pops upward out of it: the picker's middle, which sits over
-      // the editor's text, takes the pointer.
-      await win.getByTestId(`editor-language-${pid}`).click();
-      const picker = win.getByTestId(`language-picker-${pid}`);
-      await expect(picker).toBeVisible();
-      const onPicker = await picker.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-      });
-      expect(onPicker, 'the language picker must take the pointer above the strip').toBe(true);
-      await win.keyboard.press('Escape');
-      await expect(picker).toHaveCount(0);
-    }, { env: { THRONG_CONFIG_ROOT: cfgRoot } });
-  } finally {
-    cleanupTemp(root);
-    cleanupTemp(cfgRoot);
-  }
+  shared = await openApp({ env: { THRONG_CONFIG_ROOT: cfgRoot } });
+  const { win } = shared;
+  await createProject(win, 'HScroll', root);
+  // Two panels side by side: the first turned into the editor, the CSV Preview opened beside it. Both are opened
+  // once; a tree row re-renders while a zoom settles, so it is not clicked again.
+  pid = await firstPanelId(win);
+  await win.getByTestId(`panel-type-select-${pid}`).selectOption('editor');
+  await win.getByTestId(`panel-type-confirm-${pid}`).click();
+  await win.getByTestId('file-explorer-tree').getByText('wide.txt', { exact: true }).click();
+  await expect(win.getByTestId(`editor-${pid}`).locator('.cm-scroller')).toBeVisible({ timeout: 15_000 });
+  await win.getByTestId('file-explorer-tree').getByText('wide.csv', { exact: true }).click();
+  await expect(win.locator('[data-testid^="csv-grid-"] .data-grid__scroller')).toBeVisible({ timeout: 15_000 });
 });
+
+test.afterAll(async () => {
+  await shared?.close();
+  if (root) cleanupTemp(root);
+  if (cfgRoot) cleanupTemp(cfgRoot);
+});
+
+for (const zoom of ZOOMS) {
+  test(`a horizontal scrollbar above a status bar drags from its bottom pixel row, and the bar keeps every pixel of its box, at zoom ${zoom} (#862)`, { tag: ['@extended', '@editor', '@reserve:input'] }, async () => {
+    const { app, win } = shared!;
+    await setZoom(app, win, zoom);
+    const dead: string[] = [];
+    dead.push(...(await deadRows(app, win, 'CSV Preview grid', '[data-testid^="csv-grid-"] .data-grid__scroller')));
+    dead.push(...(await deadRows(app, win, 'editor', '.cm-editor .cm-scroller')));
+    expect(dead, 'every row in the bottom half of the bar must start a drag, and every point of it hit the scroller').toEqual([]);
+    if (zoom !== 1) return;
+
+    // The strip's clip must not cut off the picker that pops upward out of it: the picker's middle, which sits over
+    // the editor's text, takes the pointer.
+    await win.getByTestId(`editor-language-${pid}`).click();
+    const picker = win.getByTestId(`language-picker-${pid}`);
+    await expect(picker).toBeVisible();
+    const onPicker = await picker.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    expect(onPicker, 'the language picker must take the pointer above the strip').toBe(true);
+    await win.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+  });
+}
