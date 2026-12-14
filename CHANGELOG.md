@@ -29,9 +29,16 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+### Added
+
+- `Ctrl+F5` (`Shift+Cmd+F5` on macOS) refreshes the focused preview, as the Refresh row on its title menu does, and
+  the row shows the key. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#849](https://github.com/Bidthedog/throng/issues/849))
+
 ### Changed
 
 - Clicking a panel's ✕ leaves focus where it was, so the File Explorer keeps its selection when you close a panel from it ([guide](https://throng-ide.com/guide/layout/#close-a-panel)).
+- A Markdown or HTML preview redraws an image it shows when the image file changes, appears or is deleted on disk,
+  and you keep your place. Refresh reloads a Markdown preview's images too. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#848](https://github.com/Bidthedog/throng/issues/848))
 
 ### Fixed
 

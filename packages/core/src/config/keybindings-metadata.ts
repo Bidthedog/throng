@@ -348,6 +348,13 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Print…',
     'Open Print Preview for the active preview. Previews only.',
   ),
+  // #849 — the same Refresh the preview's title menu runs.
+  chord(
+    'preview.refresh',
+    'Navigate',
+    'Refresh Preview',
+    'Read the active preview\'s document and its images from disk again, keeping your place.',
+  ),
 
   // File Explorer (resolved while the File Explorer pane has focus)
   chord('file.rename', 'File Explorer', 'Rename', 'Rename the selected file or folder.'),

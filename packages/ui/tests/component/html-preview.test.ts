@@ -606,6 +606,27 @@ describe('Refresh, not every edit, fetches the page’s own resources again (FR-
   });
 });
 
+// #848 — an image the page shows that changes on disk: main sends a new asset revision, and the page names the image by
+// a new URL (so the frame fetches it) while its text, and the reader's place, stay as they were.
+describe('an image changed on disk is fetched again (#848)', () => {
+  const PAGE = '<p>pic <img alt="pic" src="a.png"> and <img alt="again" src="a.png"></p>';
+  const src = (id: string): string => frameDoc()!.querySelector(`img[alt="${id}"]`)?.getAttribute('src') ?? '';
+
+  it('names every copy of the image by a new URL when the update carries a new asset revision', async () => {
+    const m = await mount(PLAIN);
+    await waitFor(() => expect(frameDoc()).not.toBeNull(), COLD);
+    update(m, 2, PAGE);
+    await waitFor(() => expect(src('pic')).toContain('a.png'));
+    const first = src('pic');
+
+    update(m, 3, PAGE, { assetRevision: 1 });
+
+    await waitFor(() => expect(src('pic')).not.toBe(first));
+    expect(src('pic')).toContain('a.png');
+    expect(src('again')).toBe(src('pic'));
+  });
+});
+
 // 074 convergence T063 — FR-068a / FR-085a: Ctrl+A in a page body (an HTML page, a PDF's text) selects the page's
 // text and nothing outside it, as the menu's Select All does — never the whole window.
 describe('Ctrl+A in the panel selects the page and nothing else (FR-085a, FR-068a)', () => {

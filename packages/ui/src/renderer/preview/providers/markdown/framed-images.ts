@@ -92,7 +92,8 @@ export function sizeFramedPicture(picture: Element, size: FramedImageSize): void
 
 /** The asset route's root-relative path inside a `throng-preview://asset/<panel>/<path>` URL, or `null`. */
 export function assetPathOf(url: string): string | null {
-  const match = /^throng-preview:\/\/asset\/[^/]+\/(.+)$/.exec(url);
+  // #848 — the path ends at a `?rev=` query, which names a revision, not part of the file.
+  const match = /^throng-preview:\/\/asset\/[^/]+\/([^?#]+)/.exec(url);
   if (match === null) return null;
   try {
     return decodeURIComponent(match[1]!);

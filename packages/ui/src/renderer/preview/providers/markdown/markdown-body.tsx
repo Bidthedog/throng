@@ -134,6 +134,7 @@ import { CALLOUT_COLLAPSED_ATTRIBUTE, createCalloutFolds, revealCalloutsAt, type
 import { hasMath, showMathPending } from './math-dom.js';
 import { showImagesPending } from '../../loading-placeholder.js';
 import { applyImageEmbedResolution, EMBED_ATTRIBUTE, embedReadRefOf, embedRefOf } from './embeds.js';
+import { previewImageRevision } from '../../refresh-preview.js';
 import { embedRefusalText, type PreviewEmbedRead } from '@throng/core';
 import { tooLargeDetail } from '../../preview-notice.js';
 import {
@@ -382,6 +383,7 @@ export function MarkdownBody({
   initialViewState,
   initialViewStateBasis,
   navigationSeq,
+  assetRevision,
   syncLine,
   syncEcho,
   syncCaret,
@@ -410,6 +412,11 @@ export function MarkdownBody({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const text = content.kind === 'text' ? content.text : null;
   const remoteImages = providerSettings.loadRemoteImages === true;
+  /*
+   * #848, #849 — on every project image's URL: a Refresh or an image changed on disk moves it, and the blocks holding
+   * an image are redrawn with the new URL (the rest stay the same elements, and the reader keeps their place).
+   */
+  const imageRevision = previewImageRevision(panelId, assetRevision);
   /*
    * 045 FR-168 (review round four, M2) — read through a ref, like the other live collaborators here:
    * it changes when a provider is enabled or `editor.openTarget` moves, and neither should re-run
@@ -528,6 +535,13 @@ export function MarkdownBody({
           if (asset === null || reader === undefined) return null;
           const read = await reader(asset);
           return read.ok ? new Blob([read.bytes as Uint8Array<ArrayBuffer>], { type: read.mime }) : null;
+        },
+        // #848 — a picture that failed to load because its file was deleted says it could not be read.
+        readable: async (url) => {
+          const asset = assetPathOf(url);
+          const reader = readSourceRef.current;
+          if (asset === null || reader === undefined) return true;
+          return (await reader(asset)).ok;
         },
       }),
     [],
@@ -1073,7 +1087,7 @@ export function MarkdownBody({
         const body = bodyRef.current;
         // A newer text, or an unmount, has overtaken this render: drawing it would show stale content.
         if (cancelled || body === null) return;
-        const { fragment, headings, wikiTargets } = r.render(text, { panelId, docPath: filePath, projectRoot, remoteImages, frontMatter, linkWording: linkWordingRef.current ?? {}, followKey: followKeyRef.current, linkScan, typesetMath });
+        const { fragment, headings, wikiTargets } = r.render(text, { panelId, docPath: filePath, projectRoot, remoteImages, imageRevision, frontMatter, linkWording: linkWordingRef.current ?? {}, followKey: followKeyRef.current, linkScan, typesetMath });
         lastHeadingsRef.current = headings;
         // Dressed BEFORE it is inserted, so the place kept or restored below is measured against the layout the
         // reader will see. The front matter class alone makes its table shorter; dressed after the restore, the
@@ -1101,7 +1115,7 @@ export function MarkdownBody({
           if (target !== undefined) heldImageRefs.add(wikiTargetKey(target));
         }
         if (heldImageRefs.size > 0) {
-          applyImageEmbedResolution(fragment, wikiTargets.map((t) => wikiImages.known.get(wikiTargetKey(t))), projectRoot, panelId);
+          applyImageEmbedResolution(fragment, wikiTargets.map((t) => wikiImages.known.get(wikiTargetKey(t))), projectRoot, panelId, imageRevision);
         }
         for (const img of fragment.querySelectorAll<HTMLImageElement>(BLOCKED_IMAGE_SELECTOR)) showAltText(img);
         // 054 — each embed becomes the Mermaid fence its file holds (claimed below like any other), or its notice.
@@ -1245,7 +1259,7 @@ export function MarkdownBody({
               if (current === null) return;
               applyWikiResolution(current, resolved, projectRoot);
               // 068 FR-011 — the same answer draws, or refuses, each held image embed.
-              for (const img of applyImageEmbedResolution(current, resolved, projectRoot, panelId)) showAltText(img);
+              for (const img of applyImageEmbedResolution(current, resolved, projectRoot, panelId, imageRevision)) showAltText(img);
               // 074 FR-055 (R8a) — an image answer this draw did not already hold redraws once, framing it.
               let imagesChanged = false;
               wikiTargets.forEach((target, i) => {
@@ -1294,7 +1308,7 @@ export function MarkdownBody({
     // it is a re-point (T177) — and links and images resolve against it either way. The project, the panel
     // and the remote-image setting change what they resolve to; the front matter setting changes what is
     // drawn at the top. `navigationSeq` is read, not depended on: it never moves without the file moving.
-  }, [text, filePath, projectRoot, panelId, remoteImages, frontMatter, linkScan, typesetMath, renderMermaid, embedTick, claimDiagrams, applyPendingSync, applyPendingCaret, caretHoldBefore, holdCaretAfter, claimCaret, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor]);
+  }, [text, filePath, projectRoot, panelId, remoteImages, imageRevision, frontMatter, linkScan, typesetMath, renderMermaid, embedTick, claimDiagrams, applyPendingSync, applyPendingCaret, caretHoldBefore, holdCaretAfter, claimCaret, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor]);
 
   /*
    * 047 US3 — the reader (or the chrome) toggled a section, Collapse/Expand All, or the gutter setting

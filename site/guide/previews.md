@@ -51,6 +51,12 @@ the same height, and keeps it there as you type and save.
 4. Scroll the editor until the caret is off screen, and the preview follows the editor's top line instead.
 5. Click **Open in Editor** in the preview to jump back to the source.
 
+A Markdown or HTML preview also redraws an image it shows when that image file changes on disk, and shows
+its missing-image state when the file is deleted. You keep your place in the page.
+
+To read the file and its images again yourself, choose **Refresh** from the preview's title menu, or press
+`Ctrl+F5` (`Shift+Cmd+F5` on macOS) in the preview.
+
 ## Move around a preview
 
 **A preview**

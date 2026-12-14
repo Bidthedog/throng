@@ -92,3 +92,26 @@ describe('a wiki image embed alone on its line is framed like ![alt](x.png) (FR-
     expect(framedPicture()).toBeNull();
   });
 });
+
+// #848 — a framed image deleted on disk shows the missing-image state, never the deleted file's last pixels. Main
+// moves the asset revision, the frame's picture gets a new URL, and that URL no longer loads.
+describe('a framed image deleted on disk shows its missing-image state (#848)', () => {
+  it('drops the last picture and names the file as unreadable', async () => {
+    let gone = false;
+    const refuse = (url: string): Promise<{ width: number; height: number }> =>
+      gone && url.includes('?rev=') ? Promise.reject(new Error('404')) : Promise.resolve({ width: 64, height: 32 });
+    vi.mocked(browserPictureLoader.load).mockImplementation(refuse);
+    vi.mocked(browserPictureLoader.measure!).mockImplementation(refuse);
+    const readSource = vi.fn(async () =>
+      gone ? { ok: false as const, status: 404 } : { ok: true as const, bytes: new Uint8Array([1]), mime: 'image/png' },
+    );
+    const view = render(createElement(MarkdownBody, baseProps('![Shot](shot.png)\n', { readSource })));
+    await waitFor(() => expect(framedPicture()).not.toBeNull(), COLD);
+
+    gone = true;
+    view.rerender(createElement(MarkdownBody, baseProps('![Shot](shot.png)\n', { readSource, assetRevision: 1 })));
+
+    expect(await screen.findByText('The picture could not be read.', {}, COLD)).toBeInTheDocument();
+    expect(framedPicture(), 'the deleted picture is no longer drawn').toBeNull();
+  });
+});

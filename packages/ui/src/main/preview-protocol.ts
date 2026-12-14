@@ -61,6 +61,12 @@ export interface PreviewRunRef {
 /** Main's preview runs, by preview panel id. `PreviewService` implements it (u7). */
 export interface PreviewLookup {
   run(previewPanelId: string): PreviewRunRef | undefined;
+  /**
+   * #848 — the run's page asked for the asset at `absPath` (inside the project by its spelling; it may not exist yet).
+   * The service watches it, so the page's image follows the file. Optional: a lookup that does not follow assets
+   * omits it.
+   */
+  assetRequested?(previewPanelId: string, absPath: string): void;
 }
 
 export interface PreviewProtocolDeps {
@@ -200,6 +206,8 @@ function serveWith(deps: PreviewProtocolDeps): (request: Request) => Promise<Res
       { projectRoot: run.projectRoot, docPath: run.filePath, mimeAllowlist },
     );
     if (!spelled.ok) return refuse(spelled.status);
+    // #848 — recorded before the file is looked for, so an image that is missing now is followed until it appears.
+    if (route.kind === 'asset') previews.assetRequested?.(route.panelId, spelled.absPath);
 
     // A path that does not exist fails here, and the caller's catch answers 404.
     const realRoot = await fs.realpath(run.projectRoot);

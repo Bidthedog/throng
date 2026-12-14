@@ -90,6 +90,12 @@ export interface PreviewBodyProps {
    */
   navigationSeq?: number;
   /**
+   * #848 — main's count of changes on disk to the images this run's page loaded (`PreviewUpdate.assetRevision`). A
+   * body that loads images from the asset route names it, with the panel's Refresh count, on their URLs
+   * (`previewImageRevision`), so a changed image is fetched again. Absent reads as 0.
+   */
+  assetRevision?: number;
+  /**
    * FR-113 — the parent editor's top visible source line (0-based, the numbering `data-source-line` uses)
    * while scroll sync applies: the setting is on, the preview is parented, its provider is `text`, and a view
    * of that editor is mounted in this window. `null` or `undefined` otherwise. Optional: a body that ignores

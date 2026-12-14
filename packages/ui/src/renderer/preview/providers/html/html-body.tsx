@@ -40,7 +40,7 @@ import { framePointToClient, listenToFrameInput } from './frame-input.js';
 import { installFrameTitleTooltips } from '../../../common/title-tooltips.js';
 import { listenToFrameFragments, listenToFrameLinkMenu, listenToFrameLinkTargets, scrollToFragment } from './frame-fragments.js';
 import { listenToFrameMiddleDrag } from './frame-middle-drag.js';
-import { previewRefreshCount } from '../../refresh-preview.js';
+import { previewImageRevision } from '../../refresh-preview.js';
 import { BlockedResourcesNotice, blockedFromViolation } from './blocked-notice.js';
 import './html.css';
 
@@ -80,6 +80,7 @@ export function HtmlBody({
   projectRoot,
   initialViewState,
   navigationSeq,
+  assetRevision,
   onDrawn,
   onFollow,
   onLinkMenu,
@@ -121,8 +122,9 @@ export function HtmlBody({
    * FR-072 — a Refresh names a new revision on the page's asset URLs, so the frame fetches its own stylesheets, fonts
    * and images again though the page's text is unchanged. A live edit names the same one (FR-071b): the page updates in
    * place and fetches nothing. Read as the Refresh's re-read is drawn: it is counted before the re-read is asked for.
+   * #848 — an image the page shows changing on disk names a new one too, through main's `assetRevision`.
    */
-  const revision = previewRefreshCount(panelId);
+  const revision = previewImageRevision(panelId, assetRevision);
 
   const page = useMemo(
     () =>

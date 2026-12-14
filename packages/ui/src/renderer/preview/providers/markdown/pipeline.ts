@@ -84,6 +84,11 @@ export interface RenderEnvironment {
   /** The provider's *Load remote images* setting, as it stands now (FR-092). */
   readonly remoteImages: boolean;
   /**
+   * #848, #849 — named on every project image's asset URL (`previewImageRevision`): the panel's Refresh count plus
+   * main's count of changes to the images on disk. Absent or 0: the URL carries none.
+   */
+  readonly imageRevision?: number;
+  /**
    * The provider's *Show front matter* setting (FR-117). `false`: the block is not shown at all — no table,
    * no code block, never handed to markdown-it — and the body keeps its line offset. Omitted means shown.
    */

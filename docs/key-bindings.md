@@ -681,6 +681,21 @@ Open Print Preview for the active preview, to choose a printer and page settings
 
 Open Print Preview for the active preview (every type but HTML): choose a printer, paper, orientation, margins, scale, centring, pages and copies, see the pages as they will print, then print them or save them as a PDF. It never prints without showing Print Preview first.
 
+### Refresh Preview
+
+**Cog › Key Bindings › Navigate**
+
+`preview.refresh`
+
+Read the active preview's document and its images from disk again, keeping your place.
+
+**Default:** `Ctrl+F5` · **Scope:** Preview
+
+The preview's title menu **Refresh** runs the same command, and shows the key. It reads the document and
+every image the page shows, at once, ignoring the update delay. It is the terminal's Redraw chord, so one key
+means "draw this again" in either panel type; each command is live only in its own. Bare `F5` is not taken.
+On macOS the default is `Shift+Cmd+F5`, because `Cmd+F5` turns VoiceOver on.
+
 The mouse's own back and forward buttons do the same as **Back** and **Forward** over an editor or
 preview panel; they are not a rebindable chord.
 
@@ -1636,6 +1651,7 @@ different:
 | Collapse all inside section | `markdown.collapseAllInside` | `Ctrl+M,Shift+S` | macOS keeps Cmd+M |
 | Expand all inside section | `markdown.expandAllInside` | `Ctrl+M,Shift+E` | macOS keeps Cmd+M |
 | Redraw terminal | `terminal.redraw` | `Shift+Cmd+F5` | macOS keeps Cmd+F5 for VoiceOver |
+| Refresh preview | `preview.refresh` | `Shift+Cmd+F5` | macOS keeps Cmd+F5 for VoiceOver |
 | Scroll to top | `terminal.scrollToTop` | `Cmd+Home` | Cmd never reaches the shell, so no Shift is needed |
 | Scroll to bottom | `terminal.scrollToBottom` | `Cmd+End` | Cmd never reaches the shell |
 | Paste | `terminal.paste` | `Cmd+V` | The Mac convention; Cmd never reaches the shell |

@@ -132,6 +132,8 @@ export function applyImageEmbedResolution(
   resolved: readonly (string | null | undefined)[],
   projectRoot: string,
   panelId: string,
+  /** #848 — the body's image revision, named on the asset URL as a standard image's is. */
+  imageRevision = 0,
 ): HTMLImageElement[] {
   const refused: HTMLImageElement[] = [];
   for (const img of root.querySelectorAll<HTMLImageElement>(`img[${WIKI_INDEX_ATTRIBUTE}]`)) {
@@ -143,7 +145,7 @@ export function applyImageEmbedResolution(
       img.setAttribute(BLOCKED_IMAGE_ATTRIBUTE, '');
       refused.push(img);
     } else {
-      img.setAttribute('src', assetUrl(panelId, relPath));
+      img.setAttribute('src', assetUrl(panelId, relPath, imageRevision));
     }
   }
   return refused;

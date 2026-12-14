@@ -6,7 +6,8 @@
  *
  * A live update never blanks a diagram. A source that does not parse — or a render that runs out of time,
  * which the renderer reports the same way (FR-048) — shows one inline notice naming the problem, above the
- * last good render, dimmed; a diagram that has never rendered shows the notice alone. The next good render
+ * last good render, dimmed; a diagram that has never rendered shows the notice alone, and so does a picture whose
+ * entry `dropsLastGood` (a deleted image file must not leave its pixels behind, #848). The next good render
  * clears both. A render overtaken by a newer source is dropped, so the shown state only ever moves forward,
  * at the pace of the preview's own live-update debounce.
  *
@@ -91,6 +92,8 @@ export function DiagramBlock({
         },
         (reason: unknown) => {
           if (ticket !== latest.current) return;
+          // #848 — a picture that no longer loads shows the notice alone, as one that never loaded does.
+          if (entry.dropsLastGood === true) setSvg(null);
           setError(reason instanceof Error && reason.message.length > 0 ? reason.message : `The ${noun} could not be drawn.`);
         },
       );

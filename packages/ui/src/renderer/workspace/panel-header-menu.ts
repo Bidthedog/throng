@@ -493,6 +493,8 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
       label: 'Refresh',
       icon: 'refresh' as const,
       section: 'viewState',
+      // #849 — the chord that runs the same Refresh.
+      shortcut: firstBinding(keybindings, 'preview.refresh'),
       onClick: () => actions.refreshPreview(),
     });
   }

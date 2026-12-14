@@ -328,7 +328,7 @@ export function imageUrlEntry(options: ImageEntryOptions = {}): BlockRendererEnt
       return wrapper;
     },
   };
-  return { lang: 'image-url', noun: 'picture', load: () => Promise.resolve(renderer) };
+  return { lang: 'image-url', noun: 'picture', dropsLastGood: true, load: () => Promise.resolve(renderer) };
 }
 
 /** Whether the OS asks for reduced motion (FR-026). */

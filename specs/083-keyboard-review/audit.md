@@ -67,7 +67,7 @@ family; **unbound**, no default on any platform.
 | `panel.zoomOut` | `Ctrl+Alt+-` `Ctrl+WheelDown` | = | `Alt+Meta+-` `Meta+WheelDown` | Panel title menu ▸ Zoom ▸ Zoom Out; Preview toolbar ▸ Zoom out icon (picture, PDF, diagram) | – |  |
 | `panel.zoomReset` | `Ctrl+Alt+Numpad0` `Ctrl+Alt+0` `Ctrl+MiddleClick` | = | `Alt+Meta+Numpad0` `Alt+Meta+0` `Meta+MiddleClick` | Panel title menu ▸ Zoom ▸ Reset Zoom; Preview toolbar ▸ Fit / Zoom 100% icon (unverified) | – |  |
 
-## Content (81): one modifier or none
+## Content (82): one modifier or none
 
 | Command | Windows | Linux | macOS | Menu | VS Code | Flags |
 |---|---|---|---|---|---|---|
@@ -129,6 +129,7 @@ family; **unbound**, no default on any platform.
 | `preview.goToHeading` | `Ctrl+G` | = | `Meta+G` | Preview body menu ▸ Go to Heading… / Go to Page…; CSV grid body menu ▸ Go to Row…; Spreadsheet body menu ▸ Go to Row… | Ctrl+Shift+O |  |
 | `preview.open` | – | = | – | Panel title menu ▸ Open Preview; Editor status bar ▸ Open Preview icon; File Explorer context menu ▸ Open In ▸ Last Preview Panel / New Preview Panel | Ctrl+Shift+V | unbound |
 | `preview.print` | `Ctrl+P` | = | `Meta+P` | Panel title menu ▸ Print… | – |  |
+| `preview.refresh` | `Ctrl+F5` | = | `Shift+Meta+F5` | Panel title menu ▸ Refresh | – |  |
 | `preview.toggleSyncScroll` | – | = | – | Panel title menu ▸ Synchronise Scrolling; Editor status bar ▸ Synchronise Scrolling icon; Preview status bar ▸ Synchronise Scrolling icon | – | unbound |
 | `search.close` | `Escape` | = | `Escape` | Find bar ▸ Close find button | Escape |  |
 | `search.find` | `Ctrl+F` | = | `Meta+F` | Editor body menu ▸ Find; Preview body menu ▸ Find…; Terminal body menu ▸ Find | Ctrl+F |  |

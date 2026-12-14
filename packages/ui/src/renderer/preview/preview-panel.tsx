@@ -2807,6 +2807,7 @@ export function PreviewPanel({
             initialViewState={state.viewState}
             initialViewStateBasis={state.viewStateBasis}
             navigationSeq={state.navigationSeq}
+            assetRevision={state.assetRevision}
             syncLine={syncLine}
             syncEcho={syncEcho}
             syncCaret={syncCaret}
