@@ -10,6 +10,7 @@ import { Container } from 'inversify';
 import type {
   Anonymiser,
   IDaemonSettings,
+  IElevationState,
   IEndpointSecurity,
   IPersistenceSettings,
   IPlatformInfo,
@@ -376,6 +377,7 @@ export function createDaemonContainer(
   const ownedShells = new OwnedShellLedger(fileLedgerIo(join(directories.dataDir(false), 'owned-shells.json')));
   container.bind<OwnedShellLedger>(DAEMON_TYPES.OwnedShells).toConstantValue(ownedShells);
   container.bind<IEndpointSecurity>(DAEMON_TYPES.EndpointSecurity).toConstantValue(platform.endpointSecurity());
+  container.bind<IElevationState>(DAEMON_TYPES.Elevation).toConstantValue(elevation);
   const terminalService = new TerminalService(
     createRecordingPtyHost(localPty, ownedShells),
     terminalEvents,

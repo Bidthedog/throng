@@ -261,9 +261,9 @@ contextBridge.exposeInMainWorld('throng', {
     },
     replaceForeign: () => ipcRenderer.invoke('throng:daemon:replaceForeign'),
     // 082 FR-029 — throng could not reach its own background component: one notice, at once.
-    unreachableNow: (): Promise<boolean> => ipcRenderer.invoke('throng:daemon:unreachableNow'),
-    onUnreachable: (cb: () => void) => {
-      const h = (): void => cb();
+    unreachableNow: (): Promise<{ elevatedMayHoldIt: boolean } | null> => ipcRenderer.invoke('throng:daemon:unreachableNow'),
+    onUnreachable: (cb: (detail: { elevatedMayHoldIt: boolean }) => void) => {
+      const h = (_e: unknown, detail: { elevatedMayHoldIt: boolean }): void => cb(detail);
       ipcRenderer.on('throng:daemon:unreachable', h);
       return () => ipcRenderer.removeListener('throng:daemon:unreachable', h);
     },

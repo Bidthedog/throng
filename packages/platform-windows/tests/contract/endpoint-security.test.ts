@@ -4,6 +4,7 @@ import { EndpointAbsentError, listenOwnerOnly, type EndpointOptions } from '@thr
 import { skipUnlessWindows } from '@throng/core/testing';
 import { PipeBusyError, WindowsElevation, WindowsEndpointSecurity, type WindowsSecurityPort } from '@throng/platform-windows';
 import { ENDPOINT_SECURITY_CASES, type EndpointSecurityHarness } from '../../../platform/tests/unit/endpoint-security-contract.js';
+import { describeEndpoint, exchangeAsNormalRights, PROBE_PING, PROBE_PONG } from './restricted-client.js';
 
 // Layer: contract — the shared endpoint contract over a real named pipe; the other identity is a port that
 // reports every server as another account's.
@@ -41,6 +42,57 @@ describe.skipIf(skipUnlessWindows('named pipes and their access lists are Window
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  /*
+   * #880 — what a normal-rights process of the same account can do with an endpoint. An endpoint owned by the user gives
+   * it full control, so it can send requests: the first case, and what an elevated background component's pipe allowed
+   * whenever the user owned it. The client is this account's own token with Administrators deny-only, as UAC gives a
+   * normal launch; the runner has UAC off, so the test makes that token itself.
+   */
+  describe.skipIf(!new WindowsElevation().isElevated())('from a normal-rights process of the same account', () => {
+    /** The client's exchange with an echo server made with `options`, and the pipe's owner and access list for a failure. */
+    async function exchange(options?: EndpointOptions): Promise<{ outcome: string; endpoint: string }> {
+      const address = harness.newAddress();
+      const server = createServer((socket) => {
+        socket.setEncoding('utf8');
+        socket.on('data', (text: string) => {
+          if (text.includes(PROBE_PING)) socket.end(`${PROBE_PONG}\n`);
+        });
+        socket.on('error', () => undefined); // the description below opens and drops a connection of its own
+      });
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        listenOwnerOnly(new WindowsEndpointSecurity(), server, address, () => resolve(), options);
+      });
+      try {
+        const endpoint = describeEndpoint(address);
+        console.log(`#880 ${options?.elevatedClientsOnly === true ? 'elevated-only' : 'current-user'} endpoint: ${endpoint}`);
+        return { outcome: await exchangeAsNormalRights(address), endpoint };
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    }
+
+    it('sends a request to an endpoint made for the current user', async () => {
+      const { outcome, endpoint } = await exchange();
+      // Owned by the user (the runner's built-in Administrator token) the client has full control; owned by Administrators
+      // (a UAC-elevated developer machine) it may only read. Either way the client itself must have run.
+      if (/pipe O:S-1-5-21-/.test(endpoint)) expect(outcome, endpoint).toBe('answered');
+      else expect(['answered', 'refused', 'no answer'], `${outcome}; ${endpoint}`).toContain(outcome);
+    });
+
+    /*
+     * A pipe Node makes takes the named pipe default access list, whatever the token's default DACL says: full control to
+     * SYSTEM, Administrators and the owner, read to Everyone. So the client may still open it for reading; what it must not
+     * do is send a request. The endpoint is owned by Administrators for that, which also makes this runner, whose
+     * built-in Administrator token would otherwise own it as the user, behave as a UAC-elevated throng does.
+     */
+    it('cannot send a request to an endpoint made for elevated clients only', async () => {
+      const { outcome, endpoint } = await exchange({ elevatedClientsOnly: true });
+      expect(['refused', 'no answer'], `${outcome}; ${endpoint}`).toContain(outcome);
+      if (endpoint.includes('pipe O:')) expect(endpoint).toContain('pipe O:BA');
+    });
   });
 });
 

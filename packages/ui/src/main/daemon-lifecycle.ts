@@ -448,6 +448,8 @@ export async function ensureDaemon(opts: EnsureDaemonOptions): Promise<EnsureDae
     // can't spawn elevated terminals. Retire it and respawn (an elevated app spawns an
     // elevated daemon). A process's integrity can't be raised in place, so this is the
     // only way; it ends the old daemon's terminals, which the mixed-mode design accepts.
+    // The other way round never gets here (#880): a normal-rights app cannot read an elevated daemon's token, so the
+    // peer gate above refuses it and raises the could-not-reach notice; nor could it send that daemon a request.
     const elevate = shouldRespawnDaemonElevated(opts.appElevated === true, info.elevated === true);
     /*
      * #429 — a daemon whose own entry is gone from disk is an ORPHAN, whoever started it.

@@ -42,6 +42,10 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- On Windows, a background component left running by throng started as administrator takes requests only from
+  programs running as administrator, whatever the system's default owner policy. A program running with normal rights
+  can no longer use it to start an administrator terminal without a UAC prompt. throng started normally shows a notice saying to start throng as administrator to get back to
+  those terminals. ([guide](https://throng-ide.com/guide/terminals/#run-a-terminal-as-administrator-windows), [#880](https://github.com/Bidthedog/throng/issues/880))
 - Find in a CSV or spreadsheet preview searches every cell of the file or sheet, not only the cells on screen and
   near it, and Next and Previous scroll the grid to each match.
   ([guide](https://throng-ide.com/guide/finding/#find-in-a-preview-or-a-terminal), [#875](https://github.com/Bidthedog/throng/issues/875))

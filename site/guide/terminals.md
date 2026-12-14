@@ -233,6 +233,10 @@ On Windows, one terminal can run as administrator while the rest run as you.
 
 Terminals left unticked still run as you. Linux and macOS have no elevated terminals.
 
+When you close throng, its terminals keep running in the background with administrator rights. To get back to them,
+start throng as administrator again. throng started normally cannot reach them, and shows a notice that it could not
+reach its background component. Signing out of Windows ends them.
+
 ## Read the terminal status bar
 
 **The bar along the bottom of a terminal panel**

@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NotificationProvider } from '../../src/renderer/common/notification.js';
 import { DaemonIndicator } from '../../src/renderer/statusbar/daemon-indicator.js';
 
-function stub(refusedAlready: boolean): { push: () => void } {
-  let listener: (() => void) | null = null;
+function stub(refusedAlready: boolean, elevatedMayHoldIt = false): { push: () => void } {
+  let listener: ((detail: { elevatedMayHoldIt: boolean }) => void) | null = null;
   (window as unknown as { throng: unknown }).throng = {
     daemon: {
       state: async () => ({ status: 'running', since: 0 }),
@@ -18,14 +18,14 @@ function stub(refusedAlready: boolean): { push: () => void } {
       restart: async () => ({ ok: true }),
       foreign: async () => null,
       onForeign: () => () => undefined,
-      onUnreachable: (cb: () => void) => {
+      onUnreachable: (cb: (detail: { elevatedMayHoldIt: boolean }) => void) => {
         listener = cb;
         return () => (listener = null);
       },
-      unreachableNow: async () => refusedAlready,
+      unreachableNow: async () => (refusedAlready ? { elevatedMayHoldIt } : null),
     },
   };
-  return { push: () => listener?.() };
+  return { push: () => listener?.({ elevatedMayHoldIt }) };
 }
 
 afterEach(() => {
@@ -52,5 +52,21 @@ describe('the could-not-reach notice', () => {
     await screen.findByTestId('daemon-unreachable');
     push();
     expect(screen.getAllByTestId('daemon-unreachable')).toHaveLength(1);
+  });
+
+  // #880: a normal launch on Windows cannot reach the background component an elevated throng left running.
+  it('names the elevated case as a condition, with what resolves it, on a normal launch on Windows', async () => {
+    stub(true, true);
+    render(createElement(NotificationProvider, null, createElement(DaemonIndicator)));
+    const [notice] = await screen.findAllByTestId('daemon-unreachable');
+    expect(notice?.textContent).toContain('If throng last ran as administrator');
+    expect(notice?.textContent).toContain('Start throng as administrator');
+  });
+
+  it('does not mention administrator rights where that case cannot arise', async () => {
+    stub(true, false);
+    render(createElement(NotificationProvider, null, createElement(DaemonIndicator)));
+    const [notice] = await screen.findAllByTestId('daemon-unreachable');
+    expect(notice?.textContent).not.toContain('administrator');
   });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from 'rea
 import type { DaemonState, DaemonStatus } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { useNotify } from '../common/notification.js';
+import type { DaemonUnreachable } from '../global.js';
 
 /**
  * 029 / #182 — the daemon's state in the status bar, and the way to fix it.
@@ -26,6 +27,12 @@ const LABEL: Record<Exclude<DaemonStatus, 'running'>, string> = {
   stopped: 'Daemon stopped — click to restart',
   restarting: 'Restarting daemon…',
 };
+
+/** What the could-not-reach notice tells the user to do. */
+const NOT_OURS = 'Nothing was sent to it. Close throng and start it again; if this keeps happening, it is not your own throng that is answering.';
+/** #880: a normal launch on Windows may be meeting the background component an elevated throng left running. */
+const ELEVATED_MAY_HOLD_IT =
+  'Nothing was sent to it. If throng last ran as administrator, its background component is still running with administrator rights, and throng started normally may not use it. Start throng as administrator to carry on, or sign out of Windows to end it. If throng did not run as administrator, it is not your own throng that is answering.';
 
 /** #533 — the folder name a checkout is known by, for the notice; the hover title carries the full path. */
 const checkoutName = (checkout: string): string => checkout.split(/[\\/]/).filter(Boolean).pop() ?? checkout;
@@ -55,15 +62,17 @@ export function DaemonIndicator(): ReactElement | null {
 
   /*
    * 082 FR-029 — throng could not confirm that the background component serving its channel is its own. Said at once, once
-   * (the same cause key supersedes a repeat), and never as "running as administrator": that is not what is known.
+   * (the same cause key supersedes a repeat), and never as "running as administrator": that is not what is known. A normal
+   * launch on Windows names that case as an "if" (#880): an elevated throng's background component outlives it and admits
+   * only elevated clients, and only the user knows whether throng last ran as administrator.
    */
   useEffect(() => {
-    const raise = (): void => {
+    const raise = (detail?: DaemonUnreachable | null): void => {
       notify({
         severity: 'error',
         subject: { kind: 'none' },
         title: 'throng could not reach its own background component',
-        message: 'Nothing was sent to it. Close throng and start it again; if this keeps happening, it is not your own throng that is answering.',
+        message: detail?.elevatedMayHoldIt === true ? ELEVATED_MAY_HOLD_IT : NOT_OURS,
         testId: 'daemon-unreachable',
         causeKey: 'daemon-unreachable:throng',
       });
@@ -72,7 +81,7 @@ export function DaemonIndicator(): ReactElement | null {
     // A window opened after the refusal never heard the broadcast: main holds the state and says it on subscribe.
     let live = true;
     void window.throng?.daemon?.unreachableNow?.().then((now) => {
-      if (live && now) raise();
+      if (live && now) raise(now);
     });
     return () => {
       live = false;

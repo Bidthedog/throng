@@ -9,6 +9,12 @@ export type CommandLineOutcome =
   | { readonly kind: 'failed'; readonly action: 'install' | 'uninstall'; readonly reason: string }
   | { readonly kind: 'broken'; readonly linkPath: string; readonly target: string };
 
+/** Why throng could not reach its own background component, as far as main can tell (#880). */
+export interface DaemonUnreachable {
+  /** A normal launch on Windows, which cannot reach a background component an elevated throng left running. */
+  readonly elevatedMayHoldIt: boolean;
+}
+
 export interface ThrongRpcEnvelope {
   ok: boolean;
   result?: unknown;
@@ -136,9 +142,10 @@ declare global {
         /** #533 — the other development checkout whose daemon serves this build, or null. */
         foreign?: () => Promise<{ checkout: string } | null>;
         onForeign?: (cb: (foreign: { checkout: string } | null) => void) => () => void;
-        onUnreachable?: (cb: () => void) => () => void;
-        /** 082 FR-029: whether main holds the could-not-reach state now, for a window that opened after it was raised. */
-        unreachableNow?: () => Promise<boolean>;
+        /** 082 FR-029: throng could not reach its own background component. */
+        onUnreachable?: (cb: (detail: DaemonUnreachable) => void) => () => void;
+        /** 082 FR-029: the could-not-reach state main holds now (`null` when none), for a window that opened after it was raised. */
+        unreachableNow?: () => Promise<DaemonUnreachable | null>;
         /** #533 — replace that daemon with this build's (ends its terminals). */
         replaceForeign?: () => Promise<{ ok: boolean; error?: string }>;
       };

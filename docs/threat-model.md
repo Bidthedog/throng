@@ -208,7 +208,12 @@ exists to keep that content from running script in a renderer document.
   daemon starts a **medium-integrity PTY agent** through `WindowsDeElevatedLauncher`
   (`packages/platform-windows/src/windows-de-elevated-launcher.ts`). The agent owns its pipe server, and the
   elevated daemon connects down to it. The agent pipe name carries the daemon pid and a random suffix
-  (`packages/daemon/src/composition-root.ts`). Linux and macOS have no elevation path.
+  (`packages/daemon/src/composition-root.ts`). An elevated daemon outlives the elevated UI that started it, so its own
+  pipe is owned by the Administrators group (`ipc-server.ts`, `windows-endpoint-security.ts`). A pipe Node makes
+  takes the named pipe default access list: full control for SYSTEM, Administrators and the owner, read for Everyone
+  and Anonymous. A normal-rights process of the same account holds Administrators as deny-only, so it can open the
+  pipe for reading at most and cannot send it a request for an elevated terminal. A normal launch that meets it
+  cannot confirm it and shows the could-not-reach notice. Linux and macOS have no elevation path.
 - **External programs.** Every program throng, its background component or its terminals start, shells included,
   runs from an absolute path the user confirmed in Preferences. throng starts none by bare name and none found in
   the folder it was launched from or in an opened project (`packages/core/src/config/external-programs.ts`). An
@@ -232,6 +237,12 @@ exists to keep that content from running script in a renderer document.
 - The daemon trusts every request from a client that can connect; it does not authenticate the client beyond the
   endpoint's OS access control.
 - Availability across accounts when the owner-only folder check refuses a folder another account created.
+- An elevated daemon's pipe gives full control to the Administrators group, not one account: an elevated process of
+  another administrator account can connect. Such a process already holds rights over every process on the machine.
+- Narrowing the token's default access list while a pipe is created does not change the pipe's access list: Node
+  passes no security descriptor, so the pipe takes the named pipe default. Every account can open a throng pipe for
+  reading, and the de-elevated PTY agent's pipe, which the user owns, gives full control to every process of the same
+  account.
 - Elevated throng on Windows makes every shell it starts elevated by design; the de-elevation path covers only
   the non-elevated terminals of an elevated instance.
 
