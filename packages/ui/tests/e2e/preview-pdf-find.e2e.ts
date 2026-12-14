@@ -147,9 +147,8 @@ async function frameAgreement(win: Page, id: string): Promise<{ frames: number; 
  */
 async function setWindowHeight(app: ElectronApplication, win: Page, height: number): Promise<() => Promise<void>> {
   const innerWidth = await win.evaluate(() => window.innerWidth);
-  // The size is read before the unmaximise: on macOS an unmaximise restores the window's earlier, narrower frame, and a
-  // window under the Explorer's auto-collapse width folds the Explorer to its rail, taking the tree the test clicks with
-  // it (macOS xcode-27, run 49240695126). The width is held where it was.
+  // The size is read before the unmaximise, which on macOS can restore an earlier frame, and the width is held where it
+  // was: only the height is the test's variable.
   const original = await app.evaluate(({ BrowserWindow }, h) => {
     const bw = BrowserWindow.getAllWindows()[0]!;
     const maximized = bw.isMaximized();
@@ -172,7 +171,13 @@ async function setWindowHeight(app: ElectronApplication, win: Page, height: numb
     )
     .toBe(`${original.size[0]}x${height}`);
   await expect.poll(() => win.evaluate(() => `${window.innerWidth}x${window.innerHeight}`), { timeout: 10_000 }).toBe(`${innerWidth}x${height}`);
-  await expect(win.getByTestId('file-explorer-tree'), 'the Explorer is still open after the resize').toBeVisible();
+  // On both hosted macOS runners the Explorer's tree was gone after this resize even with the width held (run
+  // 49251072367), so the caller opens what it needs first. What the window holds afterwards is printed on every run.
+  console.log(`[setWindowHeight] ${await win.evaluate(() => {
+    const tree = document.querySelector('[data-testid="file-explorer-tree"]');
+    const r = tree?.getBoundingClientRect();
+    return `window ${window.innerWidth}x${window.innerHeight}, tree ${r === undefined ? 'absent' : `${r.width}x${r.height}`}`;
+  })}, content ${JSON.stringify(original)}`);
   return async () => {
     await app.evaluate(({ BrowserWindow }, o) => {
       const bw = BrowserWindow.getAllWindows()[0]!;
@@ -187,18 +192,19 @@ test('PDF Find leaves no stray match outline after Next, Previous or a scroll (#
   /*
    * A view shorter than a page, as a macOS runner's window gives: a match on a page whose text is not laid out yet has
    * no place on the page until it is, so a step that only centres the page leaves the match, near the page's top,
-   * above the view. Each page here is 792px at Actual size, its match about 93px down.
+   * above the view. Each page here is 792px at Actual size, its match about 93px down. The PDF is opened from the tree
+   * before the window shrinks.
    */
+  const id = await openPdfPreview(win, 'needles.pdf');
   const restoreWindow = await setWindowHeight(shared!.app, win, 600);
   try {
-    await strayOutlines(win);
+    await strayOutlines(win, id);
   } finally {
     await restoreWindow();
   }
 });
 
-async function strayOutlines(win: Page): Promise<void> {
-  const id = await openPdfPreview(win, 'needles.pdf');
+async function strayOutlines(win: Page, id: string): Promise<void> {
   const bar = await find(win, id, 'needle');
   await expect(bar.getByTestId('find-count')).toHaveText(`1 of ${NEEDLE_PAGES}`, { timeout: 20_000 });
   const scroller = win.getByTestId(`preview-pdf-${id}`);
