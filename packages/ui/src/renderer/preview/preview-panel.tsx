@@ -848,8 +848,9 @@ export function PreviewPanel({
     // or a fold repaints through `refresh()` / `repaintFrames()`.
     const body = bodyHostRef.current;
     const repaint = (): void => controller.repaintFrames();
-    // #856 — a scroller INSIDE the body (a grid's) moves its text away from frames anchored to the body's content, so
-    // its scroll repaints them; the body's own scroll needs only `scrolled()`. Captured: a scroll event does not bubble.
+    // #856, #851 — a scroller INSIDE the body (a grid's, a PDF's pages) moves its text away from frames anchored to the
+    // body's content, so its scroll repaints them; the body's own scroll needs only `scrolled()`. Captured: a scroll
+    // event does not bubble.
     const scrolled = (event: Event): void => {
       if (event.target === body) controller.scrolled();
       else repaint();

@@ -558,6 +558,28 @@ describe('the match-frame layer (FR-074, R16)', () => {
     expect(frames.paints.at(-1)).toEqual([{ left: 50, top: 50, width: 20, height: 10, current: false }]);
   });
 
+  // #851 — a PDF page's text held for Find beyond the paint margin is laid out but `visibility: hidden`: it keeps client
+  // rects, and an outline drawn from them marked empty space where no match was drawn.
+  it('a match in text that is laid out but not drawn has no frame, and the rest still do', () => {
+    const { controller, frames } = over('<p><span class="held">foo</span> foo</p>');
+    // Geometry is handed out in the order ranges are measured: a held range that is never measured leaves the first set
+    // to the drawn one.
+    geometry.set('foo', [[rect(50, 50)], [rect(10, 20)]]);
+    // jsdom has no `checkVisibility`; Chromium answers false for an element under `visibility: hidden`.
+    const proto = Element.prototype as unknown as { checkVisibility?: (opts?: unknown) => boolean };
+    const original = proto.checkVisibility;
+    proto.checkVisibility = function (this: Element) {
+      return !this.classList.contains('held');
+    };
+    try {
+      controller.setQuery('foo', NONE);
+    } finally {
+      if (original === undefined) delete proto.checkVisibility;
+      else proto.checkVisibility = original;
+    }
+    expect(frames.paints.at(-1)).toEqual([{ left: 50, top: 50, width: 20, height: 10, current: false }]);
+  });
+
   it('an empty query paints no frames', () => {
     const { controller, frames } = over('<p>foo</p>');
     geometry.set('foo', [[rect(10, 20)]]);

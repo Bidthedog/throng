@@ -670,7 +670,9 @@ export function PdfBody({
     textLayers.current.delete(n);
     el.replaceChildren(document.createTextNode(held));
     el.dataset.findOnly = '';
-  }, []);
+    // #851 — the matches on the spans just replaced are found again in the held text, so no outline stays behind.
+    scheduleFindRefresh();
+  }, [scheduleFindRefresh]);
 
   /**
    * 082 FR-069 — page `n` has moved beyond the paint margin: its drawing, its text layer and the engine's data for it
