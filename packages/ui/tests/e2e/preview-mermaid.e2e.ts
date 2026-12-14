@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
-import { openApp, createProject, firstPanelId, cleanupTemp, type OpenApp } from './harness.js';
+import { openApp, createProject, firstPanelId, cleanupTemp, closePanelViaHeader, type OpenApp } from './harness.js';
 import { byTitle } from './helpers/titles.js';
 
 const FLOW = 'graph TD\n  Start[Begin here] --> Finish[Done]\n';
@@ -66,6 +66,21 @@ async function previewFromEditor(win: Page, file: string, text: string): Promise
   await expect(win.getByTestId(`editor-${editorId}`).locator('.cm-content')).toContainText(text, { timeout: 8000 });
   const button = win.getByTestId(`editor-preview-${editorId}`);
   await expect(button).toBeEnabled();
+  // The button must take a press where it is drawn, as it does for a person. In an editor squeezed narrower than its
+  // strip's controls, the button lies past the panel's edge: Playwright's click then scrolls the panel's overflow-hidden
+  // wrap to reach it, and the strip's clip (#862) hides the part that overflowed, so the click times out on
+  // "editor-panel-wrap intercepts pointer events". Fail on the cause instead, before the click.
+  await expect
+    .poll(
+      () =>
+        button.evaluate((b) => {
+          const r = b.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return hit !== null && b.contains(hit);
+        }),
+      { timeout: 5000, message: `the editor's Preview button is not where a press lands: the editor panel is narrower than its status strip's controls` },
+    )
+    .toBe(true);
   await button.click();
   // 075 (2026-11-20) — under Last Active the button reuses the preview already open rather than adding one, so
   // the panel is found by its title (054 FR-005a: the full file name), whether it is new or reused.
@@ -139,6 +154,11 @@ test('MT-05: a large real-world flowchart in a folder with a space and capitals 
   // "Catalog Service" is two <tspan>s whose text joins with no space ("CatalogService" on hosted Linux).
   await expect(svg).toContainText(/Catalog\s*Service/);
   await expect(win.getByTestId(`preview-mermaid-notice-${id}`)).toHaveCount(0);
+  // Close the panel this test added. Left open, it is a third panel beside the editor and the Markdown preview, and in a
+  // hosted macOS runner's small window it squeezes the editor narrower than its status strip's controls, which puts the
+  // Preview button the next test presses past the panel's edge.
+  await closePanelViaHeader(win, id);
+  await expect(win.getByTestId(`panel-handle-${id}`)).toHaveCount(0);
 });
 
 test('MT-01: a followed #heading below drawing diagrams ends at the top of the body once they have drawn', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
