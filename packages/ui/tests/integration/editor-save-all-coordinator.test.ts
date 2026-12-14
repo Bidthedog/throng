@@ -5,6 +5,7 @@
  * Layer: integration — real files on disk through the real coordinator; the writes are the claim.
  */
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -70,6 +71,37 @@ describe('a window closing with auto-save on (FR-109)', () => {
 
     expect(await onDisk('otherWindow')).toBe('new otherWindow\n');
     expect(await onDisk('shown')).toBe('old\n');
+  });
+
+  it('does not re-create a file deleted while its editor was open (#883)', async () => {
+    autoSaveOn = true;
+    const path = join(root, 'deleted.txt');
+    await writeFile(path, 'kept in the editor\n');
+    files.deleted = path;
+    metas.deleted = meta('deleted', 'w2', 't9', 'A', path);
+    await coord.load(metas.deleted);
+    await rm(path);
+    coord.markDeleted([path]);
+    expect(coord.getContent('deleted')).toMatchObject({ fileMissing: true, dirty: true });
+
+    await coord.flushAutoSaveFor('w2');
+
+    expect(existsSync(path)).toBe(false);
+    expect(await onDisk('otherWindow')).toBe('new otherWindow\n');
+  });
+
+  it('does not write remembered text to a path that could not be read at launch (#883)', async () => {
+    autoSaveOn = true;
+    const path = join(root, 'never-read.txt');
+    files.neverRead = path;
+    metas.neverRead = meta('neverRead', 'w2', 't9', 'A', path);
+    coord.register(metas.neverRead, '', { unloadable: true });
+    await coord.restoreRecovered('neverRead', 'text from the recovery snapshot\n');
+    expect(coord.getContent('neverRead')).toMatchObject({ dirty: true });
+
+    await coord.flushAutoSaveFor('w2');
+
+    expect(existsSync(path)).toBe(false);
   });
 
   it('writes nothing when auto-save is off', async () => {
