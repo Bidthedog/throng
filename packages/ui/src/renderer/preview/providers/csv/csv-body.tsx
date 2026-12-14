@@ -157,7 +157,7 @@ type GridEditAnswer =Awaited<ReturnType<NonNullable<NonNullable<NonNullable<Wind
 const CSV_PREVIEW_LABEL = previewPanelTypeLabel(SHIPPED_PREVIEW_PROVIDERS.get('csv') ?? { displayName: 'CSV' });
 
 export function CsvBody(props: PreviewBodyProps): ReactElement {
-  const { panelId, content, filePath, projectRoot, providerSettings, cellDialogChoice, wrapChoice, lockFirstRowChoice, lockFirstColumnChoice, registerGoTo, navigationSeq, syncLine, syncEcho, onTopLineChange, onTopLineRead, syncMark: syncMarkProp, syncMarkSource, onDrawn, onViewStateCapture, onOpenInEditor, onCopyCapped, gridToggles, zoom = 1 } = props;
+  const { panelId, content, filePath, projectRoot, providerSettings, cellDialogChoice, wrapChoice, lockFirstRowChoice, lockFirstColumnChoice, registerGoTo, navigationSeq, syncLine, syncEcho, syncCaret, onTopLineChange, onTopLineRead, syncMark: syncMarkProp, syncMarkSource, onDrawn, onViewStateCapture, onOpenInEditor, onCopyCapped, gridToggles, zoom = 1 } = props;
   const text = content.kind === 'text' ? content.text : '';
   const parsed = useCsvModel(text);
   const run = usePreviewState(panelId);
@@ -629,7 +629,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
 
   // FR-043a — Ctrl+G and the menus' Go to Row… open the shared Go to dialog for rows.
   // 073 FR-033c — scroll in step with the linked text editor, as a Markdown preview does.
-  const gridSync = useCsvScrollSync(gridRef, parsed, { syncLine, syncEcho, onTopLineChange, onTopLineRead });
+  const gridSync = useCsvScrollSync(gridRef, parsed, { syncLine, syncEcho, syncCaret, onTopLineChange, onTopLineRead });
   const syncMark = useSyncMarkFrom(syncMarkSource, syncMarkProp);
   const markedRow = useMemo(
     () => {

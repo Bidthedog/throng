@@ -274,10 +274,23 @@ export class BlockIndex {
       scroller.scrollTop = 0;
       return;
     }
+    const target = this.shownBlockFor(line);
+    if (target === null) return;
+    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  }
+
+  /**
+   * #854 — the block a sync scroll puts `line` in: the deepest shown block on the nearest line at or before it, the
+   * first block for a line above every block. `null` for a body with no shown blocks.
+   */
+  shownBlockFor(line: number): HTMLElement | null {
     const built = this.ensure();
-    if (built === null || built.shown.length === 0) return;
-    const { shown } = built;
-    // The LAST shown block whose line is at or before `line` (ties go to the later, the deeper).
+    if (built === null || built.shown.length === 0) return null;
+    return built.shown[this.lastShownAtOrBefore(built.shown, line)]!.el;
+  }
+
+  /** The position in `shown` of the LAST block whose line is at or before `line` (ties go to the later, the deeper). */
+  private lastShownAtOrBefore(shown: Entry[], line: number): number {
     let lo = 0;
     let hi = shown.length;
     while (lo < hi) {
@@ -285,7 +298,25 @@ export class BlockIndex {
       if (shown[mid]!.line > line) hi = mid;
       else lo = mid + 1;
     }
-    const target = shown[Math.max(0, lo - 1)]!;
-    scroller.scrollTop += target.el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    return Math.max(0, lo - 1);
+  }
+
+  /**
+   * #854 — where `line`'s block starts in `scroller`'s viewport (px below its top edge), its height, the viewport's
+   * height, and how far through the block's source lines `line` is (0 at its first; the last block, or a line before
+   * every block, reads 0). `null` for a body with no shown blocks.
+   */
+  lineOffset(scroller: HTMLElement, line: number): { offset: number; height: number; viewport: number; within: number } | null {
+    const built = this.ensure();
+    if (built === null || built.shown.length === 0) return null;
+    const { shown } = built;
+    const at = this.lastShownAtOrBefore(shown, line);
+    const entry = shown[at]!;
+    let next: number | null = null;
+    for (let i = at + 1; i < shown.length && next === null; i += 1) if (shown[i]!.line > entry.line) next = shown[i]!.line;
+    const within = next === null || line <= entry.line ? 0 : Math.min(1, (line - entry.line) / (next - entry.line));
+    const box = scroller.getBoundingClientRect();
+    const rect = entry.el.getBoundingClientRect();
+    return { offset: rect.top - box.top, height: rect.height, viewport: box.height, within };
   }
 }

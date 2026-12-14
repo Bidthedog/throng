@@ -14,6 +14,7 @@ import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetEditorScrollStore,
+  editorCaretOf,
   editorCentreLineOf,
   editorDocLinesOf,
   editorTopLineOf,
@@ -527,5 +528,61 @@ describe('073 T075 — the centre line costs nothing until a sync mark asks for 
     const relay = attachEditorScrollRelay(fake.view, 'ed-1', frames);
     relay.dispose();
     expect(editorCentreLineOf('ed-1')).toBeNull();
+  });
+});
+
+/**
+ * #854 — the caret, for a preview its line anchors. A view of 20px lines in a 400px viewport (twenty lines on screen),
+ * whose caret sits on line `caret` (0-based): the caret's row is drawn `(caret - top) * 20` px down.
+ */
+function caretView(opts: { top: number; caret: number }) {
+  const fake = fakeView({ top: opts.top });
+  const model = Object.assign(fake.model, { caret: opts.caret });
+  const view = fake.view as RelayView & { state: RelayView['state'] & { selection: { main: { head: number } } } };
+  fake.view.scrollDOM.getBoundingClientRect = () => ({ top: 0, left: 0, height: 400 }) as never;
+  Object.defineProperty(view.state, 'selection', { get: () => ({ main: { head: model.caret } }) });
+  view.state.doc.lineAt = ((pos: number) => ({ number: pos + 1, from: pos })) as never;
+  view.coordsAtPos = (pos: number) => ({ top: (pos - model.top) * 20, bottom: (pos - model.top) * 20 + 20 });
+  return { ...fake, model };
+}
+
+describe('#854 — the caret is published while it is on screen', () => {
+  it('as its 0-based line and the height its line has in the viewport, from attach', () => {
+    const fake = caretView({ top: 10, caret: 20 });
+    attachEditorScrollRelay(fake.view, 'ed-1', frames);
+    expect(editorCaretOf('ed-1')).toEqual({ line: 20, ratio: 0.5, fromSync: false });
+  });
+
+  it('a caret that moved with no scroll (an arrow key, a click) is republished at the next frame', () => {
+    const fake = caretView({ top: 10, caret: 20 });
+    const relay = attachEditorScrollRelay(fake.view, 'ed-1', frames);
+    fake.model.caret = 25;
+    relay.onUpdate({ docChanged: false, geometryChanged: false, selectionSet: true });
+    frames.frame();
+    expect(editorCaretOf('ed-1')).toEqual({ line: 25, ratio: 0.75, fromSync: false });
+  });
+
+  it('a scroll that takes the caret off screen publishes none', () => {
+    const fake = caretView({ top: 10, caret: 20 });
+    attachEditorScrollRelay(fake.view, 'ed-1', frames);
+    fake.userScroll(40);
+    frames.frame();
+    expect(editorCaretOf('ed-1')).toBeNull();
+    expect(editorTopLineOf('ed-1')).toEqual({ line: 40, fromSync: false });
+  });
+
+  it('while a preview’s request is settling, the caret it moved on screen is marked as the echo', () => {
+    const fake = caretView({ top: 10, caret: 20 });
+    const relay = attachEditorScrollRelay(fake.view, 'ed-1', frames);
+    relay.ready();
+    expect(requestEditorTopLine('ed-1', 15)).toBe(true);
+    fake.userScroll(15);
+    frames.frame();
+    expect(editorCaretOf('ed-1')).toEqual({ line: 20, ratio: 0.25, fromSync: true });
+  });
+
+  it('a view that cannot say where its caret is publishes none', () => {
+    attachEditorScrollRelay(fakeView({ top: 3 }).view, 'ed-1', frames);
+    expect(editorCaretOf('ed-1')).toBeNull();
   });
 });

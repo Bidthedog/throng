@@ -140,6 +140,45 @@ describe('the editor scrolls, the CSV follows (FR-033c, FR-113)', () => {
   });
 });
 
+describe('#854 — the caret on screen in the editor anchors the grid', () => {
+  const caret = (line: number, ratio: number, echo = false) => ({ line, ratio, echo });
+
+  it('puts the caret’s record as many visible rows down as the caret’s line is down the editor', () => {
+    const m = mount(plain(300));
+    // Twenty rows visible; the caret halfway down the editor, on line 120: record 120 is ten rows down the grid.
+    m.update({ syncLine: 100, syncCaret: caret(120, 0.5) });
+    expect(top).toBe(110 * ROW);
+  });
+
+  it('holds the grid when the editor’s top line moves under an edit or a save, the caret where it was', () => {
+    const m = mount(plain(300));
+    m.update({ syncLine: 100, syncCaret: caret(120, 0.5) });
+    m.update({ syncLine: 102, syncCaret: caret(120, 0.5) });
+    expect(top).toBe(110 * ROW);
+  });
+
+  it('follows the editor’s top line once the caret is off screen, and records an echo without scrolling', () => {
+    const m = mount(plain(300));
+    m.update({ syncLine: 100, syncCaret: caret(120, 0.5) });
+    m.update({ syncLine: 150, syncCaret: null });
+    expect(top).toBe(150 * ROW);
+    m.update({ syncLine: 150, syncCaret: caret(160, 0.5, true) });
+    expect(top).toBe(150 * ROW);
+    m.update({ syncLine: 150, syncCaret: caret(160, 0.5) });
+    expect(top).toBe(150 * ROW);
+  });
+
+  it('returns to the editor’s top line when the caret leaves the screen without that line moving', () => {
+    const m = mount(plain(300));
+    m.update({ syncLine: 100, syncCaret: null });
+    expect(top).toBe(100 * ROW);
+    m.update({ syncLine: 100, syncCaret: caret(120, 0.5) });
+    expect(top).toBe(110 * ROW);
+    m.update({ syncLine: 100, syncCaret: null });
+    expect(top).toBe(100 * ROW);
+  });
+});
+
 describe('the CSV scrolls, the editor follows (FR-033c, FR-121f)', () => {
   it('reports the first source line of the record now at the top, once the scroll settles', async () => {
     const m = mount(plain(300), { syncLine: 0 });

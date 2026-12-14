@@ -6,7 +6,14 @@
  * body and the chrome only feed them (`preview-scroll-sync.test.ts`, `preview-scroll-pairing.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
-import { pairStart, placeOnStep, shouldDrive, shouldFollow } from '../../src/renderer/preview/scroll-sync-policy.js';
+import {
+  caretBlockOffset,
+  caretMoved,
+  pairStart,
+  placeOnStep,
+  shouldDrive,
+  shouldFollow,
+} from '../../src/renderer/preview/scroll-sync-policy.js';
 
 const TOP = { line: 0, offsetRatio: 0 } as const;
 const PLACE = { line: 40, offsetRatio: 0.25 } as const;
@@ -93,4 +100,45 @@ describe('P4 shouldFollow / shouldDrive — the same block is already there (FR-
       expect(decide({ previewTopBlock: 0, editorLineBlock: 20 })).toBe(true);
     });
   }
+});
+
+describe('#854 caretMoved — whether the editor’s caret asks the preview to move', () => {
+  const caret = { line: 30, ratio: 0.5, echo: false };
+
+  it('a first caret, a new line or a new height → true; the same caret again → false', () => {
+    expect(caretMoved(caret, null)).toBe(true);
+    expect(caretMoved(caret, { line: 20, ratio: 0.5 })).toBe(true);
+    expect(caretMoved(caret, { line: 30, ratio: 0.25 })).toBe(true);
+    expect(caretMoved(caret, { line: 30, ratio: 0.5 })).toBe(false);
+  });
+
+  it('an echo (the editor followed the preview) → false, whatever moved', () => {
+    expect(caretMoved({ ...caret, echo: true }, null)).toBe(false);
+    expect(caretMoved({ ...caret, echo: true }, { line: 2, ratio: 0 })).toBe(false);
+  });
+});
+
+describe('#854 caretBlockOffset — where the caret’s block starts in the preview', () => {
+  it('at the height the caret’s line has in the editor', () => {
+    expect(caretBlockOffset({ ratio: 0, viewport: 400, block: 40 })).toBe(0);
+    expect(caretBlockOffset({ ratio: 0.5, viewport: 400, block: 40 })).toBe(200);
+  });
+
+  it('a block that fits the viewport is kept wholly on screen', () => {
+    expect(caretBlockOffset({ ratio: 1, viewport: 400, block: 40 })).toBe(360);
+    expect(caretBlockOffset({ ratio: 0.9, viewport: 400, block: 200 })).toBe(200);
+    // The caret halfway through a 200px block, near the editor's top: the block's top would sit above the edge.
+    expect(caretBlockOffset({ ratio: 0.1, viewport: 400, block: 200, within: 0.5 })).toBe(0);
+    expect(caretBlockOffset({ ratio: 0.5, viewport: 400, block: 200, within: 0.5 })).toBe(100);
+  });
+
+  it('in a block taller than the viewport, the caret’s place in it sits at the caret’s height', () => {
+    expect(caretBlockOffset({ ratio: 0.5, viewport: 400, block: 1000 })).toBe(200);
+    expect(caretBlockOffset({ ratio: 0.5, viewport: 400, block: 1000, within: 0.6 })).toBe(-400);
+  });
+
+  it('a ratio out of range is clamped to the viewport', () => {
+    expect(caretBlockOffset({ ratio: -1, viewport: 400, block: 40 })).toBe(0);
+    expect(caretBlockOffset({ ratio: 3, viewport: 400, block: 40 })).toBe(360);
+  });
 });

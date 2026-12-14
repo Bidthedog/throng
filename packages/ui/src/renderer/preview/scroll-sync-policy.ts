@@ -37,6 +37,41 @@ export function shouldDrive({ previewTopBlock, editorLineBlock }: BlockPair): bo
   return previewTopBlock !== null && editorLineBlock !== null && previewTopBlock !== editorLineBlock;
 }
 
+/**
+ * #854 — the editor's caret as a synchronised preview is handed it: the caret's line (0-based), where that line sits in
+ * the editor's viewport (`ratio`, 0 at the top, 1 at the bottom), and whether it moved there only because the editor
+ * followed this preview (`echo`). `null` while the caret is off screen in the editor.
+ */
+export interface SyncCaret {
+  line: number;
+  ratio: number;
+  echo: boolean;
+}
+
+/**
+ * #854 — whether a caret handed down asks the preview to move: a caret on a different line, or at a different height in
+ * the editor (the editor scrolled under it), and not an echo. `applied` is the last caret placed or recorded.
+ */
+export function caretMoved(caret: SyncCaret, applied: { line: number; ratio: number } | null): boolean {
+  if (caret.echo) return false;
+  return applied === null || applied.line !== caret.line || applied.ratio !== caret.ratio;
+}
+
+/**
+ * #854 — how far down the preview's viewport (px) the caret's block starts, so the caret's place in it sits at the
+ * height the caret's line has in the editor. `within` is how far through the block's source lines the caret's line
+ * is, read as the same fraction of the block's height. A block that fits the viewport is kept wholly on screen; a
+ * taller one keeps the caret's place at that height, its top and bottom wherever that puts them.
+ */
+export function caretBlockOffset(a: { ratio: number; viewport: number; block: number; within?: number }): number {
+  const ratio = Math.min(1, Math.max(0, a.ratio));
+  const block = Math.max(0, a.block);
+  const within = Math.min(1, Math.max(0, a.within ?? 0));
+  const offset = ratio * a.viewport - within * block;
+  if (block > a.viewport) return offset;
+  return Math.min(Math.max(0, offset), a.viewport - block);
+}
+
 export type StepPlacement = { kind: 'editorLine'; line: number } | { kind: 'restore'; place: unknown } | { kind: 'top' };
 
 /**

@@ -2047,8 +2047,9 @@ export function useEditor(params: UseEditorParams): void {
 
     const updateListener = EditorView.updateListener.of((update) => {
       // 044 FR-121f — the top line can change with no scroll event (lines inserted above the viewport,
-      // a reflow at the top). Its own guard, above the one below, which it must never widen.
-      if (update.docChanged || update.geometryChanged) scrollRelay?.onUpdate(update);
+      // a reflow at the top). Its own guard, above the one below, which it must never widen. #854 — a caret that
+      // moved with no scroll is published too, for a preview the caret's line anchors.
+      if (update.docChanged || update.geometryChanged || update.selectionSet) scrollRelay?.onUpdate(update);
       /*
        * #755 — the link the keyboard caret sits in keeps the link popup up, as a focused link does in a preview.
        * It is the link the Open Link chord would follow (FR-044: one empty caret inside a link), and only while
