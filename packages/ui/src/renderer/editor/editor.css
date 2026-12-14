@@ -131,6 +131,12 @@
      unclickable on screen. Truncation is the LABEL's job (below), not the strip's. */
   position: relative;
   z-index: 5;
+  /* #862 — the strip takes the pointer inside its own box and nowhere else. Positioned and painted after the scroller
+     above it, it otherwise took the scroller's last pixel: at zoom 1 for a pointer between device pixels, and a whole
+     device row at a fractional zoom or display scale. A press on the bottom of the editor's or a grid's horizontal
+     scrollbar landed on the strip instead of starting a drag. A clip path is hit-tested at the box's exact edge. It also clips what overflows, so it is lifted while a
+     picker that pops upward out of the strip is open (the rule below). */
+  clip-path: inset(0);
   background: var(--throng-colour-editorStatusStripBg, #151a23);
   color: var(--throng-colour-editorStatusStripFg, #a7b4c8);
   border-top: 1px solid var(--throng-colour-border, #2a3344);
@@ -139,6 +145,13 @@
      the same rule 012's active-panel indicator uses, read from 012's own classes
      rather than re-derived (FR-010g). */
   opacity: 0.55;
+}
+
+/* #862 — the language and encoding pickers both carry `language-picker` and draw above the strip, so the strip's
+   clip comes off while one is open. The scrollbar row it then shares again is under an open picker the user is busy
+   with. */
+.editor-status-strip:has(.language-picker) {
+  clip-path: none;
 }
 
 /* 054 FR-078 — the maximised panel's strip, painted in the panel's border colour, names Focus Mode centred.
