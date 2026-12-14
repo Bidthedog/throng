@@ -36,7 +36,7 @@ export interface CachedModel {
 export function cacheModel(host: HTMLElement): CachedModel {
   const model = buildPreviewTextModel(host as unknown as TextModelNode);
   const byNode = new Map<Node, { from: number; to: number }>();
-  for (const e of model.entries) byNode.set(e.node as unknown as Node, { from: e.from, to: e.to });
+  for (const e of model.entries) if (e.node !== undefined) byNode.set(e.node as unknown as Node, { from: e.from, to: e.to });
   return { model, byNode };
 }
 
@@ -79,6 +79,8 @@ export function offsetOfPoint(cache: CachedModel, node: Node, offset: number): n
   point.setStart(node, offset);
   point.collapse(true);
   for (const e of cache.model.entries) {
+    // A text source's block (#875, a grid's cells) has no node of its own; a grid takes no text selection.
+    if (e.node === undefined) continue;
     const textNode = e.node as unknown as Node;
     // A cached node the DOM has since replaced (a layout pass re-wrapping tokens, a normalize) is in another
     // tree, and comparePoint throws WrongDocumentError for it — skip it rather than throw out of the frame.
