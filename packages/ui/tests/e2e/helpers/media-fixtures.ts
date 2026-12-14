@@ -22,6 +22,25 @@ export function longPdf(pages: number): string {
   return `%PDF-1.4\n${body}\ntrailer\n<< /Root 1 0 R /Size ${objects.length + 1} >>\n%%EOF\n`;
 }
 
+/**
+ * A Letter-sized PDF whose page `n` carries the lines `pages[n - 1]`, one under another from the top, in 24pt Helvetica.
+ * Hand-written as {@link longPdf} is: PDF.js rebuilds the xref.
+ */
+export function linesPdf(pages: readonly (readonly string[])[]): string {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const kids: string[] = [];
+  for (const lines of pages) {
+    const page = objects.length + 1;
+    const stream = lines.map((line, i) => `BT /F1 24 Tf 72 ${720 - i * 48} Td (${line}) Tj ET`).join('\n');
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${page + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    kids.push(`${page} 0 R`);
+  }
+  objects[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`;
+  const body = objects.map((o, i) => `${i + 1} 0 obj\n${o}\nendobj`).join('\n');
+  return `%PDF-1.4\n${body}\ntrailer\n<< /Root 1 0 R /Size ${objects.length + 1} >>\n%%EOF\n`;
+}
+
 function chunk(type: string, data: Buffer): Buffer {
   const head = Buffer.alloc(4);
   head.writeUInt32BE(data.length);
