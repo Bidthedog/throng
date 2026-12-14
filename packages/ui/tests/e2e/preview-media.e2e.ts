@@ -391,23 +391,31 @@ test('a fitted SVG holds still at an app zoom whose rounding overflows it, and r
       // 49240695126) saw one refit after the 600 ms hold above, 0.01875 then 0.07875 with no scrollbar either time: a
       // late relayout that moved the viewport, which a picture must follow. A window in which the box moved is sampled
       // again; a picture that refits without end inside a still box still shows two states and fails.
-      const seen = await frame.evaluate(async (f) => {
+      const { seen, trace } = await frame.evaluate(async (f) => {
         const vp = f.querySelector('.preview-diagram-frame__viewport') as HTMLElement;
         const box = (): string => { const r = vp.getBoundingClientRect(); return `${r.width}x${r.height}`; };
+        const t0 = performance.now();
+        // Each distinct state with when it was first seen, the viewport's inner and outer size and the window's width:
+        // printed on every run, so a refit shows what moved with it.
+        const trace: string[] = [];
         let states = new Set<string>();
         for (let attempt = 0; attempt < 10; attempt++) {
           states = new Set<string>();
           const from = box();
           let moved = false;
           for (let i = 0; i < 20; i++) {
-            states.add(`${f.getAttribute('data-scale')} ${vp.offsetWidth - vp.clientWidth}x${vp.offsetHeight - vp.clientHeight}`);
+            const state = `${f.getAttribute('data-scale')} ${vp.offsetWidth - vp.clientWidth}x${vp.offsetHeight - vp.clientHeight}`;
+            if (!states.has(state)) trace.push(`${Math.round(performance.now() - t0)}ms ${state} inner ${vp.clientWidth}x${vp.clientHeight} box ${box()} window ${window.innerWidth}x${window.innerHeight}`);
+            states.add(state);
             if (box() !== from) moved = true;
             await new Promise((r) => setTimeout(r, 40));
           }
           if (!moved && box() === from) break;
+          trace.push(`${Math.round(performance.now() - t0)}ms box moved from ${from} to ${box()}, sampling again`);
         }
-        return [...states];
+        return { seen: [...states], trace };
       });
+      console.log(`[fitted SVG] app zoom ${factor}: ${trace.join(' | ')}`);
       expect(seen, `app zoom ${factor}: one scale, no scrollbar`).toHaveLength(1);
       expect(seen[0], `app zoom ${factor}: no scrollbar`).toMatch(/ 0x0$/);
     }
