@@ -23,4 +23,6 @@ export const DAEMON_TYPES = {
   OwnedShells: Symbol.for('throng:OwnedShellLedger'),
   /** 082 FR-026: owner-only endpoints. */
   EndpointSecurity: Symbol.for('throng:IEndpointSecurity'),
+  /** Whether this component runs elevated: an elevated one serves elevated clients only (#880). */
+  Elevation: Symbol.for('throng:IElevationState'),
 } as const;

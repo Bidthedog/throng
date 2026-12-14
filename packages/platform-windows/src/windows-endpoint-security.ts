@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import process from 'node:process';
-import { EndpointAbsentError, logCaught, type EndpointOptions, type IEndpointSecurity } from '@throng/core';
+import { EndpointAbsentError, logCaught, logExpected, type EndpointOptions, type IEndpointSecurity } from '@throng/core';
 
 /** Every instance of the pipe was busy for the whole wait: who serves it was not asked, so nothing is known (082 FR-027). */
 export class PipeBusyError extends Error {
@@ -66,6 +66,7 @@ const require = createRequire(import.meta.url);
 const TOKEN_QUERY = 0x0008;
 const TOKEN_ADJUST_DEFAULT = 0x0080;
 const TOKEN_USER = 1;
+const TOKEN_OWNER = 4;
 const TOKEN_DEFAULT_DACL = 6;
 const GENERIC_ALL = 0x10000000;
 const ACL_REVISION = 2;
@@ -101,6 +102,10 @@ interface Win32Security {
   openProcessToken(process: Pointer, access: number, token: Pointer[]): number;
   getTokenInformation(token: Pointer, infoClass: number, info: Buffer | null, length: number, returned: number[]): number;
   setDefaultDacl(token: Pointer, infoClass: number, info: { DefaultDacl: Buffer | Pointer }, length: number): number;
+  /** SetTokenInformation(TokenOwner): the owner the token gives what it creates. */
+  setOwner(token: Pointer, infoClass: number, info: { Owner: Pointer }, length: number): number;
+  /** `sizeof(TOKEN_OWNER)`. */
+  readonly ownerSize: number;
   initializeAcl(acl: Buffer, length: number, revision: number): number;
   addAccessAllowedAce(acl: Buffer, revision: number, mask: number, sid: Pointer): number;
   convertStringSid(text: string, sid: Pointer[]): number;
@@ -125,6 +130,7 @@ function win32(): Win32Security {
   const kernel32 = koffi.load('kernel32.dll');
   const advapi32 = koffi.load('advapi32.dll');
   const defaultDacl = koffi.struct({ DefaultDacl: 'void *' });
+  const owner = koffi.struct({ Owner: 'void *' });
   bound = {
     getCurrentProcess: kernel32.func('void *GetCurrentProcess()'),
     closeHandle: kernel32.func('int CloseHandle(void *handle)'),
@@ -140,12 +146,14 @@ function win32(): Win32Security {
     // `info` is a plain pointer: a Buffer passes its own memory, and null asks only for the size.
     getTokenInformation: advapi32.func('int GetTokenInformation(void *token, int infoClass, void *info, uint32_t length, _Out_ uint32_t *returned)'),
     setDefaultDacl: advapi32.func('SetTokenInformation', 'int', ['void *', 'int', koffi.pointer(defaultDacl), 'uint32_t']),
+    setOwner: advapi32.func('SetTokenInformation', 'int', ['void *', 'int', koffi.pointer(owner), 'uint32_t']),
     initializeAcl: advapi32.func('int InitializeAcl(void *acl, uint32_t length, uint32_t revision)'),
     addAccessAllowedAce: advapi32.func('int AddAccessAllowedAce(void *acl, uint32_t revision, uint32_t mask, void *sid)'),
     convertStringSid: advapi32.func('int ConvertStringSidToSidW(str16 text, _Out_ void **sid)'),
     equalSid: advapi32.func('int EqualSid(void *a, void *b)'),
     leadingPointer: (buffer) => koffi.decode(buffer, 'void *') as Pointer,
     defaultDaclSize: koffi.sizeof(defaultDacl) as number,
+    ownerSize: koffi.sizeof(owner) as number,
   } satisfies Win32Security;
   return bound;
 }
@@ -226,7 +234,9 @@ function restrictNewObjectsToCurrentUser(api: Win32Security, elevatedClientsOnly
     if (api.setDefaultDacl(token, TOKEN_DEFAULT_DACL, { DefaultDacl: acl }, api.defaultDaclSize) === 0) {
       throw new Error(`SetTokenInformation(TokenDefaultDacl) failed (error ${api.getLastError()})`);
     }
+    const restoreOwner = elevatedClientsOnly ? ownNewObjectsAsAdministrators(api, token) : undefined;
     return () => {
+      restoreOwner?.();
       try {
         withToken(api, api.getCurrentProcess(), TOKEN_ADJUST_DEFAULT, (again) => {
           // Read from `previous` here, so the buffer the pointer leads into is alive for the call.
@@ -239,6 +249,52 @@ function restrictNewObjectsToCurrentUser(api: Win32Security, elevatedClientsOnly
       }
     };
   });
+}
+
+/**
+ * #880: who may use a named pipe made with no security descriptor of its own, which is how Node makes one, is decided by
+ * the pipe's owner, not by the token's default DACL. Such a pipe takes the named pipe default (CreateNamedPipeW, its
+ * lpSecurityAttributes): full control to SYSTEM, Administrators and the creator owner, read to Everyone and Anonymous.
+ * Windows usually makes an administrator's objects owned by Administrators, but not always (a policy, or the built-in
+ * Administrator account, can make the user the owner), and an owner that is the user hands full control to every
+ * normal-rights process of the same account. So, for an endpoint only elevated clients may use, the owner is set to
+ * Administrators for the creation: a normal-rights process then holds read access at most, and cannot send a request.
+ *
+ * Returns the function that puts the previous owner back, or nothing when the owner could not be changed: a token that
+ * holds Administrators deny-only (the de-elevated terminal host) cannot name it as owner, and that endpoint keeps the
+ * owner it had.
+ */
+function ownNewObjectsAsAdministrators(api: Win32Security, token: Pointer): (() => void) | undefined {
+  let previous: Buffer;
+  try {
+    // TOKEN_OWNER.Owner points into this buffer, so the buffer is what the restore passes back.
+    previous = tokenInformation(api, token, TOKEN_OWNER);
+  } catch (error) {
+    logCaught('windows-endpoint-security: read the default owner', error);
+    return undefined;
+  }
+  // The token copies the SID, so it may be released once this returns.
+  const changed = withWellKnownSid(api, ADMINISTRATORS, (sid) => api.setOwner(token, TOKEN_OWNER, { Owner: sid }, api.ownerSize) !== 0);
+  if (!changed) {
+    logExpected(
+      'windows-endpoint-security: own the endpoint as Administrators',
+      'a token that holds Administrators deny-only cannot name it as owner; the endpoint keeps its default owner',
+      new Error(`SetTokenInformation(TokenOwner) failed (error ${api.getLastError()})`),
+    );
+    return undefined;
+  }
+  return () => {
+    try {
+      withToken(api, api.getCurrentProcess(), TOKEN_ADJUST_DEFAULT, (again) => {
+        // Read from `previous` here, so the buffer the pointer leads into is alive for the call.
+        if (api.setOwner(again, TOKEN_OWNER, { Owner: api.leadingPointer(previous) }, api.ownerSize) === 0) {
+          throw new Error(`SetTokenInformation(TokenOwner) restore failed (error ${api.getLastError()})`);
+        }
+      });
+    } catch (error) {
+      logCaught('windows-endpoint-security: restore the default owner', error);
+    }
+  };
 }
 
 function pipeServerIsCurrentUser(api: Win32Security, address: string): boolean {

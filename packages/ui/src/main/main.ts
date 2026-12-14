@@ -1084,10 +1084,16 @@ if (isPrimaryInstance)
    * Nothing reported any of it. One function, so the two can never differ again.
    */
   const peerGate = container.get<DaemonPeerGate>(UI_TYPES.DaemonPeerGate);
+  /*
+   * #880: an elevated background component serves elevated clients only, and it outlives the elevated throng that
+   * started it. A normal launch on Windows that meets one is refused like any other, and only it can be meeting that
+   * one, so its notice says what resolves it.
+   */
+  const unreachable = { elevatedMayHoldIt: process.platform === 'win32' && !platform.elevation().isElevated() };
   // 082 FR-029: one notice, at once, that throng could not reach its own background component.
-  peerGate.setOnRefused(() => broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:daemon:unreachable', null));
+  peerGate.setOnRefused(() => broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:daemon:unreachable', unreachable));
   // 082 FR-029: the state lives here; a window that opens after the refusal asks for it when it subscribes.
-  ipcMain.handle('throng:daemon:unreachableNow', () => peerGate.isRefused());
+  ipcMain.handle('throng:daemon:unreachableNow', () => (peerGate.isRefused() ? unreachable : null));
   // T244: the previous release named its endpoint from the user name; a daemon still on it is retired once, if it is ours.
   const legacyName = legacyPipeName(isDevInstance);
   const legacyEndpoint =

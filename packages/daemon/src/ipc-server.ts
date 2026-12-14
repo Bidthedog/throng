@@ -9,7 +9,7 @@ import {
   type JsonRpcRequest,
   type TerminalSubscribeParams,
 } from '@throng/ipc-contract';
-import type { IDaemonSettings } from '@throng/core';
+import type { IDaemonSettings, IElevationState } from '@throng/core';
 import { DAEMON_TYPES } from './tokens.js';
 import type { RpcRouter } from './rpc-router.js';
 import { TerminalEvents } from './terminal-events.js';
@@ -40,6 +40,12 @@ export class IpcServer {
     private readonly terminalEvents: TerminalEvents = new TerminalEvents(),
     // 082 FR-026: the endpoint is made owner-only through the platform seam. Absent only in tests that bind a throwaway endpoint.
     @inject(DAEMON_TYPES.EndpointSecurity) @optional() private readonly security?: IEndpointSecurity,
+    /*
+     * #880: an elevated component starts "run as admin" terminals on request, so a normal-rights process of the same
+     * account must not be able to send it one. An endpoint the user owns would let it, and gain administrator rights
+     * with no UAC prompt. Absent only in tests, which run the component unelevated.
+     */
+    @inject(DAEMON_TYPES.Elevation) @optional() private readonly elevation?: IElevationState,
   ) {}
 
   async start(): Promise<void> {
@@ -68,7 +74,7 @@ export class IpcServer {
       void clearStaleSocket(address)
         .then(() => {
           if (this.security === undefined) server.listen(address, onListening);
-          else listenOwnerOnly(this.security, server, address, onListening);
+          else listenOwnerOnly(this.security, server, address, onListening, { elevatedClientsOnly: this.elevation?.isElevated() === true });
         })
         .catch((error: unknown) => {
           logCaught('ipc-server: listen', error); // the start fails with this error; recorded where it arose
