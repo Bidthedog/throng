@@ -296,7 +296,8 @@ export class FilesService {
     let bracketOpen = false;
     try {
       const abs = this.absOf(relPath);
-      if (!(await this.within(abs))) return { error: OUTSIDE };
+      // A rename changes the entry, never what a link points at, so the entry is what is confined (#889).
+      if (!(await this.entryWithin(abs))) return { error: OUTSIDE };
       // Renaming to the current name is a success no-op — the exists-check would
       // otherwise wrongly report "already exists" (FR-070, belt-and-braces). It moved
       // nothing, so it announces nothing.
@@ -381,7 +382,9 @@ export class FilesService {
       for (const rel of srcRelPaths) {
         if (rel === '') return { error: 'That is the project folder itself, so it was not moved.' };
         const srcAbs = this.absOf(rel);
-        const srcReal = await this.fs.realpath(srcAbs);
+        // The entry moves, not what a link points at: a link to a folder outside the project, or a dangling one, is an
+        // item of the project and moves as the link (#889).
+        const srcReal = await entryRealPath(this.fs, srcAbs);
         // Dropping an item onto its OWN current folder is a no-op — never the
         // "already exists" error (FR-080). A drop into a different folder still
         // collision-checks below.
@@ -429,10 +432,11 @@ export class FilesService {
       const abs = this.absOf(rel);
       try {
         // Existence first: an item already removed (a selected parent folder was
-        // deleted before it) is a no-op, not a failure — and `within` runs realpath
-        // which would otherwise throw on the now-missing path.
+        // deleted before it) is a no-op, not a failure — and the confinement check runs
+        // realpath on its folder, which would otherwise throw on the now-missing path.
+        // The ENTRY is confined, not its target: deleting a link removes the link (#889).
         if (!(await this.fs.exists(abs))) continue;
-        if (!(await this.within(abs))) {
+        if (!(await this.entryWithin(abs))) {
           failures.push(basename(abs));
           failedRel.push(rel);
           continue;
@@ -472,7 +476,8 @@ export class FilesService {
     try {
       const abs = this.absOf(relPath);
       if (!(await this.fs.exists(abs))) return false;
-      return await this.within(abs);
+      // The entry, as the operation being undone saw it: a link inside the project is there wherever it points (#889).
+      return await this.entryWithin(abs);
     } catch (error) {
       logExpected('files-service: check exists in project', 'a path removed between the existence check and resolving it reads as absent', error);
       return false;
@@ -688,6 +693,26 @@ export class FilesService {
     const real = await this.fs.realpath(abs);
     return isWithinRoot(rootReal, real);
   }
+
+  /**
+   * Is the ENTRY at `abs` inside the project — for an operation on the entry itself (delete, rename, move), which never
+   * reads through it? A link inside the root is an item of the project wherever it points, and a dangling one has no
+   * target to resolve at all; resolving `abs` itself judged both by their targets and refused them (#889).
+   */
+  private async entryWithin(abs: string): Promise<boolean> {
+    const rootReal = await this.fs.realpath(this.root as string);
+    const real = await entryRealPath(this.fs, abs);
+    // The root itself is no entry of the project (`x/..` normalises onto it).
+    return real !== rootReal && isWithinRoot(rootReal, real);
+  }
+}
+
+/**
+ * Where the entry at `abs` itself lives: its folder's real path joined with its own name, so the links on the way to it
+ * are resolved and the entry, when it is a link, is not followed (#889). A dangling link resolves like any other entry.
+ */
+export async function entryRealPath(fs: Pick<IFileSystem, 'realpath'>, abs: string): Promise<string> {
+  return join(await fs.realpath(dirname(abs)), basename(abs));
 }
 
 /**
