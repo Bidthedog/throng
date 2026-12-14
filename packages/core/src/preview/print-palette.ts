@@ -127,6 +127,8 @@ export const PRINT_PALETTE: Readonly<Record<string, string>> = Object.freeze({
   dropZonePreview: '#2563eb1f',
   gridSelection: '#2563eb38',
   pdfTextSelection: '#cfe0ff8c',
+  pdfSearchMatch: '#7f808459',
+  pdfSearchMatchCurrent: '#2563eb66',
   editorActiveLineTint: '#1a1d230f',
   editorFocusToggleOn: '#f5f6f838',
   syncMark: '#2563eb38',

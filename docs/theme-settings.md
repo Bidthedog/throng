@@ -1401,6 +1401,26 @@ Selected text in a PDF preview.
 
 A translucent colour: it ships as the Editor Selection at 55% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Editor Selection does not change it.
 
+### PDF Find Match Highlight
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.pdfSearchMatch`
+
+A word Find matches in a PDF preview, other than the current match.
+
+A translucent colour: it ships as the Search Match Border at 35% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Search Match Border does not change it. The page's own text is drawn beneath a match, so a colour near full opacity hides the word.
+
+### PDF Find Current Match Highlight
+
+**Cog › Themes › Main panel / workspace**
+
+`colours.pdfSearchMatchCurrent`
+
+The match Find is on in a PDF preview.
+
+A translucent colour: it ships as the Current Match Border at 40% opacity. Drag the opacity strip in its picker to make it stronger or fainter. Changing the Current Match Border does not change it. It is drawn over the PDF Find Match Highlight.
+
 ## Terminal
 
 ### Terminal Background

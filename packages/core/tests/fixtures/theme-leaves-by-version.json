@@ -205,6 +205,14 @@
         "colours.fileIconPdf"
       ],
       "removed": []
+    },
+    {
+      "version": 53,
+      "added": [
+        "colours.pdfSearchMatch",
+        "colours.pdfSearchMatchCurrent"
+      ],
+      "removed": []
     }
   ]
 }

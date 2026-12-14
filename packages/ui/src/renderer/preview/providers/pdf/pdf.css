@@ -201,6 +201,18 @@
   color: transparent;
 }
 
+/*
+ * #850 — a Find match lies over the canvas's own text, which is drawn beneath it: the search colours made for text drawn
+ * over them covered the word. The PDF's own match colours are translucent, so the word shows through.
+ */
+.preview-pdf__text span::highlight(throng-preview-match) {
+  background-color: var(--throng-colour-pdfSearchMatch);
+}
+
+.preview-pdf__text span::highlight(throng-preview-match-current) {
+  background-color: var(--throng-colour-pdfSearchMatchCurrent);
+}
+
 .preview-pdf__text br::selection {
   background: transparent;
 }

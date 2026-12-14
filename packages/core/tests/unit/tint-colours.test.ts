@@ -63,6 +63,8 @@ const PRE_750: Readonly<Record<string, readonly [string, number, string?, string
   dropZonePreview: ['accent', 12],
   gridSelection: ['accent', 22],
   pdfTextSelection: ['editorSelection', 55],
+  pdfSearchMatch: ['searchMatchBorder', 35],
+  pdfSearchMatchCurrent: ['searchMatchCurrentBorder', 40],
   editorActiveLineTint: ['editorFg', 6],
   editorFocusToggleOn: ['accentText', 22],
   syncMark: ['accent', 22],

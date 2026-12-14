@@ -46,6 +46,8 @@ What changed in each release of throng, written for someone deciding whether to 
   content at the height the line has in the editor, and keeps it there as you type and save, rather than jumping.
   ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#854](https://github.com/Bidthedog/throng/issues/854))
 - Expanding a category, or another change in the Projects or Sub-workspaces list, no longer fails when the background service is briefly busy. throng asks a second time and shows a busy mark while it waits, and saving no longer makes the service wait for the disk. A change that still gets no answer says so in plain words. ([guide](https://throng-ide.com/guide/troubleshooting/#the-background-service-is-slow-to-answer), [#860](https://github.com/Bidthedog/throng/issues/860))
+- Find in a PDF preview tints each match instead of covering it with a solid box, so the matched word stays readable.
+  The two tints are theme settings of their own, PDF Find Match Highlight and PDF Find Current Match Highlight. ([#850](https://github.com/Bidthedog/throng/issues/850))
 
 ## 1.0.0-beta5 — 2026-12-09
 

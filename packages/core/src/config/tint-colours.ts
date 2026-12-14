@@ -77,6 +77,9 @@ export const TINT_RULES: Readonly<Record<string, TintRule>> = Object.freeze({
   dropZonePreview: { from: 'accent', percent: 12, placement: WORKSPACE },
   gridSelection: { from: 'accent', percent: 22, placement: WORKSPACE },
   pdfTextSelection: { from: 'editorSelection', percent: 55, placement: WORKSPACE },
+  // #850 — a Find match in a PDF preview, drawn over the page's own text: translucent, so the word shows through.
+  pdfSearchMatch: { from: 'searchMatchBorder', percent: 35, placement: WORKSPACE },
+  pdfSearchMatchCurrent: { from: 'searchMatchCurrentBorder', percent: 40, placement: WORKSPACE },
 
   // The editor, and the scroll-sync mark it shares with the Markdown and CSV previews.
   editorActiveLineTint: { from: 'editorFg', percent: 6, placement: EDITOR },

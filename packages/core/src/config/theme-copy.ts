@@ -378,6 +378,14 @@ export const THEME_TOKEN_COPY: Record<string, TokenCopy> = {
     label: 'PDF Text Selection',
     description: 'Selected text in a PDF preview.',
   },
+  'colours.pdfSearchMatch': {
+    label: 'PDF Find Match Highlight',
+    description: 'A word Find matches in a PDF preview, other than the current match.',
+  },
+  'colours.pdfSearchMatchCurrent': {
+    label: 'PDF Find Current Match Highlight',
+    description: 'The match Find is on in a PDF preview.',
+  },
   'colours.editorActiveLineTint': {
     label: 'Editor Current Line Highlight',
     description: 'The band behind the line the cursor is on in an editor.',
