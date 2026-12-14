@@ -124,6 +124,9 @@ export class ElectronShellIntegration implements IShellIntegration {
   }
 
   async openFolder(path: string): Promise<void> {
+    // A folder is all this opens. Handed a file, `openPath` and `explorer.exe <path>` run it the way a
+    // double-click would, so a caller that mistook a file for a folder (#879) is refused here too.
+    if ((await this.statKind(path)) === 'file') throw new Error(`${path} is a file, not a folder`);
     // 082 FR-004: opening an application bundle would launch it, so it is shown selected in its parent instead.
     if (isApplicationBundle({ name: basename(path), isDirectory: true, mode: 0, header: new Uint8Array(0) }, this.bundleRule)) {
       const revealed = await this.revealInFileManager(path);

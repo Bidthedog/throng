@@ -135,6 +135,8 @@ function recordingShell(): ElectronShellLike & { calls: string[] } {
 
 const FILE = 'C:\\Users\\dev\\notes\\a.txt';
 const FOLDER = 'C:\\Users\\dev\\notes';
+/** The disk these tests stand on: FOLDER is a folder, every other path a file. `openFolder` refuses a file. */
+const diskKind = async (p: string): Promise<PathKind> => (p === FOLDER ? 'folder' : 'file');
 
 const CONFIRMED = {
   resolve: (id: string) => ({ kind: 'ok' as const, path: `C:\\Windows\\System32\\${id}.exe` }),
@@ -163,7 +165,7 @@ async function settle<T>(action: Promise<T>): Promise<T> {
 describe.skipIf(skipUnlessWindows('routes through the Windows de-elevated launcher, which only Windows selects'))('T217 / SI5 — behavioural: the app\u2019s integration, as the composition builds it', () => {
   it('with NO overrides and an elevated host, all three actions go through the de-elevating launcher', async () => {
     const shell = recordingShell();
-    const integration = factory()(shell, { statKind: async (p) => (p === FOLDER ? 'folder' : 'file'), programs: CONFIRMED });
+    const integration = factory()(shell, { statKind: diskKind, programs: CONFIRMED });
 
     await settle(integration.revealInFileManager(FILE));
     await settle(integration.openFolder(FOLDER));
@@ -181,7 +183,7 @@ describe.skipIf(skipUnlessWindows('routes through the Windows de-elevated launch
     const shell = recordingShell();
     const launched: string[] = [];
     const integration = factory()(shell, {
-      statKind: async () => 'file',
+      statKind: diskKind,
       launcher: { isAvailable: () => true, launch: (file) => void launched.push(file) },
       isElevated: () => true,
       programs: CONFIRMED,
@@ -229,7 +231,7 @@ describe.skipIf(skipUnlessWindows('routes through the Windows de-elevated launch
 
   it('elevated, under the harness marker: all three actions reach shell.*, and nothing is launched', async () => {
     const shell = recordingShell();
-    const integration = factory()(shell, { statKind: async () => 'file' }, HARNESS);
+    const integration = factory()(shell, { statKind: diskKind }, HARNESS);
 
     await settle(integration.revealInFileManager(FILE));
     await settle(integration.openFolder(FOLDER));

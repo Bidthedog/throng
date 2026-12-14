@@ -181,3 +181,41 @@ describe('an application bundle is revealed, never launched (FR-004)', () => {
     expect(calls).toEqual(['reveal:/Apps/Tool.app']);
   });
 });
+
+describe('a trailing separator does not make a file a folder', () => {
+  it.each(['detectedPath', 'fileHyperlink'] as const)(
+    'reveals an executable named with a trailing separator instead of opening it, for a %s',
+    async (kind) => {
+      const { resolver, calls } = build(LINUX, { '/opt/tool': { kind: 'file', mode: 0o755 } });
+      await expect(resolver.follow(request('/opt/tool/', kind))).resolves.toEqual({ kind: 'revealed-not-run', path: '/opt/tool' });
+      expect(calls).toEqual(['reveal:/opt/tool']);
+    },
+  );
+
+  it('hands an in-project file named with a trailing separator to the renderer, and touches nothing', async () => {
+    const { resolver, calls } = build(LINUX, { '/proj/README.md': { kind: 'file' } }, '/proj');
+    const outcome = await resolver.follow(request('/proj/README.md/'));
+    expect(outcome).toMatchObject({ kind: 'openInThrong', link: { path: '/proj/README.md', kind: 'file' } });
+    expect(calls).toEqual([]);
+  });
+
+  it('reveals the file, not opens it, for the explicit Open in OS Explorer item', async () => {
+    const { resolver, calls } = build(LINUX, { '/opt/tool': { kind: 'file', mode: 0o755 } });
+    await expect(resolver.revealInFileManager(request('/opt/tool/'))).resolves.toEqual({ ok: true });
+    expect(calls).toEqual(['reveal:/opt/tool']);
+  });
+
+  it('answers the Link menu with the file it is, not a folder', async () => {
+    const { resolver } = build(LINUX, { '/opt/tool': { kind: 'file', mode: 0o755 } });
+    await expect(resolver.resolve(request('/opt/tool/'))).resolves.toMatchObject({
+      ok: true,
+      link: { path: '/opt/tool', kind: 'file', executable: true },
+    });
+  });
+
+  it('still opens a real folder named with a trailing separator', async () => {
+    const { resolver, calls } = build(LINUX, { '/opt/tools': { kind: 'folder' } });
+    await expect(resolver.follow(request('/opt/tools/'))).resolves.toEqual({ kind: 'revealed' });
+    expect(calls).toEqual(['folder:/opt/tools']);
+  });
+});
