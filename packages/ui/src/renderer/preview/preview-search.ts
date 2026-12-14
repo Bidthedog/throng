@@ -114,6 +114,17 @@ export function createDomFramePainter(layer: () => HTMLElement | null): FramePai
 type Box = { left: number; top: number; right: number; bottom: number; width: number; height: number };
 
 /**
+ * #851 — whether `range`'s text is drawn on screen. Text laid out but never drawn (a PDF page's text held for Find beyond
+ * the paint margin, `visibility: hidden`) still has client rects, so a frame drawn from them outlined empty space. A
+ * runtime without `checkVisibility` (jsdom) counts every range as drawn.
+ */
+function drawn(range: Range): boolean {
+  const node = range.startContainer as Node | undefined;
+  const el = node === undefined ? null : node.nodeType === 1 ? (node as Element) : node.parentElement;
+  return typeof el?.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true });
+}
+
+/**
  * 074 R6d — how a client rect of `range` maps into `panelDoc`'s viewport: `null` when the range is in that document
  * (no mapping), a mapping when it is in a same-origin frame below it, `undefined` when it is in a document no longer
  * framed there (a replaced page). The mapping walks out through each frame: its box, its border, and its scale (the
@@ -284,7 +295,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     };
     const out: MatchFrame[] = [];
     ranges.forEach((range, i) => {
-      if (typeof range.getClientRects !== 'function') return;
+      if (typeof range.getClientRects !== 'function' || !drawn(range)) return;
       const toPanel = frameMapping(range, h.ownerDocument);
       if (toPanel === undefined) return;
       for (const rect of Array.from(range.getClientRects())) {

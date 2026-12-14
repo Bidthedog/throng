@@ -670,7 +670,9 @@ export function PdfBody({
     textLayers.current.delete(n);
     el.replaceChildren(document.createTextNode(held));
     el.dataset.findOnly = '';
-  }, []);
+    // #851 — the matches on the spans just replaced are found again in the held text, so no outline stays behind.
+    scheduleFindRefresh();
+  }, [scheduleFindRefresh]);
 
   /**
    * 082 FR-069 — page `n` has moved beyond the paint margin: its drawing, its text layer and the engine's data for it
@@ -779,6 +781,13 @@ export function PdfBody({
     },
     [loaded, pump, setPageDrawing],
   );
+  /*
+   * #853 — the settle timer outlives the render that armed it, and re-arms itself while the scroll goes on. Through a
+   * reload it would paint from the document it was armed for, which the reload destroyed: each paint failed and left its
+   * page blank. It paints through this ref, so it draws from the document on screen when it fires.
+   */
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
 
   /*
    * FR-065a / FR-065b — paint the pages near the view once scrolling has been still. While the zoom is still moving
@@ -804,10 +813,10 @@ export function PdfBody({
       };
       queue.current = [];
       const wanted = [...visible.current].filter((n) => zoomSettled || !painted.current.has(n)).sort((a, b) => distance(a) - distance(b) || a - b);
-      for (const n of wanted) paint(n);
+      for (const n of wanted) paintRef.current(n);
     };
     paintTimer.current = setTimeout(flush, Math.max(0, lastScrollAt.current + PDF_SCROLL_SETTLE_MS - performance.now()));
-  }, [paint]);
+  }, []);
   useEffect(
     () => () => {
       if (paintTimer.current !== null) clearTimeout(paintTimer.current);

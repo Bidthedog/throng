@@ -201,6 +201,35 @@
   color: transparent;
 }
 
+/*
+ * #850 — a Find match lies over the canvas's own text, which is drawn beneath it: the search colours made for text drawn
+ * over them covered the word. The PDF's own match colours are translucent, so the word shows through.
+ */
+.preview-pdf__text span::highlight(throng-preview-match) {
+  background-color: var(--throng-colour-pdfSearchMatch);
+}
+
+.preview-pdf__text span::highlight(throng-preview-match-current) {
+  background-color: var(--throng-colour-pdfSearchMatchCurrent);
+}
+
+/*
+ * The other highlights a preview paints on its text — the selection kept while the body is not focused, and the other
+ * instances of the selected word — lie over the canvas's text the same way. Their shared colours are opaque, so here
+ * each is mixed half-transparent, as the PDF Text Selection is from the Editor Selection: the word shows through.
+ */
+.preview-pdf__text span::highlight(throng-preview-selection-inactive) {
+  background-color: color-mix(in srgb, var(--throng-colour-editorSelectionInactive) 55%, transparent);
+}
+
+.preview-pdf__text span::highlight(throng-preview-occurrence) {
+  background-color: color-mix(in srgb, var(--throng-colour-searchMatchOccurrence) 50%, transparent);
+}
+
+.preview-pdf__text span::highlight(throng-preview-occurrence-inactive) {
+  background-color: color-mix(in srgb, var(--throng-colour-searchMatchOccurrenceInactive) 50%, transparent);
+}
+
 .preview-pdf__text br::selection {
   background: transparent;
 }

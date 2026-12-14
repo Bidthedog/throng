@@ -463,7 +463,10 @@ import { setAtPath } from './metadata.js';
 // on the old pair; macOS keeps Cmd+Home / Cmd+End. Every earlier version wrote both rows, so they move only through the
 // guarded rewrite: {@link V50_KEYBINDINGS}. The new terminal, editor, search and File Explorer commands reach saved files
 // through the per-read fill.
-export const SHIPPED_DEFAULTS_VERSION = 52;
+// Bumped by #850 (52 → 53): a THEMES payload, additive. Two tints, `pdfSearchMatch` and `pdfSearchMatchCurrent`, a PDF
+// preview's Find matches, translucent so the page's own text shows through them (`TINT_RULES`). A built-in fills from
+// its shipped record, a custom theme from its own colours (`themeFillSource`), as every tint does. No existing value moves.
+export const SHIPPED_DEFAULTS_VERSION = 53;
 
 /**
  * Debian's border and the colours derived from it, as shipped-defaults version 50 and every earlier version wrote them
