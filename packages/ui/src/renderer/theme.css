@@ -120,9 +120,26 @@
   background: var(--throng-colour-scrollbarTrack);
 }
 
+/* #862 — the thumb leaves its outer pixel unpainted. Chromium takes a press on a `::-webkit-scrollbar` thumb only up
+   to a fraction of a device pixel short of the scroller's outer edge (the bottom of a horizontal bar, the right of a
+   vertical one; measured up to 0.8 of a device pixel), so a pointer between device pixels on the thumb's last painted
+   row pressed nothing. A default, unstyled scrollbar does not do this. A transparent 1px border
+   on that edge, with the colour clipped to the padding box, keeps every painted pixel of the thumb grabbable. The
+   colour is `background-color`, not the `background` shorthand, which would reset the clip; a rule that recolours a
+   thumb elsewhere must do the same. */
 ::-webkit-scrollbar-thumb {
-  background: var(--throng-colour-scrollbarThumb);
+  background-color: var(--throng-colour-scrollbarThumb);
+  background-clip: padding-box;
+  border: 0 solid transparent;
   border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:horizontal {
+  border-bottom-width: 1px;
+}
+
+::-webkit-scrollbar-thumb:vertical {
+  border-right-width: 1px;
 }
 
 /* THE SLIVER. Chromium fills the square where a horizontal and a vertical bar would meet with an

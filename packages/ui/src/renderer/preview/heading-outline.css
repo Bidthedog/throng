@@ -61,7 +61,7 @@
 }
 
 .heading-outline__list::-webkit-scrollbar-thumb {
-  background: var(--throng-colour-textMuted);
+  background-color: var(--throng-colour-textMuted);
 }
 
 .heading-outline__empty {
