@@ -51,7 +51,7 @@ import {
   type TransferProgress,
   type TransferResult,
 } from '@throng/core';
-import { failure, holdsTheAnswer, type MovePair } from './files-service.js';
+import { entryRealPath, failure, holdsTheAnswer, type MovePair } from './files-service.js';
 
 export type TransferMode = 'cut' | 'copy';
 export type TransferKind = 'paste' | 'drag';
@@ -613,10 +613,14 @@ export class TransferService {
   /**
    * Is `path` strictly inside some project root, on real paths (004 FR-037)? A path that does not
    * exist yet is judged by its nearest existing ancestor, which is what it would be created under.
+   *
+   * The path is an ENTRY, so the walk starts at its folder: a link inside a project is in it wherever it points, and an
+   * undo that moves the link back never reads through it (#889).
    */
   private async confined(roots: readonly string[], path: string): Promise<boolean> {
-    let probe = path;
-    let rest = '';
+    const parentOf = dirname(path);
+    let probe = parentOf === path ? path : parentOf;
+    let rest = parentOf === path ? '' : basename(path);
     for (;;) {
       try {
         const real = await this.deps.fs.realpath(probe);
@@ -931,7 +935,7 @@ export class TransferService {
     const { fs } = this.deps;
     let created: string[] = [];
     try {
-      const srcReal = await fs.realpath(src);
+      const srcReal = await this.sourceReal(ctx.roots, src);
       const root = ctx.roots.find((r) => isWithinRoot(r.real, srcReal));
       if (!root && !job.external) {
         this.failNamed(job, src, `"${basename(src)}" ${NOT_IN_PROJECT}`);
@@ -991,7 +995,7 @@ export class TransferService {
     const confined: string[] = [];
     for (const src of job.sources) {
       try {
-        const real = await this.deps.fs.realpath(src);
+        const real = await this.sourceReal(ctx.roots, src);
         if (ctx.roots.some((r) => isWithinRoot(r.real, real))) confined.push(src);
       } catch (error) {
         // Gone: it fails when placed, and has no say in the structure either.
@@ -1006,6 +1010,17 @@ export class TransferService {
       if (confined.includes(src)) return [];
       return [{ src, destDir: job.targetDir }];
     });
+  }
+
+  /**
+   * Where a selected item is, for confinement and the structure rules: the ENTRY, so a link inside a project is an item
+   * of that project wherever it points, and is pasted as the link (#889). An item that is no entry of any project (a
+   * linked project root, or a link outside every project that points into one) is judged by what it resolves to.
+   */
+  private async sourceReal(roots: Context['roots'], src: string): Promise<string> {
+    const entry = await entryRealPath(this.deps.fs, src);
+    if (roots.some((r) => isWithinRoot(r.real, entry) && entry !== r.real)) return entry;
+    return this.deps.fs.realpath(src);
   }
 
   /** The real path an item's landing folder has, or will have once created (R16). */

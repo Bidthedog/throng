@@ -1,8 +1,8 @@
-import { lstat, symlink } from 'node:fs/promises';
+import { lstat, mkdir, realpath, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ClashAnswer } from '@throng/core';
-import { disposeHarness, makeHarness, put, snapshotTree, type Harness } from './helpers/transfer-harness.js';
+import { disposeHarness, exists, makeHarness, put, snapshotTree, type Harness } from './helpers/transfer-harness.js';
 
 /**
  * A paste, drop or merge never touches anything outside the project through a link inside it, and a link that
@@ -97,6 +97,29 @@ describe.skipIf(!posix)('an existing link in the project that clashes with an in
     const r = await h.svc.paste(1, join(h.rootB, 'shared'), { mode: 'copy', items: [{ absPath: join(h.rootA, 'deep'), projectId: 'A', projectRoot: h.rootA }] }).result;
     expect(r.failures).toHaveLength(1);
     expect(r.failures[0]).toMatchObject({ name: 'shared', message: 'Target is outside the project root.' });
+    expect(await snapshotTree(outside)).toEqual({ 'a.txt': 'outside-old' });
+  });
+});
+
+describe.skipIf(!posix)('a link in the project that points outside it, pasted elsewhere in the project (#889)', () => {
+  const linkItem = () => ({ absPath: join(h.rootB, 'shared'), projectId: 'B', projectRoot: h.rootB });
+
+  it('copies the link itself, still pointing where it did, and leaves the folder it points at untouched', async () => {
+    await mkdir(join(h.rootB, 'sub'));
+    const r = await h.svc.paste(1, join(h.rootB, 'sub'), { mode: 'copy', items: [linkItem()] }).result;
+    expect(r.failures).toEqual([]);
+    expect((await lstat(join(h.rootB, 'sub', 'shared'))).isSymbolicLink()).toBe(true);
+    expect(await realpath(join(h.rootB, 'sub', 'shared'))).toBe(await realpath(outside));
+    expect((await lstat(join(h.rootB, 'shared'))).isSymbolicLink()).toBe(true);
+    expect(await snapshotTree(outside)).toEqual({ 'a.txt': 'outside-old' });
+  });
+
+  it('moves the link itself on a cut, and leaves the folder it points at untouched', async () => {
+    await mkdir(join(h.rootB, 'sub'));
+    const r = await h.svc.paste(1, join(h.rootB, 'sub'), { mode: 'cut', items: [linkItem()] }).result;
+    expect(r.failures).toEqual([]);
+    expect((await lstat(join(h.rootB, 'sub', 'shared'))).isSymbolicLink()).toBe(true);
+    expect(await exists(join(h.rootB, 'shared'))).toBe(false);
     expect(await snapshotTree(outside)).toEqual({ 'a.txt': 'outside-old' });
   });
 });
