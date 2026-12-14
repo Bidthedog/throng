@@ -57,6 +57,8 @@ What changed in each release of throng, written for someone deciding whether to 
   The two tints are theme settings of their own, PDF Find Match Highlight and PDF Find Current Match Highlight. ([#850](https://github.com/Bidthedog/throng/issues/850))
 - Find in a PDF preview no longer leaves match outlines behind when you scroll the PDF or step between pages. ([#851](https://github.com/Bidthedog/throng/issues/851))
 - A PDF preview that reloads while you scroll it draws every page from the new file. A page could stay blank before. ([#853](https://github.com/Bidthedog/throng/issues/853))
+- With Auto Save on, closing a window no longer brings back a file you deleted while an editor had it open. Only
+  Save or Save As writes it back. ([#883](https://github.com/Bidthedog/throng/issues/883))
 
 ## 1.0.0-beta5 — 2026-12-09
 

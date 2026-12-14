@@ -2702,11 +2702,15 @@ export class EditorCoordinator {
   /**
    * A window is closing (082 FR-109): with auto-save on, write every dirty pathed document it holds now. Its renderer
    * cannot be relied on to ask: the page dies before an answer could reach it. Main knows what is dirty and holds the text.
+   *
+   * A document whose file is gone (deleted while open, or unreadable at launch) is skipped (#883): it is dirty only
+   * because no copy is on disk, and an explicit Save is the one thing that writes it back.
    */
   async flushAutoSaveFor(windowId: string): Promise<void> {
     if (this.deps.autoSaveEnabled?.() !== true) return;
     for (const doc of [...this.docs.values()]) {
       if (doc.windowId !== windowId || doc.absPath === null || doc.movedOut || doc.replaced || !doc.authority.dirty) continue;
+      if (doc.fileMissing === true || doc.unloadable === true) continue;
       await this.save({ panelId: doc.panelId });
     }
   }
