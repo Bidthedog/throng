@@ -130,7 +130,8 @@ export class NodeFileSystem implements IFileSystem {
 
   async copy(src: string, destDir: string, newName?: string): Promise<string> {
     const dest = join(destDir, newName ?? basename(src));
-    await cp(src, dest, { recursive: true });
+    // Links are copied as links with their stored text: without it Node rewrites a relative target to an absolute one (#886).
+    await cp(src, dest, { recursive: true, verbatimSymlinks: true });
     return dest;
   }
 
