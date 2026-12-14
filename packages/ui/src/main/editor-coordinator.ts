@@ -2943,6 +2943,15 @@ export class EditorCoordinator {
   }
 
   /**
+   * Delete the snapshot of a panel that holds no open document: one nothing will restore (#882). A live document's
+   * snapshot is its own to keep or remove, so it is left alone.
+   */
+  async discardRecovery(panelId: string): Promise<void> {
+    if (this.docs.has(panelId)) return;
+    await this.recovery.remove(panelId);
+  }
+
+  /**
    * Strip every persisted undo history from disk (FR-027c) — what turning `persistUndoHistory` off
    * does, at the moment it is turned off rather than at the next keystroke.
    */

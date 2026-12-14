@@ -2524,6 +2524,8 @@ if (isPrimaryInstance)
     gridDocumentLeft: (panelId) => csvGridRef.current?.release(panelId),
     // 073 FR-033b — the unsaved-on-open prompt's "Save & open" saves the panel's grid document first.
     saveGridDocument: async (panelId) => (await csvGridRef.current?.save(panelId))?.ok === true,
+    // #882 — a CSV Preview Editor that opens brings back the unsaved edits its grid document held at the last stop.
+    restoreGridDocument: async (panelId, at) => csvGridRef.current?.restore(panelId, at),
   });
   previewService = previews;
   const csvGrid = new CsvGridService(editorCoordinator, previews);

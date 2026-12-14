@@ -14,7 +14,7 @@ and Numbers open in a read-only preview, every sheet of them. CSV settings are i
 **File Explorer › click a `.csv` file**
 
 The **CSV Preview Editor** shows a CSV file as a table of cells. It is the same document as the text
-editor: the same unsaved marker, Save, Undo and Auto Save. A save rewrites only the fields you changed, so
+editor: the same unsaved marker, Save, Undo and Auto Save, and unsaved edits come back after a crash. A save rewrites only the fields you changed, so
 your diffs stay small.
 
 1. Click the CSV file in the File Explorer. It opens in the **CSV Preview Editor**.
