@@ -103,7 +103,7 @@ test('a CSV cell edited in the grid saves only that field, and a workbook previe
 });
 
 /*
- * #856 — Find reveals its match the way the grid reveals a cell. Only a real engine lays the grid out: the sticky row
+ * #856, #875 — Find reveals its match the way the grid reveals a cell, one the grid has not drawn too. Only a real engine lays the grid out: the sticky row
  * numbers and locked column drawn over the cells, the scrollbar, and which element is on top at a point. jsdom lays
  * nothing out, so a reveal there cannot be told from no reveal at all.
  */
@@ -194,5 +194,11 @@ test('Find in a CSV Preview brings each match fully into view, clear of a locked
   await bar.getByTestId('find-next').click();
   await expect(bar.getByTestId('find-count')).toHaveText(/^1 of 1$/);
   expect(await scroll()).toEqual(before);
+
+  // #875 — a value in a cell the grid has not drawn, columns and rows past the window: Find counts it and brings it in.
+  await expect(cell(50, 34)).toHaveCount(0);
+  await find('v50x34');
+  await expect.poll(() => onTopAtStart(50, 34), { timeout: 4000 }).toBe(true);
+  await expect.poll(() => framedOn(50, 34), { timeout: 4000 }).toBe(true);
   await win.keyboard.press('Escape');
 });

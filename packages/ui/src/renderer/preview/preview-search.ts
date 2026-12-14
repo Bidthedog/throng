@@ -24,7 +24,7 @@ import { countOf, indexFrom, NO_MATCHES, seedFrom, stepIndex, type MatchModes, t
 import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
 import { scrollNodeIntoView } from './node-reveal.js';
-import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, type TextModelNode } from './preview-search-model.js';
+import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, sourceTextAt, type TextModelNode } from './preview-search-model.js';
 import { logExpected } from '@throng/core';
 
 /** The two named highlights this feature paints (R1); colours come from theme tokens in `preview.css`. */
@@ -240,10 +240,46 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   /** The text offset of the current match the last time there was one — see `restore` (049 R1). */
   let lastFrom: number | null = null;
 
+  /*
+   * #875 — a body with a text source (a virtualised grid) is searched through its data, so a match can be in a text it
+   * has not drawn: that match has no range until the body draws it. Each redraw the source reports repaints the
+   * matches, and finishes a reveal the controller asked the source for.
+   */
+  let sourceListeners: (() => void)[] = [];
+  /** The current match is in a text a source was asked to reveal; its redraw brings the match into view. */
+  let revealPending = false;
+  const stopWatchingSources = (): void => {
+    for (const off of sourceListeners) off();
+    sourceListeners = [];
+    revealPending = false;
+  };
+  const watchSources = (): void => {
+    stopWatchingSources();
+    const seen = new Set<object>();
+    for (const entry of model.entries) {
+      if (entry.source === undefined || seen.has(entry.source)) continue;
+      seen.add(entry.source);
+      sourceListeners.push(entry.source.onDrawn(() => sourceDrawn()));
+    }
+  };
+
   const runQuery = (): void => {
     const h = host();
     model = h ? buildPreviewTextModel(h as unknown as TextModelNode) : EMPTY_MODEL;
     matches = findPreviewMatches(model, term, modes);
+    watchSources();
+  };
+
+  /** A range over `m` as the body draws it now; `null` when it is not drawn. */
+  const rangeOf = (m: Match, h: HTMLElement): Range | null => {
+    const start = locate(model, m.from);
+    const end = locateEnd(model, m.to);
+    if (!start || !end) return null;
+    // 074 R6d — a match in a same-origin frame is a range of the frame's document, painted by its registry.
+    const range = ((start.node as unknown as Node).ownerDocument ?? h.ownerDocument).createRange();
+    range.setStart(start.node as unknown as Node, start.offset);
+    range.setEnd(end.node as unknown as Node, end.offset);
+    return range;
   };
 
   const rangesFor = (ms: Match[]): Range[] => {
@@ -251,14 +287,8 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     if (!h) return [];
     const out: Range[] = [];
     for (const m of ms) {
-      const start = locate(model, m.from);
-      const end = locateEnd(model, m.to);
-      if (!start || !end) continue;
-      // 074 R6d — a match in a same-origin frame is a range of the frame's document, painted by its registry.
-      const range = ((start.node as unknown as Node).ownerDocument ?? h.ownerDocument).createRange();
-      range.setStart(start.node as unknown as Node, start.offset);
-      range.setEnd(end.node as unknown as Node, end.offset);
-      out.push(range);
+      const range = rangeOf(m, h);
+      if (range) out.push(range);
     }
     return out;
   };
@@ -268,6 +298,8 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   const cancelFrame = deps.cancelFrame ?? ((handle: number): void => cancelAnimationFrame(handle));
   // The ranges of the last paint, so a scroll or resize re-reads their GEOMETRY without re-walking the body.
   let ranges: Range[] = [];
+  /** Which of `ranges` is the current match's, or -1: a match a body has not drawn has no range (#875). */
+  let currentRange = -1;
   let frameHandle: number | null = null;
   /** The scroll-content region the last paint framed (049 FR-029); null before the first paint. */
   let band: { left: number; right: number; top: number; bottom: number } | null = null;
@@ -302,7 +334,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
         const r = toPanel === null ? rect : toPanel(rect);
         if (r === null) continue;
         if (r.right < view.left - bandX || r.left > view.right + bandX || r.bottom < view.top - bandY || r.top > view.bottom + bandY) continue;
-        out.push({ left: r.left, top: r.top, width: r.width, height: r.height, current: i === current });
+        out.push({ left: r.left, top: r.top, width: r.width, height: r.height, current: i === currentRange });
       }
     });
     framePainter.paint(out);
@@ -339,8 +371,19 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   const paint = (): void => {
     const from = matches[current]?.from;
     if (from !== undefined) lastFrom = from;
-    ranges = rangesFor(matches);
-    painter.paint(ranges, current);
+    const h = host();
+    const out: Range[] = [];
+    currentRange = -1;
+    if (h) {
+      matches.forEach((m, i) => {
+        const range = rangeOf(m, h);
+        if (range === null) return;
+        if (i === current) currentRange = out.length;
+        out.push(range);
+      });
+    }
+    ranges = out;
+    painter.paint(ranges, currentRange);
     paintFrames();
     if (framePainter) listenToFrames();
     deps.onPaint?.();
@@ -358,14 +401,42 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
    * element is still `hidden` until the fold state reaches the DOM, and the panel finishes the scroll
    * once it does.
    */
-  const revealAndScroll = (): void => {
+  const revealAndScroll = (askSource = true): void => {
+    revealPending = false;
     const m = matches[current];
     if (!m) return;
     const start = locate(model, m.from);
-    if (!start) return;
+    if (!start) {
+      if (askSource) revealInSource(m);
+      return;
+    }
     const node = start.node as unknown as Node;
     if (revealBeforeScroll(node)) return;
     scrollNodeIntoView(node, rangesFor([m])[0]);
+  };
+
+  /** #875 — ask the source of a match its body has not drawn to draw it; `sourceDrawn` finishes the reveal. */
+  const revealInSource = (m: Match): void => {
+    const at = sourceTextAt(model, m.from);
+    if (at === null) return;
+    revealPending = true;
+    at.source.reveal(at.index);
+  };
+
+  /** A source redrew: paint the matches it now draws, and bring the current match into view if it was asked for. */
+  const sourceDrawn = (): void => {
+    if (matches.length === 0) return;
+    // A source that now shows other text (a grid's wrap turned on draws a line break its one-line view marks) is
+    // searched again, the current match kept nearest its old offset, as a redraw of the body is.
+    if (model.entries.some((e) => e.source !== undefined && e.source.texts() !== e.basis)) {
+      const anchor = matches[current]?.from ?? lastFrom ?? 0;
+      runQuery();
+      current = matches.length === 0 ? -1 : Math.min(indexFrom(matches, anchor), matches.length - 1);
+    }
+    paint();
+    if (!revealPending) return;
+    revealPending = false;
+    revealAndScroll(false);
   };
 
   return {
@@ -459,8 +530,10 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       lastFrom = null;
       current = 0;
       ranges = [range];
+      currentRange = 0;
+      stopWatchingSources();
       cancelPendingFrame();
-      painter.paint(ranges, current);
+      painter.paint(ranges, currentRange);
       paintFrames();
       deps.onPaint?.();
     },
@@ -471,8 +544,9 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       if (!m || !h) return;
       // The body may have been redrawn since the model was built; the offsets still describe the same text.
       model = buildPreviewTextModel(h as unknown as TextModelNode);
+      watchSources();
       const start = locate(model, m.from);
-      if (!start) return;
+      if (!start) return revealInSource(m);
       scrollNodeIntoView(start.node as unknown as Node, rangesFor([m])[0]);
     },
 
@@ -496,6 +570,8 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       lastFrom = null;
       model = EMPTY_MODEL;
       ranges = [];
+      currentRange = -1;
+      stopWatchingSources();
       cancelPendingFrame();
       stopListeningToFrames();
       painter.clear();

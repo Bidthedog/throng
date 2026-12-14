@@ -18,8 +18,10 @@ import {
   findPreviewMatches,
   locate,
   locateEnd,
+  sourceTextAt,
   type TextModelNode,
 } from '../../src/renderer/preview/preview-search-model.js';
+import { registerTextSource, type TextSource } from '../../src/renderer/preview/text-source.js';
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -165,5 +167,50 @@ describe('findPreviewMatches — the same matcher the editor uses (FR-001)', () 
 
   it('an empty term matches nothing', () => {
     expect(findPreviewMatches(model, '', { caseSensitive: false, wholeWord: false })).toEqual([]);
+  });
+});
+
+describe('a registered text source (#875) — a body that draws only part of its text', () => {
+  /** A source of `texts` drawing only the indices in `drawn`, recording what it is asked to reveal. */
+  function sourceOver(texts: string[], drawn: Record<number, TextModelNode>) {
+    const revealed: number[] = [];
+    const source: TextSource = {
+      texts: () => texts,
+      nodeAt: (i) => drawn[i] ?? null,
+      reveal: (i) => void revealed.push(i),
+      onDrawn: () => () => {},
+    };
+    return { source, revealed };
+  }
+
+  it('takes the root\'s text from its source, never its drawn children, one text per line', () => {
+    const grid = el([text('1'), text('A'), text('drawn')]);
+    const { source } = sourceOver(['', 'alpha', '', 'beta'], {});
+    const off = registerTextSource(grid, source);
+    try {
+      const model = buildPreviewTextModel(el([text('before'), grid, text('after')]));
+      expect(model.text).toBe('before\nalpha\nbeta\nafter');
+      expect(findPreviewMatches(model, 'abe', { caseSensitive: false, wholeWord: false })).toEqual([]);
+    } finally {
+      off();
+    }
+  });
+
+  it('locates a match in a drawn text in its node, and names the source text of one not drawn', () => {
+    const node = text('beta');
+    const grid = el([]);
+    const { source } = sourceOver(['alpha', '', 'beta'], { 2: node });
+    const off = registerTextSource(grid, source);
+    try {
+      const model = buildPreviewTextModel(el([grid]));
+      const [a, b] = findPreviewMatches(model, 'a', { caseSensitive: false, wholeWord: false }).filter((_, i) => i === 0 || i === 2);
+      expect(locate(model, a!.from)).toBeNull();
+      expect(sourceTextAt(model, a!.from)).toEqual({ source, index: 0 });
+      expect(locate(model, b!.from)).toEqual({ node, offset: 3 });
+      expect(locateEnd(model, b!.to)).toEqual({ node, offset: 4 });
+      expect(sourceTextAt(model, b!.from)).toEqual({ source, index: 2 });
+    } finally {
+      off();
+    }
   });
 });

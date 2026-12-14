@@ -76,6 +76,8 @@ import {
 import { CELL_PADDING_X, fitColumnWidth, wrappedLineCount, type MeasureText } from './fit.js';
 import { primaryModifierHeld } from '../config/host-modifiers.js';
 import { registerNodeScroller } from '../preview/node-reveal.js';
+import { registerTextSource, type TextSource } from '../preview/text-source.js';
+import type { TextModelNode } from '../preview/preview-search-model.js';
 import { isKeyboardMenu } from '../workspace/keyboard-menu.js';
 import './grid.css';
 
@@ -697,10 +699,11 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   /**
    * Scroll the least distance that brings `part` of the cell at `row`, `col` into view (the whole cell when no part is
    * given), in the cells' own coordinates. A part larger than the view shows its start: its top and left are where the
-   * text begins, so a cell wider or taller than the view is never revealed as its far end alone.
+   * text begins, so a cell wider or taller than the view is never revealed as its far end alone. A `null` row is a
+   * column letter's: it is always in view vertically, so only the horizontal scroll moves.
    */
   const revealCellPart = useCallback(
-    (row: number, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
+    (row: number | null, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
       const el = scrollRef.current;
       if (!el) return;
       const { w, h } = viewport();
@@ -710,11 +713,11 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       // revealed once it is clear of them; the locked row and column themselves are always in view.
       const lockedH = lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
       const lockedW = lockFirstColumn ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
-      const rm = rowV.measurementsCache[row];
-      const top = part?.top ?? (rm ? rm.start : row * rowH);
+      const rm = row === null ? undefined : rowV.measurementsCache[row];
+      const top = part?.top ?? (rm ? rm.start : (row ?? 0) * rowH);
       const bottom = part?.bottom ?? (rm ? rm.end : top + rowH);
       let st = el.scrollTop;
-      if (!(lockFirstRow && row === 0)) {
+      if (row !== null && !(lockFirstRow && row === 0)) {
         if (top - lockedH < st) st = top - lockedH;
         else if (bottom > st + bodyH) st = Math.min(bottom - bodyH, top - lockedH);
       }
@@ -778,6 +781,79 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       return true;
     });
   }, [revealCellPart, textPart]);
+
+  /*
+   * #875 — a preview's Find searches the grid's data, not the cells the virtualiser has drawn: every column label the
+   * file supplies, then every cell row by row, each as its cell draws it. Text `i` is the label of column `i` while
+   * `i < heads`, then the cell `(i - heads) / colCount`, `(i - heads) % colCount`. The source is one object for the
+   * grid's life, reading the render's values through a ref, so a find session that holds it sees every later draw.
+   */
+  const heads = columnHeader === undefined ? 0 : colCount;
+  const findTexts = useMemo(() => {
+    let texts: string[] | null = null;
+    return (): readonly string[] => {
+      if (texts !== null) return texts;
+      const out: string[] = [];
+      for (let c = 0; c < heads; c++) {
+        const label = columnHeader?.(c) ?? '';
+        // A label the grid makes up (A, B, … where the file gives none) is chrome, not text of the file.
+        out.push(label === columnLabel(c) ? '' : label);
+      }
+      for (let r = 0; r < rowCount; r++) {
+        for (let c = 0; c < colCount; c++) {
+          const value = getCell(r, c);
+          out.push(value === '' ? '' : wrap ? (value.length > MAX_WRAP_CHARS ? value.slice(0, MAX_WRAP_CHARS) : value) : displayText(value));
+        }
+      }
+      texts = out;
+      return out;
+    };
+  }, [colCount, columnHeader, getCell, heads, rowCount, wrap]);
+  const findState = useRef({ texts: findTexts, heads, colCount, rowCount, reveal: revealCellPart });
+  findState.current = { texts: findTexts, heads, colCount, rowCount, reveal: revealCellPart };
+  /** The drawn text node of each text on screen, by text index; rebuilt on first ask after each draw. */
+  const drawnTexts = useRef<Map<number, Node> | null>(null);
+  const drawListeners = useRef(new Set<() => void>());
+  const textSource = useMemo<TextSource>(
+    () => ({
+      texts: () => findState.current.texts(),
+      nodeAt: (index) => {
+        let map = drawnTexts.current;
+        if (map === null) {
+          map = new Map();
+          const { heads: h, colCount: cc, rowCount: rc } = findState.current;
+          const root = rootRef.current;
+          for (const label of root?.querySelectorAll<HTMLElement>('[data-grid-colheader] .data-grid__colhead-label') ?? []) {
+            const col = numAttr(label.parentElement, 'data-col');
+            if (col !== null && col < h && label.firstChild) map.set(col, label.firstChild);
+          }
+          for (const text of root?.querySelectorAll<HTMLElement>('[data-grid-cell] .data-grid__cell-text') ?? []) {
+            const row = numAttr(text.parentElement, 'data-row');
+            const col = numAttr(text.parentElement, 'data-col');
+            if (row === null || col === null || row >= rc || col >= cc || !text.firstChild) continue;
+            map.set(h + row * cc + col, text.firstChild);
+          }
+          drawnTexts.current = map;
+        }
+        return (map.get(index) as unknown as TextModelNode | undefined) ?? null;
+      },
+      reveal: (index) => {
+        const { heads: h, colCount: cc, reveal } = findState.current;
+        if (index < h) reveal(null, index);
+        else if (cc > 0) reveal(Math.floor((index - h) / cc), (index - h) % cc);
+      },
+      onDrawn: (listener) => {
+        drawListeners.current.add(listener);
+        return () => void drawListeners.current.delete(listener);
+      },
+    }),
+    [],
+  );
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    return registerTextSource(root, textSource);
+  }, [textSource]);
 
   const commitSel = useCallback(
     (next: GridSelection, reveal = true): void => {
@@ -1359,6 +1435,18 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   // scroll step that moves neither leaves every row's props equal (SC-009).
   const colItems = useMemo(() => (lockFirstColumn ? colItemsAll.filter((c) => c.index > 0) : colItemsAll), [colItemsAll, lockFirstColumn]);
   const rowItemsWindow = useMemo(() => (lockFirstRow ? rowItems.filter((r) => r.index > 0) : rowItems), [rowItems, lockFirstRow]);
+  // #875 — a draw may replace any cell's text node, so the find source's map of drawn texts is rebuilt on its next ask;
+  // a draw that changes which cells are drawn, or what they show, is reported to the find session holding the source.
+  useLayoutEffect(() => {
+    drawnTexts.current = null;
+  });
+  const drawnFirstRow = rowItemsWindow[0]?.index ?? -1;
+  const drawnLastRow = rowItemsWindow.at(-1)?.index ?? -1;
+  const drawnFirstCol = colItems[0]?.index ?? -1;
+  const drawnLastCol = colItems.at(-1)?.index ?? -1;
+  useLayoutEffect(() => {
+    for (const listener of [...drawListeners.current]) listener();
+  }, [drawnFirstRow, drawnLastRow, drawnFirstCol, drawnLastCol, findTexts]);
   const lockedColSize = colV.measurementsCache[0]?.size ?? widthOf(0);
   const stickyLeft = lockFirstColumn ? gutterW : null;
   const totalW = colV.getTotalSize();

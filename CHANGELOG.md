@@ -42,6 +42,9 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Fixed
 
+- Find in a CSV or spreadsheet preview searches every cell of the file or sheet, not only the cells on screen and
+  near it, and Next and Previous scroll the grid to each match.
+  ([guide](https://throng-ide.com/guide/finding/#find-in-a-preview-or-a-terminal), [#875](https://github.com/Bidthedog/throng/issues/875))
 - With Synchronise Scrolling on, the line you are editing anchors the preview beside it: the preview shows that line's
   content at the height the line has in the editor, and keeps it there as you type and save, rather than jumping.
   ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#854](https://github.com/Bidthedog/throng/issues/854))
