@@ -144,7 +144,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: scripts/ci-plan.sh
+          # The plan reads the macOS runner label for a macOS stress run from .github/macos-runners.json.
+          sparse-checkout: |
+            scripts/ci-plan.sh
+            .github/macos-runners.json
           sparse-checkout-cone-mode: false
       # Every input arrives through the environment, never interpolated into the script, and scripts/ci-plan.sh checks each
       # against an allowlist.
