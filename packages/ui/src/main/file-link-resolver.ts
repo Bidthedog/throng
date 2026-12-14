@@ -124,8 +124,9 @@ interface Plan {
   readonly first: string | null;
   /**
    * FR-158a / FR-158c / FR-158d: a location written with a trailing separator, an OSC 8 target ending
-   * in one, or the project root itself. It is never checked — at a follow or a menu opening — and it
-   * opens as a folder (its first reading), even under a root in back-off (FR-122a's note).
+   * in one, or the project root itself. It opens as a folder (its first reading), even under a root in
+   * back-off (FR-122a's note) — unless the disk says that reading is a FILE (#879), which
+   * {@link settled} answers before anything acts on it.
    */
   readonly folderByGrammar: boolean;
 }
@@ -191,14 +192,16 @@ export class FileLinkResolver {
 
   /**
    * The Link menu's one resolution when it opens (FR-170); a follow is {@link follow}'s. A folder by
-   * grammar is answered without a check (FR-158d); an unresolved answer carries
+   * grammar is answered as a folder unless the disk says it is a file (FR-158d, {@link settled}); an
+   * unresolved answer carries
    * what the menu would offer by extension (FR-170a), and no `reason` means not found (FR-160).
    */
   async resolve(request: LinkResolutionRequest): Promise<LinkResolution> {
-    const plan = this.plan(request);
+    let plan = this.plan(request);
     if (plan === null) return { ok: false };
     // 082 FR-006: a location on another machine is not looked at to draw the menu; its rows draw disabled.
     if ((await this.remoteOf(plan, false)) !== null) return this.unresolved(plan, undefined);
+    plan = await this.settled(plan);
     if (plan.folderByGrammar && plan.first !== null) {
       return { ok: true, link: this.folderLink(plan.first, plan.projectRoot) };
     }
@@ -255,13 +258,15 @@ export class FileLinkResolver {
    * main has never heard of, has no root, so every target is out-of-project (M3, I2) — never `rejected`.
    */
   async follow(request: LinkResolutionRequest): Promise<LinkFollowOutcome> {
-    const plan = this.plan(request);
-    if (plan === null) return { kind: 'rejected' };
-    if (plan.first === null) return { kind: 'notFound', path: plan.request.text };
+    const planned = this.plan(request);
+    if (planned === null) return { kind: 'rejected' };
+    const first = planned.first;
+    if (first === null) return { kind: 'notFound', path: planned.request.text };
     // 082 FR-005: before any file system call, a location on another machine waits for the user's confirmation.
-    const remote = await this.remoteOf(plan, true);
+    const remote = await this.remoteOf(planned, true);
     if (remote !== null) return { kind: 'needs-confirm', ...remote };
-    if (plan.folderByGrammar) return this.followFolder(plan.first);
+    const plan = await this.settled(planned);
+    if (plan.folderByGrammar) return this.followFolder(first);
 
     const found = await this.locate(plan);
     if (typeof found === 'object') {
@@ -271,12 +276,12 @@ export class FileLinkResolver {
       if (found.executable) return this.revealedNotRun(found.path);
       return this.revealed(found.path, (shell, p) => shell.revealInFileManager(p));
     }
-    if (isLinkInProject(plan.first, plan.projectRoot)) {
-      return { kind: found === 'unreachable' ? 'unreachable' : 'notFound', path: plan.first };
+    if (isLinkInProject(first, plan.projectRoot)) {
+      return { kind: found === 'unreachable' ? 'unreachable' : 'notFound', path: first };
     }
-    const bundle = this.bundleAround(plan.first);
+    const bundle = this.bundleAround(first);
     if (bundle !== null) return this.revealedNotRun(bundle);
-    return this.revealed(dirname(plan.first), (shell, p) => shell.openFolder(p));
+    return this.revealed(dirname(first), (shell, p) => shell.openFolder(p));
   }
 
   /** A folder follow: a bundle is revealed in its parent and never opened (FR-004); any other folder opens as itself. */
@@ -332,15 +337,17 @@ export class FileLinkResolver {
    * pass is also the file-or-folder check: a folder opens AS ITSELF, a file opens its parent with it
    * selected, and a location that is not there — or does not answer, outside the project — is handed to
    * OS Explorer on its PARENT with no throng notice, never answered `gone` (S10). A folder by grammar is
-   * opened unchecked. Only an in-project first reading that did not answer is reported, as FR-124's
-   * `unreachable`.
+   * opened as a folder unless the disk says it is a file ({@link settled}). Only an in-project first
+   * reading that did not answer is reported, as FR-124's `unreachable`.
    */
   async revealInFileManager(request: LinkResolutionRequest): Promise<LinkActionOutcome> {
-    const plan = this.plan(request);
-    if (plan === null) return { ok: false, reason: 'refused', path: '' };
-    const text = plan.request.text;
-    if (plan.first === null) return { ok: false, reason: 'gone', path: text };
-    if (plan.folderByGrammar) return this.openFolderOrReveal(plan.first);
+    const planned = this.plan(request);
+    if (planned === null) return { ok: false, reason: 'refused', path: '' };
+    const text = planned.request.text;
+    const first = planned.first;
+    if (first === null) return { ok: false, reason: 'gone', path: text };
+    const plan = await this.settled(planned);
+    if (plan.folderByGrammar) return this.openFolderOrReveal(first);
 
     const found = await this.locate(plan);
     if (typeof found === 'object') {
@@ -348,12 +355,12 @@ export class FileLinkResolver {
         ? this.openFolderOrReveal(found.path)
         : this.act(found.path, (shell, p) => shell.revealInFileManager(p));
     }
-    if (found === 'unreachable' && isLinkInProject(plan.first, plan.projectRoot)) {
+    if (found === 'unreachable' && isLinkInProject(first, plan.projectRoot)) {
       return { ok: false, reason: 'unreachable', path: text };
     }
-    const bundle = this.bundleAround(plan.first);
+    const bundle = this.bundleAround(first);
     if (bundle !== null) return this.act(bundle, (shell, p) => shell.revealInFileManager(p));
-    return this.act(dirname(plan.first), (shell, p) => shell.openFolder(p));
+    return this.act(dirname(first), (shell, p) => shell.openFolder(p));
   }
 
   /** Open a folder as itself, unless it is an application bundle, which is revealed selected (FR-004). */
@@ -374,8 +381,9 @@ export class FileLinkResolver {
    * error surface as though the file were at fault.
    */
   async openWithDefaultProgram(request: LinkResolutionRequest): Promise<LinkActionOutcome> {
-    const plan = this.plan(request);
-    if (plan === null) return { ok: false, reason: 'refused', path: '' };
+    const planned = this.plan(request);
+    if (planned === null) return { ok: false, reason: 'refused', path: '' };
+    const plan = await this.settled(planned);
     const text = plan.request.text;
     if (plan.folderByGrammar) return { ok: false, reason: 'refused', path: plan.first ?? text };
     const found = await this.locate(plan);
@@ -450,6 +458,22 @@ export class FileLinkResolver {
     // unless that separator IS the folder (`C:\`, `\\server\share\`).
     const first = reading !== null && folderByGrammar ? withoutTrailingSeparator(reading) : reading;
     return { request, projectRoot, readings, first, folderByGrammar };
+  }
+
+  /**
+   * A folder by grammar is the spelling's claim, and the disk has the last word on it (#879). A trailing
+   * separator on a FILE (`setup.bat/`, an OSC 8 target `file:///C:/tools/setup.bat/`) must not open it
+   * as a folder: the OS would run it. So the first reading is checked, and when it is a file the plan
+   * becomes that file's, and the in-project route and the executable rule decide (082 FR-002). A
+   * folder, a missing path and one that does not answer keep the folder plan, so a root in back-off
+   * still opens as before. The project root itself is a folder throng already holds, and is not asked.
+   */
+  private async settled(plan: Plan): Promise<Plan> {
+    if (!plan.folderByGrammar || plan.first === null) return plan;
+    if (plan.projectRoot !== null && comparable(plan.first) === comparable(plan.projectRoot)) return plan;
+    const kind = await this.kindOf(plan.first, Date.now() + this.timeoutMs());
+    if (kind !== 'file') return plan;
+    return { ...plan, readings: [plan.first], folderByGrammar: false };
   }
 
   /** FR-158d's synthesised answer for a folder by grammar (data-model §16.22). */

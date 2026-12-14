@@ -39,3 +39,12 @@ describe('Open in OS Explorer on an application bundle (FR-004)', () => {
     expect(calls).toEqual(['open:/Apps/Tool.app']);
   });
 });
+
+describe('Opening a folder that is really a file', () => {
+  it('refuses, and opens nothing, so the file is never run', async () => {
+    const { shell, calls } = fakeShell();
+    const seam = new ElectronShellIntegration(shell, async () => 'file', {}, { platform: 'linux' });
+    await expect(seam.openFolder('/repo/tools/setup.bat')).rejects.toThrow('/repo/tools/setup.bat is a file, not a folder');
+    expect(calls).toEqual([]);
+  });
+});

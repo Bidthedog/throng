@@ -43,7 +43,8 @@ function subject(launch: DeElevatingLauncher['launch']) {
     },
     openExternal: async () => {},
   };
-  const integration = new ElectronShellIntegration(shell, async () => 'file', {
+  // `D:\p\sub` is the one folder; every other path is a file.
+  const integration = new ElectronShellIntegration(shell, async (p) => (p === 'D:\\p\\sub' ? 'folder' : 'file'), {
     launcher: { isAvailable: () => true, launch },
     isElevated: () => true,
     programs: { resolve: (id: string) => ({ kind: 'ok' as const, path: id }), searchSkips: () => ({ launchDir: '', projectRoots: [] }) },

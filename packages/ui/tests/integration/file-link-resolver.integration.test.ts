@@ -765,17 +765,17 @@ describe('T255 / FR-158a — an out-of-project location goes to OS Explorer, fil
     expect(calls).toEqual([`folder:${outside}`]);
   });
 
-  it.skipIf(skipUnlessWindows('on Linux a rooted path has several readings (R6), so the disk is asked; the Linux case is below'))('a trailing-separator location opens as a folder with NO stat call', async () => {
+  it.skipIf(skipUnlessWindows('on Linux a rooted path has several readings (R6), so the disk is asked; the Linux case is below'))('a trailing-separator location opens as a folder after ONE stat, which tells a folder from a file', async () => {
     const { fs, stats } = countingFs();
     const resolver = makeResolver({ fs });
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
     await expect(resolver.revealInFileManager(link(`${outside}\\`))).resolves.toEqual({ ok: true });
     expect(calls).toEqual([`folder:${outside}`]);
-    expect(stats, 'a folder by grammar is never checked (FR-158d)').toEqual([]);
+    expect(stats, 'only the first reading is checked, to tell a folder from a file (#879)').toHaveLength(1);
   });
 
-  it.skipIf(skipUnlessWindows('on Linux a rooted path has several readings (R6), so the disk is asked; the Linux case is below'))('an OSC 8 target ending in a separator opens as a folder with NO stat call', async () => {
+  it.skipIf(skipUnlessWindows('on Linux a rooted path has several readings (R6), so the disk is asked; the Linux case is below'))('an OSC 8 target ending in a separator opens as a folder after ONE stat', async () => {
     const { fs, stats } = countingFs();
     const resolver = makeResolver({ fs });
     const { shell, calls } = recordingShell();
@@ -784,18 +784,18 @@ describe('T255 / FR-158a — an out-of-project location goes to OS Explorer, fil
     await expect(resolver.revealInFileManager(link(uri, { kind: 'fileHyperlink' }))).resolves.toEqual({ ok: true });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.replace(/[\\/]+$/, '')).toBe(`folder:${outside}`);
-    expect(stats).toEqual([]);
+    expect(stats).toHaveLength(1);
   });
 
-  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('FR-158c: a relative sub\\dir\\ from a working directory outside the project reveals the FIRST reading, unchecked', async () => {
+  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('FR-158c: a relative sub\\dir\\ from a working directory outside the project reveals the FIRST reading, asking only about that one', async () => {
     const { fs, stats } = countingFs();
     const resolver = makeResolver({ fs });
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
-    // `<root>\sub\dir` does not exist either; neither is asked about.
+    // `<root>\sub\dir` does not exist either; only the first reading is asked about, and it is not a file.
     await resolver.revealInFileManager(link('sub\\dir\\', { baseDirectory: outside }));
     expect(calls).toEqual([`folder:${join(outside, 'sub', 'dir')}`]);
-    expect(stats).toEqual([]);
+    expect(stats).toEqual([join(outside, 'sub', 'dir')]);
   });
 });
 
@@ -1052,24 +1052,24 @@ describe('T293 — follow performs the reveal itself and answers `revealed` (FR-
     expect(stats).toEqual([]);
   });
 
-  it.skipIf(skipUnlessWindows('on Linux a rooted path has several readings (R6), so the disk is asked; the Linux case is below'))('a trailing-separator location opens as a folder with NO stat call', async () => {
+  it.skipIf(skipUnlessWindows('on Linux a rooted path has several readings (R6), so the disk is asked; the Linux case is below'))('a trailing-separator location opens as a folder after ONE stat, which tells a folder from a file', async () => {
     const { fs, stats } = countingFs();
     const resolver = makeResolver({ fs });
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
     await expect(follow(resolver, link(`${outside}\\`))).resolves.toEqual({ kind: 'revealed' });
     expect(calls).toEqual([`folder:${outside}`]);
-    expect(stats).toEqual([]);
+    expect(stats).toEqual([outside]);
   });
 
-  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('FR-158c: a relative sub\\dir\\ from a working directory outside the project reveals the FIRST reading, unchecked', async () => {
+  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('FR-158c: a relative sub\\dir\\ from a working directory outside the project reveals the FIRST reading, asking only about that one', async () => {
     const { fs, stats } = countingFs();
     const resolver = makeResolver({ fs });
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
     await expect(follow(resolver, link('sub\\dir\\', { baseDirectory: outside }))).resolves.toEqual({ kind: 'revealed' });
     expect(calls).toEqual([`folder:${join(outside, 'sub', 'dir')}`]);
-    expect(stats).toEqual([]);
+    expect(stats).toEqual([join(outside, 'sub', 'dir')]);
   });
 
   it('the OS refusing answers `refused` with its words (FR-036)', async () => {

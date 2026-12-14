@@ -709,10 +709,10 @@ describe('T261 / SC-021 — rendering asks main nothing; a follow asks once; a m
       expect(main.resolve, text).toBeLessThanOrEqual(1);
       expect(main.follow, text).toBe(0);
     }
-    // A folder by grammar: main answers it with no check at all (FR-158d, T255).
+    // A folder by grammar: main checks it once, so a file named with a trailing separator is not opened as a folder (#879).
     zero();
     await resolveLinkForMenu!({ text: 'D:\\p\\docs\\', kind: 'detectedPath', ...SITE });
     expect(main.resolve).toBeLessThanOrEqual(1);
-    expect(main.stat, 'a folder by grammar is never checked').toBe(0);
+    expect(main.stat, 'a folder by grammar is checked at most once').toBeLessThanOrEqual(1);
   });
 });
