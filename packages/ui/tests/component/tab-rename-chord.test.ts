@@ -172,11 +172,14 @@ describe('everything else is unchanged (FR-079)', () => {
 describe('the tab menu’s Rename shows the chord (FR-078)', () => {
   const args = {
     tabId: 't2',
+    tabName: 'Two',
     destroyTabDisabled: false,
     destroyOthersDisabled: false,
     stepDisabled: false,
+      moveLeftDisabled: false,
+      moveRightDisabled: false,
     detach: null,
-    actions: { rename: vi.fn(), destroyTab: vi.fn(), destroyOthers: vi.fn(), step: vi.fn() },
+    actions: { rename: vi.fn(), destroyTab: vi.fn(), destroyOthers: vi.fn(), step: vi.fn(), move: vi.fn() },
   };
 
   it('with the live binding', () => {

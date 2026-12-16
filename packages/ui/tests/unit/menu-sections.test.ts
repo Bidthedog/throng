@@ -364,13 +364,16 @@ const binaryPreview: PanelHeaderPreviewState = { providerKind: 'binary', parente
 const tabMenu = (detach: boolean): MenuAction[] =>
   tabContextMenu({
     tabId: 't1',
+    tabName: 'One',
     destroyTabDisabled: false,
     destroyOthersDisabled: true,
     stepDisabled: false,
+      moveLeftDisabled: false,
+      moveRightDisabled: false,
     detach: detach
       ? { subWorkspaces: [{ id: 's1', name: 'Sub One' }], detachToNew: noop, syncToExisting: noop }
       : null,
-    actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop },
+    actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop, move: noop },
   });
 
 
@@ -1918,6 +1921,8 @@ describe('046 T120 — the project row menu draws TWO Unload rows, following the
     // #681 — the project root's two location rows, in the File Explorer's Navigate order.
     'Open in OS Explorer',
     'Copy Path',
+    "Move 'api' Up",
+    "Move 'api' Down",
     '—',
     'Move to Category',
     'Unload Project',
@@ -1950,8 +1955,13 @@ describe('046 T120 — the project row menu draws TWO Unload rows, following the
   }): Promise<MenuAction[]> {
     const { projectMenu } = await import('../../src/renderer/sidebar/project-menu.js');
     return projectMenu({
+      name: 'api',
       ...(opts.nextMarked === undefined ? {} : { nextMarked: opts.nextMarked }),
       ...(opts.copyPath === undefined ? {} : { copyPath: opts.copyPath }),
+      canMoveUp: true,
+      canMoveDown: true,
+      onMoveUp: () => undefined,
+      onMoveDown: () => undefined,
       rootFolder: opts.rootFolder ?? 'C:/projects/p1',
       onOpenInOsExplorer: opts.onOpenInOsExplorer ?? noop,
       loaded: opts.loaded,

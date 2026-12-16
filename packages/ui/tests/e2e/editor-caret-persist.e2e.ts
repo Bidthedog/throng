@@ -100,7 +100,7 @@ const docLines = (win: Page, pid: string): Promise<string[]> =>
     pid,
   );
 
-test('the scroll position is restored and the editor re-focuses on switch back (issue 144)', { tag: ['@core', '@editor', '@reserve:layout'] }, async () => {
+test('the scroll position is restored on switch back, focus stays on the tab, and the caret is where it was (issue 144, MT-04)', { tag: ['@core', '@editor', '@reserve:layout'] }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'throng-scroll-'));
   const rows = Array.from({ length: 200 }, (_, i) => `row-${String(i).padStart(3, '0')}`);
   // No trailing newline, so Ctrl+End lands at the end of "row-199", not an empty line after it.
@@ -148,13 +148,20 @@ test('the scroll position is restored and the editor re-focuses on switch back (
         .poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 8000 })
         .toBeGreaterThan(scrollBefore - 40);
 
-      // The editor took keyboard focus on remount WITHOUT a click (CodeMirror marks the
-      // focused view with `.cm-focused`)…
+      // 083 MT-04 supersedes #144 here: a tab switch leaves focus on the tab chip, and the editor does not take it as it
+      // remounts…
+      await expect
+        .poll(() => win.evaluate(() => document.activeElement?.classList.contains('tab-chip') ?? false), { timeout: 4000 })
+        .toBe(true);
+      await expect(win.getByTestId(`editor-${pid}`).locator('.cm-editor')).not.toHaveClass(/cm-focused/);
+      // Into the editor by the keyboard: Tab to the workspace, Enter on it (the frame), Enter (the body), Enter (the
+      // content).
+      for (const key of ['Tab', 'Enter', 'Enter', 'Enter']) await win.keyboard.press(key);
       await expect(win.getByTestId(`editor-${pid}`).locator('.cm-editor')).toHaveClass(
         /cm-focused/,
         { timeout: 4000 },
       );
-      // …so a typed marker lands at the restored caret (end of the document).
+      // …and a typed marker lands at the restored caret (end of the document).
       await win.keyboard.type('Z');
       const lines = await docLines(win, pid);
       expect(lines.filter((l) => l.includes('Z')).join()).toContain('row-199Z');
@@ -244,7 +251,7 @@ test('a list click and the project chords leave focus on the list, and Go to Wor
   }
 });
 
-test('a terminal in the tab does NOT steal focus from the active editor on switch-back (issue 144)', { tag: ['@core', '@editor', '@reserve:pty'] }, async () => {
+test('neither a terminal nor the editor in the tab takes focus from the tab chip on switch-back (issue 144, MT-04)', { tag: ['@core', '@editor', '@reserve:pty'] }, async () => {
   // The user's exact report: if a tab contains a terminal, that terminal grabs keyboard focus on a
   // tab/project switch regardless of which panel is active — because a terminal `focus()`es itself
   // unconditionally on mount AND on its (late, async) attach. Here the ACTIVE panel is the editor, but
@@ -287,10 +294,11 @@ test('a terminal in the tab does NOT steal focus from the active editor on switc
       await expect(win.getByTestId(`editor-${editorPid}`).locator('.cm-content')).toContainText('CCCC', {
         timeout: 8000,
       });
-      await expect(win.getByTestId(`editor-${editorPid}`).locator('.cm-editor')).toHaveClass(
-        /cm-focused/,
-        { timeout: 6000 },
-      );
+      // 083 MT-04: the tab chip keeps focus through both remounts; neither panel took it.
+      await expect
+        .poll(() => win.evaluate(() => document.activeElement?.classList.contains('tab-chip') ?? false), { timeout: 4000 })
+        .toBe(true);
+      await expect(win.getByTestId(`editor-${editorPid}`).locator('.cm-editor')).not.toHaveClass(/cm-focused/);
       // And the terminal is NOT the focused surface.
       const termFocused = await win
         .getByTestId(`terminal-${termPid}`)

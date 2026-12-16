@@ -76,6 +76,8 @@ const project = (id: string): ProjectDto => ({
 });
 const PROJECTS: ProjectDto[] = [project('p1'), project('p2')];
 
+const reorders: string[][] = [];
+
 function client(): ProjectsClient {
   let listed = [...PROJECTS];
   const bridge: ThrongBridge = {
@@ -91,6 +93,12 @@ function client(): ProjectsClient {
           return Promise.resolve({} as T);
         case 'projects.remove':
           return Promise.resolve({} as T);
+        case 'projects.reorder': {
+          const ids = (params as { orderedIds: string[] }).orderedIds;
+          reorders.push(ids);
+          listed = ids.map((id) => listed.find((p) => p.id === id)!);
+          return Promise.resolve({ orderedIds: ids } as unknown as T);
+        }
         case 'projects.delete':
           listed = listed.filter((p) => p.id !== (params as { id: string }).id);
           return Promise.resolve({} as T);
@@ -315,6 +323,24 @@ describe('right-click opens Edit, Rename, Remove and the two Unload rows, each w
     await mount();
     expect(screen.getByTestId('project-edit-p1')).toBeInTheDocument();
     expect(screen.getByTestId('project-delete-p1')).toBeInTheDocument();
+  });
+});
+
+describe('Move Up and Move Down move a project one place in its category (083 slice 1 row 6)', () => {
+  const order = (): string[] =>
+    [...document.querySelectorAll<HTMLElement>('.project-item[data-testid^="project-item-"]')].map((el) => el.dataset.testid ?? '');
+
+  it('sends the reorder the grip sends, and each is disabled at its end', async () => {
+    reorders.length = 0;
+    await mount();
+    fireEvent.contextMenu(screen.getByTestId('project-item-p1'));
+    expect((await screen.findByTestId('menu-item-Move Up')).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByTestId('menu-item-Move Down'));
+    await waitFor(() => expect(reorders).toEqual([['p2', 'p1']]));
+    await waitFor(() => expect(order()).toEqual(['project-item-p2', 'project-item-p1']));
+
+    fireEvent.contextMenu(screen.getByTestId('project-item-p1'));
+    expect((await screen.findByTestId('menu-item-Move Down')).getAttribute('aria-disabled')).toBe('true');
   });
 });
 

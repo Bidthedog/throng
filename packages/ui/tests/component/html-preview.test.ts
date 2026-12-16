@@ -16,6 +16,7 @@ import { previewLinkFollowHint } from '../../src/renderer/preview/link-dom.js';
 import { primaryModifierLabel } from '../../src/renderer/config/host-modifiers.js';
 import { refreshPreviewPanel } from '../../src/renderer/preview/refresh-preview.js';
 import { HELD_TITLE, TITLE_TOOLTIP_DELAY_MS, installTitleTooltips } from '../../src/renderer/common/title-tooltips.js';
+import { caretBrowsingOn, toggleCaretBrowsing } from '../../src/renderer/preview/caret-browsing.js';
 import { hideLinkHint, linkHintNow } from '../../src/renderer/links/link-hint-store.js';
 
 const FILE = `${ROOT}/site/page.html`;
@@ -105,6 +106,20 @@ describe('the page is drawn in a same-origin frame that runs no script (FR-074, 
     } finally {
       Element.prototype.setAttribute = original;
     }
+  });
+
+  it('leaves Caret Selection Mode when an update redraws the page, and one press starts it again', async () => {
+    const m = await mount(PLAIN);
+    await waitFor(() => expect(frameDoc()).not.toBeNull(), COLD);
+    act(() => void toggleCaretBrowsing(m.id));
+    expect(caretBrowsingOn(m.id)).toBe(true);
+    update(m, 2, '<p>Second</p>');
+    await waitFor(() => expect(frameDoc()!.body.textContent).toContain('Second'));
+    expect(caretBrowsingOn(m.id)).toBe(false);
+    act(() => void toggleCaretBrowsing(m.id));
+    expect(caretBrowsingOn(m.id)).toBe(true);
+    expect(frameDoc()!.body.getAttribute('contenteditable')).toBe('true');
+    act(() => void toggleCaretBrowsing(m.id));
   });
 
   it('keeps the head nodes an update did not change, and replaces the ones it did', async () => {

@@ -260,8 +260,8 @@ test('the auto-reveal never moves keyboard focus or the caret (#188, guards #144
       await tree.getByText('src', { exact: true }).click();
       await expect(tree.locator('.tree-row--selected')).toContainText('src');
 
-      // Switch tabs away and back. The editor remounts, restores its caret and takes focus — and
-      // the auto-reveal fires right alongside it, which is the collision #144 is about.
+      // Switch tabs away and back. The editor remounts and restores its caret, and the auto-reveal fires right alongside
+      // it, which is the collision #144 is about.
       await win.getByTestId('tab-add').click();
       await commitTabRename(win);
       await expect(win.locator('.tab-chip')).toHaveCount(2);
@@ -269,16 +269,22 @@ test('the auto-reveal never moves keyboard focus or the caret (#188, guards #144
       await expect(contentA).toContainText('CCCC', { timeout: 8000 });
       await expect(tree.locator('.tree-row--selected')).toContainText('alpha.txt');
 
-      // The reveal has happened; the editor — not the tree — still owns the keyboard.
-      await expect(win.getByTestId(`editor-${pidA}`).locator('.cm-editor')).toHaveClass(
-        /cm-focused/,
-        { timeout: 4000 },
-      );
+      // The reveal has happened; the tab chip the switch focused (083 MT-04) — not the tree — still owns the keyboard.
+      await expect
+        .poll(() => win.evaluate(() => document.activeElement?.classList.contains('tab-chip') ?? false), { timeout: 4000 })
+        .toBe(true);
       expect(
         await win.evaluate(
           () => document.activeElement?.closest('[data-testid="file-explorer-tree"]') != null,
         ),
       ).toBe(false);
+      // Into the editor by the keyboard: Tab to the workspace, Enter on it (the frame), Enter (the body), Enter (the
+      // content).
+      for (const key of ['Tab', 'Enter', 'Enter', 'Enter']) await win.keyboard.press(key);
+      await expect(win.getByTestId(`editor-${pidA}`).locator('.cm-editor')).toHaveClass(
+        /cm-focused/,
+        { timeout: 4000 },
+      );
 
       // …and the caret is where it was left, so a typed marker appends to that line.
       await win.keyboard.type('Z');
