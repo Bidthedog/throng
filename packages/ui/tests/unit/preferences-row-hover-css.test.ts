@@ -17,6 +17,18 @@ describe('the Preferences row hover (082 FR-182)', () => {
     expect(rule!.body).toMatch(/background:\s*var\(--throng-colour-hoverSurface\)/);
   });
 
+  // 083 manual test — a row action (+, revert, reset, clear) under the pointer draws the border `.icon-button` does,
+  // since the row under it is filled too and the cursor does not change.
+  it('borders a row action under the pointer, as .icon-button does', () => {
+    const base = RULES.find((r) => r.selector === '.settings-row__action');
+    expect(base!.body).toMatch(/border:\s*1px solid transparent/);
+    const hover = RULES.find((r) => /\.settings-row__action:hover:not\(:disabled\)$/.test(r.selector));
+    expect(hover, 'no hover rule for .settings-row__action').toBeDefined();
+    expect(hover!.selector).toMatch(/^:where\(body:not\(\[data-window-blurred\]\)\)/);
+    expect(hover!.body).toMatch(/border-color:\s*var\(--border\)/);
+    expect(hover!.body).toMatch(/background:\s*var\(--throng-colour-hoverSurface\)/);
+  });
+
   it('keeps no separate key-binding hover, so the three tabs cannot drift apart', () => {
     expect(RULES.some((r) => /\.keybinding-row:hover/.test(r.selector))).toBe(false);
   });

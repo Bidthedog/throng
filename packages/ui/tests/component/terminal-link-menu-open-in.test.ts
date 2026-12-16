@@ -89,6 +89,8 @@ async function mountBoth(fooIsOpen = false) {
   await waitFor(() => expect(captured.apiRef, 'the TerminalPanel rendered').not.toBeNull());
   captured.apiRef!.current = {
     getSelection: () => '',
+    selectionModeOn: () => false,
+    leaveSelectionMode: () => {},
     getHoveredLink: () => ({
       kind: 'file',
       request: { text: WRITTEN, kind: 'detectedPath', panelId: 'p-term', baseDirectory: ROOT },
@@ -176,6 +178,49 @@ describe('the terminal Link menu — Open In ▸ is the File Explorer’s (081 F
         expect.objectContaining({ flavourId: 'bash', startDirectory: 'C:/proj/src' }),
       ),
     );
+  });
+});
+
+// 083 slice 1 row 11 — the Link menu opened only over a hovered link, so a link could not be followed from the keyboard.
+describe('the terminal body menu’s Links submenu', () => {
+  // #442 (maintainer's hand test): choosing a link opened that link's own menu; it should open the link, as Ctrl+click does.
+  it('lists the links in view, and choosing one follows it, with no Link menu in between', async () => {
+    const m = await mountBoth();
+    const follow = vi.fn(async () => ({ kind: 'declined' as const }));
+    (window as unknown as { throng: { links: Record<string, unknown> } }).throng.links.follow = follow;
+    const request = { text: WRITTEN, kind: 'detectedPath' as const, panelId: 'p-term', baseDirectory: ROOT };
+    captured.apiRef!.current = {
+      getSelection: () => '',
+      selectionModeOn: () => false,
+      leaveSelectionMode: () => {},
+      getHoveredLink: () => null,
+      visibleLinks: () => [{ label: WRITTEN, link: { kind: 'file', request } }],
+    };
+    rightClickTerminal();
+    await waitFor(() => expect(document.querySelector('[data-testid="menu-item-Links"]')).not.toBeNull());
+    menuItem('Links').click();
+    await waitFor(() => expect(document.querySelector(`[data-testid="menu-item-${WRITTEN}"]`)).not.toBeNull());
+    menuItem(WRITTEN).click();
+    await waitFor(() => expect(follow).toHaveBeenCalledWith(request));
+    expect(follow).toHaveBeenCalledOnce();
+    // Past the tick the Link menu used to open on: no menu is drawn, and main was asked nothing else.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(document.querySelector('[data-testid="menu-item-Open In"]')).toBeNull();
+    expect(m.resolve).not.toHaveBeenCalled();
+  });
+
+  it('draws no Links row with no link in view', async () => {
+    await mountBoth();
+    captured.apiRef!.current = {
+      getSelection: () => '',
+      selectionModeOn: () => false,
+      leaveSelectionMode: () => {},
+      getHoveredLink: () => null,
+      visibleLinks: () => [],
+    };
+    rightClickTerminal();
+    await waitFor(() => expect(document.querySelector('[data-testid="menu-item-Paste"]')).not.toBeNull());
+    expect(document.querySelector('[data-testid="menu-item-Links"]')).toBeNull();
   });
 });
 

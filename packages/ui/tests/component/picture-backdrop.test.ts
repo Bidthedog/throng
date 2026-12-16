@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe('the picture backdrop button (#748)', () => {
-  it('sits straight after Zoom out, named for what it opens', () => {
+  it('sits straight after Centre View, which follows Zoom out, named for what it opens', () => {
     mount();
     const toolbar = within(screen.getByTestId('diagram-frame-p1-diagram-0')).getByRole('toolbar');
     const titles = within(toolbar)
@@ -60,7 +60,8 @@ describe('the picture backdrop button (#748)', () => {
       .map((b) => b.getAttribute('title') ?? '');
     const zoomOut = titles.findIndex((t) => t.startsWith('Zoom out'));
     expect(zoomOut).toBeGreaterThanOrEqual(0);
-    expect(titles[zoomOut + 1]).toBe('Picture Background');
+    expect(titles[zoomOut + 1]).toBe('Centre View (Home)');
+    expect(titles[zoomOut + 2]).toBe('Picture Background');
   });
 
   it('is offered for a picture only, never for a diagram', () => {

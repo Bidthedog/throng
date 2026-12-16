@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectPathSpans } from '../../src/links/detect.js';
+import { detectPathCandidates, detectPathSpans } from '../../src/links/detect.js';
 import { KNOWN_FILE_EXTENSIONS } from '../../src/links/known-extensions.js';
 
 /**
@@ -287,5 +287,45 @@ describe('FR-150 revised — KNOWN_FILE_EXTENSIONS', () => {
 
   it('is lower-case with no leading dot', () => {
     for (const ext of KNOWN_FILE_EXTENSIONS) expect(ext).toMatch(/^[a-z0-9]+$/);
+  });
+});
+
+/**
+ * #442 (maintainer's hand test, bash on Linux): a path with a space in it was cut at the space. A POSIX shell writes
+ * the space escaped, `UPPER\ CASE`, which is how bash's completion and `ls` print one, and the escape says the space is
+ * part of the name. In a path written with `/` (no drive, no UNC host) a backslash before a space joins the words; the
+ * link's text is the name with the space, and its span is the text as printed. A Windows path keeps `\` as a
+ * separator, so nothing changes there.
+ */
+describe('#442 — a space a shell escaped is part of the path', () => {
+  const readings = (line: string): { text: string; written: string }[] =>
+    detectPathCandidates(line, []).map((c) => ({ text: c.text, written: line.slice(c.start, c.end) }));
+
+  it('a file under a folder with an escaped space', () => {
+    const line = String.raw`ls /data/storage/git/throng_tests/UPPER\ CASE/notes.txt`;
+    expect(readings(line)).toEqual([
+      { text: '/data/storage/git/throng_tests/UPPER CASE/notes.txt', written: String.raw`/data/storage/git/throng_tests/UPPER\ CASE/notes.txt` },
+    ]);
+  });
+
+  it('a folder whose last word follows the escape, with no terminator', () => {
+    expect(detectPathSpans(String.raw`cd /data/storage/git/throng_tests/UPPER\ CASE`)).toEqual(['/data/storage/git/throng_tests/UPPER CASE']);
+  });
+
+  it('two escapes and a position', () => {
+    const [positioned] = detectPathCandidates(String.raw`see ~/my\ notes/a\ b.md:12 now`, []);
+    expect(positioned).toMatchObject({ text: '~/my notes/a b.md', position: { line: 12 } });
+  });
+
+  it('a relative path written with /', () => {
+    expect(detectPathSpans(String.raw`cat src/my\ dir/a.ts`)).toEqual(['src/my dir/a.ts']);
+  });
+
+  it('leaves a Windows path as it was', () => {
+    expect(detectPathSpans(String.raw`C:\dir\ x`)).toEqual(['C:\\dir\\']);
+  });
+
+  it('an escaped backslash before a space ends the path, as the shell reads it', () => {
+    expect(detectPathSpans(String.raw`ls /tmp/a\\ b.txt`)).toEqual(['/tmp/a\\\\', 'b.txt']);
   });
 });

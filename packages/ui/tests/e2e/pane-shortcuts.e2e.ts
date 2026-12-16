@@ -36,7 +36,7 @@ test('the pane-toggle shortcuts are configurable in keybindings.json', { tag: ['
   const cfg = mkdtempSync(join(tmpdir(), 'throng-cfgkb-'));
   writeFileSync(
     join(cfg, 'keybindings.json'),
-    JSON.stringify({ version: 1, bindings: { 'view.toggleProjects': ['F7'] } }, null, 2),
+    JSON.stringify({ version: 1, bindings: { 'view.toggleProjects': ['F8'] } }, null, 2),
     'utf8',
   );
   try {
@@ -44,11 +44,11 @@ test('the pane-toggle shortcuts are configurable in keybindings.json', { tag: ['
       async (_app, win) => {
         await win.locator('body').click();
 
-        // Rebound to F7 → F7 toggles the Projects pane…
+        // Rebound to F8 → F8 toggles the Projects pane…
         // (the toBeVisible() immediately below already waits for `.throng-shell` — and so for
-        // keybindings.json — to have loaded before F7 is pressed.)
+        // keybindings.json — to have loaded before F8 is pressed.)
         await expect(win.getByTestId('pane-hide-left')).toBeVisible();
-        await win.keyboard.press('F7');
+        await win.keyboard.press('F8');
         await expect(win.getByTestId('pane-rail-left')).toBeVisible();
 
         // …and the shipped default no longer does, because this config REPLACED it.

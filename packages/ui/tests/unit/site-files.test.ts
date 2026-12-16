@@ -139,3 +139,20 @@ describe('the website (064 FR-001, FR-002)', () => {
     }
   });
 });
+
+describe("the guide page's Tab stops (MT-02, #442)", () => {
+  const css = read('site/assets/site.css');
+  const zIndexOf = (selector: string): number => {
+    const rule = css.split('\n').find((line) => line.startsWith(`${selector} {`));
+    const z = rule?.match(/z-index:\s*(\d+)/)?.[1];
+    return z === undefined ? Number.NaN : Number(z);
+  };
+
+  it('draws the focused skip link above the sticky header it sits over', () => {
+    expect(zIndexOf('.skip:focus')).toBeGreaterThan(zIndexOf('header.top'));
+  });
+
+  it("takes the search box's clear control out of the Tab order while it is hidden", () => {
+    expect(css).toMatch(/^header\.top \.guide-search \.pagefind-ui__search-clear\.pagefind-ui__suppressed \{[^}]*visibility: hidden/m);
+  });
+});

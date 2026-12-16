@@ -606,19 +606,6 @@ describe('FR-110 audit: every EVERYWHERE command is exempt or deliberately panel
   });
 
   /*
-   * menu.open (Shift+F10 / ContextMenu) is the one EVERYWHERE command R22 found unclassified.
-   * Settled here, not assumed: `isPanelScoped('menu.open')` is already `true` today (it falls
-   * through every exemption in `isPanelScoped` — none of the `zoom.`/`panel.`/`focus.`/`view.`
-   * prefixes or exact matches names it), so a focused terminal's transient-input guard ALREADY
-   * suppresses the app's OWN "rebuild a contextmenu at the focused element" dispatch
-   * (`app.tsx`'s `case 'menu.open'`) there. That is deliberate, not a regression FR-110 need fix:
-   * a terminal panel already has its own native right-click `contextmenu` handler
-   * (`terminal-content-menu.ts`), and Shift+F10 is the browser's own native gesture for
-   * "open a context menu" — throng's synthetic re-dispatch would be redundant over a terminal,
-   * where a context menu is already reachable the same gesture opens elsewhere. So `menu.open`
-   * joins `DELIBERATELY_PANEL_SCOPED`, not `isPanelScoped`'s exemption list.
-   */
-  /*
    * 046 iterate round 3 (T178, FR-116) — `focus.workspace` is the way BACK from a side pane or a
    * notice, so it has to work from exactly where focus is likeliest to be stranded: a terminal's
    * helper textarea or a find bar. It is a WINDOW command: audited as EVERYWHERE, exempt in
@@ -638,20 +625,17 @@ describe('FR-110 audit: every EVERYWHERE command is exempt or deliberately panel
     ).toBe('focus.workspace');
   });
 
-  it('ANSWER: menu.open is SILENCED from a focused terminal — it is deliberately panel-scoped, not exempt', () => {
-    expect(isPanelScoped('menu.open')).toBe(true);
-    expect(DELIBERATELY_PANEL_SCOPED['menu.open' as ActionId]?.length).toBeGreaterThan(0);
+  // #442 supersedes the earlier answer (menu.open silenced from a focused terminal): silenced, xterm wrote Shift+F10 to
+  // the shell as `CSI 21;2~` before Chromium's own menu opened, and a rebound menu.open did nothing there.
+  it('ANSWER: menu.open is a window command — live while xterm’s helper textarea holds the caret', () => {
+    expect(isPanelScoped('menu.open')).toBe(false);
+    expect('menu.open' in DELIBERATELY_PANEL_SCOPED).toBe(false);
 
     const input = { tabs: [tabWith('terminal')], activeTabId: 't1' };
     const xtermFocused = transientInputFocused(docWith({ tag: 'TEXTAREA' }));
     const shiftF10 = { key: 'F10', shift: true };
     expect(
       resolveScoped(DEFAULT_KEYBINDINGS, shiftF10, input, { transientFocus: xtermFocused, overlayOpen: false }),
-      'menu.open must resolve to nothing while xterm’s helper textarea holds the caret',
-    ).toBeNull();
-    // Away from any transient surface, Shift+F10 still opens the app's own contextmenu dispatch.
-    expect(
-      resolveScoped(DEFAULT_KEYBINDINGS, shiftF10, input, { transientFocus: false, overlayOpen: false }),
     ).toBe('menu.open');
   });
 });

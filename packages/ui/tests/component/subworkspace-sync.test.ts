@@ -236,15 +236,18 @@ function Host({ sidebar = false }: { sidebar?: boolean } = {}): ReactElement {
     open === 'tab'
       ? tabContextMenu({
           tabId: 't1',
+          tabName: 'One',
           destroyTabDisabled: false,
           destroyOthersDisabled: true,
           stepDisabled: false,
+      moveLeftDisabled: false,
+      moveRightDisabled: false,
           detach: {
             subWorkspaces: detach.subWorkspaces.map((s) => ({ id: s.id, name: s.name ?? '' })),
             detachToNew: (id) => detach.detachToNew('tab', id),
             syncToExisting: (id, subId) => detach.syncToExisting('tab', id, subId),
           },
-          actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop },
+          actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop, move: noop },
         })
       : panelHeaderMenu({
           panel: mainPanel,

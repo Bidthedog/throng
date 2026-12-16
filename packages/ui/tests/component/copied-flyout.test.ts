@@ -52,6 +52,14 @@ describe('the Copied to clipboard flyout', () => {
     expect(flyout.style.top).toBe(`${26 + 6}px`);
     expect(flyout.style.left).toBe(`${window.innerWidth - 120 - 4}px`);
   });
+
+  // MT-11 feedback — a copy from a caret has no button: the flyout stands over the place in the text the copy ended.
+  it('stands over a place in the text, given as a rectangle', () => {
+    showCopiedFlyout(rect(300, 200, 0, 16));
+    const flyout = screen.getByTestId('copied-flyout');
+    expect(flyout.style.left).toBe(`${300 - 60}px`);
+    expect(flyout.style.top).toBe(`${200 - 20 - 6}px`);
+  });
 });
 
 function CopyButton({ text }: { text: string }): ReactElement {

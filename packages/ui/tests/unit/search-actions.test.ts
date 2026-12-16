@@ -60,6 +60,14 @@ describe('reservedByTerminal', () => {
     expect(reservedByTerminal(null, false)).toBe(false);
   });
 
+  // #442 — Shift+F10 reached bash as `CSI 21;2~` and printed `;2~`.
+  it('keeps the keyboard menu’s keys off the pty, a program reading or not', () => {
+    for (const owns of [false, true]) {
+      expect(terminalReservesKeydown(DEFAULT_KEYBINDINGS, { key: 'F10', code: 'F10', shiftKey: true }, false, owns)).toBe(true);
+      expect(terminalReservesKeydown(DEFAULT_KEYBINDINGS, { key: 'ContextMenu', code: 'ContextMenu' }, false, owns)).toBe(true);
+    }
+  });
+
   it('leaves unrelated actions to their own handlers', () => {
     expect(reservedByTerminal('editor.save', true)).toBe(false);
     expect(reservedByTerminal('focus.cycle', true)).toBe(false);
@@ -245,6 +253,24 @@ describe('the terminal keys the re-plan moved (083 rows 14 to 16, D3)', () => {
     for (const os of ['windows', 'linux', 'macos'] as const) {
       expect(reachesProgram(os, key('PageUp'), true), `${os} PageUp`).toBe(true);
       expect(reachesProgram(os, key('PageDown'), true), `${os} PageDown`).toBe(true);
+    }
+  });
+
+  // 083 slice 1 row 12 (D3): copy on Ctrl+Shift+C (Cmd+C on macOS) only while text is selected.
+  it('copies on Ctrl+Shift+C only while text is selected, and hands it to the shell otherwise', () => {
+    for (const os of ['windows', 'linux'] as const) {
+      const chord = key('C', { ctrlKey: true, shiftKey: true });
+      expect(withHostTraits(os, () => terminalKeyCommand(DEFAULT_KEYBINDINGS, chord, false, true)), os).toBe('terminal.copy');
+      expect(reachesProgram(os, chord), `${os} with nothing selected`).toBe(true);
+      expect(reachesProgram(os, key('c', { ctrlKey: true })), `${os} Ctrl+C`).toBe(true);
+    }
+    expect(withHostTraits('macos', () => terminalKeyCommand(DEFAULT_KEYBINDINGS, key('c', { metaKey: true }), false, true))).toBe('terminal.copy');
+  });
+
+  it('starts the keyboard selection on Ctrl+Shift+M, whoever owns the keyboard', () => {
+    for (const os of ['windows', 'linux', 'macos'] as const) {
+      const chord = os === 'macos' ? key('M', { metaKey: true, shiftKey: true }) : key('M', { ctrlKey: true, shiftKey: true });
+      expect(command(os, chord, true), os).toBe('terminal.selectionMode');
     }
   });
 

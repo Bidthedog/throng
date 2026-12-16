@@ -1,6 +1,6 @@
 /**
  * Tab through a PDF's links in Panel Body Mode reaches links on pages not drawn yet: the view draws the next page's
- * links and focuses the first, Shift+Tab goes back, and past the last link Tab wraps to the view's first control.
+ * links and focuses the first, Shift+Tab goes back, and past the last link Tab wraps to the view toolbar.
  *
  * Layer: component — the PDF body over a fake engine, as `pdf-release.test.ts` does. No page is ever painted here (the
  * observer reports nothing), so every link Tab reaches was found by looking ahead.
@@ -101,7 +101,7 @@ describe('Tab through a PDF’s links', () => {
     tab();
     await waitFor(() => expect(focused()).toBe('4.0'));
     tab();
-    // Past the last link: the view's first control.
+    // Past the last link: the toolbar, on its first button, the one in use.
     await waitFor(() => expect(document.activeElement).toBe(controls()[0]));
   });
 
@@ -121,5 +121,64 @@ describe('Tab through a PDF’s links', () => {
     await waitFor(() => expect(focused()).toBe('1.0'));
     tab(true);
     await waitFor(() => expect(document.activeElement).toBe(controls()[controls().length - 1]));
+  });
+});
+
+/**
+ * The maintainer (2026-12-16): in Panel Body Mode the view toolbar is one Tab stop. Left and Right move along its
+ * buttons and wrap, skipping a disabled one; Tab and Shift+Tab move between the toolbar and the pages' links, and
+ * coming back lands on the button last used. The arrows on the toolbar never scroll the pages.
+ */
+describe('the PDF view toolbar is one Tab stop', () => {
+  it('gives the toolbar one Tab stop; Left and Right move along it, wrap, skip a disabled button and leave the pages alone', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc() });
+    render(createElement(PdfBody, props()));
+    await waitFor(() => expect(controls().length).toBeGreaterThan(2));
+    const buttons = controls();
+    expect(buttons.map((b) => b.tabIndex)).toEqual(buttons.map((_, i) => (i === 0 ? 0 : -1)));
+
+    const pages = scroller();
+    act(() => buttons[0]!.focus());
+    expect(fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' })).toBe(false);
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(buttons.map((b) => b.tabIndex)).toEqual(buttons.map((_, i) => (i === 1 ? 0 : -1)));
+    fireEvent.keyDown(buttons[1]!, { key: 'ArrowLeft' });
+    expect(fireEvent.keyDown(buttons[0]!, { key: 'ArrowLeft' })).toBe(false);
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[0]);
+
+    (buttons[1] as HTMLButtonElement).disabled = true;
+    fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[2]);
+    // The arrows stayed on the toolbar: focus never reached the pages, and they did not move.
+    expect(pages.scrollTop).toBe(0);
+    expect(pages.contains(document.activeElement)).toBe(false);
+  });
+
+  it('Tab moves between the toolbar and the links, and comes back to the button last used', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc() });
+    render(createElement(PdfBody, props()));
+    await waitFor(() => expect(controls().length).toBeGreaterThan(2));
+    const buttons = controls();
+    act(() => buttons[0]!.focus());
+    fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' });
+    fireEvent.keyDown(buttons[1]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[2]);
+
+    // From a button in the middle of the row, Tab goes on to the first link, not to the next button.
+    tab();
+    await waitFor(() => expect(focused()).toBe('1.0'));
+    tab(true);
+    await waitFor(() => expect(document.activeElement).toBe(buttons[2]));
+    tab(true);
+    await waitFor(() => expect(focused()).toBe('4.0'));
+    tab();
+    await waitFor(() => expect(document.activeElement).toBe(buttons[2]));
+
+    // Shift+Tab from the pages goes to the toolbar too, on the same button.
+    act(() => scroller().focus());
+    tab(true);
+    await waitFor(() => expect(document.activeElement).toBe(buttons[2]));
   });
 });

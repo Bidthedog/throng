@@ -95,7 +95,7 @@ async function mountTerminal(): Promise<HTMLTextAreaElement> {
       fontSize: 12,
       askBeforeMultiLinePaste: () => false,
       reserveKey: (e, owns, kitty) => terminalReservesKeydown(DEFAULT_KEYBINDINGS, e, false, owns, kitty),
-      keyCommand: (e, owns) => terminalKeyCommand(DEFAULT_KEYBINDINGS, e, owns),
+      keyCommand: (e, owns, selected) => terminalKeyCommand(DEFAULT_KEYBINDINGS, e, owns, selected),
       onExit: noop,
       onError: noop,
       onStillStarting: noop,
@@ -196,5 +196,49 @@ describe('terminal.pageUp / terminal.pageDown (083 re-plan row 16)', () => {
     press(textarea, { key: 'PageDown', code: 'PageDown', keyCode: 34 });
     await waitFor(() => expect(written()).toEqual(expect.arrayContaining(['\x1b[5~', '\x1b[6~'])));
     expect(scrollPages).not.toHaveBeenCalled();
+  });
+});
+
+// 083 slice 1 row 12 (D1, D3) — no key selected terminal text, so nothing could be copied without the pointer.
+describe('the keyboard selection and terminal.copy', () => {
+  const clipboardWrites = (): unknown[] =>
+    (window as unknown as { throng: { terminal: { writeClipboard: ReturnType<typeof vi.fn> } } }).throng.terminal.writeClipboard.mock.calls.map(
+      (c: unknown[]) => c[0],
+    );
+
+  it('Ctrl+Shift+M starts at the cursor, Shift+arrows extend, Enter copies and leaves, and nothing reaches the pty', async () => {
+    const textarea = await mountTerminal();
+    await new Promise<void>((resolve) => xterm().write('hello world\r\n', resolve));
+    press(textarea, { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, keyCode: 77 });
+    expect(container.classList.contains('terminal-selection-mode')).toBe(true);
+    press(textarea, { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 });
+    for (let i = 0; i < 4; i += 1) press(textarea, { key: 'ArrowRight', code: 'ArrowRight', shiftKey: true, keyCode: 39 });
+    expect(xterm().getSelection()).toBe('hello');
+    press(textarea, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(clipboardWrites()).toEqual(['hello']);
+    expect(container.classList.contains('terminal-selection-mode')).toBe(false);
+    expect(xterm().hasSelection()).toBe(false);
+    expect(written()).toEqual([]);
+  });
+
+  it('Esc leaves without copying', async () => {
+    const textarea = await mountTerminal();
+    press(textarea, { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, keyCode: 77 });
+    press(textarea, { key: 'Escape', code: 'Escape', keyCode: 27 });
+    expect(container.classList.contains('terminal-selection-mode')).toBe(false);
+    expect(clipboardWrites()).toEqual([]);
+    expect(written()).toEqual([]);
+  });
+
+  it('Ctrl+Shift+C copies a selection, and with none reaches the program', async () => {
+    const textarea = await mountTerminal();
+    await new Promise<void>((resolve) => xterm().write('hello world', resolve));
+    const free = press(textarea, { key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true, keyCode: 67 });
+    expect(free.defaultPrevented).toBe(false);
+    expect(clipboardWrites()).toEqual([]);
+    xterm().select(6, 0, 5);
+    const taken = press(textarea, { key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true, keyCode: 67 });
+    expect(taken.defaultPrevented).toBe(true);
+    expect(clipboardWrites()).toEqual(['world']);
   });
 });

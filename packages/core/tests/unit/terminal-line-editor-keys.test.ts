@@ -114,6 +114,8 @@ const ACCEPTED: Readonly<Record<string, string>> = {
   PageUp:
     'terminal.pageUp scrolls only while no program reads input (PSReadLine repaints over the screen on it, measured); fish and cmd lose history paging at an idle prompt, which Up/Down and Alt+Up still give',
   PageDown: 'terminal.pageDown, as PageUp',
+  'Ctrl+Shift+C':
+    'terminal.copy takes it only while throng holds a selection in the terminal; with none it reaches PSReadLine, whose Copy acts on its own line',
   'Alt+C':
     'search.toggleCaseSensitive is handled only while focus is in a find bar, where no shell is reading keys',
   'Alt+W':
