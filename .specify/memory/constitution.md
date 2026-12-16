@@ -1,22 +1,20 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.6.0 → 9.7.0 (amendment approved by the maintainer, 2026-12-07)
-Bump rationale: MINOR. Spec 083's re-plan (#442), approved by the maintainer 2026-12-06: the terminal's own chords
-                settle on Ctrl+Shift, as Windows Terminal and the Linux terminals ship them. Scroll to top and bottom
-                move from Ctrl+Home / Ctrl+End, on which PSReadLine's Windows mode and cmd delete typed input, to
-                Ctrl+Shift+Home / Ctrl+Shift+End; paste moves to Ctrl+Shift+V so Ctrl+V always reaches the shell; line
-                scroll keeps Ctrl+Shift+Arrow. New Folder keeps Ctrl+Shift+N, Windows' own New Folder chord.
-                Argued against the project's own test:
-                - Not MAJOR: no guarantee is withdrawn. The two "kept until spec 083 reviews them" entries become
-                  settled entries; every chord they named still ships.
-                - MINOR, which decides it: three chords join the exhaustive family exceptions.
-Modified principles: IV. Native Terminal Support, the family exceptions. Detail in the throng-config-preferences
-                skill (references/constitution-chords.md).
+Version change: 9.8.0 → 9.9.0 (amendment approved by the maintainer, 2026-12-15, spec 083 slice 1 manual test MT-11)
+Bump rationale: MINOR. The keyboard gains a fifth mode, Caret Selection Mode, one below Panel Body Mode: a caret the
+                keys move through a panel's text, Shift with them selecting. A preview's caret browsing and a
+                terminal's Select Text are its two forms. Both are entered with Ctrl+Shift+M (macOS Shift+Cmd+M) and
+                left with Esc, back into Panel Body Mode. Caret browsing moves off F7 to the terminal's chord, so one
+                chord means the same thing in both.
+                - Not MAJOR: no guarantee is withdrawn. A terminal still keeps Esc in Panel Body Mode; in Caret
+                  Selection Mode Esc was already Select Text's own exit.
+                - MINOR, which decides it: Principle XI's mode list grows, and the family exceptions swap F7 for a
+                  second, disjointly scoped Ctrl+Shift+M.
+Modified principles: IV. Native Terminal Support (the family exceptions); XI (the keyboard's modes).
 Added sections: none. Removed sections: none.
 Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (families and exceptions);
-                packages/core/tests/unit/terminal-line-editor-keys.test.ts (a terminal-live default may not take a
-                hosted shell's line-editor key unrecorded); packages/core/tests/unit/keybindings-compact-keyboard.test.ts.
+                packages/ui/tests/component/keyboard-mode.test.ts and preview-caret-selection-mode.test.ts (the mode).
 Templates requiring updates: none.
 Follow-up TODOs: none.
 -->
@@ -236,9 +234,12 @@ modifiers. The binding detail of the rules below is in the `throng-config-prefer
   - **`file.newFolder` `Ctrl+Shift+N`**, Windows' own New Folder chord, by the maintainer's decision (spec 083).
   - **The terminal's `Ctrl+Shift` chords**: `terminal.scrollLineUp` / `terminal.scrollLineDown`
     `Ctrl+Shift+ArrowUp` / `ArrowDown`, `terminal.scrollToTop` / `terminal.scrollToBottom` `Ctrl+Shift+Home` /
-    `Ctrl+Shift+End`, and `terminal.paste` `Ctrl+Shift+V` (spec 083's re-plan), as Windows Terminal and the Linux
-    terminals ship them. Each is live only in a terminal, and none takes a key a hosted shell's line editor binds;
+    `Ctrl+Shift+End`, `terminal.paste` `Ctrl+Shift+V` (spec 083's re-plan), `terminal.copy` `Ctrl+Shift+C`, taken only
+    while text is selected, and `terminal.selectionMode` `Ctrl+Shift+M` (spec 083 slice 1), as Windows Terminal and the
+    Linux terminals ship them. Each is live only in a terminal, and none takes a key a hosted shell's line editor binds;
     `Ctrl+Home`, `Ctrl+End` and `Ctrl+V` stay with the shell.
+  - **`preview.caretBrowsing` `Ctrl+Shift+M`**, the terminal's Select Text chord, so one chord enters Caret Selection
+    Mode in a preview and a terminal alike. It is live in previews only, a scope disjoint from the terminal's.
   - **`tabs.next` `Ctrl+Shift+PageDown` and `tabs.previous` `Ctrl+Shift+PageUp`** (spec 083 Phases 2b and 3), by
     the maintainer's decision: VS Code's `Ctrl+PageDown` / `Ctrl+PageUp` belong to the terminal (PowerShell on
     Windows, Vim, Emacs), and with Shift added no default line editor reads them, so they need no terminal-tier entry.
@@ -517,11 +518,13 @@ rules marked *(detail)* is in the `throng-renderer-ui` skill
   group *(detail)*.
 - **Focus follows the active Panel.** When a Panel becomes active by a keyboard route, DOM focus
   MUST move into it, and every Panel type MUST have a keyboard focus target *(detail)*.
-- **The keyboard works in four modes**, named so everywhere: **App Mode** (Tab walks the window's sections, the
+- **The keyboard works in five modes**, named so everywhere: **App Mode** (Tab walks the window's sections, the
   workspace one of them), **Workspace Mode** (one of the tab's panels highlighted at a time), **Panel Mode** (one
-  panel's title bar, body and status bar) and **Panel Body Mode** (the panel's content, every key its own). Enter MUST
-  go one mode in; Esc MUST go one mode out wherever the focused content leaves it unused, and Select panel from
-  anywhere; a terminal MUST keep Esc. Tab MUST NOT leave a panel in Panel Mode or Panel Body Mode *(detail)*.
+  panel's title bar, body and status bar), **Panel Body Mode** (the panel's content, every key its own) and **Caret
+  Selection Mode** (a caret the keys move through a preview's or a terminal's text, entered with one chord in both).
+  Enter MUST go one mode in; Esc MUST go one mode out wherever the focused content leaves it unused, and Select panel
+  from anywhere; a terminal MUST keep Esc in Panel Body Mode, and Esc MUST leave Caret Selection Mode for Panel Body
+  Mode. Tab MUST NOT leave a panel in Panel Mode, Panel Body Mode or Caret Selection Mode *(detail)*.
 - **A loaded Panel keeps its state.** A Panel's view state and transient UI state MUST NOT change
   while the Panel is loaded, whatever moves, hides or rebuilds it *(detail)*.
 - Only **Panels** MUST be reattachable to the main workspace, and only into **their original
@@ -703,4 +706,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.7.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-07
+**Version**: 9.9.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-15
