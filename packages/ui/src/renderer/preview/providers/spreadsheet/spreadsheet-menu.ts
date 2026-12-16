@@ -12,7 +12,7 @@
  */
 import { firstBinding, type Keybindings, type PreviewCopyFormat } from '@throng/core';
 import type { GridMenuTarget } from '../../../grid/data-grid.js';
-import { gridColumnSizingRows, gridCopyAs, gridViewToggleRows, selectedColumnList, type GridColumnSizingActions } from '../../../grid/grid-menu-items.js';
+import { gridColumnSizingRows, gridCopyAs, gridSelectSubmenu, gridViewToggleRows, selectedColumnList, type GridColumnSizingActions } from '../../../grid/grid-menu-items.js';
 import type { GridSelection } from '../../../grid/grid-selection.js';
 import type { GridViewToggles } from '../../provider-view.js';
 import { fixedShortcut } from '../../../common/fixed-shortcut.js';
@@ -29,11 +29,16 @@ export interface SpreadsheetMenuArgs {
   copyFormat?: PreviewCopyFormat;
   /** The panel's Wrap and lock toggles; absent draws none. */
   toggles?: GridViewToggles;
+  /** 083 slice 1 row 9 — the workbook's sheets, in order, for the Sheet submenu; the shown one checked. */
+  sheets?: readonly { name: string; current: boolean }[];
   actions: GridColumnSizingActions & {
     /** Copy the selection the right-click left, in `format` (the setting's when absent). */
     copy(format?: PreviewCopyFormat): void;
     selectAll(): void;
+    selectRows(): void;
+    selectColumns(): void;
     goToRow(): void;
+    showSheet?(name: string): void;
   };
 }
 
@@ -52,10 +57,35 @@ export function spreadsheetMenu(args: SpreadsheetMenuArgs): MenuAction[] {
         ? [...copies, goToRow, ...sizing]
         : [
             ...copies,
-            { label: 'Select All', icon: 'selectAll', section: 'content', group: 'clipboard', shortcut: fixedShortcut('selectAll'), onClick: a.selectAll },
+            // A row header selected its row already (FR-037h): its menu keeps Select All alone; a cell's has Select ▸.
+            target.kind === 'row'
+              ? { label: 'Select All', icon: 'selectAll', section: 'content', group: 'clipboard', shortcut: fixedShortcut('selectAll'), onClick: a.selectAll }
+              : gridSelectSubmenu(a),
             goToRow,
             ...sizing,
           ];
+  // 083 slice 1 row 9 — the keyboard's route to another sheet: the strip under the grid is a pointer target the grid's
+  // Tab never reaches. On every menu, as Go to Row… is; drawn only for a workbook of more than one sheet.
+  const sheets = args.sheets ?? [];
+  if (sheets.length > 1 && a.showSheet) {
+    const show = a.showSheet;
+    items.push({
+      label: 'Sheet',
+      icon: 'previewSpreadsheet',
+      section: 'navigate',
+      submenu: sheets.map((s) => ({ label: s.name, section: 'navigate' as const, checked: s.current, onClick: () => show(s.name) })),
+    });
+  }
   items.push(...gridViewToggleRows(args.toggles));
   return items;
+}
+
+/**
+ * The sheet `step` places from `current`, wrapping from the last sheet to the first and back, as Next Tab does on the
+ * tab strip. Null with no sheet shown, or with one sheet, where there is nowhere to go.
+ */
+export function stepSheet(sheets: readonly { name: string }[], current: string | null, step: 1 | -1): string | null {
+  const at = sheets.findIndex((s) => s.name === current);
+  if (at === -1 || sheets.length < 2) return null;
+  return sheets[(at + step + sheets.length) % sheets.length]!.name;
 }

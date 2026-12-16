@@ -16,7 +16,7 @@ import { GRID_MAX_ROW_COUNT } from '@throng/core/csv';
 import type { GridMenuTarget } from '../../../grid/data-grid.js';
 import type { GridRange, GridSelection } from '../../../grid/grid-selection.js';
 import type { CopiedBlock } from '../../../grid/copied-block.js';
-import { CLEAR_CELLS_SHORTCUT, gridColumnSizingRows, gridCopyAs, gridViewToggleRows, selectedColumnList, type GridColumnSizingActions } from '../../../grid/grid-menu-items.js';
+import { CLEAR_CELLS_SHORTCUT, gridColumnSizingRows, gridCopyAs, gridSelectSubmenu, gridViewToggleRows, selectedColumnList, type GridColumnSizingActions } from '../../../grid/grid-menu-items.js';
 import type { GridViewToggles } from '../../provider-view.js';
 import { fixedShortcut } from '../../../common/fixed-shortcut.js';
 import type { MenuAction } from '../../../workspace/context-menu.js';
@@ -85,6 +85,8 @@ export interface CsvGridMenuActions extends GridColumnSizingActions {
   copy(range: GridRange, format?: PreviewCopyFormat): void;
   paste(): void;
   selectAll(): void;
+  selectRows(): void;
+  selectColumns(): void;
   history(step: 'undo' | 'redo'): void;
   goToRow(): void;
   deleteRows(range: GridRange): void;
@@ -215,7 +217,7 @@ export function csvGridMenu(args: CsvGridMenuArgs): MenuAction[] {
       cutItem(false),
       ...copyItems,
       pasteItem,
-      { label: 'Select All', icon: 'selectAll', section: 'content', group: 'clipboard', shortcut: fixedShortcut('selectAll'), onClick: a.selectAll },
+      gridSelectSubmenu(a),
       // T9 — the deletes are the headers' alone: a cell's menu (and the select-all corner's) does not offer them.
       clearCells,
       ...historyItems,

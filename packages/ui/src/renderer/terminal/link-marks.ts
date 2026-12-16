@@ -1,3 +1,4 @@
+import type { LinkPosition } from '@throng/core';
 import { HELD_TITLE } from '../common/title-tooltips.js';
 import { hyperlinkTargetKind } from './terminal-link-activation.js';
 
@@ -70,6 +71,9 @@ export interface MarkedLink {
   };
   /** An OSC 8 link's declared target — what decides whether it is a link at all (FR-154). */
   readonly uri?: string;
+  /** A path's position and how it was written, for the body menu's Links submenu (083 slice 1 row 11). */
+  readonly position?: LinkPosition;
+  readonly positionText?: string;
 }
 
 /** The slice of an xterm decoration this uses. */

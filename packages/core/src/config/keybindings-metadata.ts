@@ -176,7 +176,7 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'focus.panel',
     'Navigate',
     'Select panel',
-    'Step out one keyboard mode: from Panel Body Mode to Panel Mode, to Workspace Mode, to App Mode.',
+    'Step out one keyboard mode: Caret Selection, Panel Body, Panel, Workspace, then App Mode.',
   ),
   chord(
     'focus.previousSection',
@@ -354,6 +354,12 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
     'Navigate',
     'Refresh Preview',
     'Read the active preview\'s document and its images from disk again, keeping your place.',
+  ),
+  chord(
+    'preview.caretBrowsing',
+    'Navigate',
+    'Caret browsing',
+    'Move a text caret through the active preview’s text; Shift+arrows select.',
   ),
 
   // File Explorer (resolved while the File Explorer pane has focus)
@@ -631,6 +637,13 @@ export const KEYBINDINGS_METADATA: MetadataRegistry = [
   chord('terminal.pageUp', 'Terminal', 'Page up', 'Scroll the scrollback up a page while no program is reading input.'),
   chord('terminal.pageDown', 'Terminal', 'Page down', 'Scroll the scrollback down a page while no program is reading input.'),
   chord('terminal.paste', 'Terminal', 'Paste', 'Paste the clipboard into the focused terminal.'),
+  chord('terminal.copy', 'Terminal', 'Copy', 'Copy the focused terminal’s selected text. With nothing selected the key reaches the shell.'),
+  chord(
+    'terminal.selectionMode',
+    'Terminal',
+    'Select text',
+    'Select text in the focused terminal by keyboard: Shift+arrows extend, Enter copies, Esc leaves.',
+  ),
   chord(
     'terminal.redraw',
     'Terminal',

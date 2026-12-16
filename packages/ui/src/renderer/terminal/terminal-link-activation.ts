@@ -166,6 +166,21 @@ export function namesTerminalDirectory(cwd: string | undefined): ((text: string)
 }
 
 /**
+ * #442 — the space rule's known-location predicate for a terminal: {@link namesTerminalDirectory}, or a path with a
+ * space in it that the screen already shows whole (`shown`, quoted or ended by a known extension). `echo '/a/New folder
+ * (3)'` prints its path unquoted, and the output alone stops at the space (`/a/New`); the command line above it names
+ * the same text whole, so the output is read whole too. Still a comparison against text the terminal holds: no disk.
+ */
+export function namesKnownLocation(
+  cwd: string | undefined,
+  shown?: ReadonlySet<string>,
+): ((text: string) => boolean) | undefined {
+  const directory = namesTerminalDirectory(cwd);
+  if (shown === undefined || shown.size === 0) return directory;
+  return (text) => shown.has(text) || directory?.(text) === true;
+}
+
+/**
  * Memoised on the cwd STRING, because this is built on the render path — once per hovered row, and
  * once per line of every view pass — and the cwd changes only when the user `cd`s.
  */

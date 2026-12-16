@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
+import { CARET_SELECTION_CHANGE } from '../common/caret-selection.js';
 import { KEYBOARD_MODE_LABEL, keyboardModeOf, type KeyboardMode } from '../common/keyboard-mode.js';
 
 /** Focus in a menu or dialog keeps the mode it was opened from: the surface is transient, not a mode of its own. */
@@ -17,12 +18,16 @@ export function useKeyboardMode(doc: Document = document): KeyboardMode {
     const onFocusOut = (e: FocusEvent): void => {
       if (e.relatedTarget === null) queueMicrotask(update);
     };
+    // Caret Selection Mode starts and ends with focus where it is, and an HTML page's caret in another document.
+    const win = doc.defaultView;
     doc.addEventListener('focusin', update);
     doc.addEventListener('focusout', onFocusOut);
+    win?.addEventListener(CARET_SELECTION_CHANGE, update);
     update();
     return () => {
       doc.removeEventListener('focusin', update);
       doc.removeEventListener('focusout', onFocusOut);
+      win?.removeEventListener(CARET_SELECTION_CHANGE, update);
     };
   }, [doc]);
   return mode;

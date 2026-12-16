@@ -10,7 +10,7 @@
  * member last moved to (or clicked) keeps `tabIndex=0` and the rest `-1`; a disabled one is never the stop, so Dismiss
  * all with nothing to dismiss hands the stop to its neighbour.
  */
-import { useEffect, useLayoutEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 export const GROUP = 'data-tab-group';
 const CURRENT = 'tabCurrent';
@@ -26,9 +26,15 @@ const MEMBER = 'button:not([data-tab-skip]), [role="button"]:not([data-tab-skip]
  * buttons inside each holder. Asked holder by holder, because one root-wide query with descendant selectors made
  * jsdom match every button in the window against every holder, seconds a test in the Preferences window.
  */
+/** The elements under `root` matching `selector`, and `root` itself when it matches: a group can be its own root. */
+function holdersIn(root: ParentNode, selector: string): HTMLElement[] {
+  const found = Array.from(root.querySelectorAll<HTMLElement>(selector));
+  return root instanceof HTMLElement && root.matches(selector) ? [root, ...found] : found;
+}
+
 function membersOf(root: ParentNode, group: string): HTMLElement[] {
   // Group names are fixed slugs in the source (`projects-head`), never user text, so they need no escaping.
-  const holders = Array.from(root.querySelectorAll<HTMLElement>(`[${GROUP}="${group}"]`));
+  const holders = holdersIn(root, `[${GROUP}="${group}"]`);
   const found = new Set<HTMLElement>();
   for (const holder of holders) {
     if (holder instanceof HTMLButtonElement && !holder.hasAttribute('data-tab-skip')) found.add(holder);
@@ -62,7 +68,7 @@ export function isGroupMember(el: Element | null): el is HTMLElement {
 
 /** Give each group under `root` exactly one Tab stop: its current member, else its first usable one. */
 export function normaliseTabGroups(root: HTMLElement): void {
-  const groups = new Set(Array.from(root.querySelectorAll(`[${GROUP}]`), (el) => el.getAttribute(GROUP) ?? ''));
+  const groups = new Set(holdersIn(root, `[${GROUP}]`).map((el) => el.getAttribute(GROUP) ?? ''));
   for (const group of groups) {
     if (group === '') continue;
     const all = membersOf(root, group);
@@ -124,30 +130,44 @@ export function moveInTabGroup(event: GroupKeyEvent, root: HTMLElement): boolean
 
 /**
  * Keep `ref`'s groups at one Tab stop each, as members come and go (a panel minimised, a project opened, a tab added)
- * or change their disabled state, and make a clicked or focused member its group's stop.
+ * or change their disabled state, and make a clicked or focused member its group's stop. Follows the element the ref
+ * holds after every render: a toolbar drawn in another place (a diagram's, moved into Focus Mode and back) is a new
+ * element, and a listener left on the old one never heard its focus.
  */
 export function useTabGroups(ref: RefObject<HTMLElement | null>): void {
+  const watched = useRef<{ root: HTMLElement; stop: () => void } | null>(null);
   useLayoutEffect(() => {
-    if (ref.current) normaliseTabGroups(ref.current);
-  });
-  useEffect(() => {
     const root = ref.current;
-    if (!root) return undefined;
-    // Only a change that can move a group's stop: a terminal or a list redrawing its rows touches no group.
-    const observer = new MutationObserver((records) => {
-      if (records.some(touchesGroup)) normaliseTabGroups(root);
-    });
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', GROUP] });
-    const onFocusIn = (e: FocusEvent): void => {
-      const t = e.target;
-      if (t instanceof HTMLElement && groupOf(t) !== null && usableMember(t) && membersOf(root, groupOf(t) ?? '').includes(t)) {
-        makeCurrent(root, t);
-      }
-    };
-    root.addEventListener('focusin', onFocusIn);
-    return () => {
-      observer.disconnect();
-      root.removeEventListener('focusin', onFocusIn);
-    };
-  }, [ref]);
+    if (root) normaliseTabGroups(root);
+    if (watched.current?.root === root) return;
+    watched.current?.stop();
+    watched.current = root ? { root, stop: watchGroups(root) } : null;
+  });
+  useEffect(
+    () => () => {
+      watched.current?.stop();
+      watched.current = null;
+    },
+    [],
+  );
+}
+
+/** Watch `root`'s groups: renormalise on a change that can move a stop, and make a focused member the stop. */
+function watchGroups(root: HTMLElement): () => void {
+  // Only a change that can move a group's stop: a terminal or a list redrawing its rows touches no group.
+  const observer = new MutationObserver((records) => {
+    if (records.some(touchesGroup)) normaliseTabGroups(root);
+  });
+  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', GROUP] });
+  const onFocusIn = (e: FocusEvent): void => {
+    const t = e.target;
+    if (t instanceof HTMLElement && groupOf(t) !== null && usableMember(t) && membersOf(root, groupOf(t) ?? '').includes(t)) {
+      makeCurrent(root, t);
+    }
+  };
+  root.addEventListener('focusin', onFocusIn);
+  return () => {
+    observer.disconnect();
+    root.removeEventListener('focusin', onFocusIn);
+  };
 }

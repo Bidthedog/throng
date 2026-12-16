@@ -13,7 +13,7 @@
  */
 import { chordLabel, ctrlToMeta, hostTraits } from '@throng/core';
 
-export type FixedShortcut = 'cut' | 'copy' | 'paste' | 'selectAll' | 'undo' | 'redo';
+export type FixedShortcut = 'cut' | 'copy' | 'paste' | 'selectAll' | 'selectRow' | 'selectColumn' | 'undo' | 'redo';
 
 /** The Windows and Linux chord. */
 const CHORD: Readonly<Record<FixedShortcut, string>> = {
@@ -21,6 +21,9 @@ const CHORD: Readonly<Record<FixedShortcut, string>> = {
   copy: 'Ctrl+C',
   paste: 'Ctrl+V',
   selectAll: 'Ctrl+A',
+  // A data grid's whole rows and whole columns, Excel's keys.
+  selectRow: 'Shift+Space',
+  selectColumn: 'Ctrl+Space',
   undo: 'Ctrl+Z',
   redo: 'Ctrl+Y',
 };
@@ -28,6 +31,8 @@ const CHORD: Readonly<Record<FixedShortcut, string>> = {
 /** Where macOS is not the plain Ctrl-to-Cmd form. */
 const MACOS_CHORD: Readonly<Partial<Record<FixedShortcut, string>>> = {
   redo: 'Shift+Meta+Z',
+  // The grid reads Control here too: Cmd+Space is the system's.
+  selectColumn: 'Ctrl+Space',
 };
 
 /** The fixed key for `command` as this platform reads it, for a menu row's `shortcut`. */
