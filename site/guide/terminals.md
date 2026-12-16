@@ -42,6 +42,10 @@ throng finds the shells installed on your system, such as PowerShell, Git Bash, 
 
 Built-in shells you never use can be hidden in [Preferences › Terminal](../../docs/preferences.md#terminal).
 
+On Debian and Ubuntu, **sh** is dash, which has no line editor of its own: **Esc**, **Home**, **End**, **Ctrl+Left**,
+**Ctrl+Right** and **Ctrl+Backspace** reach it as raw codes such as `^[[1;5D`, in throng as in any other terminal. Pick
+**bash** for a shell that edits the line.
+
 ## Add a shell of your own
 
 **Cog menu › Settings › Terminal › terminal flavours**
@@ -134,12 +138,20 @@ A program that sets its own title always wins over the template.
 
 Copy and paste keep clear of the keys your shell uses, so moving text in and out never interrupts the running program.
 
-1. Select text and right-click it, then choose **Copy**. **Ctrl+C** stays the interrupt key.
-2. Paste with [Ctrl+Shift+V](../../docs/key-bindings.md#terminal.paste) (Cmd+V on a Mac). **Ctrl+V** goes to the shell or the
+1. Select text and right-click it, then choose **Copy**, or press
+   [Ctrl+Shift+C](../../docs/key-bindings.md#terminal.copy) (Cmd+C on a Mac). **Ctrl+C** stays the interrupt key, and
+   with nothing selected **Ctrl+Shift+C** reaches the shell.
+2. To select without the mouse, press [Ctrl+Shift+M](../../docs/key-bindings.md#terminal.selectionMode) (or choose
+   **Enter Caret Selection Mode** on the terminal's menu). The selection starts at the cursor, marked by a bar in the
+   highlight colour: the arrows, **Home**, **End** and the page keys move it, Shift with them extends it, **Enter**,
+   **Ctrl+C** or **Ctrl+Shift+C** copies and **Esc** leaves. A left or middle click in the terminal leaves too, and clears
+   the selection. A right-click keeps it: on its menu, **Copy** copies what you marked and **Leave Caret Selection
+   Mode** leaves. No key reaches the shell until you leave.
+3. Paste with [Ctrl+Shift+V](../../docs/key-bindings.md#terminal.paste) (Cmd+V on a Mac). **Ctrl+V** goes to the shell or the
    running program, as it does in other Linux terminals. A middle click never pastes.
-3. Drag a file from the File Explorer into the terminal to type its path. The path reaches the shell as one
+4. Drag a file from the File Explorer into the terminal to type its path. The path reaches the shell as one
    argument whatever the name holds, and a drop never runs a command.
-4. When the program in the terminal has not turned on bracketed paste, pasting text that holds a line break shows
+5. When the program in the terminal has not turned on bracketed paste, pasting text that holds a line break shows
    the text first. Click **Paste** to send it, or **Cancel** (or press **Esc**) to send nothing. A paste with no
    line break goes straight through, and a program with bracketed paste on gets the paste held until **Enter**.
 
@@ -184,7 +196,8 @@ throng finds file paths and URLs in terminal output. Ctrl+click opens a file at 
    Hold **Ctrl** (macOS: **Cmd**) and the popup reads **Visit** followed by the whole address.
 2. Hold **Ctrl** (macOS: **Cmd**) and click a path such as `src/foo.ts:42:7`, a URL or a hyperlink.
 3. A project file opens in throng at that line; a web address opens in your browser.
-4. For anywhere else it could open, right-click the link instead.
+4. For anywhere else it could open, right-click the link instead. From the keyboard, open the terminal's menu
+   (**Shift+F10**) and choose **Links**: it lists each link on screen once, and choosing one opens it.
 5. A link to a place on another computer, such as a network share, shows a prompt naming the full address and its
    host before throng contacts that computer. **Open** follows the link; **Cancel** or **Esc** leaves the computer
    alone.

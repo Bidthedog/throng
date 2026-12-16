@@ -64,6 +64,10 @@ Mermaid diagrams are text, so they live in the repository beside the docs they i
 1. Write a code block fenced with ` ```mermaid `, or a `.mmd` / `.mermaid` file.
 2. The preview draws it as its diagram.
 3. Use the buttons at the diagram's top left to fit, zoom and focus it.
+4. With the diagram focused, each arrow key moves a zoomed diagram the way it points, Shift with it a longer
+   way, and **Home** puts it back in the middle, as the toolbar's **Centre View** button does.
+5. From the keyboard the buttons are one stop: **Tab** moves between them and the diagram, and **Left** and
+   **Right** move along them. Tab returns you to the button you last used.
 
 To embed a diagram file, write `![[flow.mmd]]`; to give an inline diagram a height, add `height=300`.
 

@@ -55,6 +55,13 @@ The guide is one key away while you work.
    opens [Find a setting](preferences.md#find-a-setting); otherwise it opens the top of the tab's page.
 3. Use **Back** and **Forward** (or **Alt+Left** and **Alt+Right**) to step between pages, and **Open in browser**
    to read the same page on throng-ide.com.
+4. From the keyboard, **Tab** moves between the Help window's title bar, its toolbar and the page, and **Shift+Tab**
+   goes back the same way. The title bar, the toolbar and the links across the top of the page are one stop each:
+   **Left** and **Right** move along them, wrapping round at the ends. The guide's page list on the left is one stop
+   too: **Up** and **Down** move through its entries, **Right** opens a reference section and **Left** closes it.
+   While search results are showing, **Tab** goes round the search box, its clear button, the results and **Load more
+   results**, and **Enter** on **Load more results** moves to the first result it adds. **Esc** closes the results,
+   after a click in them too. With no search results showing, **Esc** closes the window.
 
 > [!NOTE]
 > In a terminal, F1 goes to the program running there. Use the cog menu instead.
