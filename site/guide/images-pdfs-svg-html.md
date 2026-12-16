@@ -18,7 +18,10 @@ without opening another program. It opens fitted to the panel, and you can zoom 
 1. Click the image in the File Explorer.
 2. It fits its panel; switch to 100% to see it pixel for pixel.
 3. Zoom and pan as you would a diagram. A zoomed picture shows no scrollbars: drag with the middle mouse button,
-   scroll the wheel, or use the arrow keys to move round it.
+   scroll the wheel, or press an arrow key to move it the way the arrow points.
+4. Press **Home**, or click the toolbar's **Centre View** button, to put it back in the middle at the same zoom.
+5. From the keyboard the toolbar is one stop: **Tab** moves between it and the picture, and **Left** and **Right**
+   move along its buttons. An arrow key moves the picture only while the picture is focused.
 
 Transparent areas show over a hatch, so you can tell them from white.
 
@@ -35,14 +38,16 @@ long manual opens fast.
 
 You can select text and follow links as you would in any PDF reader. Working inside the PDF from the keyboard,
 **Tab** goes from link to link through the whole document, turning to each link's page as it reaches it. Past the
-last link it goes to the view's buttons, and from the last button back to the first link.
+last link it goes to the view's buttons, and from there back to the first link. The buttons are one stop: **Left**
+and **Right** move along them, and **Tab** returns you to the button you last used. The arrow keys scroll the pages
+only while the pages are focused.
 
 ## View an SVG
 
 **File Explorer › click an `.svg` file**
 
 An SVG preview shows the drawing as a picture. Put it beside an editor on the same file and you see each
-change to the source as you type it.
+change to the source as you type it. It zooms, pans and centres as an image does.
 
 1. Click the SVG in the File Explorer. It shows as a static drawing.
 2. To edit it, open it in an editor beside the preview: the preview follows your edits.
@@ -56,7 +61,7 @@ change to the source as you type it.
 A dark logo can vanish against a dark hatch, and a busy hatch can drown a faint one. You can change the
 hatch and what lies behind the picture from the preview itself, and see each change as you make it.
 
-1. In the preview's view controls, choose **Picture Background**, beside Zoom Out.
+1. In the preview's view controls, choose **Picture Background**, beside Centre View.
 2. Pick a **Hatch Colour** and a **Picture Background** ([Pick a colour](preferences.md#pick-a-colour)). Clear either, in its picker, to have it inherit from the editor colours.
 3. Drag **Hatch Opacity** to fade the hatch, or to 0 to hide it. The previews follow as you drag.
 4. Reset a setting to the value your theme ships with from the reset button at the end of its row.
