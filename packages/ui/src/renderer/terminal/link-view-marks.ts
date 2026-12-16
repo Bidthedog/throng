@@ -6,7 +6,7 @@ import {
   type ScannedLine,
 } from '@throng/core';
 import { linkScanOptions } from '../links/link-scan-options.js';
-import { namesTerminalDirectory } from './terminal-link-activation.js';
+import { namesKnownLocation } from './terminal-link-activation.js';
 import type { MarkedLink } from './link-marks.js';
 import { rangeOf, type CellRange, type LogicalLine } from './logical-line.js';
 
@@ -48,9 +48,10 @@ export interface LinkViewMarksDeps {
   /**
    * One logical line's links: `scanLinkLine` with the user's CURRENT options, read per call so a
    * settings edit lands on the next pass (FR-159, FR-178). The caller returns nothing at all while
-   * detection in terminals is off (FR-060, round five).
+   * detection in terminals is off (FR-060, round five). `shown` (#442): the paths with a space in them the view
+   * already shows whole, which a scan may extend to (`namesKnownLocation`).
    */
-  readonly scan: (text: string) => Pick<ScannedLine, 'web' | 'protocol' | 'paths'>;
+  readonly scan: (text: string, shown?: ReadonlySet<string>) => Pick<ScannedLine, 'web' | 'protocol' | 'paths'>;
   /**
    * xterm's OSC 8 ranges for the rows in view (§16.9), already judged by the caller: only a target
    * that may be a link is returned — and, round five, none at all while detection is off, since the
@@ -92,14 +93,27 @@ export function terminalViewScan(read: {
   /** FR-023's gated cwd (`terminalLinkBaseDirectory`), as a reader. Absent: the grammar alone. */
   readonly cwd?: () => string | undefined;
 }): LinkViewMarksDeps['scan'] {
-  return (text) => {
+  return (text, shown) => {
     if (!read.detect()) return NOTHING_SCANNED;
-    const namesKnownDirectory = namesTerminalDirectory(read.cwd?.());
+    const namesKnownDirectory = namesKnownLocation(read.cwd?.(), shown);
     return scanLinkLine(text, {
       ...linkScanOptions(read.links()),
       ...(namesKnownDirectory === undefined ? {} : { namesKnownDirectory }),
     });
   };
+}
+
+/** #442: the texts of the path links that hold a space, the ones the space rule can cut short elsewhere. */
+export function pathsWithSpaces(links: readonly { readonly text: string; readonly kind?: string }[]): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const link of links) if (link.kind !== 'web' && link.kind !== 'osc8' && /\s/.test(link.text)) out.add(link.text);
+  return out;
+}
+
+/** Whether a line spells one of `shown` whole from where candidate `c` starts, past where `c` ends. */
+function cutShortOf(text: string, c: { readonly start: number; readonly end: number }, shown: ReadonlySet<string>): boolean {
+  for (const s of shown) if (s.length > c.end - c.start && text.startsWith(s, c.start)) return true;
+  return false;
 }
 
 const NOTHING_SCANNED: Pick<ScannedLine, 'web' | 'protocol' | 'paths'> = {
@@ -124,8 +138,18 @@ export function createLinkViewMarks(deps: LinkViewMarksDeps): LinkViewMarks {
 
   const collect = (): MarkedLink[] => {
     const links: MarkedLink[] = [];
-    for (const line of deps.logicalLinesInView()) {
-      const scanned = deps.scan(line.text);
+    const lines = deps.logicalLinesInView();
+    const scans = lines.map((line) => deps.scan(line.text));
+    // #442: a path the view shows whole somewhere (a quoted command line) is read whole where a line spells it unquoted
+    // (the command's output), so only the lines holding a path cut short of one are scanned again.
+    const shown = pathsWithSpaces(scans.flatMap((s) => s.paths));
+    if (shown.size > 0) {
+      lines.forEach((line, i) => {
+        if (scans[i]!.paths.some((c) => cutShortOf(line.text, c, shown))) scans[i] = deps.scan(line.text, shown);
+      });
+    }
+    for (const [i, line] of lines.entries()) {
+      const scanned = scans[i]!;
       // FR-159 / FR-060a: an allowlisted protocol link is marked as a web url is — a declared address.
       // L2: capped like the paths below — the bound is on WORK, and a mark costs the same whichever
       // scanner produced the span.
@@ -140,7 +164,13 @@ export function createLinkViewMarks(deps: LinkViewMarksDeps): LinkViewMarks {
       for (const candidate of scanned.paths.slice(0, MAX_LINK_CANDIDATES_PER_LINE)) {
         if (taken.some((t) => candidate.start < t.end && t.start < candidate.end)) continue;
         taken.push(candidate);
-        links.push({ kind: 'file', text: candidate.text, range: rangeOf(line, candidate) });
+        links.push({
+          kind: 'file',
+          text: candidate.text,
+          range: rangeOf(line, candidate),
+          ...(candidate.position === undefined ? {} : { position: candidate.position }),
+          ...(candidate.positionText === undefined ? {} : { positionText: candidate.positionText }),
+        });
       }
     }
     for (const osc of deps.oscLinksInView()) {

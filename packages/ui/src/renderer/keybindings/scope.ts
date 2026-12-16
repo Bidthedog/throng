@@ -22,6 +22,7 @@ import {
 } from '@throng/core';
 import { getActivePane } from '../workspace/active-pane.js';
 import { transientOverlayOpen } from '../common/transient-overlay.js';
+import { CARET_SELECTION_ATTR } from '../common/caret-selection.js';
 
 /** Panel kinds, as the workspace stores them. */
 const EDITOR_KIND = 'editor';
@@ -106,7 +107,11 @@ export function transientInputFocused(doc: Document = document): boolean {
   if (el.closest('[data-find-bar]')) return true; // 013's find/replace bar
   const tag = el.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return el.isContentEditable;
+  /*
+   * 083 MT-11 — a preview's text under Caret Selection Mode is editable only so the engine draws its caret; every edit
+   * is refused. It is still the document: its own commands (the mode's second press among them) stay live.
+   */
+  return el.isContentEditable && el.closest(`[${CARET_SELECTION_ATTR}]`) === null;
 }
 
 /** Whether keyboard focus is inside a terminal's own surface (xterm's textarea and the host around it). */
@@ -192,17 +197,12 @@ export function opensTransientOverlay(action: ActionId): boolean {
  * case; this is the other half of the answer — the finite set of times the audit's own answer is
  * "yes, on purpose", each with the reason recorded here rather than only in a comment beside it.
  *
- * `menu.open` (Shift+F10 / ContextMenu) is the one member: a terminal panel already owns a native
- * right-click `contextmenu` handler (`terminal-content-menu.ts`), and Shift+F10 is the browser's own
- * gesture for "open a context menu" — throng's synthetic re-dispatch would be redundant there, so
- * leaving it silenced by a focused transient surface costs nothing a user can reach.
+ * The list is empty. `menu.open` sat here on the belief that Chromium's own Shift+F10 menu made the
+ * window's re-dispatch redundant in a terminal. It did not: with the command silenced, xterm's textarea
+ * took the keydown and wrote `CSI 21;2~` to the shell (bash printed `;2~`) before Chromium opened its
+ * menu, and a rebound `menu.open` did nothing there at all (#442). It is a window command now.
  */
-export const DELIBERATELY_PANEL_SCOPED: Readonly<Partial<Record<ActionId, string>>> = {
-  'menu.open':
-    "a terminal panel already has its own native right-click contextmenu handler, and Shift+F10 is " +
-    "the browser's own gesture for opening one — throng's synthetic re-dispatch over the panel " +
-    'would be redundant there',
-};
+export const DELIBERATELY_PANEL_SCOPED: Readonly<Partial<Record<ActionId, string>>> = {};
 
 /**
  * Window-level commands (012) outrank everything (FR-024b). Everything else acts on a panel's
@@ -232,6 +232,9 @@ export function isPanelScoped(action: ActionId): boolean {
     // 082 FR-164, FR-169 — Help opens the guide at what has focus, which includes a field: the in-window Preferences
     // panel is full of them. F1 is no text-editing key, so a focused input has nothing of its own to protect from it.
     action === 'help.open' ||
+    // #442 — the keyboard menu re-dispatches a `contextmenu` at whatever holds focus, a terminal's textarea and a field
+    // included, so the key never reaches xterm or the field as typed (keyboard rule 4: no surface matches a menu key).
+    action === 'menu.open' ||
     // 067 FR-075 — Rename Tab is a window command too: it must reach the strip from a focused terminal (FR-076).
     action === 'tabs.rename' ||
     // 083 Phases 2b and 3 — the next and previous tab are window commands for the same reason: from a terminal too.

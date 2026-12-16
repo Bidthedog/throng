@@ -189,18 +189,28 @@
 /* Colours come from theme tokens only (constitution v3.12.0). */
 .settings-row__action {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   width: 20px;
-  padding: 0 2px;
+  height: 20px;
+  padding: 0;
   background: none;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
   color: var(--text-dim);
 }
 
-.settings-row__action:hover:not(:disabled) {
-  color: var(--accent, #6aa3ff);
+/* The hover .icon-button draws: the row under the pointer is filled too, so the border is what says the button,
+   not just its row, is under the pointer. */
+:where(body:not([data-window-blurred])) .settings-row__action:hover:not(:disabled) {
+  background: var(--throng-colour-hoverSurface);
+  border-color: var(--border);
+  color: var(--text);
 }
 
 /* Idle: on screen so the action is DISCOVERABLE — you learn a revert exists before you need it,
@@ -757,6 +767,12 @@
   align-items: center;
   color: var(--text-dim, var(--text));
   font-size: 12px;
+}
+
+/* The row's Add binding button, after its chords: the keyboard's route to a new one. */
+.keybinding-add {
+  flex: 0 0 auto;
+  margin-left: 6px;
 }
 
 /* Capture modal (US3). */

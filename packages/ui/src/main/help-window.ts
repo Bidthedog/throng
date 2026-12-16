@@ -34,7 +34,7 @@ import { wireWindowMaximizeEvents } from './window-controls-ipc.js';
 import type { SecondaryWindowChrome } from './window-chrome.js';
 import { denyRendererWindows } from './window-open-guard.js';
 import { placeOverParent } from './window-placement.js';
-import { historyStepFor, viewBoundsFor, type HelpViewState } from './help-window-model.js';
+import { helpKeySignal, historyStepFor, viewBoundsFor, type HelpViewState } from './help-window-model.js';
 import { visibleBounds } from './resource-monitor-window.js';
 
 /** The Help view's session partition: in memory, so the guide leaves nothing on disk. */
@@ -110,6 +110,26 @@ function layout(): void {
 const fromHelpWindow = (event: IpcMainEvent): boolean =>
   helpWindow !== null && !helpWindow.isDestroyed() && event.sender === helpWindow.webContents;
 
+/**
+ * 083 — the keyboard crosses between the toolbar's document and the guide's view at their edges: Tab past the last stop
+ * of one lands on the first of the other, Shift+Tab the other way round.
+ */
+function focusGuide(edge: 'first' | 'last'): void {
+  const contents = helpView?.webContents;
+  if (!contents || contents.isDestroyed()) return;
+  contents.focus();
+  // The page's own helper (site.js) picks the stop; a page without it keeps the focus it has.
+  contents
+    .executeJavaScript(`window.__throngFocusEdge && window.__throngFocusEdge(${JSON.stringify(edge)})`)
+    .catch((error: unknown) => logExpected('help-window: focus the guide', 'a page still loading has no stops to focus', error));
+}
+
+function focusToolbar(edge: 'first' | 'last'): void {
+  if (!helpWindow || helpWindow.isDestroyed()) return;
+  helpWindow.webContents.focus();
+  helpWindow.webContents.send('throng:help:focusToolbar', edge);
+}
+
 /** Load `url` into the guide view. A load cut short by the next one (a second "?" mid-load) is expected. */
 function show(contents: Electron.WebContents, url: string): void {
   contents.loadURL(url).catch((error: unknown) => {
@@ -136,6 +156,13 @@ function wireIpc(deps: HelpWindowDeps): void {
       toolbarTop = top;
       layout();
     }
+  });
+  ipcMain.on('throng:help:focusGuide', (event, edge: unknown) => {
+    if (fromHelpWindow(event)) focusGuide(edge === 'last' ? 'last' : 'first');
+  });
+  // Esc closes the Help window, as it closes Preferences.
+  ipcMain.on('throng:help:close', (event) => {
+    if (fromHelpWindow(event)) closeHelpWindow();
   });
   ipcMain.on('throng:help:ready', (event) => {
     if (fromHelpWindow(event)) sendState();
@@ -173,6 +200,13 @@ function createView(deps: HelpWindowDeps, win: BrowserWindow): WebContentsView {
       step(direction);
     }
   });
+  // The page's keyboard edges and an Esc it left unused (help-window-model.ts, helpKeySignal).
+  contents.on('console-message', (details: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) => {
+    const signal = helpKeySignal(String(details.message ?? ''), String(details.sourceId ?? ''), HELP_SCHEME);
+    if (signal === 'close') closeHelpWindow();
+    else if (signal === 'toolbar-first') focusToolbar('first');
+    else if (signal === 'toolbar-last') focusToolbar('last');
+  });
   for (const name of ['did-navigate', 'did-navigate-in-page', 'page-title-updated'] as const) {
     contents.on(name as 'did-navigate', () => sendState());
   }
@@ -190,6 +224,7 @@ export function openHelpWindow(deps: HelpWindowDeps, url: string = HELP_APP_BASE
     helpWindow.show();
     helpWindow.moveTop();
     helpWindow.focus();
+    helpView.webContents.focus(); // the guide, not the toolbar, is what the keyboard reads
     return helpWindow;
   }
 
@@ -214,6 +249,8 @@ export function openHelpWindow(deps: HelpWindowDeps, url: string = HELP_APP_BASE
   revealWhenPainted(win);
   helpView = createView(deps, win);
   win.on('resize', layout);
+  // The guide takes the keyboard as the window first shows, so its links are a Tab away.
+  win.once('show', () => helpView?.webContents.focus());
   win.on('close', () => {
     lastBounds = win.getNormalBounds();
   });

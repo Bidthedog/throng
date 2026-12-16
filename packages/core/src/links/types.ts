@@ -22,9 +22,12 @@ export interface LinkPosition {
 
 /** A span of text that LOOKS like a path. It is not a link until it resolves (FR-006). */
 export interface LinkCandidate {
-  /** The path as written, with position and trailing punctuation already stripped (FR-004, FR-005). */
+  /**
+   * The path as written, with position and trailing punctuation already stripped (FR-004, FR-005), and a shell's
+   * escaped spaces unescaped (`a\ b` names `a b`).
+   */
   readonly text: string;
-  /** Offsets into the scanned line; what gets underlined. Always `text`'s own extent. */
+  /** Offsets into the scanned line; what gets underlined: the path as printed, escapes and position included. */
   readonly start: number;
   readonly end: number;
   /** FR-004. Absent when the span carried none. The position is never part of `text`. */

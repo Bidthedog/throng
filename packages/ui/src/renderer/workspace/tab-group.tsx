@@ -1,4 +1,4 @@
-import { holdFocus, refocusAndHold, reserveFocus } from './focus-hold.js';
+import { refocusAndHold, reserveFocus } from './focus-hold.js';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { registerTabDestroy } from './tab-destroy.js';
 import { holdPanelFocus, releasePanelFocus, requestPanelFocus } from './panel-focus.js';
@@ -61,7 +61,7 @@ import { useMaximisedPanel, useTabMaximise } from './maximise-store.js';
 import { runningSubprocessCount } from './subprocess.js';
 import { type MenuAction } from './context-menu.js';
 import { tabContextMenu } from './tab-menu.js';
-import { stepTab } from './tab-step.js';
+import { showTab, stepTab } from './tab-step.js';
 import { useContextMenu } from '../context-menu-provider.js';
 import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { setActivePane } from './active-pane.js';
@@ -484,7 +484,7 @@ function TabChip({
         // FR-061a — leaving is the ONLY thing that lifts a right-click's suppression.
         setPopoverSuppressed(false);
       }}
-      onClick={() => ws.setActiveTab(tab.id)}
+      onClick={() => showTab(ws, tab.id)}
       onDoubleClick={() => onStartRename()}
       /*
        * 017 / #57 — the hover says WHAT THIS IS, never what you can do to it; the interactions stay
@@ -508,8 +508,7 @@ function TabChip({
         const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
         if ((e.key === 'Enter' || e.key === ' ') && plain) {
           e.preventDefault();
-          if (!active) holdFocus(e.currentTarget);
-          ws.setActiveTab(tab.id);
+          showTab(ws, tab.id);
         } else if (e.key === 'F2' && plain) {
           // F2 and Delete on the focused chip, as on a project row: the tab menu's Rename and Destroy Tab, by the same
           // functions, so the confirmations are the menu's.
@@ -939,15 +938,27 @@ export function TabGroup(): ReactElement {
    * is open. The same click activates the tab, and `PanelFocusSync` answers by asking for focus in its
    * panel; delivered at once, that would blur the name box and close it. So delivery is HELD while the
    * box is open and released a frame after it closes (after the Enter/Escape keystroke has finished,
-   * `panel-placeholder.tsx` `endRename`'s reason), when focus moves into the new tab's panel.
+   * `panel-placeholder.tsx` `endRename`'s reason).
+   *
+   * 083 slice 1 (superseding FR-125's move into the panel) — making a tab is a tab switch, so when Enter or Escape
+   * closes the box, focus lands on the new tab's chip through `showTab`, as after any switch, from the keyboard or the
+   * mouse. The parked request then finds focus placed and is dropped. A click away has already put focus where the
+   * user wanted it, and it stays there; so does a tab shown before the frame ran.
    */
   const createdTabId = useRef<string | null>(null);
   /** Show all tabs, when it opened the tab list from the keyboard: the control a choice leaves focus on. */
   const pickerFromButton = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (createdTabId.current === null || renamingTabId === createdTabId.current) return;
+    const tabId = createdTabId.current;
+    if (tabId === null || renamingTabId === tabId) return;
     createdTabId.current = null;
-    const frame = requestAnimationFrame(() => releasePanelFocus());
+    const frame = requestAnimationFrame(() => {
+      // Only while the new tab is still the one showing: never switch back to it from a tab shown since.
+      const active = document.activeElement;
+      const ws = wsRef.current;
+      if ((active === null || active === document.body) && ws.layout?.activeTabId === tabId) showTab(ws, tabId);
+      releasePanelFocus();
+    });
     return () => cancelAnimationFrame(frame);
   }, [renamingTabId]);
   // Never leave a hold behind this group (the window closing, the project switching away).
@@ -1790,7 +1801,9 @@ export function TabGroup(): ReactElement {
       refocusAndHold('tabstrip-show-all');
     }
     setPickerOpen(false);
-    ws.setActiveTab(tabId);
+    // Chosen with the pointer, the tab is focused as any switch leaves it; from the keyboard, Show all tabs keeps focus.
+    if (button?.isConnected) ws.setActiveTab(tabId);
+    else showTab(ws, tabId);
     const index = layout.tabs.findIndex((t) => t.id === tabId);
     // From the pending target, for the same reason the reveal effect does: choosing a second tab
     // while the first choice is still gliding must decide against where the strip is going.
@@ -1809,6 +1822,9 @@ export function TabGroup(): ReactElement {
       destroyTabDisabled,
       destroyOthersDisabled: layout.tabs.length <= 1,
       stepDisabled: layout.tabs.length <= 1,
+      moveLeftDisabled: layout.tabs.findIndex((t) => t.id === tabId) <= 0,
+      tabName: layout.tabs.find((t) => t.id === tabId)?.title ?? '',
+      moveRightDisabled: layout.tabs.findIndex((t) => t.id === tabId) >= layout.tabs.length - 1,
       keybindings,
       detach: detach
         ? {
@@ -1822,6 +1838,10 @@ export function TabGroup(): ReactElement {
         destroyTab: (id) => void confirmCloseTab(id),
         destroyOthers: (id) => void confirmCloseOthers(id),
         step: (id, step) => void stepTab(ws, id, step),
+        move: (id, step) => {
+          const at = ws.layout?.tabs.findIndex((t) => t.id === id) ?? -1;
+          if (at >= 0) ws.reorderTab(id, at + step);
+        },
       },
     });
 

@@ -602,6 +602,13 @@ export function ContextMenu({
     // Closing on blur delivers what "application-wide" was actually reaching for: the user never
     // sees a menu hanging open in a window they have clicked away from. One listener, no protocol.
     const onBlur = (): void => onClose();
+    // A menu is placed against the window as it was drawn, so a resize (a double-click on the title bar maximising or
+    // restoring it, which the drag region sends to the page as no press and no blur) or a minimise leaves it hanging
+    // where its opener no longer is, or off the window. Either closes it, in every window.
+    const onWindowChange = (): void => onClose();
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') onClose();
+    };
     /*
      * Escape and blur listen IMMEDIATELY; only the outside-POINTER listener waits a macrotask.
      *
@@ -616,6 +623,8 @@ export function ContextMenu({
      */
     window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', onWindowChange);
+    document.addEventListener('visibilitychange', onVisibility);
     const handle = setTimeout(() => {
       window.addEventListener('pointerdown', onPointerDown);
     }, 0);
@@ -624,6 +633,8 @@ export function ContextMenu({
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', onWindowChange);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [onClose, closeAndRestore]);
 

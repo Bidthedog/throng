@@ -21,13 +21,13 @@
  * keyboard is in use (`input-modality.ts`).
  */
 
-import { FRAME_KEY } from '../../../common/input-modality.js';
+import { FRAME_KEY, isFunctionKey, type FrameKeyDetail } from '../../../common/input-modality.js';
 import { installNoMiddlePaste } from '../../../common/no-middle-paste.js';
 import { bodyTabStops } from '../../../common/panel-tab-stop.js';
 
 /** Whether a key in the page is the app's: a key down that is a chord with Ctrl, Alt or Meta, or a function key. */
 export function isAppKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey'>): boolean {
-  return e.ctrlKey || e.altKey || e.metaKey || /^F([1-9]|1[0-9]|2[0-4])$/.test(e.key);
+  return e.ctrlKey || e.altKey || e.metaKey || isFunctionKey(e.key);
 }
 
 /**
@@ -106,7 +106,8 @@ export function listenToFrameInput(frame: HTMLIFrameElement, doc: Document): () 
     (e) => {
       // Every key, the page's own included: the window learns the keyboard is in use (the Panel Body Mode box), first,
       // so a Tab that leaves the page or a replayed key is already the keyboard's when the window acts on it.
-      frame.dispatchEvent(new Event(FRAME_KEY, { bubbles: true, composed: true }));
+      const detail: FrameKeyDetail = { key: e.key };
+      frame.dispatchEvent(new CustomEvent(FRAME_KEY, { bubbles: true, composed: true, detail }));
       if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
         keepTabInPage(frame, doc, e);
         return;

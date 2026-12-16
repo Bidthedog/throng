@@ -1,5 +1,5 @@
 /**
- * The keyboard's four modes, the one vocabulary for them across the renderer.
+ * The keyboard's five modes, the one vocabulary for them across the renderer.
  *
  * - **App Mode**: Tab and Shift+Tab walk the window's sections (`app-sections.ts`); the arrows move inside a section.
  *   The workspace is one section, its stop the tab body, drawn as one box round the whole workspace.
@@ -11,12 +11,15 @@
  *   Enter on the body enters Panel Body Mode, Esc returns to Workspace Mode.
  * - **Panel Body Mode**: Enter on the body. Every key is the panel's own and Tab stays inside the panel
  *   (`panel-tab-stop.ts`). Esc returns to Panel Mode where the content leaves Esc unused; a terminal keeps it.
+ * - **Caret Selection Mode**: Ctrl+Shift+M (macOS Shift+Cmd+M) in a preview or a terminal. A caret the keys move
+ *   through the panel's text, Shift with them selecting (`caret-selection.ts`). Esc returns to Panel Body Mode.
  *
  * Select panel (`focus.panel`, Ctrl+Shift+Alt+Z) steps out one mode from any of them.
  */
+import { caretSelectionAt, exitCaretSelectionAt } from './caret-selection.js';
 import { bodyStop, focusBodyStop, panelFrameOf, panelLevelOf } from './panel-chrome.js';
 
-export type KeyboardMode = 'app' | 'workspace' | 'panel' | 'panelBody';
+export type KeyboardMode = 'app' | 'workspace' | 'panel' | 'panelBody' | 'caretSelection';
 
 /** Each mode's name, as the app shows it (the window status bar's pill) and the guide teaches it. */
 export const KEYBOARD_MODE_LABEL: Readonly<Record<KeyboardMode, string>> = {
@@ -24,6 +27,7 @@ export const KEYBOARD_MODE_LABEL: Readonly<Record<KeyboardMode, string>> = {
   workspace: 'Workspace Mode',
   panel: 'Panel Mode',
   panelBody: 'Panel Body Mode',
+  caretSelection: 'Caret Selection Mode',
 };
 
 /** The tab body's marker: the workspace's App Mode stop. */
@@ -44,8 +48,9 @@ export function keyboardModeOf(el: Element | null): KeyboardMode {
   if (!(el instanceof Element)) return 'app';
   if (isPanelFrame(el)) return 'workspace';
   if (panelLevelOf(el) !== null) return 'panel';
-  // Inside a panel, and not on its frame or one of its Panel Mode stops: the panel's content.
-  return el.closest('[data-panel-host]') !== null ? 'panelBody' : 'app';
+  // Inside a panel, and not on its frame or one of its Panel Mode stops: the panel's content, or a caret in its text.
+  if (el.closest('[data-panel-host]') === null) return 'app';
+  return caretSelectionAt(el) !== null ? 'caretSelection' : 'panelBody';
 }
 
 /** The panel that `el` is in, whatever the mode, or `null`. */
@@ -54,7 +59,8 @@ export function panelOf(el: Element | null): string | null {
 }
 
 /**
- * One mode out from wherever focus is: Panel Body Mode to Panel Mode (the body stop), Panel Mode to Workspace Mode (the
+ * One mode out from wherever focus is: Caret Selection Mode to Panel Body Mode (the caret put away, focus where it
+ * was), Panel Body Mode to Panel Mode (the body stop), Panel Mode to Workspace Mode (the
  * frame), Workspace Mode to App Mode (the tab body). From App Mode, into Workspace Mode on the active panel, as
  * Select panel always has from outside a panel. Returns whether focus moved.
  */
@@ -63,6 +69,7 @@ export function stepOutOneMode(doc: Document = document): boolean {
   const mode = keyboardModeOf(active);
   const panelId = panelOf(active);
   let target: HTMLElement | null;
+  if (mode === 'caretSelection') return exitCaretSelectionAt(active);
   if (mode === 'panelBody' && panelId !== null) {
     const body = bodyStop(panelId, doc);
     if (body) {

@@ -1,6 +1,7 @@
 import { enterPanel } from './panel-frame.js';
 import { enterPanelLevel, isBodyStop, panelBody, panelChrome } from '../common/panel-chrome.js';
 import { workspaceArrow, workspaceNavigator } from '../common/keyboard-mode.js';
+import { focusActiveFrameAfterClose } from './panel-focus.js';
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { dragFromNonInteractive } from './drag-handle.js';
@@ -69,6 +70,7 @@ import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { previewEditorOpen } from '../editor/editor-open.js';
 import { requestRedraw } from '../terminal/redraw.js';
 import { focusTerminal } from '../terminal/focus-registry.js';
+import { focusPanelOnPress } from './press-focus.js';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
 import { PanelHeaderMark } from '../attention/holder-marks.js';
@@ -423,6 +425,10 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
     // The name every prompt and confirm below gives the panel: what its header shows, never the stored fallback title
     // ("Blank Panel 3"), which the reader cannot find on screen (MT-16 / MT-107 walk-through, 2026-11-21).
     const shownName = fullTitle;
+    // Read before any prompt takes focus: a close from inside the panel (its ✕ from the keyboard, the destroy chord)
+    // takes the focused control with it, so focus is handed to the panel left active once this one has gone.
+    const focusWasHere =
+      document.querySelector(`[data-panel-host="${CSS.escape(panel.id)}"]`)?.contains(document.activeElement) === true;
     // #852 — read before any prompt takes focus: is the user somewhere else (the File Explorer, the Projects pane)
     // while this, the active panel, closes? Then the panel the close leaves active is not somewhere they went.
     const closedFromElsewhere = isActive && getActivePane() !== 'workspace';
@@ -606,6 +612,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
     if (!inSubWorkspace && totalPanels <= 1) ws.clearPanelType(panel.id);
     if (closedFromElsewhere) passNextActiveFileChange();
     ws.removePanel(panel.id);
+    if (focusWasHere) focusActiveFrameAfterClose(panel.id);
     // Cascade to the sub-workspaces ONLY when destroying from the project (FR-026).
     // A sub-workspace destroy stays local (no broadcast → the project is untouched).
     if (!inSubWorkspace) window.throng?.panel?.notifyDestroyed?.(panel.id);
@@ -726,6 +733,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
          * the textarea holds focus before the keydown that follows the click can be dispatched.
          */
         if (panel.kind === 'terminal') focusTerminal(panel.id);
+        // MT-08 — any button, and a press a handler prevented (a diagram's middle-button pan), gives the panel focus
+        // too, so Ctrl+wheel and every key after it act on the panel now active.
+        focusPanelOnPress(e.currentTarget, e.target, panel.id, e.button, e.defaultPrevented);
       }}
       /*
        * 074 FR-083a (2026-11-19) — a press INSIDE a frame (an HTML preview's sandboxed page) never reaches this
