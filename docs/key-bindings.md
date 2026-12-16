@@ -510,7 +510,7 @@ Show the tab to the right of the active one, wrapping round to the first.
 
 **Default:** `Ctrl+Shift+PageDown` · **Scope:** Everywhere
 
-Show the tab to the right of the active one, wrapping round to the first. A tab's menu has it as **Next Tab**, stepping from that tab. VS Code's `Ctrl+PageDown` is left to the terminal: PowerShell scrolls the console with it on Windows, Vim switches its own tabs and Emacs scrolls sideways. With Shift added, no shell or common terminal program reads it.
+Show the tab to the right of the active one, wrapping round to the first, and focus its tab. A tab's menu has it as **Next Tab**, stepping from that tab. VS Code's `Ctrl+PageDown` is left to the terminal: PowerShell scrolls the console with it on Windows, Vim switches its own tabs and Emacs scrolls sideways. With Shift added, no shell or common terminal program reads it.
 
 ### Previous tab
 
@@ -522,7 +522,7 @@ Show the tab to the left of the active one, wrapping round to the last.
 
 **Default:** `Ctrl+Shift+PageUp` · **Scope:** Everywhere
 
-Show the tab to the left of the active one, wrapping round to the last. A tab's menu has it as **Previous Tab**. `Ctrl+PageUp` is left to the terminal, for the same reason as Next tab.
+Show the tab to the left of the active one, wrapping round to the last, and focus its tab. A tab's menu has it as **Previous Tab**. `Ctrl+PageUp` is left to the terminal, for the same reason as Next tab.
 
 ## Navigate
 
@@ -583,7 +583,7 @@ way out of a terminal or an editor. Works from a focused terminal. See
 
 `focus.panel`
 
-Step out one keyboard mode: from Panel Body Mode to Panel Mode, to Workspace Mode, to App Mode.
+Step out one keyboard mode: Caret Selection, Panel Body, Panel, Workspace, then App Mode.
 
 **Default:** `Ctrl+Shift+Alt+Z` · **Scope:** Everywhere
 
@@ -695,6 +695,26 @@ The preview's title menu **Refresh** runs the same command, and shows the key. I
 every image the page shows, at once, ignoring the update delay. It is the terminal's Redraw chord, so one key
 means "draw this again" in either panel type; each command is live only in its own. Bare `F5` is not taken.
 On macOS the default is `Shift+Cmd+F5`, because `Cmd+F5` turns VoiceOver on.
+
+### Caret browsing
+
+**Cog › Key Bindings › Navigate**
+
+`preview.caretBrowsing`
+
+Move a text caret through the active preview’s text; Shift+arrows select.
+
+**Default:** `Ctrl+Shift+M` (macOS `Shift+Cmd+M`) · **Scope:** Preview
+
+The terminal's Select Text chord, so one key starts Caret Selection Mode in a preview and a terminal alike. It puts a
+text caret in the active preview, at the first text in view or in what you have already selected there. The arrows,
+`Home`, `End` and the word and page keys move it as in an editor, with Shift held they select, and `Ctrl+C` or `Ctrl+Shift+C`
+copies.
+Nothing in the document can be changed. Press `Esc`, or the chord again, to put the caret away and go back to Panel
+Body Mode; the selection stays. A left or middle press anywhere in the panel puts the caret away too, and clears the
+selection; a right-click keeps both, for the body menu.
+The body menu's **Enter Caret Selection Mode** row runs the same command, starting the caret where the menu was opened;
+while the caret is on, the row reads **Leave Caret Selection Mode** and puts it away as `Esc` does.
 
 The mouse's own back and forward buttons do the same as **Back** and **Forward** over an editor or
 preview panel; they are not a rebindable chord.
@@ -1571,6 +1591,36 @@ Paste the clipboard into the focused terminal.
 
 `Ctrl+V` always reaches the shell or the running program: quoted insert at a bash prompt, visual block in vim.
 
+### Copy
+
+**Cog › Key Bindings › Terminal**
+
+`terminal.copy`
+
+Copy the focused terminal’s selected text. With nothing selected the key reaches the shell.
+
+**Default:** `Ctrl+Shift+C` · **Scope:** Terminal
+
+The key is the terminal’s only while text is selected, so PowerShell’s own `Ctrl+Shift+C` still works at a prompt
+with nothing selected. `Ctrl+C` reaches the shell everywhere but Select Text (`terminal.selectionMode`), where it copies.
+
+### Select text
+
+**Cog › Key Bindings › Terminal**
+
+`terminal.selectionMode`
+
+Select text in the focused terminal by keyboard: Shift+arrows extend, Enter copies, Esc leaves.
+
+**Default:** `Ctrl+Shift+M` · **Scope:** Terminal
+
+Windows Terminal’s mark mode. It starts at the cursor. The arrows, `Home`, `End`, `PageUp` and `PageDown` move it,
+and with Shift held they extend the selection from where it started. `Enter`, `Ctrl+C` or the Copy key copies the
+selection and leaves; `Esc` leaves without copying, and so does a left or middle press in the panel, which also clears
+the selection. A right-click keeps the mode and the selection: on its menu, Copy copies the marked text and leaves, and
+the row reads **Leave Caret Selection Mode**. No key reaches the shell while it is on. The terminal menu's **Enter
+Caret Selection Mode** row starts it too.
+
 ### Refresh / redraw terminal
 
 **Cog › Key Bindings › Terminal**
@@ -1655,6 +1705,7 @@ different:
 | Scroll to top | `terminal.scrollToTop` | `Cmd+Home` | Cmd never reaches the shell, so no Shift is needed |
 | Scroll to bottom | `terminal.scrollToBottom` | `Cmd+End` | Cmd never reaches the shell |
 | Paste | `terminal.paste` | `Cmd+V` | The Mac convention; Cmd never reaches the shell |
+| Copy | `terminal.copy` | `Cmd+C` | The Mac convention; Cmd never reaches the shell |
 | Toggle match case | `search.toggleCaseSensitive` | `Option+Cmd+C` | Option+C types a character; VS Code's Mac chord |
 | Toggle whole word | `search.toggleWholeWord` | `Option+Cmd+W` | Option+W types a character; VS Code's Mac chord |
 | Back | `navigate.back` | `Cmd+[` | The Mac convention |

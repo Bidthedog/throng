@@ -79,7 +79,8 @@ The File Explorer's menu creates, renames and deletes files and folders, so you 
 1. Right-click a folder and choose **New File** or **New Folder**. For a folder, you can also select where it goes and
    press **Ctrl+Shift+N**.
 2. Select an item and press **F2** to rename it.
-3. Press **Delete** to delete it. The confirmation lists the full path of each item it will delete.
+3. Press **Delete** to delete it. The confirmation lists the full path of each item it will delete. Afterwards the
+   keyboard stays in the tree, on the next item.
 
 ![The File Explorer's menu on a file](images/files/right-click-a-file.png)
 
