@@ -43,6 +43,8 @@ import { listenToFrameMiddleDrag } from './frame-middle-drag.js';
 import { previewImageRevision } from '../../refresh-preview.js';
 import { BlockedResourcesNotice, blockedFromViolation } from './blocked-notice.js';
 import './html.css';
+import { registerCaretBrowsing } from '../../caret-browsing.js';
+import { exitCaretSelectionAt } from '../../../common/caret-selection.js';
 
 /** The exact sandbox the frame carries (research R6a; pinned by `html-preview.test.ts`). */
 export const HTML_FRAME_SANDBOX = 'allow-same-origin allow-popups';
@@ -196,6 +198,8 @@ export function HtmlBody({
     const want = latest.current;
     const done = applied.current;
     if (want.html !== done.html) {
+      // The update makes the body's attributes the new page's, which takes the caret's own off it with the mode still on.
+      exitCaretSelectionAt(doc.body);
       updateFrameInPlace(doc, want.html);
       done.html = want.html;
       refreshLinkTargets.current?.();
@@ -216,7 +220,10 @@ export function HtmlBody({
 
   // A NEW frame (the sources changed) keeps the reader's place; its document is not the old one's.
   useLayoutEffect(() => {
-    if (docRef.current !== null) reloadPlace.current = lastScroll.current;
+    if (docRef.current !== null) {
+      reloadPlace.current = lastScroll.current;
+      exitCaretSelectionAt(docRef.current.body);
+    }
     docRef.current = null;
   }, [frameBase]);
 
@@ -243,6 +250,16 @@ export function HtmlBody({
   // Removes the listeners in the frame's current document (another realm: no AbortSignal, see `frame-input.ts`).
   const stopListening = useRef<(() => void) | null>(null);
   useEffect(() => () => stopListening.current?.(), []);
+  // 083 slice 1 row 13 — F7's caret runs through the page, in the frame's own document.
+  useEffect(
+    () =>
+      registerCaretBrowsing(panelId, () => {
+        const frame = frameRef.current;
+        frame?.focus();
+        return frame?.contentDocument?.body ?? null;
+      }),
+    [panelId],
+  );
 
   const onFrameLoad = useCallback((): void => {
     const frame = frameRef.current;

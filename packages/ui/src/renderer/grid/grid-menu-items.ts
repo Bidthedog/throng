@@ -10,6 +10,7 @@
  * - **Auto Fit Column(s)**, **Column Width…** and **Reset Column Width(s)** size the columns a menu acts on: every
  *   selected column while whole columns are selected, on every menu (#769, 073 FR-011a).
  */
+import { fixedShortcut } from '../common/fixed-shortcut.js';
 import type { PreviewCopyFormat } from '@throng/core';
 import { copyAsSubmenu } from '../common/copy-as-menu.js';
 import type { MenuAction } from '../workspace/context-menu.js';
@@ -26,6 +27,28 @@ export interface GridColumnSizingActions {
 }
 
 /** The three column sizing rows for `cols`, in View & state; plural labels for more than one column. */
+/** What a grid cell menu's Select ▸ runs: the same calls as Ctrl+A, Shift+Space and Ctrl+Space. */
+export interface GridSelectActions {
+  selectAll(): void;
+  selectRows(): void;
+  selectColumns(): void;
+}
+
+/** A cell menu's Select ▸: All, the selection's whole rows, its whole columns, each showing its key. */
+export function gridSelectSubmenu(a: GridSelectActions): MenuAction {
+  return {
+    label: 'Select',
+    icon: 'selectAll',
+    section: 'content',
+    group: 'clipboard',
+    submenu: [
+      { label: 'All', icon: 'selectAll', section: 'content', testId: 'menu-item-Select All', shortcut: fixedShortcut('selectAll'), onClick: a.selectAll },
+      { label: 'Row', section: 'content', testId: 'menu-item-Select Row', shortcut: fixedShortcut('selectRow'), onClick: a.selectRows },
+      { label: 'Column', section: 'content', testId: 'menu-item-Select Column', shortcut: fixedShortcut('selectColumn'), onClick: a.selectColumns },
+    ],
+  };
+}
+
 export function gridColumnSizingRows(cols: readonly number[], a: GridColumnSizingActions): MenuAction[] {
   const several = cols.length > 1;
   return [

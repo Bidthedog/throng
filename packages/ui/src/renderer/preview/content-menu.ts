@@ -7,7 +7,7 @@
  *
  * | Section    | Items                                                               | When                                   |
  * |------------|---------------------------------------------------------------------|----------------------------------------|
- * | Content    | Copy · Copy as ▸ (Rich Text · Plain Text) · Select All              | the provider draws selectable text (Select All: a flowing document or a page, FR-085a) |
+ * | Content    | Copy · Copy as ▸ (Rich Text · Plain Text) · Select All · Enter / Leave Caret Selection Mode | the provider draws selectable text (Select All: a flowing document or a page, FR-085a; the caret row: a body with a caret) |
  * | Navigate   | Find…, Go to Heading… / Go to Page…                                 | text to find; somewhere to go (FR-062b) |
  * | View & state | the page layouts, Outlining ▸, Show Front Matter ✓                | a paged body; a Markdown document      |
  *
@@ -111,6 +111,12 @@ export interface PreviewContentMenuArgs {
    * toggle. Omitted or `null` draws none.
    */
   frontMatter?: { on: boolean; toggle: () => void } | null;
+  /**
+   * MT-10/11 feedback — a body that offers a caret (Markdown, PDF, HTML): one row, the mouse's route into Caret
+   * Selection Mode, worded for what it does now. `toggle` is `preview.caretBrowsing`'s own, and `chord` its binding.
+   * Omitted or `null` draws none.
+   */
+  caretSelection?: { on: boolean; toggle: () => void; chord?: string } | null;
 }
 
 /** 074 FR-062c — the layout rows, in the order the PDF toolbar draws them. */
@@ -200,6 +206,19 @@ export function previewContentMenu(args: PreviewContentMenuArgs): MenuAction[] {
       shortcut: fixedShortcut('selectAll'),
       ...lockedOut,
       onClick: () => content.selectAll(),
+    });
+  }
+
+  if (args.caretSelection) {
+    const caret = args.caretSelection;
+    items.push({
+      label: caret.on ? 'Leave Caret Selection Mode' : 'Enter Caret Selection Mode',
+      icon: 'selectAll',
+      section: 'content',
+      group: 'clipboard',
+      ...(caret.chord !== undefined ? { shortcut: caret.chord } : {}),
+      ...lockedOut,
+      onClick: () => caret.toggle(),
     });
   }
 

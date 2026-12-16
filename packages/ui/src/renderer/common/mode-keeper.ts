@@ -48,7 +48,8 @@ function focusReplacement(lost: Lost, frame: HTMLElement): boolean {
 function keepMode(lost: Lost, frame: HTMLElement): boolean {
   if (focusReplacement(lost, frame)) return true;
   const doc = frame.ownerDocument;
-  if (lost.mode === 'panelBody') enterPanel(frame, lost.panelId);
+  // A caret lost to a re-render is not put back: its mode is the panel's content again.
+  if (lost.mode === 'panelBody' || lost.mode === 'caretSelection') enterPanel(frame, lost.panelId);
   else if (lost.mode === 'panel') {
     const body = bodyStop(lost.panelId, doc);
     if (body) focusBodyStop(body);

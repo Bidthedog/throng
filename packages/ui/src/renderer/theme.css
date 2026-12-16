@@ -859,6 +859,20 @@ textarea,
 .preview-panel__body:focus-visible {
   outline: none;
 }
+/* Caret Selection Mode: the caret in every panel type, a solid bar in the highlight colour standing in the panel frame
+   (`common/caret-bar.ts`), centred on the edge between two characters. Above the content, under the find bar and the
+   body box. */
+.caret-bar {
+  position: absolute;
+  width: 2px;
+  transform: translateX(-1px);
+  background: var(--throng-colour-activePanelBorder, #6aa3ff);
+  pointer-events: none;
+  z-index: 4;
+}
+.caret-bar[hidden] {
+  display: none;
+}
 
 /* 083 FR-024 — a row control reached with Left or Right wears the same ring. */
 .project-item__controls button:focus-visible,

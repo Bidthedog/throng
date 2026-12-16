@@ -9,8 +9,11 @@ import { IconButton } from '../common/icon-button.js';
 import { useNoDropNavigation } from '../common/no-drop-navigation.js';
 import { NotificationProvider } from '../common/notification.js';
 import { OpenExternalFailedNotice } from '../common/open-external-failed-notice.js';
+import { moveInTabGroup, useTabGroups } from '../common/tab-groups.js';
+import { setPopoverVisibleBottom } from '../common/title-tooltips.js';
 import { LinkPromptHost } from '../link-prompt/link-prompt-host.js';
 import { useHelpKey } from './use-help-key.js';
+import { focusToolbarEdge, helpToolbarKey, toolbarStops } from './help-keys.js';
 import { ConfigProvider, useActiveTheme } from '../config/config-store.js';
 import { ThemeProvider } from '../theme/theme-provider.js';
 import { TitleBar } from '../title-bar/title-bar.js';
@@ -45,6 +48,9 @@ function HelpShell(): ReactElement {
   const theme = useActiveTheme();
   const [state, setState] = useState<HelpState>({ title: '', canGoBack: false, canGoForward: false });
   const toolbar = useRef<HTMLDivElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  // The title bar and the toolbar are one Tab stop each, walked with Left and Right (keyboard rule 1).
+  useTabGroups(root);
 
   useEffect(() => window.throng?.help?.onState(setState), []);
 
@@ -58,11 +64,23 @@ function HelpShell(): ReactElement {
     [],
   );
 
+  // While the cover stands in for the guide, nothing lies over this document: a dialog's hover titles open anywhere.
+  useEffect(() => {
+    if (cover === null) {
+      const el = toolbar.current;
+      if (el) setPopoverVisibleBottom(el.getBoundingClientRect().bottom);
+    } else setPopoverVisibleBottom(null);
+  }, [cover]);
+
   // Main places the guide's view below this toolbar, wherever the title bar and toolbar end.
   useLayoutEffect(() => {
     const el = toolbar.current;
     const report = (): void => {
-      if (el) window.throng?.help?.layout(el.getBoundingClientRect().bottom);
+      if (!el) return;
+      const bottom = el.getBoundingClientRect().bottom;
+      window.throng?.help?.layout(bottom);
+      // The guide covers everything below the toolbar, so a hover title is drawn above this line.
+      setPopoverVisibleBottom(bottom);
     };
     report();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(report) : null;
@@ -72,6 +90,25 @@ function HelpShell(): ReactElement {
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', report);
+      setPopoverVisibleBottom(null);
+    };
+  }, []);
+
+  // 083 — Tab crosses to the guide at this document's edges, and Esc closes the window (help-keys.ts). Bubbling, so a
+  // control that uses either key first keeps it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const action = helpToolbarKey(e, toolbarStops(), document.activeElement);
+      if (!action) return;
+      e.preventDefault();
+      if (action.kind === 'close') window.throng?.help?.close?.();
+      else window.throng?.help?.focusGuide?.(action.edge);
+    };
+    window.addEventListener('keydown', onKey);
+    const stop = window.throng?.help?.onFocusToolbar?.((edge) => focusToolbarEdge(edge));
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      stop?.();
     };
   }, []);
 
@@ -95,9 +132,16 @@ function HelpShell(): ReactElement {
 
   return (
     <ThemeProvider theme={theme}>
-      <div className="help-root" data-testid="help-window">
+      <div
+        className="help-root"
+        data-testid="help-window"
+        ref={root}
+        onKeyDown={(e) => {
+          if (root.current) moveInTabGroup(e, root.current);
+        }}
+      >
         <TitleBar identity={identity} showCog={false} />
-        <div className="help-toolbar" ref={toolbar} data-testid="help-toolbar">
+        <div className="help-toolbar" ref={toolbar} data-testid="help-toolbar" data-tab-group="help-toolbar">
           <IconButton
             token="navigateBack"
             title="Back (Alt+Left)"

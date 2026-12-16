@@ -8,13 +8,13 @@ import {
   type Span,
 } from '@throng/core';
 import {
-  namesTerminalDirectory,
+  namesKnownLocation,
   terminalLinkRequest,
   type TerminalLinkSite,
 } from './terminal-link-activation.js';
 import type { HoveredLink } from './hovered-link.js';
 import { followModifierHeld } from '../links/link-gesture.js';
-import { cellAt, logicalLineAt, rangeOf, type WidthsAt } from './logical-line.js';
+import { cellAt, logicalLineAt, rangeOf, type RejoinedAt, type WidthsAt } from './logical-line.js';
 
 /**
  * Detected paths AND web urls in terminal output, as an xterm link provider (045 FR-001,
@@ -136,6 +136,13 @@ export interface FileLinkProviderDeps {
   readonly scanOptions?: () => ScanOptions;
   /** #526: the width each row was written at (`trackWrittenWidths`). Absent: the current width. */
   readonly widthsAt?: WidthsAt;
+  /** #442: the rows a program redrew where xterm had wrapped them (`trackRedrawnWraps`). Absent: none. */
+  readonly rejoinedAt?: RejoinedAt;
+  /**
+   * #442: the paths with a space in them the view pass last showed whole (`pathsWithSpaces`), so a hovered line that
+   * spells one unquoted reads it as the mark at rest does. Absent: none.
+   */
+  readonly shownWhole?: () => ReadonlySet<string>;
 }
 
 export interface FileLinkProvider {
@@ -150,14 +157,14 @@ export function createFileLinkProvider(deps: FileLinkProviderDeps): FileLinkProv
     // this row has no links of any kind — nothing to underline, hover, put in a menu or Ctrl+click.
     if (!deps.detect()) return [];
     const known = deps.scanOptions?.().knownExtensions;
-    const line = logicalLineAt(deps.terminal.buffer.active, bufferLineNumber, known, deps.widthsAt);
+    const line = logicalLineAt(deps.terminal.buffer.active, bufferLineNumber, known, deps.widthsAt, deps.rejoinedAt);
     if (line === null) return [];
     const site = deps.site();
     // Round five: the space rule may be told the directory this terminal is sitting in, so a prompt
     // naming a folder with a space in it is one link. `site.baseDirectory` is already the GATED cwd
     // (`terminalLinkBaseDirectory`), so a flavour that cannot report its directory supplies nothing
     // and the grammar is untouched.
-    const namesKnownDirectory = namesTerminalDirectory(site.baseDirectory);
+    const namesKnownDirectory = namesKnownLocation(site.baseDirectory, deps.shownWhole?.());
     const scanned = scanLinkLine(line.text, {
       ...(deps.scanOptions?.() ?? {}),
       ...(namesKnownDirectory === undefined ? {} : { namesKnownDirectory }),

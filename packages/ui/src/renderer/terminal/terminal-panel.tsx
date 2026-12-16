@@ -47,7 +47,8 @@ import {
 } from './command-store.js';
 import { peekTerminalCwd, useTerminalCwd } from './cwd-store.js';
 import { ensureAppTerminatingBridge, isAppTerminating, onAppCloseCancelled } from './app-terminating.js';
-import { setTerminalDebugLogging, terminalDebug } from './debug-log.js';
+import { setTerminalDebugLogging } from './debug-log.js';
+import { copyTerminalText } from './copy-terminal-text.js';
 import { reportToLog } from '../diagnostics-log.js';
 import { useActiveTheme, useKeybindings, useAppSettings } from '../config/config-store.js';
 import { TerminalStatusBar } from './terminal-status-bar.js';
@@ -384,7 +385,8 @@ export function TerminalPanel({
   );
   // 083 re-plan rows 15 and 16: paste and the pager keys, resolved from the LIVE bindings so a rebind moves them.
   const keyCommand = useCallback(
-    (e: KeyboardEvent, programOwnsKeyboard: boolean) => terminalKeyCommand(keybindings, e, programOwnsKeyboard),
+    (e: KeyboardEvent, programOwnsKeyboard: boolean, hasSelection: boolean) =>
+      terminalKeyCommand(keybindings, e, programOwnsKeyboard, hasSelection),
     [keybindings],
   );
   // Per-panel TERMINAL zoom (012, FR-012 / per-instance): the effective font size is
@@ -394,9 +396,30 @@ export function TerminalPanel({
   const effectiveFontSize = Math.round(font.size * zoomFactor(panelZoomLevel(panel)));
   const apiRef = useRef<TerminalApi | null>(null);
 
+  /**
+   * Open a link from a menu: the Link menu's Open Link and a row of the body menu's Links submenu. A web address goes to
+   * the browser through the route a Ctrl+click on it ends in (`openWebLink`), a file through `followTerminalLink`, the
+   * function a Ctrl+click on a path calls.
+   */
+  const openLinkFromMenu = useCallback(
+    (link: HoveredLink): void => {
+      if (link.kind === 'web') {
+        openExternalLink(link.uri, editorSettingsRef.current.links.protocolAllowlist);
+        return;
+      }
+      void followTerminalLink({
+        request: link.request,
+        ...(link.position === undefined ? {} : { position: link.position }),
+        deps: linkActions,
+      });
+    },
+    [linkActions],
+  );
+
   /** The panel's ORDINARY menu — Copy/Paste and the rest. Never carries a link row any more (FR-169). */
   const openContentMenu = useCallback(
     (x: number, y: number, selection: string): void => {
+      const links = apiRef.current?.visibleLinks() ?? [];
       // 033 US5 (T063) — the items live in `terminal-content-menu.ts`, which declares their sections;
       // `ContextMenu` derives the dividers from those. Nothing here decides where a divider goes.
       openMenu(
@@ -406,19 +429,20 @@ export function TerminalPanel({
           selection,
           findChord: firstBinding(keybindings, 'search.find'),
           pasteChord: firstBinding(keybindings, 'terminal.paste'),
+          copyChord: firstBinding(keybindings, 'terminal.copy'),
+          selectChord: firstBinding(keybindings, 'terminal.selectionMode'),
+          links: links.map((l) => l.label),
+          // A right-click keeps Select Text on (MT-11), so the menu reads Leave Caret Selection Mode and leaves it.
+          selectTextOn: apiRef.current?.selectionModeOn() ?? false,
           actions: {
-            copySelection: () => {
-              // #290 — the copy symptom: Copy enabled, clipboard unchanged. Record what was sent and
-              // whether the write came back, so a log from the fault can tell the two halves apart.
-              terminalDebug(panel.id, 'menu-copy', { selectionLength: selection.length });
-              void window.throng?.terminal
-                ?.writeClipboard?.(selection)
-                .then(
-                  () => terminalDebug(panel.id, 'menu-copy-written', {}),
-                  (error: unknown) =>
-                    terminalDebug(panel.id, 'menu-copy-failed', { error: String(error) }),
-                );
+            // #442 — a row opens its link, as a Ctrl+click on it would; the link's own menu stays a right-click away.
+            openLink: (i) => {
+              const chosen = links[i];
+              if (chosen !== undefined) openLinkFromMenu(chosen.link);
             },
+            copySelection: () => void copyTerminalText(panel.id, selection, 'menu'),
+            selectText: () => apiRef.current?.startSelectionMode(),
+            leaveSelectText: (clear) => apiRef.current?.leaveSelectionMode(clear),
             paste: () => apiRef.current?.paste(),
             // v1 review (#732) — the same store action `search.find` runs.
             find: () => openFind(panel.id, 'terminal'),
@@ -426,7 +450,7 @@ export function TerminalPanel({
         }),
       );
     },
-    [openMenu, panel.id, keybindings],
+    [openMenu, panel.id, keybindings, openLinkFromMenu],
   );
 
   /**
@@ -450,7 +474,7 @@ export function TerminalPanel({
           opener: { openMenu },
           // The same route the editor's web links take (FR-104); the OS url opener is the seam 024
           // built its refusal of `file:` into, and the one a file link must never touch.
-          openLink: () => openExternalLink(uri, editorSettingsRef.current.links.protocolAllowlist),
+          openLink: () => openLinkFromMenu(hovered),
           copyLink: () => void window.throng?.terminal?.writeClipboard?.(uri),
         });
         return;
@@ -468,18 +492,13 @@ export function TerminalPanel({
         projectRoot,
         previewRegistry: routingRef.current.previewRegistry,
         previewSettings: routingRef.current.previewSettings,
-        // Open Link is `followTerminalLink` — the SAME route the Ctrl+click takes (FR-054). No chord:
+        // Open Link is the Links submenu's own route, ending in `followTerminalLink` as a Ctrl+click does. No chord:
         // FR-046 binds none in a terminal.
-        openLink: () =>
-          void followTerminalLink({
-            request,
-            ...(position === undefined ? {} : { position }),
-            deps: linkActions,
-          }),
+        openLink: () => openLinkFromMenu(hovered),
         deps: { ...linkActions, ...osLinkActions() },
       });
     },
-    [openMenu, updateMenu, projectRoot, linkActions, ws],
+    [openMenu, updateMenu, projectRoot, linkActions, ws, openLinkFromMenu],
   );
 
   // Right-click → the app's THEMED context menu (the shared ContextMenu), so the

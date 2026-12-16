@@ -12,10 +12,17 @@ const EDGE_PX = 4;
  * pressed with Enter, the button is the anchor either way. It sits on the document body so no card or banner clips
  * it, flips below the button where there is no room above, and is clamped to the window's width. It takes no pointer
  * and no focus, and a screen reader hears it once through its status role.
+ *
+ * A copy with no button (Caret Selection Mode's copy keys) gives the place it stands over as a rectangle in the window's
+ * coordinates instead: where the selection ended (`caretCopyAnchor` in `caret-selection.ts`).
  */
-export function showCopiedFlyout(anchor: Element | null): void {
-  if (!(anchor instanceof HTMLElement) || !anchor.isConnected) return;
-  const rect = anchor.getBoundingClientRect();
+export function showCopiedFlyout(anchor: Element | DOMRectReadOnly | null): void {
+  let rect: DOMRectReadOnly;
+  if (anchor instanceof HTMLElement) {
+    if (!anchor.isConnected) return;
+    rect = anchor.getBoundingClientRect();
+  } else if (anchor !== null && typeof (anchor as { bottom?: unknown }).bottom === 'number') rect = anchor as DOMRectReadOnly;
+  else return;
   const flyout = document.createElement('div');
   flyout.className = 'copied-flyout';
   flyout.setAttribute('role', 'status');

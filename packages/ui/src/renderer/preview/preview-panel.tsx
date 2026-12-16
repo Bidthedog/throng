@@ -242,6 +242,10 @@ import {
   selectionRangeIn,
   type CapturedSelection,
 } from './copy.js';
+import { caretBrowsingOffered, caretBrowsingOn, toggleCaretBrowsing } from './caret-browsing.js';
+import { isKeyboardMenu } from '../workspace/keyboard-menu.js';
+import { caretCopyAnchor } from '../common/caret-selection.js';
+import { showCopiedFlyout } from '../common/copied-flyout.js';
 import { LinkTargetPopover } from '../common/link-target-popover.js';
 import { PreviewStatusBar } from './preview-status-bar.js';
 import { toggleSyncScroll } from './sync-scroll-toggle.js';
@@ -1994,9 +1998,11 @@ export function PreviewPanel({
   const exportHtml = view?.exportHtml?.bind(view);
 
   const copySelection = useCallback(
-    (captured: CapturedSelection | null, format: PreviewCopyFormat): void => {
+    (captured: CapturedSelection | null, format: PreviewCopyFormat, onCopied?: () => void): void => {
       if (captured === null) return;
-      void copyCapturedSelection(captured, format, window.throng?.clipboard, exportHtml);
+      void copyCapturedSelection(captured, format, window.throng?.clipboard, exportHtml).then((copied) => {
+        if (copied) onCopied?.();
+      });
     },
     [exportHtml],
   );
@@ -2437,6 +2443,11 @@ export function PreviewPanel({
       const selectionEmpty = captured === null;
 
       if (link !== null && selectionEmpty && openLinkMenuOverPreview(link, point)) return;
+      /*
+       * MT-10/11 feedback — the chord's own toggle. A pointer's menu starts the caret where it was opened; the keyboard's
+       * point is a stand-in (`keyboard-menu.ts`), so it starts the caret as the chord does.
+       */
+      const caretAt = isKeyboardMenu() ? undefined : point;
 
       const content: PreviewContentSection | null = textSelection
         ? {
@@ -2469,6 +2480,13 @@ export function PreviewPanel({
         flowingDocument: flowingRef.current,
         // #772 — the menu route to the status bar's Show front matter toggle.
         frontMatter: frontMatterRef.current === null ? null : { on: frontMatterRef.current.on, toggle: onToggleFrontMatter },
+        caretSelection: caretBrowsingOffered(panelId)
+          ? {
+              on: caretBrowsingOn(panelId),
+              toggle: () => void toggleCaretBrowsing(panelId, caretAt),
+              chord: firstBinding(keybindings, 'preview.caretBrowsing'),
+            }
+          : null,
         pageLayout: (() => {
           const control = bodyPageLayout.current;
           return control === null ? null : { value: control.get(), set: (layout: PageLayout) => control.set(layout) };
@@ -2542,7 +2560,14 @@ export function PreviewPanel({
       e.preventDefault();
       // 054 FR-074 — the document is covered by its maximised diagram: nothing is copied from it.
       if (isPanelSectionMaximised(panelId)) return;
-      copySelection(captureSelection(host), copyFormatRef.current);
+      // MT-11 feedback — the copy keys in Caret Selection Mode say they copied, over where the selection ends, as a
+      // Copy button does. A copy with the pointer's selection says nothing, as before.
+      const anchor = caretBrowsingOn(panelId) ? caretCopyAnchor(host) : null;
+      // The write settles later: a panel closed by then has nothing left to stand the flyout over.
+      const said = anchor === null ? undefined : (): void => {
+        if (host.isConnected) showCopiedFlyout(anchor);
+      };
+      copySelection(captureSelection(host), copyFormatRef.current, said);
     },
     [copySelection, panelId, selectionHost],
   );

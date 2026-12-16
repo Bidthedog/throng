@@ -21,6 +21,7 @@ import {
   type PreviewSettings,
 } from '@throng/core';
 import { Terminal } from '@xterm/xterm';
+import { visibleLinksOf, type VisibleTerminalLink } from './visible-links.js';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 
@@ -44,6 +45,7 @@ import {
   activateTerminalHyperlink,
   followTerminalLink,
   hoveredLinkFromUri,
+  terminalLinkRequest,
   hyperlinkTargetKind,
   plainClickShowsHint,
   type TerminalLinkDeps,
@@ -53,9 +55,9 @@ import { hideLinkHintFor } from '../links/link-hint-store.js';
 import { showPlainClickHint } from '../links/link-gesture.js';
 import { createFileLinkProvider, pathLinkUnder, type FileLinkProvider, type ProvidedLink } from './file-link-provider.js';
 import { linkMarkRefreshKey, useLinkMarkRefresh } from './link-mark-refresh.js';
-import { createLinkViewMarks, terminalViewScan, type LinkViewMarks } from './link-view-marks.js';
+import { createLinkViewMarks, pathsWithSpaces, terminalViewScan, type LinkViewMarks } from './link-view-marks.js';
 import { linkScanOptions } from '../links/link-scan-options.js';
-import { logicalLinesBetween, trackWrittenWidths } from './logical-line.js';
+import { logicalLinesBetween, trackRedrawnWraps, trackWrittenWidths } from './logical-line.js';
 import { createLinkMarks, type LinkHoverTitle, type MarkedLink } from './link-marks.js';
 import { shouldDropScrollback, withScrollbackDrop } from './clear-detect.js';
 import { sliceReplay } from './replay-slices.js';
@@ -85,6 +87,14 @@ import {
 } from './diagnostics.js';
 import { requestRedraw, registerTerminalRefresh } from './redraw.js';
 import { terminalDebug, terminalDebugEnabled } from './debug-log.js';
+import { copyTerminalText } from './copy-terminal-text.js';
+import { selectionRange, startSelection, stepSelection, type SelectionCell, type SelectionModeState } from './selection-mode.js';
+import { showCopiedFlyout } from '../common/copied-flyout.js';
+import { showCaretBar, type CaretBar, type CaretBox } from '../common/caret-bar.js';
+import { enterCaretSelection, isContextMenuPress, isModeCopyKey } from '../common/caret-selection.js';
+
+/** On the terminal's host while the keyboard selection is on (083 slice 1 row 12): the status the user reads. */
+export const SELECTION_MODE_CLASS = 'terminal-selection-mode';
 
 /** #290 debug — the DEC modes worth a log line: the screens, alternate scroll, and mouse reporting. */
 const DEBUG_LOGGED_MODES = new Set<number>([47, 1047, 1049, 1007, ...MOUSE_REPORTING_MODES]);
@@ -165,6 +175,17 @@ export interface TerminalApi {
    * a menu opening (FR-037, FR-155), and its position.
    */
   getHoveredLink(): HoveredLink | null;
+  /**
+   * 083 slice 1 row 11 — every link marked in view, top to bottom, once each: what the body menu's Links submenu
+   * lists, so a link can be followed without the pointer. `label` is the link as the screen shows it.
+   */
+  visibleLinks(): readonly VisibleTerminalLink[];
+  /** 083 slice 1 row 12 — start selecting text from the keyboard, at the cursor (`terminal.selectionMode`). */
+  startSelectionMode(): void;
+  /** Whether that selection is on: the body menu, which a right-click opens without ending it, reads it. */
+  selectionModeOn(): boolean;
+  /** Leave it: `clear` as Esc leaves it, else keeping the selection, as focus leaving does. */
+  leaveSelectionMode(clear: boolean): void;
 }
 
 export interface UseTerminalOptions {
@@ -305,7 +326,7 @@ export interface UseTerminalOptions {
    * The terminal command this keydown runs in the terminal itself (`terminal.paste`, `terminal.pageUp`,
    * `terminal.pageDown`), resolved from the live bindings, or null to hand the key on (083 re-plan rows 15, 16).
    */
-  keyCommand?: (e: KeyboardEvent, programOwnsKeyboard: boolean) => TerminalKeyCommand | null;
+  keyCommand?: (e: KeyboardEvent, programOwnsKeyboard: boolean, hasSelection: boolean) => TerminalKeyCommand | null;
   /**
    * Whether this terminal is the ACTIVE panel of the active tab, read at focus time (issue 144).
    *
@@ -358,6 +379,9 @@ export function useTerminal(opts: UseTerminalOptions): void {
   // change when the theme does — the mount effect must not freeze yesterday's copies.
   const reserveKeyRef = useRef(opts.reserveKey);
   const keyCommandRef = useRef(opts.keyCommand);
+  const startMarkingRef = useRef<() => void>(() => undefined);
+  /** Select Text as the body menu sees it: whether it is on, and its way out. Assigned once the view exists. */
+  const markingRef = useRef<{ on(): boolean; leave(clear: boolean): void }>({ on: () => false, leave: () => undefined });
   const decorationsRef = useRef(opts.searchDecorations);
   const onSearchCountRef = useRef(opts.onSearchCount);
   // 045 — the link collaborators follow the same rule as the search ones above: read through refs,
@@ -607,6 +631,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
      */
     let pathLinks: FileLinkProvider | null = null;
     let writtenWidths: ReturnType<typeof trackWrittenWidths> | null = null;
+    let redrawnWraps: ReturnType<typeof trackRedrawnWraps> | null = null;
     const shadowedPath = (uri: string, range: ProvidedLink['range']): ProvidedLink | null =>
       pathLinks !== null && linksEnabled() && hyperlinkTargetKind(uri, currentAllowlist()) === null
         ? pathLinkUnder(pathLinks, range)
@@ -741,6 +766,26 @@ export function useTerminal(opts: UseTerminalOptions): void {
         },
         bracketedPaste: () => applicationReadingInput(kitty),
         getHoveredLink: () => hoveredLink,
+        startSelectionMode: () => startMarkingRef.current(),
+        selectionModeOn: () => markingRef.current.on(),
+        leaveSelectionMode: (clear: boolean) => markingRef.current.leave(clear),
+        visibleLinks: () =>
+          visibleLinksOf(viewLinks, (mark) =>
+            mark.kind === 'web'
+              ? { kind: 'web', uri: mark.text }
+              : mark.kind === 'osc8'
+                ? linksEnabled()
+                  ? hoveredLinkFromUri(mark.uri, linkSite(), currentAllowlist())
+                  : null
+                : {
+                    kind: 'file',
+                    request: terminalLinkRequest({ text: mark.text, kind: 'detectedPath', site: linkSite() }),
+                    ...(mark.position === undefined ? {} : { position: mark.position }),
+                    ...(mark.positionText === undefined ? {} : { positionText: mark.positionText }),
+                  },
+            // Only what is on screen now: the pass's marks cover whole joined lines, which can run past the view.
+            { top: term.buffer.active.viewportY + 1, bottom: term.buffer.active.viewportY + term.rows },
+          ),
       };
       registerTerminalFocus(panelId, opts.apiRef.current);
     }
@@ -798,6 +843,9 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // phase (mouse-zoom.ts), before this.
     const swallowRightButton = (ev: MouseEvent): void => {
       if (ev.button === 2 || ev.button === 1) ev.stopImmediatePropagation();
+      // On macOS Ctrl with the primary button opens the menu too, and in Select Text it keeps the mode and the marked
+      // selection (MT-11): xterm would take it for the start of a new selection, and a program reading the mouse for a click.
+      else if (ev.type === 'mousedown' && marking !== null && isContextMenuPress(ev)) ev.stopImmediatePropagation();
     };
     const swallowMiddleDrag = (ev: MouseEvent): void => {
       if ((ev.buttons & 4) !== 0) ev.stopImmediatePropagation();
@@ -873,7 +921,158 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // reserveKeyRef is read through a REF, never captured: the predicate depends on the user's
     // bindings and on whether a find bar is open, both of which change while this terminal
     // lives. A captured copy would keep reserving yesterday's chord and leak today's to the shell.
+    /*
+     * 083 slice 1 row 12 — the keyboard selection (`selection-mode.ts`). While it is on, every key is its own: none
+     * reaches the program, and none runs a throng command but copy and the mode's own toggle. Focus leaving the
+     * terminal ends it, keeping what was selected.
+     */
+    let marking: SelectionModeState | null = null;
+    const drawMarking = (state: SelectionModeState): void => {
+      const buffer = term.buffer.active;
+      const range = selectionRange(state, term.cols);
+      term.select(range.column, range.row, range.length);
+      const y = state.head.y;
+      if (y < buffer.viewportY) term.scrollToLine(y);
+      else if (y >= buffer.viewportY + term.rows) term.scrollToLine(y - term.rows + 1);
+      caretBar?.refresh();
+    };
+    const endMarking = (clear: boolean): void => {
+      if (marking === null) return;
+      marking = null;
+      releaseMenuHold();
+      if (clear) term.clearSelection();
+      container?.classList.remove(SELECTION_MODE_CLASS);
+      caretBar?.remove();
+      caretBar = null;
+      for (const d of caretBarFollows) d.dispose();
+      caretBarFollows = [];
+      leaveCaretMode();
+      leaveCaretMode = () => {};
+    };
+    /*
+     * The mode's caret, as in a preview (`common/caret-bar.ts`): a bar on the moving end's cell, on its leading edge
+     * while that end is before the start and its trailing edge after, the side the selection grows from.
+     */
+    let caretBar: CaretBar | null = null;
+    let caretBarFollows: { dispose(): void }[] = [];
+    const markedCaret = (): CaretBox | null => {
+      if (marking === null) return null;
+      const { anchor, head } = marking;
+      const cell = markedCellRect(head, false);
+      if (cell === null) return null;
+      const after = head.y > anchor.y || (head.y === anchor.y && head.x > anchor.x);
+      return { x: after ? cell.right : cell.left, top: cell.top, height: cell.height };
+    };
+    // MT-11 — Select Text is the terminal's form of Caret Selection Mode; Select panel leaves it as Esc does.
+    let leaveCaretMode = (): void => {};
+    const startMarking = (): void => {
+      const buffer = term.buffer.active;
+      marking = startSelection({ x: Math.min(buffer.cursorX, term.cols - 1), y: buffer.baseY + buffer.cursorY });
+      container?.classList.add(SELECTION_MODE_CLASS);
+      if (container) {
+        leaveCaretMode = enterCaretSelection(container, () => endMarking(true));
+        caretBar = showCaretBar(container, markedCaret);
+        // Output and a scroll move the cell in the view without a selection step.
+        caretBarFollows = [term.onScroll(() => caretBar?.refresh()), term.onRender(() => caretBar?.refresh())];
+      }
+      drawMarking(marking);
+    };
+    const copyMarked = (route: 'chord' | 'selection-mode'): void => {
+      const text = term.getSelection();
+      if (text.length === 0) return;
+      // MT-11 feedback — a copy in Select Text says so, over the cell the selection's moving end is on, as a Copy
+      // button does. Measured now: leaving the mode clears the selection.
+      const anchor = route === 'selection-mode' && marking !== null ? markedCellRect(marking.head) : null;
+      void copyTerminalText(panelId, text, route).then((copied) => {
+        // The write settles later: a terminal closed by then has nothing left to stand the flyout over.
+        if (copied && anchor !== null && term.element?.isConnected === true) showCopiedFlyout(anchor);
+      });
+    };
+    /** The window rectangle of buffer cell `cell`, from the screen's size and grid; off screen, the screen's own box, or null without `orScreen`. */
+    const markedCellRect = (cell: SelectionCell, orScreen = true): DOMRectReadOnly | null => {
+      const screen = container?.querySelector('.xterm-screen') ?? container;
+      if (!screen) return null;
+      const box = screen.getBoundingClientRect();
+      const row = cell.y - term.buffer.active.viewportY;
+      if (box.width === 0 || row < 0 || row >= term.rows) return orScreen ? box : null;
+      const w = box.width / term.cols;
+      const h = box.height / term.rows;
+      return new DOMRect(box.left + cell.x * w, box.top + row * h, w, h);
+    };
+    startMarkingRef.current = () => {
+      startMarking();
+      term.focus();
+    };
+    /*
+     * The maintainer, on MT-11: "right-click should keep the mode and selection". The body menu the right-click opens
+     * takes focus, and focus leaving ends the mode, so focus going into a menu holds it instead. The menu then has the
+     * keys (the mode reads them from xterm's textarea alone), and its Esc closes it and hands focus back here, where the
+     * mode carries on. Focus going anywhere else, a press outside the panel or the window losing focus ends it then,
+     * keeping the selection, as focus leaving does; a press in the panel is the mode's own (`enterCaretSelection`).
+     */
+    const inMenu = (t: EventTarget | null): boolean => t instanceof Element && t.closest('[role="menu"]') !== null;
+    let releaseMenuHold = (): void => {};
+    const holdForMenu = (): void => {
+      releaseMenuHold();
+      const doc = term.textarea?.ownerDocument ?? document;
+      const win = doc.defaultView ?? window;
+      const panel = container?.closest('[data-panel-host]') ?? container;
+      const onFocusIn = (e: FocusEvent): void => {
+        if (e.target === term.textarea) releaseMenuHold();
+        else if (!inMenu(e.target)) endMarking(false);
+      };
+      const onPress = (e: PointerEvent): void => {
+        if (inMenu(e.target) || (e.target instanceof Node && panel?.contains(e.target) === true)) return;
+        endMarking(false);
+      };
+      const onWindowBlur = (): void => endMarking(false);
+      doc.addEventListener('focusin', onFocusIn, true);
+      win.addEventListener('pointerdown', onPress, true);
+      win.addEventListener('blur', onWindowBlur);
+      releaseMenuHold = () => {
+        doc.removeEventListener('focusin', onFocusIn, true);
+        win.removeEventListener('pointerdown', onPress, true);
+        win.removeEventListener('blur', onWindowBlur);
+        releaseMenuHold = () => {};
+      };
+    };
+    // Attached once `term.open` has made the textarea (below): before it there is none, and focus leaving never ended the mode.
+    const onTextareaBlur = (e: FocusEvent): void => {
+      if (marking !== null && inMenu(e.relatedTarget)) holdForMenu();
+      else endMarking(false);
+    };
+    markingRef.current = { on: () => marking !== null, leave: (clear) => endMarking(clear) };
     term.attachCustomKeyEventHandler((e) => {
+      if (marking !== null) {
+        if (e.type !== 'keydown') return false;
+        e.preventDefault();
+        const command = keyCommandRef.current?.(e, false, true) ?? null;
+        // MT-11 feedback — Ctrl+C copies here as Ctrl+Shift+C does: no key reaches the program while the mode is on.
+        if (command === 'terminal.copy' || isModeCopyKey(e)) {
+          copyMarked('selection-mode');
+          endMarking(true);
+          return false;
+        }
+        if (command === 'terminal.selectionMode') {
+          endMarking(true);
+          return false;
+        }
+        const step = stepSelection(marking, e.key, e.shiftKey, {
+          cols: term.cols,
+          lines: term.buffer.active.length,
+          rows: term.rows,
+        });
+        if (step?.kind === 'move') {
+          marking = step.state;
+          drawMarking(marking);
+        } else if (step?.kind === 'copy') {
+          copyMarked('selection-mode');
+          endMarking(true);
+        } else if (step?.kind === 'exit') {
+          endMarking(true);
+        }
+        return false;
+      }
       /*
        * 046 FR-017, FR-117 — a release never pulls focus back. xterm's keyup handler calls `focus()` for every release
        * but Shift, Ctrl and Alt, and a keyup's target is fixed when its dispatch starts: a capture-phase listener that
@@ -958,7 +1157,17 @@ export function useTerminal(opts: UseTerminalOptions): void {
        * chord is kept off the pty. Ctrl+V and Shift+Insert are no longer taken: they reach the program.
        * Both are checked AFTER reserveKey so a user who binds the chord to a throng action still wins.
        */
-      const command = keyCommandRef.current?.(e, programOwnsKeyboard) ?? null;
+      const command = keyCommandRef.current?.(e, programOwnsKeyboard, term.hasSelection()) ?? null;
+      if (command === 'terminal.copy') {
+        e.preventDefault();
+        copyMarked('chord');
+        return false;
+      }
+      if (command === 'terminal.selectionMode') {
+        e.preventDefault();
+        startMarking();
+        return false;
+      }
       if (command === 'terminal.pageUp' || command === 'terminal.pageDown') {
         e.preventDefault();
         term.scrollPages(command === 'terminal.pageUp' ? -1 : 1);
@@ -1198,9 +1407,16 @@ export function useTerminal(opts: UseTerminalOptions): void {
     // #526: the width each row was written at, so a program's own break still joins after a resize.
     writtenWidths = trackWrittenWidths(term);
     const widthsAt = writtenWidths.widthsAt;
+    // #442: a command line bash redrew in place is still the line the terminal wrapped.
+    redrawnWraps = trackRedrawnWraps(term);
+    const rejoinedAt = redrawnWraps.rejoinedAt;
+    /** #442: the paths with a space the view pass last marked, read whole by the hover as by the marks. */
+    let shownWhole: ReadonlySet<string> = new Set();
     const fileLinkProvider = createFileLinkProvider({
       terminal: term,
       widthsAt,
+      rejoinedAt,
+      shownWhole: () => shownWhole,
       // FR-060, read per row. Round five: off means this terminal has NO links of any kind.
       detect: linksEnabled,
       site: linkSite,
@@ -1247,6 +1463,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
     }
 
     term.open(container);
+    term.textarea?.addEventListener('blur', onTextareaBlur);
     const detachCursorBlink = attachCursorBlink(term);
     focusIfActive(term); // only the active panel grabs focus on mount (issue 144)
 
@@ -1397,7 +1614,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
         // #526: a program's own line break is joined unless its last word ends in a KNOWN extension —
         // the user's set, the same one the scan reads.
         const known = linkScanOptions(readLinkSettings()).knownExtensions;
-        return logicalLinesBetween(term.buffer.active, top, bottom, known, writtenWidths?.widthsAt);
+        return logicalLinesBetween(term.buffer.active, top, bottom, known, writtenWidths?.widthsAt, redrawnWraps?.rejoinedAt);
       },
       // FR-060, FR-159, FR-178: the user's extensions and allowlist, the detection switch, and
       // (round five) the terminal's own working directory, all read per line — an edit or a `cd`
@@ -1410,12 +1627,14 @@ export function useTerminal(opts: UseTerminalOptions): void {
       oscLinksInView,
       draw: (links) => {
         viewLinks = links;
+        shownWhole = pathsWithSpaces(links);
         syncMarks();
       },
       clear: () => {
         // Nothing drawn in the other buffer survives the switch — the hovered mark included. The
         // hovered LINK is left to xterm's own leave/hover, so the #198 guard is untouched.
         viewLinks = [];
+        shownWhole = new Set();
         hoveredMark = null;
         syncMarks();
       },
@@ -1997,6 +2216,8 @@ export function useTerminal(opts: UseTerminalOptions): void {
       // cleanup is backstopped by the main process (FR-008a).
       void bridge.detach?.(panelId, viewId);
       cleanupSearch?.();
+      endMarking(false); // Select Text goes with the view, its caret bar included; the selection is kept as on blur
+      markingRef.current = { on: () => false, leave: () => undefined };
       fileLinks.dispose(); // 045 — the link provider goes with the view that registered it
       // 045 FR-136, FR-164, FR-172 — the view pass and the marks go with it.
       viewMarks.dispose();
@@ -2020,6 +2241,7 @@ export function useTerminal(opts: UseTerminalOptions): void {
       unregisterRefresh();
       detachCursorBlink();
       writtenWidths?.dispose();
+      redrawnWraps?.dispose();
           term.dispose();
       termRef.current = null;
       if (opts.apiRef) opts.apiRef.current = null;

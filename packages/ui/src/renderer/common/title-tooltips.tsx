@@ -91,6 +91,17 @@ export function pointerPopupAnchor(x: number, y: number): { left: number; top: n
   return { left: x, top: y - BELOW_POINTER, right: x, bottom: y + BELOW_POINTER };
 }
 
+/**
+ * The lowest point of this window the popover can be seen above, or null for the window's foot. The Help window lays
+ * the guide's view over everything below its toolbar, so a popover drawn there sits under the guide, out of sight; its
+ * document sets the toolbar's bottom edge here (MT-02, #442).
+ */
+let visibleBottom: number | null = null;
+
+export function setPopoverVisibleBottom(bottom: number | null): void {
+  visibleBottom = bottom;
+}
+
 interface Shown {
   readonly text: string;
   readonly x: number;
@@ -545,7 +556,7 @@ export function TitleTooltipHost(): ReactElement | null {
     const pos = placeHover(
       view.anchor,
       { width: el.offsetWidth, height: el.offsetHeight },
-      { width: window.innerWidth, height: window.innerHeight },
+      { width: window.innerWidth, height: visibleBottom === null ? window.innerHeight : Math.min(window.innerHeight, visibleBottom) },
     );
     setPlaced({ key, spot: pos === null ? null : { left: pos.left, top: pos.top } });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything the placement reads

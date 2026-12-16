@@ -669,6 +669,8 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
           copy,
           paste: pasteFromMenu,
           selectAll: () => grid.selectAll(),
+          selectRows: () => grid.selectRows(),
+          selectColumns: () => grid.selectColumns(),
           history,
           goToRow: goTo.open,
           deleteRows,

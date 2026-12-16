@@ -120,6 +120,21 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const pressRef = useRef<Press>(emptyPress());
+  /*
+   * While a conflict shows, the capture stops and the keys are the dialog's again, so Tab, Enter and the arrows reach
+   * Reassign and Cancel; focus goes to Reassign as it appears. A box that recorded Tab and Enter as chords left Reassign
+   * unreachable from the keyboard. Try again starts capturing once more.
+   */
+  const capturingRef = useRef(true);
+  capturingRef.current = conflict === null;
+  const firstButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (conflict) firstButtonRef.current?.focus();
+  }, [conflict]);
+  // The box holds every key from the window only while it captures: held, Tab and Enter are consumed, and Reassign
+  // could not be reached. A window command still waits on an app modal's own rule while the conflict shows.
+  const capturing = conflict === null;
+  useEffect(() => (capturing ? claimModalKeys() : undefined), [capturing]);
 
   useEffect(() => {
     const evaluate = (token: string): void => {
@@ -206,6 +221,7 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
     };
 
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (!capturingRef.current) return;
       e.preventDefault();
       e.stopPropagation();
       const press = pressRef.current;
@@ -249,6 +265,7 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
     };
 
     const onKeyUp = (e: KeyboardEvent): void => {
+      if (!capturingRef.current) return;
       e.preventDefault();
       e.stopPropagation();
       const press = pressRef.current;
@@ -267,13 +284,10 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
       setLive('');
     };
 
-    // This box reads every key, so it claims them: no window command runs while it is open.
-    const releaseKeys = claimModalKeys();
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onBlur);
     return () => {
-      releaseKeys();
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onBlur);
@@ -314,6 +328,7 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
           <div className="capture-modal__buttons">
             {conflict.firstStroke || conflict.prefixOfOther ? null : (
               <button
+                ref={firstButtonRef}
                 type="button"
                 data-testid="capture-reassign"
                 className="capture-modal__btn capture-modal__btn--primary"
@@ -322,6 +337,19 @@ export function CaptureModal({ action, label, bindings, onApply, onClose }: Capt
                 Reassign
               </button>
             )}
+            <button
+              ref={conflict.firstStroke || conflict.prefixOfOther ? firstButtonRef : undefined}
+              type="button"
+              data-testid="capture-retry"
+              className="capture-modal__btn"
+              onClick={() => {
+                pressRef.current = emptyPress();
+                setLive('');
+                setConflict(null);
+              }}
+            >
+              Try again
+            </button>
             <button
               type="button"
               data-testid="capture-cancel"
