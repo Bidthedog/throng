@@ -133,6 +133,24 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 - Q: Where does a panel move land from each mode? → A: From App, Workspace or Panel Mode, on the neighbour in Workspace
   Mode; from Panel Body Mode, in the neighbour's content, so typing flow is kept.
 
+### Session 2026-12-15
+
+Slice 1's manual test (MT-01 to MT-11), the maintainer's findings and answers.
+
+- Q: Where does focus go when the user switches tabs? → A: To the tab itself, by keyboard and by mouse: a click, Enter
+  on the chip, Next Tab and Previous Tab by chord or menu all leave focus on the new tab's chip, in App Mode, whatever
+  mode the user was in (FR-099, superseding #144's click into the panel).
+- Q: What does a grid cell's Select submenu offer? → A: All (Ctrl+A), Row (Shift+Space) and Column (Ctrl+Space), each
+  showing its key (FR-100).
+- Q: Is there a mode below Panel Body Mode for selecting text? → A: Yes, a fifth mode, **Caret Selection Mode**,
+  covering a preview's caret browsing and the terminal's Select Text. Both are entered with Ctrl+Shift+M (macOS
+  Shift+Cmd+M), the terminal's chord, replacing caret browsing's F7; Esc leaves it for Panel Body Mode. The
+  constitution's 9.9.0 amendment is approved (FR-101, superseding the 2026-12-06 answer's `F7`).
+- Q: How does the user re-centre a panned diagram without the keyboard? → A: A Centre View button on the diagram's view
+  toolbar, its title naming Home (FR-102).
+- Q: What happens at the last sheet of a workbook on Ctrl+PageDown? → A: It wraps round to the first sheet, and
+  Ctrl+PageUp on the first to the last (FR-103).
+
 ## Phases
 
 | Phase | Scope | Holds | Status |
@@ -570,6 +588,28 @@ focus lands on the target, then presses the way back.
   stops from first to last (every link of a PDF, every stop of an HTML page), then the controls again; Shift+Tab
   the other way. Tab past the last control MUST go to the document's first stop, and Shift+Tab before the first
   control to its last. Refines FR-096. Maintainer, 2026-12-06.
+
+- **FR-099**: Every tab switch the user makes (a click on a tab, Enter or Space on its chip, Next Tab or Previous Tab by
+  chord or menu, a tab chosen with the pointer in the tab list) MUST leave focus on that tab's chip, in App Mode,
+  whatever mode focus was in. No panel of the tab may take focus as it remounts. Opening a file into a tab is not a
+  tab switch. Supersedes the click-into-panel behaviour of #144. Maintainer, 2026-12-15.
+- **FR-100**: A CSV or spreadsheet cell's menu MUST offer Select › All, Row and Column, each running the same call as
+  its key (Ctrl+A, Shift+Space, Ctrl+Space) and showing it. A header's menu keeps no Select Row or Select Column.
+  Maintainer, 2026-12-15.
+- **FR-101**: The keyboard MUST have a fifth mode, **Caret Selection Mode**, one below Panel Body Mode: a caret the keys
+  move through a preview's or a terminal's text, Shift with them selecting. `preview.caretBrowsing` and
+  `terminal.selectionMode` MUST both default to Ctrl+Shift+M (macOS Shift+Cmd+M); Esc and Select panel MUST leave the
+  mode for Panel Body Mode with focus where it was and the selection kept, and the status bar MUST name the mode. The
+  caret MUST be visible in every preview that offers it, a PDF's transparent text layer included. Supersedes the
+  2026-12-06 answer's `F7`. Maintainer, 2026-12-15.
+- **FR-102**: A diagram's or picture's view toolbar MUST offer Centre View where the arrows pan the drawing, running the
+  same call as Home and naming Home in its title. Maintainer, 2026-12-15.
+- **FR-103**: Ctrl+PageDown on a workbook's last sheet MUST show its first, and Ctrl+PageUp on the first its last.
+  Maintainer, 2026-12-15.
+- **FR-104**: Below a PDF's least readable zoom (50%), a drag and Caret Selection Mode MUST still select text: the page
+  the pointer comes over MUST lay its text layer out, and every painted page MUST while Caret Selection Mode is on.
+  Scrolling at that zoom still lays out none. Supersedes in part 074 FR-065e's "only at a view zoom of 50% or more",
+  which left nothing to select below it. Maintainer, 2026-12-16.
 
 ### Key Entities
 
