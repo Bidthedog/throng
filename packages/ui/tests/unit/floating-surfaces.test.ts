@@ -46,6 +46,9 @@ const REGISTERED: Readonly<Record<string, string>> = {
     'grid/data-grid.tsx — laid over its cell inside the grid canvas; it scrolls with the cell and cannot leave the panel',
   '.picture-backdrop__form':
     'preview/diagram/picture-backdrop.tsx (#748) — anchored under its view-control button; useAnchoredPosition flips + clamps it on BOTH axes via clampToViewport',
+  // 083 slice 1 — Caret Selection Mode's caret, drawn at the caret inside its own panel frame.
+  '.caret-bar':
+    'common/caret-bar.ts — placed in its panel frame at the caret, which is in the panel; it neither flips nor needs a clamp',
   '.copied-flyout':
     'common/copied-flyout.ts — centred above its Copy button, flips below it with no room above, clamped to the window width',
   '.context-menu':

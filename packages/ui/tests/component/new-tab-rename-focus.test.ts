@@ -6,8 +6,10 @@
  * tab-switch `requestPanelFocus(activePanelId)` — parked until the new tab's panel registers — now
  * DELIVERS: the type picker takes focus, the name box blurs, and blur commits and closes it.
  *
- * Required: the name box keeps focus while it is open; when it closes (Enter or Escape), focus moves
- * into the new tab's active panel — for an untyped panel, its type picker (FR-125).
+ * Required: the name box keeps focus while it is open; when it closes (Enter or Escape), focus lands on the new tab's
+ * chip, in App Mode, as after any tab switch (083 slice 1, superseding FR-125's move into the panel). Reported for the
+ * keyboard; a click on New tab does the same, as a click on a tab does. A click away from the box leaves focus where
+ * the click put it.
  *
  * A new PANEL no longer opens in rename mode at all (048 FR-002, FR-030): the case beside it asserts a
  * split panel has no name box and that focus lands in its type picker.
@@ -46,7 +48,8 @@ function Probe(): null {
   return null;
 }
 
-function mount(): void {
+/** `subWorkspace`: mounted as a sub-workspace window mounts the strip, with no panel-focus sync beside it. */
+function mount(subWorkspace = false): void {
   Reflect.set(window, 'throng', {
     panel: { notifyDestroyed: vi.fn(), notifyRenamed: vi.fn(), notifyTyped: vi.fn(), publishIdentities: vi.fn() },
     config: { get: () => Promise.resolve({ settings: DEFAULT_APP_SETTINGS }), onChange: () => () => {} },
@@ -107,7 +110,7 @@ function mount(): void {
                     Fragment,
                     null,
                     createElement(TabGroup, null),
-                    createElement(PanelFocusSync, null),
+                    subWorkspace ? null : createElement(PanelFocusSync, null),
                     createElement(Probe, null),
                   ),
                 ),
@@ -142,11 +145,16 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'throng');
 });
 
-describe('a new tab opens with its name box focused, and focus goes into its panel when the box closes', () => {
+describe.each([
+  ['from the keyboard', 0, false],
+  ['with the mouse', 1, false],
+  ['from the keyboard in a sub-workspace window', 0, true],
+])('a new tab made %s opens with its name box focused, and focus goes to its chip when the box closes', (_how, detail, sub) => {
   async function addTab(): Promise<{ input: HTMLInputElement; tabId: string; panelId: string }> {
-    mount();
+    mount(sub);
     await screen.findByTestId('panel-type-select-p1');
-    fireEvent.click(screen.getByTestId('tab-add'));
+    // `detail` 0 is a button pressed with Enter or Space; a mouse click counts 1.
+    fireEvent.click(screen.getByTestId('tab-add'), { detail });
     await waitFor(() => expect(activeTab()?.id).not.toBe('t1'));
     const tab = activeTab()!;
     const panelId = collectPanels(tab.root)[0].id;
@@ -162,24 +170,28 @@ describe('a new tab opens with its name box focused, and focus goes into its pan
     expect(document.activeElement, `activeElement: ${document.activeElement?.outerHTML.slice(0, 120)}`).toBe(input);
   });
 
-  it('Enter closes it and moves focus to the new tab’s type picker (FR-125)', async () => {
-    const { input, tabId, panelId } = await addTab();
+  it.each(['Enter', 'Escape'])('%s closes it and leaves focus on the new tab’s chip, not in its panel', async (key) => {
+    const { input, tabId } = await addTab();
     act(() => {
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.keyDown(input, { key });
     });
     await settle();
     expect(screen.queryByTestId(`tab-rename-input-${tabId}`)).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId(`panel-type-select-${panelId}`));
+    expect(document.activeElement, `activeElement: ${document.activeElement?.outerHTML.slice(0, 120)}`).toBe(
+      screen.getByTestId(`tab-${tabId}`),
+    );
   });
 
-  it('Escape closes it and moves focus to the new tab’s type picker (FR-125)', async () => {
+  it('a click away commits it and leaves focus where the click put it', async () => {
     const { input, tabId, panelId } = await addTab();
+    const picker = screen.getByTestId(`panel-type-select-${panelId}`);
     act(() => {
-      fireEvent.keyDown(input, { key: 'Escape' });
+      picker.focus(); // the click's focus move, which blurs the box and commits it
     });
+    expect(input.isConnected).toBe(false);
     await settle();
     expect(screen.queryByTestId(`tab-rename-input-${tabId}`)).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId(`panel-type-select-${panelId}`));
+    expect(document.activeElement).toBe(picker);
   });
 });
 

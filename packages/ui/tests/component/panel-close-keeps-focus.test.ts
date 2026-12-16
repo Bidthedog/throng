@@ -2,12 +2,13 @@
  * #852 — a mouse click on a panel's close button (X) leaves focus where it was. With the File Explorer focused, the
  * press neither activates the panel nor claims the workspace, and Follow active file does not move the tree to
  * whichever panel the close leaves active. A close made from inside the panel moves on, and is followed, as before.
+ * A press with any mouse button anywhere else on a panel makes it active and gives it focus (MT-08).
  *
  * Layer: component — the press is the real `TabGroup` panel header, the follow is `useFollowActiveFile` over the real
  * workspace and editor stores; DOM focus, the active pane and the reveal the follow asks for are all visible in jsdom.
  * The File Explorer is stood in for by a focusable button outside the workspace, with the active pane set to it.
  */
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -302,5 +303,50 @@ describe('closing a panel with its X keeps focus where it was (#852)', () => {
 
     expect(activePanel()).toBe('e2');
     expect(revealed()).toEqual(['b.ts']);
+  });
+
+  // 083 manual test — Enter on a focused ✕ took the ✕ with its panel, and focus fell to the page.
+  it('hands focus to the frame of the panel left active when the keyboard closes the panel it is in', async () => {
+    await mount('e1');
+    focusPanel('e1');
+    const close = screen.getByTestId('panel-close-e1');
+    act(() => close.focus());
+    expect(document.activeElement).toBe(close);
+
+    fireEvent.click(close);
+    await waitFor(() => expect(panelIds()).toEqual(['e2', 'e3']));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('panel-e2')));
+    expect(screen.getByTestId('panel-e2').hasAttribute('data-panel-host')).toBe(true);
+  });
+});
+
+// MT-08 (the maintainer, 2026-12-16) — a middle-button drag on a diagram showed its panel active while focus, and so
+// Ctrl+wheel's zoom, stayed in the panel pressed before. jsdom moves no focus for a press, as Chromium moves none for
+// a press a handler prevented (the diagram's pan prevents its middle press).
+describe('a press with any mouse button gives the panel focus as well as making it active (MT-08)', () => {
+  it.each([
+    ['left', 0],
+    ['middle', 1],
+    ['right', 2],
+  ])('the %s button moves focus from the panel focused before into the one pressed', async (_name, button) => {
+    await mount('e1');
+    focusPanel('e1');
+
+    const pressed = screen.getByTestId('panel-e3');
+    fireEvent.pointerDown(pressed, { button, buttons: 1 << button, pointerId: 1 });
+    await settle();
+
+    expect.soft(activePanel(), 'the press did not make the panel active').toBe('e3');
+    expect(pressed.contains(document.activeElement), `focus stayed on ${document.activeElement?.outerHTML.slice(0, 80)}`).toBe(true);
+  });
+
+  it('leaves focus where it was for a middle press on the close button', async () => {
+    const { explorer } = await mount('e1');
+    focusExplorer(explorer);
+
+    fireEvent.pointerDown(screen.getByTestId('panel-close-e3'), { button: 1, buttons: 4, pointerId: 1 });
+    await settle();
+
+    expect(document.activeElement).toBe(explorer);
   });
 });

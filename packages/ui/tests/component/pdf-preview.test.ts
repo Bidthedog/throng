@@ -30,6 +30,7 @@ import {
 import type { SearchCount } from '@throng/core';
 import { resetRememberedViewsForTest } from '../../src/renderer/preview/remembered-view-store.js';
 import { pdfView } from '../../src/renderer/preview/providers/pdf/view.js';
+import { toggleCaretBrowsing } from '../../src/renderer/preview/caret-browsing.js';
 import { PREVIEW_LOADING_CLASS } from '../../src/renderer/preview/loading-placeholder.js';
 import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import { primaryModifierLabel } from '../../src/renderer/config/host-modifiers.js';
@@ -208,6 +209,52 @@ describe('selectable text (FR-068a, superseding FR-068)', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(texts).toEqual([]);
     expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('');
+  });
+
+  // Below the least readable zoom the reader could still drag across a page or move a caret into it, and nothing was
+  // there to select: the page they reach for lays its text out, and only that page.
+  it('lays out the text of a page painted below the least readable zoom once the pointer comes over it', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(2) });
+    mount(props(), '0.4');
+    await waitFor(() => expect(pages()).toHaveLength(2));
+    act(() => show(pages()[0]!, pages()[1]!));
+    await waitFor(() => expect(renders).toHaveLength(2));
+    await sleep(50);
+    expect(texts).toEqual([]);
+    fireEvent.pointerOver(screen.getByTestId('pdf-text-p1-2'));
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-2').textContent).toBe('Text of page 2'));
+    expect(texts).toEqual([expect.objectContaining({ page: 2, scale: 0.4 })]);
+    expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('');
+  });
+
+  it('lays out the text of a page the pointer is over when its paint below the least readable zoom ends', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(1) });
+    slowPages = new Set([1]);
+    mount(props(), '0.4');
+    await waitFor(() => expect(pages()).toHaveLength(1));
+    act(() => show(pages()[0]!));
+    await waitFor(() => expect(releases.has(1)).toBe(true));
+    fireEvent.pointerOver(pages()[0]!);
+    act(() => releases.get(1)!());
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('Text of page 1'));
+    expect(texts).toHaveLength(1);
+  });
+
+  it('lays out every painted page’s text below the least readable zoom while Caret Selection Mode is on', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
+    mount(props(), '0.4');
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    act(() => show(pages()[0]!, pages()[1]!));
+    await waitFor(() => expect(renders).toHaveLength(2));
+    await sleep(50);
+    expect(texts).toEqual([]);
+    act(() => void toggleCaretBrowsing('p1'));
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('Text of page 1'));
+    expect(screen.getByTestId('pdf-text-p1-2').textContent).toBe('Text of page 2');
+    // A page painted while the mode is on lays its text out with the paint.
+    act(() => show(pages()[2]!));
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-3').textContent).toBe('Text of page 3'));
+    act(() => void toggleCaretBrowsing('p1'));
   });
 
   it('drops the pages’ text once the zoom settles below it, and lays it out again on the way back up', async () => {

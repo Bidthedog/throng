@@ -109,6 +109,48 @@ describe('the CSV grid’s keyboard menu is menu.open', () => {
   });
 });
 
+/**
+ * A terminal as the window dispatcher sees it: xterm's helper textarea focused inside `.xterm`, a listener on the
+ * textarea standing in for xterm's own keydown (which writes the key to the pty), and the panel's contextmenu handler
+ * on the host round it.
+ */
+function terminal(): { textarea: HTMLTextAreaElement; sentToShell: ReturnType<typeof vi.fn>; onContextMenu: ReturnType<typeof vi.fn> } {
+  const host = document.createElement('div');
+  host.className = 'terminal-panel-wrap';
+  const xterm = document.createElement('div');
+  xterm.className = 'xterm';
+  const textarea = document.createElement('textarea');
+  xterm.append(textarea);
+  host.append(xterm);
+  document.body.append(host);
+  const sentToShell = vi.fn();
+  const onContextMenu = vi.fn();
+  textarea.addEventListener('keydown', (e) => sentToShell(e.key));
+  host.addEventListener('contextmenu', () => onContextMenu());
+  act(() => textarea.focus());
+  return { textarea, sentToShell, onContextMenu };
+}
+
+describe('menu.open in a terminal opens its menu and sends the shell nothing', () => {
+  it('Shift+F10 with xterm’s textarea focused: one contextmenu, no key for the shell', async () => {
+    await mount();
+    const t = terminal();
+    act(() => void fireEvent.keyDown(t.textarea, SHIFT_F10));
+    expect(t.onContextMenu).toHaveBeenCalledOnce();
+    expect(t.sentToShell).not.toHaveBeenCalled();
+  });
+
+  it('follows a rebound menu.open there too, and Shift+F10 then reaches the shell', async () => {
+    await mount(rebound(['Shift+F9']));
+    const t = terminal();
+    act(() => void fireEvent.keyDown(t.textarea, SHIFT_F9));
+    expect(t.onContextMenu).toHaveBeenCalledOnce();
+    expect(t.sentToShell).not.toHaveBeenCalled();
+    act(() => void fireEvent.keyDown(t.textarea, SHIFT_F10));
+    expect(t.sentToShell).toHaveBeenCalledWith('F10');
+  });
+});
+
 async function page(html: string): Promise<{
   frame: HTMLIFrameElement;
   doc: Document;
