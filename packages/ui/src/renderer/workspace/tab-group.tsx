@@ -66,6 +66,11 @@ import { useContextMenu } from '../context-menu-provider.js';
 import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { setActivePane } from './active-pane.js';
 import { openFileInTab } from '../editor/editor-open.js';
+import { openDecisionFor } from '../editor/open-into-panel.js';
+import { publishRefusedOpen, refusedOpenOf } from '../editor/refusal-store.js';
+import { revealRangeInEditor } from '../editor/reveal-range.js';
+import { registerFileInNewTab, type FileInNewTabOptions } from './file-in-new-tab.js';
+import { requestPanelFlash } from './panel-flash.js';
 import {
   getTreeDrag,
   clearTreeDrag,
@@ -172,7 +177,7 @@ function TabChip({
    * sees it. It gets the same two affordances a panel drag has, for the same reason: dwelling on a
    * tab activates it (so the user can carry the file through to a panel in ANOTHER tab, which is
    * otherwise unreachable mid-drag), and dropping on the chip itself opens the file in that tab —
-   * the drag equivalent of the tree menu's "Open In › Other Tab". Both reuse the panel drag's own
+   * the drag equivalent of the tree menu's "Open In › Tab › <tab>". Both reuse the panel drag's own
    * dwell preference rather than inventing a second one.
    */
   const treeHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -973,7 +978,7 @@ export function TabGroup(): ReactElement {
    * layout holds it. `ws.addTab()` returns the id at once but `ws.layout` (which `openFileInTab` reads)
    * is the render's snapshot, so opening in the same tick would find no such tab and open nothing.
    */
-  const fileForNewTab = useRef<{ tabId: string; path: string } | null>(null);
+  const fileForNewTab = useRef<{ tabId: string; path: string; options: FileInNewTabOptions } | null>(null);
   /** The latest store object — it is replaced every render, and the answer to a preview request outlives one. */
   const wsRef = useRef(ws);
   wsRef.current = ws;
@@ -999,9 +1004,12 @@ export function TabGroup(): ReactElement {
     // an empty panel uses (047 FR-077) — not `openFileInTab`, which would add a second, editor, panel.
     const [panel] = collectPanels(tab.root);
     if (!panel) return;
-    const previewProject = previewProjectFor(pending.path, panel.originProjectId);
+    const { options } = pending;
+    const previewProject = options.view === 'editor' ? null : previewProjectFor(pending.path, panel.originProjectId);
     if (previewProject === null) {
       openFileInEmptyPanel(ws, panel.id, pending.path, null);
+      if (options.flash === true) requestPanelFlash(panel.id);
+      if (options.range) void revealRangeInEditor(panel.id, options.range);
       return;
     }
     // A preview is one per file (044 FR-012): main may focus an existing one, place it in another
@@ -1015,16 +1023,17 @@ export function TabGroup(): ReactElement {
     );
   }, [layout, ws, previewProjectFor]);
   /**
-   * A single file dropped on +. Already open in an editor: the existing open path focuses it, and no
-   * tab is made (006 FR-011a). Otherwise a new tab — without the rename box a click opens — and the
-   * file opened into it.
+   * A single file dropped on +, or a menu's Open In ▸ Tab ▸ New Tab (`file-in-new-tab.ts`). Already open
+   * in an editor: the existing open path focuses it, and no tab is made (006 FR-011a). Refused by the
+   * editor: the refusal is published and no tab is made, as `openFileInTab` does. Otherwise a new tab,
+   * without the rename box a click opens, and the file opened into it.
    */
-  const dropFileOnNewTab = (path: string): void => {
+  const dropFileOnNewTab = (path: string, options: FileInNewTabOptions = { view: 'default' }): void => {
     void (async () => {
       // Focusing an existing editor applies only to a file that opens AS an editor (FR-038): a file whose
       // default open action is Preview goes to a preview in the new tab, whatever editor holds it.
       const current = layoutRef.current;
-      const previewProject = previewProjectFor(path, current?.projectId);
+      const previewProject = options.view === 'editor' ? null : previewProjectFor(path, current?.projectId);
       if (previewProject !== null) {
         // A preview of this file already exists (any tab, any window — one per file, 044 FR-012): ask for
         // it WITHOUT a panel to place into, so main only focuses it, and make no tab. The request is made
@@ -1037,12 +1046,29 @@ export function TabGroup(): ReactElement {
       const open = previewProject !== null ? false : await window.throng?.editor?.isOpen(path);
       if (open === true && current) {
         const tabId = current.activeTabId ?? current.tabs[0]?.id;
-        if (tabId !== undefined) await openFileInTab(ws, tabId, path);
+        if (tabId === undefined) return;
+        if (options.range === undefined && options.flash === undefined) await openFileInTab(ws, tabId, path);
+        else await openFileInTab(ws, tabId, path, 'lastActive', options.range, options.flash === true ? { flash: true } : {});
         return;
       }
-      fileForNewTab.current = { tabId: ws.addTab(), path };
+      if (previewProject === null && window.throng?.editor?.openInto !== undefined) {
+        // Asked, not acted on: main raises nothing here. A refused file never gets a tab.
+        const decision = await openDecisionFor(ws, path, undefined, { ask: true });
+        if (decision?.action === 'refuse') {
+          publishRefusedOpen(refusedOpenOf(path, decision));
+          return;
+        }
+      }
+      fileForNewTab.current = { tabId: ws.addTab(), path, options };
     })();
   };
+  // Menus open a file in a new tab through this same function (`file-in-new-tab.ts`).
+  const newTabFileRef = useRef(dropFileOnNewTab);
+  newTabFileRef.current = dropFileOnNewTab;
+  useEffect(() => {
+    registerFileInNewTab((path, options) => newTabFileRef.current(path, options));
+    return () => registerFileInNewTab(null);
+  }, []);
   const sensors =useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   /*
    * 031 US1 (#225) — the strip's scroll lives on a TRACK inside it, and this is that track.

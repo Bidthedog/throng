@@ -36,6 +36,15 @@ import { TabGroup } from '../../src/renderer/workspace/tab-group.js';
 import { clearTreeDrag, setTreeDrag, takeTreeDropEffect } from '../../src/renderer/explorer/tree-drag-store.js';
 import { setActivePane } from '../../src/renderer/workspace/active-pane.js';
 import { __resetPanelFocus } from '../../src/renderer/workspace/panel-focus.js';
+import { requestFileInNewTab } from '../../src/renderer/workspace/file-in-new-tab.js';
+import { drainRefusedOpens } from '../../src/renderer/editor/refusal-store.js';
+
+// The panel plays a flash as it mounts and drops the request, so the request itself is what is watched.
+const requestPanelFlash = vi.hoisted(() => vi.fn((_panelId: string) => undefined));
+vi.mock('../../src/renderer/workspace/panel-flash.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/renderer/workspace/panel-flash.js')>()),
+  requestPanelFlash,
+}));
 
 const openFileInTab = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock('../../src/renderer/editor/editor-open.js', async (importOriginal) => ({
@@ -181,6 +190,7 @@ afterEach(() => {
   setActivePane('workspace');
   captured.ws = null;
   openFileInTab.mockClear();
+  requestPanelFlash.mockClear();
   requestPreviewOpen.mockClear();
   requestPreviewOpenOutcome.mockClear();
   requestPreviewOpenOutcome.mockImplementation((intent) =>
@@ -361,6 +371,77 @@ describe('anything else dragged over + shows the no-entry cursor (050 FR-034, FR
     drag('drop', add, ['Files']);
     expect(tabCount()).toBe(1);
     expect(openFileInTab).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * The File Explorer's Open In ▸ Tab ▸ New Tab (and the same row on a Find in Files result or a file link)
+ * runs the + drop's function through `requestFileInNewTab`. Its rows all open an editor, so it asks for one
+ * whatever the file's default open action.
+ */
+describe('a file opened in a new tab from a menu runs the + drop’s route', () => {
+  it('opens a new tab holding ONE editor panel on the file, flashed, with no rename box', async () => {
+    mount(false);
+    await screen.findByTestId('tab-add');
+    await waitFor(() => expect(tabCount()).toBe(1));
+
+    act(() => {
+      expect(requestFileInNewTab(FILE, { view: 'editor', flash: true })).toBe(true);
+    });
+
+    await waitFor(() => expect(newTab().panels[0]?.kind).toBe('editor'));
+    const created = newTab();
+    expect(created.panels).toHaveLength(1);
+    expect(JSON.stringify(created.panels[0])).toContain(FILE);
+    expect(requestPanelFlash).toHaveBeenCalledWith(created.panels[0]!.id);
+    expect(screen.queryByTestId(`tab-rename-input-${created.id}`)).toBeNull();
+  });
+
+  it('opens an editor even for a file whose default open action is Preview', async () => {
+    mount(false, 'preview');
+    await screen.findByTestId('tab-add');
+    await waitFor(() => expect(tabCount()).toBe(1));
+
+    act(() => {
+      requestFileInNewTab(MD, { view: 'editor' });
+    });
+
+    await waitFor(() => expect(newTab().panels[0]?.kind).toBe('editor'));
+    expect(requestPreviewOpenOutcome).not.toHaveBeenCalled();
+  });
+
+  it('a file already open in an editor is focused there, and no tab is made', async () => {
+    mount(true);
+    await screen.findByTestId('tab-add');
+    await waitFor(() => expect(tabCount()).toBe(1));
+
+    act(() => {
+      requestFileInNewTab(FILE, { view: 'editor' });
+    });
+
+    await waitFor(() => expect(openFileInTab).toHaveBeenCalledTimes(1));
+    expect(tabCount()).toBe(1);
+  });
+
+  it('a file the editor refuses makes no tab, and the refusal is published', async () => {
+    mount(false);
+    const bridge = Reflect.get(window, 'throng') as { editor: Record<string, unknown> };
+    bridge.editor.openInto = vi.fn(() => Promise.resolve({ action: 'refuse', reason: 'too-large' }));
+    await screen.findByTestId('tab-add');
+    await waitFor(() => expect(tabCount()).toBe(1));
+
+    act(() => {
+      requestFileInNewTab(FILE, { view: 'editor' });
+    });
+
+    await waitFor(() => expect(bridge.editor.openInto).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(tabCount()).toBe(1);
+    expect(drainRefusedOpens().map((r) => r.absPath)).toEqual([FILE]);
+  });
+
+  it('with no tab strip mounted, reports that nothing listened', () => {
+    expect(requestFileInNewTab(FILE, { view: 'editor' })).toBe(false);
   });
 });
 
