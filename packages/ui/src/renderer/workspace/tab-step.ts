@@ -1,10 +1,10 @@
 /**
  * Next Tab and Previous Tab (083 Phases 2b and 3, decision 2): the one function the `tabs.next` / `tabs.previous`
  * chords and the tab menu's two rows call, so the routes cannot drift apart. It shows the neighbouring tab in strip
- * order, wrapping at the ends, through the same `setActiveTab` a click on that tab makes; where focus goes after a tab
- * switch is the panel-focus sync's (`PanelFocusSync`), as it is for the click.
+ * order, wrapping at the ends, through `showTab`, as a click on that tab does.
  */
 import { nextInCycle, type WorkspaceLayout } from '@throng/core';
+import { holdFocus } from './focus-hold.js';
 
 /** What a step needs from the workspace store. */
 export interface TabStepHost {
@@ -28,6 +28,38 @@ export function adjacentTabId(layout: WorkspaceLayout | null, fromTabId: string 
 export function stepTab(ws: TabStepHost, fromTabId: string | null, step: 1 | -1): boolean {
   const target = adjacentTabId(ws.layout, fromTabId, step);
   if (target === null) return false;
-  if (target !== ws.layout?.activeTabId) ws.setActiveTab(target);
+  showTab(ws, target);
   return true;
+}
+
+/**
+ * Show `tabId` and leave focus on its chip (083 slice 1 MT-04, superseding #144's click into the panel): every tab switch
+ * the user makes, a click, Enter on the chip, Next Tab and Previous Tab by chord or menu, lands in App Mode on the tab,
+ * whatever mode it came from. The chip is focused and held before the switch, so the panel-focus sync and a panel
+ * restoring its caret as it mounts leave it there, and again over the next frames, past a menu handing focus back.
+ */
+export function showTab(ws: TabStepHost, tabId: string): void {
+  const testId = `tab-${tabId}`;
+  const chip = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testId)}"]`);
+  if (chip) {
+    chip.focus({ preventScroll: true });
+    holdFocus(chip);
+  }
+  if (tabId !== ws.layout?.activeTabId) ws.setActiveTab(tabId);
+  if (chip) keepOnChip(testId, 3);
+}
+
+/**
+ * Over the next frames, put focus back on the chip a remount or a closing menu took it from. Focus inside the chip (its
+ * rename box, opened by the double-click whose first click switched the tab) is left alone.
+ */
+function keepOnChip(testId: string, frames: number): void {
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testId)}"]`);
+    if (el && !el.contains(document.activeElement)) {
+      el.focus({ preventScroll: true });
+      holdFocus(el);
+    }
+    if (frames > 1) keepOnChip(testId, frames - 1);
+  });
 }

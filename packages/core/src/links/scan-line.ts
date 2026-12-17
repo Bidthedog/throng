@@ -46,8 +46,9 @@ export interface ScanOptions {
   /**
    * Round five — `DetectOptions.namesKnownDirectory`, passed straight through: the one thing the
    * space rule may be TOLD, so a prompt naming a folder with a space in it is one link
-   * (`detect.ts`'s header). Only a terminal whose flavour reports its directory supplies it; an
-   * editor never does, and without it a scan is exactly what the case table says.
+   * (`detect.ts`'s header). Only a terminal supplies it, for the directory its flavour reports and
+   * (#442) for a path with a space that its screen already shows whole; an editor never does, and
+   * without it a scan is exactly what the case table says.
    */
   readonly namesKnownDirectory?: (text: string) => boolean;
 }

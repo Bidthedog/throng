@@ -31,7 +31,9 @@
  * - (Maintainer, 2026-11-22) A page's selectable text is laid out only at {@link PDF_TEXT_MIN_ZOOM} and above, and
  *   dropped when the zoom settles below it. Measured on that 400-page PDF at 10%: every page's text layer (thousands
  *   of transformed spans) cost 7.0 s to paint everything with five to eight long tasks of up to 96 ms; without them,
- *   5.3 s and none. Find still lays out every page's text while it holds a query, at any zoom.
+ *   5.3 s and none. Find still lays out every page's text while it holds a query, at any zoom. Below it, the page the
+ *   pointer comes over lays its text out, and every painted page does while Caret Selection Mode is on, so a drag or the
+ *   caret still selects: a reader reaching for one page costs that page's layer, never a layer per page in view.
  *
  * ══ LINKS ══
  *
@@ -47,7 +49,8 @@
  * Zoom 100%, Zoom Out — with the fading zoom percentage. Fit fills the panel's width with the widest page. A PDF opens
  * at 100%, or at Fit where that page is wider than the panel (FR-020a). The panel's zoom chords and Ctrl+wheel act on this view, as they do on a
  * drawing that fills its panel (`diagram-zoom.ts`), and a step keeps the point at the centre (or under the pointer)
- * where it is. Any zoom the panel itself still carries multiplies in.
+ * where it is. Any zoom the panel itself still carries multiplies in. From the keyboard the toolbar is one Tab stop
+ * (`PdfViewToolbar`), as the picture frame's is.
  *
  * ══ TEXT (2026-11-19, FR-068a) ══
  *
@@ -66,6 +69,7 @@
  * The view state is `{ page, offset }` (offset: how far into that page, 0 – 1). A re-render after the file
  * changes on disk keeps the reader at the same page where it still exists, else the last page (FR-064).
  */
+import { CARET_BROWSING_ATTR, registerCaretBrowsing } from '../../caret-browsing.js';
 import {
   useCallback,
   useEffect,
@@ -76,8 +80,11 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
+import { GROUP, moveInTabGroup, useTabGroups } from '../../../common/tab-groups.js';
 import { classifyPreviewLink, firstBinding, formatGrouped, formatSetting, linkFollowHint, linkHoverText, logCaught, logExpected, type FieldDescriptor } from '@throng/core';
 import { isBoundFollowKey, linkClick, showPlainClickHint } from '../../../links/link-gesture.js';
 
@@ -183,6 +190,30 @@ function PageSpinner({ panelId, page }: { panelId: string; page: number }): Reac
   return (
     <div className="preview-pdf__page-loading" data-testid={`pdf-page-loading-${panelId}-${page}`}>
       <Spinner label={`Loading page ${formatGrouped(page)}`} />
+    </div>
+  );
+}
+
+/** The toolbar's class, which the Tab loop reads it by. */
+const TOOLBAR_CLASS = 'preview-pdf__toolbar';
+
+/**
+ * The view toolbar: one Tab stop in Panel Body Mode, walked with Left and Right (wrapping, a disabled button skipped),
+ * the button last used the stop next time. Its own component so the group's observer starts with the toolbar, which is
+ * drawn only once the document has opened. The window's section root runs the tab groups as well; the toolbar keeps
+ * its own so they hold wherever the view is drawn, and a key the window already moved arrives default-prevented, which
+ * `moveInTabGroup` leaves alone. Only buttons are members: a text box put in the row would stay a Tab stop of its own
+ * and keep its Left and Right for its caret.
+ */
+function PdfViewToolbar({ panelId, children }: { panelId: string; children: ReactNode }): ReactElement {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useTabGroups(ref);
+  const onKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>): void => {
+    if (ref.current) moveInTabGroup(e, ref.current);
+  }, []);
+  return (
+    <div ref={ref} className={TOOLBAR_CLASS} role="toolbar" aria-label="PDF view" {...{ [GROUP]: `pdf-view-${panelId}` }} onKeyDown={onKeyDown}>
+      {children}
     </div>
   );
 }
@@ -308,6 +339,8 @@ export function PdfBody({
   const tabbing = useRef(false);
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  // 083 slice 1 row 13 — F7's caret runs through the pages' text layers.
+  useEffect(() => registerCaretBrowsing(panelId, () => scrollerRef.current), [panelId]);
   // 074 FR-068a — the PDF's text layers are the page's text: the panel's Select All and Ctrl+A select within the
   // pages, as an HTML page's do (FR-085a), never the whole window.
   useEffect(() => {
@@ -336,6 +369,10 @@ export function PdfBody({
   /** The pages waiting to paint, nearest the middle of the view first, and how many are painting now. */
   const queue = useRef<number[]>([]);
   const running = useRef(0);
+  /** The page the pointer was last over: below {@link PDF_TEXT_MIN_ZOOM} its text is laid out for the reader to select. */
+  const pointerPage = useRef<number | null>(null);
+  /** Whether Caret Selection Mode is on in this body: below the least readable zoom every painted page lays its text out. */
+  const caretOn = useRef(false);
 
   /*
    * FR-062a (amended 2026-11-19) — Fit FILLS the panel's width with the widest known page, enlarging a page narrower
@@ -536,7 +573,22 @@ export function PdfBody({
       paints.current.clear();
       painted.current.clear();
       visible.current.clear();
+      /*
+       * The old document's text goes with it. The pages stay mounted through a reload, so a text layer, or text held for
+       * Find, would stay in the page until that page's layer was laid out again: Find's refresh on this draw found the
+       * old document's matches, and in a long document went on finding them while its pages were laid out a few at a
+       * time (v1.0.0 manual test, 2026-12-17). The engine's pages belong to the old document too.
+       */
+      for (const cancel of textLayers.current.values()) cancel();
+      textLayers.current.clear();
+      for (const el of pageEls.current.values()) {
+        const text = el.querySelector<HTMLElement>('.preview-pdf__text');
+        if (text === null) continue;
+        text.replaceChildren();
+        delete text.dataset.findOnly;
+      }
       textBuilt.current.clear();
+      enginePages.current.clear();
       drawn.current.clear();
       setDrawing(new Set());
       setSizes(first === null ? {} : { 1: { width: first.width, height: first.height } });
@@ -743,6 +795,9 @@ export function PdfBody({
     page?.release?.();
   }, [holdTextForFind]);
 
+  /** Whether the reader is reaching for page `n`'s text below the least readable zoom: the pointer is over it, or the caret is on. */
+  const textWanted = (n: number): boolean => caretOn.current || pointerPage.current === n;
+
   /** Paint page `n` at the current zoom, unless it already is. Settles when the paint ends, however it ends. */
   const startPaint = useCallback(
     (n: number): Promise<void> => {
@@ -773,8 +828,9 @@ export function PdfBody({
           // FR-068a — the selectable text, at the scale just painted; a layer still building for an older one stops.
           const text = pageEl?.querySelector<HTMLElement>('.preview-pdf__text');
           // Below the least readable zoom no layer is drawn for reading, but a held query still needs one that Find can
-          // frame and scroll to, as Find's own build laid it out before the text was held.
-          if (text && painted.current.get(n) === scale && (scale >= PDF_TEXT_MIN_ZOOM || hasQueryRef.current)) {
+          // frame and scroll to, as Find's own build laid it out before the text was held; and the page the pointer is
+          // over, or every page while the caret is on, needs one to select.
+          if (text && painted.current.get(n) === scale && (scale >= PDF_TEXT_MIN_ZOOM || hasQueryRef.current || textWanted(n))) {
             textLayers.current.get(n)?.();
             delete text.dataset.findOnly;
             textLayers.current.set(n, await page.renderText(text, scale));
@@ -947,6 +1003,60 @@ export function PdfBody({
     scheduleFindRefresh();
   }, [scheduleFindRefresh]);
 
+  /*
+   * Below the least readable zoom a reader can still drag across a page or move the caret into it, and with no layer
+   * there was nothing to select. The page they reach for lays its text out at the scale it was painted: the page the
+   * pointer comes over, or every painted page while Caret Selection Mode is on. A page still painting lays it out when
+   * its paint ends. Scrolling at a small zoom still lays out none, which is what the threshold is for.
+   */
+  const layTextFor = useCallback(
+    (n: number): void => {
+      const page = enginePages.current.get(n);
+      const scale = painted.current.get(n);
+      const text = pageEls.current.get(n)?.querySelector<HTMLElement>('.preview-pdf__text');
+      if (page === undefined || scale === undefined || text == null) return;
+      if (paints.current.has(n) || textLayerRunning(text) || (textBuilt.current.has(n) && text.dataset.findOnly === undefined)) return;
+      delete text.dataset.findOnly;
+      void page
+        .renderText(text, scale)
+        .then((cancel) => {
+          textLayers.current.set(n, cancel);
+          textBuilt.current.add(n);
+          scheduleFindRefresh();
+        })
+        .catch((error: unknown) => logCaught('pdf-body: lay out a page’s text for selection', error));
+    },
+    [scheduleFindRefresh],
+  );
+
+  const onPagesPointerOver = useCallback(
+    (e: PointerEvent<HTMLElement>): void => {
+      const pageEl = (e.target as Element).closest<HTMLElement>('[data-pdf-page]');
+      const n = pageEl === null ? null : Number(pageEl.dataset.pdfPage);
+      if (n === pointerPage.current) return;
+      pointerPage.current = n;
+      if (n !== null && zoomRef.current < PDF_TEXT_MIN_ZOOM) layTextFor(n);
+    },
+    [layTextFor],
+  );
+
+  // Caret Selection Mode marks the body's root (`caret-browsing.ts`); while it is on, the painted pages lay their text
+  // out at any zoom so the caret has text to move through. Turning it off keeps the layers, and the selection in them.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (loaded.kind !== 'ready' || scroller === null) return undefined;
+    const sync = (): void => {
+      const on = scroller.hasAttribute(CARET_BROWSING_ATTR);
+      if (on === caretOn.current) return;
+      caretOn.current = on;
+      if (on && zoomRef.current < PDF_TEXT_MIN_ZOOM) for (const n of visible.current) layTextFor(n);
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(scroller, { attributes: true, attributeFilter: [CARET_BROWSING_ATTR] });
+    return () => observer.disconnect();
+  }, [loaded, layTextFor]);
+
   // 082 FR-069 (T307) — the query cleared: the text held only for Find on pages beyond the paint margin goes, at any zoom.
   // A page in view keeps its own layer, which is the reader's selection and copy and is not marked find-only.
   useEffect(() => {
@@ -970,12 +1080,27 @@ export function PdfBody({
   );
 
   // FR-062 / FR-065b — a zoom change repaints the pages in view at the new scale, once the zoom has been still.
+  /*
+   * Find's match frames are drawn from the geometry of one moment and do not follow a zoom: zooming in and out quickly
+   * left them behind it (v1.0.0 manual test, 2026-12-17). They go before the first frame at the new zoom is shown and
+   * come back, drawn where the matches are, once the zoom has been still. The fill follows the text by itself.
+   */
+  const zoomShown = useRef(zoom);
   useLayoutEffect(() => {
     lastZoomAt.current = performance.now();
-  }, [zoom]);
+    if (zoomShown.current === zoom) return;
+    zoomShown.current = zoom;
+    previewEngine(panelId)?.holdFrames(true);
+  }, [zoom, panelId]);
+  useEffect(() => {
+    const timer = setTimeout(() => previewEngine(panelId)?.holdFrames(false), PDF_ZOOM_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [zoom, panelId]);
+  // A body that goes mid-zoom (another file in the panel) leaves the panel's frames drawn.
+  useEffect(() => () => previewEngine(panelId)?.holdFrames(false), [panelId]);
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (zoomRef.current < PDF_TEXT_MIN_ZOOM && !hasQueryRef.current) dropTextLayers();
+      if (zoomRef.current < PDF_TEXT_MIN_ZOOM && !hasQueryRef.current && !caretOn.current) dropTextLayers();
       schedulePaints();
     }, PDF_ZOOM_SETTLE_MS);
     return () => clearTimeout(timer);
@@ -1138,7 +1263,7 @@ export function PdfBody({
    * Tab through the links reaches every link in the document, not only those on the pages drawn so far: past the last
    * drawn link it finds the next page with links, loading their rectangles if the page is not drawn yet, draws them
    * and focuses the link, which scrolls it into view. Shift+Tab goes back the same way. Past the last link, Tab wraps
-   * to the view's first control, as Tab does everywhere in Panel Body Mode.
+   * to the view toolbar's one stop, as Tab does everywhere in Panel Body Mode.
    */
   const anchorAt = (slot: LinkSlot): HTMLElement | null =>
     pageEls.current.get(slot.page)?.querySelectorAll<HTMLElement>('.preview-pdf__link')[slot.index] ?? null;
@@ -1160,9 +1285,12 @@ export function PdfBody({
     linkCache.current.set(n, found);
     return found;
   };
-  /** The view controls Tab can stop on, in order. */
-  const viewControls = (): HTMLElement[] =>
-    Array.from(scrollerRef.current?.parentElement?.querySelectorAll<HTMLElement>('.preview-pdf__toolbar button:not(:disabled)') ?? []);
+  /** The toolbar's one Tab stop: the button last used, else its first enabled one (`tab-groups.ts` keeps it). */
+  const toolbarStop = (): HTMLElement | null => {
+    const toolbar = scrollerRef.current?.parentElement?.querySelector<HTMLElement>(`.${TOOLBAR_CLASS}`);
+    const buttons = Array.from(toolbar?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+    return buttons.find((b) => b.tabIndex === 0) ?? buttons[0] ?? null;
+  };
   const goToSlot = (slot: LinkSlot): void => {
     if (focusLink(slot)) return;
     // Not drawn yet: draw the page's links now, and focus the one wanted once they are in the page.
@@ -1171,14 +1299,14 @@ export function PdfBody({
     setLinks((l) => (l[slot.page] !== undefined ? l : { ...l, [slot.page]: found }));
   };
   /**
-   * The loop Tab walks in the PDF: the view controls, then every link in the document in reading order, then the view
-   * controls again; Shift+Tab the other way. With no links, the pages themselves stand in for them.
+   * The loop Tab walks in the PDF: the toolbar (one stop), then every link in the document in reading order, then the
+   * toolbar again; Shift+Tab the other way. With no links, the pages themselves stand in for them.
    */
   const onViewKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || loaded.kind !== 'ready') return;
     const step = e.shiftKey ? -1 : 1;
     const target = e.target instanceof HTMLElement ? e.target : null;
-    const controls = viewControls();
+    const stop = toolbarStop();
     const anchor = target?.closest<HTMLElement>('.preview-pdf__link') ?? null;
     const pageCount = loaded.doc.pageCount;
     const known = (n: number): readonly PdfLink[] | undefined => linksRef.current[n] ?? linkCache.current.get(n);
@@ -1192,12 +1320,19 @@ export function PdfBody({
         index: Array.from(pageEl?.querySelectorAll('.preview-pdf__link') ?? []).indexOf(anchor),
       };
       search = () => nextLinkSlot(from, step, pageCount, known, loadLinks);
-      none = () => (step === 1 ? controls[0] : controls[controls.length - 1]) ?? scrollerRef.current;
-    } else if (target === scrollerRef.current && step === 1) {
+      none = () => stop ?? scrollerRef.current;
+    } else if (target === scrollerRef.current) {
+      if (step === -1) {
+        // Back from the pages: the toolbar, on the button last used.
+        if (stop === null) return;
+        e.preventDefault();
+        stop.focus({ preventScroll: true });
+        return;
+      }
       search = () => nextLinkSlot({ page: currentRef.current, index: -1 }, 1, pageCount, known, loadLinks);
-      none = () => controls[0] ?? scrollerRef.current;
-    } else if (target !== null && controls.length > 0 && target === (step === 1 ? controls[controls.length - 1] : controls[0])) {
-      // Past the controls' end: the document's first link, or (Shift+Tab) its last.
+      none = () => stop ?? scrollerRef.current;
+    } else if (target?.closest(`.${TOOLBAR_CLASS}`) && target.matches('button')) {
+      // Out of the toolbar, from whichever button: the document's first link, or (Shift+Tab) its last.
       search = async () => {
         if (step === 1) return nextLinkSlot({ page: 1, index: -1 }, 1, pageCount, known, loadLinks);
         const last = known(pageCount) ?? (await loadLinks(pageCount));
@@ -1231,7 +1366,7 @@ export function PdfBody({
       data-scale={String(viewScale)}
     >
       {loaded.kind === 'ready' ? (
-        <div className="preview-pdf__toolbar" role="toolbar" aria-label="PDF view">
+        <PdfViewToolbar panelId={panelId}>
           <IconButton
             token="diagramFit"
             title={titles.fit}
@@ -1254,7 +1389,7 @@ export function PdfBody({
               testId={`pdf-layout-${row.layout}-${panelId}`}
             />
           ))}
-        </div>
+        </PdfViewToolbar>
       ) : null}
     <div
       ref={scrollerRef}
@@ -1282,7 +1417,7 @@ export function PdfBody({
           copyable
         />
       ) : null}
-      <div className={`preview-pdf__pages preview-pdf__pages--${layout}`} data-testid={`pdf-pages-${panelId}`}>
+      <div className={`preview-pdf__pages preview-pdf__pages--${layout}`} data-testid={`pdf-pages-${panelId}`} onPointerOver={onPagesPointerOver}>
       {Array.from({ length: pageCount }, (_, i) => {
         const n = i + 1;
         const size = sizes[n] ?? fallback;

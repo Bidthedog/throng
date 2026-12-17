@@ -114,6 +114,51 @@ describe('SpreadsheetBody', () => {
     await waitFor(() => expect(cell(0, 0)).toBe('t'));
   });
 
+  // 083 slice 1 row 9 — sheets could be switched only by clicking the strip, which the grid's Tab never reaches.
+  it('the strip is one Tab stop whose arrows, Home and End show the next sheet', async () => {
+    mount('throng-preview://source/s1?rev=1');
+    await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+    const tab = (name: string): HTMLElement => screen.getByTestId(`spreadsheet-sheet-${name}`);
+    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+    tab('Data').focus();
+    fireEvent.keyDown(tab('Data'), { key: 'End' });
+    await waitFor(() => expect(cell(0, 0)).toBe('t'));
+    expect(tab('Third')).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(tab('Third')).toHaveFocus());
+    fireEvent.keyDown(tab('Third'), { key: 'ArrowLeft' });
+    await waitFor(() => expect(tab('Secret')).toHaveAttribute('aria-selected', 'true'));
+  });
+
+  it('Ctrl+PageDown and Ctrl+PageUp in the grid show the next and previous sheet', async () => {
+    mount('throng-preview://source/s1?rev=1');
+    await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+    const grid = document.querySelector<HTMLElement>('[data-testid^="spreadsheet-grid-"]')!;
+    fireEvent.keyDown(grid, { key: 'PageDown', ctrlKey: true });
+    await waitFor(() => expect(screen.getByTestId('spreadsheet-sheet-Secret')).toHaveAttribute('aria-selected', 'true'));
+    fireEvent.keyDown(document.querySelector<HTMLElement>('[data-testid^="spreadsheet-grid-"]')!, { key: 'PageUp', ctrlKey: true });
+    await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+  });
+
+  it('Ctrl+PageUp on the first sheet wraps to the last, and Ctrl+PageDown on the last back to the first', async () => {
+    mount('throng-preview://source/s1?rev=1');
+    await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+    const grid = (): HTMLElement => document.querySelector<HTMLElement>('[data-testid^="spreadsheet-grid-"]')!;
+    fireEvent.keyDown(grid(), { key: 'PageUp', ctrlKey: true });
+    await waitFor(() => expect(screen.getByTestId('spreadsheet-sheet-Third')).toHaveAttribute('aria-selected', 'true'));
+    fireEvent.keyDown(grid(), { key: 'PageDown', ctrlKey: true });
+    await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+  });
+
+  it('the grid menu’s Sheet submenu lists every sheet, the shown one checked, and shows the one chosen', async () => {
+    mount('throng-preview://source/s1?rev=1');
+    await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+    fireEvent.contextMenu(document.querySelector<HTMLElement>('[data-grid-cell][data-row="0"][data-col="0"]')!, { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByTestId('menu-item-Sheet'));
+    expect(await screen.findByTestId('menu-item-Data')).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByTestId('menu-item-Third'));
+    await waitFor(() => expect(cell(0, 0)).toBe('t'));
+  });
+
   it('shows the first row in the header strip when First row is a header is on (FR-059)', async () => {
     mount('throng-preview://source/s1?rev=1', {
       providerSettings: { enabled: true, firstRowHeader: true, maxPreviewBytes: 25 * 1024 * 1024 },
@@ -358,10 +403,10 @@ describe('SpreadsheetBody', () => {
       ];
       const menus: [string, () => HTMLElement, string[]][] = [
         // v1 review (#732): Print… is the panel's title menu's, so no grid menu draws it.
-        ['cell', cellEl, ['Copy as', 'Select All', 'Go to Row…']],
-        ['row header', () => rowHead(0), ['Copy as', 'Select All', 'Go to Row…']],
-        ['column header', () => colHead(0), ['Copy as', 'Auto Fit Column', 'Column Width…', 'Reset Column Width']],
-        ['corner', corner, ['Copy as', 'Go to Row…', 'Auto Fit Columns', 'Column Width…', 'Reset Column Widths']],
+        ['cell', cellEl, ['Copy as', 'Select', 'Go to Row…', 'Sheet']],
+        ['row header', () => rowHead(0), ['Copy as', 'Select All', 'Go to Row…', 'Sheet']],
+        ['column header', () => colHead(0), ['Copy as', 'Auto Fit Column', 'Column Width…', 'Reset Column Width', 'Sheet']],
+        ['corner', corner, ['Copy as', 'Go to Row…', 'Auto Fit Columns', 'Column Width…', 'Reset Column Widths', 'Sheet']],
       ];
       for (const [name, target, expected] of menus) {
         fireEvent.contextMenu(target(), { clientX: 5, clientY: 5 });
@@ -414,7 +459,21 @@ describe('SpreadsheetBody', () => {
       expectIcons({ 'Copy as': 'copy', 'Select All': 'selectAll', 'Go to Row…': 'goToRow' });
       fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
       fireEvent.contextMenu(document.querySelector('[data-grid-cell][data-row="0"][data-col="0"]')!, { clientX: 5, clientY: 5 });
-      expectIcons({ 'Copy as': 'copy', 'Select All': 'selectAll', 'Go to Row…': 'goToRow' });
+      expectIcons({ 'Copy as': 'copy', Select: 'selectAll', 'Go to Row…': 'goToRow' });
+    });
+
+    it('a cell menu\'s Select ▸ offers All, Row and Column with their keys, and Row selects the cell\'s row', async () => {
+      mount('throng-preview://source/s1?rev=1');
+      await waitFor(() => expect(cell(0, 0)).toBe('h1'));
+      fireEvent.contextMenu(document.querySelector('[data-grid-cell][data-row="1"][data-col="1"]')!, { clientX: 5, clientY: 5 });
+      fireEvent.click(screen.getByTestId('menu-item-Select'));
+      expect((await screen.findByTestId('menu-item-Select All')).textContent).toContain('Ctrl+A');
+      expect(screen.getByTestId('menu-item-Select Row').textContent).toContain('Shift+Space');
+      expect(screen.getByTestId('menu-item-Select Column').textContent).toContain('Ctrl+Space');
+      fireEvent.click(screen.getByTestId('menu-item-Select Row'));
+      // Every cell of row 1 is selected, the one right-clicked and the ones beside it.
+      await waitFor(() => expect(document.querySelector('[data-grid-cell][data-row="1"][data-col="0"]')?.getAttribute('aria-selected')).toBe('true'));
+      expect(document.querySelector('[data-grid-cell][data-row="0"][data-col="0"]')?.getAttribute('aria-selected')).toBe('false');
     });
 
     it('Go to Row… opens the shared dialog for the sheet rows, and the chord claim opens the same one (FR-043a)', async () => {

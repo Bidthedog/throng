@@ -32,13 +32,13 @@
 import type { MenuAction } from '../workspace/context-menu.js';
 
 /**
- * Which of the three a target is.
+ * Which kind of target this is.
  *
- * `'tab'` carries a `tabId`; the other two act on the ACTIVE tab and carry none. A discriminated
- * kind rather than a bare tab id with two sentinel values, because "the active tab" and "some named
- * tab" are opened differently and a sentinel would make them the same type.
+ * `'tab'` carries a `tabId`; `'newTab'` makes a tab; the others act on the ACTIVE tab and carry none.
+ * A discriminated kind rather than a bare tab id with sentinel values, because "the active tab" and
+ * "some named tab" are opened differently and a sentinel would make them the same type.
  */
-export type OpenInTargetKind = 'lastActive' | 'new' | 'tab' | 'current';
+export type OpenInTargetKind = 'lastActive' | 'new' | 'tab' | 'newTab' | 'current';
 
 /** One target, fully described: what it is, what it says, and whether it can be chosen. */
 export interface OpenInTarget {
@@ -110,6 +110,7 @@ export function describeOpenInTargets(facts: OpenInFacts): OpenInTarget[] {
   if (alreadyOpen || lastActiveHoldsFile) {
     return [
       { kind: 'current', label: 'Current Editor', disabled: noTab },
+      { kind: 'newTab', label: 'New Tab', disabled: true },
       ...otherTabs.map((tab) => ({ kind: 'tab' as const, tabId: tab.id, label: tab.title, disabled: true })),
     ];
   }
@@ -127,12 +128,10 @@ export function describeOpenInTargets(facts: OpenInFacts): OpenInTarget[] {
       disabled: noTab,
     },
     { kind: 'new', label: 'New Editor', disabled: noTab },
+    // The Tab flyout's first row, so the flyout is drawn with one tab open as well as with several.
+    { kind: 'newTab', label: 'New Tab', disabled: noTab },
   ];
 
-  // No other tabs → nothing is pushed, so `openInMenuActions` draws no parent at all. This is the
-  // one place a row is ABSENT rather than disabled, and the reason is that it names a SET:
-  // Constitution VI draws a temporarily-unavailable control and omits a structurally meaningless
-  // one, and a flyout over an empty set is the second, not the first.
   for (const tab of otherTabs) {
     targets.push({ kind: 'tab', tabId: tab.id, label: tab.title, disabled: noTab });
   }
@@ -157,10 +156,12 @@ export function openInMenuActions(
   pick: (target: OpenInTarget) => void,
 ): MenuAction[] {
   const rows: MenuAction[] = [];
-  const tabs = targets.filter((t) => t.kind === 'tab');
+  // The Tab flyout: New Tab, then the other tabs, in the order the targets list them.
+  const inTabFlyout = (t: OpenInTarget): boolean => t.kind === 'tab' || t.kind === 'newTab';
+  const tabs = targets.filter(inTabFlyout);
 
   for (const target of targets) {
-    if (target.kind === 'tab') continue;
+    if (inTabFlyout(target)) continue;
     rows.push({
       label: target.label,
       /*
@@ -188,12 +189,12 @@ export function openInMenuActions(
 
   if (tabs.length > 0) {
     rows.push({
-      label: 'Other Tab',
+      label: 'Tab',
       icon: 'tab',
       section: 'navigate',
       submenu: tabs.map((target) => ({
         label: target.label,
-        icon: 'tab',
+        icon: target.kind === 'newTab' ? ('add' as const) : ('tab' as const),
         section: 'navigate' as const,
         disabled: target.disabled,
         onClick: () => pick(target),

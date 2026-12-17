@@ -62,7 +62,9 @@ import { registerDiagramActions } from './diagram-actions.js';
 import { rasteriseSvg, rasterSourceOf, registerRasterSource } from './rasterise.js';
 import { createPortal } from 'react-dom';
 import { IconButton } from '../../common/icon-button.js';
+import { GROUP, moveInTabGroup, useTabGroups } from '../../common/tab-groups.js';
 import { ZoomIndicator } from '../../workspace/zoom-indicator.js';
+import { refocusAndHold } from '../../workspace/focus-hold.js';
 import { PictureBackdropButton } from './picture-backdrop.js';
 import {
   maximiseSection,
@@ -90,6 +92,8 @@ export const DIAGRAM_MIN_SCALE = 0.1;
 export const DIAGRAM_RESIZE_DEBOUNCE_MS = 150;
 /** How far an arrow key moves a picture that outgrows its panel, as a scrolling box steps for one. */
 const SCROLL_STEP_PX = 40;
+/** How far Shift with an arrow pans a diagram. */
+const PAN_STEP_LARGE_PX = 200;
 /** The viewport's `min-height` in diagram.css: room for the toolbar however small Fit makes the drawing. */
 const VIEWPORT_MIN_HEIGHT = 36;
 /** The viewport's class while a middle-button pan is in progress: it shows the move cursor (`diagram.css`). */
@@ -493,22 +497,59 @@ export function DiagramFrame({
   // A picture shows no scrollbars (the maintainer, 2026-12-07), and a box that hides its overflow scrolls for neither
   // the keys nor the wheel: they move its view here, as the drag and the zoom do. A chord with a modifier is the
   // window's, and Ctrl+wheel the zoom's.
+  // Home and the toolbar's Centre View: the drawing back in the middle, at the same zoom. A picture that scrolls
+  // (MT-08, 2026-12-16) scrolls to the stage's middle as well, as it opens, and loses any pan on an axis it fits.
+  const stageRef = useRef({ width: stageWidth, height: stageHeight, boxWidth: size.width, boxHeight });
+  stageRef.current = { width: stageWidth, height: stageHeight, boxWidth: size.width, boxHeight };
+  const centreView = useCallback((): void => {
+    const viewport = viewportElRef.current;
+    if (scrolls && viewport !== null) {
+      const stage = stageRef.current;
+      viewport.scrollLeft = Math.max(0, (stage.width - stage.boxWidth) / 2);
+      viewport.scrollTop = Math.max(0, (stage.height - stage.boxHeight) / 2);
+    }
+    setView((v) => (v.x === 0 && v.y === 0 ? v : { ...v, x: 0, y: 0 }));
+  }, [scrolls]);
+
   const onViewportKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>): void => {
-      if (!scrolls || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!scrolls) {
+        // 083 slice 1 row 10 — a diagram had no keyboard pan: the arrows move the focused diagram's view as a
+        // middle-button drag does, Shift for a larger step, and Home puts it back in the middle.
+        // MT-08 (the maintainer, 2026-12-16) — the drawing moves the way the arrow points, as it follows the drag.
+        const step = e.shiftKey ? PAN_STEP_LARGE_PX : SCROLL_STEP_PX;
+        const pan: Record<string, [number, number]> = {
+          ArrowLeft: [-step, 0],
+          ArrowRight: [step, 0],
+          ArrowUp: [0, -step],
+          ArrowDown: [0, step],
+        };
+        if (e.key === 'Home' && !e.shiftKey) centreView();
+        else {
+          const by = pan[e.key];
+          if (by === undefined) return;
+          setView((v) => ({ ...v, x: v.x + by[0], y: v.y + by[1] }));
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const el = e.currentTarget;
       const page = Math.max(SCROLL_STEP_PX, el.clientHeight - SCROLL_STEP_PX);
+      // MT-08 (2026-12-16) — the arrows move the picture the way they point, as a diagram's do: the scroll goes the
+      // other way. The page keys page through it as a document does.
       const by: Record<string, [number, number]> = {
-        ArrowLeft: [-SCROLL_STEP_PX, 0],
-        ArrowRight: [SCROLL_STEP_PX, 0],
-        ArrowUp: [0, -SCROLL_STEP_PX],
-        ArrowDown: [0, SCROLL_STEP_PX],
+        ArrowLeft: [SCROLL_STEP_PX, 0],
+        ArrowRight: [-SCROLL_STEP_PX, 0],
+        ArrowUp: [0, SCROLL_STEP_PX],
+        ArrowDown: [0, -SCROLL_STEP_PX],
         PageUp: [0, -page],
         PageDown: [0, page],
       };
-      if (e.key === 'Home' || e.key === 'End') {
-        el.scrollTop = e.key === 'Home' ? 0 : el.scrollHeight;
-      } else {
+      if (e.key === 'Home' && !e.shiftKey) centreView();
+      else if (e.key === 'End') el.scrollTop = el.scrollHeight;
+      else {
         const step = by[e.key];
         if (step === undefined) return;
         el.scrollLeft += step[0];
@@ -516,7 +557,7 @@ export function DiagramFrame({
       }
       e.preventDefault();
     },
-    [scrolls],
+    [centreView, scrolls],
   );
   const onViewportWheel = useCallback(
     (e: ReactWheelEvent<HTMLDivElement>): void => {
@@ -650,9 +691,34 @@ export function DiagramFrame({
     }
   }, [portalled, viewportEl, paneHost]);
 
+  /*
+   * The toolbar's Focus Mode button. Pressed from the keyboard (a click with no pointer detail), focus stays on it,
+   * drawn again in the layer or back in place, as the panel header's Focus Mode button keeps it; the drawing does not
+   * take focus on arrival. A mouse click enters as before, with focus in the drawing.
+   */
+  const focusModeTestId = `diagram-focus-mode-${panelId}-${sectionId}`;
+  const onFocusModeClick = useCallback(
+    (e: ReactMouseEvent): void => {
+      const fromKeyboard = e.detail === 0;
+      if (fromKeyboard) focusOnArrival.current = false;
+      onFullPane();
+      if (fromKeyboard) refocusAndHold(focusModeTestId);
+    },
+    [onFullPane, focusModeTestId],
+  );
+
   // A right-click on the diagram gives it focus before the menu opens (the menu still opens: no preventDefault).
   const onViewportContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>): void => {
     e.currentTarget.focus({ preventScroll: true });
+  }, []);
+
+  // The window's section root runs the tab groups as well; the toolbar keeps its own roving stop and arrows so they
+  // hold wherever the frame is drawn. A key the window's group handler already moved arrives default-prevented, and
+  // `moveInTabGroup` leaves it alone.
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  useTabGroups(toolbarRef);
+  const onToolbarKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (toolbarRef.current) moveInTabGroup(e, toolbarRef.current);
   }, []);
 
   const classes = [
@@ -667,19 +733,30 @@ export function DiagramFrame({
 
   const inside = (
     <>
-      <div className="preview-diagram-frame__toolbar" role="toolbar" aria-label={`${noun} view`}>
+      {/* One Tab stop, walked with Left and Right (wrapping), the button last used the stop next time: Tab moves between
+          it and the drawing, whose arrows pan. Named per frame, since a document can draw several diagrams. */}
+      <div
+        ref={toolbarRef}
+        className="preview-diagram-frame__toolbar"
+        role="toolbar"
+        aria-label={`${noun} view`}
+        {...{ [GROUP]: `diagram-view-${panelId}-${sectionId}` }}
+        onKeyDown={onToolbarKeyDown}
+      >
         <IconButton token="diagramFit" className="icon-button icon-toggle" title={titles.fit} onClick={onFit} ariaPressed={fitPressed} />
         <IconButton token="zoomIn" title={titles.zoomIn} onClick={() => zoomBy(ZOOM_STEP)} />
         <IconButton token="diagramZoomReset" title={titles.actual} onClick={onZoomActual} />
         <IconButton token="zoomOut" title={titles.zoomOut} onClick={() => zoomBy(1 / ZOOM_STEP)} />
-        {/* #748 — a picture's hatch colour, background and hatch opacity, after Zoom Out. */}
+        <IconButton token="diagramCentre" testId={`diagram-centre-${panelId}-${sectionId}`} title="Centre View (Home)" onClick={centreView} />
+        {/* #748 — a picture's hatch colour, background and hatch opacity, after Centre View. */}
         {isPicture ? <PictureBackdropButton testId={`diagram-backdrop-settings-${panelId}-${sectionId}`} /> : null}
         {maximisable ? (
           <IconButton
             token={fullPane ? 'panelRestore' : 'diagramFullPane'}
             // 069 FR-066 — Focus Mode, named as the panel header and the menu name it.
             title={fullPane ? 'Exit Focus Mode' : 'Enter Focus Mode'}
-            onClick={onFullPane}
+            testId={focusModeTestId}
+            onClick={onFocusModeClick}
             disabled={tabId === null}
           />
         ) : null}

@@ -506,6 +506,55 @@ describe('the match-frame layer (FR-074, R16)', () => {
     expect(frames.paints.at(-1)!.map((f) => f.top)).toEqual([20, 400, -500]);
   });
 
+  /*
+   * v1.0.0 manual test (2026-12-17) — a PDF's pages and a CSV's grid scroll in a box of their own, inside a body that
+   * does not scroll. The band framed matches beyond that box, and those frames, outside the body's box too, gave the
+   * body a second vertical scrollbar beside the PDF's own while Find had matches far down the document.
+   */
+  describe('text that scrolls in a box of its own inside the body', () => {
+    function innerScroller(host: HTMLElement): HTMLElement {
+      const box = host.querySelector<HTMLElement>('.scroller')!;
+      vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 400, 300));
+      Object.defineProperty(box, 'clientWidth', { configurable: true, get: () => 390 });
+      Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 300 });
+      return box;
+    }
+
+    it('places no frame outside that box: a match beyond it has none, and one across its edge is cut there', () => {
+      // The longhands: jsdom computes no longhand from the `overflow` shorthand.
+      const { controller, frames, host } = over('<div class="scroller" style="overflow-x: auto; overflow-y: auto"><p>foo foo foo foo</p></div>');
+      innerScroller(host);
+      geometry.set('foo', [
+        [rect(10, 20)], // in view
+        [rect(10, 400)], // below the box, within the band
+        [rect(10, 295)], // across the box's bottom edge
+        [rect(385, 100)], // across its right edge, where its vertical scrollbar is
+      ]);
+
+      controller.setQuery('foo', NONE);
+
+      const painted = frames.paints.at(-1)!;
+      for (const f of painted) {
+        expect(f.left).toBeGreaterThanOrEqual(0);
+        expect(f.top).toBeGreaterThanOrEqual(0);
+        expect(f.left + f.width).toBeLessThanOrEqual(390);
+        expect(f.top + f.height).toBeLessThanOrEqual(300);
+      }
+      expect(painted).toEqual([
+        { left: 10, top: 20, width: 20, height: 10, current: true },
+        { left: 10, top: 295, width: 20, height: 5, current: false, cut: { bottom: true } },
+        { left: 385, top: 100, width: 5, height: 10, current: false, cut: { right: true } },
+      ]);
+    });
+
+    it('still frames a match the body itself will scroll to, beyond the body’s view (the band)', () => {
+      const { controller, frames } = over('<div class="scroller"><p>foo foo</p></div>');
+      geometry.set('foo', [[rect(10, 20)], [rect(10, 400)]]);
+      controller.setQuery('foo', NONE);
+      expect(frames.paints.at(-1)!.map((f) => f.top)).toEqual([20, 400]);
+    });
+  });
+
   describe('scrolling (049 FR-029)', () => {
     function scroller(host: HTMLElement, state: { top: number }): void {
       Object.defineProperty(host, 'scrollTop', { configurable: true, get: () => state.top });
@@ -616,6 +665,28 @@ describe('the match-frame layer (FR-074, R16)', () => {
     expect(queued).toHaveLength(2);
   });
 
+  it('holdFrames takes the frames down and draws none while held; letting go draws them where the matches are now', () => {
+    const queued: (() => void)[] = [];
+    const { controller, frames } = over('<p>foo</p>', { requestFrame: (cb) => queued.push(cb), cancelFrame: () => {} });
+    // The query's range is at (10, 20); the refresh's, once the geometry has moved, at (30, 60).
+    geometry.set('foo', [[rect(10, 20)], [rect(30, 60)]]);
+    controller.setQuery('foo', NONE);
+    const paints = frames.paints.length;
+
+    controller.holdFrames(true);
+    expect(frames.clears).toBe(1);
+    // A redraw while held (a PDF page's text laid out mid-zoom) paints the fill, never a frame.
+    controller.refresh();
+    controller.repaintFrames();
+    expect(frames.paints).toHaveLength(paints);
+    expect(queued).toEqual([]);
+
+    controller.holdFrames(false);
+    expect(queued).toHaveLength(1);
+    queued[0]!();
+    expect(frames.paints.at(-1)).toEqual([{ left: 30, top: 60, width: 20, height: 10, current: true }]);
+  });
+
   it('repaintFrames with no active query paints nothing and requests no frame', () => {
     const queued: (() => void)[] = [];
     const { controller, frames } = over('<p>foo</p>', { requestFrame: (cb) => queued.push(cb), cancelFrame: () => {} });
@@ -692,6 +763,16 @@ describe('the match-frame layer (FR-074, R16)', () => {
       const painter = createDomFramePainter(() => layer);
       painter.paint([{ left: 15, top: 27, width: 20, height: 10, current: false }]);
       expect(layer.style.clipPath).toBe('');
+    });
+
+    it('draws no border on a side a scrolling box cut, as the box would have clipped it', () => {
+      const layer = document.createElement('div');
+      document.body.appendChild(layer);
+      vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 400, 300));
+      createDomFramePainter(() => layer).paint([{ left: 10, top: 295, width: 20, height: 5, current: true, cut: { bottom: true } }]);
+      const frame = layer.firstElementChild as HTMLElement;
+      expect(frame.style.borderBottomWidth).toBe('0px');
+      expect([frame.style.borderTopWidth, frame.style.borderLeftWidth, frame.style.borderRightWidth]).toEqual(['', '', '']);
     });
 
     it('does nothing while the layer is not mounted', () => {

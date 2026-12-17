@@ -9,7 +9,7 @@
  * on screen while the diagram moves is structural here — the toolbar is not inside the transformed layer —
  * and the pixels are `preview-mermaid.e2e.ts`'s.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { WINDOWS_HOST_TRAITS, configureHostTraits, macosHostTraits } from '@throng/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,7 @@ import {
   DiagramFrame,
 } from '../../src/renderer/preview/diagram/diagram-frame.js';
 import { zoomFocusedDiagram as zoomFocusedDiagramRaw, type DiagramZoomAction } from '../../src/renderer/preview/diagram/diagram-zoom.js';
+import { bodyTabStops, keepTabInPanel } from '../../src/renderer/common/panel-tab-stop.js';
 import { MaximiseLayer } from '../../src/renderer/workspace/maximise-layer.js';
 import {
   __resetMaximise,
@@ -116,6 +117,42 @@ describe('a diagram that fills its panel — a standalone .mmd preview (FR-046a,
     const { frame, viewport } = mountFilling(400, 400);
     expect(frame()).toHaveClass('preview-diagram-frame--fills');
     expect(viewport().style.height).toBe('');
+  });
+});
+
+// 083 slice 1 row 10 — a zoomed diagram could be panned only with the middle button.
+describe('the arrows pan a focused diagram', () => {
+  it('moves the drawing a step the way each arrow points, Shift a larger one, and Home puts it back in the middle', () => {
+    const { layer, viewport, button } = mountFilling(800, 300);
+    fireEvent.click(button('Zoom 100%')); // 800×300 at 1:1 in 400×200 → (−200, −50)
+    expect(layer().style.transform).toBe('translate(-200px, -50px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'ArrowRight' });
+    expect(layer().style.transform).toBe('translate(-160px, -50px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'ArrowDown', shiftKey: true });
+    expect(layer().style.transform).toBe('translate(-160px, 150px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(viewport(), { key: 'ArrowUp' });
+    expect(layer().style.transform).toBe('translate(-200px, 110px) scale(1)');
+    fireEvent.keyDown(viewport(), { key: 'Home' });
+    expect(layer().style.transform).toBe('translate(-200px, -50px) scale(1)');
+  });
+
+  it('Centre View, named with Home, puts a panned view back in the middle at the same zoom', () => {
+    const { layer, viewport, button } = mountFilling(800, 300);
+    fireEvent.click(button('Zoom 100%'));
+    fireEvent.keyDown(viewport(), { key: 'ArrowRight' });
+    fireEvent.keyDown(viewport(), { key: 'ArrowDown' });
+    expect(layer().style.transform).toBe('translate(-160px, -10px) scale(1)');
+    expect(button('Centre View').getAttribute('title')).toBe('Centre View (Home)');
+    fireEvent.click(button('Centre View'));
+    expect(layer().style.transform).toBe('translate(-200px, -50px) scale(1)');
+  });
+
+  it('leaves a chord with Ctrl, Alt or Cmd to the window', () => {
+    const { layer, viewport } = mountFilling(800, 300);
+    const before = layer().style.transform;
+    expect(fireEvent.keyDown(viewport(), { key: 'ArrowRight', ctrlKey: true })).toBe(true);
+    expect(layer().style.transform).toBe(before);
   });
 });
 
@@ -377,24 +414,41 @@ describe('a picture that scrolls (074 FR-031a, 2026-11-19)', () => {
   });
 
   // The maintainer, 2026-12-07: a picture shows no scrollbars; the drag, the zoom and these move the view instead.
-  it('without scrollbars, the arrows, Home and End and the wheel still move the view of a picture larger than the panel', () => {
+  it('without scrollbars, the arrows, Home and the wheel still move the view of a picture larger than the panel', () => {
     const { viewport } = mountScrolling(800, 400, { initialMode: 'actual' });
     expect(viewport().scrollLeft).toBe(200);
     expect(viewport().scrollTop).toBe(100);
     expect(fireEvent.keyDown(viewport(), { key: 'ArrowRight' })).toBe(false);
-    expect(viewport().scrollLeft).toBe(240);
+    expect(viewport().scrollLeft).toBe(160);
     fireEvent.keyDown(viewport(), { key: 'ArrowDown' });
-    expect(viewport().scrollTop).toBe(140);
+    expect(viewport().scrollTop).toBe(60);
     fireEvent.keyDown(viewport(), { key: 'Home' });
-    expect(viewport().scrollTop).toBe(0);
+    expect(viewport().scrollLeft).toBe(200);
+    expect(viewport().scrollTop).toBe(100);
     fireEvent.wheel(viewport(), { deltaX: 10, deltaY: 30 });
-    expect(viewport().scrollLeft).toBe(250);
-    expect(viewport().scrollTop).toBe(30);
+    expect(viewport().scrollLeft).toBe(210);
+    expect(viewport().scrollTop).toBe(130);
     // Ctrl+wheel and a chord with a modifier are the zoom's and the window's, not a scroll.
     fireEvent.wheel(viewport(), { deltaY: 30, ctrlKey: true });
     expect(fireEvent.keyDown(viewport(), { key: 'ArrowLeft', ctrlKey: true, shiftKey: true, altKey: true })).toBe(true);
-    expect(viewport().scrollLeft).toBe(250);
-    expect(viewport().scrollTop).toBe(30);
+    expect(viewport().scrollLeft).toBe(210);
+    expect(viewport().scrollTop).toBe(130);
+  });
+
+  // MT-08 (the maintainer, 2026-12-16) — Centre View, Home's button, on an Image or SVG Preview as on a diagram.
+  it('Centre View, named with Home, puts a moved picture back in the middle at the same zoom', () => {
+    const { layer, viewport, button } = mountScrolling(800, 100, { initialMode: 'actual' });
+    expect(button('Centre View').getAttribute('title')).toBe('Centre View (Home)');
+    fireEvent.keyDown(viewport(), { key: 'ArrowLeft' });
+    expect(viewport().scrollLeft).toBe(240);
+    // 100 high in a 200-high panel: that axis fits, so a drag moves the picture itself.
+    fireEvent.pointerDown(viewport(), { button: 1, buttons: 4, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(viewport(), { buttons: 4, clientX: 100, clientY: 130, pointerId: 1 });
+    fireEvent.pointerUp(viewport(), { button: 1, clientX: 100, clientY: 130, pointerId: 1 });
+    expect(layer().style.transform).toBe('translate(0px, 80px) scale(1)');
+    fireEvent.click(button('Centre View'));
+    expect(viewport().scrollLeft).toBe(200);
+    expect(layer().style.transform).toBe('translate(0px, 50px) scale(1)');
   });
 
   it('Fit after a zoom returns the scroll to the start, with the picture centred again', () => {
@@ -483,7 +537,7 @@ describe('zooming about a point (FR-046l, 2026-10-13)', () => {
 });
 
 describe('the toolbar (FR-046b, FR-046h)', () => {
-  it('holds Fit, Zoom In, Zoom 100%, Zoom Out and Maximise, in that order, each a focusable titled button', () => {
+  it('holds Fit, Zoom In, Zoom 100%, Zoom Out, Centre View and Maximise, in that order, each a focusable titled button', () => {
     const { frame } = mount();
     const toolbar = within(frame()).getByRole('toolbar');
     const buttons = within(toolbar).getAllByRole('button');
@@ -493,6 +547,7 @@ describe('the toolbar (FR-046b, FR-046h)', () => {
       'Zoom in (Ctrl+Alt++)',
       'Zoom 100%',
       'Zoom out (Ctrl+Alt+-)',
+      'Centre View (Home)',
       'Enter Focus Mode',
     ]);
     for (const b of buttons) {
@@ -816,6 +871,35 @@ describe('Maximise (FR-046f)', () => {
     expect(screen.getByTestId('maximise-layer').querySelector('.preview-diagram-frame__layer svg')).toBeTruthy();
     expect(getMaximiseStack('t1')).toHaveLength(1);
   });
+
+  // MT keyboard round (2026-12-16): the button unmounts as the frame moves into the layer and back. Pressed with Enter
+  // or Space (a click with no pointer detail), focus follows it, on the button the toolbar's Tab stop.
+  it('pressed from the keyboard, keeps focus on its own button in Focus Mode and out of it', async () => {
+    const { frame } = mountWithLayer();
+    const inline = within(frame()).getByTitle('Enter Focus Mode');
+    inline.focus();
+    fireEvent.click(inline, { detail: 0 });
+
+    const layer = screen.getByTestId('maximise-layer');
+    const exit = within(layer).getByTitle('Exit Focus Mode');
+    await waitFor(() => expect(document.activeElement).toBe(exit));
+    expect(exit).toHaveAttribute('data-tab-current', 'true');
+    expect(exit.tabIndex).toBe(0);
+
+    fireEvent.click(exit, { detail: 0 });
+    await waitFor(() => expect(screen.queryByTestId('maximise-layer')).toBeNull());
+    const back = within(frame()).getByTitle('Enter Focus Mode');
+    await waitFor(() => expect(document.activeElement).toBe(back));
+    expect(back).toHaveAttribute('data-tab-current', 'true');
+    expect(back.tabIndex).toBe(0);
+  });
+
+  it('clicked with the mouse, still puts focus in the drawing in Focus Mode', async () => {
+    const { frame } = mountWithLayer();
+    fireEvent.click(within(frame()).getByTitle('Enter Focus Mode'), { detail: 1 });
+    const viewport = screen.getByTestId('maximise-layer').querySelector<HTMLElement>('.preview-diagram-frame__viewport')!;
+    await waitFor(() => expect(document.activeElement).toBe(viewport));
+  });
 });
 
 /** A5 — panel zoom redirects to the diagram that has keyboard focus (the callers are `diagram-focus-zoom.test.ts`'s). */
@@ -881,5 +965,83 @@ describe('panel zoom while a diagram has focus (A5)', () => {
     expect(zoomFocusedDiagram('in')).toBe(true);
     expect(pane.querySelector<HTMLElement>('.preview-diagram-frame__layer')!.style.transform).toContain('scale(0.');
     expect(pane.querySelector<HTMLElement>('.preview-diagram-frame__layer')!.style.transform).not.toContain('scale(0.5)');
+  });
+});
+
+/**
+ * The maintainer (2026-12-16): in Panel Body Mode on a picture, an SVG or a diagram, Left and Right move along the view
+ * toolbar; Tab moves between the toolbar and the drawing; the arrows on the drawing move it. Mounted in a panel body
+ * with the panel's Tab loop, as the preview is drawn. jsdom lays nothing out, so every element reports a box.
+ */
+describe('the view toolbar is one Tab stop in Panel Body Mode', () => {
+  const rects = HTMLElement.prototype.getClientRects;
+  beforeEach(() => {
+    HTMLElement.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
+  });
+  afterEach(() => {
+    HTMLElement.prototype.getClientRects = rects;
+  });
+
+  function mountInBody(svg: SVGSVGElement, scrolls: boolean) {
+    render(
+      createElement(
+        'div',
+        { onKeyDown: keepTabInPanel },
+        createElement(
+          'div',
+          { 'data-panel-chrome': 'body', 'data-testid': 'body' },
+          createElement(DiagramFrame, {
+            svg,
+            panelId: 'p1',
+            sectionId: 'diagram-0',
+            maximisable: false,
+            fillsPanel: true,
+            scrolls,
+            initialMode: 'actual',
+          }),
+        ),
+      ),
+    );
+    const frame = screen.getByTestId('diagram-frame-p1-diagram-0');
+    const buttons = within(within(frame).getByRole('toolbar')).getAllByRole('button');
+    const viewport = frame.querySelector<HTMLElement>('.preview-diagram-frame__viewport')!;
+    const layer = frame.querySelector<HTMLElement>('.preview-diagram-frame__layer')!;
+    return { body: screen.getByTestId('body'), buttons, viewport, layer };
+  }
+
+  it('gives the toolbar one Tab stop; Left and Right move along it and wrap, and never move the picture', () => {
+    const { buttons, viewport, layer } = mountInBody(pictureOf(800, 300), true);
+    expect(buttons.map((b) => b.tabIndex)).toEqual(buttons.map((_, i) => (i === 0 ? 0 : -1)));
+    const transform = layer.style.transform;
+    const scroll = [viewport.scrollLeft, viewport.scrollTop];
+    buttons[0]!.focus();
+    fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[1]);
+    fireEvent.keyDown(buttons[1]!, { key: 'ArrowLeft' });
+    fireEvent.keyDown(buttons[0]!, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[0]);
+    expect(layer.style.transform).toBe(transform);
+    expect([viewport.scrollLeft, viewport.scrollTop]).toEqual(scroll);
+  });
+
+  it('Tab moves between the toolbar and the drawing, and comes back to the button last used', () => {
+    const { body, buttons, viewport, layer } = mountInBody(svgOf(800, 300), false);
+    buttons[0]!.focus();
+    fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' });
+    fireEvent.keyDown(buttons[1]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[2]);
+    // The body's Tab loop: the toolbar's current button, then the drawing.
+    expect(bodyTabStops(body)).toEqual([buttons[2], viewport]);
+    viewport.focus();
+    const before = layer.style.transform;
+    fireEvent.keyDown(viewport, { key: 'ArrowRight' });
+    expect(layer.style.transform).not.toBe(before);
+    // Tab past the drawing wraps to the toolbar, on the button it was left on.
+    expect(fireEvent.keyDown(viewport, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(buttons[2]);
+    expect(fireEvent.keyDown(buttons[2]!, { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(viewport);
   });
 });

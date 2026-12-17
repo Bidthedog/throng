@@ -2,7 +2,7 @@
  * A project row's right-click menu (046 US4/US5, contracts/menus.md §1; T072, T081).
  *
  * Sections: content (Edit, Rename) · destroy (Remove) · navigate (Open in OS Explorer, Copy Path ▸ — #681,
- * then Go to Next Marked Panel) · viewState (Move to Category, then the two
+ * then Go to Next Marked Panel, then Move Up and Move Down) · viewState (Move to Category, then the two
  * Unload rows). contracts/menus.md §6 (FR-081): **Unload Project** runs the live
  * `projects.unloadTerminalAction` preference, and the second row names and runs its OPPOSITE — "Unload
  * Project and End Terminals" under keepRunning, "Unload Project and Keep Terminals Running" under
@@ -23,6 +23,7 @@
 import { pathForms } from '@throng/core';
 import type { MenuAction } from '../workspace/context-menu.js';
 import { copyAbsolutePathSubmenu, copyPathText } from '../common/copy-path-menu.js';
+import { moveLabel } from '../common/move-in-list.js';
 
 export interface ProjectMenuCategoryOption {
   id: string;
@@ -30,6 +31,8 @@ export interface ProjectMenuCategoryOption {
 }
 
 export interface ProjectMenuArgs {
+  /** The project's name, which the Move rows show. */
+  name: string;
   /** Whether the project is currently loaded (FR-038) — gates the two Unload rows. */
   loaded: boolean;
   /** The LIVE `projects.unloadTerminalAction` — picks the second Unload row's label and variant (FR-081). */
@@ -57,6 +60,14 @@ export interface ProjectMenuArgs {
   onOpenInOsExplorer: () => void;
   /** #681 — where Copy Path writes; the shared verbatim clipboard write unless a test supplies one. */
   copyPath?: (text: string) => void;
+  /**
+   * 083 slice 1 row 6 — the keyboard's route to the order the grip's drag sets: one place up or down inside the
+   * project's category, through the same reorder. Disabled at either end of the category; Move to Category crosses.
+   */
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
 }
 
 export function projectMenu(args: ProjectMenuArgs): MenuAction[] {
@@ -74,6 +85,10 @@ export function projectMenu(args: ProjectMenuArgs): MenuAction[] {
     rootFolder,
     onOpenInOsExplorer,
     copyPath = copyPathText,
+    canMoveUp,
+    canMoveDown,
+    onMoveUp,
+    onMoveDown,
   } = args;
   const opposite = defaultAction === 'keepRunning' ? 'endTerminals' : 'keepRunning';
   const oppositeLabel =
@@ -100,6 +115,15 @@ export function projectMenu(args: ProjectMenuArgs): MenuAction[] {
             onClick: nextMarked.run,
           },
         ]),
+    { label: moveLabel(args.name, 'Up'), testId: 'menu-item-Move Up', icon: 'moveUp', section: 'navigate', disabled: !canMoveUp, onClick: onMoveUp },
+    {
+      label: moveLabel(args.name, 'Down'),
+      testId: 'menu-item-Move Down',
+      icon: 'moveDown',
+      section: 'navigate',
+      disabled: !canMoveDown,
+      onClick: onMoveDown,
+    },
     {
       label: 'Move to Category',
       icon: 'category',

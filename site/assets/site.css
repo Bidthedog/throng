@@ -38,8 +38,9 @@ body { margin: 0; background: var(--ink); color: var(--text); font: 17px/1.6 var
 a { color: var(--text); text-decoration-color: var(--teal); text-underline-offset: 3px; }
 a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+/* Focused, the skip link sits over the sticky header, so it stacks above it (and the search results drawer). */
 .skip { position: absolute; left: -9999px; }
-.skip:focus { left: 16px; top: 12px; background: var(--ink-3); padding: 8px 14px; border-radius: 6px; z-index: 1; }
+.skip:focus { left: 16px; top: 12px; background: var(--ink-3); padding: 8px 14px; border-radius: 6px; z-index: 30; }
 
 /* Header */
 /* The header stays in view; its background runs the full width of the window, past the column. The border image
@@ -166,6 +167,8 @@ header.top .guide-search .pagefind-ui__form::before { background-color: var(--mu
 /* FR-035 — the clear control is a small round icon button inside the field, not Pagefind's word "clear" */
 header.top .guide-search .pagefind-ui__search-clear { top: 50%; right: 8px; width: 28px; height: 28px; padding: 0; transform: translateY(-50%); border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 0; cursor: pointer; }
 header.top .guide-search .pagefind-ui__search-clear::before { content: '×'; display: block; font: 600 20px/28px var(--sans); text-align: center; }
+/* Pagefind hides the clear control with opacity alone while the box is empty, which left an invisible Tab stop. */
+header.top .guide-search .pagefind-ui__search-clear.pagefind-ui__suppressed { visibility: hidden; }
 header.top .guide-search .pagefind-ui__search-clear:hover { color: var(--text); background: var(--ink-2); }
 header.top .guide-search .pagefind-ui__search-clear:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; color: var(--text); }
 /* The results: a panel under the header, as wide as the column, scrolling on its own while the page keeps its scroll.

@@ -965,7 +965,7 @@ describe('CsvBody menu icons (FR-037g)', () => {
       Redo: 'redo',
       Cut: 'cut',
       Paste: 'paste',
-      'Select All': 'selectAll',
+      Select: 'selectAll',
       'Edit in Dialog…': 'cellDialog',
       'Go to Row…': 'goToRow',
       // 073 T109 — a clearing action, drawn as the editor's Reset Language is.

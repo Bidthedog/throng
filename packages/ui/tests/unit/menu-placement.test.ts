@@ -37,6 +37,11 @@ const BODY_ROWS = new Set([
   'Copy as',
   'Paste',
   'Select All',
+  // A grid cell's Select ▸: All, the row, the column.
+  'Select',
+  // Caret Selection Mode, in a preview and a terminal alike.
+  'Enter Caret Selection Mode',
+  'Leave Caret Selection Mode',
   'Undo',
   'Redo',
   // Edits to the content.
@@ -60,6 +65,8 @@ const BODY_ROWS = new Set([
   'Go to Heading…',
   'Go to Row…',
   'Go to Page…',
+  'Sheet',
+  'Links',
   // How the body draws it.
   'Word Wrap',
   'View Whitespace',

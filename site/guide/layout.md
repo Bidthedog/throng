@@ -53,6 +53,8 @@ The tab strip holds the project's tabs, each its own arrangement of panels, and 
 4. From the keyboard, Tab to the strip, move along its tabs and buttons with **Left** and **Right**, and press
    **Enter** to open a tab. **Ctrl+Shift+PageDown** and **Ctrl+Shift+PageUp** go to the next and previous tab
    from anywhere.
+5. However you switch tabs, by click, key or menu, focus lands on the tab itself, not in its panels. Tab on to the
+   workspace and press **Enter** to go into them.
 
 ## Add, rename, reorder and close tabs
 
@@ -60,10 +62,12 @@ The tab strip holds the project's tabs, each its own arrangement of panels, and 
 
 Tabs keep separate jobs apart within one project, each with its own panels and layout.
 
-1. Click **+** on the tab strip to add a tab. Where it lands is a [Tabs setting](../../docs/preferences.md#tabs).
+1. Click **+** on the tab strip, or press **Enter** on it, to add a tab. Where it lands is a
+   [Tabs setting](../../docs/preferences.md#tabs). Type a name and press **Enter**, or press **Esc** to keep the one it
+   has. Either way focus lands on the new tab in the strip, as after any tab switch.
 2. Double-click a tab, or press **Ctrl+Shift+Alt+F2**, to rename it. With the keyboard on a tab in the strip,
    **F2** renames it and **Delete** destroys it.
-3. Drag a tab to reorder it.
+3. Drag a tab to reorder it, or choose **Move '*name*' Left** or **Move '*name*' Right** on its menu.
 4. Rest the pointer on a tab's close button, then click it to close the tab. Destroying a tab, or every other tab,
    first asks about unsaved files, once for the whole action and naming each one. Its confirmation then says what
    will end. If a panel in the tab also appears in a sub-workspace, a highlighted warning names that
@@ -205,9 +209,10 @@ The buttons at the right of the title bar reach throng's settings and help, and 
 
 **Anywhere**
 
-The keyboard works in four modes, one inside the next: **App Mode** walks the window, **Workspace Mode** moves
-between the panels of a tab, **Panel Mode** moves round one panel, and **Panel Body Mode** works inside it. **Enter**
-goes one mode in and **Esc** one mode out. The middle of the status bar names the mode you are in, outlined in App
+The keyboard works in five modes, one inside the next: **App Mode** walks the window, **Workspace Mode** moves
+between the panels of a tab, **Panel Mode** moves round one panel, **Panel Body Mode** works inside it, and **Caret
+Selection Mode** moves a caret through a preview's or a terminal's text. **Enter** goes one mode in and **Esc** one
+mode out. The middle of the status bar, in the main window and in a sub-workspace window, names the mode you are in, outlined in App
 Mode and filled in the others. This section is App Mode; the three after it cover the others.
 
 In App Mode the window is a ring of sections, and **Tab** walks it. Each section draws a highlight round itself while the
@@ -283,7 +288,9 @@ the panel here.
 **A panel's highlighted body › Enter**
 
 In Panel Body Mode every key is the panel's own: a terminal completes with **Tab** and an editor indents with it, and
-**Tab** never takes you out of the body. In a table, a PDF, a page or a picture, the arrow keys work at once.
+**Tab** never takes you out of the body. In a table, a PDF, a page or a picture, the arrow keys work at once. A
+picture's, SVG's, diagram's or PDF's view buttons are one stop: **Tab** moves between them and the picture or pages,
+**Left** and **Right** move along them, and the arrows move the picture or pages while they are focused.
 
 1. In Panel Mode, press **Enter** on the body. The body stays highlighted while you work, the same in every kind of
    panel, its box a pixel thicker than in Panel Mode. A click into a panel highlights only its border, until you
@@ -294,6 +301,13 @@ In Panel Body Mode every key is the panel's own: a terminal completes with **Tab
    running in it.
 4. Press **Ctrl+Shift+Alt+Z** to go back one mode from anywhere, a terminal included. Each press goes one mode
    further out, as far as App Mode.
+5. To select text without the mouse in a preview or a terminal, press **Ctrl+Shift+M**, or choose **Enter Caret
+   Selection Mode** on its menu: that is Caret Selection Mode. Chosen from a preview's menu, the caret starts where
+   you opened it. The caret is a bar in the highlight colour, in every panel type. The arrows move it, Shift with them
+   selects, **Ctrl+C** or **Ctrl+Shift+C** copies (**Copied to clipboard** shows where the selection ends), and
+   **Esc** goes back to Panel Body Mode, in a terminal too. A right-click keeps the caret and the selection, and on its
+   menu the row reads **Leave Caret Selection Mode** and does what **Esc** does. A left or middle click anywhere in
+   the panel goes back to Panel Body Mode, and clears the selection.
 
 ## Close a panel
 

@@ -126,6 +126,72 @@ describe('Panel Body Mode draws the panel’s body box', () => {
     stop();
   });
 
+  // MT-11: F7, and every function key, drew the Panel Body Mode box after a click in the content. A function key or a
+  // lone modifier is a command key, not input the content reads, so it changes no mode.
+  it.each(['F1', 'F2', 'F3', 'F5', 'F7', 'F10', 'F12', 'Shift', 'Control', 'Alt', 'Meta'])(
+    'draws nothing for %s pressed in content the pointer put focus in',
+    (key) => {
+      render(h(Window));
+      fireEvent.pointerDown(byId('surface'));
+      act(() => byId('surface').focus());
+      fireEvent.keyDown(byId('surface'), { key });
+      expect(ringed()).toEqual([]);
+      expect(byId('body')).not.toHaveAttribute('data-panel-body-mode');
+    },
+  );
+
+  it('draws nothing when focus comes back to the content after a function key (Help opened and closed)', () => {
+    render(h(Window));
+    fireEvent.pointerDown(byId('surface'));
+    act(() => byId('surface').focus());
+    fireEvent.keyDown(byId('surface'), { key: 'F1' });
+    act(() => byId('surface').blur());
+    act(() => byId('surface').focus());
+    expect(ringed()).toEqual([]);
+  });
+
+  it('rings the body for a function key a terminal sends to its program', () => {
+    render(h(Window));
+    const xterm = Object.assign(document.createElement('div'), { className: 'xterm' });
+    const input = Object.assign(document.createElement('textarea'), {});
+    xterm.append(input);
+    byId('surface').replaceWith(xterm);
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
+    fireEvent.keyDown(input, { key: 'F7' });
+    expect(ringed()).toEqual(['body']);
+  });
+
+  it('leaves Workspace Mode and Panel Mode alone on a function key', () => {
+    render(h(Window));
+    fireEvent.keyDown(window, { key: 'Enter' });
+    act(() => byId('frame').focus());
+    fireEvent.keyDown(byId('frame'), { key: 'F7' });
+    expect(document.activeElement).toBe(byId('frame'));
+    expect(ringed()).toEqual(['frame']);
+    byId('body').tabIndex = -1;
+    act(() => byId('body').focus());
+    fireEvent.keyDown(byId('body'), { key: 'F7' });
+    expect(document.activeElement).toBe(byId('body'));
+    expect(byId('body')).not.toHaveAttribute('data-panel-body-mode');
+  });
+
+  it('draws nothing for a function key pressed in a same-origin page the pointer focused', async () => {
+    render(h(Window));
+    const frame = document.createElement('iframe');
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    byId('surface').replaceWith(frame);
+    await loaded;
+    const page = frame.contentDocument!;
+    const stop = listenToFrameInput(frame, page);
+    const W = page.defaultView as Window & typeof globalThis;
+    page.body.dispatchEvent(new W.MouseEvent('pointerdown', { bubbles: true }));
+    act(() => frame.focus());
+    page.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'F7', bubbles: true, cancelable: true }));
+    expect(ringed()).toEqual([]);
+    stop();
+  });
+
   it('draws nothing for focus the app moved on its own, before any key was pressed', () => {
     render(h(Window));
     act(() => byId('surface').focus());

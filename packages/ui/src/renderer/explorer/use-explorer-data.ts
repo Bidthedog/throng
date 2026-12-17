@@ -8,6 +8,7 @@
  * localStorage, then restored on reopen via `initialOpenState`. Excludes +
  * folders-first sort come from the pure core.
  */
+import { rowAfterDelete } from './row-after-delete.js';
 import { pathCompareKey, pathSegments, toForwardSlashes, trashTerm, watchFailureMessage } from '@throng/core';
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { NodeApi, TreeApi } from 'react-arborist';
@@ -1801,6 +1802,8 @@ export function useExplorerData(
         danger: true,
       });
       if (!ok) return;
+      // The row the keyboard lands on once the selection goes, read before the rows do (083 slice 1 row 7).
+      const landing = rowAfterDelete(treeRef.current?.visibleNodes.map((n) => n.id) ?? [], items);
       // 026 / #186 (FR-009) — DELETE IS THE ONE MUTATION THAT RECONCILED NOTHING. `onRename`,
       // `drop` and paste all re-read from their awaited result precisely so the tree converges
       // "even if the debounced fs-watch is missed or coalesced"; delete relied wholly on the
@@ -1854,6 +1857,16 @@ export function useExplorerData(
           const gone = (rel: string): boolean => outcome.removed.some((r) => rel === r || rel.startsWith(`${r}/`));
           setSelectedRelPaths((prev) => prev.filter((rel) => !gone(rel)));
           setSelectedId((prev) => (prev !== null && gone(prev) ? null : prev));
+          // With nothing focused the tree's keys did nothing until Home or a click: the row after the deleted
+          // selection, else the one before, takes the selection and the keyboard. Only while the keyboard is still the
+          // tree's (or nobody's): a toolbar Delete hands focus back to its button, which keeps it.
+          const api = treeRef.current;
+          const tree = api?.listEl.current?.closest<HTMLElement>('[role="tree"]') ?? null;
+          const active = document.activeElement;
+          if (api && tree && landing !== null && (active === null || active === document.body || tree.contains(active))) {
+            api.select(landing, { focus: true });
+            tree.focus();
+          }
         }
         // Only a RECYCLED delete is undoable — a permanent one has nothing to restore from, and
         // recording it would offer the user an undo that could not possibly work (FR-007).
@@ -1875,7 +1888,7 @@ export function useExplorerData(
         }
       });
     },
-    [confirm, deleteMode, report, nodeSubject, documents, projectId, pushUndo, toAbs, reloadDirs],
+    [confirm, deleteMode, report, nodeSubject, documents, projectId, pushUndo, toAbs, reloadDirs, treeRef],
   );
 
   // After creating a folder, enter inline rename on it once it appears (FR-033).

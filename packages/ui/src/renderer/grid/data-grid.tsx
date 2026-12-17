@@ -108,6 +108,10 @@ export type GridMenuTarget =
 export interface DataGridHandle {
   focus(): void;
   selectAll(): void;
+  /** The whole rows the selection spans, as Shift+Space selects them. */
+  selectRows(): void;
+  /** The whole columns the selection spans, as Ctrl+Space selects them. */
+  selectColumns(): void;
   getSelection(): GridSelection;
   setSelection(sel: GridSelection): void;
   selectedRange(): GridRange;
@@ -868,6 +872,22 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   const rangeNow = (): GridRange => rangeOf(selRef.current, dataCols);
 
+  // 083 slice 1 row 8 — the whole rows or columns the selection spans: Shift+Space, Ctrl+Space and the menu's Select ▸.
+  // The cells selected before the last whole-row or whole-column pick, and what that pick made. While the selection is
+  // still that pick, the other key works from those cells: a column spans every row, so Shift+Space on it selected the
+  // whole sheet, and a row selection has lost the column it was in.
+  const wholeFrom = useRef<{ before: GridSelection; made: GridSelection } | null>(null);
+  const selectWhole = useCallback(
+    (what: 'rows' | 'columns'): void => {
+      const cur = selRef.current;
+      const from = wholeFrom.current && sameSel(wholeFrom.current.made, cur) ? wholeFrom.current.before : cur;
+      const next = what === 'rows' ? selectRow(from.active.row, from) : selectColumn(from.active.col, dataRows, from);
+      wholeFrom.current = { before: from, made: next };
+      commitSel(next, false);
+    },
+    [commitSel, dataRows],
+  );
+
   const beginEdit = useCallback(
     (initial?: string, selectAllText = false): void => {
       if (!editable) return;
@@ -902,6 +922,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     () => ({
       focus: () => rootRef.current?.focus(),
       selectAll: () => commitSel(selectAll(dataRows, dataCols), false),
+      selectRows: () => selectWhole('rows'),
+      selectColumns: () => selectWhole('columns'),
       getSelection: () => selRef.current,
       setSelection: (s) => commitSel(clampSelection(s, rows, cols)),
       selectedRange: () => rangeOf(selRef.current, dataCols),
@@ -944,7 +966,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       },
       fitColumns: (targets) => fitColumnsRef.current(targets),
     }),
-    [beginEdit, cols, commitSel, dataCols, dataRows, ensureVisible, headerH, lockFirstRow, rowH, rowV, rows, viewport],
+    [beginEdit, cols, commitSel, dataCols, dataRows, ensureVisible, headerH, lockFirstRow, rowH, rowV, rows, selectWhole, viewport],
   );
 
   // ── Pointer: cell / row / column selection, drag, resize ─────────────────────────────────────────────
@@ -1200,10 +1222,24 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   const openKeyboardMenu = (): void => {
     lastKeyboardMenu.current = Date.now();
-    const { row, col } = selRef.current.active;
-    const el = rootRef.current?.querySelector(`[data-grid-cell][data-row="${row}"][data-col="${col}"]`);
-    const r = (el ?? rootRef.current)?.getBoundingClientRect();
-    openMenu({ kind: 'cell', row, col }, { x: r?.left ?? 0, y: r?.bottom ?? 0 });
+    const cur = selRef.current;
+    const { row, col } = cur.active;
+    const near = (selector: string): { x: number; y: number } => {
+      const r = (rootRef.current?.querySelector(selector) ?? rootRef.current)?.getBoundingClientRect();
+      return { x: r?.left ?? 0, y: r?.bottom ?? 0 };
+    };
+    // 083 slice 1 row 8 — whole rows or whole columns selected (Shift+Space, Ctrl+Space, the gutter, the letters): the
+    // keyboard opens their menu, as a right-click on their header does, so Delete Rows and Delete Columns are reachable.
+    if (cur.rows) {
+      openMenu({ kind: 'row', row }, near(`[data-grid-rowheader][data-row="${row}"]`));
+      return;
+    }
+    const whole = selectedColumns(cur, dataRows, dataCols);
+    if (whole && !(whole.left === 0 && whole.right >= dataCols - 1)) {
+      openMenu({ kind: 'column', col }, near(`[data-grid-colheader][data-col="${col}"]`));
+      return;
+    }
+    openMenu({ kind: 'cell', row, col }, near(`[data-grid-cell][data-row="${row}"][data-col="${col}"]`));
   };
 
   const onContextMenuEvent = (e: ReactMouseEvent<HTMLDivElement>): void => {
@@ -1295,6 +1331,14 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           return;
         }
       }
+    }
+
+    // 083 slice 1 row 8 — Excel's keys for the rows (Shift+Space) or the columns (Ctrl+Space) the selection spans. The
+    // Control key on every platform: Cmd+Space is the system's.
+    if (e.key === ' ' && !e.altKey && !e.metaKey && e.shiftKey !== e.ctrlKey) {
+      consume();
+      selectWhole(e.shiftKey ? 'rows' : 'columns');
+      return;
     }
 
     let move: GridMoveKey | null = null;

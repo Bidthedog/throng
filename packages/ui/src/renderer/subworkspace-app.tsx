@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { SubWorkspaceStatusBar } from './statusbar/status-bar.js';
 import { collectPanels, countPanels } from '@throng/core';
 import type { WorkspaceLoadSubsResult } from '@throng/ipc-contract';
 import { claimAndSeedPanelState } from './workspace/panel-state-capture.js';
@@ -24,6 +25,8 @@ import { TransientScrim } from './common/transient-scrim.js';
 import { SearchKeybindings } from './search/search-keybindings.js';
 import { SUB_WORKSPACE_CAPABILITIES, WindowDispatcher } from './keybindings/window-dispatcher.js';
 import { TitleBar } from './title-bar/title-bar.js';
+import { SECTIONS_ROOT, useAppSections } from './common/app-sections.js';
+import { useTabGroups } from './common/tab-groups.js';
 import { windowTitle } from './common/window-title.js';
 import { HoverSuppression } from './common/use-hover-suppression.js';
 import { TerminalTitleContextFeeder } from './terminal/title-context.js';
@@ -82,6 +85,25 @@ function SubWorkspaceTitle({ name }: { name: string }): null {
  * remount a `reloadKey` change causes) finds its caret, scroll, selection and find session already there.
  * The children are keyed by the reload that completed, so the remount happens after the claim, never before.
  */
+/**
+ * The window's root, which carries the main window's keyboard model: the section ring (here the tab strip, the workspace
+ * and the window controls), the arrows inside a group, the five modes and Esc stepping out (083 slice 1 row 4).
+ *
+ * Its own component, inside `PanelStateGate` (MT-03): both hooks bind to the element their ref holds when they mount,
+ * and the gate draws nothing until the panel state has been handed over, so hooks mounted above it found no root and
+ * the window had no ring, no groups and no Esc. A reload remounts this with the rest, so it binds the new root.
+ */
+export function SubWorkspaceRoot({ children }: { children: ReactNode }): ReactElement {
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  useTabGroups(sectionsRef);
+  useAppSections(sectionsRef);
+  return (
+    <div className="throng-root" data-modal-inert-root="" ref={sectionsRef} {...{ [SECTIONS_ROOT]: '' }}>
+      {children}
+    </div>
+  );
+}
+
 export function PanelStateGate({
   subWorkspaceId,
   reloadKey,
@@ -204,7 +226,7 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
           <WindowDispatcher capabilities={SUB_WORKSPACE_CAPABILITIES} />
           {/* Editor keybindings + save/discard/notice dialogs — so a sub-workspace-
               owned editor can be saved and destroyed here too (FR-077). */}
-          <div className="throng-root" data-modal-inert-root="">
+          <SubWorkspaceRoot>
             {/* Sub-workspace custom title bar (007, FR-007): identity + window
                 controls, NO cog (the preferences entry point is main-window only). */}
             <TitleBar
@@ -219,6 +241,8 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
             >
               <SubWorkspacePane />
             </div>
+            {/* 083 — the keyboard mode, shown as in the main window. */}
+            <SubWorkspaceStatusBar />
             {/* 033 (#219) — the SECOND of the two mounts. A sub-workspace window is its own renderer
                 realm, so a chord live only in the main window would be dead here (Assumption 6).
                 048 D1 (FR-091, 033 FR-071) — INSIDE `.throng-root`, never beside it: `.throng-root`
@@ -227,7 +251,7 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
                 it. The main window mounts both inside its shell (`app.tsx`). */}
             <TransientScrim />
             <NavigationChrome />
-          </div>
+          </SubWorkspaceRoot>
         </WorkspaceProvider>
         </PanelStateGate>
       </SubWorkspaceWindowContext.Provider>

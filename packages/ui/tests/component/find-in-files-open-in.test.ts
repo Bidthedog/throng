@@ -71,6 +71,7 @@ const ROWS = [
 const TARGETS: OpenInTarget[] = [
   { kind: 'lastActive', label: 'Last Active Editor (Scratch)', disabled: false },
   { kind: 'new', label: 'New Editor', disabled: true },
+  { kind: 'newTab', label: 'New Tab', disabled: false },
   { kind: 'tab', tabId: 'tab-2', label: 'Docs', disabled: false },
 ];
 
@@ -134,7 +135,7 @@ describe('the menu asks about the row it was opened from (FR-087)', () => {
       'aria-disabled',
       'true',
     );
-    expect(within(flyout).getByTestId('menu-item-Other Tab')).toBeTruthy();
+    expect(within(flyout).getByTestId('menu-item-Tab')).toBeTruthy();
 
     // …and clicking the disabled one does nothing at all.
     await user.click(within(flyout).getByTestId('menu-item-New Editor'));
@@ -175,10 +176,20 @@ describe('choosing a target sends the row, with its match (FR-087c)', () => {
     const user = await ready();
     await rightClick(user, 'fif-row-src/b.ts-40');
     const flyout = await openFlyout(user);
-    await user.click(within(flyout).getByTestId('menu-item-Other Tab'));
-    await user.click(within(screen.getByTestId('submenu-Other Tab')).getByTestId('menu-item-Docs'));
+    await user.click(within(flyout).getByTestId('menu-item-Tab'));
+    await user.click(within(screen.getByTestId('submenu-Tab')).getByTestId('menu-item-Docs'));
 
     expect(opened[0]).toMatchObject({ relPath: 'src/b.ts', target: { kind: 'tab', tabId: 'tab-2' } });
+  });
+
+  it('sends New Tab, with the row’s match, from the same flyout', async () => {
+    const user = await ready();
+    await rightClick(user, 'fif-row-src/b.ts-40');
+    const flyout = await openFlyout(user);
+    await user.click(within(flyout).getByTestId('menu-item-Tab'));
+    await user.click(within(screen.getByTestId('submenu-Tab')).getByTestId('menu-item-New Tab'));
+
+    expect(opened[0]).toMatchObject({ relPath: 'src/b.ts', from: 40, target: { kind: 'newTab' } });
   });
 
 });

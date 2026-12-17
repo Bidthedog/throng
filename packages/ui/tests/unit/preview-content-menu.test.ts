@@ -407,3 +407,23 @@ describe('previewContentMenu — Show Front Matter (#772)', () => {
     expect(labels(baseArgs())).not.toContain('Show Front Matter');
   });
 });
+
+describe('previewContentMenu — Caret Selection Mode (MT-10/11 feedback)', () => {
+  it('words the row for what it does now, shows the chord, runs the toggle, and is disabled under Focus Mode', () => {
+    const toggle = vi.fn();
+    const enter = previewContentMenu({ ...baseArgs(), caretSelection: { on: false, toggle, chord: 'Ctrl+Shift+M' } }).find(
+      (m) => m.label === 'Enter Caret Selection Mode',
+    );
+    expect(enter).toMatchObject({ section: 'content', shortcut: 'Ctrl+Shift+M', icon: 'selectAll' });
+    enter?.onClick?.();
+    expect(toggle).toHaveBeenCalledOnce();
+
+    const leave = labels({ ...baseArgs(), caretSelection: { on: true, toggle } });
+    expect(leave).toContain('Leave Caret Selection Mode');
+    expect(leave).not.toContain('Enter Caret Selection Mode');
+
+    const locked = previewContentMenu({ ...baseArgs(), focusLocked: true, caretSelection: { on: false, toggle } });
+    expect(locked.find((m) => m.label === 'Enter Caret Selection Mode')?.disabled).toBe(true);
+    expect(labels(baseArgs()).some((l) => l?.includes('Caret Selection Mode'))).toBe(false);
+  });
+});
