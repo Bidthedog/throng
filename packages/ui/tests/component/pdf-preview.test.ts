@@ -866,6 +866,50 @@ describe('Find across the whole document, pages not yet drawn included (FR-086c)
     expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('');
   });
 
+  /*
+   * v1.0.0 manual test (2026-12-17) — zooming in and out quickly left the match frames drawn where the matches were
+   * before the zoom, trailing behind it. They go as the zoom starts and come back once it has settled.
+   */
+  it('hides the match frames while the zoom moves, and draws them again once it has settled', async () => {
+    const rangeProto = Range.prototype as unknown as { getClientRects?: () => unknown };
+    const had = 'getClientRects' in rangeProto;
+    const original = rangeProto.getClientRects;
+    rangeProto.getClientRects = () => [{ left: 30, top: 40, width: 25, height: 12, right: 55, bottom: 52, x: 30, y: 40 }];
+    try {
+      openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(2) });
+      const { host } = mount(props());
+      await waitFor(() => expect(pages()).toHaveLength(2));
+      vi.spyOn(host, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0 } as DOMRect);
+      const shown: number[] = [];
+      attachPanelSearch(
+        'p1',
+        createPreviewSearchController({
+          host: () => host,
+          painter: createCssHighlightPainter('p1'),
+          frames: { paint: (frames) => shown.push(frames.length), clear: () => shown.push(0) },
+          requestFrame: (cb) => setTimeout(cb, 0) as unknown as number,
+          cancelFrame: (h) => clearTimeout(h),
+        }),
+      );
+      openFind('p1', 'preview');
+      act(() => setTerm('p1', 'page 1'));
+      await waitFor(() => expect(count()).toEqual({ current: 1, total: 1 }));
+      await waitFor(() => expect(shown.at(-1)).toBe(1));
+
+      fireEvent.click(screen.getByTestId('pdf-zoom-in-p1'));
+      expect(shown.at(-1)).toBe(0);
+      // Still moving: a second step inside the settle draws nothing.
+      await act(() => sleep(PDF_ZOOM_SETTLE_MS / 2));
+      fireEvent.click(screen.getByTestId('pdf-zoom-out-p1'));
+      expect(shown.at(-1)).toBe(0);
+
+      await waitFor(() => expect(shown.at(-1)).toBe(1), { timeout: PDF_ZOOM_SETTLE_MS * 4 });
+    } finally {
+      if (had) rangeProto.getClientRects = original as () => unknown;
+      else delete rangeProto.getClientRects;
+    }
+  });
+
   it('builds no text layer while there is nothing to find', async () => {
     openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(5) });
     mount(props());

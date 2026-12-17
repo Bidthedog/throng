@@ -5,7 +5,9 @@
  *
  * 049 FR-029: the layer is a child of the scrolling preview body (which is `position: relative`), a zero-size
  * anchor at the content's origin. Frames are placed against it, so they scroll with their text by the compositor
- * and a scroll costs no script; the body's own overflow clips what is under the header and bars. It draws nothing
+ * and a scroll costs no script; the body's own overflow clips what is under the header and bars. Text that scrolls in a
+ * box of its own (a PDF's pages, a grid) is framed only inside that box, cut at its edges by script
+ * (`preview-search.ts`): a frame beyond it would widen the body's scrollable overflow. It draws nothing
  * itself and lets every pointer event through. Each frame is placed by script from the match's client rect; only
  * its colour is decided here, from the theme tokens the editor's own match outlines use (ordinary:
  * searchMatchBorder; current: the stronger searchMatchCurrentBorder, so the two stay distinguishable).
