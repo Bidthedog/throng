@@ -573,7 +573,22 @@ export function PdfBody({
       paints.current.clear();
       painted.current.clear();
       visible.current.clear();
+      /*
+       * The old document's text goes with it. The pages stay mounted through a reload, so a text layer, or text held for
+       * Find, would stay in the page until that page's layer was laid out again: Find's refresh on this draw found the
+       * old document's matches, and in a long document went on finding them while its pages were laid out a few at a
+       * time (v1.0.0 manual test, 2026-12-17). The engine's pages belong to the old document too.
+       */
+      for (const cancel of textLayers.current.values()) cancel();
+      textLayers.current.clear();
+      for (const el of pageEls.current.values()) {
+        const text = el.querySelector<HTMLElement>('.preview-pdf__text');
+        if (text === null) continue;
+        text.replaceChildren();
+        delete text.dataset.findOnly;
+      }
       textBuilt.current.clear();
+      enginePages.current.clear();
       drawn.current.clear();
       setDrawing(new Set());
       setSizes(first === null ? {} : { 1: { width: first.width, height: first.height } });
@@ -1065,9 +1080,24 @@ export function PdfBody({
   );
 
   // FR-062 / FR-065b — a zoom change repaints the pages in view at the new scale, once the zoom has been still.
+  /*
+   * Find's match frames are drawn from the geometry of one moment and do not follow a zoom: zooming in and out quickly
+   * left them behind it (v1.0.0 manual test, 2026-12-17). They go before the first frame at the new zoom is shown and
+   * come back, drawn where the matches are, once the zoom has been still. The fill follows the text by itself.
+   */
+  const zoomShown = useRef(zoom);
   useLayoutEffect(() => {
     lastZoomAt.current = performance.now();
-  }, [zoom]);
+    if (zoomShown.current === zoom) return;
+    zoomShown.current = zoom;
+    previewEngine(panelId)?.holdFrames(true);
+  }, [zoom, panelId]);
+  useEffect(() => {
+    const timer = setTimeout(() => previewEngine(panelId)?.holdFrames(false), PDF_ZOOM_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [zoom, panelId]);
+  // A body that goes mid-zoom (another file in the panel) leaves the panel's frames drawn.
+  useEffect(() => () => previewEngine(panelId)?.holdFrames(false), [panelId]);
   useEffect(() => {
     const timer = setTimeout(() => {
       if (zoomRef.current < PDF_TEXT_MIN_ZOOM && !hasQueryRef.current && !caretOn.current) dropTextLayers();
