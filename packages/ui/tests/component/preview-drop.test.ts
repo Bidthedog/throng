@@ -235,3 +235,67 @@ describe('a drop of the same type that main reroutes reuses the panel dropped on
     expect(request.target?.reusePanelId).not.toBe(mounted.id);
   });
 });
+
+/*
+ * Reported in manual testing (v1.0.0 bugs and tweaks): "Dragging CSV files into a CSV preview that is showing a
+ * banner error … nothing happens". A file too large to preview shows the shared banner and covers the body
+ * (`visibility: hidden`, `inert`), so the pointer lands only on the banner or on the panel around the hidden body.
+ * Both take the drop as the body of a healthy preview does: the same navigate, with the same `drop` intent.
+ */
+describe('a preview showing a banner takes a drop as a healthy one does', () => {
+  async function mountTooLarge(): Promise<MountedPreviewWindow> {
+    m = await mountMarkdownPreview('', `${ROOT}/huge.md`, { attach: { content: null, notice: { kind: 'too-large' } } });
+    await screen.findByTestId(`panel-failure-${m.id}`, {}, COLD);
+    stubResolveDrop();
+    return m;
+  }
+
+  const spotOf = (spot: 'banner' | 'panel', id: string): HTMLElement =>
+    screen.getByTestId(spot === 'banner' ? `panel-failure-${id}` : `preview-${id}`);
+
+  for (const spot of ['banner', 'panel'] as const) {
+    it(`a File Explorer drag dropped on the ${spot} navigates the panel`, async () => {
+      const mounted = await mountTooLarge();
+      const other = `${ROOT}/small.md`;
+      setTreeDrag({ paths: [other], singleFile: true });
+      const { fireEvent } = await import('@testing-library/react');
+      const dataTransfer = { dropEffect: 'none', types: [] as string[] };
+
+      fireEvent.dragOver(spotOf(spot, mounted.id), { dataTransfer });
+      expect(dataTransfer.dropEffect).toBe('copy');
+      await act(async () => {
+        fireEvent.drop(spotOf(spot, mounted.id), { dataTransfer });
+        await Promise.resolve();
+      });
+
+      await waitFor(() =>
+        expect(mounted.preview.navigate).toHaveBeenCalledWith(
+          expect.objectContaining({ target: { absPath: other }, intent: { kind: 'drop' } }),
+        ),
+      );
+    });
+
+    it(`an OS file dropped on the ${spot} navigates the panel`, async () => {
+      const mounted = await mountTooLarge();
+      const other = `${ROOT}/small.md`;
+      const file = new File(['# small'], 'small.md');
+      (window.throng as unknown as { editor: Record<string, unknown> }).editor.getPathForFile = (f: File) =>
+        f === file ? other : '';
+      const { fireEvent } = await import('@testing-library/react');
+      const dataTransfer = { dropEffect: 'move', types: ['Files'], files: [file] };
+
+      fireEvent.dragOver(spotOf(spot, mounted.id), { dataTransfer });
+      expect(dataTransfer.dropEffect).toBe('copy');
+      await act(async () => {
+        fireEvent.drop(spotOf(spot, mounted.id), { dataTransfer });
+        await Promise.resolve();
+      });
+
+      await waitFor(() =>
+        expect(mounted.preview.navigate).toHaveBeenCalledWith(
+          expect.objectContaining({ target: { absPath: other }, intent: { kind: 'drop' } }),
+        ),
+      );
+    });
+  }
+});
