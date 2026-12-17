@@ -2749,6 +2749,19 @@ export function PreviewPanel({
     settings.editor.showStatusBar && (onEditorRoute !== undefined || (providerKind === 'binary' && (bodyReadout !== null || readOnlyGrid)));
 
   return (
+    // The drop targets wrap the WHOLE panel, not only its body: a banner (a file too large to preview, a failed
+    // load) covers the body and makes it inert, so the pointer then lands on the banner or the panel around the
+    // hidden body, and a drop there must open the file exactly as a drop on a healthy body does. Both targets
+    // are `display: contents`, so they add no box.
+    <TreeDropTarget
+      panelId={panelId}
+      accepts={(paths, singleFile) => singleFile && paths.length === 1 && dropAccepts(paths[0]!)}
+      onDrop={(paths) => {
+        onDropBatchStart();
+        onDropAccepted(paths[0]!);
+      }}
+    >
+    <PanelDropTarget ctx={dropCtx} onOpen={onDropAccepted} onBatchStart={onDropBatchStart} accepts={dropAccepts}>
     <div
       className="preview-panel"
       data-testid={`preview-${panelId}`}
@@ -2787,15 +2800,6 @@ export function PreviewPanel({
       ) : null}
       {/* #779 — a body's own notices portal in here; #790 — none while a file notice stands (`bodyBannersOff`). */}
       <div className="preview-panel__banners" ref={setBannerHost} hidden={bodyBannersOff} />
-      <TreeDropTarget
-        panelId={panelId}
-        accepts={(paths, singleFile) => singleFile && paths.length === 1 && dropAccepts(paths[0]!)}
-        onDrop={(paths) => {
-          onDropBatchStart();
-          onDropAccepted(paths[0]!);
-        }}
-      >
-        <PanelDropTarget ctx={dropCtx} onOpen={onDropAccepted} onBatchStart={onDropBatchStart} accepts={dropAccepts}>
           <div
             className={`preview-panel__body${flowing ? ' preview-panel__body--flowing' : ''}`}
             data-testid={`preview-body-${panelId}`}
@@ -2906,8 +2910,6 @@ export function PreviewPanel({
           ref={matchFrameLayerRef}
         />
           </div>
-        </PanelDropTarget>
-      </TreeDropTarget>
       {/* 047 US1 (FR-007) — the one shared find bar; renders only while find is open on this panel. */}
       <FindBar panelId={panelId} />
       {/* 047 US4 (research R7) — the Go to Heading pop-down; renders only while open. */}
@@ -2947,5 +2949,7 @@ export function PreviewPanel({
         />
       ) : null}
     </div>
+    </PanelDropTarget>
+    </TreeDropTarget>
   );
 }
