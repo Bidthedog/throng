@@ -134,6 +134,7 @@ describe('the terminal Link menu — Open In ▸ is the File Explorer’s (081 F
       'Open in OS Default Program',
       'Last Active Editor',
       'New Editor',
+      'Tab',
       'Terminal',
       'Search',
     ]);

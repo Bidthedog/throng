@@ -107,7 +107,7 @@ export type ResultOpenWorkspace = Parameters<typeof openFileInTab>[0];
  * > FR-020's subject is the PANEL — *"the panel it opens or reuses MUST be in that Tab"* — not the
  * > search's file scope, which is a directory and has no relationship to tabs at all. And even under
  * > the misreading, a constraint on where a search LOOKS says nothing about where its results may be
- * > OPENED. The conclusion was false on its face: the explorer has built an "Other Tab" list from
+ * > OPENED. The conclusion was false on its face: the explorer has built a list of the other tabs from
  * > `layout.tabs` since 006 FR-030, from a surface with the same single-tab context. 043 FR-088
  * > records the correction, and FR-087a now requires the very target this comment argued could not
  * > exist.

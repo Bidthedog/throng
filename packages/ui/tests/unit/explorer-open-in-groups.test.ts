@@ -1,6 +1,6 @@
 /**
  * #483 — the File Explorer's Open In submenu is drawn in five divided groups: the OS reveal alone, the
- * editor targets with Other Tab, the previews, Terminal, Search. The dividers come from `withDividers`,
+ * editor targets with Tab, the previews, Terminal, Search. The dividers come from `withDividers`,
  * which now also splits a section wherever an item's `group` changes.
  *
  * Layer: unit — the pure builder and the pure divider derivation the menu renders from.
@@ -29,7 +29,7 @@ function openIn(kind: 'file' | 'folder'): MenuAction[] {
         ? [
             { label: 'Last Active Editor', section: 'navigate', onClick: noop },
             { label: 'New Editor', section: 'navigate', onClick: noop },
-            { label: 'Other Tab', section: 'navigate', submenu: [] },
+            { label: 'Tab', section: 'navigate', submenu: [] },
           ]
         : undefined,
     preview:
@@ -55,7 +55,7 @@ describe('Open In (#483)', () => {
       '---',
       'Last Active Editor',
       'New Editor',
-      'Other Tab',
+      'Tab',
       '---',
       'Last Preview Panel',
       'New Preview Panel',
