@@ -340,6 +340,7 @@ describe('081 FR-050 — Open In ▸ carries the File Explorer’s editor target
       'Open in OS Default Program',
       'Last Active Editor',
       'New Editor',
+      'Tab',
       'Terminal',
       'Search',
     ]);

@@ -95,6 +95,7 @@ import {
   setEditorState,
 } from '../../src/renderer/editor/editor-state.js';
 import type { FileTreeEntry } from '../../src/renderer/global.js';
+import { registerFileInNewTab } from '../../src/renderer/workspace/file-in-new-tab.js';
 
 /* ────────────────────────────────────────────────────────────────────────── *
  * The stubbed viewport — the load-bearing global (see the control above)
@@ -500,7 +501,7 @@ describe('Last Active Editor goes quiet when that editor holds the file (FR-082)
 });
 
 /* ────────────────────────────────────────────────────────────────────────── *
- * Other Tab (006 FR-030) — 043 T229
+ * Tab: New Tab, then the other tabs
  *
  * NOTHING COVERED THIS, AT ANY LAYER, UNTIL NOW. The sweep that went looking found the target's
  * only appearances outside spec prose were the line that built it and a comment in `tab-group.tsx`:
@@ -515,9 +516,12 @@ describe('Last Active Editor goes quiet when that editor holds the file (FR-082)
  * disabling are asserted there against object literals. What can only be shown HERE is that
  * `readOpenInFacts` reads a REAL layout correctly: that it filters the ACTIVE tab out, and that each
  * remaining entry carries that tab's own title.
+ *
+ * Maintainer, 2026-12-17: the flyout is "Tab", and it starts with New Tab, which opens the file in a new tab
+ * through the tab strip's own route (the + drop), registered in `workspace/file-in-new-tab.ts`.
  * ────────────────────────────────────────────────────────────────────────── */
 
-describe('Other Tab lists the tabs a file could go to instead (006 FR-030)', () => {
+describe('Tab lists New Tab and the tabs a file could go to instead', () => {
   const isDisabled = (el: HTMLElement): boolean =>
     el.className.includes('context-menu__item--disabled') ||
     el.getAttribute('aria-disabled') === 'true';
@@ -557,23 +561,32 @@ describe('Other Tab lists the tabs a file could go to instead (006 FR-030)', () 
     tree: HTMLElement,
   ): Promise<HTMLElement> {
     const flyout = await openInFlyout(user, tree);
-    await user.click(within(flyout).getByTestId('menu-item-Other Tab'));
-    return screen.findByTestId('submenu-Other Tab');
+    await user.click(within(flyout).getByTestId('menu-item-Tab'));
+    return screen.findByTestId('submenu-Tab');
   }
 
-  it('is ABSENT with one tab open — an empty flyout is not a disabled command', async () => {
-    /*
-     * Constitution VI's split, and the one place in this menu that lands on "not drawn": a control
-     * that is temporarily unavailable is drawn and disabled, one that is structurally meaningless is
-     * omitted, and a flyout naming a SET is meaningless over an empty set.
-     *
-     * Asserted as an absence rather than as a disabled row because the two are different bugs — a
-     * disabled "Other Tab" would tell the user other tabs exist and are currently unreachable.
-     */
-    const { user, tree } = await mount(oneNamedPanel('Scratch'));
-    const flyout = await openInFlyout(user, tree);
+  afterEach(() => {
+    registerFileInNewTab(null);
+  });
 
-    expect(within(flyout).queryByTestId('menu-item-Other Tab')).toBeNull();
+  it('with one tab open, holds New Tab alone', async () => {
+    const { user, tree } = await mount(oneNamedPanel('Scratch'));
+    const tabs = await otherTabs(user, tree);
+
+    expect(within(tabs).getByTestId('menu-item-New Tab')).toBeVisible();
+    expect(within(tabs).queryByTestId('menu-item-Tab 1')).toBeNull();
+  });
+
+  it('New Tab opens the file in a new tab, as an editor, through the tab strip’s route', async () => {
+    const opened = vi.fn();
+    registerFileInNewTab(opened);
+    const { user, tree } = await mount(oneNamedPanel('Scratch'));
+    const tabs = await otherTabs(user, tree);
+
+    await user.click(within(tabs).getByTestId('menu-item-New Tab'));
+
+    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    expect(opened).toHaveBeenCalledWith(`${ROOT_FOLDER}/note.txt`, { view: 'editor', flash: true });
   });
 
   it('names the other tab, and only the other tab', async () => {
@@ -593,6 +606,7 @@ describe('Other Tab lists the tabs a file could go to instead (006 FR-030)', () 
     const docs = within(tabs).getByTestId('menu-item-Docs');
     expect(docs, 'the row stays on the menu — a vanished row teaches nobody why').toBeVisible();
     expect(isDisabled(docs)).toBe(true);
+    expect(isDisabled(within(tabs).getByTestId('menu-item-New Tab'))).toBe(true);
   });
 });
 
@@ -615,7 +629,7 @@ describe('a file the editor refuses as binary is offered no editor target (#719)
     return screen.findByTestId('submenu-Open In');
   }
 
-  const EDITOR_ROWS = ['menu-item-New Editor', 'menu-item-Last Active Editor', 'menu-item-Current Editor', 'menu-item-Other Tab'];
+  const EDITOR_ROWS = ['menu-item-New Editor', 'menu-item-Last Active Editor', 'menu-item-Current Editor', 'menu-item-Tab'];
   const BINARY = { action: 'refuse', reason: 'binary' };
 
   it.each(['report.pdf', 'blob.dat'])('%s: Open In lists no editor target', async (name) => {
