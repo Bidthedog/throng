@@ -13,7 +13,7 @@
  *
  * ANTI-VACUITY: each "at the top" case begins from a body scrolled to page 3, so a body that carries the place over fails.
  */
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PreviewBodyProps } from '../../src/renderer/preview/provider-view.js';
@@ -138,6 +138,62 @@ describe('a PDF preview\'s place belongs to a history entry for one file (FR-184
     show(refreshed);
     await waitFor(() => expect(openPdf).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(pageOf(refreshed)).toBe(3));
+  });
+
+  describe('refreshed with the pages laid out', () => {
+    // Five pages of 400 px, 12 px apart, in a view tall enough to hold one and a half: the page the reader is told of is the
+    // one across the middle of the view, which starts below its top edge for much of the way down.
+    const props = ['offsetTop', 'offsetHeight', 'clientHeight'] as const;
+    const originals = props.map((p) => [p, Object.getOwnPropertyDescriptor(p === 'clientHeight' ? Element.prototype : HTMLElement.prototype, p)!] as const);
+    const pageNo = (el: Element): number => Number(el.getAttribute('data-pdf-page') ?? 0);
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, 'offsetTop', { configurable: true, get(this: Element) { return pageNo(this) > 0 ? 12 + (pageNo(this) - 1) * 412 : 0; } });
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: Element) { return pageNo(this) > 0 ? 400 : 0; } });
+      Object.defineProperty(Element.prototype, 'clientHeight', { configurable: true, get: () => 600 });
+    });
+    afterEach(() => {
+      for (const [p, d] of originals) Object.defineProperty(p === 'clientHeight' ? Element.prototype : HTMLElement.prototype, p, d);
+    });
+
+    it.each([0, 5, 250, 418, 700, 1_000])('keeps the scroll position at %i px through every refresh', async (top) => {
+      let rev = 1;
+      const at = (): PreviewBodyProps => A({ content: { kind: 'resource', url: `throng-preview://source/p1?rev=${rev}` } });
+      const a = at();
+      mount(a);
+      await waitFor(() => expect(pageOf(a)).toBe(1));
+      scrollTop = top;
+      fireEvent.scroll(document.querySelector('.preview-pdf')!);
+      await act(() => new Promise((done) => setTimeout(done, 50)));
+      for (rev = 2; rev <= 4; rev++) {
+        const next = at();
+        show(next);
+        await waitFor(() => expect(next.onDrawn).toHaveBeenCalled());
+        await waitFor(() => expect(openPdf).toHaveBeenCalledTimes(rev));
+        await act(() => new Promise((done) => setTimeout(done, 20)));
+        expect(scrollTop).toBeCloseTo(top, 3);
+      }
+    });
+
+    it('keeps where the reader has scrolled to while the file was being read', async () => {
+      const a = A();
+      mount(a);
+      await waitFor(() => expect(pageOf(a)).toBe(1));
+      scrollTop = 700;
+      let finish = (): void => {};
+      const held = new Promise<void>((done) => (finish = done));
+      const next = A({
+        content: { kind: 'resource', url: 'throng-preview://source/p1?rev=2' },
+        readSource: () => held.then(() => ({ ok: true as const, bytes: BYTES, mime: 'application/pdf' })),
+      });
+      show(next);
+      scrollTop = 900;
+      await act(async () => {
+        finish();
+        await new Promise((done) => setTimeout(done, 20));
+      });
+      expect(openPdf).toHaveBeenCalledTimes(2);
+      expect(scrollTop).toBeCloseTo(900, 3);
+    });
   });
 
   it('a file renamed in place (the same navigation) keeps the reader where they are', async () => {
