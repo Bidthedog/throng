@@ -168,6 +168,17 @@ function frameMapping(range: Range, panelDoc: Document): ((rect: DOMRectReadOnly
 type Clip = { left: number; right: number; top: number; bottom: number };
 const OPEN: Clip = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
 
+/**
+ * A scroller that holds parts of itself still over what scrolls (a grid's column letters and row numbers, its locked first
+ * row and column) says how much they cover of its top and left in `data-covered-top` and `data-covered-left`, in CSS
+ * pixels; an element inside it that is itself held there, and so is never behind them, carries `data-held="top"` or
+ * `"left"`. An outline lies above the content, so one behind a held part is cut as the part hides its text.
+ */
+function coveredBy(el: Element, side: 'top' | 'left', held: ReadonlySet<string>): number {
+  if (held.has(side)) return 0;
+  return Number((el as HTMLElement).dataset?.[side === 'top' ? 'coveredTop' : 'coveredLeft'] ?? 0);
+}
+
 /** What `el` clips its content to, on the axes it clips; `null` when it clips neither. A frame clips to its own box. */
 function clipOf(el: Element): Clip | null {
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
@@ -206,17 +217,20 @@ function visibleClip(range: Range, host: HTMLElement, cache: Map<Element, Clip |
     if (node === null) return OPEN;
   }
   let clip = OPEN;
+  const held = new Set<string>();
   for (let el = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null); el !== null && el !== host; el = el.parentElement) {
     let own = cache.get(el);
     if (own === undefined) {
       own = clipOf(el);
       cache.set(el, own);
     }
+    const side = (el as HTMLElement).dataset?.held;
+    if (side !== undefined) held.add(side);
     if (own === null) continue;
     clip = {
-      left: Math.max(clip.left, own.left),
+      left: Math.max(clip.left, own.left + coveredBy(el, 'left', held)),
       right: Math.min(clip.right, own.right),
-      top: Math.max(clip.top, own.top),
+      top: Math.max(clip.top, own.top + coveredBy(el, 'top', held)),
       bottom: Math.min(clip.bottom, own.bottom),
     };
   }

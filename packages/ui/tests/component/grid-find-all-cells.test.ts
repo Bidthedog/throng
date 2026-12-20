@@ -11,7 +11,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataGrid, type DataGridProps } from '../../src/renderer/grid/data-grid.js';
-import { createPreviewSearchController, type HighlightPainter } from '../../src/renderer/preview/preview-search.js';
+import { createPreviewSearchController, type HighlightPainter, type MatchFrame } from '../../src/renderer/preview/preview-search.js';
 
 const MODES = { caseSensitive: false, wholeWord: false };
 
@@ -146,5 +146,86 @@ describe('Find in a grid searches every cell, drawn or not (#875)', () => {
   it('a match cannot span two cells', () => {
     const g = mountGrid([], { getCell: (r, c) => (r === 0 && c === 0 ? 'ab' : r === 0 && c === 1 ? 'cd' : 'x') });
     expect(g.controller.setQuery('bc', MODES)).toEqual({ current: 0, total: 0 });
+  });
+});
+
+/**
+ * A match's outline is drawn in a layer above the grid, so a cell that scrolls behind a part the grid holds still has its
+ * outline cut there. jsdom lays nothing out: each cell's text is given the box the grid's own sizes put it at.
+ */
+describe('match outlines behind the parts a grid holds still', () => {
+  const COL = 120;
+  const px = (el: Element | null, prop: 'width' | 'height'): number => Number.parseFloat((el as HTMLElement).style[prop]);
+
+  function outlined(over: Partial<DataGridProps>, scroll: (rowH: number) => { top: number; left: number }) {
+    const { container } = render(
+      createElement('div', null, createElement(DataGrid, {
+        testId: 'grid', rowCount: 60, colCount: 40, getCell: () => 'needle', editable: false, columnWidths: {}, onColumnWidthChange: () => {}, zoom: 1, ...over,
+      })),
+    );
+    const root = screen.getByTestId('grid');
+    const scroller = root.querySelector<HTMLElement>('.data-grid__scroller')!;
+    const corner = root.querySelector('[data-grid-corner]');
+    const gutterW = px(corner, 'width');
+    const headerH = px(corner, 'height');
+    const rowH = px(root.querySelector('[data-grid-cell][data-row="1"]')!.closest('[role="row"]'), 'height');
+    const pos = scroll(rowH);
+    Object.defineProperty(scroller, 'scrollTop', { get: () => pos.top, set: () => {}, configurable: true });
+    Object.defineProperty(scroller, 'scrollLeft', { get: () => pos.left, set: () => {}, configurable: true });
+    Object.defineProperty(scroller, 'clientWidth', { get: () => 800, configurable: true });
+    Object.defineProperty(scroller, 'clientHeight', { get: () => 600, configurable: true });
+    scroller.style.overflowX = 'auto';
+    scroller.style.overflowY = 'auto';
+    act(() => void fireEvent.scroll(scroller));
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0, toJSON: () => '' });
+    // A cell's text fills its row's height and starts 10 px into its column, 30 px wide.
+    rangeProto['getClientRects'] = function (this: Range) {
+      const cell = this.startContainer.parentElement!.closest<HTMLElement>('[data-grid-cell]')!;
+      const [row, col] = [Number(cell.dataset['row']), Number(cell.dataset['col'])];
+      const left = gutterW + 10 + (over.lockFirstColumn && col === 0 ? 0 : col * COL - pos.left);
+      const top = headerH + (over.lockFirstRow && row === 0 ? 0 : row * rowH - pos.top);
+      return [{ left, top, right: left + 30, bottom: top + rowH, width: 30, height: rowH, x: left, y: top }];
+    };
+    let frames: MatchFrame[] = [];
+    const controller = createPreviewSearchController({
+      host: () => container as HTMLElement,
+      painter: recordingPainter(),
+      frames: { paint: (f) => void (frames = f), clear: () => void (frames = []) },
+    });
+    controller.restore('needle', MODES, null);
+    /** The outlines, measured from the first row and column's place. */
+    return { rowH, frames: frames.map((f) => ({ x: f.left - gutterW, y: f.top - headerH, width: f.width, height: f.height, cut: f.cut })) };
+  }
+
+  afterEach(() => {
+    delete rangeProto['getClientRects'];
+  });
+
+  it('draws none over the locked first column, cuts one at its edge, and keeps the column’s own', () => {
+    const { frames } = outlined({ lockFirstColumn: true }, () => ({ top: 0, left: 145 }));
+    const row = frames.filter((f) => f.y === 0).sort((a, b) => a.x - b.x);
+    // Column B (x -15) is gone; column C's text (x 105 to 135) shows from the locked column's edge at 120.
+    expect(row.slice(0, 3)).toEqual([
+      { x: 10, y: 0, width: 30, height: expect.any(Number), cut: undefined },
+      { x: 120, y: 0, width: 15, height: expect.any(Number), cut: { left: true } },
+      { x: 225, y: 0, width: 30, height: expect.any(Number), cut: undefined },
+    ]);
+  });
+
+  it('draws none over the locked first row, cuts one at its edge, and keeps the row’s own', () => {
+    const { rowH, frames } = outlined({ lockFirstRow: true }, (h) => ({ top: h * 1.5, left: 0 }));
+    const col = frames.filter((f) => f.x === 10).sort((a, b) => a.y - b.y);
+    expect(col.slice(0, 3)).toEqual([
+      { x: 10, y: 0, width: 30, height: rowH, cut: undefined },
+      { x: 10, y: rowH, width: 30, height: rowH / 2, cut: { top: true } },
+      { x: 10, y: rowH * 1.5, width: 30, height: rowH, cut: undefined },
+    ]);
+  });
+
+  it('draws none over the column letters or the row numbers, with nothing locked', () => {
+    const { rowH, frames } = outlined({}, (h) => ({ top: h / 2, left: 20 }));
+    expect(Math.min(...frames.map((f) => f.x))).toBe(0);
+    expect(Math.min(...frames.map((f) => f.y))).toBe(0);
+    expect(frames.find((f) => f.x === 0 && f.y === 0)).toEqual({ x: 0, y: 0, width: 20, height: rowH / 2, cut: { left: true, top: true } });
   });
 });
