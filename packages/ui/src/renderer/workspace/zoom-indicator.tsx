@@ -1,6 +1,7 @@
 /**
- * #486 (054 manual test change request, 2026-10-13) — the zoom a step left, as a percentage, in the top-right of
- * whatever zoomed: an editor or preview panel, or a diagram's own box. It fades in, holds for
+ * #486 (054 manual test change request, 2026-10-13) — the zoom a step left, as a percentage, in the bottom-left of
+ * whatever zoomed: an editor or preview panel, or a diagram's own box. The find bar has the top-right and a view's
+ * controls the top-left. It fades in, holds for
  * {@link ZOOM_INDICATOR_HOLD_MS}, and fades out slowly (`theme.css`, `.zoom-indicator`), as a browser's does. A
  * further step while it shows updates the figure and restarts the hold, so a run of wheel steps keeps it up.
  *
