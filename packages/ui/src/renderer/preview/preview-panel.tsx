@@ -244,6 +244,7 @@ import {
 } from './copy.js';
 import { caretBrowsingOffered, caretBrowsingOn, toggleCaretBrowsing } from './caret-browsing.js';
 import { isKeyboardMenu } from '../workspace/keyboard-menu.js';
+import { trackKeyboardScroll } from '../common/input-modality.js';
 import { caretCopyAnchor } from '../common/caret-selection.js';
 import { showCopiedFlyout } from '../common/copied-flyout.js';
 import { LinkTargetPopover } from '../common/link-target-popover.js';
@@ -2119,6 +2120,22 @@ export function PreviewPanel({
    * leading is marked where it asks the editor to follow (`onTopLineChange`). The first line seen is only recorded.
    */
   const syncMarkSrc = useMemo(() => (syncing && parentId !== null ? syncMarkSource(parentId) : null), [syncing, parentId]);
+  /** Whether a key made the latest scroll of either view: the pair keeps in step, and nothing is marked. */
+  const keyboardScrolls = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    if (!syncing) return;
+    const input = trackKeyboardScroll(window);
+    keyboardScrolls.current = input.keyboard;
+    return () => {
+      input.stop();
+      keyboardScrolls.current = () => false;
+    };
+  }, [syncing]);
+  /** One of the pair scrolled: mark the place once scrolling stops, or drop any mark when the keyboard moved it. */
+  const markWhenSettled = useCallback((editor: string, lineAt: () => number | null): void => {
+    if (keyboardScrolls.current()) clearSyncMark(editor);
+    else settleSyncMark(editor, lineAt, highlightMsRef.current);
+  }, []);
   const lastEditorLine = useRef<EditorTopLine | null>(null);
   useEffect(() => {
     const seen = lastEditorLine.current;
@@ -2127,16 +2144,16 @@ export function PreviewPanel({
     if (parentTop.fromSync || seen.line === parentTop.line) return;
     // 073 FR-033g — nothing is drawn while scrolling continues; the mark is made 300 ms after the last scroll, from
     // where the editor is THEN. 073 FR-033e — its centre line, not its top (sync itself keys on the top).
-    settleSyncMark(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null, highlightMsRef.current);
-  }, [parentTop, parentId, syncing]);
+    markWhenSettled(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null);
+  }, [parentTop, parentId, syncing, markWhenSettled]);
   // 081 FR-032 (R7) — a scroll that moved the editor's centre but not its top line (inside a wrapped line) marks too.
   useEffect(() => {
     if (!syncing || parentId === null) return;
     return subscribeEditorScrolled(parentId, () => {
       if (lastEditorLine.current === null) return;
-      settleSyncMark(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null, highlightMsRef.current);
+      markWhenSettled(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null);
     });
-  }, [parentId, syncing]);
+  }, [parentId, syncing, markWhenSettled]);
   // A click on an editor line flashes it here and there: the caret it placed anchors this view, so its line is the place.
   useEffect(() => {
     if (!syncing || parentId === null) return;
@@ -2271,9 +2288,9 @@ export function PreviewPanel({
     // 073 FR-033e — the mark names the line at the CENTRE of this view; sync itself keyed on the top.
     // 073 FR-033g — drawn once scrolling has stopped for 300 ms, at the latest place this view reported.
     // 081 FR-032 — a blank line there names the next non-blank line of the text drawn, or the previous one at its end.
-    settleSyncMark(editor, () => drawnSyncLine(stateRef.current?.content, centreLine ?? line), highlightMsRef.current);
+    markWhenSettled(editor, () => drawnSyncLine(stateRef.current?.content, centreLine ?? line));
     return true;
-  }, []);
+  }, [markWhenSettled]);
 
   /** The reader clicked a row here: the editor shows the line it is, and both flash it. */
   const onLineClick = useCallback((line: number): void => {
