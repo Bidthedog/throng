@@ -2370,6 +2370,7 @@ if (isPrimaryInstance)
     dirtyChanged: (panelId, dirty) => previewService?.dirtyChanged(panelId, dirty),
     gridHeirFor: (panelId) => previewService?.gridHeirFor(panelId),
     handedOver: (from, to) => previewService?.handedOver(from, to),
+    linkedChanged: (panelId) => previewService?.linkedChanged(panelId),
   };
   /*
    * 044 US7 — the ONE owner of every editor and preview panel's navigation history (Principle XI,
