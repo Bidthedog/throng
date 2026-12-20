@@ -654,6 +654,9 @@ focus lands on the target, then presses the way back.
   to the first. Opening Find, typing in it and changing its options each start a search. Next and Previous go on from the
   current match, wherever the selection has moved. From the sheet's first cell its column names are searched first.
   Maintainer, 2026-12-20.
+- **FR-116**: A Refresh MUST NOT move any preview, however often it is asked for, at any zoom, and whenever what it reloads
+  arrives. A redraw because the file changed keeps the place the same way. The reader, or anything that moves the view,
+  ends the hold. Maintainer, 2026-12-20.
 
 ### Key Entities
 
