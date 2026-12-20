@@ -665,6 +665,9 @@ focus lands on the target, then presses the way back.
   the grid was edited first it holds the document and the editor joins it; the first editor to join is then that preview's
   editor, for scrolling and for Open in Editor. Supersedes 073's `parent` being `null` while a run follows a grid
   document (`contracts/preview-ipc-073.md`): that is so only while no editor has joined. Maintainer, 2026-12-20.
+- **FR-119**: A panel changing width MUST NOT put a Markdown preview and its editor out of step, during the drag or after
+  it: the preview keeps the place at its top, or the caret's content at the caret's height while the caret is on screen,
+  and never moves the editor. Extends 044 FR-113 and FR-121. Maintainer, 2026-12-20.
 
 ### Key Entities
 
