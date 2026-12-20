@@ -45,6 +45,31 @@ export function keyOfInput(e: Event): string | undefined {
   return typeof detail?.key === 'string' ? detail.key : undefined;
 }
 
+/**
+ * Whether the latest input that can scroll a view was a key. A scroll event does not say what caused it, so this remembers:
+ * any key but a lone modifier (Find Next scrolls from the find bar, outside the view) against the wheel, a touch or a
+ * press, which includes one on a scrollbar. Heard in the window's capture phase, before any view acts on it.
+ */
+export function trackKeyboardScroll(win: Window): { keyboard(): boolean; stop(): void } {
+  let keyboard = false;
+  const onKey = (e: KeyboardEvent): void => {
+    if (!MODIFIERS.has(e.key)) keyboard = true;
+  };
+  const onPointer = (): void => {
+    keyboard = false;
+  };
+  const pointerEvents = ['wheel', 'pointerdown', 'touchmove'] as const;
+  win.addEventListener('keydown', onKey, true);
+  for (const type of pointerEvents) win.addEventListener(type, onPointer, { capture: true, passive: true });
+  return {
+    keyboard: () => keyboard,
+    stop: () => {
+      win.removeEventListener('keydown', onKey, true);
+      for (const type of pointerEvents) win.removeEventListener(type, onPointer, true);
+    },
+  };
+}
+
 export interface InputModality {
   /** Whether the last input in the document was a pointer press. */
   pointer(): boolean;

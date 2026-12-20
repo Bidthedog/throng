@@ -672,6 +672,10 @@ focus lands on the target, then presses the way back.
   record starts on in the editor, as FR-117 does from the editor. When that line is out of view the editor scrolls as far
   as it must to show it, and the grid stays where it is. A drag over several rows, a Shift or Ctrl (Cmd) click and a
   selection moved with the keyboard flash nothing. Maintainer, 2026-12-20.
+- **FR-121**: The scroll-sync highlight MUST show only after a scroll made with the pointer (the wheel, a touch or the
+  scrollbar) or a click (FR-117, FR-120). A key that scrolls either view (Home, End, Page Up, Page Down, the arrows, Find
+  Next, typing) keeps the pair in step, shows no highlight, and takes down one still showing. Narrows 073 FR-033d and
+  FR-033g, which marked every scroll. Maintainer, 2026-12-20.
 
 ### Key Entities
 
