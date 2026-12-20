@@ -1088,7 +1088,7 @@ How long the Synchronise Scrolling highlight shows after a scroll or a click. 0 
 
 **Default:** 1.5 s (1,500 ms) · **Values:** 0 – 10 s, step 0.5 s; 0 – 60,000 ms in the box
 
-How long the soft highlight stays on the place a preview and its editor are in step at after Synchronise Scrolling moves one with the other, in both views, before it fades out. Click a line in the editor and the same highlight marks that line and its content in the preview. `0` shows no highlight at all. A visual guide only: scrolling is kept in step either way.
+How long the soft highlight stays on the place a preview and its editor are in step at after Synchronise Scrolling moves one with the other, in both views, before it fades out. Click a line in the editor and the same highlight marks that line and its content in the preview. Clicking a cell or row number in a CSV preview marks the row and its line in the editor, which scrolls if the line is out of view. `0` shows no highlight at all. A visual guide only: scrolling is kept in step either way.
 
 #### Markdown
 

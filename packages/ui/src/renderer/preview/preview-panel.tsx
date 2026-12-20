@@ -256,6 +256,7 @@ import {
   editorTopLineOf,
   editorCentreLineOf,
   requestEditorTopLine,
+  revealEditorLine,
   subscribeEditorClicked,
   subscribeEditorScrolled,
   useEditorCaret,
@@ -2274,6 +2275,17 @@ export function PreviewPanel({
     return true;
   }, []);
 
+  /** The reader clicked a row here: the editor shows the line it is, and both flash it. */
+  const onLineClick = useCallback((line: number): void => {
+    const current = stateRef.current;
+    const editor = current?.parent?.panelId;
+    if (!syncingRef.current || editor === undefined) return;
+    // The text drawn is behind the editor's, so its line numbers may name other lines there.
+    if (isBehind(drawnLines.current, current, editorDocLinesOf(editor))) return;
+    revealEditorLine(editor, line);
+    flashSyncMark(editor, line, highlightMsRef.current);
+  }, []);
+
   /**
    * FR-121e, FR-121h — how the body treats the place the store holds (data-model §15.2). 048 FR-084 refines
    * FR-121h: a place this view kept when its tab was hidden is its own, and comes back as it stands.
@@ -2848,6 +2860,7 @@ export function PreviewPanel({
             syncEcho={syncEcho}
             syncCaret={syncCaret}
             onTopLineChange={onTopLineChange}
+            onLineClick={onLineClick}
             onTopLineRead={onTopLineRead}
             syncMarkSource={syncMarkSrc}
             placePolicy={placePolicy}

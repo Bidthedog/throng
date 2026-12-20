@@ -8,7 +8,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { attachEditorScrollRelay, type EditorScrollRelay } from '../../src/renderer/editor/editor-scroll-relay.js';
-import { __resetEditorScrollStore, subscribeEditorClicked } from '../../src/renderer/editor/editor-scroll-store.js';
+import { __resetEditorScrollStore, revealEditorLine, subscribeEditorClicked } from '../../src/renderer/editor/editor-scroll-store.js';
 
 let view: EditorView;
 let relay: EditorScrollRelay;
@@ -62,6 +62,23 @@ it('reports nothing for a keyboard move, a drag selection, several carets, or a 
   click(() => view.dispatch({ selection: { anchor: 0, head: 6 } }));
   click(() => view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(6)]) }));
   expect(heard).not.toHaveBeenCalled();
+});
+
+it('scrolls to a line a preview asks to have shown only while that line is out of view', () => {
+  vi.spyOn(view.scrollDOM, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 160, height: 60 } as DOMRect);
+  vi.spyOn(view, 'documentTop', 'get').mockReturnValue(100);
+  vi.spyOn(view, 'defaultLineHeight', 'get').mockReturnValue(20);
+  // Four lines of 20px; the view shows the first three.
+  vi.spyOn(view, 'lineBlockAt').mockImplementation((pos) => {
+    const top = (view.state.doc.lineAt(pos).number - 1) * 20;
+    return { top, bottom: top + 20 } as ReturnType<EditorView['lineBlockAt']>;
+  });
+  relay.ready();
+  const dispatch = vi.spyOn(view, 'dispatch').mockImplementation(() => {});
+  revealEditorLine('ed-1', 2);
+  expect(dispatch).not.toHaveBeenCalled();
+  revealEditorLine('ed-1', 3);
+  expect(dispatch).toHaveBeenCalledTimes(1);
 });
 
 it('reports nothing once the view is gone', () => {

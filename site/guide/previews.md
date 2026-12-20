@@ -49,7 +49,8 @@ the same height, and keeps it there as you type and save.
 2. Click a line: the preview brings its content into view, and a highlight shows on both for a moment. Moving to a line with the arrow keys brings its content into view too.
 3. Type and save: the content you are editing stays where it is in the preview.
 4. Scroll the editor until the caret is off screen, and the preview follows the editor's top line instead.
-5. Click **Open in Editor** in the preview to jump back to the source.
+5. In a CSV preview, click a cell or a row number: its line in the editor comes into view, and the highlight shows on both.
+6. Click **Open in Editor** in the preview to jump back to the source.
 
 A Markdown or HTML preview also redraws an image it shows when that image file changes on disk, and shows
 its missing-image state when the file is deleted. You keep your place in the page.
