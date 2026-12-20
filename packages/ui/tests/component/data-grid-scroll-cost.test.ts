@@ -194,3 +194,70 @@ describe.each([
     expect(f.cellRenders).toBeLessThanOrEqual(f.cellsAdded);
   }, 120_000);
 });
+
+/**
+ * The browser paints a scroll once its event has been handled. A scroll past every row or column drawn (the scrollbar's
+ * thumb dragged, a key to the far end) therefore has to draw where it lands inside that event, or the frame painted is
+ * an empty grid. The event is dispatched outside `act`, which would draw what the browser had not yet.
+ */
+describe('a scroll past everything drawn', () => {
+  async function jump(axis: 'top' | 'left', to: number, wrap = false) {
+    const pos = { top: 0, left: 0 };
+    let commits = 0;
+    let nested = 0;
+    const view = render(
+      createElement(
+        Profiler,
+        { id: 'j', onRender: (_id: string, phase: string) => void ((commits += 1), phase === 'nested-update' && (nested += 1)) },
+        createElement(DataGrid, {
+          testId: 'j', rowCount: 10_000, colCount: 200, getCell: cellText, editable: true, columnWidths: {}, zoom: 1, wrap, onColumnWidthChange: () => {},
+        }),
+      ),
+    );
+    await frame();
+    const scroller = view.container.querySelector<HTMLElement>('.data-grid__scroller')!;
+    Object.defineProperty(scroller, 'scrollTop', { get: () => pos.top, set: (v: number) => void (pos.top = v), configurable: true });
+    Object.defineProperty(scroller, 'scrollLeft', { get: () => pos.left, set: (v: number) => void (pos.left = v), configurable: true });
+    commits = nested = 0;
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const was = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      pos[axis] = to;
+      scroller.dispatchEvent(new Event('scroll'));
+      const cells = [...view.container.querySelectorAll<HTMLElement>('[data-grid-cell]')];
+      const at = (key: 'row' | 'col'): number[] => cells.map((c) => Number(c.dataset[key]));
+      return { firstRow: Math.min(...at('row')), lastRow: Math.max(...at('row')), firstCol: Math.min(...at('col')), lastCol: Math.max(...at('col')), commits, nested };
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = was;
+      await frame();
+      view.unmount();
+    }
+  }
+
+  it('down: the rows it lands on are drawn before the event ends', async () => {
+    const d = await jump('top', 5000 * ROW);
+    expect(d.firstRow).toBeLessThanOrEqual(5000);
+    expect(d.firstRow).toBeGreaterThan(4900);
+    expect(d.lastRow).toBeGreaterThan(5020);
+    expect(d.commits).toBe(1);
+  });
+
+  it('down with Wrap on: drawn once, at their own heights', async () => {
+    const d = await jump('top', 5000 * ROW, true);
+    expect(d.firstRow).toBeGreaterThan(1000);
+    expect(d.commits).toBe(1);
+    expect(d.nested).toBe(0);
+  });
+
+  it('sideways: the columns it lands on are drawn before the event ends', async () => {
+    const d = await jump('left', 100 * 120);
+    expect(d.firstCol).toBeLessThanOrEqual(100);
+    expect(d.firstCol).toBeGreaterThan(80);
+    expect(d.lastCol).toBeGreaterThan(104);
+  });
+
+  it('a step that stays within what is drawn is left to the browser’s own batching', async () => {
+    expect((await jump('top', 3 * ROW)).commits).toBe(0);
+  });
+});
