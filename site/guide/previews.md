@@ -46,7 +46,7 @@ stays in view in both. While the caret is on screen in the editor, the preview s
 the same height, and keeps it there as you type and save.
 
 1. Open the file in an editor, and its preview in a panel beside it.
-2. Click a line, or move to it with the arrow keys: the preview brings that line's content into view.
+2. Click a line: the preview brings its content into view, and a highlight shows on both for a moment. Moving to a line with the arrow keys brings its content into view too.
 3. Type and save: the content you are editing stays where it is in the preview.
 4. Scroll the editor until the caret is off screen, and the preview follows the editor's top line instead.
 5. Click **Open in Editor** in the preview to jump back to the source.

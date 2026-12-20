@@ -1084,11 +1084,11 @@ Scrolling either panel scrolls the other, block by block, so the paragraph you a
 
 `editor.previews.syncHighlightMs`
 
-How long the highlight shows after Synchronise Scrolling moves a preview or editor. 0 shows none.
+How long the Synchronise Scrolling highlight shows after a scroll or a click. 0 shows none.
 
 **Default:** 1.5 s (1,500 ms) · **Values:** 0 – 10 s, step 0.5 s; 0 – 60,000 ms in the box
 
-How long the soft highlight stays on the place a preview and its editor are in step at after Synchronise Scrolling moves one with the other, in both views, before it fades out. `0` shows no highlight at all. A visual guide only: scrolling is kept in step either way.
+How long the soft highlight stays on the place a preview and its editor are in step at after Synchronise Scrolling moves one with the other, in both views, before it fades out. Click a line in the editor and the same highlight marks that line and its content in the preview. `0` shows no highlight at all. A visual guide only: scrolling is kept in step either way.
 
 #### Markdown
 

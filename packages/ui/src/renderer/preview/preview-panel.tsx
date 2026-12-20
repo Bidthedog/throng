@@ -250,12 +250,13 @@ import { LinkTargetPopover } from '../common/link-target-popover.js';
 import { PreviewStatusBar } from './preview-status-bar.js';
 import { toggleSyncScroll } from './sync-scroll-toggle.js';
 import { toggleFrontMatter } from './front-matter-toggle.js';
-import { clearSyncMark, settleSyncMark, syncMarkSource } from './sync-mark-store.js';
+import { clearSyncMark, flashSyncMark, settleSyncMark, syncMarkSource } from './sync-mark-store.js';
 import {
   editorDocLinesOf,
   editorTopLineOf,
   editorCentreLineOf,
   requestEditorTopLine,
+  subscribeEditorClicked,
   subscribeEditorScrolled,
   useEditorCaret,
   useEditorDocLines,
@@ -2134,6 +2135,11 @@ export function PreviewPanel({
       if (lastEditorLine.current === null) return;
       settleSyncMark(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null, highlightMsRef.current);
     });
+  }, [parentId, syncing]);
+  // A click on an editor line flashes it here and there: the caret it placed anchors this view, so its line is the place.
+  useEffect(() => {
+    if (!syncing || parentId === null) return;
+    return subscribeEditorClicked(parentId, (line) => flashSyncMark(parentId, line, highlightMsRef.current));
   }, [parentId, syncing]);
   useEffect(() => {
     if (!syncing || parentId === null) return;
