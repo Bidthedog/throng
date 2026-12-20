@@ -435,9 +435,9 @@ export function PdfBody({
     const scroller = scrollerRef.current;
     const el = pageEls.current.get(page);
     let offset = 0;
-    if (scroller !== null && el !== undefined && el.offsetHeight > 0) {
-      offset = Math.min(1, Math.max(0, (scroller.scrollTop - el.offsetTop) / el.offsetHeight));
-    }
+    // The page is the one across the middle of the view, so its top can be below the view's own: the offset is then
+    // negative. Held at 0 it put that page's top at the top of the view, and every refresh moved the reader down.
+    if (scroller !== null && el !== undefined && el.offsetHeight > 0) offset = (scroller.scrollTop - el.offsetTop) / el.offsetHeight;
     return { page, offset };
   }, []);
   useEffect(() => {
@@ -594,7 +594,15 @@ export function PdfBody({
       enginePages.current.clear();
       drawn.current.clear();
       setDrawing(new Set());
-      setSizes(first === null ? {} : { 1: { width: first.width, height: first.height } });
+      // Read again now: the reader may have scrolled since the reload began.
+      const kept = !navigated && pageEls.current.size > 0;
+      if (kept) restoreTo.current = capture();
+      // A reload keeps the sizes its pages had until each is drawn again. Taken for the first page's size meanwhile, a page
+      // of another size above the reader changed height twice, and moved what they were reading.
+      setSizes((s) => {
+        const next = kept ? { ...s } : {};
+        return first === null ? next : { ...next, 1: { width: first.width, height: first.height } };
+      });
       setLinks({});
       linkCache.current.clear();
       pendingLink.current = null;
@@ -632,7 +640,7 @@ export function PdfBody({
       const el = pageEls.current.get(page);
       const scroller = scrollerRef.current;
       if (el !== undefined && scroller !== null && el.offsetHeight > 0) {
-        scroller.scrollTop = el.offsetTop + Math.min(1, Math.max(0, target.offset)) * el.offsetHeight;
+        scroller.scrollTop = el.offsetTop + target.offset * el.offsetHeight;
       } else el?.scrollIntoView({ block: 'start' });
     }
   }, [loaded]);
