@@ -615,6 +615,9 @@ focus lands on the target, then presses the way back.
   in briefly when it is first drawn, except for a reader who asked for reduced motion, and MUST NOT when it redraws.
   Supersedes in part 074 FR-065c's delay from the start of the page's paint and its centring in the placeholder.
   Maintainer, 2026-12-20.
+- **FR-106**: The zoom percentage of a panel or drawing MUST show in the bottom-left corner of what zoomed, above its
+  status bar and horizontal scrollbar, so the find bar neither covers it nor sits under it. Supersedes the top-right
+  corner of 054 FR-046n and 074 FR-031g. Maintainer, 2026-12-20.
 
 ### Key Entities
 

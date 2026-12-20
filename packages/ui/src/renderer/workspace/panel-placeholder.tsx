@@ -1362,11 +1362,6 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
           ) : null}
         </span>
       </div>
-      {showsZoomIndicator ? (
-        <div className="panel-box__zoom-anchor" inert={modalOpen || undefined} data-panel-modal-inert={panel.id}>
-          <ZoomIndicator percent={zoomFactor(zoomLevel) * 100} cue={zoomCue} testId={`panel-zoom-indicator-${panel.id}`} />
-        </div>
-      ) : null}
       <div
         className="panel-box__body"
         data-testid={`panel-body-${panel.id}`}
@@ -1390,6 +1385,11 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
           <PanelBody panel={panel} tabId={tabId} onDestroy={() => void destroyPanel()} />
         </PanelErrorBoundary>
       </div>
+      {showsZoomIndicator ? (
+        <div className="panel-box__zoom-anchor" inert={modalOpen || undefined} data-panel-modal-inert={panel.id}>
+          <ZoomIndicator percent={zoomFactor(zoomLevel) * 100} cue={zoomCue} testId={`panel-zoom-indicator-${panel.id}`} />
+        </div>
+      ) : null}
       {showZones ? (
         <div className="edge-zones">
           {EDGES.map((edge) => (
