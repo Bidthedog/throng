@@ -140,6 +140,28 @@ describe('the editor scrolls, the CSV follows (FR-033c, FR-113)', () => {
   });
 });
 
+describe('a click on a row names its line', () => {
+  const at = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector)!;
+
+  it('on a cell or a row number, as the first line of that record', () => {
+    const onLineClick = vi.fn();
+    mount(multi(60), { syncLine: 0, onLineClick });
+    fireEvent.click(at('[data-grid-cell][data-row="2"][data-col="0"]'));
+    fireEvent.click(at('[data-grid-rowheader][data-row="5"]')); // record 3 spans lines 3 – 5, so record 5 starts on line 7
+    expect(onLineClick.mock.calls).toEqual([[2], [7]]);
+  });
+
+  it('and not on a column header, the empty row after the last record, or with Shift or Ctrl held', () => {
+    const onLineClick = vi.fn();
+    mount(plain(6), { syncLine: 0, onLineClick });
+    fireEvent.click(at('[data-grid-colheader]'));
+    fireEvent.click(at('[data-grid-cell][data-row="6"][data-col="0"]'));
+    fireEvent.click(at('[data-grid-cell][data-row="2"][data-col="0"]'), { shiftKey: true });
+    fireEvent.click(at('[data-grid-cell][data-row="2"][data-col="0"]'), { ctrlKey: true });
+    expect(onLineClick).not.toHaveBeenCalled();
+  });
+});
+
 describe('#854 — the caret on screen in the editor anchors the grid', () => {
   const caret = (line: number, ratio: number, echo = false) => ({ line, ratio, echo });
 

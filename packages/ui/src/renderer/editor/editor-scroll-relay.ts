@@ -59,6 +59,7 @@ import {
   noteEditorScrolled,
   publishEditorDocLines,
   registerEditorCentreReader,
+  registerEditorRevealer,
   publishEditorTopLine,
   registerEditorScroller,
   type TopLineView,
@@ -195,6 +196,16 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
     disarm();
   };
 
+  /** Scroll because a preview asked: what this view then publishes is an echo, which no preview follows. */
+  const scrollForPreview = (effects: StateEffect<unknown>): void => {
+    if (lapseFrame !== null) frames.caf(lapseFrame);
+    armed = true;
+    scrolledSinceDispatch = false;
+    scrollTopAtDispatch = view.scrollDOM.scrollTop;
+    view.dispatch({ effects });
+    lapseFrame = frames.raf(() => lapseCheck(false));
+  };
+
   const apply = (requested: number): void => {
     const last = Math.max(0, view.state.doc.lines - 1);
     const line = Math.min(Math.max(0, Math.trunc(requested)), last);
@@ -203,14 +214,21 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
       if (line !== requested) publishUnmoved();
       return;
     }
-    if (lapseFrame !== null) frames.caf(lapseFrame);
-    armed = true;
-    scrolledSinceDispatch = false;
-    scrollTopAtDispatch = view.scrollDOM.scrollTop;
     // `yMargin: 0` — CodeMirror's default 5px would leave the line above showing, and `editorTopLine` would
     // then read that line back as the top (T246, measured in preview-scroll.e2e.ts).
-    view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(line + 1).from, { y: 'start', yMargin: 0 }) });
-    lapseFrame = frames.raf(() => lapseCheck(false));
+    scrollForPreview(EditorView.scrollIntoView(view.state.doc.line(line + 1).from, { y: 'start', yMargin: 0 }));
+  };
+
+  /** Bring `requested` into view for a preview, unless a row's height of it shows already. */
+  const reveal = (requested: number): void => {
+    if (disposed || !isReady) return;
+    const real = view as unknown as EditorView;
+    const { from } = real.state.doc.line(Math.min(Math.max(0, Math.trunc(requested)) + 1, real.state.doc.lines));
+    const box = real.scrollDOM.getBoundingClientRect();
+    const block = real.lineBlockAt(from);
+    const shown = Math.min(box.bottom, real.documentTop + block.bottom) - Math.max(box.top, real.documentTop + block.top);
+    if (shown >= real.defaultLineHeight - 1) return;
+    scrollForPreview(EditorView.scrollIntoView(from, { y: 'nearest' }));
   };
 
   const scroller = (line: number): void => {
@@ -242,6 +260,7 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
   view.contentDOM.addEventListener?.('mousedown', onPress);
   view.contentDOM.addEventListener?.('mouseup', onRelease);
   const unregister = registerEditorScroller(panelId, scroller);
+  const unregisterReveal = registerEditorRevealer(panelId, reveal);
   // A preview that mounted first finds out this view exists, and where it is (FR-113).
   publishEditorDocLines(panelId, view.state.doc.lines);
   const unregisterCentre = registerEditorCentreReader(panelId, () => editorCentreLine(view));
@@ -273,6 +292,7 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
       publishFrame = null;
       lapseFrame = null;
       unregister();
+      unregisterReveal();
       unregisterCentre();
       forgetEditorTopLine(panelId);
     },

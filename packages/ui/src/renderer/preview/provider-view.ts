@@ -136,6 +136,11 @@ export interface PreviewBodyProps {
    */
   onTopLineChange?(line: number, centreLine?: number | null): boolean | void;
   /**
+   * The reader clicked what `line` (0-based) is drawn as: a CSV record, by its first line. The chrome flashes that line in
+   * the editor beside this view, as a click on the line there flashes the record here.
+   */
+  onLineClick?(line: number): void;
+  /**
    * 044 FR-121h — the body hands the chrome a way to read the source line of the block at its top now, for
    * placing a newly adopted editor where the preview already is. The reader answers `null` before anything
    * is drawn. Optional, like `onTopLineChange`.

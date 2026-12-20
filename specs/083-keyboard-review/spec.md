@@ -668,6 +668,10 @@ focus lands on the target, then presses the way back.
 - **FR-119**: A panel changing width MUST NOT put a Markdown preview and its editor out of step, during the drag or after
   it: the preview keeps the place at its top, or the caret's content at the caret's height while the caret is on screen,
   and never moves the editor. Extends 044 FR-113 and FR-121. Maintainer, 2026-12-20.
+- **FR-120**: A plain click on a cell or row number of a CSV grid in step with an editor MUST flash that row and the line its
+  record starts on in the editor, as FR-117 does from the editor. When that line is out of view the editor scrolls as far
+  as it must to show it, and the grid stays where it is. A drag over several rows, a Shift or Ctrl (Cmd) click and a
+  selection moved with the keyboard flash nothing. Maintainer, 2026-12-20.
 
 ### Key Entities
 
