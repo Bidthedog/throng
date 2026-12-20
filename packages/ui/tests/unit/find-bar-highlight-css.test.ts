@@ -111,3 +111,14 @@ describe('occurrence tints (049 FR-014, FR-016, FR-018a)', () => {
     expect(inactive.has('outline')).toBe(false);
   });
 });
+
+describe('match outlines over the parts a grid holds still', () => {
+  it('sit above the column letters and the locked row and column, whose ground is opaque, until a cell is being edited', () => {
+    const read = (path: string): string => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
+    const layer = /\.preview-panel__body:has\(\.data-grid\):not\(:has\(\.data-grid__editor\)\) > \.preview-match-frames \{\s*z-index: (\d+);/.exec(
+      read('../../src/renderer/preview/match-frames.css'),
+    );
+    const header = /\.data-grid__header \{[^}]*z-index: (\d+);/.exec(read('../../src/renderer/grid/grid.css'));
+    expect(Number(layer?.[1])).toBeGreaterThan(Number(header![1]));
+  });
+});
