@@ -32,6 +32,13 @@
   overflow: clip;
 }
 
+/* A grid's column letters and its locked row and column are stacked above its cells on an opaque ground, which hid the
+   outline of a match in one of them. The outlines behind them are cut away by script, so the layer stands above them all;
+   not while a cell is edited, whose editor covers the cell's outline. */
+.preview-panel__body:has(.data-grid):not(:has(.data-grid__editor)) > .preview-match-frames {
+  z-index: 4;
+}
+
 .preview-match-frame {
   position: absolute;
   box-sizing: border-box;
