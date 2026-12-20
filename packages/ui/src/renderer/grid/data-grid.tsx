@@ -34,6 +34,7 @@ import {
   type VirtualItem,
   type Virtualizer,
 } from '@tanstack/react-virtual';
+import { flushSync } from 'react-dom';
 import {
   forwardRef,
   useCallback,
@@ -655,8 +656,22 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     }
   };
 
+  /** The first and last row and column drawn, as of the last commit. */
+  const drawnSpan = useRef({ rows: [0, -1], cols: [0, -1] });
+  const [, drawNow] = useState(0);
+  /**
+   * The browser paints a scroll as soon as its event is handled. One that brings in rows or columns not drawn yet (the
+   * scrollbar's thumb dragged, a jump) painted an empty grid until React's next turn, so it is drawn inside the event.
+   */
+  const drawJump = (v: Virtualizer<HTMLDivElement, Element>, axis: 'rows' | 'cols', scrolled: boolean): void => {
+    if (!scrolled || presizing.current || v.range === null) return;
+    const [first, last] = drawnSpan.current[axis];
+    if (v.range.startIndex >= first! && v.range.endIndex <= last!) return;
+    flushSync(() => drawNow((n) => n + 1));
+  };
+
   // `useFlushSync: false` lets React batch the window update with the browser's own scroll instead of
-  // flushing synchronously inside every scroll event (SC-009).
+  // flushing synchronously inside every scroll event (SC-009); `drawJump` flushes the ones that would show a gap.
   const rowV = useVirtualizer<HTMLDivElement, Element>({
     count: rows,
     getScrollElement: () => scrollRef.current,
@@ -665,7 +680,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     useFlushSync: false,
     initialRect: FALLBACK_RECT,
     observeElementRect: observeRect,
-    onChange: (instance) => presize(instance),
+    onChange: (instance, scrolled) => {
+      presize(instance);
+      drawJump(instance, 'rows', scrolled);
+    },
   });
   const colV = useVirtualizer<HTMLDivElement, Element>({
     horizontal: true,
@@ -676,6 +694,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     useFlushSync: false,
     initialRect: FALLBACK_RECT,
     observeElementRect: observeRect,
+    onChange: (instance, scrolled) => drawJump(instance, 'cols', scrolled),
   });
 
   // The virtualisers cache item sizes; a new zoom, width or live resize preview invalidates them.
@@ -1486,6 +1505,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   // a draw that changes which cells are drawn, or what they show, is reported to the find session holding the source.
   useLayoutEffect(() => {
     drawnTexts.current = null;
+    drawnSpan.current = {
+      rows: [rowItems[0]?.index ?? 0, rowItems.at(-1)?.index ?? -1],
+      cols: [colItemsAll[0]?.index ?? 0, colItemsAll.at(-1)?.index ?? -1],
+    };
   });
   const drawnFirstRow = rowItemsWindow[0]?.index ?? -1;
   const drawnLastRow = rowItemsWindow.at(-1)?.index ?? -1;
