@@ -25,6 +25,17 @@
   transition: opacity 120ms ease;
 }
 
+/* Over a grid the bar starts under the column letters, so every column edge can be dragged while it is open. The body is
+   the anchor, not the panel, because a notice may stand above it. 24px is the grid's header height (data-grid.tsx),
+   which grows with the panel's zoom. */
+.preview-panel__body:has(.data-grid) {
+  anchor-name: --throng-grid-view;
+}
+
+.preview-panel__body:has(.data-grid) ~ .find-bar {
+  top: calc(anchor(--throng-grid-view top, 0px) + 24px * var(--throng-zoom-preview, 1));
+}
+
 /* The bar covers the top-right of the panel's content. While neither the keyboard nor the pointer is in it, it fades
    so the text underneath shows through; focus or the pointer brings it straight back. */
 .find-bar:not(:focus-within):not(:hover) {
