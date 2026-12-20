@@ -649,6 +649,11 @@ focus lands on the target, then presses the way back.
   moves to another match, or Find closes. Wrapped cells show all their text already. Scrolling or selecting elsewhere
   does not move Find: Next and Previous go on from the current match. Refines 073 FR-004's ellipsis. Maintainer,
   2026-12-20.
+- **FR-115**: A new search in a CSV or spreadsheet grid MUST start from the selection: the first match shown is the first in
+  or after the selected cell, or the first cell of the selected row, column or block, and past the last match it goes round
+  to the first. Opening Find, typing in it and changing its options each start a search. Next and Previous go on from the
+  current match, wherever the selection has moved. From the sheet's first cell its column names are searched first.
+  Maintainer, 2026-12-20.
 
 ### Key Entities
 
