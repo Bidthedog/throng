@@ -276,6 +276,13 @@ function makeMeasure(el: Element): MeasureText {
   return makeMeasures(el).measure;
 }
 
+/**
+ * How far a selection drag held `past` pixels beyond an edge scrolls in `elapsedMs`: 200 px a second at the edge, faster
+ * the further out, to 4,000. A late frame counts as 50 ms, so a stall never throws the selection down the sheet.
+ */
+const dragScrollStep = (past: number, elapsedMs: number): number =>
+  Math.sign(past) * Math.ceil((Math.min(4000, 200 + Math.abs(past) * 12) * Math.min(50, elapsedMs)) / 1000);
+
 const clampWidth = (w: number): number =>
   Math.round(Math.min(GRID_MAX_COLUMN_WIDTH, Math.max(GRID_MIN_COLUMN_WIDTH, w)));
 
@@ -562,6 +569,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const lastKeyboardMenu = useRef(0);
   // FR-008f — the middle button pans. `pan` is the drag in progress (where it began and the scroll it began at).
   const [panning, setPanning] = useState(false);
+  /** Where the pointer last was in a selection drag; `null` until it moves. */
+  const dragPoint = useRef<{ x: number; y: number } | null>(null);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   // When a middle button was last pressed or released here, for `onPasteEvent`: Linux pastes the PRIMARY selection on
   // a middle click, and that paste must not land in the grid.
@@ -1060,14 +1069,68 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       return;
     }
     if (!dragging) return;
-    const at = hit(e.clientX, e.clientY);
+    dragPoint.current = { x: e.clientX, y: e.clientY };
+    dragSelectTo(e.clientX, e.clientY);
+  });
+  /** How far a point is past the edges of the cells' window, per axis: negative before it, 0 inside. A row drag has no sideways. */
+  const pastEdge = (clientX: number, clientY: number): { dx: number; dy: number } => {
+    const el = scrollRef.current;
+    if (!el || !dragging) return { dx: 0, dy: 0 };
+    const rect = el.getBoundingClientRect();
+    const { w, h } = viewport();
+    const past = (at: number, size: number): number => (at < 0 ? at : Math.max(0, at - size));
+    return {
+      dx: dragging.mode === 'rows' ? 0 : past(clientX - rect.left - gutterW, w - gutterW),
+      dy: dragging.mode === 'cols' ? 0 : past(clientY - rect.top - headerH, h - headerH),
+    };
+  };
+  /** Extend the selection drag to the cell at a point, or to the last one in view when the point is past an edge. */
+  const dragSelectTo = (clientX: number, clientY: number): void => {
+    const el = scrollRef.current;
+    if (!dragging || !el) return;
+    const { dx, dy } = pastEdge(clientX, clientY);
+    // Before the start edge the first cell in view is the one past the locked row or column, until the start is reached.
+    const lockedH = lockFirstRow && el.scrollTop > 0 ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
+    const lockedW = lockFirstColumn && el.scrollLeft > 0 ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
+    const at = hit(
+      dx === 0 ? clientX : clientX - dx + (dx < 0 ? lockedW : -1),
+      dy === 0 ? clientY : clientY - dy + (dy < 0 ? lockedH : -1),
+    );
     if (dragging.mode === 'cells') commitSel({ anchor: dragging.anchor, active: at }, false);
     else if (dragging.mode === 'rows') {
       commitSel(selectRow(at.row, { anchor: dragging.anchor, active: dragging.anchor, rows: true }), false);
     } else {
       commitSel(selectColumn(at.col, dataRows, { anchor: dragging.anchor, active: dragging.anchor }), false);
     }
+  };
+  /** One frame of a selection drag: past an edge, scroll that way and take in what came into view. */
+  const onDragFrame = useEffectEvent((elapsedMs: number): void => {
+    const el = scrollRef.current;
+    const point = dragPoint.current;
+    if (!el || point === null) return;
+    const { dx, dy } = pastEdge(point.x, point.y);
+    if (dx === 0 && dy === 0) return;
+    const { scrollLeft, scrollTop } = el;
+    if (dx !== 0) el.scrollLeft = Math.max(0, scrollLeft + dragScrollStep(dx, elapsedMs));
+    if (dy !== 0) el.scrollTop = Math.max(0, scrollTop + dragScrollStep(dy, elapsedMs));
+    if (el.scrollLeft !== scrollLeft || el.scrollTop !== scrollTop) dragSelectTo(point.x, point.y);
   });
+  const selecting = dragging !== null;
+  useEffect(() => {
+    if (!selecting) return undefined;
+    let last = performance.now();
+    const step = (): void => {
+      const now = performance.now();
+      onDragFrame(now - last);
+      last = now;
+      frame = requestAnimationFrame(step);
+    };
+    let frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      dragPoint.current = null;
+    };
+  }, [selecting]);
   const onWindowUp = useEffectEvent((): void => {
     if (resizing) {
       if (preview && preview.col === resizing.col && preview.width !== resizing.startWidth) {

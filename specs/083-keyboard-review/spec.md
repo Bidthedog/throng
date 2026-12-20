@@ -676,6 +676,11 @@ focus lands on the target, then presses the way back.
   scrollbar) or a click (FR-117, FR-120). A key that scrolls either view (Home, End, Page Up, Page Down, the arrows, Find
   Next, typing) keeps the pair in step, shows no highlight, and takes down one still showing. Narrows 073 FR-033d and
   FR-033g, which marked every scroll. Maintainer, 2026-12-20.
+- **FR-122**: In a CSV or spreadsheet grid, a selection drag held past an edge of the cells MUST scroll the grid that way,
+  with the pointer still, and extend the selection to the last cell in view, until the pointer comes back inside, the
+  button is released or the grid ends. It scrolls faster the further out the pointer is. A drag from a row number scrolls
+  up and down only, one from a column letter sideways only. Above a locked first row, or left of a locked first column,
+  the selection stops at the first cell in view beyond it until the grid reaches its start. Maintainer, 2026-12-20.
 
 ### Key Entities
 
