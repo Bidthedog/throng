@@ -46,7 +46,7 @@ stays in view in both. While the caret is on screen in the editor, the preview s
 the same height, and keeps it there as you type and save.
 
 1. Open the file in an editor, and its preview in a panel beside it.
-2. Click a line: the preview brings its content into view, and a highlight shows on both for a moment. Moving to a line with the arrow keys brings its content into view too.
+2. Click a line: the preview brings its content into view, and a highlight shows on both for a moment. Moving to a line with the arrow keys brings its content into view too, without the highlight.
 3. Type and save: the content you are editing stays where it is in the preview.
 4. Scroll the editor until the caret is off screen, and the preview follows the editor's top line instead.
 5. In a CSV preview, click a cell or a row number: its line in the editor comes into view, and the highlight shows on both.
