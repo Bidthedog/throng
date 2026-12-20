@@ -26,6 +26,20 @@ function declarationsOf(css: string, selector: string): Map<string, string> {
   throw new Error(`no rule for ${selector}`);
 }
 
+describe('the find bar beside the panel scrollbar', () => {
+  it('stands clear of the scrollbar, by the width the theme gives it', () => {
+    expect(declarationsOf(FIND_BAR_CSS, '.find-bar').get('right')).toBe('var(--throng-size-scrollbar, 12px)');
+  });
+
+  it('stays inside a panel narrower than the bar, its search box giving up the width', () => {
+    expect(declarationsOf(FIND_BAR_CSS, '.find-bar').get('max-width')).toBe('calc(100% - var(--throng-size-scrollbar, 12px))');
+    expect(declarationsOf(FIND_BAR_CSS, '.find-bar').get('box-sizing')).toBe('border-box');
+    expect(declarationsOf(FIND_BAR_CSS, '.find-bar-group--field').get('flex')).toBe('0 1 auto');
+    expect(declarationsOf(FIND_BAR_CSS, '.find-bar-group--field').get('min-width')).toBe('0');
+    expect(declarationsOf(FIND_BAR_CSS, '.find-bar-input').get('min-width')).toBe('0');
+  });
+});
+
 describe('the find bar while it is not in use', () => {
   it('fades to partly transparent when neither focus nor the pointer is in it', () => {
     const opacity = Number(declarationsOf(FIND_BAR_CSS, '.find-bar:not(:focus-within):not(:hover)').get('opacity'));
