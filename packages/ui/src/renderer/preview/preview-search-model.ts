@@ -275,13 +275,13 @@ function resolve(entry: OffsetEntry, offset: number, end: boolean): { node: Text
 
 /**
  * #875 — the source text a match starting at `offset` is in, when it is in a source's block: the source, and the
- * text's index in it. Find asks that source to reveal a match the body has not drawn.
+ * text's index in it, and where in that text it starts. Find asks that source to reveal a match the body has not drawn.
  */
-export function sourceTextAt(model: PreviewTextModel, offset: number): { source: TextSource; index: number } | null {
+export function sourceTextAt(model: PreviewTextModel, offset: number): { source: TextSource; index: number; offset: number } | null {
   for (const entry of model.entries) {
     if (entry.source === undefined || offset < entry.from || offset >= entry.to) continue;
     const at = textIn(entry.block, offset - entry.from, false);
-    return at === null ? null : { source: entry.source, index: entry.block.keys[at.k]! };
+    return at === null ? null : { source: entry.source, index: entry.block.keys[at.k]!, offset: at.offset };
   }
   return null;
 }

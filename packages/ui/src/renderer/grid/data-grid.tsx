@@ -76,6 +76,7 @@ import {
 } from './grid-selection.js';
 import { CELL_PADDING_X, fitColumnWidth, wrappedLineCount, type MeasureText } from './fit.js';
 import { primaryModifierHeld } from '../config/host-modifiers.js';
+import { showInCell } from './found-text.js';
 import { registerNodeScroller } from '../preview/node-reveal.js';
 import { registerTextSource, type TextSource } from '../preview/text-source.js';
 import type { TextModelNode } from '../preview/preview-search-model.js';
@@ -787,20 +788,20 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   /**
    * Where `range` (or, with none, `el`) sits in the cell at `row`, `col`, in the cells' own coordinates and kept within
-   * the cell; undefined when it has no box on screen, which leaves the reveal to the whole cell.
+   * the cell (a `null` row is a column's name, and gives no place down the rows); undefined when it has no box on screen, which leaves the reveal to the whole cell.
    */
   const textPart = useCallback(
     (
       cellEl: Element,
       el: Element | null,
       range: Range | undefined,
-      row: number,
+      row: number | null,
       col: number,
     ): { top: number; bottom: number; left: number; right: number } | undefined => {
       const scroller = scrollRef.current;
       const box = (range ?? (el && el !== cellEl ? el : null))?.getBoundingClientRect();
       if (!scroller || !box || (box.width === 0 && box.height === 0)) return undefined;
-      const rm = rowV.measurementsCache[row];
+      const rm = row === null ? { start: 0, end: 0 } : rowV.measurementsCache[row];
       const m = colV.measurementsCache[col];
       if (!rm || !m) return undefined;
       const origin = scroller.getBoundingClientRect();
@@ -821,11 +822,12 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     if (!root) return;
     return registerNodeScroller(root, (node, range) => {
       const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
-      const cellEl = el?.closest<HTMLElement>('[data-grid-cell]');
+      // A column's name is always in view vertically, so it has no row to bring in.
+      const cellEl = el?.closest<HTMLElement>('[data-grid-cell], [data-grid-colheader]');
       if (!cellEl || !root.contains(cellEl)) return false;
-      const row = Number(cellEl.dataset['row']);
+      const row = cellEl.hasAttribute('data-grid-colheader') ? null : Number(cellEl.dataset['row']);
       const col = Number(cellEl.dataset['col']);
-      if (!Number.isInteger(row) || !Number.isInteger(col)) return false;
+      if ((row !== null && !Number.isInteger(row)) || !Number.isInteger(col)) return false;
       centreCellPart(row, col, textPart(cellEl, el, range, row, col));
       return true;
     });
@@ -858,8 +860,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       return out;
     };
   }, [colCount, columnHeader, getCell, heads, rowCount, wrap]);
-  const findState = useRef({ texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart });
-  findState.current = { texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart };
+  const findState = useRef({ texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart, wrap });
+  findState.current = { texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart, wrap };
+  /** Puts back the text of the cell showing the current match from its middle (`showInCell`). */
+  const putBackText = useRef<(() => void) | null>(null);
   /** The drawn text node of each text on screen, by text index; rebuilt on first ask after each draw. */
   const drawnTexts = useRef<Map<number, Node> | null>(null);
   const drawListeners = useRef(new Set<() => void>());
@@ -891,6 +895,14 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         const { heads: h, colCount: cc, reveal } = findState.current;
         if (index < h) reveal(null, index);
         else if (cc > 0) reveal(Math.floor((index - h) / cc), (index - h) % cc);
+      },
+      showMatch: (match) => {
+        putBackText.current?.();
+        putBackText.current = null;
+        if (match === null) return;
+        // A wrapped cell shows all its text; a column letter never wraps.
+        const node = findState.current.wrap && match.index >= findState.current.heads ? undefined : drawnMap().get(match.index);
+        if (node !== undefined) putBackText.current = showInCell(node, match.from, match.to);
       },
       onDrawn: (listener) => {
         drawListeners.current.add(listener);

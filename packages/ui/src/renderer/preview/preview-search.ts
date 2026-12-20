@@ -25,6 +25,7 @@ import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
 import { scrollNodeIntoView } from './node-reveal.js';
 import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, paintableMatches, sourceTextAt, type TextModelNode } from './preview-search-model.js';
+import type { TextSource } from './text-source.js';
 import { logExpected } from '@throng/core';
 
 /** The two named highlights this feature paints (R1); colours come from theme tokens in `preview.css`. */
@@ -179,6 +180,20 @@ function coveredBy(el: Element, side: 'top' | 'left', held: ReadonlySet<string>)
   return Number((el as HTMLElement).dataset?.[side === 'top' ? 'coveredTop' : 'coveredLeft'] ?? 0);
 }
 
+/**
+ * Where the text `el` still shows ends, when the browser has put its ellipsis in place of the rest; `Infinity` when it
+ * cuts nothing. The browser lays such a text out twice, whole and cut short, and reports a box for each: the outline of a
+ * match the ellipsis stands for was drawn round the ellipsis, or as a sliver after it.
+ */
+function beforeEllipsis(el: Element, right: number): number {
+  if (el.scrollWidth <= el.clientWidth) return Infinity;
+  const range = el.ownerDocument.createRange();
+  range.selectNodeContents(el);
+  if (typeof range.getClientRects !== 'function') return Infinity;
+  const ends = Array.from(range.getClientRects(), (r) => r.right).filter((end) => end <= right);
+  return ends.length === 0 ? Infinity : Math.max(...ends);
+}
+
 /** What `el` clips its content to, on the axes it clips; `null` when it clips neither. A frame clips to its own box. */
 function clipOf(el: Element): Clip | null {
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
@@ -195,9 +210,10 @@ function clipOf(el: Element): Clip | null {
   const scale = html.offsetWidth > 0 && box.width > 0 ? box.width / html.offsetWidth : 1;
   const left = box.left + el.clientLeft * scale;
   const top = box.top + el.clientTop * scale;
+  const right = left + el.clientWidth * scale;
   return {
     left: clipsX ? left : -Infinity,
-    right: clipsX ? left + el.clientWidth * scale : Infinity,
+    right: clipsX ? (style?.textOverflow === 'ellipsis' ? Math.min(right, beforeEllipsis(el, right)) : right) : Infinity,
     top: clipsY ? top : -Infinity,
     bottom: clipsY ? top + el.clientHeight * scale : Infinity,
   };
@@ -237,6 +253,9 @@ function visibleClip(range: Range, host: HTMLElement, cache: Map<Element, Clip |
   return clip;
 }
 
+const sameBox = (a: MatchFrame, b: MatchFrame): boolean =>
+  Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1;
+
 /** `r` cut to `clip`, with the sides cut; `null` when none of it is inside. */
 function cutTo(r: Box, clip: Clip, current: boolean): MatchFrame | null {
   const left = Math.max(r.left, clip.left);
@@ -244,6 +263,8 @@ function cutTo(r: Box, clip: Clip, current: boolean): MatchFrame | null {
   const right = Math.min(r.right, clip.right);
   const bottom = Math.min(r.bottom, clip.bottom);
   if (right <= left || bottom <= top) return null;
+  // Too thin to hold a letter: the rounding at the edge of a match that is out of sight, drawn as a stray line.
+  if (right - left < 3 && right - left < r.right - r.left) return null;
   const frame: MatchFrame = { left, top, width: right - left, height: bottom - top, current };
   const cut: NonNullable<MatchFrame['cut']> = {};
   if (left > r.left) cut.left = true;
@@ -368,6 +389,17 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     }
   };
 
+  /** The source told of the current match, so it is told when there is none. */
+  let showing: TextSource | null = null;
+  /** Have the current match's source show it within its text, before anything measures where it is. */
+  const showCurrent = (): void => {
+    const m = matches[current];
+    const at = m === undefined ? null : sourceTextAt(model, m.from);
+    if (showing !== null && showing !== at?.source) showing.showMatch(null);
+    showing = at?.source ?? null;
+    if (m !== undefined && at !== null) at.source.showMatch({ index: at.index, from: at.offset, to: at.offset + (m.to - m.from) });
+  };
+
   const runQuery = (): void => {
     const h = host();
     model = h ? buildPreviewTextModel(h as unknown as TextModelNode) : EMPTY_MODEL;
@@ -445,6 +477,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
        * 2026-12-17). That box's scroll repaints the frames (`preview-panel.tsx`), so no band is wanted there.
        */
       const clip = visibleClip(range, h, clips);
+      const own = new Set<MatchFrame | undefined>();
       for (const rect of Array.from(range.getClientRects())) {
         const r = toPanel === null ? rect : toPanel(rect);
         if (r === null) continue;
@@ -454,7 +487,12 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
           continue;
         }
         const frame = cutTo(r, clip, i === currentRange);
-        if (frame !== null) out.push(frame);
+        // A text cut by the browser's ellipsis has two boxes for one match (`beforeEllipsis`): one outline, the whole box's.
+        const last = out.at(-1);
+        if (frame !== null && !(own.has(last) && sameBox(last!, frame))) {
+          out.push(frame);
+          own.add(frame);
+        }
       }
     });
     framePainter.paint(out);
@@ -491,6 +529,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   const paint = (): void => {
     const from = matches[current]?.from;
     if (from !== undefined) lastFrom = from;
+    showCurrent();
     const h = host();
     const out: Range[] = [];
     currentRange = -1;
@@ -649,6 +688,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       term = '';
       matches = [];
       lastFrom = null;
+      showCurrent();
       current = 0;
       ranges = [range];
       currentRange = 0;
@@ -700,6 +740,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       matches = [];
       current = -1;
       lastFrom = null;
+      showCurrent();
       model = EMPTY_MODEL;
       ranges = [];
       currentRange = -1;
