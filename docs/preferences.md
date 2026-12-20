@@ -1076,7 +1076,7 @@ Keep a preview and its editor scrolled to the same place, in both directions.
 
 **Default:** on · **Values:** on · off
 
-Scrolling either panel scrolls the other, block by block, so the paragraph you are editing stays in view in the preview. While the editor's caret is on screen, its line anchors the preview: the preview draws that line's content at the height the line has in the editor, and keeps it there through edits and saves. Once you scroll the caret off screen, the preview follows the editor's top line. Also switched from either panel's header menu, the **Synchronise Scrolling** status-bar button, or the [`preview.toggleSyncScroll`](key-bindings.md#editor) command.
+Scrolling either panel scrolls the other, block by block, so the paragraph you are editing stays in view in the preview. While the editor's caret is on screen, its line anchors the preview: the preview draws that line's content at the height the line has in the editor, and keeps it there through edits and saves. Once you scroll the caret off screen, the preview follows the editor's top line. Resizing the panels keeps both at the same place. Also switched from either panel's header menu, the **Synchronise Scrolling** status-bar button, or the [`preview.toggleSyncScroll`](key-bindings.md#editor) command.
 
 #### Scroll-sync highlight duration
 
