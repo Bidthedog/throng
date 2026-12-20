@@ -661,6 +661,10 @@ focus lands on the target, then presses the way back.
   (the block or record it falls in), with the scroll-sync highlight and for its duration (`editor.previews.syncHighlightMs`,
   0 for none). A drag that selects text, a Ctrl or Cmd click and a caret moved with the keyboard flash nothing. Extends
   073 FR-033d. Maintainer, 2026-12-20.
+- **FR-118**: A CSV preview and an editor on the same file MUST scroll in step whichever was opened or edited first. When
+  the grid was edited first it holds the document and the editor joins it; the first editor to join is then that preview's
+  editor, for scrolling and for Open in Editor. Supersedes 073's `parent` being `null` while a run follows a grid
+  document (`contracts/preview-ipc-073.md`): that is so only while no editor has joined. Maintainer, 2026-12-20.
 
 ### Key Entities
 

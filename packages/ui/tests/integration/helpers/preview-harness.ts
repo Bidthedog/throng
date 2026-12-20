@@ -178,6 +178,7 @@ export function lateListener(): DocumentLifecycleListener & {
     dirtyChanged: (d: string, dirty: boolean) => void (relay.muted || target?.dirtyChanged(d, dirty)),
     gridHeirFor: (d: string) => (relay.muted ? undefined : target?.gridHeirFor?.(d)),
     handedOver: (f: string, t: string) => void (relay.muted || target?.handedOver?.(f, t)),
+    linkedChanged: (d: string) => void (relay.muted || target?.linkedChanged?.(d)),
   };
   return relay;
 }
