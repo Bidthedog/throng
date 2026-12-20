@@ -631,6 +631,11 @@ focus lands on the target, then presses the way back.
 - **FR-110**: A CSV or spreadsheet grid scrolled past the rows or columns it has drawn (its scrollbar dragged, a jump)
   MUST draw where it lands before the browser paints that scroll, so no empty grid shows. A scroll within what is drawn
   keeps its batching (073 SC-009).
+- **FR-111**: In a CSV or spreadsheet grid, Find MUST bring a match hidden to the left into view with the left border of
+  its cell at the right edge of the locked first column, or of the row numbers when none is locked; and a match hidden
+  above with the top of its row under the locked first row or the header. Where the match would then fall off the far
+  side, the grid scrolls only far enough to show the match. A match already in view moves nothing. Maintainer,
+  2026-12-20.
 
 ### Key Entities
 

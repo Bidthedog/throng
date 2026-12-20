@@ -1475,11 +1475,42 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
       expect(scrollerOf(g).scrollLeft).toBe(1640 - 760);
     });
 
-    it('a match to the left of the view lands clear of the locked column', () => {
+    // Column F (index 5) starts at 600. Its match is 70 px into it, so the cell's start and the match's are told apart.
+    it('a match to the left of the view brings its whole cell clear of the locked column', () => {
       const g = setup({ colCount: 50, lockFirstColumn: true });
       scrollTo(g.root, { top: 0, left: 600 });
-      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(606, 630, 600)));
-      expect(scrollerOf(g).scrollLeft).toBe(606 - 120);
+      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(670, 694, 600)));
+      expect(scrollerOf(g).scrollLeft).toBe(600 - 120);
+    });
+
+    it('with no locked column, its cell starts at the row numbers', () => {
+      const g = setup({ colCount: 50 });
+      scrollTo(g.root, { top: 0, left: 700 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(670, 694, 700)));
+      expect(scrollerOf(g).scrollLeft).toBe(600);
+    });
+
+    it('a match in view stays put though the start of its cell is behind the locked column', () => {
+      const g = setup({ colCount: 50, lockFirstColumn: true });
+      scrollTo(g.root, { top: 0, left: 520 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(670, 694, 520)));
+      expect(scrollerOf(g).scrollLeft).toBe(520);
+    });
+
+    it('a match too far into its cell to show beside its start lands at the edge itself', () => {
+      const g = setup({ colCount: 6, columnWidths: { 2: WIDE }, lockFirstColumn: true });
+      scrollTo(g.root, { top: 0, left: 1500 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 2), matchAt(1200, 1240, 1500)));
+      expect(scrollerOf(g).scrollLeft).toBe(1200 - 120);
+    });
+
+    it('a match above the view brings its whole row clear of the locked row', () => {
+      const g = setup({ rowCount: 500, lockFirstRow: true });
+      scrollTo(g.root, { top: 220, left: 0 });
+      // Row 10 starts at 220 and is 22 high; its text starts 4 px down.
+      const range = { getBoundingClientRect: () => ({ left: 250 + GUTTER, right: 270 + GUTTER, top: HEADER + 4, bottom: HEADER + 18, width: 20, height: 14 }) as DOMRect } as unknown as Range;
+      act(() => scrollNodeIntoView(textOf(g, 10, 2), range));
+      expect(scrollerOf(g).scrollTop).toBe(220 - 22);
     });
 
     it('with no box for the match, a cell wider than the view shows its start, not its end', () => {

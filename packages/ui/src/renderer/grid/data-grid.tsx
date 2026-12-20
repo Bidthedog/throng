@@ -726,6 +726,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
    * given), in the cells' own coordinates. A part larger than the view shows its start: its top and left are where the
    * text begins, so a cell wider or taller than the view is never revealed as its far end alone. A `null` row is a
    * column letter's: it is always in view vertically, so only the horizontal scroll moves.
+   *
+   * A part hidden before the view (above it, or to its left) brings its cell's start in with it, so the text reads from
+   * its beginning beside the locked row or column, unless the cell is too large to show both.
    */
   const revealCellPart = useCallback(
     (row: number | null, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
@@ -734,6 +737,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const { w, h } = viewport();
       const bodyH = h - headerH;
       const bodyW = w - gutterW;
+      /** The offset that shows a part hidden before the view; `locked` px of the `view` are covered. */
+      const backTo = (cellStart: number, partStart: number, partEnd: number, locked: number, view: number): number =>
+        (partEnd <= cellStart - locked + view ? cellStart : partStart) - locked;
       // FR-039a — a locked first row / column covers the first `lockedH` / `lockedW` px of the window, so a cell is only
       // revealed once it is clear of them; the locked row and column themselves are always in view.
       const lockedH = lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
@@ -743,7 +749,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const bottom = part?.bottom ?? (rm ? rm.end : top + rowH);
       let st = el.scrollTop;
       if (row !== null && !(lockFirstRow && row === 0)) {
-        if (top - lockedH < st) st = top - lockedH;
+        if (top - lockedH < st) st = backTo(rm?.start ?? top, top, bottom, lockedH, bodyH);
         else if (bottom > st + bodyH) st = Math.min(bottom - bodyH, top - lockedH);
       }
       const m = colV.measurementsCache[col];
@@ -751,7 +757,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       if (m && !(lockFirstColumn && col === 0)) {
         const left = part?.left ?? m.start;
         const right = part?.right ?? m.end;
-        if (left - lockedW < sl) sl = left - lockedW;
+        if (left - lockedW < sl) sl = backTo(m.start, left, right, lockedW, bodyW);
         else if (right > sl + bodyW) sl = Math.min(right - bodyW, left - lockedW);
       }
       if (st !== el.scrollTop) el.scrollTop = Math.max(0, st);
