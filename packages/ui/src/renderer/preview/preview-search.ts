@@ -25,6 +25,7 @@ import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
 import { scrollNodeIntoView } from './node-reveal.js';
 import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, paintableMatches, sourceTextAt, type TextModelNode } from './preview-search-model.js';
+import type { TextSource } from './text-source.js';
 import { logExpected } from '@throng/core';
 
 /** The two named highlights this feature paints (R1); colours come from theme tokens in `preview.css`. */
@@ -368,6 +369,17 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     }
   };
 
+  /** The source told of the current match, so it is told when there is none. */
+  let showing: TextSource | null = null;
+  /** Have the current match's source show it within its text, before anything measures where it is. */
+  const showCurrent = (): void => {
+    const m = matches[current];
+    const at = m === undefined ? null : sourceTextAt(model, m.from);
+    if (showing !== null && showing !== at?.source) showing.showMatch(null);
+    showing = at?.source ?? null;
+    if (m !== undefined && at !== null) at.source.showMatch({ index: at.index, from: at.offset, to: at.offset + (m.to - m.from) });
+  };
+
   const runQuery = (): void => {
     const h = host();
     model = h ? buildPreviewTextModel(h as unknown as TextModelNode) : EMPTY_MODEL;
@@ -491,6 +503,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   const paint = (): void => {
     const from = matches[current]?.from;
     if (from !== undefined) lastFrom = from;
+    showCurrent();
     const h = host();
     const out: Range[] = [];
     currentRange = -1;
@@ -649,6 +662,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       term = '';
       matches = [];
       lastFrom = null;
+      showCurrent();
       current = 0;
       ranges = [range];
       currentRange = 0;
@@ -700,6 +714,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       matches = [];
       current = -1;
       lastFrom = null;
+      showCurrent();
       model = EMPTY_MODEL;
       ranges = [];
       currentRange = -1;

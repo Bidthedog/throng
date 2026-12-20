@@ -29,6 +29,11 @@ export interface TextSource {
   drawn(): Iterable<number>;
   /** Bring text `index` into view. The body draws it on its next redraw, which it reports through `onDrawn`. */
   reveal(index: number): void;
+  /**
+   * The current match is characters `from` to `to` of text `index`, or `null` for none. A body that can draw a text with
+   * part of it cut off shows that part until told of another. Told again on every repaint, so it costs little unchanged.
+   */
+  showMatch(match: { index: number; from: number; to: number } | null): void;
   /** Called after each redraw that changes which texts are drawn. Returns the call that removes the listener. */
   onDrawn(listener: () => void): () => void;
 }
