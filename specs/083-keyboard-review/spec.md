@@ -610,6 +610,11 @@ focus lands on the target, then presses the way back.
   the pointer comes over MUST lay its text layer out, and every painted page MUST while Caret Selection Mode is on.
   Scrolling at that zoom still lays out none. Supersedes in part 074 FR-065e's "only at a view zoom of 50% or more",
   which left nothing to select below it. Maintainer, 2026-12-16.
+- **FR-105**: A PDF page with nothing drawn yet MUST show its spinner from 150 ms after it comes near the view, while the
+  scroll still moves and at any zoom or page layout, centred in the part of the page the panel shows. A page MUST fade
+  in briefly when it is first drawn, except for a reader who asked for reduced motion, and MUST NOT when it redraws.
+  Supersedes in part 074 FR-065c's delay from the start of the page's paint and its centring in the placeholder.
+  Maintainer, 2026-12-20.
 
 ### Key Entities
 

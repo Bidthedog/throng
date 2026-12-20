@@ -22,7 +22,8 @@
  * - A zoom change — a resize under Fit, a zoom step — resizes every page box at once and lets the drawn bitmap
  *   stretch to it; the pages are drawn sharp once the zoom has been still for {@link PDF_ZOOM_SETTLE_MS}.
  * - A paint draws off screen and swaps the finished bitmap in, so a page never shows blank while it redraws.
- * - A page with nothing drawn yet shows a spinner once {@link PDF_PAGE_SPINNER_DELAY_MS} has passed.
+ * - A page with nothing drawn yet shows a spinner {@link PDF_PAGE_SPINNER_DELAY_MS} after it comes near, the scroll still
+ *   moving or not, in the part of the page the panel shows; it fades in when it is drawn.
  * Every page keeps its placeholder's size throughout, so nothing below it moves while pages paint.
  * - (Maintainer, 2026-11-22) Pages are painted {@link PDF_PAINT_CONCURRENCY} at a time, those nearest the middle of
  *   the view first, the thread handed back between them. PDF.js steps every paint in progress in each animation
@@ -171,9 +172,9 @@ export const PDF_SCROLL_SETTLE_MS = 100;
 export const PDF_ZOOM_SETTLE_MS = RESIZE_SETTLE_MS;
 
 /**
- * FR-065c — how long a page may take to draw before its spinner shows. A page of text draws well inside it, so a
- * reader paging through an ordinary PDF sees no spinner flash; a page that takes longer (a scan, a dense drawing)
- * shows one long before the second that a wait starts to feel like a stall.
+ * FR-065c — how long a page may be near the view with nothing drawn before its spinner shows. A page of text
+ * draws well inside it, so a reader who steps to a page sees no spinner flash; one who keeps scrolling, or a page that
+ * takes longer (a scan, a dense drawing), gets a spinner and never a blank page.
  */
 export const PDF_PAGE_SPINNER_DELAY_MS = 150;
 
@@ -189,7 +190,9 @@ function PageSpinner({ panelId, page }: { panelId: string; page: number }): Reac
   if (!show) return null;
   return (
     <div className="preview-pdf__page-loading" data-testid={`pdf-page-loading-${panelId}-${page}`}>
-      <Spinner label={`Loading page ${formatGrouped(page)}`} />
+      <div className="preview-pdf__page-loading-view">
+        <Spinner label={`Loading page ${formatGrouped(page)}`} />
+      </div>
     </div>
   );
 }
@@ -777,6 +780,7 @@ export function PdfBody({
     const el = pageEls.current.get(n);
     const canvas = el?.querySelector('canvas');
     if (canvas) {
+      delete canvas.dataset.drawn;
       canvas.width = 0;
       canvas.height = 0;
     }
@@ -824,6 +828,8 @@ export function PdfBody({
           if (signal.aborted) return;
           if (paints.current.get(n) === controller) paints.current.delete(n);
           drawn.current.add(n);
+          // The first drawing on an empty canvas fades in (`pdf.css`); a redraw finds the mark there and swaps in place.
+          canvas?.toggleAttribute('data-drawn', true);
           setPageDrawing(n, false);
           // FR-068a — the selectable text, at the scale just painted; a layer still building for an older one stops.
           const text = pageEl?.querySelector<HTMLElement>('.preview-pdf__text');
@@ -980,10 +986,13 @@ export function PdfBody({
           const n = Number((entry.target as HTMLElement).dataset.pdfPage);
           if (entry.isIntersecting) {
             visible.current.add(n);
+            // It waits from now, not from when the scroll is still and its paint is queued.
+            if (!drawn.current.has(n)) setPageDrawing(n, true);
             schedulePaints();
           } else {
             visible.current.delete(n);
             cancelPaint(n);
+            setPageDrawing(n, false);
             releasePage(n);
           }
         }
@@ -992,7 +1001,7 @@ export function PdfBody({
     );
     for (const el of pageEls.current.values()) observer.observe(el);
     return () => observer.disconnect();
-  }, [loaded, schedulePaints, cancelPaint, releasePage]);
+  }, [loaded, schedulePaints, cancelPaint, releasePage, setPageDrawing]);
 
   /** Every page's selectable text, gone: too small to select at this zoom, and costly in every frame (FR-065a). */
   const dropTextLayers = useCallback((): void => {

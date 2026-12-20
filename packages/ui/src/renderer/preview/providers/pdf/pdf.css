@@ -54,6 +54,8 @@
   /* Fit reads the width inside the scrollbar; a gutter that is always there keeps that width from flipping as the
      vertical scrollbar comes and goes with the pages' height at each scale (2026-11-19). */
   scrollbar-gutter: stable;
+  /* The view's own size, as `cqw` and `cqh`, for a waiting page's spinner. */
+  container-type: size;
   padding: 12px 0;
   box-sizing: border-box;
   background: var(--throng-colour-surfaceActive);
@@ -123,16 +125,49 @@
   height: 100%;
 }
 
-/* 074 FR-065c — a page with nothing drawn yet, once its paint has taken longer than the spinner's delay. The glyph
+/* A page fades in over its placeholder when it is first drawn; a redraw at another zoom swaps in place. */
+.preview-pdf__canvas[data-drawn] {
+  animation: preview-pdf-page-in 180ms ease-out;
+}
+
+@keyframes preview-pdf-page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-pdf__canvas[data-drawn] {
+    animation: none;
+  }
+}
+
+/* 074 FR-065c — a page with nothing drawn yet, once it has waited longer than the spinner's delay. The glyph
    holds still for a reader who asked for less motion (`busy-glyph.css`). */
 .preview-pdf__page-loading {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+  color: var(--throng-colour-textMuted);
+}
+
+/* The part of the page the panel shows: the page itself where it fits, else a box the size of the view that stays with
+   the view as the page scrolls through it. Centred in the page, the spinner of a page taller than the panel was outside
+   the view, and the page looked blank. */
+.preview-pdf__page-loading-view {
+  position: sticky;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  pointer-events: none;
-  color: var(--throng-colour-textMuted);
+  width: min(100%, 100cqw);
+  height: min(100%, 100cqh);
+}
+
+/* While only an edge of the page shows, its spinner keeps to that edge. */
+.preview-pdf__page-loading .throng-spinner {
+  position: sticky;
+  inset: 12px;
 }
 
 /*
