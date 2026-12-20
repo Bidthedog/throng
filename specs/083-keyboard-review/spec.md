@@ -625,6 +625,9 @@ focus lands on the target, then presses the way back.
 - **FR-108**: In a CSV or spreadsheet grid, dragging the resize edge of one of several selected columns MUST give every
   selected column the width it is dragged to, as Column Width… does (073 FR-011a). An edge outside the selection sizes
   its own column alone. Maintainer, 2026-12-20.
+- **FR-109**: In a CSV or spreadsheet grid, the outline of a match MUST NOT show over a part the grid holds still: the
+  column letters, the row numbers, the locked first row and the locked first column. An outline partly behind one MUST
+  be cut at its edge, and a match inside a locked cell MUST keep its whole outline.
 
 ### Key Entities
 

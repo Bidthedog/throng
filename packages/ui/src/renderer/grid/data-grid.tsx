@@ -393,6 +393,7 @@ const GridCell = memo(function GridCell(p: CellProps): ReactElement {
       data-grid-cell=""
       data-row={p.row}
       data-col={p.col}
+      data-held={p.stickyLeft !== null ? 'left' : undefined}
       className={
         'data-grid__cell' +
         (p.wrap ? ' data-grid__cell--wrap' : '') +
@@ -448,6 +449,7 @@ const GridRow = memo(function GridRow(p: RowProps): ReactElement {
     <div
       role="row"
       aria-rowindex={p.row + 2}
+      data-held={p.stickyTop !== null ? 'top' : undefined}
       className={
         'data-grid__row' +
         (p.stickyTop !== null ? ' data-grid__row--locked' : '') +
@@ -1489,10 +1491,13 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const drawnLastRow = rowItemsWindow.at(-1)?.index ?? -1;
   const drawnFirstCol = colItems[0]?.index ?? -1;
   const drawnLastCol = colItems.at(-1)?.index ?? -1;
+  const lockedColSize = colV.measurementsCache[0]?.size ?? widthOf(0);
+  // What the parts held still cover of the scroller's top and left: a match's outline is cut there (preview-search.ts).
+  const coveredTop = headerH + (lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0);
+  const coveredLeft = gutterW + (lockFirstColumn ? lockedColSize : 0);
   useLayoutEffect(() => {
     for (const listener of [...drawListeners.current]) listener();
-  }, [drawnFirstRow, drawnLastRow, drawnFirstCol, drawnLastCol, findTexts]);
-  const lockedColSize = colV.measurementsCache[0]?.size ?? widthOf(0);
+  }, [drawnFirstRow, drawnLastRow, drawnFirstCol, drawnLastCol, findTexts, coveredTop, coveredLeft]);
   const stickyLeft = lockFirstColumn ? gutterW : null;
   const totalW = colV.getTotalSize();
   const totalH = rowV.getTotalSize();
@@ -1514,6 +1519,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       aria-colindex={c.index + 1}
       data-grid-colheader=""
       data-col={c.index}
+      data-held={locked ? 'left' : undefined}
       {...(isEntry ? { 'data-entry-column': '', 'aria-label': 'New column' } : {})}
       className={
         'data-grid__colhead' +
@@ -1642,9 +1648,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       onCut={onCutEvent}
       onPaste={onPasteEvent}
     >
-      <div ref={scrollRef} className="data-grid__scroller" onScroll={onScroll}>
+      <div ref={scrollRef} className="data-grid__scroller" data-covered-top={coveredTop} data-covered-left={coveredLeft} onScroll={onScroll}>
         <div className="data-grid__canvas" style={{ width: gutterW + totalW, height: headerH + totalH }}>
-          <div className="data-grid__header" role="row" style={{ width: gutterW + totalW, height: headerH }}>
+          <div className="data-grid__header" role="row" data-held="top" style={{ width: gutterW + totalW, height: headerH }}>
             <div
               className="data-grid__corner"
               data-grid-corner=""
