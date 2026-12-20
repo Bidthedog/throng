@@ -13,7 +13,7 @@
  */
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetEditorScrollStore, publishEditorCentreLine, publishEditorDocLines, publishEditorTopLine, registerEditorCentreReader, registerEditorScroller } from '../../src/renderer/editor/editor-scroll-store.js';
+import { __resetEditorScrollStore, noteEditorClicked, publishEditorCentreLine, publishEditorDocLines, publishEditorTopLine, registerEditorCentreReader, registerEditorScroller } from '../../src/renderer/editor/editor-scroll-store.js';
 import { SYNC_MARK_FADE_MS, SYNC_MARK_QUIET_MS, SYNC_MARK_REMOVE_MS, __resetSyncMarks, subscribeSyncMark, syncMarkOf } from '../../src/renderer/preview/sync-mark-store.js';
 import { COLD, README, mountMarkdownPreview, previewUpdate, type MountedPreviewWindow } from './helpers/mount-preview-panel.js';
 
@@ -140,6 +140,44 @@ describe('the preview leads (FR-033d, FR-033e)', () => {
     expect(ed1).toHaveBeenCalledWith(24);
     await waitFor(() => expect(syncMarkOf('ed-1')).toEqual({ line: 34, on: true }), { timeout: 2000 });
     await waitFor(() => expect(marked().map((e) => e.textContent)).toEqual(['P17']));
+  });
+});
+
+describe('a click on an editor line', () => {
+  const click = (line: number): void => act(() => noteEditorClicked('ed-1', line));
+
+  it('marks the block that line belongs to at once, with no scroll and no quiet wait', async () => {
+    await mountParented();
+    click(22);
+    expect(syncMarkOf('ed-1')).toEqual({ line: 22, on: true });
+    expect(marked().map((e) => e.textContent)).toEqual(['P11']);
+  });
+
+  it('wins over the centre mark a scroll just before it was about to draw', async () => {
+    await mountParented();
+    vi.useFakeTimers();
+    editorScrolledTo(13);
+    click(22);
+    settle();
+    expect(syncMarkOf('ed-1')).toEqual({ line: 22, on: true });
+  });
+
+  it('fades after the highlight duration, and marks nothing at 0 or with Synchronise Scrolling off', async () => {
+    await mountParented();
+    vi.useFakeTimers();
+    click(22);
+    act(() => void vi.advanceTimersByTime(SYNC_MARK_FADE_MS));
+    expect(syncMarkOf('ed-1')).toEqual({ line: 22, on: false });
+    act(() => void vi.advanceTimersByTime(SYNC_MARK_REMOVE_MS));
+    expect(marked()).toEqual([]);
+    vi.useRealTimers();
+    for (const previews of [{ syncHighlightMs: 0 }, { syncScroll: false }]) {
+      m?.unmount();
+      document.body.replaceChildren();
+      await mountParented({ editor: { previews } });
+      click(22);
+      expect(syncMarkOf('ed-1')).toBeNull();
+    }
   });
 });
 

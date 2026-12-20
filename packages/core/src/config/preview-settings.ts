@@ -229,7 +229,7 @@ export function previewSettingsDescriptors(
       key: `${PREFIX}.syncHighlightMs`,
       label: 'Scroll-sync highlight duration',
       description:
-        'How long the highlight shows after Synchronise Scrolling moves a preview or editor. 0 shows none.',
+        'How long the Synchronise Scrolling highlight shows after a scroll or a click. 0 shows none.',
       group: GROUP,
       subgroup: SUBGROUP,
       control: 'slider',

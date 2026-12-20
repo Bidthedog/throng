@@ -271,6 +271,31 @@ export function subscribeEditorScrolled(panelId: string, listener: () => void): 
 }
 
 /*
+ * A click on a line of an editor, for the preview beside it to flash the line's counterpart. An event, as
+ * `noteEditorScrolled` is, not state: a second click on the same line is heard again.
+ */
+const clicked = new Map<string, Set<(line: number) => void>>();
+
+/** The reader clicked the 0-based `line` of an editor panel — called by `editor-scroll-relay.ts`. */
+export function noteEditorClicked(panelId: string, line: number): void {
+  for (const l of clicked.get(panelId) ?? []) l(line);
+}
+
+/** Be told the line of each click {@link noteEditorClicked} reports for one editor panel. */
+export function subscribeEditorClicked(panelId: string, listener: (line: number) => void): () => void {
+  let set = clicked.get(panelId);
+  if (set === undefined) {
+    set = new Set();
+    clicked.set(panelId, set);
+  }
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0 && clicked.get(panelId) === set) clicked.delete(panelId);
+  };
+}
+
+/*
  * #854 — the editor's caret, for the preview beside it. While the caret is on screen in the editor, its line anchors
  * the preview: the preview draws that line's block at the same height in its own viewport (`ratio`, 0 at the top and 1
  * at the bottom), and keeps it there through edits and saves. `null` once the caret is off screen, and the preview
@@ -319,6 +344,7 @@ export function __resetEditorScrollStore(): void {
   centres.clear();
   scrollers.clear();
   scrolled.clear();
+  clicked.clear();
   docLines.clear();
   emit();
 }
