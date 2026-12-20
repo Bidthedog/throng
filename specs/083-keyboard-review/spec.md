@@ -622,6 +622,9 @@ focus lands on the target, then presses the way back.
   those of the content it has now, without scrolling it. Supersedes in part 043 FR-002's "restore that session
   unchanged": the term, replacement and modes are unchanged, the results are not when the content is not. Maintainer,
   2026-12-20.
+- **FR-108**: In a CSV or spreadsheet grid, dragging the resize edge of one of several selected columns MUST give every
+  selected column the width it is dragged to, as Column Width… does (073 FR-011a). An edge outside the selection sizes
+  its own column alone. Maintainer, 2026-12-20.
 
 ### Key Entities
 

@@ -566,6 +566,39 @@ describe('DataGrid column resize (FR-006)', () => {
     expect(g.onColumnWidthChange).not.toHaveBeenCalled();
     expect(sel(g).active).toEqual({ row: 1, col: 0 });
   });
+
+  describe('with several columns selected', () => {
+    const selectColumns = (g: ReturnType<typeof setup>, from: number, to: number): void => {
+      const letter = (col: number): HTMLElement => g.root.querySelector<HTMLElement>(`[role="columnheader"][data-col="${col}"]`)!;
+      fireEvent.mouseDown(letter(from), { button: 0, clientX: 10 });
+      fireEvent.mouseUp(window);
+      fireEvent.mouseDown(letter(to), { button: 0, clientX: 10, shiftKey: true });
+      fireEvent.mouseUp(window);
+    };
+    const drag = (g: ReturnType<typeof setup>, col: number, by: number): void => {
+      fireEvent.mouseDown(handle(g, col), { button: 0, clientX: 100 });
+      fireEvent.mouseMove(window, { clientX: 100 + by });
+      fireEvent.mouseUp(window);
+    };
+
+    it('gives every selected column the width one of their edges is dragged to', () => {
+      const g = setup({ columnWidths: { 1: 100, 2: 180 } });
+      selectColumns(g, 1, 3);
+      drag(g, 2, 40);
+      expect(g.onColumnWidthChange.mock.calls).toEqual([
+        [1, 220],
+        [2, 220],
+        [3, 220],
+      ]);
+    });
+
+    it('sizes a column outside the selection alone', () => {
+      const g = setup();
+      selectColumns(g, 1, 2);
+      drag(g, 4, 40);
+      expect(g.onColumnWidthChange).toHaveBeenCalledExactlyOnceWith(4, GRID_DEFAULT_COLUMN_WIDTH + 40);
+    });
+  });
 });
 
 describe('DataGrid scroll', () => {
