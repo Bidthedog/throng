@@ -433,3 +433,60 @@ describe('the current match in a column too narrow for it', () => {
     expect(g.shown(1)).toMatchObject(WHOLE);
   });
 });
+
+describe('a search starts from the selection', () => {
+  const NEEDLES: [number, number][] = [[1, 1], [2, 5], [4, 0], [4, 3], [6, 2]];
+  const cellAt = (g: ReturnType<typeof mountGrid>, r: number, c: number): Element => g.root.querySelector(`[data-grid-cell][data-row="${r}"][data-col="${c}"]`)!;
+  const pick = (el: Element): void => {
+    fireEvent.mouseDown(el, { button: 0 });
+    fireEvent.mouseUp(window);
+  };
+  const currentOf = (g: ReturnType<typeof mountGrid>): number => g.controller.setQuery('needle', MODES).current;
+
+  it('finds in the selected cell first, then on from it and round to the start', () => {
+    const g = mountGrid(NEEDLES);
+    pick(cellAt(g, 4, 3));
+    expect(currentOf(g)).toBe(4);
+    expect(g.controller.findNext().current).toBe(5);
+    expect(g.controller.findNext().current).toBe(1);
+    expect(g.controller.findPrevious().current).toBe(5);
+  });
+
+  it('goes to the next match after a selected cell without one, and back before it with Previous', () => {
+    const g = mountGrid(NEEDLES);
+    pick(cellAt(g, 3, 2));
+    expect(currentOf(g)).toBe(3);
+    expect(g.controller.findPrevious().current).toBe(2);
+  });
+
+  it('wraps to the first match when the selection is past the last', () => {
+    const g = mountGrid(NEEDLES);
+    pick(cellAt(g, 8, 8));
+    expect(currentOf(g)).toBe(1);
+  });
+
+  it('starts at the first cell of a selected row, and of a selected column', () => {
+    const g = mountGrid(NEEDLES);
+    pick(cellAt(g, 4, 3));
+    pick(g.root.querySelector('[role="rowheader"][data-row="4"]')!);
+    expect(currentOf(g)).toBe(3);
+    pick(g.root.querySelector('[data-grid-colheader][data-col="3"]')!);
+    expect(currentOf(g)).toBe(1);
+  });
+
+  it('starts each change of the search there, and leaves Next and Previous alone when the selection moves', () => {
+    const g = mountGrid(NEEDLES);
+    pick(cellAt(g, 4, 0));
+    expect(g.controller.setQuery('need', MODES).current).toBe(3);
+    expect(currentOf(g)).toBe(3);
+    pick(cellAt(g, 1, 0));
+    expect(g.controller.findNext().current).toBe(4);
+  });
+
+  it('searches a sheet’s column names first when its first cell is selected', () => {
+    const g = mountGrid(NEEDLES, { columnHeader: (c) => (c === 2 ? 'needle name' : `h${c}`) });
+    expect(currentOf(g)).toBe(1);
+    pick(cellAt(g, 1, 1));
+    expect(currentOf(g)).toBe(2);
+  });
+});

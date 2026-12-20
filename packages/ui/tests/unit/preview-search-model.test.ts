@@ -181,6 +181,7 @@ describe('a registered text source (#875) — a body that draws only part of its
       drawn: () => Object.keys(drawn).map(Number),
       reveal: (i) => void revealed.push(i),
       showMatch: () => {},
+      startAt: () => 0,
       onDrawn: () => () => {},
     };
     return { source, revealed };

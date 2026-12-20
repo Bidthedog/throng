@@ -34,6 +34,8 @@ export interface TextSource {
    * part of it cut off shows that part until told of another. Told again on every repaint, so it costs little unchanged.
    */
   showMatch(match: { index: number; from: number; to: number } | null): void;
+  /** The index of the text a new search starts at: the first match in it or after it is the first one shown. */
+  startAt(): number;
   /** Called after each redraw that changes which texts are drawn. Returns the call that removes the listener. */
   onDrawn(listener: () => void): () => void;
 }

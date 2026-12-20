@@ -286,6 +286,26 @@ export function sourceTextAt(model: PreviewTextModel, offset: number): { source:
   return null;
 }
 
+/** Where a new search starts in the model: at the first source's own start (a grid's selection), else at the beginning. */
+export function searchStart(model: PreviewTextModel): number {
+  for (const entry of model.entries) {
+    if (entry.source === undefined) continue;
+    const { keys, starts } = entry.block;
+    const at = entry.source.startAt();
+    if (at <= 0) return 0;
+    // `keys` ascends: the first text at or after the start that is not empty.
+    let lo = 0;
+    let hi = keys.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (keys[mid]! < at) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo === keys.length ? entry.to : entry.from + starts[lo]!;
+  }
+  return 0;
+}
+
 /** The first index in `matches` (sorted by `from`) whose `from` is at or after `offset`. */
 function firstFromAt(matches: readonly Match[], offset: number): number {
   let lo = 0;

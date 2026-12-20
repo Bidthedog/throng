@@ -904,6 +904,13 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         const node = findState.current.wrap && match.index >= findState.current.heads ? undefined : drawnMap().get(match.index);
         if (node !== undefined) putBackText.current = showInCell(node, match.from, match.to);
       },
+      // The first cell of the selection: the selected cell, or a selected row's or column's first. From the sheet's first
+      // cell the whole sheet is ahead, its column names included.
+      startAt: () => {
+        const { heads: h, colCount: cc } = findState.current;
+        const { top, left } = rangeOf(selRef.current, cc);
+        return top === 0 && left === 0 ? 0 : h + top * cc + Math.min(left, cc);
+      },
       onDrawn: (listener) => {
         drawListeners.current.add(listener);
         return () => void drawListeners.current.delete(listener);
