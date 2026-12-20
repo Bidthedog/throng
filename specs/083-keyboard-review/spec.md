@@ -657,6 +657,10 @@ focus lands on the target, then presses the way back.
 - **FR-116**: A Refresh MUST NOT move any preview, however often it is asked for, at any zoom, and whenever what it reloads
   arrives. A redraw because the file changed keeps the place the same way. The reader, or anything that moves the view,
   ends the hold. Maintainer, 2026-12-20.
+- **FR-117**: A click on a line of an editor in step with a preview MUST flash that line and its counterpart in the preview
+  (the block or record it falls in), with the scroll-sync highlight and for its duration (`editor.previews.syncHighlightMs`,
+  0 for none). A drag that selects text, a Ctrl or Cmd click and a caret moved with the keyboard flash nothing. Extends
+  073 FR-033d. Maintainer, 2026-12-20.
 
 ### Key Entities
 

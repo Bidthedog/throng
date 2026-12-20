@@ -55,6 +55,7 @@ import {
   publishEditorCaret,
   type CaretView,
   forgetEditorTopLine,
+  noteEditorClicked,
   noteEditorScrolled,
   publishEditorDocLines,
   registerEditorCentreReader,
@@ -65,6 +66,11 @@ import {
 
 /** What the relay reads and drives of an editor view. */
 export interface RelayView extends TopLineView {
+  /** Where clicks are heard. A test's fake without listeners reports none. */
+  readonly contentDOM: TopLineView['contentDOM'] & {
+    addEventListener?(type: 'mousedown' | 'mouseup', listener: (event: MouseEvent) => void): void;
+    removeEventListener?(type: 'mousedown' | 'mouseup', listener: (event: MouseEvent) => void): void;
+  };
   readonly scrollDOM: TopLineView['scrollDOM'] & {
     readonly scrollTop: number;
     addEventListener(type: 'scroll', listener: () => void, options?: AddEventListenerOptions): void;
@@ -86,6 +92,15 @@ function caretOf(view: RelayView): { line: number; ratio: number } | null {
   const state = view.state as Partial<CaretView['state']> & RelayView['state'];
   if (view.coordsAtPos === undefined || state.selection === undefined) return null;
   return editorCaretOnScreen(view as unknown as CaretView);
+}
+
+/** The 0-based line of the view's one empty caret; `null` with text selected, several carets, or a fake with none. */
+function clickedLineOf(view: RelayView): number | null {
+  const { doc, selection } = view.state as RelayView['state'] & {
+    selection?: { ranges: readonly unknown[]; main: { empty: boolean; head: number } };
+  };
+  if (selection === undefined || selection.ranges.length !== 1 || !selection.main.empty) return null;
+  return doc.lineAt(selection.main.head).number - 1;
 }
 
 /** The animation-frame pair — `window`'s in the app, a hand-driven one in tests. */
@@ -207,7 +222,25 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
     apply(line);
   };
 
+  /**
+   * A plain click on the text, heard as a press and a release: the press moves the active line, the editor draws that
+   * line again, and the browser sends no `click` for an element that has gone. Ctrl or Cmd with a click follows a link
+   * or adds a caret, so neither is one.
+   */
+  let pressed = false;
+  const onPress = (event: MouseEvent): void => {
+    pressed = event.button === 0 && !event.ctrlKey && !event.metaKey;
+  };
+  const onRelease = (event: MouseEvent): void => {
+    if (!pressed || event.button !== 0) return;
+    pressed = false;
+    const line = clickedLineOf(view);
+    if (line !== null) noteEditorClicked(panelId, line);
+  };
+
   view.scrollDOM.addEventListener('scroll', onScroll, { passive: true });
+  view.contentDOM.addEventListener?.('mousedown', onPress);
+  view.contentDOM.addEventListener?.('mouseup', onRelease);
   const unregister = registerEditorScroller(panelId, scroller);
   // A preview that mounted first finds out this view exists, and where it is (FR-113).
   publishEditorDocLines(panelId, view.state.doc.lines);
@@ -233,6 +266,8 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
       if (disposed) return;
       disposed = true;
       view.scrollDOM.removeEventListener('scroll', onScroll);
+      view.contentDOM.removeEventListener?.('mousedown', onPress);
+      view.contentDOM.removeEventListener?.('mouseup', onRelease);
       if (publishFrame !== null) frames.caf(publishFrame);
       if (lapseFrame !== null) frames.caf(lapseFrame);
       publishFrame = null;
