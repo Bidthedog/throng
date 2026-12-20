@@ -125,7 +125,7 @@ import {
 import { registerNodeScroller } from '../../node-reveal.js';
 import { getPanelSearch } from '../../../search/search-controller.js';
 import type { PreviewSearchController } from '../../preview-search.js';
-import { updateCount, useVisibleFindSession } from '../../../search/search-store.js';
+import { isFindShowingOn, updateCount, useFindSession } from '../../../search/search-store.js';
 import { textLayerRunning } from './text-layer-guard.js';
 import { openPdf, type PdfDocument, type PdfLink, type PdfPage } from './pdf-renderer.js';
 import { previewLinkDestination, previewLinkHoverText, stripBidiControls } from '../../link-dom.js';
@@ -656,11 +656,12 @@ export function PdfBody({
   useEffect(() => () => latest.current.onStatusReadout?.(null), []);
 
   /*
-   * FR-086c — this panel's find session, while its bar is up. A text layer laid out under it replaces the spans its
+   * FR-086c — this panel's find session, its bar up or hidden behind another active panel: a document regenerated
+   * meanwhile is searched as it loads, and the matches are there when the panel is active again. A text layer laid out under it replaces the spans its
    * matches were found in, so the session is re-run (once per task, however many layers landed) to find them again
-   * and paint them over the new spans. A session that had no current match and now has one scrolls to it.
+   * and paint them over the new spans. A session that had no current match and now has one scrolls to it, while its bar is up.
    */
-  const findSession = useVisibleFindSession(panelId);
+  const findSession = useFindSession(panelId);
   const hasQuery = (findSession?.term.length ?? 0) > 0;
   const hasQueryRef = useRef(hasQuery);
   hasQueryRef.current = hasQuery;
@@ -685,7 +686,7 @@ export function PdfBody({
         textBuilt.current.has(waiting) &&
         pageEls.current.get(waiting)?.querySelector<HTMLElement>('.preview-pdf__text')?.dataset.findOnly === undefined;
       if (laidOut) revealOnLayout.current = null;
-      if ((before === null || laidOut) && engine.currentFrom() !== null) engine.scrollToCurrent();
+      if ((before === null || laidOut) && isFindShowingOn(panelId) && engine.currentFrom() !== null) engine.scrollToCurrent();
     }, 0);
   }, [panelId]);
   // #851 — Find brings a match on a page whose text is held for it into view by its page, and again once the page has
