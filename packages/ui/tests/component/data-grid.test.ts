@@ -1472,6 +1472,15 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
       expect(scrollerOf(g).scrollLeft).toBe(682 - 380);
     });
 
+    it('centres a match in a column’s name, and leaves the rows where they are', () => {
+      const g = setup({ colCount: 50, columnHeader: (c) => `name ${c}` });
+      scrollTo(g.root, { top: 44, left: 200 });
+      const label = g.root.querySelector('[role="columnheader"][data-col="5"] .data-grid__colhead-label')!.firstChild!;
+      act(() => scrollNodeIntoView(label, matchAt(670, 694, 200)));
+      expect(scrollerOf(g).scrollLeft).toBe(682 - 380);
+      expect(scrollerOf(g).scrollTop).toBe(44);
+    });
+
     it('centres a match already in view', () => {
       const g = setup({ colCount: 50 });
       scrollTo(g.root, { top: 0, left: 200 });
@@ -1528,11 +1537,11 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
       expect(scrollerOf(g).scrollLeft).toBe(240);
     });
 
-    it('declines a node outside its cells, which falls back to scrollIntoView', () => {
+    it('declines a node outside its cells and column names, which falls back to scrollIntoView', () => {
       const g = setup();
-      const header = g.root.querySelector<HTMLElement>('[role="columnheader"]')!;
-      const spy = vi.spyOn(header, 'scrollIntoView').mockImplementation(() => {});
-      scrollNodeIntoView(header);
+      const number = g.root.querySelector<HTMLElement>('[role="rowheader"]')!;
+      const spy = vi.spyOn(number, 'scrollIntoView').mockImplementation(() => {});
+      scrollNodeIntoView(number);
       expect(spy).toHaveBeenCalledWith({ block: 'center' });
     });
   });

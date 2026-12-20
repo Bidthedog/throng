@@ -42,7 +42,8 @@ test.beforeAll(async () => {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['first sheet']]), 'Alpha');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['second sheet']]), 'Beta');
   writeFileSync(join(root, 'book.xlsx'), XLSX.write(wb, { bookType: 'xlsx', type: 'buffer' }) as Buffer);
-  writeFileSync(join(root, 'wide.csv'), WIDE_CSV);
+  // Row 9 column 1 holds a match its column is too narrow to reach.
+  writeFileSync(join(root, 'wide.csv'), WIDE_CSV.split('\n').map((line, r) => (r === 9 ? line.replace(/^([^,]*),[^,]*/, `$1,${'before '.repeat(12)}inner9Q${' after'.repeat(12)}`) : line)).join('\n'));
   shared = await openApp();
   await createProject(shared.win, 'CsvPreview', root);
 });
@@ -208,6 +209,43 @@ test('Find in a CSV Preview brings each match to the middle of the view, clear o
   await expect.poll(frameInCell, { timeout: 4000 }).toBe(inCell);
   await win.mouse.up();
   await win.getByTestId(`preview-lock-column-${id}`).click();
+
+  // A match further into its text than the column shows: the cell shows the text round it, cut at both ends.
+  await find('inner9Q');
+  const inCellText = () =>
+    cell(9, 1).evaluate((el) => {
+      const text = el.querySelector('.data-grid__cell-text')!;
+      const range = document.createRange();
+      const at = text.textContent!.indexOf('inner9Q');
+      range.setStart(text.firstChild!, at);
+      range.setEnd(text.firstChild!, at + 7);
+      const [m, t, c] = [range.getBoundingClientRect(), text.getBoundingClientRect(), el.getBoundingClientRect()];
+      const frame = document.querySelector('.preview-match-frame--current')?.getBoundingClientRect();
+      return {
+        whole: m.left >= t.left && m.right <= t.right,
+        startCut: t.left - c.left > 8 && getComputedStyle(el, '::before').content === '"…"',
+        endCut: c.right - t.right > 8 && getComputedStyle(el, '::after').content === '"…"',
+        // One outline per match: the browser counts a text its own ellipsis cuts twice.
+        outlines: document.querySelectorAll('.preview-match-frame').length,
+        framed: frame !== undefined && Math.abs(frame.left - m.left) < 2 && Math.abs(frame.right - m.right) < 2,
+      };
+    });
+  await expect.poll(inCellText, { timeout: 4000 }).toEqual({ whole: true, startCut: true, endCut: true, outlines: 1, framed: true });
+
+  // Other matches in that cell: one outline for each, and none round the ellipsis that stands for the rest of the text.
+  await bar.getByTestId('find-input').fill('before');
+  await expect(bar.getByTestId('find-count')).toHaveText(/^1 of 12$/);
+  const outlinesInCell = () =>
+    cell(9, 1).evaluate((el) => {
+      const text = el.querySelector('.data-grid__cell-text')!.getBoundingClientRect();
+      const boxes = [...document.querySelectorAll('.preview-match-frame')].map((f) => f.getBoundingClientRect());
+      return {
+        some: boxes.length > 0,
+        once: new Set(boxes.map((b) => Math.round(b.left))).size === boxes.length,
+        clear: boxes.every((b) => b.right <= text.right - 6 && b.width >= 3),
+      };
+    });
+  await expect.poll(outlinesInCell, { timeout: 4000 }).toEqual({ some: true, once: true, clear: true });
 
   // A match already in view is brought to the middle of the rows too.
   await scroller.evaluate((s) => {

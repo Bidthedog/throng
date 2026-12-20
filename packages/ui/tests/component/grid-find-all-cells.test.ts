@@ -285,3 +285,151 @@ describe('match outlines as the grid moves its cells', () => {
     expect(g.lefts()).toEqual([640]);
   });
 });
+
+/**
+ * A column can be too narrow to show where in its text a match is. The current match is always shown: its cell's text
+ * starts part way in, with an ellipsis for what is cut from each end. jsdom lays nothing out, so each character here is
+ * 8 px wide, a text is its column less 13 px, and an ellipsis takes 10.
+ */
+describe('the current match in a column too narrow for it', () => {
+  const CH = 8;
+  const VALUE = `${'a'.repeat(40)}needle${'b'.repeat(40)}`;
+  const END = `${'c'.repeat(40)}needle`;
+  const props: DataGridProps = {
+    testId: 'grid', rowCount: 6, colCount: 3, editable: false, columnWidths: {}, onColumnWidthChange: () => {}, zoom: 1,
+    getCell: (r, c) => (c !== 1 ? 'x' : r === 1 ? VALUE : r === 2 ? END : r === 3 ? 'needle at the start of a long value' : 'x'),
+  };
+  const originals = { rect: Element.prototype.getBoundingClientRect, scrollLeft: Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')! };
+  /** A cell's text scrolls within it, as a browser's does: never past the end of the text. */
+  let scrolled = new WeakMap<Element, number>();
+  const textRect = (el: HTMLElement): { left: number; width: number } => {
+    const lead = el.parentElement!.hasAttribute('data-text-from-middle') ? 10 : 0;
+    return { left: lead, width: Number.parseFloat(el.style.width) || px(el.parentElement, 'width') - 13 - lead };
+  };
+
+  beforeEach(() => {
+    scrolled = new WeakMap();
+    Object.defineProperty(Element.prototype, 'scrollLeft', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (!this.classList.contains('data-grid__cell-text')) return scrolled.get(this) ?? 0;
+        return Math.max(0, Math.min(scrolled.get(this) ?? 0, this.textContent!.length * CH - textRect(this).width));
+      },
+      set(this: Element, v: number) {
+        scrolled.set(this, v);
+      },
+    });
+    const rect = (left: number, width: number): DOMRect => ({ left, right: left + width, width, top: 0, bottom: 20, height: 20, x: left, y: 0, toJSON: () => '' });
+    Element.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (!this.classList.contains('data-grid__cell-text')) return originals.rect.call(this);
+      const t = textRect(this);
+      return rect(t.left, t.width);
+    };
+    rangeProto['getBoundingClientRect'] = function (this: Range) {
+      const el = this.startContainer.parentElement!;
+      const left = textRect(el).left - el.scrollLeft;
+      return rect(left + this.startOffset * CH, (this.endOffset - this.startOffset) * CH);
+    };
+  });
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = originals.rect;
+    Object.defineProperty(Element.prototype, 'scrollLeft', originals.scrollLeft);
+  });
+
+  function mounted() {
+    const tree = (over: Partial<DataGridProps> = {}) => createElement('div', null, createElement(DataGrid, { ...props, ...over }));
+    const { container, rerender } = render(tree());
+    const controller = createPreviewSearchController({ host: () => container as HTMLElement, painter: recordingPainter() });
+    const text = (r: number): HTMLElement => container.querySelector<HTMLElement>(`[data-grid-cell][data-row="${r}"][data-col="1"] .data-grid__cell-text`)!;
+    /** The characters of row `r`'s text on show, whether it starts part way in, and whether it has an ellipsis after it too. */
+    const shown = (r: number): { from: number; to: number; cut: boolean; both: boolean } => {
+      const el = text(r);
+      const from = el.scrollLeft / CH;
+      const mark = el.parentElement!.getAttribute('data-text-from-middle');
+      return { from, to: from + textRect(el).width / CH, cut: mark !== null, both: mark === 'both' };
+    };
+    return { controller, shown, rerender: (over: Partial<DataGridProps>) => rerender(tree(over)) };
+  }
+  const WHOLE = { from: 0, cut: false };
+
+  it('brings the match into the cell, about its middle, cut at both ends', () => {
+    const g = mounted();
+    g.controller.setQuery('needle', MODES);
+    const s = g.shown(1);
+    expect(s.cut).toBe(true);
+    expect(s.from).toBeLessThan(40);
+    expect(s.to).toBeGreaterThan(46);
+    expect(s.both).toBe(true);
+    expect(Math.abs(40 - s.from - (s.to - 46))).toBeLessThanOrEqual(2);
+    // Whole characters at both ends, and room for both ellipses.
+    expect([s.from % 1, s.to % 1]).toEqual([0, 0]);
+    expect((s.to - s.from) * CH + 20).toBeLessThanOrEqual(120 - 13);
+  });
+
+  it('goes no further than the end of the text', () => {
+    const g = mounted();
+    g.controller.setQuery('needle', MODES);
+    g.controller.findNext();
+    const s = g.shown(2);
+    expect(s.cut).toBe(true);
+    expect(s.from).toBeLessThan(40);
+    expect(s.to).toBeGreaterThanOrEqual(46);
+    expect(s.to).toBeLessThan(48);
+    expect(s.both).toBe(false);
+  });
+
+  it('leaves a match its cell already shows, and puts the last one’s cell back', () => {
+    const g = mounted();
+    g.controller.setQuery('needle', MODES);
+    g.controller.findNext();
+    expect(g.shown(1)).toMatchObject(WHOLE);
+    g.controller.findNext();
+    expect(g.shown(2)).toMatchObject(WHOLE);
+    expect(g.shown(3)).toMatchObject(WHOLE);
+  });
+
+  it('shows the start of a match wider than its column', () => {
+    const g = mounted();
+    g.rerender({ columnWidths: { 1: 40 } });
+    g.controller.setQuery('needle', MODES);
+    expect(g.shown(1)).toMatchObject({ from: 40, cut: true });
+  });
+
+  it('gives up the ellipsis after the text where it would cover the end of the match', () => {
+    const g = mounted();
+    // 57 px for the text once the leading ellipsis is drawn: the match's 48 fit, but not beside a second ellipsis.
+    g.rerender({ columnWidths: { 1: 80 } });
+    g.controller.setQuery('needle', MODES);
+    expect(g.shown(1)).toMatchObject({ from: 40, cut: true, both: false });
+    g.rerender({ columnWidths: { 1: 120 } });
+    expect(g.shown(1).both).toBe(true);
+  });
+
+  it('keeps the match in the cell as its column is sized, and shows the whole text once it fits', () => {
+    const g = mounted();
+    g.controller.setQuery('needle', MODES);
+    g.rerender({ columnWidths: { 1: 80 } });
+    expect(g.shown(1).from).toBeLessThanOrEqual(40);
+    expect(g.shown(1).to).toBeGreaterThanOrEqual(46);
+    g.rerender({ columnWidths: { 1: 1000 } });
+    expect(g.shown(1)).toMatchObject(WHOLE);
+  });
+
+  it('puts the cell back when Find closes or finds nothing', () => {
+    const g = mounted();
+    g.controller.setQuery('needle', MODES);
+    g.controller.setQuery('nowhere', MODES);
+    expect(g.shown(1)).toMatchObject(WHOLE);
+    g.controller.setQuery('needle', MODES);
+    expect(g.shown(1).cut).toBe(true);
+    g.controller.close();
+    expect(g.shown(1)).toMatchObject(WHOLE);
+  });
+
+  it('leaves wrapped cells alone: they show all their text', () => {
+    const g = mounted();
+    g.rerender({ wrap: true });
+    g.controller.setQuery('needle', MODES);
+    expect(g.shown(1)).toMatchObject(WHOLE);
+  });
+});
