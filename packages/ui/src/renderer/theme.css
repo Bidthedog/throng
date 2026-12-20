@@ -3221,8 +3221,8 @@ textarea,
   background: linear-gradient(var(--throng-colour-panelAttentionHeader), var(--throng-colour-panelAttentionHeader)), var(--bg-raised);
 }
 
-/* #486 — the zoom a step left, top-right of what zoomed (zoom-indicator.tsx). Fades in fast, out slowly; above
-   the content, never in the pointer's way. The panel's holder sits under the header at zero height, so it moves
+/* #486 — the zoom a step left, bottom-left of what zoomed (zoom-indicator.tsx). Fades in fast, out slowly; above
+   the content, never in the pointer's way. The panel's holder sits under the body at zero height, so it moves
    nothing. */
 .panel-box__zoom-anchor {
   position: relative;
@@ -3234,8 +3234,8 @@ textarea,
    own fade durations. */
 .zoom-indicator {
   position: absolute;
-  top: 8px;
-  right: 12px;
+  bottom: calc(var(--throng-size-scrollbar, 12px) + 8px);
+  left: 12px;
   z-index: 6;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -3244,6 +3244,11 @@ textarea,
   animation: none;
   opacity: 0;
   transition: opacity var(--throng-popup-fade-out) ease-in;
+}
+
+/* A panel's own stands above the status bar drawn at the foot of its body. */
+.panel-box__zoom-anchor > .zoom-indicator {
+  bottom: calc(22px + var(--throng-size-scrollbar, 12px) + 8px);
 }
 
 /* 074 (2026-11-20) — a preview's zoom stays shown, faded as its controls are until the pointer is over the preview. */

@@ -178,7 +178,7 @@ const REGISTERED: Readonly<Record<string, string>> = {
   '.preview-pdf__link':
     'chrome — 074 FR-066\'s link hotspots: inset over their own page at the link\'s rectangle, clamped to that page by construction; anchored to nothing, so nothing to flip away from',
   '.zoom-indicator':
-    'chrome — #486 / 054 FR-046n\'s zoom percentage (workspace/zoom-indicator.tsx): pinned to the top-right INSIDE the panel or diagram box that zoomed, which clips it, `pointer-events: none`, no controls; anchored to nothing that moves, so nothing to flip away from',
+    'chrome — #486 / 054 FR-046n\'s zoom percentage (workspace/zoom-indicator.tsx): pinned to the bottom-left INSIDE the panel or diagram box that zoomed, which clips it, `pointer-events: none`, no controls; anchored to nothing that moves, so nothing to flip away from',
   '.title-tooltip':
     'common/title-tooltips.tsx (constitution v6.7.0) — the app\'s stand-in for the OS `title` tooltip. ANCHORED below the resting pointer, and clampToViewport FLIPS it above the pointer at the window\'s foot and clamps whatever remains; measured in a layout effect and held `visibility: hidden` until placed, `pointer-events: none`',
   '.link-target-popover':

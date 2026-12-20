@@ -117,11 +117,13 @@ describe('a panel’s zoom', () => {
     m = undefined;
   });
 
-  it('a preview panel shows its new zoom in its top-right corner, and nothing when it opens', async () => {
+  it('a preview panel shows its new zoom at the foot of its body, and nothing when it opens', async () => {
     m = await mountMarkdownPreview('# Doc\n\nbody text\n', README);
     await screen.findByText('body text', {}, COLD);
     const indicator = (): HTMLElement => screen.getByTestId(`panel-zoom-indicator-${m!.id}`);
     expect(indicator()).not.toHaveClass(SHOWN);
+    // Its zero-height holder follows the body, so the bottom of one is the bottom of the other.
+    expect(indicator().parentElement!.previousElementSibling).toBe(screen.getByTestId(`panel-body-${m.id}`));
     act(() => m!.ws().bumpZoom(m!.id, 1));
     expect(indicator()).toHaveClass(SHOWN);
     expect(indicator()).toHaveTextContent(`${Math.round(zoomFactor(stepZoomLevel(0, 1)) * 100)}%`);
