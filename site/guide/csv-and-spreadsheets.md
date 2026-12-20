@@ -88,7 +88,8 @@ A column can fit its widest value, or take a width you set. A cell too long to r
 dialog of its own, with a JSON value laid out on several lines.
 
 1. Double-click a column letter, or the edge to its right, to fit the column to its content.
-2. Select several columns by their letters, or the whole table, and double-click one of their edges to fit them all.
+2. Select several columns by their letters, or the whole table, and double-click one of their edges to fit them all,
+   or drag it to give them all that width.
 3. Or right-click and choose **Auto Fit Columns**, **Column Width** or **Reset Column Widths**: with columns
    selected, every menu in the grid sizes all of them.
 4. A long cell opens in a cell dialog for editing.
