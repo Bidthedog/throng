@@ -36,6 +36,8 @@ start editing keeps the arrows for its own caret until you finish.
 3. Press **Delete** to clear it.
 4. Press **Shift+Space** to select the whole rows the selection spans, or **Ctrl+Space** for its whole columns. The
    menu key (**Shift+F10**) then opens the rows' or columns' menu, with **Delete Rows** or **Delete Columns**. A cell's menu has the same under **Select**, with **All**.
+5. Drag over cells, row numbers or column letters to select several. Hold the drag past the edge of the grid to scroll and
+   select what comes into view. The further out you hold it, the faster it scrolls.
 
 ## Insert rows and columns
 

@@ -5,10 +5,10 @@
  * (`grid-selection.test.ts`), so these cases prove WIRING with one representative each. jsdom has no
  * layout, so the grid draws a fallback 800 x 600 window — enough to assert what is virtualised.
  */
-import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, createRef } from 'react';
 import { formatGrouped } from '@throng/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DataGrid,
   GRID_DEFAULT_COLUMN_WIDTH,
@@ -49,7 +49,7 @@ function setup(over: Partial<DataGridProps> = {}) {
     ref,
   };
   const utils = render(createElement(DataGrid, props));
-  const root = screen.getByTestId('grid');
+  const root = screen.getByTestId(props.testId ?? 'grid');
   const cellAt = (r: number, c: number): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-grid-cell][data-row="${r}"][data-col="${c}"]`);
     if (!el) throw new Error(`no cell ${r},${c} in the DOM`);
@@ -204,6 +204,80 @@ describe('DataGrid mouse', () => {
     });
     fireEvent.mouseUp(window);
     expect(g.ref.current!.selectedRange()).toEqual({ top: 0, left: 0, bottom: 4, right: 2 });
+  });
+
+  describe('a selection drag held past an edge', () => {
+    // jsdom lays nothing out, so the view is the fallback 800 x 600, its corner at 0,0.
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }));
+    afterEach(() => void vi.useRealTimers());
+    const run = (ms: number): void => act(() => void vi.advanceTimersByTime(ms));
+    const at = (g: ReturnType<typeof setup>): { top: number; left: number } => g.ref.current!.getScroll();
+
+    it('keeps scrolling while the pointer is still, and selects what comes into view', () => {
+      const g = setup({ rowCount: 1000, colCount: 60 });
+      fireEvent.mouseDown(g.cellAt(2, 1), { button: 0 });
+      fireEvent.mouseMove(window, { clientX: 820, clientY: 620 });
+      const before = g.ref.current!.selectedRange();
+      run(1000);
+      const after = g.ref.current!.selectedRange();
+      expect(at(g).left).toBeGreaterThan(100);
+      expect(at(g).top).toBeGreaterThan(100);
+      expect(after).toMatchObject({ top: 2, left: 1 });
+      expect(after.right).toBeGreaterThan(before.right);
+      expect(after.bottom).toBeGreaterThan(before.bottom);
+      // The last cell in view, not one further out under the pointer.
+      expect(after.bottom).toBeLessThanOrEqual(Math.ceil((at(g).top + 600) / 22));
+      fireEvent.mouseUp(window);
+      const rested = at(g);
+      run(1000);
+      expect(at(g)).toEqual(rested);
+      expect(g.ref.current!.selectedRange()).toEqual(after);
+    });
+
+    it('scrolls faster the further out the pointer is, and not at all inside the view', () => {
+      const moved = (clientY: number): number => {
+        const g = setup({ rowCount: 5000, testId: `grid-${clientY}` } as Partial<DataGridProps>);
+        fireEvent.mouseDown(g.cellAt(2, 1), { button: 0 });
+        fireEvent.mouseMove(window, { clientX: 300, clientY });
+        run(500);
+        fireEvent.mouseUp(window);
+        const { top } = at(g);
+        cleanup();
+        return top;
+      };
+      expect(moved(580)).toBe(0);
+      const near = moved(610);
+      expect(near).toBeGreaterThan(0);
+      expect(moved(800)).toBeGreaterThan(near * 2);
+    });
+
+    it('scrolls back up and left, as far as the first cell', () => {
+      const g = setup({ rowCount: 1000, colCount: 60 });
+      scrollTo(g.root, { top: 660, left: 1200 });
+      fireEvent.mouseDown(g.cellAt(35, 12), { button: 0 });
+      fireEvent.mouseMove(window, { clientX: -60, clientY: -60 });
+      run(5000);
+      expect(at(g)).toEqual({ top: 0, left: 0 });
+      expect(g.ref.current!.selectedRange()).toEqual({ top: 0, left: 0, bottom: 35, right: 12 });
+      fireEvent.mouseUp(window);
+    });
+
+    it('from a row number scrolls down only, and from a column letter sideways only', () => {
+      const g = setup({ rowCount: 1000, colCount: 60 });
+      fireEvent.mouseDown(g.root.querySelector('[role="rowheader"][data-row="2"]')!, { button: 0 });
+      fireEvent.mouseMove(window, { clientX: 820, clientY: 620 });
+      run(500);
+      fireEvent.mouseUp(window);
+      expect(at(g).left).toBe(0);
+      expect(at(g).top).toBeGreaterThan(0);
+      const { top } = at(g);
+      fireEvent.mouseDown(g.root.querySelector('[role="columnheader"][data-col="1"]')!, { button: 0 });
+      fireEvent.mouseMove(window, { clientX: 820, clientY: 620 });
+      run(500);
+      fireEvent.mouseUp(window);
+      expect(at(g).left).toBeGreaterThan(0);
+      expect(at(g).top).toBe(top);
+    });
   });
 
   it('a row number selects the whole row; a column letter selects the whole column', () => {
@@ -1388,6 +1462,23 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
     fireEvent.mouseMove(window, { clientX: GUTTER + 130, clientY: HEADER + 5 });
     fireEvent.mouseUp(window);
     expect(g.ref.current!.selectedRange()).toMatchObject({ top: 0, bottom: 35 });
+  });
+
+  it('a drag held above the locked row scrolls up and selects the row below it, then row 0 at the top', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const g = setup({ rowCount: 200, lockFirstRow: true });
+    scrollTo(g.root, { top: 660, left: 0 });
+    fireEvent.mouseDown(g.cellAt(35, 1), { button: 0 });
+    fireEvent.mouseMove(window, { clientX: GUTTER + 130, clientY: HEADER - 10 });
+    act(() => void vi.advanceTimersByTime(200));
+    const { top } = scrollerOf(g).scrollTop > 0 ? g.ref.current!.selectedRange() : { top: -1 };
+    expect(top).toBe(Math.floor((scrollerOf(g).scrollTop + 22) / 22));
+    expect(top).toBeLessThan(31);
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(scrollerOf(g).scrollTop).toBe(0);
+    expect(g.ref.current!.selectedRange()).toMatchObject({ top: 0, bottom: 35 });
+    fireEvent.mouseUp(window);
+    vi.useRealTimers();
   });
 
   it('a wrapped locked row keeps its height though it is far out of the window', () => {
