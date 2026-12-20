@@ -39,6 +39,9 @@ const listing = (): Record<string, ReturnType<typeof entry>[]> => ({
   Deep: files,
 });
 
+/** How many rows fill this many panes of the harness's 600 px tree. */
+const rowsIn = (panes: number): number => Math.round((panes * 600) / ROW);
+
 const rowOf = (tree: HTMLElement, label: string): HTMLElement | undefined =>
   within(tree)
     .queryAllByRole('treeitem')
@@ -90,6 +93,32 @@ describe('a revealed file is centred and flashes (#794)', () => {
     act(() => revealInFileExplorer(`${ROOT}/Deep/f066.md`));
 
     await expectCentred(m.tree, 'f066.md');
+  });
+
+  /*
+   * react-window's own 'center' averages two offsets it has already clamped to the list, and answers 0 when the average
+   * is under half the pane. So in a pane nearly as tall as its list, revealing a file near the bottom sent the view to
+   * the TOP, the file out of sight; and in a shorter pane a file near the end stopped short of the middle line.
+   */
+  it('shows a file below the fold of a pane nearly as tall as its list, not the top of the list', async () => {
+    const m = await mountExplorer(standardHost, { listing: { '': files.slice(0, rowsIn(1.2)) } });
+    const last = files[rowsIn(1.2) - 2]!.name;
+
+    act(() => revealInFileExplorer(`${ROOT}/${last}`));
+
+    await waitFor(() => {
+      expect(rowOf(m.tree, last), 'the revealed file is drawn').toBeDefined();
+      const g = geometry(rowOf(m.tree, last)!);
+      expect(g.top + ROW - g.list.scrollTop).toBeLessThanOrEqual(g.height);
+    });
+  });
+
+  it('centres a file near the end of the list while there is room to', async () => {
+    const m = await mountExplorer(standardHost, { listing: { '': files.slice(0, rowsIn(2)) } });
+
+    act(() => revealInFileExplorer(`${ROOT}/${files[rowsIn(1.4)]!.name}`));
+
+    await expectCentred(m.tree, files[rowsIn(1.4)]!.name);
   });
 
   it('flashes the revealed row, and the flash ends', async () => {
