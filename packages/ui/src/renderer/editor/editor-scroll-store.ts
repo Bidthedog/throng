@@ -153,6 +153,21 @@ export function requestEditorTopLine(panelId: string, line: number): boolean {
   return true;
 }
 
+const revealers = new Map<string, EditorScroller>();
+
+/** An editor view in this window registers how to bring a line into view; as {@link registerEditorScroller}. */
+export function registerEditorRevealer(panelId: string, reveal: EditorScroller): () => void {
+  revealers.set(panelId, reveal);
+  return () => {
+    if (revealers.get(panelId) === reveal) revealers.delete(panelId);
+  };
+}
+
+/** Have the editor panel's view in this window show `line` (0-based), scrolling no further than it must. */
+export function revealEditorLine(panelId: string, line: number): void {
+  revealers.get(panelId)?.(line);
+}
+
 /** Subscribe to any editor panel's top line changing. */
 export function subscribeEditorTopLine(listener: () => void): () => void {
   listeners.add(listener);
@@ -343,6 +358,7 @@ export function __resetEditorScrollStore(): void {
   lines.clear();
   centres.clear();
   scrollers.clear();
+  revealers.clear();
   scrolled.clear();
   clicked.clear();
   docLines.clear();
