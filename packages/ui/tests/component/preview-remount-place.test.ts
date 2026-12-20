@@ -33,6 +33,7 @@ const VIEW_TOP = 100;
 const LINE_PX = 20;
 const TABLE_RAW_PX = 100;
 const TABLE_LAID_OUT_PX = 60;
+const IMAGE_PX = 120;
 /** Scales the wait bound for the body's table-layout debounce (120 ms); `settle` waits on the pass itself. */
 const TABLE_PASS_MS = 200;
 
@@ -53,6 +54,8 @@ function blockHeight(el: Element): number {
   if (el.hasAttribute('hidden')) return 0;
   const table = el.tagName === 'TABLE' ? (el as HTMLElement) : el.querySelector<HTMLElement>('table');
   if (table !== null) return table.style.tableLayout === 'fixed' ? TABLE_LAID_OUT_PX : TABLE_RAW_PX;
+  // An image still loading is hidden, its placeholder one line tall in its place.
+  if (el.classList.contains('preview-diagram-host') || el.querySelector('img:not([data-image-pending])') !== null) return IMAGE_PX;
   return el.hasAttribute('data-source-line') ? LINE_PX : 0;
 }
 
@@ -128,8 +131,8 @@ async function settle(ms = TABLE_PASS_MS): Promise<void> {
   await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 }
 
-async function mountDoc(attach: Partial<PreviewUpdate> = {}): Promise<void> {
-  m = await mountMarkdownPreview(DOC, README, { attach, wrap: (children) => createElement(Gate, null, children) });
+async function mountDoc(attach: Partial<PreviewUpdate> = {}, text = DOC): Promise<void> {
+  m = await mountMarkdownPreview(text, README, { attach, wrap: (children) => createElement(Gate, null, children) });
   setViewState = vi.fn((_panelId: string, viewState: unknown) => {
     stored = viewState;
   });
@@ -143,7 +146,7 @@ async function mountDoc(attach: Partial<PreviewUpdate> = {}): Promise<void> {
       update: previewUpdate({
         panelId: req.panelId,
         filePath: req.filePath,
-        content: { kind: 'text', text: DOC },
+        content: { kind: 'text', text },
         revision: 1,
         ...attach,
         ...answerOver,
@@ -329,5 +332,103 @@ describe('#459 — a standalone preview whose text changed while hidden (review 
 
     const own = Number(screen.getByText('S6 p2').closest('[data-source-line]')!.getAttribute('data-source-line'));
     expect(topBlockLine(host())).toBe(own);
+  });
+});
+
+describe('a Refresh, which loads every image again, keeps the reader’s place', () => {
+  // Four of the sections: the model measures every block against every block before it.
+  const SHORT = DOC.replace(/## Section 2\n[\s\S]*?(?=## Section 7\n)/, '');
+  // An image in each section, above and below the reader, in a line of text. Refresh gives each a new address, so each is
+  // its one-line placeholder until it has loaded again.
+  const WITH_IMAGES = SHORT.replace(/^(S\d p1)$/gm, '$1\n\nSee ![shot](shot.png) here');
+  // The same, each on its own line: drawn in a frame, as a diagram is.
+  const WITH_FRAMES = SHORT.replace(/^(S\d p1)$/gm, '$1\n\n![shot](shot.png)');
+  const images = (): HTMLImageElement[] => [...bodyEl()!.querySelectorAll('img')];
+  const load = async (imgs: HTMLImageElement[]): Promise<void> => {
+    act(() => imgs.forEach((img) => img.dispatchEvent(new Event('load'))));
+    await settle(0);
+  };
+  let revision = 1;
+
+  async function refresh(): Promise<void> {
+    const before = images();
+    revision += 1;
+    act(() => m!.push(previewUpdate({ panelId: m!.id, revision, assetRevision: revision, content: { kind: 'text', text: WITH_IMAGES } })));
+    await waitFor(() => expect(images()[0]).not.toBe(before[0]));
+    expect(images().every((img) => img.hasAttribute('data-image-pending'))).toBe(true);
+  }
+
+  async function open(text = WITH_IMAGES): Promise<void> {
+    revision = 1;
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+    await mountDoc({}, text);
+    await load(images());
+    await settle();
+    // The engine's clamp: the scroll position never passes the end of what is drawn.
+    const el = host();
+    let top = 0;
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => (top = Math.max(0, Math.min(top, [...(bodyEl()?.children ?? [])].reduce((sum, c) => sum + blockHeight(c), 0) - 400))),
+      set: (v: number) => {
+        top = v;
+      },
+    });
+  }
+
+  it.each([['in the middle', 500], ['at the end', 1_000_000]])('%s, through several refreshes, whenever the images arrive', async (_where, to) => {
+    await open();
+    host().scrollTop = to;
+    const place = host().scrollTop;
+    expect(place).toBeGreaterThan(400);
+    for (let i = 0; i < 2; i++) {
+      await refresh();
+      // Some before the table pass, the rest after it.
+      await load(images().slice(0, 2));
+      await settle();
+      await load(images().slice(2));
+      expect(host().scrollTop).toBeCloseTo(place, 3);
+    }
+    // Refreshed again before the last images arrived.
+    await refresh();
+    await settle();
+    await refresh();
+    await settle();
+    await load(images());
+    expect(host().scrollTop).toBeCloseTo(place, 3);
+  });
+
+  it.each([['in the middle', 500], ['at the end', 1_000_000]])('%s of a document with framed images, refreshed or edited', async (_where, to) => {
+    await open(WITH_FRAMES);
+    host().scrollTop = to;
+    const place = host().scrollTop;
+    expect(place).toBeGreaterThan(400);
+    const sourceOf = (): string | null => bodyEl()!.querySelector('[data-diagram-source]')!.getAttribute('data-diagram-source');
+    for (let i = 0; i < 2; i++) {
+      const before = sourceOf();
+      revision += 1;
+      act(() => m!.push(previewUpdate({ panelId: m!.id, revision, assetRevision: revision, content: { kind: 'text', text: WITH_FRAMES } })));
+      await waitFor(() => expect(sourceOf()).not.toBe(before));
+      await settle();
+      expect(host().scrollTop).toBeCloseTo(place, 3);
+    }
+    // A word typed above the reader, which changes no height.
+    revision += 1;
+    act(() => m!.push(previewUpdate({ panelId: m!.id, revision, assetRevision: revision, content: { kind: 'text', text: WITH_FRAMES.replace('Intro two', 'Intro two, edited') } })));
+    await screen.findByText('Intro two, edited', {}, COLD);
+    await settle();
+    expect(host().scrollTop).toBeCloseTo(place, 3);
+  });
+
+  it('never undoes a move made while the images load', async () => {
+    await open();
+    host().scrollTop = 500;
+    await refresh();
+    await settle();
+    // A heading clicked in the outline, say: a move from outside the preview, which sees no input of its own.
+    Object.defineProperty(host(), 'scrollHeight', { configurable: true, value: 5000 });
+    host().scrollTop = 300;
+    await load(images());
+    expect(host().scrollTop).toBe(300);
   });
 });
