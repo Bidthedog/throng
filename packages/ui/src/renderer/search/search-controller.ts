@@ -24,6 +24,11 @@ export interface BaseSearchController {
    * dropped.
    */
   restore(term: string, modes: MatchModes, anchor: number | null): SearchCount;
+  /**
+   * Search the content again as it is now, the current match kept at or after where it was, and paint. It never scrolls:
+   * the panel may be the one the user has just come back to. A no-op with no query.
+   */
+  refresh(): SearchCount;
   /** 049 R1 — the text offset of the current match, or `null` when there is none (or no offset to give). */
   currentFrom(): number | null;
   /**

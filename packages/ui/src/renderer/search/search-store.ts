@@ -157,6 +157,12 @@ export function useVisibleFindSession(panelId: string): FindSession | null {
   return useSyncExternalStore(subscribe, read, read);
 }
 
+/** One panel's session, whether or not its bar is the visible one: for a panel that keeps its content ready to search. */
+export function useFindSession(panelId: string): FindSession | null {
+  const read = (): FindSession | null => sessions.get(panelId) ?? null;
+  return useSyncExternalStore(subscribe, read, read);
+}
+
 /** Re-run a session's query against its panel and record the resulting count. */
 function applyQuery(session: FindSession): FindSession {
   const controller = getPanelSearch(session.panelId);
@@ -229,18 +235,25 @@ export function closeFind(panelId: string): void {
 /**
  * Follow the active panel: show ITS session's bar, or none (FR-002 / FR-004).
  *
- * This is a HIDE, not a close. It sets `showingFor` and nothing else — no session is mutated and
- * no engine is told anything, which is what lets the user come back to a panel and find their
- * search exactly as they left it, current match included. It used to `emit(CLOSED)` and call
+ * Leaving a panel is a HIDE, not a close: its session is not mutated and its engine is told nothing,
+ * which is what lets the user come back to a panel and find their search as they left it, current
+ * match included. It used to `emit(CLOSED)` and call
  * `controller.close({ refocus: false })`, and that is the half of #220 the bar itself could see.
  *
  * It also RESTORES: a panel that becomes active and already has a session shows it again with no
- * chord pressed, which is US1 scenario 1's "and then returns to A".
+ * chord pressed, which is US1 scenario 1's "and then returns to A". Its content may have changed while
+ * another panel was active (a PDF regenerated on disk, a file edited elsewhere), so the panel is searched
+ * again as it comes back, without scrolling it.
  */
 export function followActivePanel(activePanelId: string | null): void {
   const next = activePanelId !== null && sessions.has(activePanelId) ? activePanelId : null;
   if (next === showingFor) return;
   showingFor = next;
+  const session = next === null ? undefined : sessions.get(next);
+  const controller = next === null ? undefined : getPanelSearch(next);
+  if (session && controller && session.term.length > 0) {
+    sessions.set(session.panelId, withCount(session, controller.refresh(), controller));
+  }
   emit();
 }
 

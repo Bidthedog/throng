@@ -92,6 +92,7 @@ function editorController(rec: Recorder): EditorSearchController {
       current = current <= 1 ? total : current - 1;
       return { current, total };
     },
+    refresh: () => ({ current, total }),
     replaceCurrent: () => ({ current, total }),
     replaceAll: () => NO_MATCHES,
     isReadOnly: () => false,
@@ -112,6 +113,7 @@ function terminalController(rec: Recorder): TerminalSearchController {
       rec.queries.push(term);
       return term.length > 0 ? { current: 1, total: 2 } : NO_MATCHES;
     },
+    refresh: () => ({ current: 1, total: 2 }),
     findNext: () => ({ current: 2, total: 2 }),
     findPrevious: () => ({ current: 1, total: 2 }),
     close: () => {

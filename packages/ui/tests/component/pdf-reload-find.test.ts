@@ -18,7 +18,7 @@ vi.mock('../../src/renderer/preview/providers/pdf/pdf-renderer.js', () => ({ ope
 
 import { PdfBody } from '../../src/renderer/preview/providers/pdf/pdf-body.js';
 import { createCssHighlightPainter, createPreviewSearchController, type PreviewSearchController } from '../../src/renderer/preview/preview-search.js';
-import { __resetFindState, attachPanelSearch, getFindSession, openFind, setTerm, updateCount } from '../../src/renderer/search/search-store.js';
+import { __resetFindState, attachPanelSearch, followActivePanel, getFindSession, openFind, setTerm, updateCount } from '../../src/renderer/search/search-store.js';
 import { resetRememberedViewsForTest } from '../../src/renderer/preview/remembered-view-store.js';
 
 const BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
@@ -151,5 +151,36 @@ describe('Find over a PDF reloaded in place', () => {
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 2 }));
     act(() => releases.get(3)!());
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+  });
+
+  it('has its matches when the panel becomes active again after a reload behind another panel', async () => {
+    openPdf.mockResolvedValueOnce({ ok: true, doc: fakeDoc(3, (n) => `Page ${n} of the report`) });
+    const host = document.createElement('div');
+    host.style.setProperty('--throng-zoom-preview', '1');
+    document.body.appendChild(host);
+    const view = render(createElement(PdfBody, props(1)), { container: host, wrapper: BannerSlotWrapper });
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    engine = createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') });
+    attachPanelSearch('p1', engine);
+    openFind('p1', 'preview');
+    act(() => setTerm('p1', 'report'));
+    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+
+    act(() => followActivePanel('p2'));
+    openPdf.mockResolvedValueOnce({ ok: true, doc: fakeDoc(3, (n) => `Page ${n} of the report, the report`) });
+    const before = draws;
+    // A match is drawn in a span; the reload scrolls a page, putting the reader back where they were.
+    const matchScrolls = (): number =>
+      vi.mocked(Element.prototype.scrollIntoView).mock.contexts.filter((el) => (el as unknown as Element).tagName === 'SPAN').length;
+    const scrolled = matchScrolls();
+    view.rerender(createElement(PdfBody, props(2)));
+    await waitFor(() => expect(draws).toBeGreaterThan(before));
+    await waitFor(() => expect(host.textContent).toContain('Page 3 of the report, the report'));
+    // The reloaded pages are searched as they arrive, behind the other panel.
+    await waitFor(() => expect(getFindSession('p1')?.count.total).toBe(6));
+
+    act(() => followActivePanel('p1'));
+    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 6 }));
+    expect(matchScrolls(), 'neither the reload nor coming back scrolls to a match').toBe(scrolled);
   });
 });

@@ -226,6 +226,8 @@ export function createEditorSearchController(
       return countOf(matches, current);
     },
 
+    refresh: resync,
+
     currentFrom(): number | null {
       return matches[current]?.from ?? null;
     },

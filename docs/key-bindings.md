@@ -1360,7 +1360,8 @@ Insert an empty column right of the active cell.
 
 The find bar is one control routed to the active panel: in an editor it finds and replaces in the
 file; in a Markdown preview it finds in the rendered text, read-only; in a terminal it searches the
-scrollback, read-only, and never types at the shell. Find in Files searches the whole project from
+scrollback, read-only, and never types at the shell. Each panel keeps its own search while you work in
+another, and searches its content again when you come back. Find in Files searches the whole project from
 any surface.
 
 ### Find

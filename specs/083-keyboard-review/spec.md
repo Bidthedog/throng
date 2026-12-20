@@ -618,6 +618,10 @@ focus lands on the target, then presses the way back.
 - **FR-106**: The zoom percentage of a panel or drawing MUST show in the bottom-left corner of what zoomed, above its
   status bar and horizontal scrollbar, so the find bar neither covers it nor sits under it. Supersedes the top-right
   corner of 054 FR-046n and 074 FR-031g. Maintainer, 2026-12-20.
+- **FR-107**: A panel with a find session MUST be searched again as it becomes the active panel, its count and matches
+  those of the content it has now, without scrolling it. Supersedes in part 043 FR-002's "restore that session
+  unchanged": the term, replacement and modes are unchanged, the results are not when the content is not. Maintainer,
+  2026-12-20.
 
 ### Key Entities
 

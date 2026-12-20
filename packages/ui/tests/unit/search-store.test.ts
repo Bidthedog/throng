@@ -61,6 +61,7 @@ function fakeEditor(overrides: Partial<EditorSearchController> = {}): EditorSear
     replaceAll: vi.fn((): SearchCount => ({ current: 0, total: 0 })),
     isReadOnly: vi.fn(() => false),
     restore: vi.fn((term: string): SearchCount => (term.length > 0 ? { current: 1, total } : { current: 0, total: 0 })),
+    refresh: vi.fn((): SearchCount => ({ current: Math.max(current, 1), total })),
     currentFrom: vi.fn((): number | null => null),
     close: vi.fn(),
     ...overrides,
@@ -75,6 +76,7 @@ function fakeTerminal(): TerminalSearchController {
     findNext: vi.fn((): SearchCount => ({ current: 2, total: 2 })),
     findPrevious: vi.fn((): SearchCount => ({ current: 1, total: 2 })),
     restore: vi.fn((): SearchCount => ({ current: 1, total: 2 })),
+    refresh: vi.fn((): SearchCount => ({ current: 1, total: 2 })),
     currentFrom: vi.fn((): number | null => null),
     close: vi.fn(),
     scrollLines: vi.fn(),
@@ -243,6 +245,32 @@ describe('closing and panel switching (FR-004, spec Edge Cases)', () => {
 
     expect(isFindShowingOn('p1')).toBe(true);
     expect(getFindState().term).toBe('needle');
+  });
+
+  it('searches the panel again as it becomes active, so its count is of the content it has now', () => {
+    const editor = fakeEditor({ refresh: vi.fn((): SearchCount => ({ current: 2, total: 7 })), currentFrom: vi.fn(() => 40) });
+    registerPanelSearch('p1', editor);
+    openFind('p1', 'editor');
+    setTerm('p1', 'needle');
+    expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 });
+
+    followActivePanel('p2'); // the content changes while another panel is active
+    followActivePanel('p1');
+
+    expect(getFindState().count).toEqual({ current: 2, total: 7 });
+    expect(getFindSession('p1')?.currentFrom).toBe(40);
+    // Still active: nothing more to search.
+    followActivePanel('p1');
+    expect(editor.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('searches nothing as a panel becomes active with an empty Find', () => {
+    const editor = fakeEditor();
+    registerPanelSearch('p1', editor);
+    openFind('p1', 'editor');
+    followActivePanel('p2');
+    followActivePanel('p1');
+    expect(editor.refresh).not.toHaveBeenCalled();
   });
 
   it('leaves the bar alone while its own panel stays active', () => {
