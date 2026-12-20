@@ -57,9 +57,9 @@ export function loadingPlaceholder(doc: Document, { label, busyIcon, block }: Lo
 
 /**
  * Hold the place of every image under `root` still loading with an inline placeholder, until it loads or fails —
- * a failure's alternative text is the body's to draw (FR-084).
+ * a failure's alternative text is the body's to draw (FR-084). `onSettled` is called as each one's placeholder goes.
  */
-export function showImagesPending(root: ParentNode, busyIcon: string): void {
+export function showImagesPending(root: ParentNode, busyIcon: string, onSettled?: () => void): void {
   for (const img of root.querySelectorAll<HTMLImageElement>(`img:not([${IMAGE_PENDING_ATTRIBUTE}])`)) {
     if (img.complete) continue;
     const placeholder = loadingPlaceholder(img.ownerDocument, { label: 'Loading image', busyIcon, block: false });
@@ -70,6 +70,7 @@ export function showImagesPending(root: ParentNode, busyIcon: string): void {
       img.removeEventListener('error', settle);
       img.removeAttribute(IMAGE_PENDING_ATTRIBUTE);
       placeholder.remove();
+      onSettled?.();
     };
     img.addEventListener('load', settle);
     img.addEventListener('error', settle);
