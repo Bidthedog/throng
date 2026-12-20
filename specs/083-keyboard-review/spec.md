@@ -639,6 +639,8 @@ focus lands on the target, then presses the way back.
   Replaces the rule that Find leaves a match already in view where it is (#856). Maintainer, 2026-12-20.
 - **FR-112**: In a CSV or spreadsheet grid, a match's outline MUST stay on its text while the grid moves its cells: a
   column edge dragged (before the button is released), a row grown by wrapped text, a zoom. Maintainer, 2026-12-20.
+- **FR-113**: Over a CSV or spreadsheet grid, the find bar MUST start under the column letters, at any zoom and under any
+  notice above the grid, so every column edge can be dragged while it is open. Maintainer, 2026-12-20.
 
 ### Key Entities
 

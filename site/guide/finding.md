@@ -51,7 +51,8 @@ fades so you can read the text under it; click it or rest the pointer on it and 
 
 The same find bar works in a terminal's scrollback and in Markdown, HTML and PDF previews. There it finds
 text and leaves the content as it is. In a CSV or spreadsheet preview it searches every cell of the file or
-sheet, and Next and Previous scroll the grid to each match.
+sheet, and Next and Previous scroll the grid to each match. The bar sits below the column letters, so you can still
+drag a column's edge while it is open.
 
 1. Click into the preview or terminal.
 2. Press **Ctrl+F** and type.

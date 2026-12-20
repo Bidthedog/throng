@@ -169,6 +169,13 @@ test('Find in a CSV Preview brings each match to the middle of the view, clear o
   await cell(2, 1).click();
   await win.keyboard.press('ControlOrMeta+F');
   await expect(bar).toBeVisible();
+  // The bar starts under the column letters, so a column edge beneath it can still be dragged.
+  const underLetters = () =>
+    bar.evaluate((b, gridId) => {
+      const corner = document.querySelector(`[data-testid="${gridId}"] [data-grid-corner]`)!.getBoundingClientRect();
+      return b.getBoundingClientRect().top - corner.bottom;
+    }, `csv-grid-${id}`);
+  expect(Math.abs(await underLetters())).toBeLessThan(1);
   await find(`edge${offRight}Q`);
   await expect.poll(() => onTopAtStart(6, offRight), { timeout: 4000 }).toBe(true);
   // The current match's outline follows the grid's scroll: it is drawn on the match, not where the cell was before.
