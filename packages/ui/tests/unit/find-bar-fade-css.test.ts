@@ -26,6 +26,17 @@ function declarationsOf(css: string, selector: string): Map<string, string> {
   throw new Error(`no rule for ${selector}`);
 }
 
+describe('the find bar over a grid', () => {
+  it('starts under the column letters, by the height the grid draws them at, so their edges can be dragged', () => {
+    const grid = readFileSync(fileURLToPath(new URL('../../src/renderer/grid/data-grid.tsx', import.meta.url)), 'utf8');
+    const height = /const HEADER_HEIGHT = (\d+);/.exec(grid)![1];
+    expect(declarationsOf(FIND_BAR_CSS, '.preview-panel__body:has(.data-grid)').get('anchor-name')).toBe('--throng-grid-view');
+    expect(declarationsOf(FIND_BAR_CSS, '.preview-panel__body:has(.data-grid) ~ .find-bar').get('top')).toBe(
+      `calc(anchor(--throng-grid-view top, 0px) + ${height}px * var(--throng-zoom-preview, 1))`,
+    );
+  });
+});
+
 describe('the find bar beside the panel scrollbar', () => {
   it('stands clear of the scrollbar, by the width the theme gives it', () => {
     expect(declarationsOf(FIND_BAR_CSS, '.find-bar').get('right')).toBe('var(--throng-size-scrollbar, 12px)');
