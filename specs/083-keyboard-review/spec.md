@@ -628,6 +628,9 @@ focus lands on the target, then presses the way back.
 - **FR-109**: In a CSV or spreadsheet grid, the outline of a match MUST NOT show over a part the grid holds still: the
   column letters, the row numbers, the locked first row and the locked first column. An outline partly behind one MUST
   be cut at its edge, and a match inside a locked cell MUST keep its whole outline.
+- **FR-110**: A CSV or spreadsheet grid scrolled past the rows or columns it has drawn (its scrollbar dragged, a jump)
+  MUST draw where it lands before the browser paints that scroll, so no empty grid shows. A scroll within what is drawn
+  keeps its batching (073 SC-009).
 
 ### Key Entities
 
