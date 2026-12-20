@@ -722,13 +722,11 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   }, []);
 
   /**
-   * Scroll the least distance that brings `part` of the cell at `row`, `col` into view (the whole cell when no part is
-   * given), in the cells' own coordinates. A part larger than the view shows its start: its top and left are where the
-   * text begins, so a cell wider or taller than the view is never revealed as its far end alone. A `null` row is a
-   * column letter's: it is always in view vertically, so only the horizontal scroll moves.
+   * Scroll the least distance that brings the cell at `row`, `col` into view. A cell wider or taller than the view shows
+   * its start, where its text begins, never its far end alone.
    */
-  const revealCellPart = useCallback(
-    (row: number | null, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
+  const ensureVisible = useCallback(
+    (row: number, col: number): void => {
       const el = scrollRef.current;
       if (!el) return;
       const { w, h } = viewport();
@@ -738,19 +736,19 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       // revealed once it is clear of them; the locked row and column themselves are always in view.
       const lockedH = lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
       const lockedW = lockFirstColumn ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
-      const rm = row === null ? undefined : rowV.measurementsCache[row];
-      const top = part?.top ?? (rm ? rm.start : (row ?? 0) * rowH);
-      const bottom = part?.bottom ?? (rm ? rm.end : top + rowH);
+      const rm = rowV.measurementsCache[row];
+      const top = rm ? rm.start : row * rowH;
+      const bottom = rm ? rm.end : top + rowH;
       let st = el.scrollTop;
-      if (row !== null && !(lockFirstRow && row === 0)) {
+      if (!(lockFirstRow && row === 0)) {
         if (top - lockedH < st) st = top - lockedH;
         else if (bottom > st + bodyH) st = Math.min(bottom - bodyH, top - lockedH);
       }
       const m = colV.measurementsCache[col];
       let sl = el.scrollLeft;
       if (m && !(lockFirstColumn && col === 0)) {
-        const left = part?.left ?? m.start;
-        const right = part?.right ?? m.end;
+        const left = m.start;
+        const right = m.end;
         if (left - lockedW < sl) sl = left - lockedW;
         else if (right > sl + bodyW) sl = Math.min(right - bodyW, left - lockedW);
       }
@@ -759,7 +757,33 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     },
     [colV, gutterW, headerH, lockFirstColumn, lockFirstRow, rowH, rowV, viewport, widthOf],
   );
-  const ensureVisible = useCallback((row: number, col: number): void => revealCellPart(row, col), [revealCellPart]);
+
+  /**
+   * Scroll `part` of the cell at `row`, `col` (the whole cell when no part is given) to the middle of what the locked row
+   * and column leave of the view, as Find does with its current match. Where that would hide the start of the cell and
+   * the part shows beside the start too, the cell's start stays at the edge, so its text reads from the beginning. A
+   * `null` row is a column letter's. The locked row and column never move.
+   */
+  const centreCellPart = useCallback(
+    (row: number | null, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const { w, h } = viewport();
+      const lockedH = lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
+      const lockedW = lockFirstColumn ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
+      const offset = (cellStart: number, start: number, end: number, locked: number, view: number): number => {
+        const centred = (start + end - view - locked) / 2;
+        const atCell = cellStart - locked;
+        // A part larger than the view shows its start.
+        return Math.max(0, centred > atCell && end - atCell <= view ? atCell : Math.min(centred, start - locked));
+      };
+      const rm = row === null ? undefined : rowV.measurementsCache[row];
+      if (rm && !(lockFirstRow && row === 0)) el.scrollTop = offset(rm.start, part?.top ?? rm.start, part?.bottom ?? rm.end, lockedH, h - headerH);
+      const m = colV.measurementsCache[col];
+      if (m && !(lockFirstColumn && col === 0)) el.scrollLeft = offset(m.start, part?.left ?? m.start, part?.right ?? m.end, lockedW, w - gutterW);
+    },
+    [colV, gutterW, headerH, lockFirstColumn, lockFirstRow, rowH, rowV, viewport, widthOf],
+  );
 
   /**
    * Where `range` (or, with none, `el`) sits in the cell at `row`, `col`, in the cells' own coordinates and kept within
@@ -790,8 +814,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     [colV, gutterW, headerH, rowV],
   );
 
-  // #856 — a preview's Find (and a Find in Files match revealed) brings a cell's text into view through the grid's own
-  // reveal: clear of the header, the row numbers and a locked first row or column, and not moved when already in view.
+  // #856 — a preview's Find (and a Find in Files match revealed) brings a cell's text to the middle of the view, clear of
+  // the header, the row numbers and a locked first row or column.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -802,10 +826,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const row = Number(cellEl.dataset['row']);
       const col = Number(cellEl.dataset['col']);
       if (!Number.isInteger(row) || !Number.isInteger(col)) return false;
-      revealCellPart(row, col, textPart(cellEl, el, range, row, col));
+      centreCellPart(row, col, textPart(cellEl, el, range, row, col));
       return true;
     });
-  }, [revealCellPart, textPart]);
+  }, [centreCellPart, textPart]);
 
   /*
    * #875 — a preview's Find searches the grid's data, not the cells the virtualiser has drawn: every column label the
@@ -834,8 +858,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       return out;
     };
   }, [colCount, columnHeader, getCell, heads, rowCount, wrap]);
-  const findState = useRef({ texts: findTexts, heads, colCount, rowCount, reveal: revealCellPart });
-  findState.current = { texts: findTexts, heads, colCount, rowCount, reveal: revealCellPart };
+  const findState = useRef({ texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart });
+  findState.current = { texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart };
   /** The drawn text node of each text on screen, by text index; rebuilt on first ask after each draw. */
   const drawnTexts = useRef<Map<number, Node> | null>(null);
   const drawListeners = useRef(new Set<() => void>());

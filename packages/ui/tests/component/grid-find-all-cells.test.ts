@@ -109,12 +109,12 @@ describe('Find in a grid searches every cell, drawn or not (#875)', () => {
     expect(last.current).toBeGreaterThanOrEqual(0);
     expect(last.texts[last.current]).toBe('needle');
 
-    // Previous goes back to the first, scrolling the grid back left the least distance that shows column B (120 px in).
+    // Previous goes back to the first, which no scroll can centre: the grid stops at its left edge.
     act(() => {
       g.controller.findPrevious();
     });
     g.settle();
-    expect(g.pos.left).toBe(120);
+    expect(g.pos.left).toBe(0);
     expect(g.painter.calls.at(-1)!.current).toBeGreaterThanOrEqual(0);
   });
 
