@@ -107,7 +107,7 @@ test('a CSV cell edited in the grid saves only that field, and a workbook previe
  * numbers and locked column drawn over the cells, the scrollbar, and which element is on top at a point. jsdom lays
  * nothing out, so a reveal there cannot be told from no reveal at all.
  */
-test('Find in a CSV Preview brings each match fully into view, clear of a locked column, and leaves one in view alone', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+test('Find in a CSV Preview brings each match to the middle of the view, clear of a locked column', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
   const win = shared!.win;
   const id = await previewFromTree(win, 'wide.csv');
   const grid = win.getByTestId(`csv-grid-${id}`);
@@ -127,7 +127,6 @@ test('Find in a CSV Preview brings each match fully into view, clear of a locked
   await expect(win.getByTestId('tab-body')).toHaveAttribute('data-maximised', id);
   // The side panes leave and the panel grows over a few frames: measure the grid once it has stopped moving.
   await geom(scroller);
-  const scroll = () => scroller.evaluate((s) => ({ left: s.scrollLeft, top: s.scrollTop }));
   /**
    * Whether the start of the cell's text is what a reader sees there: not under the row numbers, a locked column or a
    * scrollbar. Its start, not its centre: a panel narrower than a column cannot show the whole cell.
@@ -191,7 +190,7 @@ test('Find in a CSV Preview brings each match fully into view, clear of a locked
   await expect.poll(() => framedOn(5, 1), { timeout: 4000 }).toBe(true);
   await win.getByTestId(`preview-lock-column-${id}`).click();
 
-  // A match already in full view does not move the grid at all.
+  // A match already in view is brought to the middle of the rows too.
   await scroller.evaluate((s) => {
     s.scrollLeft = 0;
     s.scrollTop = 0;
@@ -202,11 +201,18 @@ test('Find in a CSV Preview brings each match fully into view, clear of a locked
     return Math.max(...rows.map((c) => Number(c.getAttribute('data-row'))));
   });
   expect(lastInView).toBeGreaterThan(6);
-  const before = await scroll();
   await find(`rowA${lastInView}Z`);
-  await bar.getByTestId('find-next').click();
-  await expect(bar.getByTestId('find-count')).toHaveText(/^1 of 1$/);
-  expect(await scroll()).toEqual(before);
+  /** How far the current match's middle is from the middle of the rows, unless the grid can scroll no further down. */
+  const offMiddle = () =>
+    scroller.evaluate((s) => {
+      const frame = document.querySelector('.preview-match-frame--current')?.getBoundingClientRect();
+      if (frame === undefined) return Infinity;
+      if (s.scrollTop + s.clientHeight >= s.scrollHeight - 1) return 0;
+      const header = s.querySelector('[data-grid-corner]')!.getBoundingClientRect().bottom;
+      return Math.abs(frame.top + frame.height / 2 - (header + s.getBoundingClientRect().top + s.clientHeight) / 2);
+    });
+  await expect.poll(offMiddle, { timeout: 4000 }).toBeLessThan(3);
+  expect(await scroller.evaluate((s) => s.scrollTop)).toBeGreaterThan(0);
 
   // #875 — a value in a cell the grid has not drawn, columns and rows past the window: Find counts it and brings it in.
   await expect(cell(50, 34)).toHaveCount(0);
