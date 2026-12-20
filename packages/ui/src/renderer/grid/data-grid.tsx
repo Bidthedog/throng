@@ -156,7 +156,7 @@ export interface DataGridProps {
   onEditAttempt?(): void;
   /** Missing = default width. Widths are at zoom 1. */
   columnWidths: Readonly<Record<number, number>>;
-  /** On resize-drag end, with the width at zoom 1 clamped to 40–2000. */
+  /** On resize-drag end, with the width at zoom 1 clamped to 40–2000: once for each column the drag sizes. */
   onColumnWidthChange(col: number, width: number): void;
   /** Multiplies row height, widths and font size. */
   zoom: number;
@@ -1007,7 +1007,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const onWindowUp = useEffectEvent((): void => {
     if (resizing) {
       if (preview && preview.col === resizing.col && preview.width !== resizing.startWidth) {
-        onColumnWidthChange(resizing.col, preview.width);
+        // The dragged column follows the pointer; the rest of a selection takes its width here, so the edge stays under it.
+        for (const col of columnsSizedWith(resizing.col)) onColumnWidthChange(col, preview.width);
       }
       setPreview(null);
       setResizing(null);
@@ -1164,10 +1165,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   fitColumnsRef.current = fitColumns;
 
   /**
-   * #769 — the columns a double-click on `col`'s resize edge fits: every selected column when whole columns are selected
+   * #769 — the columns `col`'s resize edge sizes, by a double-click or a drag: every selected column when whole columns are selected
    * (a select-all included) and `col` is one of them, else `col` alone.
    */
-  const columnsToFit = (col: number): number[] => {
+  const columnsSizedWith = (col: number): number[] => {
     const span = selectedColumns(selRef.current, dataRows, dataCols);
     if (span === null || col < span.left || col > span.right) return [col];
     return Array.from({ length: span.right - span.left + 1 }, (_, i) => span.left + i);
@@ -1181,7 +1182,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const col = numAttr(colEl, 'data-col');
       // A click on a letter selects its column alone first, so only the resize edge, which leaves the selection be,
       // reaches several columns.
-      if (col !== null) fitColumns(columnsToFit(col));
+      if (col !== null) fitColumns(columnsSizedWith(col));
       return;
     }
     // FR-012a — a row number's double-click does nothing: there is no row resize.
