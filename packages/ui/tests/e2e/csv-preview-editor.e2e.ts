@@ -224,10 +224,28 @@ test('Find in a CSV Preview brings each match to the middle of the view, clear o
       return {
         whole: m.left >= t.left && m.right <= t.right,
         startCut: t.left - c.left > 8 && getComputedStyle(el, '::before').content === '"…"',
+        endCut: c.right - t.right > 8 && getComputedStyle(el, '::after').content === '"…"',
+        // One outline per match: the browser counts a text its own ellipsis cuts twice.
+        outlines: document.querySelectorAll('.preview-match-frame').length,
         framed: frame !== undefined && Math.abs(frame.left - m.left) < 2 && Math.abs(frame.right - m.right) < 2,
       };
     });
-  await expect.poll(inCellText, { timeout: 4000 }).toEqual({ whole: true, startCut: true, framed: true });
+  await expect.poll(inCellText, { timeout: 4000 }).toEqual({ whole: true, startCut: true, endCut: true, outlines: 1, framed: true });
+
+  // Other matches in that cell: one outline for each, and none round the ellipsis that stands for the rest of the text.
+  await bar.getByTestId('find-input').fill('before');
+  await expect(bar.getByTestId('find-count')).toHaveText(/^1 of 12$/);
+  const outlinesInCell = () =>
+    cell(9, 1).evaluate((el) => {
+      const text = el.querySelector('.data-grid__cell-text')!.getBoundingClientRect();
+      const boxes = [...document.querySelectorAll('.preview-match-frame')].map((f) => f.getBoundingClientRect());
+      return {
+        some: boxes.length > 0,
+        once: new Set(boxes.map((b) => Math.round(b.left))).size === boxes.length,
+        clear: boxes.every((b) => b.right <= text.right - 6 && b.width >= 3),
+      };
+    });
+  await expect.poll(outlinesInCell, { timeout: 4000 }).toEqual({ some: true, once: true, clear: true });
 
   // A match already in view is brought to the middle of the rows too.
   await scroller.evaluate((s) => {

@@ -644,6 +644,7 @@ focus lands on the target, then presses the way back.
 - **FR-114**: In a CSV or spreadsheet grid, Find's current match MUST show within its cell, or its column's name, however
   narrow the column: where the match is further into the text than the column shows, the cell shows the text around it,
   with an ellipsis at each end that is cut. A match too wide for that shows from its start, without the ellipsis after it.
+  Letters are never cut part way at an ellipsis, and no match is outlined where an ellipsis stands for its text.
   It holds while the column is sized, and the cell shows its text from the start again once the match fits there, Find
   moves to another match, or Find closes. Wrapped cells show all their text already. Scrolling or selecting elsewhere
   does not move Find: Next and Previous go on from the current match. Refines 073 FR-004's ellipsis. Maintainer,
