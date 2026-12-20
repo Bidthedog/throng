@@ -637,6 +637,8 @@ focus lands on the target, then presses the way back.
   beside the start, the cell's start stays at the edge of that area instead. The grid goes no further than its ends, and
   a match in the locked row or column moves nothing on that axis. The arrow keys still scroll the least distance.
   Replaces the rule that Find leaves a match already in view where it is (#856). Maintainer, 2026-12-20.
+- **FR-112**: In a CSV or spreadsheet grid, a match's outline MUST stay on its text while the grid moves its cells: a
+  column edge dragged (before the button is released), a row grown by wrapped text, a zoom. Maintainer, 2026-12-20.
 
 ### Key Entities
 

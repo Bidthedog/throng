@@ -28,6 +28,8 @@ function recordingPainter(): HighlightPainter & { calls: { texts: string[]; curr
   };
 }
 
+const px = (el: Element | null, prop: 'width' | 'height'): number => Number.parseFloat((el as HTMLElement).style[prop]);
+
 /** A 40 x 60 grid of `r<row>c<col>` with `needles` placed at the given cells. */
 function mountGrid(needles: ReadonlyArray<[number, number]>, over: Partial<DataGridProps> = {}) {
   const at = new Set(needles.map(([r, c]) => `${r}:${c}`));
@@ -155,7 +157,6 @@ describe('Find in a grid searches every cell, drawn or not (#875)', () => {
  */
 describe('match outlines behind the parts a grid holds still', () => {
   const COL = 120;
-  const px = (el: Element | null, prop: 'width' | 'height'): number => Number.parseFloat((el as HTMLElement).style[prop]);
 
   function outlined(over: Partial<DataGridProps>, scroll: (rowH: number) => { top: number; left: number }) {
     const { container } = render(
@@ -227,5 +228,60 @@ describe('match outlines behind the parts a grid holds still', () => {
     expect(Math.min(...frames.map((f) => f.x))).toBe(0);
     expect(Math.min(...frames.map((f) => f.y))).toBe(0);
     expect(frames.find((f) => f.x === 0 && f.y === 0)).toEqual({ x: 0, y: 0, width: 20, height: rowH / 2, cut: { left: true, top: true } });
+  });
+});
+
+/**
+ * The grid can move its cells without drawing different ones: a column sized, the grid zoomed. The fill follows its text
+ * by itself; the outline is drawn apart from it and must be drawn again where the text now is.
+ */
+describe('match outlines as the grid moves its cells', () => {
+  const props: DataGridProps = {
+    testId: 'grid', rowCount: 5, colCount: 5, getCell: (r, c) => (r === 1 && c === 2 ? 'needle' : 'x'), editable: false, columnWidths: {}, onColumnWidthChange: () => {}, zoom: 1,
+  };
+
+  function mounted() {
+    const tree = (over: Partial<DataGridProps> = {}) => createElement('div', null, createElement(DataGrid, { ...props, ...over }));
+    const { container, rerender } = render(tree());
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0, toJSON: () => '' });
+    // Cells stand side by side in their row: a cell starts where the widths before it end.
+    rangeProto['getClientRects'] = function (this: Range) {
+      let left = 0;
+      for (let el = this.startContainer.parentElement!.closest('[data-grid-cell]')!.previousElementSibling; el !== null; el = el.previousElementSibling) {
+        left += px(el, 'width');
+      }
+      return [{ left, top: 0, right: left + 30, bottom: 20, width: 30, height: 20, x: left, y: 0 }];
+    };
+    let frames: MatchFrame[] = [];
+    const controller = createPreviewSearchController({
+      host: () => container as HTMLElement,
+      painter: recordingPainter(),
+      frames: { paint: (f) => void (frames = f), clear: () => void (frames = []) },
+    });
+    controller.setQuery('needle', MODES);
+    return { lefts: () => frames.map((f) => f.left), rerender: (over: Partial<DataGridProps>) => rerender(tree(over)) };
+  }
+
+  afterEach(() => {
+    delete rangeProto['getClientRects'];
+  });
+
+  it('follows its cell while a column edge is dragged, before the button is released', () => {
+    const g = mounted();
+    expect(g.lefts()).toEqual([240]);
+    fireEvent.mouseDown(screen.getByTestId('grid').querySelector('[data-grid-resize][data-col="0"]')!, { button: 0, clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 150 });
+    expect(g.lefts()).toEqual([290]);
+    fireEvent.mouseMove(window, { clientX: 80 });
+    expect(g.lefts()).toEqual([220]);
+    fireEvent.mouseUp(window);
+  });
+
+  it('follows its cell when the widths or the zoom change by any other route', () => {
+    const g = mounted();
+    g.rerender({ columnWidths: { 0: 200 } });
+    expect(g.lefts()).toEqual([320]);
+    g.rerender({ columnWidths: { 0: 200 }, zoom: 2 });
+    expect(g.lefts()).toEqual([640]);
   });
 });

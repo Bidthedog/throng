@@ -188,6 +188,18 @@ test('Find in a CSV Preview brings each match to the middle of the view, clear o
   await find('west1Q');
   await expect.poll(() => onTopAtStart(5, 1), { timeout: 4000 }).toBe(true);
   await expect.poll(() => framedOn(5, 1), { timeout: 4000 }).toBe(true);
+  // A column edge dragged moves the cells beside it, and the outline with them while the button is still down.
+  const frameInCell = () =>
+    cell(5, 1).evaluate((el) => Math.round(document.querySelector('.preview-match-frame--current')!.getBoundingClientRect().left - el.getBoundingClientRect().left));
+  const cellLeft = () => cell(5, 1).evaluate((el) => el.getBoundingClientRect().left);
+  const [inCell, leftBefore] = [await frameInCell(), await cellLeft()];
+  const edge = (await grid.locator('[data-grid-resize][data-col="0"]').boundingBox())!;
+  await win.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await win.mouse.down();
+  await win.mouse.move(edge.x + edge.width / 2 + 40, edge.y + edge.height / 2, { steps: 4 });
+  await expect.poll(async () => Math.round((await cellLeft()) - leftBefore), { timeout: 4000 }).toBe(40);
+  await expect.poll(frameInCell, { timeout: 4000 }).toBe(inCell);
+  await win.mouse.up();
   await win.getByTestId(`preview-lock-column-${id}`).click();
 
   // A match already in view is brought to the middle of the rows too.

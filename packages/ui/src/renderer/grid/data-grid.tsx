@@ -1526,7 +1526,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const colItems = useMemo(() => (lockFirstColumn ? colItemsAll.filter((c) => c.index > 0) : colItemsAll), [colItemsAll, lockFirstColumn]);
   const rowItemsWindow = useMemo(() => (lockFirstRow ? rowItems.filter((r) => r.index > 0) : rowItems), [rowItems, lockFirstRow]);
   // #875 — a draw may replace any cell's text node, so the find source's map of drawn texts is rebuilt on its next ask;
-  // a draw that changes which cells are drawn, or what they show, is reported to the find session holding the source.
+  // a draw that changes which cells are drawn, where they stand (a column dragged wider, a row grown by its wrapped
+  // text, a zoom) or what they show is reported to the find session holding the source. The virtualisers' lists are new
+  // whenever an item's place or size is.
   useLayoutEffect(() => {
     drawnTexts.current = null;
     drawnSpan.current = {
@@ -1544,7 +1546,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const coveredLeft = gutterW + (lockFirstColumn ? lockedColSize : 0);
   useLayoutEffect(() => {
     for (const listener of [...drawListeners.current]) listener();
-  }, [drawnFirstRow, drawnLastRow, drawnFirstCol, drawnLastCol, findTexts, coveredTop, coveredLeft]);
+  }, [drawnFirstRow, drawnLastRow, drawnFirstCol, drawnLastCol, rowItems, colItemsAll, findTexts, coveredTop, coveredLeft]);
   const stickyLeft = lockFirstColumn ? gutterW : null;
   const totalW = colV.getTotalSize();
   const totalH = rowV.getTotalSize();
