@@ -22,6 +22,16 @@
   pointer-events: none;
 }
 
+/* A view that scrolls itself (a PDF, a grid, a page) fills the body, and the layer covers the body and clips: a frame is
+   never thinner than its border, so the last sliver of one cut at the view's bottom edge stood past the body's, which took
+   a scrollbar of its own for that scroll position and narrowed the view. */
+.preview-panel__body:not(.preview-panel__body--flowing) > .preview-match-frames {
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: clip;
+}
+
 .preview-match-frame {
   position: absolute;
   box-sizing: border-box;
