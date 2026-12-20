@@ -803,12 +803,74 @@ export function MarkdownBody({
   /** A report the chrome could not act on yet, to be made again when `syncLine` changes. */
   const reportDeferred = useRef(false);
 
+  /**
+   * Where this body is while it is in step with an editor: how far through the block at its top, or the editor's caret
+   * when that placed it. A panel that changes width wraps the text again and moves every block under the scroll position,
+   * so the place has to be known from before. `null` at the very top, which no width moves, and out of step.
+   */
+  const restingPlace = useRef<{ line: number; ratio: number; byCaret: boolean } | null>(null);
+  /** The width the resting place was laid out at. */
+  const laidWidth = useRef<number | null>(null);
+  /** While the width is changing: where the place was last put back, which is no new place to remember. */
+  const reflowTop = useRef<number | null>(null);
+  const noteRestingPlace = useCallback((scroller: HTMLElement): void => {
+    if (reflowTop.current !== null && scroller.scrollTop === reflowTop.current) return;
+    const caret = syncCaretRef.current;
+    const byCaret = caret !== null && !caret.echo && ownScrollTop.current === scroller.scrollTop;
+    const index = blockIndex.current;
+    const line = editorLineRef.current === null || index === null || (scroller.scrollTop <= 0 && !byCaret) ? null : index.topLine(scroller);
+    const at = line === null ? null : index!.lineOffset(scroller, line);
+    restingPlace.current = line === null || at === null ? null : { line, ratio: at.height > 0 ? -at.offset / at.height : 0, byCaret };
+  }, []);
+
+  /** Put the resting place back under the layout as it now is. This body's own scroll: it drives nothing. */
+  const holdRestingPlace = useCallback((scroller: HTMLElement): void => {
+    // A place still settling after a draw is put back by its own rules, which also say whether the editor hears of it.
+    if (pendingPlace.current !== null) {
+      reanchorRef.current(scroller);
+      return;
+    }
+    const place = restingPlace.current;
+    if (place === null) return;
+    // Off for the length of the drag, as in `holdPlace`: the engine would move the view again after this.
+    scroller.style.setProperty('overflow-anchor', 'none');
+    if (place.byCaret && syncCaretRef.current !== null) {
+      caretAppliedRef.current = null;
+      applyCaretRef.current(scroller);
+    } else {
+      const at = blockIndex.current?.lineOffset(scroller, place.line) ?? null;
+      if (at === null) return;
+      scroller.scrollTop += at.offset + place.ratio * at.height;
+    }
+    ownScrollTop.current = scroller.scrollTop;
+    reflowTop.current = scroller.scrollTop;
+  }, []);
+  /** {@link applyPendingCaret}, defined below. */
+  const applyCaretRef = useRef<(scroller: HTMLElement) => void>(() => undefined);
+
+  /** The body was laid out again: hold the place when its width changed. `true` when it did. */
+  const followWidth = useCallback(
+    (body: HTMLElement): boolean => {
+      const width = body.clientWidth;
+      // No box at all: its tab went behind, or its panel was minimised.
+      if (width === 0 || width === laidWidth.current) return false;
+      const first = laidWidth.current === null;
+      laidWidth.current = width;
+      if (!first) holdRestingPlace(scrollerOf(body));
+      return !first;
+    },
+    [holdRestingPlace],
+  );
+
   /** FR-121f — report the top block to the chrome, unless it is this body's own sync or the same block (FR-121g). */
   const reportTopLine = useCallback((): void => {
     reportFrame.current = null;
     const body = bodyRef.current;
     if (body === null || shown.current === null) return;
     const scroller = scrollerOf(body);
+    // This frame may run before the observer has heard of a new width: what moved is the layout, not the reader.
+    if (followWidth(body)) return;
+    noteRestingPlace(scroller);
     const own = ownScrollTop.current;
     ownScrollTop.current = null;
     // The claim stands while the position is this body's, so a shrink that lands in a later frame is read the
@@ -836,7 +898,7 @@ export function MarkdownBody({
       return;
     }
     editorLineRef.current = top;
-  }, []);
+  }, [followWidth, noteRestingPlace]);
 
   /** Report at the next frame — coalescing every scroll, and every place this body applied, in between. */
   const scheduleReport = useCallback((): void => {
@@ -916,6 +978,7 @@ export function MarkdownBody({
     scroller.scrollTop += at.offset - caretBlockOffset({ ratio: caret.ratio, viewport: at.viewport, block: at.height, within: at.within });
     ownScrollTop.current = scroller.scrollTop;
   }, [claimCaret, dropPlace]);
+  applyCaretRef.current = applyPendingCaret;
 
   /** FR-107, FR-121e, FR-121h — what a place handed to this body does, under the chrome's policy. */
   const placeActionFor = useCallback((place: unknown, crossFile: boolean): PlaceAction => {
@@ -1040,12 +1103,13 @@ export function MarkdownBody({
     const drawn = shown.current;
     if (body === null || drawn === null || drawn.filePath !== filePath || drawn.text !== text) return;
     applyPendingSync(scrollerOf(body));
+    noteRestingPlace(scrollerOf(body));
     if (reportDeferred.current) {
       // FR-121f — a report the chrome deferred, decided again against the line just handed down.
       reportDeferred.current = false;
       scheduleReport();
     }
-  }, [syncLine, syncEcho, filePath, text, applyPendingSync, scheduleReport]);
+  }, [syncLine, syncEcho, filePath, text, applyPendingSync, noteRestingPlace, scheduleReport]);
 
   /*
    * #854 — the caret moved in the editor, or the editor scrolled under it: its block goes to the caret's height now, if
@@ -1066,10 +1130,12 @@ export function MarkdownBody({
       // The caret moved the body off the last top line applied, so that line applies again even if it has not moved.
       syncedRef.current = null;
       applyPendingSync(scroller);
+      noteRestingPlace(scroller);
       return;
     }
     applyPendingCaret(scroller);
-  }, [caretLine, caretRatio, caretEcho, filePath, text, applyPendingSync, applyPendingCaret]);
+    noteRestingPlace(scroller);
+  }, [caretLine, caretRatio, caretEcho, filePath, text, applyPendingSync, applyPendingCaret, noteRestingPlace]);
 
   /*
    * 044 US7b fix round 1, item 4 — a place that arrives for the file ALREADY drawn: a re-attaching view
@@ -1444,17 +1510,27 @@ export function MarkdownBody({
    *
    * 081 FR-020 (#730) — a draw made while the body had no box (collapsed, or its tab behind) measured nothing, and
    * `relayoutTables` measures it in full on the resize that first gives it a width: the 0 → W change, once.
+   *
+   * In step with an editor, the body also puts its place back at every width, before the frame is painted, and once more
+   * under the tables as they end up. A change of height alone (a fold, an image, an edit) moves what is at the top, so
+   * the place is read again.
    */
   useEffect(() => {
     const body = bodyRef.current;
     if (body === null || typeof ResizeObserver === 'undefined') return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const observer = new ResizeObserver(() => {
+      if (bodyRef.current !== null && !followWidth(bodyRef.current)) noteRestingPlace(scrollerOf(bodyRef.current));
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
         const current = bodyRef.current;
         if (current !== null && tableLayoutTimer.current === null) relayoutTables(current, tableLayoutOptions());
+        if (current === null || reflowTop.current === null) return;
+        const scroller = scrollerOf(current);
+        if (scroller.scrollTop === reflowTop.current) holdRestingPlace(scroller);
+        reflowTop.current = null;
+        if (pendingPlace.current === null) scroller.style.removeProperty('overflow-anchor');
       }, TABLE_RESIZE_DEBOUNCE_MS);
     });
     observer.observe(body);
@@ -1462,7 +1538,7 @@ export function MarkdownBody({
       observer.disconnect();
       if (timer !== null) clearTimeout(timer);
     };
-  }, [tableLayoutOptions]);
+  }, [tableLayoutOptions, followWidth, noteRestingPlace, holdRestingPlace]);
 
   // FR-084 — an image that fails to load shows its alternative text. `error` does not bubble: captured.
   useEffect(() => {
