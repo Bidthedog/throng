@@ -10,21 +10,26 @@ of them fits, the last one explains how to report it.
 
 ## The background service has stopped
 
-**The status bar › ↻**
+**The status bar › daemon status**
 
-Your terminals run in a background service, separate from the window. If that service stops, the status bar shows **↻**, and one click starts it again with your terminals reattached.
+Your terminals, projects and layouts live in a background service, the daemon, separate from the window. The daemon status at the right end of the main window's status bar shows how well throng can reach it: green while it answers, yellow while it is slow or coming back, red while throng cannot reach it at all. Point at it to read which.
 
-1. Look for **↻** on the status bar.
-2. Click it. The service restarts and your terminals come back.
+While it is red, throng refuses anything that needs the daemon, such as closing a panel, tearing out a tab or renaming a project. Nothing on screen changes, the daemon status flashes, and one notice says why. You can still quit throng.
+
+1. Look at the daemon status at the right of the status bar. Red means throng cannot reach the daemon.
+2. Click it to restart the daemon. If its process is still running but not answering, throng asks first, because restarting ends it and the terminals it runs.
+3. Wait for the status to turn green. A daemon that had stopped comes back with your terminals reattached.
+
+A sub-workspace window shows a banner across its body while the daemon cannot be reached, with a **Restart Daemon** button that does the same. Once the daemon answers, the window loads on its own.
 
 ## The background service is slow to answer
 
 **The row you clicked, then a notice**
 
-Your projects, categories and sub-workspaces are saved by the background service. While it is busy, for example when the disk is working hard just after you sign in, the row you clicked shows a turning busy mark, or the whole list does when you reorder it or add to it. For most changes throng asks a second time on its own, and the mark stays until the change lands. If the second try also gets no answer, a notice says the background service did not answer in time.
+Your projects, categories and sub-workspaces are saved by the background service, the daemon. While it is busy, for example when the disk is working hard just after you sign in, the row you clicked shows a turning busy mark, or the whole list does when you reorder it or add to it, and the daemon status in the status bar turns yellow. For most changes throng asks a second time on its own, and the mark stays until the change lands. If the second try also gets no answer, the daemon status turns red and a notice says throng can't reach the daemon.
 
-1. Wait for the busy mark on the row to go.
-2. If a notice says the service did not answer in time, wait a moment and repeat what you did.
+1. Wait for the busy mark on the row to go, and the daemon status to turn green again.
+2. If the status stays red, [restart the daemon](#the-background-service-has-stopped).
 3. If it keeps happening, [find the logs](#find-the-logs): `main.log` and `daemon.log` record each time a process was held up, and for how long.
 
 ## A terminal will not start

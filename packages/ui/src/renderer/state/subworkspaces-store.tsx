@@ -14,6 +14,7 @@ import type { SubWorkspaceMetaDto } from '@throng/ipc-contract';
 import type { SubWorkspacesClient } from './subworkspaces-client.js';
 import { logCaught } from '@throng/core';
 import { trackPending } from '../common/pending-action.js';
+import { refuseWhileDaemonDown } from '../common/daemon-link.js';
 
 /** The pending key of an action on one sub-workspace's row (`PendingOverlay`, #860). */
 export function subWorkspacePendingKey(id: string): string {
@@ -180,7 +181,9 @@ export function SubWorkspacesProvider({
       clearError,
       open,
       markLoaded,
+      // #860 hand test — every change here needs the daemon: refused, with nothing changed on screen, while it is down.
       create: async () => {
+        if (refuseWhileDaemonDown()) return null;
         try {
           const created = await trackPending(SUBWORKSPACES_LIST_PENDING_KEY, () => client.create());
           await refresh();
@@ -196,6 +199,7 @@ export function SubWorkspacesProvider({
         }
       },
       rename: async (id, name) => {
+        if (refuseWhileDaemonDown()) return;
         try {
           await trackPending(subWorkspacePendingKey(id), () => client.rename(id, name));
         } catch (error) {
@@ -214,6 +218,7 @@ export function SubWorkspacesProvider({
         // remount the list and close the picker under the pointer (the swatch
         // "closes the moment you mouse-down"). Persisting without re-rendering keeps
         // the picker open and the swatch live.
+        if (refuseWhileDaemonDown()) return;
         const before = subWorkspaces.find((s) => s.id === id)?.colour;
         if (before !== undefined && !savedColours.current.has(id)) savedColours.current.set(id, before);
         setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour } : s)));
@@ -235,6 +240,7 @@ export function SubWorkspacesProvider({
         window.throng?.subWorkspace?.notifyChanged(id);
       },
       remove: async (id) => {
+        if (refuseWhileDaemonDown()) return;
         try {
           await trackPending(subWorkspacePendingKey(id), () => client.remove(id));
         } catch (error) {
@@ -254,6 +260,7 @@ export function SubWorkspacesProvider({
         await refresh();
       },
       reorder: async (orderedIds) => {
+        if (refuseWhileDaemonDown()) return;
         // Optimistic local reorder so the drop lands instantly; persist after.
         setSubWorkspaces((prev) => {
           const byId = new Map(prev.map((s) => [s.id, s]));

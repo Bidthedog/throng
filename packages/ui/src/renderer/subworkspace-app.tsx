@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { SubWorkspaceStatusBar } from './statusbar/status-bar.js';
 import { collectPanels, countPanels } from '@throng/core';
 import type { WorkspaceLoadSubsResult } from '@throng/ipc-contract';
@@ -34,7 +34,13 @@ import {
   SubWorkspaceWindowContext,
   type SubWorkspaceWindowIdentity,
 } from './workspace/subworkspace-window-context.js';
-import { logCaught } from '@throng/core';
+import { DAEMON_DOWN_MESSAGE, logCaught } from '@throng/core';
+import { useDaemonLink } from './common/daemon-link.js';
+import { useNotify } from './common/notification.js';
+import { useConfirm } from './confirm-dialog.js';
+import { Spinner, useDelayedFlag } from './common/loading.js';
+import { PanelFailureBanner } from './common/panel-failure-banner.js';
+import { restartDaemon } from './statusbar/restart-daemon.js';
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -44,13 +50,60 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
  * group whose Panels MAY span projects (INV-5) — so docking, rename, destroy and
  * the active-panel highlight all work identically here.
  */
-function SubWorkspacePane(): ReactElement {
-  const { layout } = useWorkspace();
+export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string }): ReactElement {
+  const { layout, loadFailedFor, retryLoad } = useWorkspace();
+  const identity = useContext(SubWorkspaceWindowContext);
+  const link = useDaemonLink();
+  const down = link.link === 'unreachable';
+  const failed = loadFailedFor !== null;
+  const { notify } = useNotify();
+  const confirm = useConfirm();
+  // A load that answers quickly never shows the spinner (#860 hand test: a spinner, not a line of text).
+  const showSpinner = useDelayedFlag(200);
+  const name = identity?.name ?? 'this sub-workspace';
+
+  /*
+   * #860 hand test — a load that ran out of time, or found the daemon down, says so once in a notice, as every other
+   * daemon call does, under the same key: the user meets one notice about the daemon whichever window asked.
+   */
+  useEffect(() => {
+    if (!failed) return;
+    notify({
+      severity: 'error',
+      subject: { kind: 'subWorkspace', name },
+      title: `Couldn’t load ${name}`,
+      message: DAEMON_DOWN_MESSAGE,
+      testId: 'subworkspace-load-error',
+      causeKey: 'daemon-stopped:throng',
+    });
+  }, [failed, name, notify]);
+
+  // When the daemon answers again, the load is tried again, so the window fills without the user doing anything.
+  const wasDown = useRef(down);
+  useEffect(() => {
+    const cameBack = wasDown.current && !down;
+    wasDown.current = down;
+    if (failed && cameBack) void retryLoad();
+  }, [failed, down, retryLoad]);
+
+  const banner =
+    down || failed ? (
+      <PanelFailureBanner
+        panelId={`subworkspace:${subWorkspaceId}`}
+        testId="subworkspace-daemon-banner"
+        headline="throng can’t reach its daemon"
+        note="This sub-workspace can’t load or save anything until the daemon answers. Restart it here, or with the red daemon status in the main window’s status bar."
+        subject={{ kind: 'none' }}
+        actions={[{ label: 'Restart Daemon', type: 'confirm', onClick: () => void restartDaemon({ confirm, notify }) }]}
+      />
+    ) : null;
+
   if (!layout || layout.tabs.length === 0) {
     return (
       <main className="pane pane--workspace" data-testid="subworkspace-pane">
-        <div className="workspace-empty" data-testid="subworkspace-loading">
-          <p>Loading sub-workspace…</p>
+        {banner}
+        <div className="workspace-empty workspace-empty--loading" data-testid="subworkspace-loading">
+          {!banner && showSpinner ? <Spinner label="Loading the sub-workspace" /> : null}
         </div>
       </main>
     );
@@ -61,6 +114,7 @@ function SubWorkspacePane(): ReactElement {
       data-testid="subworkspace-pane"
       data-project={layout.projectId}
     >
+      {banner}
       <TabGroup />
     </main>
   );
@@ -239,7 +293,7 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
               data-testid="subworkspace-window"
               data-subworkspace={subWorkspaceId}
             >
-              <SubWorkspacePane />
+              <SubWorkspacePane subWorkspaceId={subWorkspaceId} />
             </div>
             {/* 083 — the keyboard mode, shown as in the main window. */}
             <SubWorkspaceStatusBar />

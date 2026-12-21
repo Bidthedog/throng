@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { refuseWhileDaemonDown } from '../common/daemon-link.js';
 import {
   addPanelToSubWorkspace,
   addTabToSubWorkspace,
@@ -136,6 +137,8 @@ export function DetachProvider({ children }: { children: ReactNode }): ReactElem
 
   const detachToNew = useCallback<DetachActions['detachToNew']>(
     (kind, id) => {
+      // Tearing a tab or panel out needs the daemon to keep the new window: refused, with nothing moved, while it is down.
+      if (refuseWhileDaemonDown()) return;
       void (async () => {
         const layout = ws.layout;
         if (!layout) return;
@@ -184,6 +187,7 @@ export function DetachProvider({ children }: { children: ReactNode }): ReactElem
 
   const syncToExisting = useCallback<DetachActions['syncToExisting']>(
     (kind, id, subId, tabId) => {
+      if (refuseWhileDaemonDown()) return;
       void (async () => {
         const layout = ws.layout;
         if (!layout) return;

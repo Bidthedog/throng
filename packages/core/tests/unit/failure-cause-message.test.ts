@@ -44,7 +44,7 @@ describe('causeMessage — one sentence per kind', () => {
 
   it('daemon-stopped points at the status bar, where the action lives (FR-009a)', () => {
     expect(causeMessage(cause({ kind: 'daemon-stopped', subject: 'throng' }))).toBe(
-      "throng's daemon has stopped. Restart it from the status bar to continue.",
+      "throng can’t reach its daemon, so nothing that needs it will work. Click the red daemon status at the right of the main window’s status bar to restart it.",
     );
   });
 });

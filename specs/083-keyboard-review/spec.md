@@ -685,6 +685,24 @@ focus lands on the target, then presses the way back.
   starts no drag of its own. Ctrl+click (Cmd+click on macOS) anywhere on a bar MUST scroll so the thumb is centred on
   the pointer, and a drag held from there carries on from that place. Over a bar the pointer MUST show a left-right
   arrow on a horizontal bar and an up-down arrow on a vertical one. Maintainer, 2026-12-21 (#862).
+- **FR-124**: The main window's status bar MUST show the daemon's status at its right end at all times: green while
+  throng reaches it, yellow while a call to it waits past the slow mark or it is reconnecting or restarting, red
+  while it cannot be reached (a call timed out or found no connection, or it stopped). throng MUST read the status
+  from every call it makes to the daemon, and ask the daemon itself when nothing has been sent for a while. While red
+  the status is a button that restarts the daemon, asking first when its process is still there and not answering,
+  since that restart ends its terminals. Supersedes 029's indicator drawn only while the daemon was unhealthy, which
+  stayed hidden while a stalled daemon failed every call. Maintainer, 2026-12-21 (#860).
+- **FR-125**: While the daemon cannot be reached, every action that needs it MUST be refused before it changes anything
+  on screen and MUST NOT be sent; the daemon status flashes and the one notice about the daemon is raised or raised
+  again. Quitting throng MUST always work. A call that runs out of time raises that same notice, under the same key.
+  Supersedes 029 FR-010b's "moving panels" (a layout change needs the daemon to keep it) and 029 FR-010's failing
+  each action on its own; 029 FR-010a's controls stay enabled. Constitution 9.10.0. Maintainer, 2026-12-21 (#860).
+- **FR-126**: A sub-workspace window still loading MUST show a spinner in the middle of its body. When its load fails
+  or the daemon cannot be reached it MUST show a banner across its body saying throng can't reach its daemon, with a
+  Restart Daemon button that restarts it as FR-124's status does, and raise FR-125's notice; it loads again on its
+  own once the daemon answers. Maintainer, 2026-12-21 (#860).
+- **FR-127**: A sub-workspace recolour that cannot be saved MUST put back the colour it had before, even when the
+  stored colour cannot be read back either. Maintainer, 2026-12-21 (#860).
 
 ### Key Entities
 

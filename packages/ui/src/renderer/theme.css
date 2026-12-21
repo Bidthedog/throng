@@ -1104,6 +1104,14 @@ textarea,
 .workspace-empty {
   height: 100%;
 }
+/* A sub-workspace still loading: its spinner in the middle of the window's body. */
+.workspace-empty--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 .pane-empty__text {
   margin: 0;
 }

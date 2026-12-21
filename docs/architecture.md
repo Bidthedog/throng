@@ -134,6 +134,15 @@ and only becomes `stopped` when a grace period expires, so an ordinary rebuild-a
 false alarm. The transition rules are pure (`core/src/failure/daemon-state.ts`), and a stopped
 daemon is reported once, as described in [Failure notices and diagnostics](#failure-notices-and-diagnostics).
 
+**A daemon that does not answer.** A stalled daemon keeps its socket, so the supervisor cannot see it.
+`DaemonLinkMonitor` (UI main) hears every call `DaemonClient` sends, and asks the daemon itself when nothing
+has been sent for a while. From those calls it derives the link: connected, degraded while a call waits
+past the slow mark, unreachable after a call times out or cannot connect (`core/src/failure/daemon-link.ts`).
+Every window is told, and the status bar's daemon status draws it green, yellow or red. While the link is
+unreachable, `DaemonClient` refuses every call at once, and each renderer action that needs the daemon is
+refused before it changes anything (`renderer/common/daemon-link.ts`). Quitting never asks. A restart
+while the daemon's process is still there ends that process first.
+
 **A folder named at launch.** `throng <path>` is resolved against the launching shell by that process, and travels
 on the instance guard's pipe to a running throng, which holds it until the main window's renderer is ready. Closing is a
 reported run (`ShutdownRun` in core, driven from main) that can be cancelled until the point of no return, where main also

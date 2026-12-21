@@ -33,7 +33,7 @@ import { skipIfElevated } from './admin.js';
  * its own (FR-009a), and the indicator is still there after the notice is dismissed.
  */
 
-/** The status-bar indicator: present only when the daemon is NOT healthy (029 FR-008). */
+/** The status-bar daemon status: always drawn, green, yellow or red (#860 hand test). */
 const indicator = (win: Page) => win.getByTestId('status-daemon');
 
 test('the daemon indicator reports the state, restarts on demand, and outlives the notice', { tag: ['@extended', '@failure', '@reserve:process'] }, async () => {
@@ -58,12 +58,11 @@ test('the daemon indicator reports the state, restarts on demand, and outlives t
         });
 
         /**
-         * FR-008 — SILENT while healthy.
-         *
-         * A status bar that always shouts says nothing. This is asserted before the kill so the
-         * appearance below is a transition rather than something that was there all along.
+         * #860 hand test — green, and no control, while healthy. Asserted before the kill so the red
+         * button below is a transition rather than something that was there all along.
          */
-        await expect(indicator(win)).toHaveCount(0);
+        await expect(indicator(win)).toHaveAttribute('data-link', 'connected');
+        await expect(win.locator('button[data-testid="status-daemon"]')).toHaveCount(0);
 
         const daemon = await daemonPid(pipeName);
         expect(daemon).toBeGreaterThan(0);
@@ -98,6 +97,7 @@ test('the daemon indicator reports the state, restarts on demand, and outlives t
          */
         await expect(indicator(win)).toBeVisible();
         await expect(indicator(win)).toHaveAttribute('data-status', 'stopped');
+        await expect(indicator(win)).toHaveAttribute('data-link', 'unreachable');
         await expect(indicator(win)).toHaveAttribute('title', /daemon/i);
         /*
          * Icon-only means drawn art, not a word (spec 069: every icon is SVG from an icon set).
@@ -147,9 +147,9 @@ test('the daemon indicator reports the state, restarts on demand, and outlives t
          * A spawn that succeeds can move through `restarting` faster than a poll can observe it, so
          * asserting the intermediate state would be a race the test loses on a fast machine. What
          * FR-009 actually promises is that the user is told whether it worked — and a daemon that is
-         * serving again makes the indicator go away entirely, which is the strongest form of that.
+         * serving again turns the status green, which is the strongest form of that.
          */
-        await expect(indicator(win)).toHaveCount(0, { timeout: 60_000 });
+        await expect(indicator(win)).toHaveAttribute('data-link', 'connected', { timeout: 60_000 });
 
         // And the app is genuinely working again, not merely quiet: a project action needs the
         // daemon, and this one must now succeed.
