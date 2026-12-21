@@ -27,9 +27,12 @@ function Probe(): null {
   return null;
 }
 
+/** Set by a test once mounted: the list read fails too, as it does while the daemon is down. */
+let listFails = false;
+
 function mount(): void {
   const invoke = vi.fn(async (method: string): Promise<unknown> => {
-    if (method === 'subworkspace.list') return { subWorkspaces: SEED };
+    if (method === 'subworkspace.list' && !listFails) return { subWorkspaces: SEED };
     throw new Error(`daemon said no: ${method}`);
   });
   const bridge = { invoke } as unknown as ThrongBridge;
@@ -55,6 +58,7 @@ function mount(): void {
 const notices = (): number => document.querySelectorAll('[data-testid="notices"] .notice').length;
 
 afterEach(() => {
+  listFails = false;
   captured.store = null;
   Reflect.deleteProperty(window, 'throng');
 });
@@ -84,6 +88,17 @@ describe('a failed sub-workspace action (#888)', () => {
       await captured.store!.recolour('swA', '#ff0000');
     });
     await waitFor(() => expect(captured.store?.subWorkspaces.find((s) => s.id === 'swA')?.colour).toBe('#3fb950'));
+  });
+
+  // #860 hand test — with the daemon down the stored colour cannot be read back either, and the new one stayed.
+  it('puts the old colour back when the recolour fails and the list cannot be read either', async () => {
+    mount();
+    await waitFor(() => expect(captured.store?.subWorkspaces).toHaveLength(2));
+    listFails = true;
+    await act(async () => {
+      await captured.store!.recolour('swA', '#ff0000');
+    });
+    expect(captured.store?.subWorkspaces.find((s) => s.id === 'swA')?.colour).toBe('#3fb950');
   });
 
   it('puts the old order back when the reorder fails', async () => {
