@@ -12,6 +12,27 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.8.0 → 9.9.0 (amendment approved by the maintainer, 2026-12-15, spec 083 slice 1 manual test MT-11)
+Bump rationale: MINOR. The keyboard gains a fifth mode, Caret Selection Mode, one below Panel Body Mode: a caret the
+                keys move through a panel's text, Shift with them selecting. A preview's caret browsing and a
+                terminal's Select Text are its two forms. Both are entered with Ctrl+Shift+M (macOS Shift+Cmd+M) and
+                left with Esc, back into Panel Body Mode. Caret browsing moves off F7 to the terminal's chord, so one
+                chord means the same thing in both.
+                - Not MAJOR: no guarantee is withdrawn. A terminal still keeps Esc in Panel Body Mode; in Caret
+                  Selection Mode Esc was already Select Text's own exit.
+                - MINOR, which decides it: Principle XI's mode list grows, and the family exceptions swap F7 for a
+                  second, disjointly scoped Ctrl+Shift+M.
+Modified principles: IV. Native Terminal Support (the family exceptions); XI (the keyboard's modes).
+Added sections: none. Removed sections: none.
+Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (families and exceptions);
+                packages/ui/tests/component/keyboard-mode.test.ts and preview-caret-selection-mode.test.ts (the mode).
+Templates requiring updates: none.
+Follow-up TODOs: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 9.7.0 → 9.8.0 (amendment approved by the maintainer, 2026-12-06, spec 083 decisions D1 and D3)
 Bump rationale: MINOR. Spec 083 slice 1 (#442): the terminal gains a keyboard route to its text. `terminal.copy`
                 takes Ctrl+Shift+C, only while text is selected, so the key reaches the shell otherwise; and
