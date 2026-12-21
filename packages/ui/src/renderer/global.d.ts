@@ -139,6 +139,9 @@ declare global {
         state: () => Promise<import('@throng/core').DaemonState>;
         restart: () => Promise<{ ok: boolean; error?: string }>;
         onState: (cb: (s: import('@throng/core').DaemonState) => void) => () => void;
+        /** #860 hand test — how well throng can reach its daemon, and whether its process is there and not answering. */
+        link?: () => Promise<import('@throng/core').DaemonLinkState>;
+        onLink?: (cb: (s: import('@throng/core').DaemonLinkState) => void) => () => void;
         /** #533 — the other development checkout whose daemon serves this build, or null. */
         foreign?: () => Promise<{ checkout: string } | null>;
         onForeign?: (cb: (foreign: { checkout: string } | null) => void) => () => void;

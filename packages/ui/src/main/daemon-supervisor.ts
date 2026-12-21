@@ -31,6 +31,7 @@ export class DaemonSupervisor {
   private state: DaemonState;
   private graceTimer: ReturnType<typeof setTimeout> | null = null;
   private restart: (() => Promise<boolean>) | null = null;
+  private readonly listeners: Array<(state: DaemonState) => void> = [];
 
   constructor(now: () => number = Date.now) {
     this.now = now;
@@ -42,6 +43,11 @@ export class DaemonSupervisor {
   /** How the supervisor restarts the daemon. Injected so this class needs no lifecycle knowledge. */
   setRestartHandler(handler: () => Promise<boolean>): void {
     this.restart = handler;
+  }
+
+  /** Told after every change, after the windows are. */
+  onChange(listener: (state: DaemonState) => void): void {
+    this.listeners.push(listener);
   }
 
   current(): DaemonState {
@@ -138,5 +144,6 @@ export class DaemonSupervisor {
     else console.info(line);
     this.state = next;
     broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:daemon:state', next);
+    for (const listener of this.listeners) listener(next);
   }
 }

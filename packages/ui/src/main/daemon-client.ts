@@ -44,9 +44,31 @@ export class RpcTimeoutError extends Error {
   }
 }
 
+/**
+ * Hears every call this client sends (#860 hand test), so throng knows how well it can reach the daemon from the
+ * calls themselves, and refuses a call while it cannot. `DaemonLinkMonitor` is the one implementation.
+ */
+export interface DaemonCallObserver {
+  /** A call is going out. Returns the id `settled` is given. */
+  sent(): number;
+  /** It ended: `answered` when the daemon replied, even with an error; `failed` on a timeout or no connection. */
+  settled(id: number, outcome: 'answered' | 'failed'): void;
+  /** The daemon cannot be reached: a call is refused before it is sent. */
+  refuses(): boolean;
+}
+
+/** What a call refused for an unreachable daemon rejects with: the transport's own word, so it reads as one. */
+export const DAEMON_UNREACHABLE = 'daemon-unreachable';
+
 @injectable()
 export class DaemonClient {
   private nextId = 1;
+  private observer: DaemonCallObserver | null = null;
+
+  /** Set once, at start-up. */
+  observe(observer: DaemonCallObserver): void {
+    this.observer = observer;
+  }
 
   constructor(
     @inject(UI_TYPES.UiSettings) private readonly settings: IUiSettings,
@@ -69,6 +91,9 @@ export class DaemonClient {
   async call<TResult>(method: string, params: unknown = {}, timeoutMs?: number): Promise<TResult> {
     const peer = await this.gate?.check();
     if (peer === 'refused' || peer === 'unconfirmed') throw new PeerNotConfirmedError();
+    // While the daemon cannot be reached, nothing that needs it is sent: the call fails at once, as a dropped
+    // connection does, and the user's one notice about the daemon says why.
+    if (this.observer?.refuses()) throw new Error(DAEMON_UNREACHABLE);
     return this.callUnchecked<TResult>(method, params, timeoutMs);
   }
 
@@ -77,14 +102,18 @@ export class DaemonClient {
       let settled = false;
       let buffer = '';
       const id = this.nextId++;
+      // A call with a budget of its own (a terminal attach waiting for a slow shell) may take long and time out without
+      // anything being wrong, so it says nothing about how well the daemon answers.
+      const watch = timeoutMs === undefined ? this.observer?.sent() : undefined;
       const socket: Socket = connect(resolveIpcAddress(this.settings.pipeName));
 
-      const finish = (run: () => void): void => {
+      const finish = (run: () => void, outcome: 'answered' | 'failed' = 'answered'): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         socket.removeAllListeners();
         socket.destroy();
+        if (watch !== undefined) this.observer?.settled(watch, outcome);
         run();
       };
 
@@ -92,7 +121,7 @@ export class DaemonClient {
       // socket, so a reply the daemon already sent would be thrown away as a timeout. Waiting one turn of the loop
       // (`setImmediate` runs after the poll phase) lets a reply that is already here win.
       const timer = setTimeout(
-        () => setImmediate(() => finish(() => reject(new RpcTimeoutError(method)))),
+        () => setImmediate(() => finish(() => reject(new RpcTimeoutError(method)), 'failed')),
         timeoutMs ?? this.settings.pingTimeoutMs,
       );
 
@@ -122,7 +151,7 @@ export class DaemonClient {
         }
       });
       socket.on('error', (error: NodeJS.ErrnoException) => {
-        finish(() => reject(new Error(error.code ?? 'daemon-unreachable')));
+        finish(() => reject(new Error(error.code ?? DAEMON_UNREACHABLE)), 'failed');
       });
     });
   }
@@ -133,20 +162,22 @@ export class DaemonClient {
     return new Promise<DaemonStatus>((resolve) => {
       let settled = false;
       let buffer = '';
+      const watch = this.observer?.sent();
       const socket: Socket = connect(resolveIpcAddress(this.settings.pipeName));
 
-      const finish = (status: DaemonStatus): void => {
+      const finish = (status: DaemonStatus, outcome: 'answered' | 'failed' = 'answered'): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         socket.removeAllListeners();
         socket.destroy();
+        if (watch !== undefined) this.observer?.settled(watch, outcome);
         resolve(status);
       };
 
       // A reply already here wins over the timer, as in `callUnchecked` (#860).
       const timer = setTimeout(
-        () => setImmediate(() => finish({ available: false, reason: 'timeout' })),
+        () => setImmediate(() => finish({ available: false, reason: 'timeout' }, 'failed')),
         this.settings.pingTimeoutMs,
       );
 
@@ -180,7 +211,7 @@ export class DaemonClient {
       });
 
       socket.on('error', (error: NodeJS.ErrnoException) => {
-        finish({ available: false, reason: error.code ?? 'daemon-unreachable' });
+        finish({ available: false, reason: error.code ?? DAEMON_UNREACHABLE }, 'failed');
       });
     });
   }

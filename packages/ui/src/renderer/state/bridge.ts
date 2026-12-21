@@ -3,6 +3,8 @@
 // envelope and rethrows daemon errors as a typed RpcError carrying the JSON-RPC
 // code (002 / research D9/D10). Injected at the renderer composition root.
 
+import { refuseWhileDaemonDown } from '../common/daemon-link.js';
+
 export class RpcError extends Error {
   constructor(
     message: string,
@@ -25,6 +27,9 @@ export function createBridge(): ThrongBridge {
       if (!api?.invoke) {
         throw new RpcError('throng daemon bridge is unavailable', null);
       }
+      // #860 hand test — nothing is sent while the daemon cannot be reached. The refusal flashes the daemon status;
+      // the rejection reads as a dropped connection, so the caller's notice is the one notice about the daemon.
+      if (refuseWhileDaemonDown()) throw new RpcError('daemon-unreachable', null);
       const envelope = await api.invoke(method, params);
       if (envelope.ok) {
         return envelope.result as TResult;

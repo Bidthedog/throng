@@ -311,4 +311,5 @@ opensInDefaultProgram.svg - The badge on a file in the tree that throng cannot o
 moveLeft.svg - The icon on the tab menu row that moves the tab one place to the left along the tab strip.
 moveRight.svg - The icon on the tab menu row that moves the tab one place to the right along the tab strip.
 diagramCentre.svg - The diagram and picture view controls’ button that puts a panned drawing back in the middle, at the same zoom.
+daemonStatus.svg - The status bar control at the right that shows how well throng can reach its daemon, green, yellow or red, and restarts the daemon when it cannot be reached.
 ---- icon keys: end ----
