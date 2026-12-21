@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -107,9 +108,17 @@ export function SubWorkspacesProvider({
     [markLoaded],
   );
 
+  /*
+   * #860 hand test — each sub-workspace's colour as the daemon last saved it. A recolour that cannot be saved puts this
+   * back on screen: reading the stored colour again fails too when the daemon is what failed.
+   */
+  const savedColours = useRef(new Map<string, string>());
+
   const refresh = useCallback(async () => {
     try {
-      setSubWorkspaces(await client.list());
+      const list = await client.list();
+      savedColours.current = new Map(list.map((s) => [s.id, s.colour]));
+      setSubWorkspaces(list);
     } catch (error) {
       /* leave the current list on a transient failure */
       logCaught('subworkspaces-store: list sub-workspaces', error);
@@ -205,13 +214,18 @@ export function SubWorkspacesProvider({
         // remount the list and close the picker under the pointer (the swatch
         // "closes the moment you mouse-down"). Persisting without re-rendering keeps
         // the picker open and the swatch live.
+        const before = subWorkspaces.find((s) => s.id === id)?.colour;
+        if (before !== undefined && !savedColours.current.has(id)) savedColours.current.set(id, before);
         setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour } : s)));
         try {
           await trackPending(subWorkspacePendingKey(id), () => client.recolour(id, colour));
+          savedColours.current.set(id, colour);
         } catch (error) {
-          // The colour on screen was never saved: read the stored one back.
+          // The colour on screen was never saved: put back the one that was, then read the stored one in case it moved.
           logCaught('subworkspaces-store: recolour a sub-workspace', error);
           reportActionFailure('recoloured', 'recolour a sub-workspace', id);
+          const saved = savedColours.current.get(id);
+          if (saved !== undefined) setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour: saved } : s)));
           await refresh();
           return;
         }
