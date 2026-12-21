@@ -117,6 +117,16 @@ Dragging a divider gives one panel or pane more room at its neighbour's expense.
 
 Each side pane's widest size is a [Window setting](../../docs/preferences.md#window).
 
+## Scroll with the scrollbars
+
+**Any scrollbar**
+
+A scrollbar drags from any point on its thumb, the bar that shows where you are, and can take you straight to a place in a long file.
+
+1. Point at a scrollbar. The pointer turns into a left-right arrow on a horizontal bar and an up-down arrow on a vertical one.
+2. Drag the thumb to scroll.
+3. Hold **Ctrl** (macOS: **Cmd**) and click anywhere on the bar to jump there. Keep the button held to carry on dragging from that place.
+
 ## Rearrange panels by dragging
 
 **A panel's header › drag**

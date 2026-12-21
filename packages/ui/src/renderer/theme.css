@@ -132,6 +132,18 @@
   background-clip: padding-box;
   border: 0 solid transparent;
   border-radius: 6px;
+  /* SCROLLBAR_MIN_THUMB in common/scrollbar-pointer.ts: the pointer handling works the thumb out from the same length. */
+  min-width: 24px;
+  min-height: 24px;
+}
+
+/* Over a scrollbar the pointer shows which way the bar moves (common/scrollbar-pointer.ts sets the attribute). */
+[data-scrollbar-hover='x'] {
+  cursor: ew-resize !important;
+}
+
+[data-scrollbar-hover='y'] {
+  cursor: ns-resize !important;
 }
 
 ::-webkit-scrollbar-thumb:horizontal {

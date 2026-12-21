@@ -127,6 +127,7 @@ export const GUIDE_MAP: readonly GuideTask[] = [
   task('layout', 'find-a-tab-when-you-have-many', 'Find a tab when you have many', { commands: ['tabs.openPicker', 'tabs.next', 'tabs.previous'] }),
   task('layout', 'split-a-panel', 'Split a panel', { commands: ['panel.splitDown', 'panel.splitUp', 'panel.splitLeft', 'panel.splitRight'] }),
   task('layout', 'resize-panels-and-side-panes', 'Resize panels and side panes'),
+  task('layout', 'scroll-with-the-scrollbars', 'Scroll with the scrollbars'),
   task('layout', 'rearrange-panels-by-dragging', 'Rearrange panels by dragging'),
   task('layout', 'move-a-panel-to-another-tab', 'Move a panel to another tab'),
   task('layout', 'concentrate-on-one-panel', 'Concentrate on one panel', { commands: ['panel.toggleMaximise'] }),

@@ -681,6 +681,10 @@ focus lands on the target, then presses the way back.
   button is released or the grid ends. It scrolls faster the further out the pointer is. A drag from a row number scrolls
   up and down only, one from a column letter sideways only. Above a locked first row, or left of a locked first column,
   the selection stops at the first cell in view beyond it until the grid reaches its start. Maintainer, 2026-12-20.
+- **FR-123**: Every themed scrollbar MUST drag from any point of its thumb, its outermost row included, where Chromium
+  starts no drag of its own. Ctrl+click (Cmd+click on macOS) anywhere on a bar MUST scroll so the thumb is centred on
+  the pointer, and a drag held from there carries on from that place. Over a bar the pointer MUST show a left-right
+  arrow on a horizontal bar and an up-down arrow on a vertical one. Maintainer, 2026-12-21 (#862).
 
 ### Key Entities
 
