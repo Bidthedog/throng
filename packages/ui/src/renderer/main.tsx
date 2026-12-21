@@ -6,6 +6,7 @@ import { settleConfigWrites } from './config/write-config.js';
 import { settleLayoutSaves } from './state/layout-saves.js';
 import { installWindowErrorListeners, rootErrorOptions } from './error-hooks.js';
 import { installNoMiddlePaste } from './common/no-middle-paste.js';
+import { installScrollbarPointer } from './common/scrollbar-pointer.js';
 import { WindowPopups } from './common/window-popups.js';
 import './theme.css';
 import { logCaught } from '@throng/core';
@@ -64,6 +65,9 @@ installWindowErrorListeners();
 
 // 073 FR-008g: the middle mouse button never pastes, in any window this entry serves.
 installNoMiddlePaste(window);
+
+// Every scrollbar drags across its whole height, jumps on Ctrl+click and shows a resize cursor, in every window.
+installScrollbarPointer(window);
 
 /**
  * Each window kind's app, loaded by dynamic import so a window evaluates only its own (055 SC-002).
