@@ -12,7 +12,7 @@ import {
 import type { NoticeSubject } from '@throng/core';
 import type { SubWorkspaceMetaDto } from '@throng/ipc-contract';
 import type { SubWorkspacesClient } from './subworkspaces-client.js';
-import { logCaught } from '@throng/core';
+import { isDaemonTimeout, isTransportFailure, logCaught } from '@throng/core';
 import { trackPending } from '../common/pending-action.js';
 import { refuseWhileDaemonDown } from '../common/daemon-link.js';
 
@@ -66,6 +66,12 @@ export interface SubWorkspacesContextValue {
   remove(id: string): Promise<void>;
   /** Reorder the list to match `orderedIds` (drag-to-reorder), then persist. */
   reorder(orderedIds: string[]): Promise<void>;
+}
+
+/** The call never reached the daemon, or timed out waiting for it: the daemon status and its one notice say so. */
+function daemonIsTheCause(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return isTransportFailure(message) || isDaemonTimeout(message);
 }
 
 const SubWorkspacesContext = createContext<SubWorkspacesContextValue | null>(null);
@@ -158,7 +164,9 @@ export function SubWorkspacesProvider({
    * the sub-workspace, and never rejects: every caller fires these with `void`. Each catch logs the raw error.
    */
   const reportActionFailure = useCallback(
-    (what: string, action: string, id: string | null) => {
+    (what: string, action: string, id: string | null, error: unknown) => {
+      // #860 hand test — a call that could not reach the daemon is the daemon's notice to raise, once, not this one.
+      if (daemonIsTheCause(error)) return;
       const name = id === null ? undefined : subWorkspaces.find((s) => s.id === id)?.name;
       reportError(
         `The sub-workspace could not be ${what}. The details are in the diagnostics log.`,
@@ -190,6 +198,7 @@ export function SubWorkspacesProvider({
           return created;
         } catch (error) {
           logCaught('subworkspaces-store: create a sub-workspace', error);
+          if (daemonIsTheCause(error)) return null;
           reportError(
             'A new sub-workspace could not be created. The details are in the diagnostics log.',
             'create a sub-workspace',
@@ -204,7 +213,7 @@ export function SubWorkspacesProvider({
           await trackPending(subWorkspacePendingKey(id), () => client.rename(id, name));
         } catch (error) {
           logCaught('subworkspaces-store: rename a sub-workspace', error);
-          reportActionFailure('renamed', 'rename a sub-workspace', id);
+          reportActionFailure('renamed', 'rename a sub-workspace', id, error);
           return;
         }
         await refresh();
@@ -228,7 +237,7 @@ export function SubWorkspacesProvider({
         } catch (error) {
           // The colour on screen was never saved: put back the one that was, then read the stored one in case it moved.
           logCaught('subworkspaces-store: recolour a sub-workspace', error);
-          reportActionFailure('recoloured', 'recolour a sub-workspace', id);
+          reportActionFailure('recoloured', 'recolour a sub-workspace', id, error);
           const saved = savedColours.current.get(id);
           if (saved !== undefined) setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour: saved } : s)));
           await refresh();
@@ -245,7 +254,7 @@ export function SubWorkspacesProvider({
           await trackPending(subWorkspacePendingKey(id), () => client.remove(id));
         } catch (error) {
           logCaught('subworkspaces-store: delete a sub-workspace', error);
-          reportActionFailure('deleted', 'delete a sub-workspace', id);
+          reportActionFailure('deleted', 'delete a sub-workspace', id, error);
           return;
         }
         // If the sub-workspace's window is open, close it — a deleted
@@ -271,7 +280,7 @@ export function SubWorkspacesProvider({
         } catch (error) {
           // The order on screen was never saved: read the stored one back.
           logCaught('subworkspaces-store: reorder the sub-workspaces', error);
-          reportActionFailure('reordered', 'reorder the sub-workspaces', null);
+          reportActionFailure('reordered', 'reorder the sub-workspaces', null, error);
           await refresh();
         }
       },
