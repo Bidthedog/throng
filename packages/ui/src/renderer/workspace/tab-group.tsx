@@ -31,6 +31,7 @@ import {
   type Tab,
 } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
+import { NEEDS_DAEMON } from '../common/daemon-link.js';
 import { OverflowMark, TabMark } from '../attention/holder-marks.js';
 import { hiddenTabIds } from '../attention/hidden-tabs.js';
 import { NameLimitField } from '../common/name-limit-field.js';
@@ -588,7 +589,7 @@ function TabChip({
          * rather than on a stylesheet, or worse, on a stopwatch.
          */
         // `data-tab-skip`: not a stop of the strip's Left/Right walk (083 FR-037); Destroy Tab has its menu and key.
-        dataAttrs={{ 'data-armed': armed ? 'true' : 'false', 'data-tab-skip': 'true' }}
+        dataAttrs={{ 'data-armed': armed ? 'true' : 'false', 'data-tab-skip': 'true', ...NEEDS_DAEMON }}
         // Never reaches the chip: it must not activate the tab (P8) and a double-click on it must
         // not open the rename box.
         onMouseDown={(event) => event.stopPropagation()}
@@ -705,6 +706,7 @@ function NewTabButton({
       title={draggingPanelId ? 'Drop to move into a new tab' : 'New tab'}
       className={`tab-strip__add${panelOver || treeOver ? ' tab-strip__add--over' : ''}`}
       testId="tab-add"
+      dataAttrs={NEEDS_DAEMON}
       onClick={onNewTab}
     />
   );

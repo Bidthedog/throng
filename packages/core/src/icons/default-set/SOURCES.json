@@ -648,6 +648,9 @@
     },
     "diagramCentre": {
       "lucide": "crosshair"
+    },
+    "daemonStatus": {
+      "lucide": "server"
     }
   }
 }

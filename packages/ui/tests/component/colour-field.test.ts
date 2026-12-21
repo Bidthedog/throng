@@ -107,6 +107,19 @@ describe('the swatch is drawn, never delegated to the OS (FR-020)', () => {
     expect(screen.getByTestId(`${ID}-hue`)).toBeVisible();
   });
 
+  it('stays shut when its host refuses the open (#860: a sub-workspace swatch while the daemon is down)', async () => {
+    const user = userEvent.setup({ delay: null });
+    let allow = false;
+    render(createElement(ColourField, { value: '#3fb950', onCommit: vi.fn(), testId: ID, beforeOpen: () => allow }));
+
+    await user.click(screen.getByTestId(ID));
+    expect(screen.queryByTestId(`${ID}-picker`)).toBeNull();
+
+    allow = true;
+    await user.click(screen.getByTestId(ID));
+    expect(screen.getByTestId(`${ID}-picker`)).toBeVisible();
+  });
+
   it('shows the current value in the hex field', () => {
     mount('#ff8800');
     expect(hex().value.toLowerCase()).toBe('#ff8800');

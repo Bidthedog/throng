@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import type { DaemonState, DaemonStatus } from '@throng/core';
+import type { DaemonLinkState, DaemonState, DaemonStatus } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { useNotify } from '../common/notification.js';
+import { onDaemonRefusal, useDaemonLink } from '../common/daemon-link.js';
+import { useConfirm } from '../confirm-dialog.js';
 import type { DaemonUnreachable } from '../global.js';
+import { restartDaemon } from './restart-daemon.js';
 
 /**
  * 029 / #182 — the daemon's state in the status bar, and the way to fix it.
@@ -14,19 +17,39 @@ import type { DaemonUnreachable } from '../global.js';
  * another failure. So the notice REPORTS and the status bar ACTS — one control, always present,
  * where the user is already looking once they suspect something is wrong.
  *
- * This is the only route to a restart, which is safe because the status bar renders unconditionally:
- * `editor.showStatusBar` / `terminals.showStatusBar` are per-panel settings and do not hide it. If a
- * global hide is ever added, this becomes a last-route problem and needs a second home.
+ * The main window's status bar renders unconditionally: `editor.showStatusBar` / `terminals.showStatusBar` are
+ * per-panel settings and do not hide it. A sub-workspace window has no daemon status of its own; its daemon banner
+ * restarts through the same `restartDaemon`.
  */
 
-/** Nothing is drawn while the daemon is healthy — a status bar that always shouts says nothing. */
+/*
+ * #860 hand test — the indicator is always there, green, yellow or red; it used to draw nothing while the daemon
+ * was healthy. A daemon that was there and not answering left it hidden, because its process had not stopped, while
+ * every action failed on its own; the user had no way to see the daemon was the trouble, nor a way to restart it.
+ */
 const SILENT: DaemonStatus = 'running';
 
-const LABEL: Record<Exclude<DaemonStatus, 'running'>, string> = {
-  reconnecting: 'Daemon reconnecting…',
-  stopped: 'Daemon stopped — click to restart',
-  restarting: 'Restarting daemon…',
-};
+/** What the indicator says, by what it shows. */
+function labelFor(link: DaemonLinkState, status: DaemonStatus | undefined): string {
+  if (status === 'restarting') return 'Restarting the daemon…';
+  if (link.link === 'unreachable') {
+    return link.hung
+      ? 'Daemon not answering. Click to restart it (this ends its terminals)'
+      : 'Daemon stopped. Click to restart it';
+  }
+  if (status === 'reconnecting') return 'Daemon reconnecting…';
+  if (link.link === 'degraded') return 'Daemon answering slowly';
+  return 'Daemon connected';
+}
+
+/** The notice for a daemon throng cannot reach. The cause message (`DAEMON_DOWN_MESSAGE`) says the same. */
+const DOWN_TITLE = 'throng can’t reach its daemon';
+const DOWN_MESSAGE =
+  'Nothing that needs it will work until it answers again. Click the red daemon status at the right of the main window’s status bar to restart it.';
+/** The icon drawn in every state; the colour says which. */
+const STATUS_ICON = 'daemonStatus';
+/** How long the indicator flashes when an action is refused. */
+const FLASH_MS = 900;
 
 /** What the could-not-reach notice tells the user to do. */
 const NOT_OURS = 'Nothing was sent to it. Close throng and start it again; if this keeps happening, it is not your own throng that is answering.';
@@ -116,48 +139,53 @@ export function DaemonIndicator(): ReactElement | null {
   }, [foreignCheckout, notify, withdraw]);
 
   /*
-   * FR-007 — say it ONCE, when it becomes true.
+   * Say it ONCE, when the daemon becomes unreachable, stopped or not answering; take it back when it answers again.
    *
-   * Keyed on entering `stopped`, not on rendering while stopped, so a re-render for any other reason
-   * cannot re-announce it. `reconnecting` is deliberately silent: a blip the user never noticed is
-   * not news, and announcing every daemon restart during development is how a notice gets ignored.
+   * Keyed on entering `unreachable`, not on rendering while it lasts, so a re-render for any other reason cannot
+   * re-announce it. `degraded` is silent: a blip the user never noticed is not news. The same cause key as every
+   * failed call's notice, so whichever comes first is the one notice the user sees.
    */
-  const status = state?.status;
-  useEffect(() => {
-    if (status !== 'stopped') return;
+  const link = useDaemonLink();
+  const down = link.link === 'unreachable';
+  const raisedDown = useRef(false);
+  const raiseDown = useCallback(() => {
+    raisedDown.current = true;
     notify({
       severity: 'error',
-      /*
-       * NO SUBJECT (030 FR-019/FR-027). The subject is throng's DAEMON, which the closed union does
-       * not name — and does not need to: this notice carries an explicit `title` that names it,
-       * and a title wins the heading outright. There is exactly one daemon, so "which one?" — the
-       * question a subject answers — cannot be asked about it.
-       */
+      // No subject: the daemon is not a member of the subject union, and this notice's own title names it.
       subject: { kind: 'none' },
-      title: 'throng’s daemon has stopped',
-      message:
-        'Terminals will not respond and changes will not be saved until it restarts. Use the daemon indicator in the status bar to restart it.',
+      title: DOWN_TITLE,
+      message: DOWN_MESSAGE,
       testId: 'daemon-error',
       causeKey: 'daemon-stopped:throng',
     });
-  }, [status, notify]);
-
-  const onRestart = useCallback(async () => {
-    const res = await window.throng?.daemon?.restart();
-    // FR-009 — the user is told whether it worked. A restart that silently failed would leave them
-    // clicking a control that appears to do nothing.
-    if (res && !res.ok) {
-      notify({
-        severity: 'error',
-        // No subject, for the reason above: the daemon is not a member of the union, and this
-        // notice's own title names it.
-        subject: { kind: 'none' },
-        title: 'Could not restart the daemon',
-        message: res.error ?? 'throng could not restart its daemon.',
-        testId: 'daemon-error',
-      });
-    }
   }, [notify]);
+  useEffect(() => {
+    if (down) raiseDown();
+    else if (raisedDown.current) {
+      raisedDown.current = false;
+      withdraw('daemon-error');
+    }
+  }, [down, raiseDown, withdraw]);
+
+  /* An action refused while the daemon is down: the indicator flashes, and the notice says why once more. */
+  const [flashing, setFlashing] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = onDaemonRefusal(() => {
+      raiseDown();
+      setFlashing(true);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setFlashing(false), FLASH_MS);
+    });
+    return () => {
+      off();
+      if (timer) clearTimeout(timer);
+    };
+  }, [raiseDown]);
+
+  const confirm = useConfirm();
+  const onRestart = useCallback(() => restartDaemon({ confirm, notify }), [confirm, notify]);
 
   // #533 — replacing another checkout's daemon is a restart that may retire it; the result is told
   // the same way.
@@ -175,33 +203,41 @@ export function DaemonIndicator(): ReactElement | null {
   }, [notify]);
 
   // A daemon that is down outranks whose it is: restarting is what the user needs first.
-  const showForeign = foreign !== null && (!state || state.status === SILENT);
-  if (!showForeign && (!state || state.status === SILENT)) return null;
+  const showForeign = foreign !== null && !down && (!state || state.status === SILENT);
   const label = showForeign
-    ? `Running on the daemon from ${foreign.checkout} — click to replace it with this build’s (ends its terminals)`
-    : // Narrowed by the guard above — `running` is the one status with no label, by design.
-      LABEL[state!.status as Exclude<DaemonStatus, 'running'>];
-  const shown = showForeign ? 'foreign' : state!.status;
+    ? `Running on the daemon from ${foreign.checkout}. Click to replace it with this build’s (ends its terminals)`
+    : labelFor(link, state?.status);
+  const shown = showForeign ? 'foreign' : down && link.hung ? 'hung' : (state?.status ?? SILENT);
+  const actionable = showForeign || down;
+  const common = {
+    className: `throng-status-bar__daemon${flashing ? ' throng-status-bar__daemon--flash' : ''}`,
+    'data-testid': 'status-daemon',
+    'data-status': shown,
+    'data-link': showForeign ? 'foreign' : link.link,
+    title: label,
+    'aria-label': label,
+  };
 
+  /*
+   * A button only while there is something to do: restart a daemon throng cannot reach, or replace another
+   * checkout's. Otherwise it reports, and a control that does nothing would not be one.
+   */
+  if (!actionable) {
+    return (
+      <span {...common} role="img">
+        <Icon token={STATUS_ICON} />
+      </span>
+    );
+  }
   return (
     <button
       type="button"
-      className="throng-status-bar__daemon"
-      data-testid="status-daemon"
-      data-status={shown}
-      title={label}
-      aria-label={label}
-      // FR-009b: a restart already in flight cannot be triggered a second time.
+      {...common}
+      // A restart already in flight cannot be triggered a second time.
       disabled={shown === 'restarting'}
       onClick={() => void (showForeign ? onReplace() : onRestart())}
     >
-      {/*
-        Always the RETRY icon, in every state, because that is what this control DOES: restart the
-        daemon. There is no `error` icon key, and inventing one would mean new art in the default
-        icon set for a decoration. The state is already carried by the
-        hover title and by `data-status`, which is what styling keys off.
-      */}
-      <Icon token="retry" />
+      <Icon token={STATUS_ICON} />
     </button>
   );
 }

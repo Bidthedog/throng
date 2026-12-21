@@ -190,7 +190,12 @@ test('a daemon that dies is reported to the user, not turned into a raw RPC erro
         await win.getByTestId('project-root-input').fill(third);
         await win.getByTestId('project-name-input').fill('ThirdProj');
         await win.getByTestId('project-save').click();
-        await expect(projectError).toHaveCount(1, { timeout: 30_000 });
+        /*
+         * #860 hand test — the create is refused before it is sent, so the one daemon notice comes back rather than a
+         * project notice, and the daemon status flashes.
+         */
+        await expect(daemonError).toHaveCount(1, { timeout: 30_000 });
+        expect(await projectError.count(), 'a project notice for a refusal the daemon notice already explains').toBe(0);
 
         /**
          * FR-010 — the re-armed notice names the CAUSE, not the casualty, and carries no pipe error.
@@ -199,9 +204,9 @@ test('a daemon that dies is reported to the user, not turned into a raw RPC erro
          * the same code a missing FILE produces, so a user reading it goes hunting for a file that
          * was never involved.
          */
-        await expect(projectError).not.toContainText('ENOENT');
-        await expect(projectError).not.toContainText(/jsonrpc|rpc error/i);
-        await expect(projectError).toContainText(/background service|daemon|not running|stopped/i);
+        await expect(daemonError).not.toContainText('ENOENT');
+        await expect(daemonError).not.toContainText(/jsonrpc|rpc error/i);
+        await expect(daemonError).toContainText(/daemon/i);
       },
       // The app spawns its own daemon, so `daemonPid` resolves it via health.ping and teardown's
       // `killAppSpawnedDaemon` tolerates it already being dead.
