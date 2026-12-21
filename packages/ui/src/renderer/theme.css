@@ -690,6 +690,9 @@ textarea,
    * highlighted background; the uppercase/letter-spacing above are display styles only and never
    * touch the stored name or count. */
   background: var(--throng-colour-categoryHeaderBackground);
+  /* The minimised header's dashed lower edge (below) takes this transparent one's place, so the header keeps
+   * its height as it collapses and expands. */
+  border-bottom: 1px solid transparent;
 }
 
 /* 057 FR-129 — the total number of projects, as a pill (the shared `.throng-count-pill`), whatever the
