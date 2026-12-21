@@ -1,20 +1,19 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 9.8.0 → 9.9.0 (amendment approved by the maintainer, 2026-12-15, spec 083 slice 1 manual test MT-11)
-Bump rationale: MINOR. The keyboard gains a fifth mode, Caret Selection Mode, one below Panel Body Mode: a caret the
-                keys move through a panel's text, Shift with them selecting. A preview's caret browsing and a
-                terminal's Select Text are its two forms. Both are entered with Ctrl+Shift+M (macOS Shift+Cmd+M) and
-                left with Esc, back into Panel Body Mode. Caret browsing moves off F7 to the terminal's chord, so one
-                chord means the same thing in both.
-                - Not MAJOR: no guarantee is withdrawn. A terminal still keeps Esc in Panel Body Mode; in Caret
-                  Selection Mode Esc was already Select Text's own exit.
-                - MINOR, which decides it: Principle XI's mode list grows, and the family exceptions swap F7 for a
-                  second, disjointly scoped Ctrl+Shift+M.
-Modified principles: IV. Native Terminal Support (the family exceptions); XI (the keyboard's modes).
+Version change: 9.9.0 → 9.10.0 (amendment requested by the maintainer, 2026-12-21, #860 manual test)
+Bump rationale: MINOR. A new constraint: the daemon's reachability governs every action that needs the daemon.
+                While throng cannot reach its daemon, each such action is refused before it changes anything on
+                screen, and the main window's status bar shows the daemon's status and offers the restart. Quitting
+                throng is the one action never refused.
+                - Not MAJOR: no guarantee is withdrawn. An action that needs no daemon (the File Explorer, an editor
+                  reading or saving a file) still works while the daemon is down.
+                - MINOR, which decides it: a new required rule under Technology & Architecture Constraints.
+Modified principles: none. Modified sections: Technology & Architecture Constraints (a new bullet after the
+                daemon/client architecture).
 Added sections: none. Removed sections: none.
-Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (families and exceptions);
-                packages/ui/tests/component/keyboard-mode.test.ts and preview-caret-selection-mode.test.ts (the mode).
+Enforcement: packages/ui/tests/component/daemon-down.test.ts (refusal before any change, the status and its restart);
+                packages/ui/tests/unit/daemon-link-monitor.test.ts (the link and the refused calls in UI main).
 Templates requiring updates: none.
 Follow-up TODOs: none.
 -->
@@ -588,6 +587,13 @@ Rationale: an installed build has no console, so the log is the only thing a use
   daemon process — not by the UI process — so that closing the UI does not kill terminals (this is
   how Principle III is met). The UI is a client that connects to the daemon over local IPC (e.g. a
   named pipe on Windows) and reattaches to existing PTYs and their buffered scrollback on launch.
+- **The daemon's status governs every action that needs it (required):** throng MUST know at all
+  times how well it can reach its daemon, from the calls it makes to it, and the main window's status
+  bar MUST show that status at all times: connected, slow, or unreachable. While the daemon cannot be
+  reached, every action that needs it MUST be refused before it changes anything on screen, MUST NOT
+  be sent, and MUST point the user at the one daemon status, which offers the restart; a refusal raises
+  no notice of its own beyond the one about the daemon. Quitting throng is the one exception: it MUST
+  always work, so the user can start throng again. An action that needs no daemon is unaffected.
 - **Change tracking:** The combined edit list (Principle VII) MUST be driven by filesystem watching
   of the project root behind the OS abstraction of Principle II.
 - Using an existing open-source base (e.g. VS Code OSS components such as xterm.js, node-pty, and
@@ -706,4 +712,4 @@ Rationale: an installed build has no console, so the log is the only thing a use
   is kept in [`constitution-history.md`](constitution-history.md), newest first. This file carries
   only the latest amendment's report.
 
-**Version**: 9.9.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-15
+**Version**: 9.10.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-21
