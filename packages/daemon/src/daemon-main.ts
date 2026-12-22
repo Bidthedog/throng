@@ -20,6 +20,7 @@ import { IpcServer } from './ipc-server.js';
 import { watchEventLoopStalls } from '@throng/platform-node';
 import { TerminalService } from './terminal-service.js';
 import { reapOrphans } from './reap-orphans.js';
+import { daemonPidRecordPath, removeDaemonPidRecord, writeDaemonPidRecord } from './pid-record.js';
 import type { ExternalProgramResolver } from './external-program-resolver.js';
 import type { OwnedShellLedger } from './owned-shell-ledger.js';
 
@@ -209,6 +210,9 @@ async function main(): Promise<void> {
   console.log(
     `[throng-daemon] listening on ${daemonSettings.pipeName}; pid ${process.pid}`,
   );
+  // #860 hand test — how a restart finds this process once it has stopped answering (`pid-record.ts`).
+  const pidRecord = daemonPidRecordPath(persistenceSettings.databasePath);
+  writeDaemonPidRecord(pidRecord, { pid: process.pid, pipe: daemonSettings.pipeName, entry: process.argv[1] ?? '' });
 
   // EXTENSION POINT (FR-007): the daemon will own the terminal layer (detached
   // PTYs, tagging, persistence, reattachment) and the project/change-review
@@ -229,6 +233,7 @@ async function main(): Promise<void> {
       console.warn('[throng-daemon] terminal shutdown error:', error);
     }
     await server.stop();
+    removeDaemonPidRecord(pidRecord, process.pid, daemonSettings.pipeName);
     database.close();
     // The counterpart of the startup line: a log that simply STOPS cannot be told from a daemon
     // that was killed, and those two need very different investigations.
