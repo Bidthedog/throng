@@ -19,7 +19,7 @@ import { useConfirm } from '../confirm-dialog.js';
 import { useAppSettings } from '../config/config-store.js';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
-import { NEEDS_DAEMON } from '../common/daemon-link.js';
+import { NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
 import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
@@ -450,6 +450,7 @@ export function SubworkspacesPanel({
                       label="Sub-workspace colour"
                       tabIndex={-1}
                       onCommit={(colour) => void recolour(sw.id, colour)}
+                      beforeOpen={() => !refuseWhileDaemonDown()}
                     />
                   </span>
                   {renamingId === sw.id ? (

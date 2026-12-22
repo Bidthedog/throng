@@ -39,5 +39,7 @@ describe('controls that need the daemon carry its mark', () => {
   it('the sub-workspace swatch', () => {
     const source = readFileSync(resolve(RENDERER, 'sidebar/subworkspaces-panel.tsx'), 'utf8');
     expect(source).toMatch(/className="subworkspace-item__swatch"\s*\{\.\.\.NEEDS_DAEMON\}/);
+    // And its picker does not open while the daemon is down: the colour could not be saved.
+    expect(source).toMatch(/beforeOpen=\{\(\) => !refuseWhileDaemonDown\(\)\}/);
   });
 });

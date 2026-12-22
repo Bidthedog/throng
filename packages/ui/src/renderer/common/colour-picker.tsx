@@ -451,9 +451,12 @@ export function ColourField({
   alpha = false,
   label,
   tabIndex,
+  beforeOpen,
 }: {
   value: string;
   onCommit: (hex: string) => void;
+  /** Asked before the picker opens; `false` keeps it shut (a colour the daemon cannot save while it is down). */
+  beforeOpen?: () => boolean;
   testId: string;
   /** -1 takes the swatch out of the Tab order, where its row is the list's one stop (083 FR-020). */
   tabIndex?: number;
@@ -487,7 +490,10 @@ export function ColourField({
         aria-expanded={open}
         tabIndex={tabIndex}
         style={set ? { background: translucent(value) } : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open && beforeOpen && !beforeOpen()) return;
+          setOpen((o) => !o);
+        }}
       >
         {set ? null : <Icon token="colourPicker" />}
       </button>
