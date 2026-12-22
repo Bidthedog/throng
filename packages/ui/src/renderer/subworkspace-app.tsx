@@ -51,7 +51,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
  * the active-panel highlight all work identically here.
  */
 export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string }): ReactElement {
-  const { layout, loadFailedFor, retryLoad } = useWorkspace();
+  const { layout, loadFailedFor } = useWorkspace();
   const identity = useContext(SubWorkspaceWindowContext);
   const link = useDaemonLink();
   const down = link.link === 'unreachable';
@@ -77,14 +77,6 @@ export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string })
       causeKey: 'daemon-stopped:throng',
     });
   }, [failed, name, notify]);
-
-  // When the daemon answers again, the load is tried again, so the window fills without the user doing anything.
-  const wasDown = useRef(down);
-  useEffect(() => {
-    const cameBack = wasDown.current && !down;
-    wasDown.current = down;
-    if (failed && cameBack) void retryLoad();
-  }, [failed, down, retryLoad]);
 
   const banner =
     down || failed ? (

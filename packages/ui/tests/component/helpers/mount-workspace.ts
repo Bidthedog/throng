@@ -44,6 +44,10 @@ export async function mountWorkspace(
     projectColour?: string;
     /** 076 — what a `workspace.save` answers; resolves `{ ok: true }` when absent. */
     save?: () => Promise<unknown>;
+    /** What a `workspace.load` answers; the layout when absent. */
+    load?: () => Promise<unknown>;
+    /** Wait for a layout before returning; true when absent. */
+    ready?: boolean;
   } = {},
 ): Promise<MountedWorkspace> {
   const captured: { ws: Ws | null } = { ws: null };
@@ -52,7 +56,7 @@ export async function mountWorkspace(
     invoke<T>(method: string, params?: unknown): Promise<T> {
       switch (method) {
         case 'workspace.load':
-          return Promise.resolve({ layout, restored: true } as T);
+          return (opts.load ? opts.load() : Promise.resolve({ layout, restored: true })) as Promise<T>;
         case 'workspace.save':
           saves(params);
           return (opts.save ? opts.save() : Promise.resolve({ ok: true })) as Promise<T>;
@@ -110,7 +114,7 @@ export async function mountWorkspace(
   // was missed once on a hosted Windows runner (window-dispatcher.test.ts, CI run 42419940718) with
   // nothing wrong. A setup wait gets the same allowance as mount-preview-panel.ts's COLD; a store
   // that genuinely never loads still fails here, inside the layer's 15 s test timeout.
-  await waitFor(() => expect(captured.ws?.layout).toBeTruthy(), { timeout: 10_000 });
+  if (opts.ready !== false) await waitFor(() => expect(captured.ws?.layout).toBeTruthy(), { timeout: 10_000 });
   return {
     ws: () => captured.ws as Ws,
     saves,
