@@ -3832,10 +3832,13 @@ button.icon-button.help-link .icon {
   --throng-notice-width: min(520px, 50vw);
   --throng-notice-title-font-size: 16px;
   --throng-notice-details-max-height: 180px;
+  /* What the window's status bar takes from the bottom edge; set below for a window that draws one. */
+  --throng-notice-floor: 0px;
 
   position: fixed;
   right: var(--throng-notice-offset);
-  bottom: var(--throng-notice-offset);
+  /* Above the status bar, never over it: the offset is measured from its top edge. */
+  bottom: calc(var(--throng-notice-floor) + var(--throng-notice-offset));
   z-index: 2500;
   display: flex;
   flex-direction: column;
@@ -3844,7 +3847,7 @@ button.icon-button.help-link .icon {
      and let the OLDEST scroll off the top rather than the newest being pushed out of sight.
      Nothing is lost — dismissing what is visible brings the rest back down. */
   justify-content: flex-end;
-  max-height: calc(100vh - 2 * var(--throng-notice-offset));
+  max-height: calc(100vh - var(--throng-notice-floor) - 2 * var(--throng-notice-offset));
   overflow: hidden;
   gap: var(--throng-notice-gap);
   width: var(--throng-notice-width);
@@ -3854,6 +3857,11 @@ button.icon-button.help-link .icon {
      `none` and each `.notice` takes it back for its own bounds. Removing this line would make the
      whole strip a dead zone, which is a far larger obstruction than the one #313 is about. */
   pointer-events: none;
+}
+
+/* The main window and a sub-workspace window draw a status bar; a toast stands clear of it. */
+:root:has(.throng-status-bar) .notices {
+  --throng-notice-floor: var(--status-bar-height);
 }
 
 .notice {

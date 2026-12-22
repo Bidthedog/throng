@@ -5,10 +5,13 @@
    flex-stacked, so a rapid resize repositions them at fixed insets (no flex
    reflow) — the status bar stays glued to the bottom and the right pane to the
    right edge instead of smearing/ghosting. */
+:root {
+  --status-bar-height: 24px;
+}
+
 .throng-root {
   position: fixed;
   inset: 0;
-  --status-bar-height: 24px;
 }
 
 .throng-root .throng-shell {
