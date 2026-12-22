@@ -15,6 +15,8 @@ const CONNECTED: DaemonLinkState = { link: 'connected', hung: false };
 
 let state: DaemonLinkState = CONNECTED;
 let subscribed = false;
+/** The link has been red since it was last green. */
+let wentDown = false;
 const listeners = new Set<() => void>();
 const refusalListeners = new Set<() => void>();
 const reconnectListeners = new Set<() => void>();
@@ -35,7 +37,10 @@ function markRoot(): void {
 
 function set(next: DaemonLinkState): void {
   if (next.link === state.link && next.hung === state.hung) return;
-  const cameBack = state.link === 'unreachable' && next.link !== 'unreachable';
+  // Back only once green: yellow after red is a restart still under way, and a read sent then meets no daemon.
+  if (next.link === 'unreachable') wentDown = true;
+  const cameBack = wentDown && next.link === 'connected';
+  if (cameBack) wentDown = false;
   state = next;
   markRoot();
   for (const listener of listeners) listener();
@@ -107,6 +112,7 @@ export function useDaemonReconnect(reload: () => void): void {
 /** For tests: put the module back as a fresh window has it. */
 export function resetDaemonLinkForTests(next: DaemonLinkState = CONNECTED): void {
   state = next;
+  wentDown = next.link === 'unreachable';
   subscribed = false;
   markRoot();
   listeners.clear();

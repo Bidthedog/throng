@@ -56,7 +56,17 @@ const bridge = {
   },
 } as unknown as ThrongBridge;
 
+/**
+ * A restart from the status bar: yellow while the new daemon starts (it does not answer yet), then green. A read sent
+ * on yellow met no daemon, and the window stayed empty with a notice (hand test, 2026-12-22).
+ */
 async function daemonAnswersAgain(): Promise<void> {
+  await act(async () => {
+    pushLink?.({ link: 'degraded', hung: false });
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
   daemonUp = true;
   await act(async () => {
     pushLink?.(UP);
