@@ -14,7 +14,7 @@ import type { SubWorkspaceMetaDto } from '@throng/ipc-contract';
 import type { SubWorkspacesClient } from './subworkspaces-client.js';
 import { isDaemonTimeout, isTransportFailure, logCaught } from '@throng/core';
 import { trackPending } from '../common/pending-action.js';
-import { refuseWhileDaemonDown } from '../common/daemon-link.js';
+import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 
 /** The pending key of an action on one sub-workspace's row (`PendingOverlay`, #860). */
 export function subWorkspacePendingKey(id: string): string {
@@ -135,6 +135,9 @@ export function SubWorkspacesProvider({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // #860 hand test — a window started while the daemon was down listed nothing; read the list again once it answers.
+  useDaemonReconnect(() => void refresh());
 
   /*
    * An open that could not complete says so (#287).

@@ -71,7 +71,7 @@ import {
 } from '../workspace/maximise-store.js';
 import type { WorkspaceClient } from './workspace-client.js';
 import { inFlightSavesByProject, registerLayoutFlusher, trackLayoutSave } from './layout-saves.js';
-import { refuseWhileDaemonDown } from '../common/daemon-link.js';
+import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useProjectsOptional } from './projects-store.js';
 import { useServicesOptional } from '../composition-root.js';
@@ -257,6 +257,13 @@ export function WorkspaceProvider({
   // #884 — bumped by `retryLoad` to re-run the load effect; `retryWaiters` are settled by that load's outcome.
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryWaiters = useRef<Array<(ok: boolean) => void>>([]);
+  // #860 hand test — a layout that could not load while the daemon was down loads again once it answers, in the main
+  // window and a sub-workspace window alike, without the user pressing Try again.
+  const loadFailedRef = useRef(loadFailedFor);
+  loadFailedRef.current = loadFailedFor;
+  useDaemonReconnect(() => {
+    if (loadFailedRef.current !== null) setLoadAttempt((n) => n + 1);
+  });
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The layout pending a debounced save, so it can be flushed immediately on a
   // project switch or unmount rather than being dropped (no silent data loss).

@@ -80,12 +80,10 @@ describe('a sub-workspace loading while the daemon is stopped', () => {
     expect(screen.queryByRole('status', { name: 'Loading the sub-workspace' })).toBeNull();
   });
 
-  it('raises the one daemon notice when the load fails, and loads again when the daemon answers', async () => {
+  // Loading again once the daemon answers is the workspace store's (`daemon-reconnect.test.ts`).
+  it('raises the one daemon notice when the load fails', async () => {
     store.value = { ...store.value, loadFailedFor: 'subworkspace:sw1' };
     mount({ link: 'unreachable', hung: true });
     expect(await screen.findByTestId('subworkspace-load-error')).toHaveTextContent('can\u2019t reach its daemon');
-    expect(store.value.retryLoad).not.toHaveBeenCalled();
-    act(() => pushLink?.({ link: 'connected', hung: false }));
-    expect(store.value.retryLoad).toHaveBeenCalledTimes(1);
   });
 });

@@ -712,6 +712,10 @@ focus lands on the target, then presses the way back.
   this throng never heard it answer (an earlier throng left it frozen). The daemon records its process id beside its
   store; the restart ends the recorded process only when it is alive, runs the daemon's script and does not answer.
   Maintainer, 2026-12-22 (#860).
+- **FR-130**: When the daemon answers again after it could not be reached, every window MUST read again what it
+  could not read while the daemon was down: the project list, the project categories, the sub-workspace list, and a
+  project or sub-workspace layout whose load failed. A throng started with its daemon stopped shows its stored
+  projects and sub-workspaces once the daemon is restarted, with no relaunch. Maintainer, 2026-12-22 (#860).
 
 ### Key Entities
 

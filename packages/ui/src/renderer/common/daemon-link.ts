@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { DaemonLinkState } from '@throng/core';
 
 /**
@@ -17,6 +17,7 @@ let state: DaemonLinkState = CONNECTED;
 let subscribed = false;
 const listeners = new Set<() => void>();
 const refusalListeners = new Set<() => void>();
+const reconnectListeners = new Set<() => void>();
 
 /**
  * Spread on a control whose action needs the daemon. While the daemon cannot be reached the pointer over it is the
@@ -34,9 +35,11 @@ function markRoot(): void {
 
 function set(next: DaemonLinkState): void {
   if (next.link === state.link && next.hung === state.hung) return;
+  const cameBack = state.link === 'unreachable' && next.link !== 'unreachable';
   state = next;
   markRoot();
   for (const listener of listeners) listener();
+  if (cameBack) for (const listener of reconnectListeners) listener();
 }
 
 function ensureSubscribed(): void {
@@ -83,6 +86,24 @@ export function onDaemonRefusal(listener: () => void): () => void {
   return () => refusalListeners.delete(listener);
 }
 
+/**
+ * Heard each time the daemon answers again after it could not be reached. Whatever this window read from the daemon
+ * while it was down (projects, categories, sub-workspaces, a project's layout) is read again here, so a window started
+ * with the daemon stopped shows the stored state once the daemon is back.
+ */
+export function onDaemonReconnect(listener: () => void): () => void {
+  ensureSubscribed();
+  reconnectListeners.add(listener);
+  return () => reconnectListeners.delete(listener);
+}
+
+/** {@link onDaemonReconnect} for a component: `reload` runs each time the daemon answers again. */
+export function useDaemonReconnect(reload: () => void): void {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => onDaemonReconnect(() => latest.current()), []);
+}
+
 /** For tests: put the module back as a fresh window has it. */
 export function resetDaemonLinkForTests(next: DaemonLinkState = CONNECTED): void {
   state = next;
@@ -90,4 +111,10 @@ export function resetDaemonLinkForTests(next: DaemonLinkState = CONNECTED): void
   markRoot();
   listeners.clear();
   refusalListeners.clear();
+  reconnectListeners.clear();
+}
+
+/** For tests: deliver a link as main would push it. */
+export function setDaemonLinkForTests(next: DaemonLinkState): void {
+  set(next);
 }

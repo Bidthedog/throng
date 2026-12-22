@@ -18,7 +18,7 @@ While it is red, throng refuses anything that needs the daemon, such as closing 
 
 1. Look at the daemon status at the right of the status bar. Red means throng cannot reach the daemon.
 2. Click it to restart the daemon. If its process is still running but not answering, throng asks first, because restarting ends it and the terminals it runs.
-3. Wait for the status to turn green. A daemon that had stopped comes back with your terminals reattached.
+3. Wait for the status to turn green. A daemon that had stopped comes back with your terminals reattached, and throng reads your projects, categories and sub-workspaces again, so a window started while the daemon was down fills in.
 
 A sub-workspace window shows a banner across its body while the daemon cannot be reached, with a **Restart Daemon** button that does the same. Once the daemon answers, the window loads on its own.
 
