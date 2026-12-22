@@ -141,7 +141,10 @@ past the slow mark, unreachable after a call times out or cannot connect (`core/
 Every window is told, and the status bar's daemon status draws it green, yellow or red. While the link is
 unreachable, `DaemonClient` refuses every call at once, and each renderer action that needs the daemon is
 refused before it changes anything (`renderer/common/daemon-link.ts`). Quitting never asks. A restart
-while the daemon's process is still there ends that process first.
+while the daemon's process is still there ends that process first. The daemon writes its process id to `daemon.pid`
+beside its store once it listens, and removes it on a clean stop, so a throng that never heard an earlier, frozen daemon
+answer can still find and end it (`ui/src/main/frozen-daemon.ts`). Before ending it, throng checks that the process
+still runs the daemon's script and that the endpoint does not answer.
 
 **A folder named at launch.** `throng <path>` is resolved against the launching shell by that process, and travels
 on the instance guard's pipe to a running throng, which holds it until the main window's renderer is ready. Closing is a

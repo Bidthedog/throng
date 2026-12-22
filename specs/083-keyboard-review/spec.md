@@ -708,6 +708,10 @@ focus lands on the target, then presses the way back.
   project rows, their Edit and Remove buttons, New Project, the category headers, New Sub-workspace, a sub-workspace's
   swatch and its Destroy button. Menu rows keep their cursor. A sub-workspace's swatch opens no colour picker then,
   since FR-125 would refuse the colour it saves. Maintainer, 2026-12-22 (#860).
+- **FR-129**: The daemon status's restart MUST work on a daemon that holds its endpoint without answering even when
+  this throng never heard it answer (an earlier throng left it frozen). The daemon records its process id beside its
+  store; the restart ends the recorded process only when it is alive, runs the daemon's script and does not answer.
+  Maintainer, 2026-12-22 (#860).
 
 ### Key Entities
 

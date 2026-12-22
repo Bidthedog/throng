@@ -168,6 +168,7 @@ import {
   instanceDatabasePath,
 } from './instance-paths.js';
 import { checkoutOfDaemonEntry, createProgramsPush, ensureDaemon, pingDaemon, pushExternalPrograms, resolveDaemonNodeExe } from './daemon-lifecycle.js';
+import { frozenDaemonPid, systemFrozenDaemonChecks } from './frozen-daemon.js';
 import { fork, spawn } from 'node:child_process';
 import { watchChild, watchEventLoopStalls } from '@throng/platform-node';
 import { isDevToolsToggle } from './devtools-toggle.js';
@@ -2961,7 +2962,15 @@ if (isPrimaryInstance)
     replaceForeignOnRestart = false;
     // A daemon whose process is there and does not answer still holds its endpoint, so a new one cannot start until it
     // has gone. The user agreed to end it, and its terminals, before asking for this restart.
-    const hungPid = hungPidOnRestart;
+    // One this throng never heard answer (an earlier throng left it frozen) is found from the daemon's own record.
+    const hungPid =
+      hungPidOnRestart ??
+      (await frozenDaemonPid(
+        settings.pipeName,
+        systemFrozenDaemonChecks(instanceDatabasePath(app.getPath('userData'), process.env), () =>
+          pingDaemon(settings.pipeName, settings.pingTimeoutMs),
+        ),
+      ));
     hungPidOnRestart = null;
     if (hungPid !== null) await endHungDaemon(hungPid);
     const res = await ensureDaemon({ ...daemonOptions(), replaceForeign });
