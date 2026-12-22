@@ -25,7 +25,7 @@ import {
 } from '../workspace/active-pane.js';
 import { logExpected } from '@throng/core';
 import { trackPending } from '../common/pending-action.js';
-import { refuseWhileDaemonDown } from '../common/daemon-link.js';
+import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 
 /** The pending key of an action on one project's row (`PendingOverlay`). */
 export function projectPendingKey(id: string): string {
@@ -262,6 +262,9 @@ export function ProjectsProvider({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // #860 hand test — a window started while the daemon was down loaded nothing; read the lists again once it answers.
+  useDaemonReconnect(() => void refresh());
 
   // Refresh when ANOTHER window mutates a project (create/rename/recolour/delete),
   // so this window's projects list — and the sub-workspace owner labels derived from
