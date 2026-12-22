@@ -26,6 +26,7 @@ import {
 import type { ProjectCategoryDto, ProjectDto } from '@throng/ipc-contract';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
+import { NEEDS_DAEMON } from '../common/daemon-link.js';
 import { CategoryHeaderMark, ProjectRowLead } from '../attention/holder-marks.js';
 import { ProjectsCountPill } from './projects-summary.js';
 import { goToNextMarkedOf, hasMarkedPanel, projectCycleKey } from '../attention/mark-cycle.js';
@@ -1278,6 +1279,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
             type="button"
             className="panel__action panel__action--icon panel__action--neutral"
             data-testid="project-new"
+            {...NEEDS_DAEMON}
             title="New project"
             aria-label="New project"
             onClick={openCreate}
@@ -1481,6 +1483,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                       ref={headerRefCallback}
                       className={headerClass}
                       data-testid={`category-header-${row.category.id}`}
+                      {...NEEDS_DAEMON}
                       data-row-key={key}
                       role="treeitem"
                       aria-level={1}
@@ -1502,6 +1505,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                     refCallback={headerRefCallback}
                     className={headerClass}
                     data-testid={`category-header-${row.category.id}`}
+                    {...NEEDS_DAEMON}
                     data-row-key={key}
                     role="treeitem"
                     aria-level={1}
@@ -1536,6 +1540,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                   }}
                   className={`project-item${isActive ? ' project-item--active' : ''}${loaded ? '' : ' project-item--unloaded'}${draggingId === project.id ? ' project-item--dragging' : ''}`}
                   data-testid={`project-item-${project.id}`}
+                  {...NEEDS_DAEMON}
                   data-active={isActive ? 'true' : 'false'}
                   data-loaded={loaded ? 'true' : 'false'}
                   // 046 US5 (FR-052, FR-052a / #489) — an active or loaded project's row stays
@@ -1634,6 +1639,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                     token="rename"
                     className=""
                     testId={`project-edit-${project.id}`}
+                    dataAttrs={NEEDS_DAEMON}
                     title="Edit"
                     // Review finding 5 — out of Tab order; still reachable by click, or by focus()
                     // (e.g. right after that click), per the WAI-ARIA tree view pattern.
@@ -1655,6 +1661,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                     token="destroy"
                     className=""
                     testId={`project-delete-${project.id}`}
+                    dataAttrs={NEEDS_DAEMON}
                     title="Remove project"
                     tabIndex={-1}
                     // FR-075 — a drag started on Remove must not move the project.

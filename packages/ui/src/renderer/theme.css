@@ -1112,6 +1112,14 @@ textarea,
   flex: 1 1 auto;
   min-height: 0;
 }
+/*
+ * While throng cannot reach its daemon (`data-daemon-down` on the root, set by `common/daemon-link.ts`), a control
+ * whose action needs the daemon shows the not-allowed cursor, over the control and everything inside it.
+ */
+:root[data-daemon-down] [data-needs-daemon],
+:root[data-daemon-down] [data-needs-daemon] * {
+  cursor: not-allowed !important;
+}
 .pane-empty__text {
   margin: 0;
 }

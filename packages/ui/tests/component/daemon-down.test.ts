@@ -9,6 +9,8 @@
  * Layer: component — the status, the notice and the stores are renderer behaviour; main's link is a stubbed push.
  * How main reads the link from its calls is `unit/daemon-link-monitor.test.ts`.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -118,6 +120,21 @@ describe('an action while the daemon cannot be reached', () => {
     expect(panelIds(m.ws().layout)).toEqual(['p1', 'p2']);
     expect(status().className).toContain('throng-status-bar__daemon--flash');
     expect(screen.getAllByTestId('daemon-error')).toHaveLength(1);
+    m.unmount();
+  });
+
+  it('shows the not-allowed cursor over the controls it would refuse, until the daemon answers', async () => {
+    const m = await mountWorkspace(twoPanels(), {
+      throng: { daemon: daemonApi({ link: 'unreachable', hung: false }) },
+      extras: [createElement(ConfirmProvider, { key: 'c' }, createElement(DaemonIndicator))],
+    });
+    await waitFor(() => expect(document.documentElement).toHaveAttribute('data-daemon-down'));
+    // Which controls carry the mark: `unit/needs-daemon-marks.test.ts`.
+    const css = readFileSync(resolve(process.cwd(), 'packages/ui/src/renderer/theme.css'), 'utf8');
+    expect(css).toMatch(/:root\[data-daemon-down\] \[data-needs-daemon\][^{]*\{\s*cursor: not-allowed/);
+
+    act(() => pushLink?.({ link: 'connected', hung: false }));
+    expect(document.documentElement).not.toHaveAttribute('data-daemon-down');
     m.unmount();
   });
 

@@ -62,6 +62,7 @@ import { useProjects } from '../state/projects-store.js';
 import { useServices } from '../composition-root.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { panelFailureText } from '../common/notice-text.js';
+import { NEEDS_DAEMON } from '../common/daemon-link.js';
 import { bannerRaisedAt, retryPanelFailure } from '../common/panel-failure-banner.js';
 import { panelSubject, usePanelPlace } from '../common/panel-subject.js';
 import { useCopyToClipboard } from '../common/use-copy.js';
@@ -1250,6 +1251,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             disabled={tabModal}
             className=""
             testId={`panel-add-${panel.id}`}
+            dataAttrs={NEEDS_DAEMON}
             ariaHasPopup="menu"
             // The provider closes an open menu on any `pointerdown`, before this click — so a click on
             // the + while its menu is open would close and reopen it. Remember whether one was open when
@@ -1287,7 +1289,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             testId={`panel-close-${panel.id}`}
             // #852 — the press changes no focus: the frame's pointer-down passes it by (so the panel is not made active),
             // and the button does not take focus from where it is. It still bubbles, so an open menu closes on it.
-            dataAttrs={{ 'data-panel-close': '' }}
+            dataAttrs={{ 'data-panel-close': '', ...NEEDS_DAEMON }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void destroyPanel()}
           />

@@ -19,6 +19,7 @@ import { useConfirm } from '../confirm-dialog.js';
 import { useAppSettings } from '../config/config-store.js';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
+import { NEEDS_DAEMON } from '../common/daemon-link.js';
 import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
@@ -345,6 +346,7 @@ export function SubworkspacesPanel({
               type="button"
               className="panel__action panel__action--icon panel__action--neutral"
               data-testid="subworkspace-new"
+              {...NEEDS_DAEMON}
               title="New sub-workspace"
               aria-label="New sub-workspace"
               onClick={() => void startCreate()}
@@ -433,6 +435,7 @@ export function SubworkspacesPanel({
                       picker never reaches the row, which would otherwise take the mouse-down (open, drag). */}
                   <span
                     className="subworkspace-item__swatch"
+                    {...NEEDS_DAEMON}
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
@@ -504,6 +507,7 @@ export function SubworkspacesPanel({
                       token="destroy"
                       className="subworkspace-item__delete"
                       testId={`subworkspace-delete-${sw.id}`}
+                      dataAttrs={NEEDS_DAEMON}
                       title="Destroy sub-workspace"
                       tabIndex={-1}
                       onClick={() => void destroy(sw.id, sw.name)}

@@ -703,6 +703,10 @@ focus lands on the target, then presses the way back.
   own once the daemon answers. Maintainer, 2026-12-21 (#860).
 - **FR-127**: A sub-workspace recolour that cannot be saved MUST put back the colour it had before, even when the
   stored colour cannot be read back either. Maintainer, 2026-12-21 (#860).
+- **FR-128**: While throng cannot reach its daemon, the pointer over a control whose action FR-125 refuses MUST be the
+  not-allowed cursor, in every window: a panel's Split and Destroy buttons, a tab's Destroy button, New Tab, the
+  project rows, their Edit and Remove buttons, New Project, the category headers, New Sub-workspace, a sub-workspace's
+  swatch and its Destroy button. Menu rows keep their cursor. Maintainer, 2026-12-22 (#860).
 
 ### Key Entities
 

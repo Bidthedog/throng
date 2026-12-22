@@ -18,9 +18,24 @@ let subscribed = false;
 const listeners = new Set<() => void>();
 const refusalListeners = new Set<() => void>();
 
+/**
+ * Spread on a control whose action needs the daemon. While the daemon cannot be reached the pointer over it is the
+ * not-allowed cursor (`theme.css`), so the refusal shows before the click.
+ */
+export const NEEDS_DAEMON: Readonly<Record<string, string>> = { 'data-needs-daemon': '' };
+
+/** Marks the window's root while the daemon cannot be reached; `theme.css` keys the not-allowed cursor on it. */
+export const DAEMON_DOWN_ATTR = 'data-daemon-down';
+
+function markRoot(): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.toggleAttribute(DAEMON_DOWN_ATTR, state.link === 'unreachable');
+}
+
 function set(next: DaemonLinkState): void {
   if (next.link === state.link && next.hung === state.hung) return;
   state = next;
+  markRoot();
   for (const listener of listeners) listener();
 }
 
@@ -72,6 +87,7 @@ export function onDaemonRefusal(listener: () => void): () => void {
 export function resetDaemonLinkForTests(next: DaemonLinkState = CONNECTED): void {
   state = next;
   subscribed = false;
+  markRoot();
   listeners.clear();
   refusalListeners.clear();
 }
