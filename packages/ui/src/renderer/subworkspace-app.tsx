@@ -51,7 +51,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
  * the active-panel highlight all work identically here.
  */
 export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string }): ReactElement {
-  const { layout, loadFailedFor } = useWorkspace();
+  const { layout, loadFailedFor, retryLoad } = useWorkspace();
   const identity = useContext(SubWorkspaceWindowContext);
   const link = useDaemonLink();
   const down = link.link === 'unreachable';
@@ -64,10 +64,11 @@ export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string })
 
   /*
    * #860 hand test — a load that ran out of time, or found the daemon down, says so once in a notice, as every other
-   * daemon call does, under the same key: the user meets one notice about the daemon whichever window asked.
+   * daemon call does, under the same key: the user meets one notice about the daemon whichever window asked. A load the
+   * daemon answered with an error is the banner's below, which carries Try again.
    */
   useEffect(() => {
-    if (!failed) return;
+    if (!failed || !down) return;
     notify({
       severity: 'error',
       subject: { kind: 'subWorkspace', name },
@@ -76,10 +77,9 @@ export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string })
       testId: 'subworkspace-load-error',
       causeKey: 'daemon-stopped:throng',
     });
-  }, [failed, name, notify]);
+  }, [failed, down, name, notify]);
 
-  const banner =
-    down || failed ? (
+  const banner = down ? (
       <PanelFailureBanner
         panelId={`subworkspace:${subWorkspaceId}`}
         testId="subworkspace-daemon-banner"
@@ -87,6 +87,15 @@ export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string })
         note="This sub-workspace can’t load or save anything until the daemon answers. Restart it here, or with the red daemon status in the main window’s status bar."
         subject={{ kind: 'none' }}
         actions={[{ label: 'Restart Daemon', type: 'confirm', onClick: () => void restartDaemon({ confirm, notify }) }]}
+      />
+    ) : failed ? (
+      <PanelFailureBanner
+        panelId={`subworkspace-load:${subWorkspaceId}`}
+        testId="subworkspace-load-failure"
+        headline={`${name} could not be loaded.`}
+        subject={{ kind: 'subWorkspace', name }}
+        notified={false}
+        onRetry={retryLoad}
       />
     ) : null;
 

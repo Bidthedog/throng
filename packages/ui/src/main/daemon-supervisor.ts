@@ -31,6 +31,8 @@ export class DaemonSupervisor {
   private state: DaemonState;
   private graceTimer: ReturnType<typeof setTimeout> | null = null;
   private restart: (() => Promise<boolean>) | null = null;
+  /** The events socket is connected now. */
+  private socketOpen = false;
   private readonly listeners: Array<(state: DaemonState) => void> = [];
 
   constructor(now: () => number = Date.now) {
@@ -56,6 +58,7 @@ export class DaemonSupervisor {
 
   /** The events socket connected — including a reconnect that beat the grace, and a restart. */
   onConnected(): void {
+    this.socketOpen = true;
     this.clearGrace();
     this.apply({ type: 'connected' });
   }
@@ -67,6 +70,7 @@ export class DaemonSupervisor {
    * successful retry cancels this before the user ever sees anything.
    */
   onDisconnected(): void {
+    this.socketOpen = false;
     this.apply({ type: 'disconnected' });
     /*
      * The grace starts ONCE, on the first close — never restarted by the retries that follow.
@@ -109,7 +113,9 @@ export class DaemonSupervisor {
       if (ok) {
         // `connected` is not applied here — the events socket reconnecting is what proves the daemon
         // is actually serving, and asserting success before that would show "running" over a daemon
-        // that spawned and immediately died.
+        // that spawned and immediately died. A daemon that was serving all along never dropped that socket, so no
+        // reconnect is coming: its connection is the proof.
+        if (this.socketOpen) this.apply({ type: 'connected' });
         return { ok: true };
       }
       this.apply({ type: 'restart-failed' });

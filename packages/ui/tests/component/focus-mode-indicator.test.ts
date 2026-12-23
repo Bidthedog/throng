@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 async function mount(): Promise<void> {
-  m = await mountWorkspace(twoPanels(), { extras: [createElement(StatusBar, { key: 'bar' }), createElement(MaximiseLayer, { key: 'layer', tabId: 't1' }), strip('p1'), strip('p2')] });
+  m = await mountWorkspace(twoPanels(), { extras: [createElement(ConfirmProvider, { key: 'bar' }, createElement(StatusBar)), createElement(MaximiseLayer, { key: 'layer', tabId: 't1' }), strip('p1'), strip('p2')] });
   await screen.findByTestId('preview-status-bar-p1');
 }
 

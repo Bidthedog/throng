@@ -109,6 +109,7 @@ export function foldedHeaderMenu(args: FoldMenuArgs): MenuAction[] {
     },
     { ...args.split, section: 'navigate', group: 'panel' },
     {
+      needsDaemon: true,
       label: `${args.close.verb} Panel`,
       icon: 'windowClose',
       section: 'destroy',

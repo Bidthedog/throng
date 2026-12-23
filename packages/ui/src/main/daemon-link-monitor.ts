@@ -1,7 +1,9 @@
 import {
   daemonLinkState,
   initialDaemonCalls,
+  logExpected,
   nextDaemonCalls,
+  type DaemonCallOutcome,
   type DaemonCalls,
   type DaemonLinkState,
   type DaemonStatus,
@@ -84,7 +86,7 @@ export class DaemonLinkMonitor implements DaemonCallObserver {
     return id;
   }
 
-  settled(id: number, outcome: 'answered' | 'failed'): void {
+  settled(id: number, outcome: DaemonCallOutcome): void {
     this.lastActivity = this.now();
     this.calls = nextDaemonCalls(this.calls, { type: 'settled', id, at: this.lastActivity, outcome });
     this.update();
@@ -99,8 +101,12 @@ export class DaemonLinkMonitor implements DaemonCallObserver {
     const status = this.opts.status();
     // A restart that worked starts the daemon afresh: what the old one failed to answer says nothing about it.
     if (this.lastStatus === 'restarting' && status === 'running') this.calls = initialDaemonCalls();
+    // The daemon answering now may be another process than the one that answered before the connection was lost.
+    const cameBack = this.lastStatus !== null && this.lastStatus !== 'running' && status === 'running';
+    if (cameBack) this.lastPid = null;
     this.lastStatus = status;
     this.update();
+    if (cameBack && !this.asking) void this.ask();
   }
 
   /** Visible for tests: one turn of the clock. */
@@ -114,9 +120,10 @@ export class DaemonLinkMonitor implements DaemonCallObserver {
     this.asking = true;
     try {
       const { pid } = await this.opts.heartbeat();
-      if (typeof pid === 'number') this.lastPid = pid;
-    } catch {
-      // `heartbeat` resolves for every outcome; a throw here has already reported itself through `settled`.
+      // A restart sends this process a kill, and to a system call 0 or a negative id means a whole group of processes.
+      if (pid !== undefined && Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid) this.lastPid = pid;
+    } catch (error) {
+      logExpected('daemon-link: ask the daemon for its status', 'the failed call has already turned the status red through settled', error);
     } finally {
       this.asking = false;
     }

@@ -946,7 +946,8 @@ async function endHungDaemon(pid: number): Promise<void> {
   for (let waited = 0; waited < 2000; waited += 50) {
     try {
       process.kill(pid, 0);
-    } catch {
+    } catch (error) {
+      logExpected('daemon-link: wait for the ended daemon to go', 'it has gone, which is what this waits for', error);
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 50));

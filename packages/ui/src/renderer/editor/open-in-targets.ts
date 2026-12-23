@@ -55,6 +55,8 @@ export interface OpenInTarget {
    * unchanged to a target that would be a no-op.
    */
   disabled: boolean;
+  /** Choosing it makes a panel or a tab, which the daemon has to keep. Reusing or focusing an editor does not. */
+  needsDaemon?: boolean;
 }
 
 /**
@@ -126,14 +128,15 @@ export function describeOpenInTargets(facts: OpenInFacts): OpenInTarget[] {
         ? `Last Active Editor (${lastActiveEditorTitle})`
         : 'Last Active Editor',
       disabled: noTab,
+      needsDaemon: lastActiveEditorTitle === undefined, // with none to reuse, it makes one
     },
-    { kind: 'new', label: 'New Editor', disabled: noTab },
+    { kind: 'new', label: 'New Editor', disabled: noTab, needsDaemon: true },
     // The Tab flyout's first row, so the flyout is drawn with one tab open as well as with several.
-    { kind: 'newTab', label: 'New Tab', disabled: noTab },
+    { kind: 'newTab', label: 'New Tab', disabled: noTab, needsDaemon: true },
   ];
 
   for (const tab of otherTabs) {
-    targets.push({ kind: 'tab', tabId: tab.id, label: tab.title, disabled: noTab });
+    targets.push({ kind: 'tab', tabId: tab.id, label: tab.title, disabled: noTab, needsDaemon: true });
   }
 
   return targets;
@@ -183,6 +186,7 @@ export function openInMenuActions(
       icon: 'add',
       section: 'navigate',
       disabled: target.disabled,
+      needsDaemon: target.needsDaemon,
       onClick: () => pick(target),
     });
   }
@@ -197,6 +201,7 @@ export function openInMenuActions(
         icon: target.kind === 'newTab' ? ('add' as const) : ('tab' as const),
         section: 'navigate' as const,
         disabled: target.disabled,
+        needsDaemon: target.needsDaemon,
         onClick: () => pick(target),
       })),
     });

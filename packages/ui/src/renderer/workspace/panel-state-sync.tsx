@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { PanelConfig, PanelKind } from '@throng/core';
+import { followDaemon } from '../common/daemon-link.js';
 import { useWorkspace } from '../state/workspace-store.js';
 import { setDraft, clearDraft } from '../panel-type/panel-draft-store.js';
 import type { FormState } from '../panel-type/form-state.js';
@@ -30,7 +31,7 @@ export function PanelStateSync(): null {
     );
     const offTyped = window.throng?.panel?.onTyped?.((id, kind, config) => {
       clearDraft(id);
-      wsRef.current.setPanelType(id, kind as PanelKind, config as PanelConfig);
+      followDaemon(() => wsRef.current.setPanelType(id, kind as PanelKind, config as PanelConfig));
     });
     return () => {
       offDraft?.();

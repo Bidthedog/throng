@@ -1,3 +1,5 @@
+import { logExpected } from '@throng/core';
+
 /**
  * #860 hand test — the daemon's own record of which process serves its endpoint, written beside its store.
  *
@@ -28,8 +30,8 @@ export function parseDaemonPidRecord(text: string, pipe: string): DaemonPidRecor
   let value: unknown;
   try {
     value = JSON.parse(text);
-  } catch {
-    // A torn or foreign file says nothing about which process serves the endpoint.
+  } catch (error) {
+    logExpected('daemon-pid-record: read the record', 'a torn or foreign file says nothing about which process serves the endpoint', error);
     return null;
   }
   if (typeof value !== 'object' || value === null) return null;

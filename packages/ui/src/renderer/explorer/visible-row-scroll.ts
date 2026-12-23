@@ -1,3 +1,5 @@
+import { logExpected } from '@throng/core';
+
 /**
  * Leave the tree where it is when the row being revealed is already in full view (#419).
  *
@@ -109,7 +111,8 @@ export function guardVisibleRowScroll(tree: object): void {
     const quiet = api.scrollQuietly.bind(api);
     api.scrollQuietly = (identity, align) => {
       // Centred, it goes by `scrollTo`, the one that says when the row is there.
-      if (align === 'center') void api.scrollTo(identity, align)?.catch(() => {});
+      if (align === 'center') void api.scrollTo(identity, align)
+          ?.catch((error: unknown) => logExpected('visible-row-scroll: centre a row', 'the row left the tree before it was drawn', error));
       else {
         centring += 1;
         if (!inView(identity, align)) quiet(identity, align);

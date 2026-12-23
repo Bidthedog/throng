@@ -9,13 +9,14 @@ import {
   type Ref,
 } from 'react';
 import { isDestructiveLabel } from '../common/destructive.js';
-import { chordLabel, eventToToken, normalizeToken, type IconKey, type MenuSection } from '@throng/core';
+import { chordLabel, DAEMON_DOWN_MESSAGE, eventToToken, normalizeToken, type IconKey, type MenuSection } from '@throng/core';
 import { Icon } from '../common/icon.js';
 import { clampToViewport } from '../common/clamp-to-viewport.js';
 import { withDividers } from './menu-dividers.js';
 import { resolveKeydown } from '../config/chord-key.js';
 import { endSplitMode } from './split-mode.js';
 import '../common/setting-toggle.css';
+import { needsDaemonIf, useDaemonLink } from '../common/daemon-link.js';
 
 /**
  * Match a keydown against an item's advertised shortcut (e.g. "Ctrl+C"), for in-menu shortcuts.
@@ -56,6 +57,11 @@ export interface MenuAction {
   label?: string;
   onClick?: () => void;
   disabled?: boolean;
+  /**
+   * The row's action needs the daemon: while the daemon cannot be reached the row is drawn disabled, saying why, with
+   * the not-allowed cursor. A menu open when the daemon goes, or comes back, follows it.
+   */
+  needsDaemon?: boolean;
   /** Hover text for the row — chiefly WHY it is disabled, so a greyed row explains itself (055 FR-063). */
   title?: string;
   /** Theme icon token shown before the label (e.g. 'rename', 'send', 'destroy'). */
@@ -182,7 +188,10 @@ function MenuLevel({
    * level does it for itself, which is what makes "including inside every submenu" true by
    * construction rather than by each nested call site remembering.
    */
-  const items: MenuItem[] = withDividers(actions);
+  const daemonDown = useDaemonLink().link === 'unreachable';
+  const items: MenuItem[] = withDividers(
+    daemonDown ? actions.map((a) => (a.needsDaemon === true ? { ...a, disabled: true, title: DAEMON_DOWN_MESSAGE } : a)) : actions,
+  );
   /** The action at `index`, or undefined when that row is a derived divider. */
   const actionAt = (index: number): MenuAction | undefined => {
     const item = items[index];
@@ -416,6 +425,7 @@ function MenuLevel({
             role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
             aria-checked={item.checked}
             title={item.title}
+            {...needsDaemonIf(item.needsDaemon === true)}
             // 083 FR-031 — a Destroy, Delete or Remove row's icon turns the danger colour on hover and focus.
             data-destructive={isDestructiveLabel(item.label) ? 'true' : undefined}
             aria-disabled={item.disabled ?? false}

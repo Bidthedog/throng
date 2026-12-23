@@ -71,7 +71,7 @@ import {
 } from '../workspace/maximise-store.js';
 import type { WorkspaceClient } from './workspace-client.js';
 import { inFlightSavesByProject, registerLayoutFlusher, trackLayoutSave } from './layout-saves.js';
-import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
+import { daemonLinkNow, refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useProjectsOptional } from './projects-store.js';
 import { useServicesOptional } from '../composition-root.js';
@@ -317,6 +317,23 @@ export function WorkspaceProvider({
     [],
   );
 
+  /*
+   * A save is not sent while the daemon cannot be reached: which tab is active, zoom and split sizes still follow the
+   * user then, and each would raise the daemon's notice again and be lost. The latest layout stays pending, one whose
+   * save the stall itself cost included, and is saved once the daemon answers.
+   */
+  const sendSave = useCallback(
+    (pending: WorkspaceLayout): Promise<void> =>
+      trackLayoutSave(
+        client.save(pending.projectId, boundForSave(pending)).catch((error: unknown) => {
+          if (pendingSave.current === null && daemonLinkNow().link === 'unreachable') pendingSave.current = pending;
+          throw error;
+        }),
+        pending.projectId,
+      ),
+    [client, boundForSave],
+  );
+
   // RETURNS the save, rather than dropping it with `void` (019 FR-010): a drain that is not
   // awaited is not a drain — `await` on a void function awaits `undefined` and acks having
   // settled nothing, which is the very defect #86 reports. Nothing pending resolves
@@ -327,13 +344,15 @@ export function WorkspaceProvider({
       clearTimeout(saveTimer.current);
       saveTimer.current = null;
     }
+    if (daemonLinkNow().link === 'unreachable') return;
     const pending = pendingSave.current;
     pendingSave.current = null;
     if (!pending) return;
     // Tracked as well as awaited: a save is not one hop (a sub-workspace's is two round-trips),
     // and this same promise is what a concurrent drain must await rather than race.
-    await trackLayoutSave(client.save(pending.projectId, boundForSave(pending)), pending.projectId);
-  }, [client, boundForSave]);
+    await sendSave(pending);
+  }, [sendSave]);
+  useDaemonReconnect(() => void flushSave());
 
   /*
    * 052 T025 — moves heard while a project load is pending (see the listener below and the load effect).
@@ -381,6 +400,7 @@ export function WorkspaceProvider({
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
         saveTimer.current = null;
+        if (daemonLinkNow().link === 'unreachable') return;
         const pending = pendingSave.current;
         pendingSave.current = null;
         if (pending) {
@@ -389,11 +409,11 @@ export function WorkspaceProvider({
           // pending to report, so this is the only record that the write exists; without it a
           // drain arriving now acks a write that is still in flight, and the close that follows
           // destroys the window mid-round-trip (019 FR-010).
-          void trackLayoutSave(client.save(pending.projectId, boundForSave(pending)), pending.projectId);
+          void sendSave(pending);
         }
       }, AUTOSAVE_DEBOUNCE_MS);
     },
-    [client, boundForSave],
+    [sendSave],
   );
 
   // Load the active project's layout whenever it changes. Flush any pending save

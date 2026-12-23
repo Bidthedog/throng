@@ -5,7 +5,7 @@
  * Layer: component — the routes are the real `TabGroup` flows (chip menu, confirm dialogs, the dirty prompt's
  * store); main's side (sessions, cascade) is what the stubbed bridge records.
  */
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Fragment, createElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +33,7 @@ import { __resetDirtyCloseStore, useDirtyCloseRequest, type DirtyCloseRequest } 
 import { confirmDirtyDestroy, confirmDirtySubWorkspaceDelete } from '../../src/renderer/workspace/destroy-panels.js';
 import { markTerminalStopped, markTerminalRunning } from '../../src/renderer/workspace/subprocess.js';
 import { getEditorState, removeEditorState, setEditorState } from '../../src/renderer/editor/editor-state.js';
+import { resetDaemonLinkForTests, setDaemonLinkForTests } from '../../src/renderer/common/daemon-link.js';
 import { __resetPreviewStore, applyPreviewUpdate } from '../../src/renderer/preview/preview-store.js';
 
 const PROJECT = 'proj-1';
@@ -217,6 +218,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   __resetDirtyCloseStore();
+  resetDaemonLinkForTests();
   __resetPreviewStore();
   for (const id of ['e1', 'e2', 'e3']) removeEditorState(id);
   for (const id of ['clone', 'own']) markTerminalStopped(id);
@@ -518,5 +520,74 @@ describe('inside a sub-workspace window', () => {
     await waitFor(() => expect(kill).toHaveBeenCalled());
     expect(kill.mock.calls.map((c) => c[0])).toEqual(['own']);
     expect(window.throng?.subWorkspace?.close).toHaveBeenCalledWith(SUB);
+  });
+});
+
+describe.each([
+  ['the project window', false, PROJECT],
+  ['a sub-workspace window', true, SUB_OWNER],
+])('the tab and panel controls of %s while the daemon cannot be reached (#860)', (_where, sub, owner) => {
+  const lose = (): void => act(() => setDaemonLinkForTests({ link: 'unreachable', hung: false }));
+  const answers = (): void => act(() => setDaemonLinkForTests({ link: 'connected', hung: false }));
+  const twoTabs = (): WorkspaceLayout => layoutOf(owner, [row(plain('p1', owner), plain('p2', owner)), terminal('t-a', owner)]);
+
+  it('opens no split menu and no dialog, and works again once the daemon answers', async () => {
+    const { user } = mount(twoTabs(), { sub, level: 'single' });
+    await ready();
+    lose();
+
+    await user.click(screen.getByTestId('panel-add-p1'));
+    expect(screen.queryByTestId('context-menu')).toBeNull();
+    await user.click(screen.getByTestId('panel-close-p1'));
+    await user.click(screen.getByTestId('tab-add'));
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(tabIds()).toEqual(['t1', 't2']);
+
+    answers();
+    await user.click(screen.getByTestId('panel-add-p1'));
+    expect(await screen.findByTestId('menu-item-Split Down')).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('draws the tab menu rows that need it disabled, and leaves the ones that do not', async () => {
+    const { user } = mount(twoTabs(), { sub, level: 'single' });
+    await ready();
+    lose();
+
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('tab-t2') });
+    for (const label of ['Rename', 'Move Left', 'Destroy Tab', 'Destroy other tabs']) {
+      expect(await screen.findByTestId(`menu-item-${label}`), label).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(screen.getByTestId('menu-item-Next Tab')).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it.each(['panel-title-p1', 'tab-t2'])('starts no drag from %s', async (from) => {
+    mount(twoTabs(), { sub });
+    const start = vi.fn();
+    Reflect.set(window.throng!, 'dragGhost', { start, move: vi.fn(), end: vi.fn(), hint: vi.fn() });
+    await ready();
+    lose();
+
+    const at = { isPrimary: true, pointerId: 1, clientX: 10 };
+    fireEvent.pointerDown(screen.getByTestId(from), { ...at, button: 0, clientY: 10 });
+    fireEvent.pointerMove(document, { ...at, clientY: 40 });
+    await waitFor(() => expect(document.documentElement).toHaveAttribute('data-drag-refused'));
+    fireEvent.pointerUp(document, { ...at, clientY: 40 });
+
+    expect(start).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.documentElement).not.toHaveAttribute('data-drag-refused'));
+  });
+
+  it('ends no session when the daemon goes while the confirmation is open', async () => {
+    const { user } = mount(twoTabs(), { sub, level: 'single' });
+    await ready();
+    await chooseFromChipMenu(user, 't2', 'Destroy Tab');
+    await screen.findByTestId('confirm-dialog');
+    lose();
+    await user.click(screen.getByTestId('confirm-accept'));
+
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+    expect(tabIds()).toEqual(['t1', 't2']);
+    expect(kill).not.toHaveBeenCalled();
+    expect(notifyDestroyed).not.toHaveBeenCalled();
   });
 });

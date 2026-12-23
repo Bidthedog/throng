@@ -34,6 +34,13 @@ describe('daemon link', () => {
     expect(daemonLink('running', back, 4500)).toBe('degraded');
   });
 
+  it('is only degraded after a call that timed out and is about to be sent again', () => {
+    const late = nextDaemonCalls(sent(initialDaemonCalls(), 1, 0), { type: 'settled', id: 1, at: 2000, outcome: 'late' });
+    expect(daemonLink('running', late, 2000)).toBe('degraded');
+    const again = nextDaemonCalls(sent(late, 2, 2000), { type: 'settled', id: 2, at: 4000, outcome: 'failed' });
+    expect(daemonLink('running', again, 4000)).toBe('unreachable');
+  });
+
   it('follows the daemon process: stopped is red, reconnecting and restarting are yellow', () => {
     const c = initialDaemonCalls();
     expect(daemonLink('stopped', c, 0)).toBe('unreachable');

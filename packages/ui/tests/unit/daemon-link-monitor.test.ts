@@ -11,6 +11,7 @@ function rig(status: DaemonStatus = 'running') {
   const told: DaemonLinkState[] = [];
   const asked: number[] = [];
   let answer: 'answered' | 'failed' = 'answered';
+  let pid = 42;
   const monitor: DaemonLinkMonitor = new DaemonLinkMonitor({
     status: () => status,
     broadcast: (s) => told.push(s),
@@ -18,7 +19,7 @@ function rig(status: DaemonStatus = 'running') {
       asked.push(now);
       const id = monitor.sent();
       monitor.settled(id, answer);
-      return answer === 'answered' ? { pid: 42 } : {};
+      return answer === 'answered' ? { pid } : {};
     },
     now: () => now,
     idleMs: 2000,
@@ -30,6 +31,7 @@ function rig(status: DaemonStatus = 'running') {
     asked,
     at: (t: number) => (now = t),
     answer: (a: 'answered' | 'failed') => (answer = a),
+    answersWithPid: (p: number) => (pid = p),
     setStatus: (s: DaemonStatus) => (status = s),
   };
 }
@@ -79,6 +81,30 @@ describe('daemon link monitor', () => {
     expect(r.monitor.current().link).toBe('connected');
     expect(r.monitor.refuses()).toBe(false);
     expect(r.monitor.pid()).toBe(42);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, process.pid])('keeps no process id a restart must not end: %s', async (pid) => {
+    const r = rig();
+    r.answersWithPid(pid);
+    r.at(2000);
+    r.monitor.tick();
+    await Promise.resolve();
+    expect(r.asked).toHaveLength(1);
+    expect(r.monitor.pid()).toBeNull();
+  });
+
+  it('forgets the old daemon’s process id once a restart has started a new one', async () => {
+    const r = rig();
+    r.at(2000);
+    r.monitor.tick();
+    await Promise.resolve();
+    expect(r.monitor.pid()).toBe(42);
+    r.setStatus('restarting');
+    r.monitor.statusChanged();
+    expect(r.monitor.pid()).toBe(42);
+    r.setStatus('running');
+    r.monitor.statusChanged();
+    expect(r.monitor.pid()).toBeNull();
   });
 
   it('follows the daemon process when it stops', () => {

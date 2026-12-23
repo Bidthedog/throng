@@ -19,6 +19,7 @@ import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveIpcAddress } from '@throng/core';
 import { DaemonClient } from '../../src/main/daemon-client.js';
+import { DaemonLinkMonitor } from '../../src/main/daemon-link-monitor.js';
 import { invokeDaemon } from '../../src/main/daemon-invoke.js';
 
 const BUDGET_MS = 150;
@@ -83,6 +84,48 @@ describe('a category change while the daemon is briefly busy', () => {
     const envelope = await invokeDaemon(clientFor(PIPE), 'projects.categories.setMinimised', { id: 'c1', minimised: true });
 
     expect(envelope.ok).toBe(false);
+    expect(server.requests()).toBe(2);
+  });
+
+  /** A client watched as the app watches it, and every link the windows were told. */
+  function watched(): { client: DaemonClient; told: string[] } {
+    const told: string[] = [];
+    const client = clientFor(PIPE);
+    client.observe(new DaemonLinkMonitor({ status: () => 'running', broadcast: (s) => told.push(s.link), heartbeat: async () => ({}) }));
+    return { client, told };
+  }
+
+  it('is still sent a second time with the daemon’s link watched, which never turns red for the one stall', async () => {
+    await servingWithDelays(PIPE, (nth) => (nth === 1 ? BUDGET_MS * 4 : 0));
+    const { client, told } = watched();
+
+    const envelope = await invokeDaemon(client, 'projects.categories.setMinimised', { id: 'c1', minimised: false });
+
+    expect(envelope.ok).toBe(true);
+    expect(told).not.toContain('unreachable');
+  });
+
+  it('is sent a second time though another call in the same stall turned the link red', async () => {
+    const server = await servingWithDelays(PIPE, (nth) => (nth <= 2 ? BUDGET_MS * 4 : 0));
+    const { client, told } = watched();
+    const other = client.call('projects.reorder', {}).catch(() => 'timed out');
+
+    const envelope = await invokeDaemon(client, 'projects.categories.setMinimised', { id: 'c1', minimised: false });
+
+    expect(await other).toBe('timed out');
+    expect(told).toContain('unreachable');
+    expect(envelope.ok).toBe(true);
+    expect(server.requests()).toBe(3);
+  });
+
+  it('refuses an ordinary call while the link is red, and still sends one that ends something', async () => {
+    const server = await servingWithDelays(PIPE, (nth) => (nth === 1 ? BUDGET_MS * 4 : 0));
+    const { client } = watched();
+    await client.call('projects.reorder', {}).catch(() => undefined);
+
+    await expect(client.call('projects.list')).rejects.toThrow('daemon-unreachable');
+    expect(server.requests()).toBe(1);
+    await expect(client.call('terminal.detach', { panelId: 'p' }, undefined, { evenWhenDown: true })).resolves.toBeDefined();
     expect(server.requests()).toBe(2);
   });
 

@@ -86,9 +86,6 @@ test('a daemon that dies is reported to the user, not turned into a raw RPC erro
 
   const root = mkdtempSync(join(tmpdir(), 'throng-182-root-'));
   const other = mkdtempSync(join(tmpdir(), 'throng-182-other-'));
-  // A folder for the create that re-arms the cause below. It is never actually created as a
-  // project — the daemon is dead by then, which is the entire point.
-  const third = mkdtempSync(join(tmpdir(), 'throng-182-third-'));
 
   try {
     await runApp(
@@ -183,18 +180,14 @@ test('a daemon that dies is reported to the user, not turned into a raw RPC erro
           * that asserts "something must now be reported" cannot be built on an action that is
           * sometimes not performed.
           *
-          * Creating a project always calls the daemon.
+          * Creating a project always needs the daemon.
+          *
+          * #860 hand test — the press itself is refused, before a form opens to be filled in for nothing, so the one
+          * daemon notice comes back rather than a project notice.
           */
         await win.getByTestId('project-new').click();
-        await expect(win.getByTestId('project-form')).toBeVisible();
-        await win.getByTestId('project-root-input').fill(third);
-        await win.getByTestId('project-name-input').fill('ThirdProj');
-        await win.getByTestId('project-save').click();
-        /*
-         * #860 hand test — the create is refused before it is sent, so the one daemon notice comes back rather than a
-         * project notice, and the daemon status flashes.
-         */
         await expect(daemonError).toHaveCount(1, { timeout: 30_000 });
+        await expect(win.getByTestId('project-form')).toHaveCount(0);
         expect(await projectError.count(), 'a project notice for a refusal the daemon notice already explains').toBe(0);
 
         /**
@@ -215,6 +208,5 @@ test('a daemon that dies is reported to the user, not turned into a raw RPC erro
   } finally {
     cleanupTemp(root);
     cleanupTemp(other);
-    cleanupTemp(third);
   }
 });

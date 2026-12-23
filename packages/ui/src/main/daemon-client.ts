@@ -8,7 +8,7 @@ import {
   type HealthPongResult,
   type JsonRpcResponse,
 } from '@throng/ipc-contract';
-import type { IUiSettings } from '@throng/core';
+import type { DaemonCallOutcome, IUiSettings } from '@throng/core';
 import { PeerNotConfirmedError, type DaemonPeerGate } from './daemon-peer-gate.js';
 import { UI_TYPES } from './tokens.js';
 
@@ -52,9 +52,20 @@ export interface DaemonCallObserver {
   /** A call is going out. Returns the id `settled` is given. */
   sent(): number;
   /** It ended: `answered` when the daemon replied, even with an error; `failed` on a timeout or no connection. */
-  settled(id: number, outcome: 'answered' | 'failed'): void;
+  settled(id: number, outcome: DaemonCallOutcome): void;
   /** The daemon cannot be reached: a call is refused before it is sent. */
   refuses(): boolean;
+}
+
+export interface DaemonCallOptions {
+  /**
+   * Send it even while the daemon cannot be reached. For the second try of a call the first try found slow, and for a
+   * call that ends something (a terminal view, a session): refused, nothing would ever send it again, and a daemon that
+   * was only stalled would hold what it ends for good.
+   */
+  evenWhenDown?: boolean;
+  /** The caller sends it once more if it times out, so a timeout alone does not say the daemon cannot be reached. */
+  willRetry?: boolean;
 }
 
 /** What a call refused for an unreachable daemon rejects with: the transport's own word, so it reads as one. */
@@ -88,16 +99,16 @@ export class DaemonClient {
    *   `pingTimeoutMs`; the terminal attach path passes the much larger `attachTimeoutMs`
    *   so a slow-starting shell is not cut off by the ping budget (008 FR-004).
    */
-  async call<TResult>(method: string, params: unknown = {}, timeoutMs?: number): Promise<TResult> {
+  async call<TResult>(method: string, params: unknown = {}, timeoutMs?: number, options: DaemonCallOptions = {}): Promise<TResult> {
     const peer = await this.gate?.check();
     if (peer === 'refused' || peer === 'unconfirmed') throw new PeerNotConfirmedError();
     // While the daemon cannot be reached, nothing that needs it is sent: the call fails at once, as a dropped
     // connection does, and the user's one notice about the daemon says why.
-    if (this.observer?.refuses()) throw new Error(DAEMON_UNREACHABLE);
-    return this.callUnchecked<TResult>(method, params, timeoutMs);
+    if (options.evenWhenDown !== true && this.observer?.refuses()) throw new Error(DAEMON_UNREACHABLE);
+    return this.callUnchecked<TResult>(method, params, timeoutMs, options.willRetry === true ? 'late' : 'failed');
   }
 
-  private callUnchecked<TResult>(method: string, params: unknown, timeoutMs?: number): Promise<TResult> {
+  private callUnchecked<TResult>(method: string, params: unknown, timeoutMs: number | undefined, onTimeout: DaemonCallOutcome): Promise<TResult> {
     return new Promise<TResult>((resolve, reject) => {
       let settled = false;
       let buffer = '';
@@ -107,7 +118,7 @@ export class DaemonClient {
       const watch = timeoutMs === undefined ? this.observer?.sent() : undefined;
       const socket: Socket = connect(resolveIpcAddress(this.settings.pipeName));
 
-      const finish = (run: () => void, outcome: 'answered' | 'failed' = 'answered'): void => {
+      const finish = (run: () => void, outcome: DaemonCallOutcome = 'answered'): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -121,7 +132,7 @@ export class DaemonClient {
       // socket, so a reply the daemon already sent would be thrown away as a timeout. Waiting one turn of the loop
       // (`setImmediate` runs after the poll phase) lets a reply that is already here win.
       const timer = setTimeout(
-        () => setImmediate(() => finish(() => reject(new RpcTimeoutError(method)), 'failed')),
+        () => setImmediate(() => finish(() => reject(new RpcTimeoutError(method)), onTimeout)),
         timeoutMs ?? this.settings.pingTimeoutMs,
       );
 

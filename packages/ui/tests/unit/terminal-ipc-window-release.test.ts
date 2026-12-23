@@ -48,6 +48,8 @@ describe('a window that shows terminals', () => {
   let routes: InstanceType<typeof TerminalOutputRoutes>;
   let attachAnswer: Promise<unknown>;
   const calls: string[] = [];
+  /** The calls sent even while the daemon cannot be reached. */
+  const always: string[] = [];
 
   const attach = (win: ReturnType<typeof fakeWindow>, panelId: string): Promise<unknown> =>
     Promise.resolve(handlers.get('throng:terminal:attach')!({ sender: win }, request(panelId)));
@@ -55,13 +57,15 @@ describe('a window that shows terminals', () => {
   beforeEach(() => {
     handlers.clear();
     calls.length = 0;
+    always.length = 0;
     routes = new TerminalOutputRoutes();
     attachAnswer = Promise.resolve({ sessionId: 's1', status: 'running' });
     registerTerminalIpc({
       outputRoutes: routes,
       daemonClient: {
-        call: (method: string) => {
+        call: (method: string, _params: unknown, _timeoutMs?: number, options?: { evenWhenDown?: boolean }) => {
           calls.push(method);
+          if (options?.evenWhenDown === true) always.push(method);
           return method === 'terminal.attach' ? attachAnswer : Promise.resolve({ ok: true });
         },
       } as never,
@@ -88,6 +92,16 @@ describe('a window that shows terminals', () => {
 
     expect(calls).toContain('terminal.detach');
     expect(routes.viewsForSubscribe()).toEqual([]);
+  });
+
+  it('detaches and ends terminals even while the daemon cannot be reached: nothing would send either again', async () => {
+    const win = fakeWindow();
+    await attach(win, 'a');
+    await attach(win, 'b');
+    await handlers.get('throng:terminal:detach')!({ sender: win }, 'a');
+    await handlers.get('throng:terminal:kill')!({ sender: win }, 'a');
+    win.destroy();
+    expect(always).toEqual(['terminal.detach', 'terminal.kill', 'terminal.detach']);
   });
 
   it('drops the route of a terminal still attaching when it is destroyed', () => {

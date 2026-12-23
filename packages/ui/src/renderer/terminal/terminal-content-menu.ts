@@ -138,6 +138,7 @@ export function terminalContentMenu(args: TerminalContentMenuArgs): MenuAction[]
     });
   }
   items.push({
+    needsDaemon: true,
     label: 'Paste',
     icon: 'paste',
     section: 'content',

@@ -23,6 +23,7 @@ import { PreviewPanel } from '../preview/preview-panel.js';
 import { EmptyPreviewPanel } from '../preview/empty-preview-panel.js';
 import { releasePreviewView } from '../preview/forget-preview-panel.js';
 import { runPreviewEditorRoute } from '../preview/open-in-editor.js';
+import { daemonLinkNow, followDaemon } from '../common/daemon-link.js';
 
 /**
  * Panel body dispatcher (005 / FR-001/003/014). Routes a Panel's body by its
@@ -211,10 +212,12 @@ export function PanelBody({
         // FR-067 / FR-064 — main says this preview must not exist here: the panel goes exactly as closing
         // it by hand would. Clearing the type first means the workspace's LAST panel, which `removePanel`
         // keeps, is left as an empty panel rather than as a preview of nothing.
-        onRefused={() => {
-          ws.clearPanelType(panel.id);
-          ws.removePanel(panel.id);
-        }}
+        onRefused={() =>
+          followDaemon(() => {
+            ws.clearPanelType(panel.id);
+            ws.removePanel(panel.id);
+          })
+        }
         // 030 FR-043 — the banner's Clear panel type: the panel stays. The preview ENDS only where this
         // view is the preview — a project preview synced into a sub-workspace keeps its run for the
         // project window (the `killsSession` rule `destroyPanel` follows).
@@ -365,7 +368,8 @@ function UntypedPanelBody({
   return (
     <TreeDropTarget
       panelId={panel.id}
-      accepts={(paths, singleFile) => singleFile && paths.length === 1}
+      // The file gives this blank panel a type, which the daemon has to keep.
+      accepts={(paths, singleFile) => singleFile && paths.length === 1 && daemonLinkNow().link !== 'unreachable'}
       onDrop={(paths) => acceptTreeDrop(paths, true)}
     >
       <PanelDropTarget ctx={dropCtx} onOpen={openDropped}>
