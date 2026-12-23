@@ -49,6 +49,8 @@ export interface EditorFormatMenuArgs {
   languageName?: string;
   /** 083 re-plan row 20 — the chord `editor.setLanguage` is bound to now, shown on Set Language… (ships unbound). */
   languageChord?: string;
+  /** The daemon keeps this document's language: a file inside a project. An untitled or outside file's is not kept. */
+  languageStored?: boolean;
   /** 055 FR-024b — Reset Language; `enabled` while the document has a manual override. Absent draws none. */
   resetLanguage?: { enabled: boolean; reset: () => void };
   /**
@@ -74,6 +76,7 @@ export function editorFormatItems(args: EditorFormatMenuArgs, group?: string): M
       // FR-010's second entry point; the status strip is the other, and both open the SAME picker, as does
       // `editor.setLanguage` (083 re-plan row 20), whose chord it shows once bound. The label NAMES the current language, because with the status bar hidden this menu is the only
       // place the answer appears. The test id is pinned to the bare label so it survives the language changing.
+      needsDaemon: args.languageStored,
       label: args.languageName ? `Set Language… (${args.languageName})` : 'Set Language…',
       testId: 'menu-item-Set Language…',
       icon: 'language' as const,
@@ -88,6 +91,7 @@ export function editorFormatItems(args: EditorFormatMenuArgs, group?: string): M
     ...(args.resetLanguage !== undefined
       ? [
           {
+            needsDaemon: args.languageStored,
             label: 'Reset Language',
             testId: 'menu-item-Reset Language',
             icon: 'destroy' as const,

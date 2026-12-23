@@ -365,9 +365,10 @@ function historyItems(
  * 044 — a preview carries the same three while ITS banner is up (FR-033); what each does on a preview
  * is the call site's business, through the preview's own paths (contracts/menus-and-controls.md §1).
  */
-function failureItems(actions: PanelHeaderMenuActions): MenuAction[] {
+function failureItems(actions: PanelHeaderMenuActions, retryNeedsDaemon = false): MenuAction[] {
   return [
     {
+      needsDaemon: retryNeedsDaemon,
       label: 'Try again',
       icon: 'retry' as const,
       section: 'viewState',
@@ -383,6 +384,7 @@ function failureItems(actions: PanelHeaderMenuActions): MenuAction[] {
       onClick: () => actions.copyDetails(),
     },
     {
+      needsDaemon: true,
       label: 'Clear panel type',
       icon: 'dismiss' as const,
       section: 'viewState',
@@ -467,6 +469,7 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
       // v1 review (#732): one label whether or not the preview is parented; a parented one's row goes to its editor.
       const parented = args.preview.parented;
       items.push({
+        needsDaemon: !parented, // parented, it goes to the editor there is
         label: 'Open in Editor',
         icon: 'editorPanel' as const,
         section: 'navigate',
@@ -622,6 +625,7 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
     const openPreview = args.openPreview;
     if (openPreview !== undefined && openPreview.state !== 'absent') {
       items.push({
+        needsDaemon: openPreview.state === 'enabled', // else it goes to the preview there is
         label: 'Open Preview',
         // 074 FR-103 — the provider's own preview icon.
         icon: previewIconOf(openPreview.provider),
@@ -701,6 +705,7 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
      */
     if (panel.dormant === true) {
       panelRows.push({
+        needsDaemon: true,
         label: 'Reload',
         icon: 'retry' as const,
         section: 'viewState',
@@ -708,6 +713,7 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
       });
     }
     panelRows.push({
+      needsDaemon: true,
       label: 'Refresh / redraw terminal',
       icon: 'retry' as const,
       section: 'viewState',
@@ -731,7 +737,7 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
       }));
     }
     // 029 FR-004d, 030 FR-042c — the start failure's three commands, while it is live (v1 review, #732: from the body).
-    if (panelFailure) panelRows.push(...failureItems(actions));
+    if (panelFailure) panelRows.push(...failureItems(actions, true));
   }
 
   /*
@@ -746,6 +752,7 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
    */
   if (panel.kind !== undefined) {
     panelRows.push({
+      needsDaemon: true,
       // v1 review (2026-11-28): a marked panel offers Unflag, with the crossed-out flag, which clears the mark.
       ...(args.flagged === true
         ? { label: 'Unflag', icon: 'unflag' as const, onClick: () => actions.unflag() }
@@ -757,14 +764,16 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
   }
 
   layoutRows.push({
+    needsDaemon: true,
     label: 'Send to Tab',
     icon: 'send' as const,
     section: 'viewState',
     ...lockedOut,
     submenu: [
       // New Tab == dragging the Panel onto the tab-strip `+` (005 FR-027).
-      { label: 'New Tab', icon: 'add' as const, section: 'navigate', onClick: () => actions.sendToNewTab() },
+      { needsDaemon: true, label: 'New Tab', icon: 'add' as const, section: 'navigate', onClick: () => actions.sendToNewTab() },
       ...otherTabs.map((t) => ({
+        needsDaemon: true,
         label: t.title,
         icon: 'tab' as const,
         section: 'navigate' as const,
@@ -781,12 +790,14 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
   // leaves the Panel in the main project.
   if (detach) {
     layoutRows.push({
+      needsDaemon: true,
       label: 'Sync to',
       icon: 'send' as const,
       section: 'viewState',
       ...lockedOut,
       submenu: [
         {
+          needsDaemon: true,
           label: 'New Sub-workspace',
           icon: 'detach' as const,
           section: 'navigate',
@@ -799,17 +810,20 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
             return { label: s.name, icon: 'tab' as const, section: 'navigate', disabled: true };
           }
           return {
+            needsDaemon: true,
             label: s.name,
             icon: 'tab' as const,
             section: 'navigate',
             submenu: [
               {
+                needsDaemon: true,
                 label: 'New Tab',
                 icon: 'add' as const,
                 section: 'navigate',
                 onClick: () => detach.syncToExisting(s.id),
               },
               ...s.tabs.map((t) => ({
+                needsDaemon: true,
                 label: t.title,
                 icon: 'tab' as const,
                 section: 'navigate' as const,
@@ -823,6 +837,7 @@ export function panelHeaderMenu(args: PanelHeaderMenuArgs): MenuAction[] {
   }
 
   const closeRow: MenuAction = {
+    needsDaemon: true,
     label: `${panelVerb} Panel`,
     icon: 'destroy' as const,
     section: 'destroy',

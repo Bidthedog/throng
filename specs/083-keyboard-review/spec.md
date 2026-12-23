@@ -717,6 +717,15 @@ focus lands on the target, then presses the way back.
   project or sub-workspace layout whose load failed. A throng started with its daemon stopped shows its stored
   projects and sub-workspaces once the daemon is restarted, with no relaunch. The reads wait for green: yellow after
   red is a restart still under way, and a read sent then fails. Maintainer, 2026-12-22 (#860).
+- **FR-131**: While throng cannot reach its daemon, every control anywhere in the app whose action needs it MUST take no
+  press, by pointer or keyboard, and MUST show FR-128's cursor: beyond FR-128's list, a sub-workspace's Open button,
+  drag handle and name, a panel form's Confirm, a terminal's Reload and Try again, Clear panel type, the status bars'
+  Open Preview and Open in Editor when they would make a panel, a project file's language, and the project settings'
+  edits. A menu row that needs the daemon MUST be drawn disabled, saying why; this supersedes FR-128's "Menu rows keep
+  their cursor". A drag of a panel, tab, project, category or sub-workspace MUST NOT start. No dialog, form or name box
+  opens for an action that would be refused, and an action refused after its dialog was answered MUST leave the panels'
+  text and sessions as they were. Every control works again as soon as the daemon answers. Controls that need no daemon
+  are unaffected. Maintainer, 2026-12-23 (#860).
 
 ### Key Entities
 

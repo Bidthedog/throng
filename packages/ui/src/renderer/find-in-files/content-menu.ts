@@ -239,6 +239,7 @@ export function findInFilesContentMenu(args: FindInFilesMenuArgs): MenuAction[] 
     {
       // 060 FR-034 — beside the explorer's "Hide in this project" in spirit: a per-project
       // visibility command, worded as the explorer's twin (FR-033).
+      needsDaemon: true,
       label: 'Exclude from Find in Files in this project',
       testId: 'menu-item-Exclude from Find in Files in this project',
       icon: 'searchExclusions',

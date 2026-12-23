@@ -140,7 +140,9 @@ has been sent for a while. From those calls it derives the link: connected, degr
 past the slow mark, unreachable after a call times out or cannot connect (`core/src/failure/daemon-link.ts`).
 Every window is told, and the status bar's daemon status draws it green, yellow or red. While the link is
 unreachable, `DaemonClient` refuses every call at once, and each renderer action that needs the daemon is
-refused before it changes anything (`renderer/common/daemon-link.ts`). Quitting never asks. A restart
+refused before it changes anything (`renderer/common/daemon-link.ts`). That module also holds one gate over every
+control marked as needing the daemon, there only while the link is unreachable; menu rows carry the same mark, and
+drags the daemon would have to keep start through one sensor (`daemon-drag.ts`). Quitting never asks. A restart
 while the daemon's process is still there ends that process first. The daemon writes its process id to `daemon.pid`
 beside its store once it listens, and removes it on a clean stop, so a throng that never heard an earlier, frozen daemon
 answer can still find and end it (`ui/src/main/frozen-daemon.ts`). Before ending it, throng checks that the process

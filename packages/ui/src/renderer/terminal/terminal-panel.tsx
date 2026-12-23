@@ -1254,6 +1254,7 @@ export function TerminalPanel({
           subject={failureCopy.subject}
           detail={failureCopy.detail}
           onRetry={retryStart}
+          retryNeedsDaemon
           onCancel={clearWithMemory}
         />
       ) : null}
@@ -1289,7 +1290,7 @@ export function TerminalPanel({
           tone="info"
           headline="Terminal is still starting…"
           subject={panelSubject(place)}
-          actions={[{ label: 'Try again', type: 'confirm', onClick: onRetry }]}
+          actions={[{ label: 'Try again', type: 'confirm', onClick: onRetry, needsDaemon: true }]}
         />
       ) : null}
       {/* #755 — the hovered link's target, bottom-left, above the status bar when it shows. A terminal link takes

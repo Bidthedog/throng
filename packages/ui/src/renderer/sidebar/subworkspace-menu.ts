@@ -29,7 +29,7 @@ export interface SubWorkspaceMenuArgs {
 }
 
 export function subWorkspaceMenu(args: SubWorkspaceMenuArgs): MenuAction[] {
-  return [
+  const rows: MenuAction[] = [
     { label: 'Rename', icon: 'rename', section: 'content', onClick: args.onRename },
     { label: 'Change Colour', icon: 'colourPicker', section: 'content', onClick: args.onChangeColour },
     { label: 'Open', icon: 'detach', section: 'navigate', shortcut: OPEN_SHORTCUT, onClick: args.onOpen },
@@ -51,4 +51,6 @@ export function subWorkspaceMenu(args: SubWorkspaceMenuArgs): MenuAction[] {
     },
     { label: 'Destroy', icon: 'destroy', section: 'destroy', onClick: args.onDestroy },
   ];
+  // Each row changes, or opens, what the daemon stores.
+  return rows.map((row) => ({ ...row, needsDaemon: true }));
 }

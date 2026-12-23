@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import type { NoticeSubject } from '@throng/core';
 import { IconButton } from './icon-button.js';
+import { NEEDS_DAEMON, needsDaemonIf } from './daemon-link.js';
 import { useNotify } from './notification.js';
 import {
   panelFailureText,
@@ -139,6 +140,8 @@ interface PanelFailureBannerRetryProps extends PanelFailureBannerCommon {
    * case this component reports.
    */
   onRetry: () => Promise<boolean>;
+  /** Trying again needs the daemon (a terminal starts there). A file read again does not. */
+  retryNeedsDaemon?: boolean;
   /**
    * Clear the panel's type: back to the panel-type selection screen, panel intact (FR-043/FR-044). Absent for a
    * condition the banner must stand over until it clears (#784, a missing file's editor): then there is no X.
@@ -165,6 +168,7 @@ interface PanelFailureBannerCloseProps extends PanelFailureBannerCommon {
    */
   copyable?: boolean;
   onRetry?: never;
+  retryNeedsDaemon?: never;
   onCancel?: never;
   actions?: never;
 }
@@ -178,6 +182,8 @@ export interface PanelFailureAction {
   label: string;
   type: 'confirm' | 'destroy';
   onClick: () => void;
+  /** The action needs the daemon, so its button is refused while the daemon cannot be reached. */
+  needsDaemon?: boolean;
 }
 
 /**
@@ -189,6 +195,7 @@ interface PanelFailureBannerDecisionProps extends PanelFailureBannerCommon {
   actions: readonly PanelFailureAction[];
   copyable?: boolean;
   onRetry?: never;
+  retryNeedsDaemon?: never;
   onCancel?: never;
   onClose?: never;
 }
@@ -280,6 +287,7 @@ export function PanelFailureBanner({
   tone = 'error',
   testId,
   onRetry,
+  retryNeedsDaemon = false,
   onCancel,
   onClose,
   copyable = false,
@@ -389,6 +397,7 @@ export function PanelFailureBanner({
           key={action.label}
           type="button"
           className={`panel-failure__action panel-failure__action--${action.type}`}
+          {...needsDaemonIf(action.needsDaemon === true)}
           onClick={action.onClick}
         >
           {action.label}
@@ -399,6 +408,7 @@ export function PanelFailureBanner({
           token="retry"
           title="Try again"
           className="panel-failure__control"
+          dataAttrs={needsDaemonIf(retryNeedsDaemon)}
           disabled={retrying}
           onClick={retry}
         />
@@ -432,7 +442,7 @@ export function PanelFailureBanner({
       ) : null}
       {isRetry ? (
         onCancel ? (
-          <IconButton token="dismiss" title="Clear panel type" className="panel-failure__control" onClick={onCancel} />
+          <IconButton token="dismiss" title="Clear panel type" className="panel-failure__control" dataAttrs={NEEDS_DAEMON} onClick={onCancel} />
         ) : null
       ) : hasClose ? (
         // 044 FR-027 — Close, the panel's own removal, in the last slot.

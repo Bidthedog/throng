@@ -317,11 +317,12 @@ export function buildContextMenuItems(args: {
   // Hide section (023, #127): the 'hide' token now exists — a circled slash reading as "kept out of
   // this project's view".
   if (!isRoot) {
-    items.push({ label: 'Hide in this project', icon: 'hide', section: 'viewState', onClick: () => ops.hide(node.relPath) });
+    items.push({ needsDaemon: true, label: 'Hide in this project', icon: 'hide', section: 'viewState', onClick: () => ops.hide(node.relPath) });
     // 060 FR-033 — beside Hide: the same per-project visibility idea, for the search rather than the tree.
     const excludeFromSearch = ops.excludeFromSearch;
     if (excludeFromSearch) {
       items.push({
+        needsDaemon: true,
         label: 'Exclude from Find in Files in this project',
         icon: 'searchExclusions',
         section: 'viewState',

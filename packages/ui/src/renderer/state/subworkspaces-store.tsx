@@ -63,7 +63,8 @@ export interface SubWorkspacesContextValue {
   create(): Promise<SubWorkspaceMetaDto | null>;
   rename(id: string, name: string): Promise<void>;
   recolour(id: string, colour: string): Promise<void>;
-  remove(id: string): Promise<void>;
+  /** Resolves `true` once the daemon has destroyed it; `false` when it was refused or failed, and it is still there. */
+  remove(id: string): Promise<boolean>;
   /** Reorder the list to match `orderedIds` (drag-to-reorder), then persist. */
   reorder(orderedIds: string[]): Promise<void>;
 }
@@ -109,6 +110,8 @@ export function SubWorkspacesProvider({
   }, []);
   const open = useCallback(
     (id: string) => {
+      // The window reads its tabs from the daemon: opened without it, there is only an empty window to show.
+      if (refuseWhileDaemonDown()) return;
       markLoaded(id);
       window.throng?.subWorkspace?.open(id);
     },
@@ -252,13 +255,13 @@ export function SubWorkspacesProvider({
         window.throng?.subWorkspace?.notifyChanged(id);
       },
       remove: async (id) => {
-        if (refuseWhileDaemonDown()) return;
+        if (refuseWhileDaemonDown()) return false;
         try {
           await trackPending(subWorkspacePendingKey(id), () => client.remove(id));
         } catch (error) {
           logCaught('subworkspaces-store: delete a sub-workspace', error);
           reportActionFailure('deleted', 'delete a sub-workspace', id, error);
-          return;
+          return false;
         }
         // If the sub-workspace's window is open, close it — a deleted
         // sub-workspace must not linger on screen.
@@ -270,6 +273,7 @@ export function SubWorkspacesProvider({
           return next;
         });
         await refresh();
+        return true;
       },
       reorder: async (orderedIds) => {
         if (refuseWhileDaemonDown()) return;

@@ -1114,10 +1114,15 @@ textarea,
 }
 /*
  * While throng cannot reach its daemon (`data-daemon-down` on the root, set by `common/daemon-link.ts`), a control
- * whose action needs the daemon shows the not-allowed cursor, over the control and everything inside it.
+ * whose action needs the daemon shows the not-allowed cursor, over the control and everything inside it. A surface that
+ * only dragging needs the daemon for (`='drag'`, a panel's title bar) leaves the controls on it their own cursor. A
+ * drag refused for want of the daemon shows it everywhere until the button is let go (`common/daemon-drag.ts`).
  */
 :root[data-daemon-down] [data-needs-daemon],
-:root[data-daemon-down] [data-needs-daemon] * {
+:root[data-daemon-down] [data-needs-daemon]:not([data-needs-daemon='drag']) *,
+:root[data-daemon-down] [data-needs-daemon='drag'] :not(button, button *, a, input, select, textarea),
+:root[data-drag-refused],
+:root[data-drag-refused] * {
   cursor: not-allowed !important;
 }
 .pane-empty__text {

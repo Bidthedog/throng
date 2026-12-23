@@ -23,6 +23,7 @@ import { PreviewPanel } from '../preview/preview-panel.js';
 import { EmptyPreviewPanel } from '../preview/empty-preview-panel.js';
 import { releasePreviewView } from '../preview/forget-preview-panel.js';
 import { runPreviewEditorRoute } from '../preview/open-in-editor.js';
+import { daemonLinkNow } from '../common/daemon-link.js';
 
 /**
  * Panel body dispatcher (005 / FR-001/003/014). Routes a Panel's body by its
@@ -365,7 +366,8 @@ function UntypedPanelBody({
   return (
     <TreeDropTarget
       panelId={panel.id}
-      accepts={(paths, singleFile) => singleFile && paths.length === 1}
+      // The file gives this blank panel a type, which the daemon has to keep.
+      accepts={(paths, singleFile) => singleFile && paths.length === 1 && daemonLinkNow().link !== 'unreachable'}
       onDrop={(paths) => acceptTreeDrop(paths, true)}
     >
       <PanelDropTarget ctx={dropCtx} onOpen={openDropped}>

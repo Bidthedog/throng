@@ -32,6 +32,7 @@ export function splitMenuItems(panelId: string, keybindings: Keybindings, run: R
   const maximised = isPanelTabMaximised(panelId);
   return SPLIT_ROWS.map(
     (row): MenuAction => ({
+      needsDaemon: true,
       label: row.label,
       section: 'create',
       shortcut: firstBinding(keybindings, row.action),
@@ -44,6 +45,7 @@ export function splitMenuItems(panelId: string, keybindings: Keybindings, run: R
 /** One "Split" row whose submenu is the four items — the panel title menu (FR-015). */
 export function splitSubmenu(panelId: string, keybindings: Keybindings, run: RunSplit): MenuAction {
   return {
+    needsDaemon: true,
     label: 'Split',
     icon: 'add',
     section: 'create',

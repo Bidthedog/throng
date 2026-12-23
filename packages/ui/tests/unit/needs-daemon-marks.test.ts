@@ -17,7 +17,10 @@ const CONTROLS: Array<[string, string[]]> = [
   ['workspace/tab-group.tsx', ['tabstrip-close-', 'tab-add']],
   ['workspace/panel-placeholder.tsx', ['panel-add-', 'panel-close-']],
   ['sidebar/projects-panel.tsx', ['project-new', 'category-header-', 'project-item-', 'project-edit-', 'project-delete-']],
-  ['sidebar/subworkspaces-panel.tsx', ['subworkspace-new', 'subworkspace-delete-']],
+  ['sidebar/subworkspaces-panel.tsx', ['subworkspace-new', 'subworkspace-open-', 'subworkspace-delete-', 'subworkspace-grip-', 'subworkspace-name-']],
+  ['panel-type/panel-type-form.tsx', ['panel-type-confirm-']],
+  ['terminal/dormant-terminal.tsx', ['terminal-dormant-reload']],
+  ['preview/providers/html/blocked-notice.tsx', ['preview-html-blocked-allow-']],
 ];
 
 describe('controls that need the daemon carry its mark', () => {

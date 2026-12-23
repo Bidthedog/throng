@@ -26,7 +26,8 @@ import {
 import type { ProjectCategoryDto, ProjectDto } from '@throng/ipc-contract';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
-import { NEEDS_DAEMON } from '../common/daemon-link.js';
+import { NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
+import { DaemonPointerSensor } from '../common/daemon-drag.js';
 import { CategoryHeaderMark, ProjectRowLead } from '../attention/holder-marks.js';
 import { ProjectsCountPill } from './projects-summary.js';
 import { goToNextMarkedOf, hasMarkedPanel, projectCycleKey } from '../attention/mark-cycle.js';
@@ -36,7 +37,6 @@ import { promptDirtyClose } from '../editor/dirty-close-store.js';
 import { failedBeyondSaveAs, saveDirtyMovedOutEditors } from '../editor/moved-out-save.js';
 import {
   DndContext,
-  PointerSensor,
   useDraggable,
   useSensor,
   useSensors,
@@ -319,7 +319,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
     return () => document.body.classList.remove(LIST_DRAGGING);
   }, [dragging]);
   const [indicatorY, setIndicatorY] = useState<number | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useSensors(useSensor(DaemonPointerSensor, { activationConstraint: { distance: 4 } }));
 
   /*
    * 046 US2 (FR-015, FR-018, T040) — the ARIA tree over `listRows`: one row per category header and
@@ -611,7 +611,9 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
     [rows, focusRow, switchProject, setCategoryMinimised],
   );
 
-  const open = (next: DraftState): void => setDraft(next);
+  const open = (next: DraftState): void => {
+    if (!refuseWhileDaemonDown()) setDraft(next);
+  };
   /*
    * Cancel the form. Focus goes back to the control the form was opened for: New project for a new one, the project's
    * Edit button on its row for an edit (the row keeps its ring while the keyboard is on its button), so the keyboard
@@ -674,7 +676,11 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   // "+ New": open the create form (with a random unused colour). The FolderPicker
   // (autoOpenOnMount) then pops the OS dialog at the resolved start folder.
   const openCreate = (): void => {
-    setDraft({ mode: 'create', name: '', colour: pickInitialColour(), rootFolder: '' });
+    open({ mode: 'create', name: '', colour: pickInitialColour(), rootFolder: '' });
+  };
+  /** The one way into a category's name box: New Category…, Rename and F2. */
+  const openCategoryName = (next: NonNullable<typeof categoryDraft>): void => {
+    if (!refuseWhileDaemonDown()) setCategoryDraft(next);
   };
 
   /**
@@ -698,6 +704,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   };
 
   const confirmDelete = async (id: string, name: string): Promise<void> => {
+    if (refuseWhileDaemonDown()) return;
     // Dirty-editor guard (FR-006a): deleting a project with unsaved editors prompts
     // save/discard/cancel first. Cancel aborts; save writes them (confined).
     if (dirtyProjects.has(id)) {
@@ -770,7 +777,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
    * default category cannot be deleted. Focus that left with the header goes to the row that takes its place.
    */
   const confirmDeleteCategory = async (category: ProjectCategoryDto): Promise<void> => {
-    if (category.isDefault) return;
+    if (category.isDefault || refuseWhileDaemonDown()) return;
     const home = categories.find((c) => c.isDefault)?.name ?? 'the default category';
     const ok = await confirm({
       title: 'Delete Category',
@@ -856,7 +863,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       // is ONE control, not create-then-leave-it-put: New Category… from THIS project's submenu
       // moves the project into the category it creates. `commitCategoryName` below is what performs
       // the move, once the create RPC hands back the new category's id.
-      onNewCategory: () => setCategoryDraft({ mode: 'create', forProjectId: project.id }),
+      onNewCategory: () => openCategoryName({ mode: 'create', forProjectId: project.id }),
       // 057 FR-106 — present only while THIS project has a marked panel (read at open time, like every
       // row here), and on the cycle its row mark's click walks (FR-105).
       ...(hasMarkedPanel([project.id])
@@ -899,7 +906,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       minimised: category.minimised,
       canMoveUp: index > 0,
       canMoveDown: index >= 0 && index < nonDefault.length - 1,
-      onRename: () => setCategoryDraft({ mode: 'rename', id: category.id }),
+      onRename: () => openCategoryName({ mode: 'rename', id: category.id }),
       onDelete: () => void confirmDeleteCategory(category),
       onToggleMinimised: () => void setCategoryMinimised(category.id, !category.minimised),
       onMoveUp: () => swap(index - 1),
@@ -1178,6 +1185,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   }, [renamingId, focusRow]);
   // The one way into a project's name box: the row menu's Rename, a double-click and F2.
   const startRename = (id: string): void => {
+    if (refuseWhileDaemonDown()) return;
     renameReturn.current = null;
     setRenamingId(id);
   };
@@ -1203,7 +1211,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
       const category = key.startsWith('category:') ? categories.find((c) => c.id === key.slice('category:'.length)) : undefined;
       if (category) {
         e.preventDefault();
-        if (e.key === 'F2') setCategoryDraft({ mode: 'rename', id: category.id });
+        if (e.key === 'F2') openCategoryName({ mode: 'rename', id: category.id });
         else void confirmDeleteCategory(category);
         return;
       }
@@ -1346,7 +1354,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
             <span className="project-form__colour-label">Project accent colour</span>
           </div>
           <div className="project-form__buttons">
-            <button type="submit" data-testid="project-save">
+            <button type="submit" data-testid="project-save" {...NEEDS_DAEMON}>
               {draft.mode === 'create' ? 'Create' : 'Save'}
             </button>
             <button type="button" data-testid="project-cancel" onClick={close}>

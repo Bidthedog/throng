@@ -64,6 +64,7 @@ export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
 
   const items: MenuAction[] = [
     {
+      needsDaemon: true,
       label: 'Rename',
       icon: 'rename' as const,
       section: 'content',
@@ -93,6 +94,7 @@ export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
     },
     // The keyboard's route to the order a drag of the chip sets.
     {
+      needsDaemon: true,
       label: moveLabel(args.tabName, 'Left'),
       testId: 'menu-item-Move Left',
       icon: 'moveLeft' as const,
@@ -101,6 +103,7 @@ export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
       disabled: moveLeftDisabled,
     },
     {
+      needsDaemon: true,
       label: moveLabel(args.tabName, 'Right'),
       testId: 'menu-item-Move Right',
       icon: 'moveRight' as const,
@@ -115,17 +118,20 @@ export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
   // existing one gets the Tab added. Cloning leaves the Tab in place.
   if (detach) {
     items.push({
+      needsDaemon: true,
       label: 'Sync to',
       icon: 'send' as const,
       section: 'navigate',
       submenu: [
         {
+          needsDaemon: true,
           label: 'New Sub-workspace',
           icon: 'detach' as const,
           section: 'navigate',
           onClick: () => detach.detachToNew(tabId),
         },
         ...detach.subWorkspaces.map((s) => ({
+          needsDaemon: true,
           label: s.name,
           icon: 'tab' as const,
           section: 'navigate' as const,
@@ -136,6 +142,7 @@ export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
   }
 
   items.push({
+    needsDaemon: true,
     label: 'Destroy Tab',
     icon: 'destroy' as const,
     section: 'destroy',
@@ -143,6 +150,7 @@ export function tabContextMenu(args: TabMenuArgs): MenuAction[] {
     disabled: destroyTabDisabled,
   });
   items.push({
+    needsDaemon: true,
     label: 'Destroy other tabs',
     icon: 'destroy' as const,
     section: 'destroy',

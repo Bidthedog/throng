@@ -14,7 +14,7 @@ of them fits, the last one explains how to report it.
 
 Your terminals, projects and layouts live in a background service, the daemon, separate from the window. The daemon status at the right end of the main window's status bar shows how well throng can reach it: green while it answers, yellow while it is slow or coming back, red while throng cannot reach it at all. Point at it to read which.
 
-While it is red, throng refuses anything that needs the daemon, such as closing a panel, tearing out a tab or renaming a project. Nothing on screen changes, the daemon status flashes, and one notice says why. The pointer turns to a not-allowed cursor over the buttons and rows that would be refused. You can still quit throng.
+While it is red, throng refuses anything that needs the daemon, such as closing a panel, tearing out a tab or renaming a project. Nothing on screen changes, the daemon status flashes, and one notice says why. The pointer turns to a not-allowed cursor over the buttons and rows that would be refused, menu items that need the daemon are greyed out, and panels, tabs and the rows in the side lists cannot be dragged. They all work again once the status turns green. You can still quit throng.
 
 1. Look at the daemon status at the right of the status bar. Red means throng cannot reach the daemon.
 2. Click it to restart the daemon. If its process is still running but not answering, throng asks first, because restarting ends it and the terminals it runs.

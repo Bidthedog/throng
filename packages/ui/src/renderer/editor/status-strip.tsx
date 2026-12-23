@@ -57,6 +57,7 @@ import {
   toggleDocumentWordWrap,
 } from './word-wrap-store.js';
 import { usePanelWhitespace } from './view-whitespace.js';
+import { needsDaemonIf } from '../common/daemon-link.js';
 
 /**
  * The editor status strip (016, FR-010) — the band along the bottom of an Editor Panel showing the
@@ -325,6 +326,8 @@ function PreviewButton({
         disabled={providerOff}
         // No pressed state on a control that cannot be used: it would announce a toggle nobody can flip.
         ariaPressed={providerOff ? undefined : pressed}
+        // Pressed, it goes to the preview there is; otherwise it makes a panel.
+        dataAttrs={needsDaemonIf(!pressed)}
         onClick={() => {
           if (projectId === null) return;
           void requestPreviewOpen({ absPath: filePath, projectId, requesterPanelId: panelId });
@@ -734,6 +737,7 @@ export function StatusStrip({
             // action (constitution, NON-NEGOTIABLE). Its LABEL is the language name — that is data,
             // not a control label, so the icon rule's text-label ban does not apply to the name itself.
             title="Set language"
+            {...needsDaemonIf(relPath !== null)}
             aria-haspopup="dialog"
             onClick={() => setPickerOpen((open) => !open)}
           >
@@ -747,6 +751,7 @@ export function StatusStrip({
               className="editor-status-strip__language-reset"
               testId={`editor-language-reset-${panelId}`}
               title="Reset language to detected"
+              dataAttrs={needsDaemonIf(relPath !== null)}
               onClick={() => void clearDocumentOverride({ panelId, projectId, relPath, documents })}
             />
           ) : null}

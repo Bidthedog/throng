@@ -95,9 +95,9 @@ export function projectMenu(args: ProjectMenuArgs): MenuAction[] {
     opposite === 'endTerminals' ? 'Unload Project and End Terminals' : 'Unload Project and Keep Terminals Running';
 
   return [
-    { label: 'Edit', icon: 'editVisual', section: 'content', onClick: onEdit },
-    { label: 'Rename', icon: 'rename', section: 'content', onClick: onRename },
-    { label: 'Remove', icon: 'destroy', section: 'destroy', onClick: onRemove },
+    { needsDaemon: true, label: 'Edit', icon: 'editVisual', section: 'content', onClick: onEdit },
+    { needsDaemon: true, label: 'Rename', icon: 'rename', section: 'content', onClick: onRename },
+    { needsDaemon: true, label: 'Remove', icon: 'destroy', section: 'destroy', onClick: onRemove },
     // #681 — the root folder's location rows, in the File Explorer's Navigate order (the OS reveal, then
     // Copy Path) and with its glyphs: `folderOpen` is the explorer's OS File Explorer row's, and Copy Path
     // is the shared builder, absolute forms only. Never disabled — neither needs the project loaded.
@@ -115,8 +115,9 @@ export function projectMenu(args: ProjectMenuArgs): MenuAction[] {
             onClick: nextMarked.run,
           },
         ]),
-    { label: moveLabel(args.name, 'Up'), testId: 'menu-item-Move Up', icon: 'moveUp', section: 'navigate', disabled: !canMoveUp, onClick: onMoveUp },
+    { needsDaemon: true, label: moveLabel(args.name, 'Up'), testId: 'menu-item-Move Up', icon: 'moveUp', section: 'navigate', disabled: !canMoveUp, onClick: onMoveUp },
     {
+      needsDaemon: true,
       label: moveLabel(args.name, 'Down'),
       testId: 'menu-item-Move Down',
       icon: 'moveDown',
@@ -125,19 +126,22 @@ export function projectMenu(args: ProjectMenuArgs): MenuAction[] {
       onClick: onMoveDown,
     },
     {
+      needsDaemon: true,
       label: 'Move to Category',
       icon: 'category',
       section: 'viewState',
       submenu: [
         ...categories.map((category) => ({
+          needsDaemon: true,
           label: category.name,
           section: 'navigate' as const,
           onClick: () => onMoveToCategory(category.id),
         })),
-        { label: 'New Category…', icon: 'add', section: 'navigate' as const, onClick: onNewCategory },
+        { needsDaemon: true, label: 'New Category…', icon: 'add', section: 'navigate' as const, onClick: onNewCategory },
       ],
     },
     {
+      needsDaemon: true,
       label: 'Unload Project',
       icon: 'unload',
       section: 'viewState',
@@ -145,6 +149,7 @@ export function projectMenu(args: ProjectMenuArgs): MenuAction[] {
       onClick: () => onUnload(undefined),
     },
     {
+      needsDaemon: true,
       label: oppositeLabel,
       icon: 'unload',
       section: 'viewState',

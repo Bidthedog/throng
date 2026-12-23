@@ -144,6 +144,7 @@ export function previewOpenInRows(
       onClick: () => open.lastActive(),
     },
     {
+      needsDaemon: true,
       label: 'New Preview Panel',
       icon,
       section: 'navigate',
