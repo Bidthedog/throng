@@ -37,7 +37,18 @@ whichever way it failed. The link is `daemon-link.ts` in core (the rules), `main
 every `DaemonClient` call, plus a heartbeat) and `renderer/common/daemon-link.ts` (the window's copy). While it is
 red, a renderer action that needs the daemon calls `refuseWhileDaemonDown()` before it changes anything: refused,
 the status bar's daemon status flashes and raises that one notice again, and the action raises none of its own.
-Quitting never asks. A new daemon-dependent route calls it first.
+Quitting never asks. A new daemon-dependent route calls it first, before any dialog, form or name box opens, and again
+after a dialog is answered when what follows ends a session or drops text. A change no user action started and
+that is told only once (a terminal's exit, a panel destroyed or typed in another window) goes through `followDaemon()`,
+which skips that refusal; a main-process call that ends something (a detach, a kill) passes `evenWhenDown`.
+
+A control whose action needs the daemon also says so before it is pressed:
+
+- a button or row spreads `NEEDS_DAEMON` (`needsDaemonIf(…)` when only some of its states need it). One window listener
+  blocks its press while the link is red, and the stylesheet draws the not-allowed cursor;
+- a menu row sets `needsDaemon: true`, on the parent and on each row of its submenu, and is drawn disabled;
+- a drag whose drop the daemon keeps uses `DaemonPointerSensor` (`common/daemon-drag.ts`), never dnd-kit's own
+  `PointerSensor`; its handle spreads `DRAG_NEEDS_DAEMON` when a press on it does something else too.
 
 ## Where presentation lives
 

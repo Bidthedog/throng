@@ -17,22 +17,53 @@ let state: DaemonLinkState = CONNECTED;
 let subscribed = false;
 /** The link has been red since it was last green. */
 let wentDown = false;
+/** Inside {@link followDaemon}: the change is not the user's, so nothing is refused. */
+let following = 0;
 const listeners = new Set<() => void>();
 const refusalListeners = new Set<() => void>();
 const reconnectListeners = new Set<() => void>();
 
 /**
  * Spread on a control whose action needs the daemon. While the daemon cannot be reached the pointer over it is the
- * not-allowed cursor (`theme.css`), so the refusal shows before the click.
+ * not-allowed cursor (`theme.css`), and a press on it, by pointer or keyboard, is refused before the control hears it
+ * ({@link refuseMarkedPress}). It works again as soon as the daemon answers.
  */
 export const NEEDS_DAEMON: Readonly<Record<string, string>> = { 'data-needs-daemon': '' };
+
+/** `NEEDS_DAEMON` when `needs`, else nothing: for a control only some of whose states need the daemon. */
+export function needsDaemonIf(needs: boolean): Readonly<Record<string, string>> {
+  return needs ? NEEDS_DAEMON : {};
+}
+
+/**
+ * Spread on a surface that only DRAGGING needs the daemon for, such as a panel's title bar: the cursor alone. A press
+ * still reaches it and the buttons on it, and the drag is refused by `DaemonPointerSensor` (`daemon-drag.ts`).
+ */
+export const DRAG_NEEDS_DAEMON: Readonly<Record<string, string>> = { 'data-needs-daemon': 'drag' };
 
 /** Marks the window's root while the daemon cannot be reached; `theme.css` keys the not-allowed cursor on it. */
 export const DAEMON_DOWN_ATTR = 'data-daemon-down';
 
 function markRoot(): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.toggleAttribute(DAEMON_DOWN_ATTR, state.link === 'unreachable');
+  const down = state.link === 'unreachable';
+  document.documentElement.toggleAttribute(DAEMON_DOWN_ATTR, down);
+  // The gate is there only while the daemon is not, so nothing is left to undo when it answers.
+  window.removeEventListener('click', refuseMarkedPress, true);
+  if (down) window.addEventListener('click', refuseMarkedPress, true);
+}
+
+/**
+ * The one gate over every marked control. A key press on a button arrives as a click too, so this covers both. Text
+ * fields inside a marked row (a name box) stay usable: what they save is refused where it is saved.
+ */
+function refuseMarkedPress(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target : null;
+  const marked = target?.closest('[data-needs-daemon]:not([data-needs-daemon="drag"])');
+  if (!marked || target?.closest('input, textarea, select')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  refuseWhileDaemonDown();
 }
 
 function set(next: DaemonLinkState): void {
@@ -80,9 +111,24 @@ export function useDaemonLink(): DaemonLinkState {
  * fails.
  */
 export function refuseWhileDaemonDown(): boolean {
+  if (following > 0) return false;
   if (daemonLinkNow().link !== 'unreachable') return false;
   for (const listener of refusalListeners) listener();
   return true;
+}
+
+/**
+ * Make a change that something else has already decided: a terminal's process ended, a panel was destroyed or typed in
+ * another window, a preview type was switched off. Each is told to this window once, so refusing it would leave the
+ * window showing what is gone, and it is applied whatever the link is. The layout is saved when the daemon answers.
+ */
+export function followDaemon<T>(change: () => T): T {
+  following += 1;
+  try {
+    return change();
+  } finally {
+    following -= 1;
+  }
 }
 
 /** Heard by the daemon status, which flashes and says why once more. */
@@ -113,6 +159,7 @@ export function useDaemonReconnect(reload: () => void): void {
 export function resetDaemonLinkForTests(next: DaemonLinkState = CONNECTED): void {
   state = next;
   wentDown = next.link === 'unreachable';
+  following = 0;
   subscribed = false;
   markRoot();
   listeners.clear();

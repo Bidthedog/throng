@@ -32,11 +32,13 @@ export async function invokeDaemon(
 }
 
 async function callOnceMore(daemonClient: Pick<DaemonClient, 'call'>, method: string, params: unknown): Promise<unknown> {
+  if (!RETRY_SAFE_METHODS.has(method)) return daemonClient.call<unknown>(method, params);
   try {
-    return await daemonClient.call<unknown>(method, params);
+    return await daemonClient.call<unknown>(method, params, undefined, { willRetry: true });
   } catch (error) {
-    if (!(error instanceof RpcTimeoutError) || !RETRY_SAFE_METHODS.has(method)) throw error;
+    if (!(error instanceof RpcTimeoutError)) throw error;
     logExpected(`main: daemon call ${method}`, 'the daemon was slow to answer; the call is sent once more before it is reported', error);
-    return daemonClient.call<unknown>(method, params);
+    // Another call may have timed out in the same stall and turned the link red: this try is still sent.
+    return daemonClient.call<unknown>(method, params, undefined, { evenWhenDown: true });
   }
 }

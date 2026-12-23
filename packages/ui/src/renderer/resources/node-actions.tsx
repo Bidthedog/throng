@@ -30,6 +30,7 @@ import type { MenuAction } from '../workspace/context-menu.js';
 import { useKillProcesses } from './kill-confirm.js';
 import { getSessionSnapshot, isEnded, requestCatchUp, setNotice } from './monitor-session.js';
 import type { RoutedAction } from './route-action.js';
+import { needsDaemonIf, useDaemonLink } from '../common/daemon-link.js';
 
 /** A row's action: core's (FR-063) or the monitor's Activate (FR-110). */
 export type ActionRowId = ResourceActionId | 'activate';
@@ -42,6 +43,8 @@ export interface ActionRow {
   readonly enabled: boolean;
   /** Why it is disabled; also the row's hover text then. */
   readonly reason?: string;
+  /** Unloading and destroying go through the daemon; ending a process and going to a panel do not. */
+  readonly needsDaemon?: boolean;
   readonly run: () => void;
 }
 
@@ -217,6 +220,7 @@ export function useNodeActions(): {
       icon: ICON[a.id],
       section: SECTION[a.id],
       enabled: a.enabled,
+      needsDaemon: a.id !== 'killProcess' && a.id !== 'killBelow',
       ...(reasonFor(a, node) !== undefined ? { reason: reasonFor(a, node) as string } : {}),
       run: () => run(a.id, liveNode(node)),
     }));
@@ -235,6 +239,7 @@ export function useNodeActions(): {
       icon: r.icon,
       section: r.section,
       disabled: !r.enabled,
+      needsDaemon: r.needsDaemon,
       ...(r.reason !== undefined ? { title: r.reason } : {}),
       onClick: r.run,
     }));
@@ -276,6 +281,7 @@ export function useNodeActionsContext(): NodeActions | null {
 /** The detail pane's action row: the same rows as the menu, as titled icon controls. */
 export function NodeActionBar({ node }: { node: ResourceNode }): ReactElement | null {
   const actions = useNodeActionsContext();
+  useDaemonLink(); // the monitor is its own window: this is what has it hear the daemon's status
   if (actions === null) return null;
   const rows = actions.rowsFor(node);
   if (rows.length === 0) return null;
@@ -289,6 +295,7 @@ export function NodeActionBar({ node }: { node: ResourceNode }): ReactElement | 
           testId={`detail-action-${r.id}`}
           className="icon-button detail-pane__action"
           disabled={!r.enabled}
+          dataAttrs={needsDaemonIf(r.needsDaemon === true)}
           onClick={r.run}
         />
       ))}

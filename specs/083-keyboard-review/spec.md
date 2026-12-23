@@ -696,9 +696,12 @@ focus lands on the target, then presses the way back.
   on screen and MUST NOT be sent; the daemon status flashes and the one notice about the daemon is raised or raised
   again. Quitting throng MUST always work. A call that runs out of time raises that same notice, under the same key.
   Supersedes 029 FR-010b's "moving panels" (a layout change needs the daemon to keep it) and 029 FR-010's failing
-  each action on its own; 029 FR-010a's controls stay enabled. Constitution 9.10.0. Maintainer, 2026-12-21 (#860).
-- **FR-126**: A sub-workspace window still loading MUST show a spinner in the middle of its body. When its load fails
-  or the daemon cannot be reached it MUST show a banner across its body saying throng can't reach its daemon, with a
+  each action on its own; 029 FR-010a's controls stay enabled. Constitution 9.10.0. A change something else decided (a
+  terminal's process ended, a panel destroyed or typed in another window) is applied whatever the status, and a terminal
+  view's detach is always sent. The active tab, zoom and split sizes still follow the user and are saved once the daemon
+  answers. A first timeout that is about to be sent again turns the status yellow, not red. Maintainer, 2026-12-21 (#860).
+- **FR-126**: A sub-workspace window still loading MUST show a spinner in the middle of its body. When the daemon answers
+  its load with an error it MUST say the sub-workspace could not be loaded, with Try again. When the daemon cannot be reached it MUST show a banner across its body saying throng can't reach its daemon, with a
   Restart Daemon button that restarts it as FR-124's status does, and raise FR-125's notice; it loads again on its
   own once the daemon answers. Maintainer, 2026-12-21 (#860).
 - **FR-127**: A sub-workspace recolour that cannot be saved MUST put back the colour it had before, even when the
@@ -714,9 +717,18 @@ focus lands on the target, then presses the way back.
   Maintainer, 2026-12-22 (#860).
 - **FR-130**: When the daemon status turns green again after it was red, every window MUST read again what it
   could not read while the daemon was down: the project list, the project categories, the sub-workspace list, and a
-  project or sub-workspace layout whose load failed. A throng started with its daemon stopped shows its stored
+  project or sub-workspace layout whose load failed. A terminal refused while it was down MUST attach again. A throng started with its daemon stopped shows its stored
   projects and sub-workspaces once the daemon is restarted, with no relaunch. The reads wait for green: yellow after
   red is a restart still under way, and a read sent then fails. Maintainer, 2026-12-22 (#860).
+- **FR-131**: While throng cannot reach its daemon, every control anywhere in the app whose action needs it MUST take no
+  press, by pointer or keyboard, and MUST show FR-128's cursor: beyond FR-128's list, a sub-workspace's Open button,
+  drag handle and name, a panel form's Confirm, a terminal's Reload and Try again, Clear panel type, the status bars'
+  Open Preview and Open in Editor when they would make a panel, a project file's language, and the project settings'
+  edits. A menu row that needs the daemon MUST be drawn disabled, saying why; this supersedes FR-128's "Menu rows keep
+  their cursor". A drag of a panel, tab, project, category or sub-workspace MUST NOT start. No dialog, form or name box
+  opens for an action that would be refused, and an action refused after its dialog was answered MUST leave the panels'
+  text and sessions as they were. Every control works again as soon as the daemon answers. Controls that need no daemon
+  are unaffected. Maintainer, 2026-12-23 (#860).
 
 ### Key Entities
 

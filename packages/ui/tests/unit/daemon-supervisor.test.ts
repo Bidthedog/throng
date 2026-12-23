@@ -148,6 +148,18 @@ describe('DaemonSupervisor (029 FR-006)', () => {
     expect(s.current().status).toBe('stopped');
   });
 
+  it('settles at once when the daemon was serving all along, so no reconnect is coming', async () => {
+    const s = new DaemonSupervisor(() => Date.now());
+    s.setRestartHandler(async () => true);
+    s.onConnected();
+
+    expect((await s.requestRestart()).ok).toBe(true);
+
+    // It stayed `restarting`, every later attempt was "already in progress", and nothing ended it.
+    expect(s.current().status).toBe('running');
+    expect((await s.requestRestart()).ok).toBe(true);
+  });
+
   it('does not claim success until the socket actually reconnects', async () => {
     const s = new DaemonSupervisor(() => Date.now());
     s.setRestartHandler(async () => true);

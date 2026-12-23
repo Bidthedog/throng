@@ -33,6 +33,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { collectPanels, logCaught, providersTurnedOff, type Panel } from '@throng/core';
+import { followDaemon } from '../common/daemon-link.js';
 import { getEditorActions } from '../editor/editor-actions.js';
 import { getEditorState } from '../editor/editor-state.js';
 import { promptDirtyClose } from '../editor/dirty-close-store.js';
@@ -96,7 +97,7 @@ export function PreviewProviderSync({ isSubWorkspace = false }: { isSubWorkspace
         return;
       }
       // The store as it is NOW: a prompt (073 FR-063) may have stood between the check and this close.
-      wsRef.current.removePanelsWhere((panel) => closingIds.has(panel.id));
+      followDaemon(() => wsRef.current.removePanelsWhere((panel) => closingIds.has(panel.id)));
     };
 
     // 073 FR-063 — a CSV Preview Editor holding an unsaved document no editor shows (its actions answer dirty

@@ -44,7 +44,8 @@ export function systemFrozenDaemonChecks(databasePath: string, answers: () => Pr
       try {
         process.kill(pid, 0);
         return true;
-      } catch {
+      } catch (error) {
+        logExpected('frozen-daemon: check the recorded process', 'the daemon that wrote the record has gone', error);
         return false;
       }
     },
@@ -55,7 +56,11 @@ export function systemFrozenDaemonChecks(databasePath: string, answers: () => Pr
 
 function run(file: string, args: string[]): Promise<string | null> {
   return new Promise((resolve) => {
-    execFile(file, args, { timeout: 5000, windowsHide: true }, (error, stdout) => resolve(error ? null : stdout));
+    // child-exempt: a one-shot read ended by its own timeout; its callback hears every outcome.
+    execFile(file, args, { timeout: 5000, windowsHide: true }, (error, stdout) => {
+      if (error) logExpected('frozen-daemon: read a process command line', 'the process has gone, or the system will not say', error);
+      resolve(error ? null : stdout);
+    });
   });
 }
 

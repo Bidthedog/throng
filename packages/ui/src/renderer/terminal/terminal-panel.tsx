@@ -95,6 +95,7 @@ import { clearPanelExit, setPanelExit } from './exit-store.js';
 import { useTerminal, type TerminalApi, type TerminalExit } from './use-terminal.js';
 import { useAskPaste } from './paste-prompt.js';
 import { useTerminalReconnect } from './use-terminal-reconnect.js';
+import { followDaemon, useDaemonReconnect } from '../common/daemon-link.js';
 import { FindBar } from '../search/find-bar.js';
 import { PanelSkeleton, useDelayedFlag } from '../common/loading.js';
 import { terminalKeyCommand, terminalReservesKeydown } from '../search/search-actions.js';
@@ -866,7 +867,7 @@ export function TerminalPanel({
       if (lastCwd) memory.lastCwd = lastCwd;
       ws.setTerminalMemory(panel.id, memory);
 
-      ws.clearPanelType(panel.id); // revert to the type-selection form (FR-020)
+      followDaemon(() => ws.clearPanelType(panel.id)); // revert to the type-selection form (FR-020)
     },
     [panel.id, ws, config.flavourId, terminalConfig, rawConfig.notifications, notify, place],
   );
@@ -1072,6 +1073,11 @@ export function TerminalPanel({
     },
   });
 
+  // A terminal shown while the daemon could not be reached starts, or takes its shell back, once the daemon answers.
+  useDaemonReconnect(() => {
+    if (startFailureRef.current?.cause.kind === 'daemon-stopped') void retryStart();
+  });
+
   const askPaste = useAskPaste();
   useTerminal({
     panelId: panel.id,
@@ -1254,6 +1260,7 @@ export function TerminalPanel({
           subject={failureCopy.subject}
           detail={failureCopy.detail}
           onRetry={retryStart}
+          retryNeedsDaemon
           onCancel={clearWithMemory}
         />
       ) : null}
@@ -1289,7 +1296,7 @@ export function TerminalPanel({
           tone="info"
           headline="Terminal is still starting…"
           subject={panelSubject(place)}
-          actions={[{ label: 'Try again', type: 'confirm', onClick: onRetry }]}
+          actions={[{ label: 'Try again', type: 'confirm', onClick: onRetry, needsDaemon: true }]}
         />
       ) : null}
       {/* #755 — the hovered link's target, bottom-left, above the status bar when it shows. A terminal link takes

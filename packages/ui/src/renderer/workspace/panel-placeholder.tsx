@@ -62,7 +62,7 @@ import { useProjects } from '../state/projects-store.js';
 import { useServices } from '../composition-root.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { panelFailureText } from '../common/notice-text.js';
-import { NEEDS_DAEMON } from '../common/daemon-link.js';
+import { DRAG_NEEDS_DAEMON, NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
 import { bannerRaisedAt, retryPanelFailure } from '../common/panel-failure-banner.js';
 import { panelSubject, usePanelPlace } from '../common/panel-subject.js';
 import { useCopyToClipboard } from '../common/use-copy.js';
@@ -423,6 +423,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
   // context menu. A confirmation is shown only when the Panel hosts a live
   // terminal; a plain/empty Panel is removed immediately.
   const destroyPanel = async (): Promise<void> => {
+    // Refused before anything is asked. Asked again once the dialogs are answered (below): a daemon that went while one
+    // was open must not cost the panel its text and session when the panel then stays.
+    if (refuseWhileDaemonDown()) return;
     // The name every prompt and confirm below gives the panel: what its header shows, never the stored fallback title
     // ("Blank Panel 3"), which the reader cannot find on screen (MT-16 / MT-107 walk-through, 2026-11-21).
     const shownName = fullTitle;
@@ -496,7 +499,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         cancelLabel: 'Cancel',
         danger: true,
       });
-      if (!ok) return;
+      if (!ok || refuseWhileDaemonDown()) return;
       if (killsSession && panelHasLiveTerminal(panel.id)) {
         void window.throng?.terminal?.kill?.(panel.id);
         clearTerminalViewState(panel.id); // the session is gone — don't leak its saved scroll/selection
@@ -556,6 +559,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       });
       if (!sure) return;
     }
+    if (refuseWhileDaemonDown()) return;
     // Destroying a Terminal Panel terminates its live session once (FR-018) — but a
     // LOCAL sub-workspace destroy of a CLONED project Panel leaves the shared session
     // running (only this view detaches, FR-021); `killsSession` captures that.
@@ -636,6 +640,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
    * `panel.toggleFlag` chord run these two.
    */
   const flagThisPanel = (): void => {
+    if (refuseWhileDaemonDown()) return; // the daemon keeps the flag
     window.throng?.attention?.flag({
       panelId: panel.id,
       projectId: panel.originProjectId,
@@ -644,7 +649,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       projectName: place?.project ?? '',
     });
   };
-  const unflagThisPanel = (): void => window.throng?.attention?.unflag?.(panel.id);
+  const unflagThisPanel = (): void => {
+    if (!refuseWhileDaemonDown()) window.throng?.attention?.unflag?.(panel.id);
+  };
   // Read through a ref, so the chord acts on the mark and place as they are when it is pressed.
   const toggleFlagRef = useRef<() => void>(() => {});
   toggleFlagRef.current = attentionMark !== null ? unflagThisPanel : flagThisPanel;
@@ -1070,6 +1077,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         // The panel's header is a stop of its own in panel focus: Left and Right move between its buttons, and Tab moves
         // on to the body and the status bar (`common/panel-chrome.ts`).
         {...panelChrome('head', panel.id)}
+        {...DRAG_NEEDS_DAEMON}
       >
         {/* Panel-type marker (012): a small themeable icon at the head of the title,
             replacing the former "TERMINAL/EDITOR PANEL" text pill. The type and

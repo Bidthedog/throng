@@ -38,6 +38,7 @@ import { panelExitNoticeInput } from '../terminal/panel-exit-notice.js';
 import { requestPanelFocusAfterRetype, usePanelFocusTarget } from '../workspace/panel-focus.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import './panel-type.css';
+import { NEEDS_DAEMON } from '../common/daemon-link.js';
 
 /**
  * The Panel type-selection form (005 / US1, FR-001..006). Replaces the inert
@@ -377,6 +378,7 @@ export function PanelTypeForm({
           type="button"
           className="panel-type-form__confirm"
           data-testid={`panel-type-confirm-${panelId}`}
+          {...NEEDS_DAEMON}
           disabled={!confirmable}
           onClick={onConfirm}
         >

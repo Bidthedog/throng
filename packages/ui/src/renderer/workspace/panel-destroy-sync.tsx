@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { collectPanels, PREVIEW_KIND } from '@throng/core';
 import { forgetPreviewPanel } from '../preview/forget-preview-panel.js';
 import { purgePanelHistory } from '../navigation/purge-history.js';
+import { followDaemon } from '../common/daemon-link.js';
 import { useWorkspace } from '../state/workspace-store.js';
 import { useDetach } from './detach-context.js';
 import { destroyPanelSearch } from '../search/search-store.js';
@@ -46,7 +47,7 @@ export function PanelDestroySync(): null {
         // 044 FR-110 — its history goes with it. Idempotent in main, so the window that destroyed the panel
         // (which purged already) and every window hearing the cascade can all say so.
         if (removed) purgePanelHistory(removed);
-        wsRef.current.removePanel(id);
+        followDaemon(() => wsRef.current.removePanel(id));
         // The Panel was destroyed elsewhere, so this window's find session on it goes too
         // (043 FR-006). A no-op when this window never had one.
         destroyPanelSearch(id);

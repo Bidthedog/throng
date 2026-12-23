@@ -5,7 +5,6 @@ import { holdPanelFocus, releasePanelFocus, requestPanelFocus } from './panel-fo
 import { endSplitMode } from './split-mode.js';
 import {
   DndContext,
-  PointerSensor,
   pointerWithin,
   useDraggable,
   useDroppable,
@@ -31,7 +30,8 @@ import {
   type Tab,
 } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
-import { NEEDS_DAEMON } from '../common/daemon-link.js';
+import { daemonLinkNow, NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
+import { DaemonPointerSensor } from '../common/daemon-drag.js';
 import { OverflowMark, TabMark } from '../attention/holder-marks.js';
 import { hiddenTabIds } from '../attention/hidden-tabs.js';
 import { NameLimitField } from '../common/name-limit-field.js';
@@ -442,10 +442,12 @@ function TabChip({
         const treeDrag = getTreeDrag();
         if (!treeDrag) return; // a panel/tab drag — dnd-kit owns it
         e.preventDefault();
-        const effect = treeDrag.singleFile ? 'copy' : 'none';
+        // A file dropped here makes a panel, which the daemon has to keep.
+        const takes = treeDrag.singleFile && daemonLinkNow().link !== 'unreachable';
+        const effect = takes ? 'copy' : 'none';
         e.dataTransfer.dropEffect = effect;
         setTreeDropEffect(effect);
-        setTreeOver(treeDrag.singleFile);
+        setTreeOver(takes);
         // Dwell on an inactive tab to bring it forward. Armed once per hover — `dragover` fires
         // continuously, and re-arming on every event would mean the timer never elapsed.
         if (!active && treeHoverTimer.current === null) {
@@ -663,10 +665,11 @@ function NewTabButton({
       const treeDrag = getTreeDrag();
       if (!treeDrag) return;
       e.preventDefault();
-      const effect = treeDrag.singleFile ? 'copy' : 'none';
+      const takes = treeDrag.singleFile && daemonLinkNow().link !== 'unreachable';
+      const effect = takes ? 'copy' : 'none';
       if (e.dataTransfer) e.dataTransfer.dropEffect = effect;
       setTreeDropEffect(effect);
-      setTreeOver(treeDrag.singleFile);
+      setTreeOver(takes);
     };
     const onDrop = (e: DragEvent): void => {
       const treeDrag = getTreeDrag();
@@ -905,6 +908,12 @@ export function TabGroup(): ReactElement {
   const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
   const [indicatorX, setIndicatorX] = useState<number | null>(null);
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null);
+  /** A tab's name box, from its menu, a double-click or F2: the name is the daemon's to keep. */
+  const startTabRename = (tabId: string): boolean => {
+    if (refuseWhileDaemonDown()) return false;
+    setRenamingTabId(tabId);
+    return true;
+  };
   const keybindings = useKeybindings();
   /*
    * 067 FR-075 – FR-077, FR-081 — the `tabs.rename` chord. It starts the SAME inline rename a double click
@@ -919,6 +928,7 @@ export function TabGroup(): ReactElement {
     registerTabRename((returnFocusTo) => {
       const tabId = activeTabIdRef.current;
       if (tabId === null || renamingRef.current !== null) return; // nothing to rename, or already renaming
+      if (refuseWhileDaemonDown()) return;
       returnFocusPanel.current = returnFocusTo;
       setRenamingTabId(tabId);
     });
@@ -1031,6 +1041,7 @@ export function TabGroup(): ReactElement {
    * without the rename box a click opens, and the file opened into it.
    */
   const dropFileOnNewTab = (path: string, options: FileInNewTabOptions = { view: 'default' }): void => {
+    if (refuseWhileDaemonDown()) return;
     void (async () => {
       // Focusing an existing editor applies only to a file that opens AS an editor (FR-038): a file whose
       // default open action is Preview goes to a preview in the new tab, whatever editor holds it.
@@ -1071,7 +1082,7 @@ export function TabGroup(): ReactElement {
     registerFileInNewTab((path, options) => newTabFileRef.current(path, options));
     return () => registerFileInNewTab(null);
   }, []);
-  const sensors =useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors =useSensors(useSensor(DaemonPointerSensor, { activationConstraint: { distance: 4 } }));
   /*
    * 031 US1 (#225) — the strip's scroll lives on a TRACK inside it, and this is that track.
    *
@@ -1691,7 +1702,9 @@ export function TabGroup(): ReactElement {
 
   const confirmCloseTab = async (tabId: string): Promise<boolean> => {
     const tab = layout.tabs.find((t) => t.id === tabId);
-    if (!tab) return false;
+    // Refused before anything is asked. Asked again after each answer (below): a daemon that went while a dialog was
+    // open must not cost the panels their text and sessions for a tab that then stays.
+    if (!tab || refuseWhileDaemonDown()) return false;
     const tabPanels = collectPanels(tab.root);
     const panels = tabPanels.length;
     const subs = runningSubprocessCount(tab.root);
@@ -1711,7 +1724,7 @@ export function TabGroup(): ReactElement {
         cancelLabel: 'Cancel',
         danger: true,
       });
-      if (!ok) return false;
+      if (!ok || refuseWhileDaemonDown()) return false;
       destroyPanels(tabPanels, origin);
       await destroySubWorkspace(services.subWorkspaces, subWin.id);
       return true;
@@ -1742,6 +1755,7 @@ export function TabGroup(): ReactElement {
       });
       if (!sure) return false;
     }
+    if (refuseWhileDaemonDown()) return false;
     destroyPanels(tabPanels, origin);
     ws.closeTab(tabId);
     return true;
@@ -1762,6 +1776,7 @@ export function TabGroup(): ReactElement {
   destroyTabRef.current = (id) => void confirmCloseTab(id);
 
   const confirmCloseOthers = async (tabId: string): Promise<void> => {
+    if (refuseWhileDaemonDown()) return;
     const others = layout.tabs.filter((t) => t.id !== tabId);
     const otherPanels = others.flatMap((t) => collectPanels(t.root));
     const panels = otherPanels.length;
@@ -1791,6 +1806,7 @@ export function TabGroup(): ReactElement {
       });
       if (!sure) return;
     }
+    if (refuseWhileDaemonDown()) return;
     destroyPanels(otherPanels, origin);
     ws.closeOtherTabs(tabId);
   };
@@ -1862,7 +1878,7 @@ export function TabGroup(): ReactElement {
           }
         : null,
       actions: {
-        rename: (id) => setRenamingTabId(id),
+        rename: (id) => void startTabRename(id),
         destroyTab: (id) => void confirmCloseTab(id),
         destroyOthers: (id) => void confirmCloseOthers(id),
         step: (id, step) => void stepTab(ws, id, step),
@@ -1950,10 +1966,9 @@ export function TabGroup(): ReactElement {
                   if (title !== null) ws.renameTab(tab.id, title);
                   setRenamingTabId(null);
                 }}
-                onStartRename={() => setRenamingTabId(tab.id)}
+                onStartRename={() => void startTabRename(tab.id)}
                 onKeyRename={() => {
-                  returnFocusChip.current = tab.id;
-                  setRenamingTabId(tab.id);
+                  if (startTabRename(tab.id)) returnFocusChip.current = tab.id;
                 }}
                 onClose={() => void confirmCloseTab(tab.id)}
                 onKeyClose={() => void destroyFromKeyboard(tab.id)}
@@ -2046,6 +2061,7 @@ export function TabGroup(): ReactElement {
           <NewTabButton
             onTreeFileDrop={dropFileOnNewTab}
             onNewTab={() => {
+              if (refuseWhileDaemonDown()) return;
               holdPanelFocus(); // released when the new tab's name box closes (see `createdTabId`)
               const id = ws.addTab();
               createdTabId.current = id;

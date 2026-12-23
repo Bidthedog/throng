@@ -8,6 +8,7 @@ import { helpFor } from '../help/modal-help-sections.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useProjects } from '../state/projects-store.js';
 import './project-settings.css';
+import { NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
 
 /**
  * The project settings dialog (018 / US8, FR-041 … FR-047a; 060 #532 FR-035 / FR-036).
@@ -107,7 +108,7 @@ function EditorRow({
     input.current?.select();
   }, []);
   const confirm = (): void => {
-    if (text.trim() === '') return;
+    if (text.trim() === '' || refuseWhileDaemonDown()) return;
     if (onSave(text)) onClose();
   };
   return (
@@ -137,7 +138,7 @@ function EditorRow({
           confirm();
         }}
       />
-      <IconButton token="send" className="icon-button project-settings__confirm" testId={confirmTestId} title={confirmTitle} onClick={confirm} />
+      <IconButton token="send" className="icon-button project-settings__confirm" testId={confirmTestId} dataAttrs={NEEDS_DAEMON} title={confirmTitle} onClick={confirm} />
       <IconButton token="dismiss" className="icon-button project-settings__cancel" testId={cancelTestId} title="Cancel" onClick={onClose} />
     </li>
   );
@@ -258,6 +259,7 @@ function ListSection({
           token="add"
           className="icon-button project-settings__add-toggle"
           testId={ids.addToggle}
+          dataAttrs={NEEDS_DAEMON}
           title={add.title}
           ariaPressed={editing?.kind === 'new'}
           onClick={(event) => (editing?.kind === 'new' ? close() : open({ kind: 'new' }, event))}
@@ -295,13 +297,14 @@ function ListSection({
                 token="rename"
                 className="icon-button project-settings__edit"
                 testId={`${ids.edit}${entry}`}
+                dataAttrs={NEEDS_DAEMON}
                 title={editTitle(entry)}
                 onClick={(event) => open({ kind: 'edit', index }, event)}
               />
               {/* 083 FR-031 — removes the entry: the danger hover. */}
               <IconButton
                 token="destroy"
-                dataAttrs={DESTRUCTIVE_ATTR}
+                dataAttrs={{ ...DESTRUCTIVE_ATTR, ...NEEDS_DAEMON }}
                 className="icon-button hidden-path__remove"
                 testId={`${ids.remove}${entry}`}
                 title={removeTitle(entry)}

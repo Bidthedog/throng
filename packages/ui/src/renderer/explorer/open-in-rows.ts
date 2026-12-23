@@ -109,6 +109,7 @@ export function openInRows(target: OpenInTarget, ops: OpenInOps): MenuAction[] {
   const openInTerminal = ops.openInTerminal;
   const canOpenTerminal = !pending && flavours.length > 0 && openInTerminal !== undefined;
   rows.push({
+    needsDaemon: true,
     label: 'Terminal',
     icon: 'terminal',
     section: 'navigate',
@@ -118,6 +119,7 @@ export function openInRows(target: OpenInTarget, ops: OpenInOps): MenuAction[] {
       ? [
           ...flavours.map((flavour): MenuAction => {
             const row: MenuAction = {
+              needsDaemon: true,
               label: flavour.label,
               icon: 'terminal',
               section: 'navigate',
@@ -135,13 +137,14 @@ export function openInRows(target: OpenInTarget, ops: OpenInOps): MenuAction[] {
   const findInFiles = ops.findInFiles;
   if (findInFiles !== undefined) {
     const search: MenuAction = {
+      needsDaemon: true,
       label: 'Search',
       icon: 'search',
       section: 'navigate',
       group: 'search',
       submenu: [
-        { label: 'Find', icon: 'findInFiles', section: 'navigate', onClick: () => findInFiles(absPath, false) },
-        { label: 'Find & Replace', icon: 'replace', section: 'navigate', onClick: () => findInFiles(absPath, true) },
+        { needsDaemon: true, label: 'Find', icon: 'findInFiles', section: 'navigate', onClick: () => findInFiles(absPath, false) },
+        { needsDaemon: true, label: 'Find & Replace', icon: 'replace', section: 'navigate', onClick: () => findInFiles(absPath, true) },
       ],
     };
     rows.push(...live([search]));

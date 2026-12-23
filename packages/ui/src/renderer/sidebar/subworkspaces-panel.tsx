@@ -2,7 +2,6 @@ import { PaneEmptyMessage } from '../common/pane-empty.js';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import {
   DndContext,
-  PointerSensor,
   useDraggable,
   useSensor,
   useSensors,
@@ -20,6 +19,7 @@ import { useAppSettings } from '../config/config-store.js';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
 import { NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
+import { DaemonPointerSensor } from '../common/daemon-drag.js';
 import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
@@ -42,6 +42,7 @@ function SubWorkspaceGrip({ id }: { id: string }): ReactElement {
       className="subworkspace-item__grip"
       data-testid={`subworkspace-grip-${id}`}
       title="Drag to reorder"
+      {...NEEDS_DAEMON}
       {...listeners}
       {...attributes}
       // 083 FR-020 — out of the Tab order, as the project grip is: the row is the list's one stop.
@@ -110,6 +111,7 @@ export function SubworkspacesPanel({
   }, [renamingId]);
 
   const startRename = (id: string): void => {
+    if (refuseWhileDaemonDown()) return;
     boxDone.current = false;
     boxReturn.current = rowRefs.current.get(id) ?? null;
     setRenamingId(id);
@@ -136,7 +138,7 @@ export function SubworkspacesPanel({
   const moveListener = useRef<((e: PointerEvent) => void) | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [indicatorY, setIndicatorY] = useState<number | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useSensors(useSensor(DaemonPointerSensor, { activationConstraint: { distance: 4 } }));
 
   /**
    * Leave the name box: keep what was typed unless it is empty or the name it already had (an emptied box keeps the
@@ -155,6 +157,8 @@ export function SubworkspacesPanel({
   };
 
   const destroy = async (id: string, name: string): Promise<void> => {
+    // Refused before anything is asked, and nothing is released unless the daemon did destroy it (below).
+    if (refuseWhileDaemonDown()) return;
     // 082 FR-118, FR-121 — unsaved work in the editors this sub-workspace owns is asked about first, once, at
     // every confirmation level. Cancel, or a failed save, leaves the sub-workspace exactly as it was.
     const full = detach?.subWorkspaces.find((s) => s.id === id);
@@ -194,7 +198,7 @@ export function SubworkspacesPanel({
     const neighbour = ids[at + 1] ?? ids[at - 1] ?? null;
     // The daemon ends the owned sessions with the delete, the window open or closed (FR-122); what the panels
     // hold here and in main is released with it.
-    await remove(id);
+    if (!(await remove(id))) return;
     releaseSubWorkspacePanels(owned, id);
     // Focus left with the destroyed row (or with the dialog that confirmed it): it goes to the row that moved into its
     // place, or to New sub-workspace when none is left. Focus the user has put elsewhere stays there.
@@ -473,6 +477,7 @@ export function SubworkspacesPanel({
                       <span
                         className="subworkspace-item__name"
                         data-testid={`subworkspace-name-${sw.id}`}
+                        {...NEEDS_DAEMON}
                         title="Double-click to rename"
                         onDoubleClick={() => startRename(sw.id)}
                       >
@@ -500,6 +505,7 @@ export function SubworkspacesPanel({
                       token="detach"
                       className=""
                       testId={`subworkspace-open-${sw.id}`}
+                      dataAttrs={NEEDS_DAEMON}
                       title="Open"
                       tabIndex={-1}
                       onClick={() => open(sw.id)}

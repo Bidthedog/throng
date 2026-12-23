@@ -16,9 +16,10 @@ export type DaemonLink = 'connected' | 'degraded' | 'unreachable';
 
 /**
  * How a call ended. `answered` covers a reply that is an error too: the daemon heard the call and replied, so it is
- * reachable. `failed` is a timeout or a connection that could not be made.
+ * reachable. `failed` is a timeout or a connection that could not be made. `late` is a timeout of a call that is about
+ * to be sent once more: the link is slow, and the second try decides whether it is down.
  */
-export type DaemonCallOutcome = 'answered' | 'failed';
+export type DaemonCallOutcome = 'answered' | 'late' | 'failed';
 
 export interface DaemonCalls {
   /** Calls sent and not yet settled, by id, to the time each was sent. */
@@ -53,6 +54,7 @@ export function nextDaemonCalls(calls: DaemonCalls, event: DaemonCallEvent): Dae
   const sentAt = calls.inFlight.get(event.id);
   const inFlight = new Map(calls.inFlight);
   inFlight.delete(event.id);
+  if (event.outcome === 'late') return { ...calls, inFlight, slow: true };
   if (event.outcome === 'failed') return { inFlight, slow: calls.slow, failed: true };
   const took = sentAt === undefined ? 0 : event.at - sentAt;
   return { inFlight, slow: took > DAEMON_SLOW_MS, failed: false };

@@ -51,6 +51,7 @@ import { useStripMeasure } from '../editor/status-strip-measure.js';
 import type { DocumentMetrics } from '../editor/document-metrics-store.js';
 import { previewReadouts, type PreviewSelectionReadout } from './preview-readouts.js';
 import '../editor/editor.css';
+import { needsDaemonIf } from '../common/daemon-link.js';
 
 export interface PreviewStatusBarProps {
   panelId: string;
@@ -287,6 +288,7 @@ function PreviewStatusBarView({
           testId={`preview-editor-${panelId}`}
           title="Open in Editor"
           ariaPressed={parented}
+          dataAttrs={needsDaemonIf(!parented)}
           disabled={editorRouteDisabled}
           onClick={onEditorRoute}
         />

@@ -222,7 +222,7 @@ export function registerTerminalIpc(deps: {
   const viewKey = (panelId: string, viewId?: string): string => `${panelId}::${viewId ?? ''}`;
 
   const detachView = (panelId: string, viewId?: string): void => {
-    void daemonClient.call('terminal.detach', { panelId, viewId }).catch((error: unknown) => {
+    void daemonClient.call('terminal.detach', { panelId, viewId }, undefined, { evenWhenDown: true }).catch((error: unknown) => {
       logCaught('terminal-ipc: detach on window close', error);
       return { ok: false };
     });
@@ -566,7 +566,7 @@ export function registerTerminalIpc(deps: {
   ipcMain.handle('throng:terminal:detach', (event, panelId: string, viewId?: string) => {
     untrackView(event.sender, panelId, viewId); // a clean unmount handles its own detach
     outputRoutes.remove(event.sender, panelId, viewId);
-    return daemonClient.call('terminal.detach', { panelId, viewId }).catch((error: unknown) => {
+    return daemonClient.call('terminal.detach', { panelId, viewId }, undefined, { evenWhenDown: true }).catch((error: unknown) => {
       logCaught('terminal-ipc: detach', error);
       return { ok: false };
     });
@@ -582,7 +582,7 @@ export function registerTerminalIpc(deps: {
   );
   ipcMain.handle('throng:terminal:kill', (_e, panelId: string) => {
     writeQueues.delete(panelId); // the panel is gone; its queue must not outlive it
-    return daemonClient.call('terminal.kill', { panelId }).catch((error: unknown) => {
+    return daemonClient.call('terminal.kill', { panelId }, undefined, { evenWhenDown: true }).catch((error: unknown) => {
       logCaught('terminal-ipc: kill', error);
       return { ok: false };
     });
