@@ -1,6 +1,7 @@
 import {
   daemonLinkState,
   initialDaemonCalls,
+  logExpected,
   nextDaemonCalls,
   type DaemonCalls,
   type DaemonLinkState,
@@ -115,8 +116,8 @@ export class DaemonLinkMonitor implements DaemonCallObserver {
     try {
       const { pid } = await this.opts.heartbeat();
       if (typeof pid === 'number') this.lastPid = pid;
-    } catch {
-      // `heartbeat` resolves for every outcome; a throw here has already reported itself through `settled`.
+    } catch (error) {
+      logExpected('daemon-link: ask the daemon for its status', 'the failed call has already turned the status red through settled', error);
     } finally {
       this.asking = false;
     }

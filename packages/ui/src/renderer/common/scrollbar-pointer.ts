@@ -1,3 +1,4 @@
+import { logExpected } from '@throng/core';
 import { primaryModifierHeld } from '../config/host-modifiers.js';
 
 /**
@@ -187,8 +188,8 @@ export function installScrollbarPointer(win: Window): () => void {
           drag.captured = true;
           try {
             drag.el.setPointerCapture(e.pointerId);
-          } catch {
-            // The pointer is already gone; the next move or release ends the drag.
+          } catch (error) {
+            logExpected('scrollbar-pointer: capture the pointer', 'the pointer has already gone; the next move or release ends the drag', error);
           }
         }
         const r = drag.el.getBoundingClientRect();
