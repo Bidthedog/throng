@@ -726,6 +726,9 @@ focus lands on the target, then presses the way back.
   opens for an action that would be refused, and an action refused after its dialog was answered MUST leave the panels'
   text and sessions as they were. Every control works again as soon as the daemon answers. Controls that need no daemon
   are unaffected. Maintainer, 2026-12-23 (#860).
+- **FR-132**: A Notifications panel entry MUST expand downwards wherever the list is scrolled: its top edge and its
+  actions stay where they were, and only what is below it moves. While no entry is expanded, a new notification that
+  arrives above the view MUST NOT move the entries in view. Amends 068 FR-085. Maintainer, 2026-12-24.
 
 ### Key Entities
 
