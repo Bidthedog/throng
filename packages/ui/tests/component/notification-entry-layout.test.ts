@@ -291,6 +291,14 @@ describe('pointing at an entry expands it in place (FR-085)', () => {
   });
 });
 
+describe('an entry expands downwards, wherever the list is scrolled', () => {
+  // jsdom neither lays out nor scrolls, so this holds the rule; the movement was measured in Electron.
+  it('turns scroll anchoring off while an entry is expanded, and only then', () => {
+    expect(rule(".notifications-panel__list:has(> .notification-entry[data-expanded='true'])")).toMatch(/overflow-anchor:\s*none/);
+    expect(css.match(/overflow-anchor:/g)).toHaveLength(1);
+  });
+});
+
 describe('an ellipsis only where text is cut (FR-086)', () => {
   it('formats a place path whole: a long name is not cut and carries no ellipsis of its own', () => {
     const long = 'x'.repeat(SUBJECT_NAME_MAX + 30);
