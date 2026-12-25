@@ -1,5 +1,4 @@
-import { linkReadoutTarget } from '@throng/core';
-import { logExpected } from '@throng/core';
+import { hostTraits, linkReadoutTarget, logExpected } from '@throng/core';
 
 /**
  * 045 FR-155, FR-167a, FR-168, FR-176 (review round four, I1/I2) — the path SPELLINGS a link surface
@@ -27,6 +26,9 @@ import { logExpected } from '@throng/core';
  * joined onto a base they do not mean — the failure this module exists to stop is a readout naming a
  * file the click will never open.
  *
+ * Linux and macOS have no drives: there `/d/git/x.ts` is an ordinary path, and every rooted path names itself. The
+ * host traits say which reading applies, as `PosixPathForms` does for main's resolver.
+ *
  * The join itself is still core's `linkReadoutTarget`, so `..`/`.` and the drive/UNC-aware split have
  * exactly one implementation (Principle VIII).
  */
@@ -36,25 +38,34 @@ const UNC_PATH = /^[\\/]{2}[^\\/]/;
 const ROOTED = /^[\\/]/;
 const HOME_FORM = /^~(?:[\\/]|$)/;
 
+const hostHasDrives = (): boolean => hostTraits().os === 'windows';
+
 /**
  * FR-176 / FR-174 — a POSIX-shaped drive form (`/d/…`, `/mnt/d/…`) as the drive it names.
  *
  * A separator must FOLLOW the volume: a bare `/c` is an ordinary rooted path, so `dir /c` never opens
  * a drive. `IPathForms.fromDriveForm` is the authority for a real resolution; this is the same grammar
- * applied where no port is reachable.
+ * applied where no port is reachable. `null` off Windows, where no path names a drive.
  */
 export function driveFormByName(text: string): string | null {
+  if (!hostHasDrives()) return null;
   const match = /^\/(?:mnt\/)?([A-Za-z])(?=[\\/])/.exec(text);
   if (match === null) return null;
   const rest = text.slice(match[0].length).replace(/\//g, '\\');
   return `${match[1]!.toUpperCase()}:${rest.length > 0 ? rest : '\\'}`;
 }
 
-/** The location an absolute spelling names, or `null` for anything relative. No disk, no platform. */
+/**
+ * The location an absolute spelling names, or `null` for anything relative. No disk.
+ *
+ * Off Windows a leading `/` is absolute. The resolver tries the project root first for one outside the project, but a
+ * path a program prints there (`/etc/hosts`) means the machine's root, so it is read as that.
+ */
 export function absolutePathByName(text: string): string | null {
   if (DRIVE_PATH.test(text) || UNC_PATH.test(text)) return text;
   const drive = driveFormByName(text);
   if (drive !== null) return drive;
+  if (!hostHasDrives() && text.startsWith('/')) return text;
   const url = /^file:(\/\/[^/]*)?(\/.*)$/i.exec(text);
   if (url === null) return null;
   let path: string;
@@ -66,6 +77,7 @@ export function absolutePathByName(text: string): string | null {
   }
   const host = (url[1] ?? '').slice(2);
   if (host.length > 0 && host.toLowerCase() !== 'localhost') return `//${host}${path}`;
+  if (!hostHasDrives()) return path;
   // R15 / FR-153: a hostless or `localhost` URI's path is read as that path written bare — which
   // includes the drive forms above, so `file:///d/x` is `D:\x` exactly as `/d/x` is.
   if (/^\/[A-Za-z]:/.test(path)) return path.slice(1);

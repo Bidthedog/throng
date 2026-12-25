@@ -729,6 +729,10 @@ focus lands on the target, then presses the way back.
 - **FR-132**: A Notifications panel entry MUST expand downwards wherever the list is scrolled: its top edge and its
   actions stay where they were, and only what is below it moves. While no entry is expanded, a new notification that
   arrives above the view MUST NOT move the entries in view. Amends 068 FR-085. Maintainer, 2026-12-24.
+- **FR-133**: On Linux and macOS a link's popup and status bar text MUST show a path that starts with `/` as written, and
+  never as a Windows drive: `/a/b/c.pdf` reads `Visit /a/b/c.pdf`. The popup MUST word such a path as external when it lies
+  outside the project. Windows keeps its drive forms. Applies 062 FR-021 to 045 FR-167a, FR-168 and FR-176. Maintainer,
+  2026-12-25 (#845).
 
 ### Key Entities
 

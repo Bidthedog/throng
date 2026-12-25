@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clickTargetByName, linkDestinationByName } from '../../src/renderer/links/click-by-name.js';
+import { withHostTraits } from '@throng/core/testing';
+import { clickTargetByName, folderByGrammarByName, linkDestinationByName } from '../../src/renderer/links/click-by-name.js';
 import { hoveredLinkReadoutText, type HoveredLink } from '../../src/renderer/terminal/hovered-link.js';
 
 /**
@@ -112,5 +113,36 @@ describe('the tooltip and the hint word a drive form by its DRIVE (FR-168, FR-17
   it('a relative path is unchanged by any of this (FR-168a, unchanged)', () => {
     expect(clickTargetByName('src/foo.ts', ROOT, CWD)).toBe('editor');
     expect(clickTargetByName('src/foo.ts', ROOT, 'C:\\elsewhere')).toBe('osExplorer');
+  });
+});
+
+/** There are no drives on Linux or macOS: `/a/b` is an ordinary path, as main's resolver already reads it. */
+describe.each(['linux', 'macos'] as const)('a rooted path on %s names itself', (os) => {
+  const root = '/home/me/proj';
+  const cwd = '/home/me/proj/src';
+  const reads = (text: string): string => withHostTraits(os, () => hoveredLinkReadoutText(hoveredPath(text), cwd, root));
+  const lands = (text: string): string => withHostTraits(os, () => clickTargetByName(text, root, cwd));
+
+  it.each(['/a/b/c-d.pdf', '/a/b/c, d.pdf', '/mnt/d/git/x.ts', '/d/', '/etc/hosts'])('%s reads out as written', (text) => {
+    expect(reads(text)).toBe(text);
+  });
+
+  it('a file: address reads out as the path it names', () => {
+    expect(reads('file://localhost/a/my%20notes/x.md')).toBe('/a/my notes/x.md');
+    expect(reads('file:/home/me/x.md')).toBe('/home/me/x.md');
+  });
+
+  it('a relative path still reads against the working directory', () => {
+    expect(reads('lib/x.ts')).toBe('/home/me/proj/src/lib/x.ts');
+  });
+
+  it('is external outside the project and internal inside it', () => {
+    expect(lands('/a/b/c-d.pdf')).toBe('osExplorer');
+    expect(lands('/etc/hosts')).toBe('osExplorer');
+    expect(lands('/home/me/proj/README.md')).toBe('editor');
+  });
+
+  it('the project root is a folder, written without a trailing separator', () => {
+    expect(withHostTraits(os, () => folderByGrammarByName(root, root))).toBe(true);
   });
 });
