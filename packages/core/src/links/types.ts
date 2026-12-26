@@ -138,8 +138,8 @@ export type LinkActionOutcome =
  *   follows again with `confirmed`.
  * - `declined` — 082 FR-005: the user cancelled the prompt for another machine; nothing was contacted, nothing to show.
  * - `revealed` — OS Explorer was asked: a folder as itself, a file's parent with it selected, or an
- *   out-of-project location that is not there on its parent (FR-158a, FR-158b, FR-160a).
- * - `notFound` — an in-project first reading with nothing behind it (FR-160): one notice, no editor.
+ *   out-of-project location that did not answer in time on its parent (FR-158a, FR-160a).
+ * - `notFound` — nothing is there, in the project or out of it: one notice, and nothing opens.
  * - `unreachable` — an in-project first reading that did not answer in time (FR-124).
  * - `refused` — the OS declined, in its own words where it gave any (FR-036).
  * - `rejected` — the request failed I1's whitelist or main's `sanitiseLinkTarget` (FR-156). No gesture

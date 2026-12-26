@@ -1,4 +1,4 @@
-import { skipUnlessWindows, NOTHING_TO_PROTECT } from '@throng/core/testing';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -199,11 +199,7 @@ describe('FR-035a \u2014 the third reveal policy, and what it deliberately does 
     expect(revealed).toEqual([outsideFile]);
   });
 
-  // *Round four (T255, FR-158b / S10):* this case asserted that a reveal of a path that does not exist
-  // was refused as `gone`. FR-158b makes the explicit Open in OS Explorer item reveal a missing location
-  // on its PARENT instead. The confinement is unchanged — it is RE-RESOLUTION from the request: what
-  // reaches the OS is derived by main from the text, never a path the renderer supplied (I1 above).
-  it.skipIf(skipUnlessWindows('names a drive-qualified path, which is one odd relative name on Linux'))('a path that does not exist is revealed on its parent \u2014 still derived from the text, not taken', async () => {
+  it('Open in OS Explorer on a path that does not exist answers gone, and opens nothing in its place', async () => {
     const { ipc, revealed } = wired();
     const answer = await ipc.handles.get('throng:links:reveal')!(event, {
       text: 'C:\\Windows\\System32\\throng-no-such-thing.dll',
@@ -212,8 +208,8 @@ describe('FR-035a \u2014 the third reveal policy, and what it deliberately does 
       originProjectId: 'proj-1',
       absPath: 'C:\\Users',
     });
-    expect(answer).toEqual({ ok: true });
-    expect(revealed).toEqual(['C:\\Windows\\System32']);
+    expect(answer).toMatchObject({ ok: false, reason: 'gone' });
+    expect(revealed).toEqual([]);
   });
 
   it('Open in OS Default Program on a path that does not exist is still refused as gone (FR-037)', async () => {

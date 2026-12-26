@@ -387,11 +387,7 @@ describe('FileLinkResolver — FR-037: the action re-checks, and a gone file say
     expect(revealed).toEqual([join(root, 'test.txt')]);
   });
 
-  // *Round four (T255, FR-158b / S10):* this case asserted that a reveal of a file deleted between the
-  // hover and the follow answered `gone` and reached no OS call. FR-158b replaces the reveal's re-check
-  // with FR-158a's file-or-folder check: a location that is not there is revealed on its PARENT, never
-  // answered `gone`. FR-037's re-check stands for the actions that need the file itself.
-  it('a file deleted between hover and follow: the reveal shows its parent; opening it answers gone', async () => {
+  it('a file deleted between hover and follow: the reveal and opening it both answer gone, and open nothing', async () => {
     const doomed = join(root, 'doomed.txt');
     writeFileSync(doomed, 'x', 'utf8');
     const resolver = makeResolver();
@@ -401,11 +397,11 @@ describe('FileLinkResolver — FR-037: the action re-checks, and a gone file say
     expect((await resolver.resolve(link('doomed.txt'))).ok).toBe(true);
     rmSync(doomed);
     // …and the follow re-checks rather than trusting the earlier answer.
-    await expect(resolver.revealInFileManager(link('doomed.txt'))).resolves.toEqual({ ok: true });
-    expect(calls).toEqual([`folder:${root}`]);
+    await expect(resolver.revealInFileManager(link('doomed.txt'))).resolves.toEqual({ ok: false, reason: 'gone', path: 'doomed.txt' });
+    expect(calls).toEqual([]);
     const opened = await resolver.openWithDefaultProgram(link('doomed.txt'));
     expect(opened).toEqual({ ok: false, reason: 'gone', path: 'doomed.txt' });
-    expect(calls, 'nothing may be opened for a file that has gone').toEqual([`folder:${root}`]);
+    expect(calls, 'nothing may be opened for a file that has gone').toEqual([]);
   });
 
   it('ONE outcome, not one per collaborator — the caller raises exactly one notice', async () => {
@@ -757,12 +753,13 @@ describe('T255 / FR-158a — an out-of-project location goes to OS Explorer, fil
     expect(calls).toEqual([`reveal:${file}`]);
   });
 
-  it.skipIf(skipUnlessWindows('on Linux a rooted path also reads as the project own (R6), so the first reading is not this one'))('an absent one goes to its parent, with no notice', async () => {
+  it('an absent one answers gone, and no folder opens', async () => {
     const resolver = makeResolver();
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
-    await expect(resolver.revealInFileManager(link(join(outside, 'no-such.txt')))).resolves.toEqual({ ok: true });
-    expect(calls).toEqual([`folder:${outside}`]);
+    const text = join(outside, 'no-such.txt');
+    await expect(resolver.revealInFileManager(link(text))).resolves.toEqual({ ok: false, reason: 'gone', path: text });
+    expect(calls).toEqual([]);
   });
 
   it.skipIf(skipUnlessWindows('on Linux a rooted path has several readings (R6), so the disk is asked; the Linux case is below'))('a trailing-separator location opens as a folder after ONE stat, which tells a folder from a file', async () => {
@@ -787,15 +784,12 @@ describe('T255 / FR-158a — an out-of-project location goes to OS Explorer, fil
     expect(stats).toHaveLength(1);
   });
 
-  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('FR-158c: a relative sub\\dir\\ from a working directory outside the project reveals the FIRST reading, asking only about that one', async () => {
-    const { fs, stats } = countingFs();
-    const resolver = makeResolver({ fs });
+  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('a relative sub\\dir\\ that no reading finds answers gone, and opens nothing', async () => {
+    const resolver = makeResolver();
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
-    // `<root>\sub\dir` does not exist either; only the first reading is asked about, and it is not a file.
-    await resolver.revealInFileManager(link('sub\\dir\\', { baseDirectory: outside }));
-    expect(calls).toEqual([`folder:${join(outside, 'sub', 'dir')}`]);
-    expect(stats).toEqual([join(outside, 'sub', 'dir')]);
+    await expect(resolver.revealInFileManager(link('sub\\dir\\', { baseDirectory: outside }))).resolves.toMatchObject({ ok: false, reason: 'gone' });
+    expect(calls).toEqual([]);
   });
 });
 
@@ -1023,12 +1017,12 @@ describe('T293 — follow performs the reveal itself and answers `revealed` (FR-
     expect(calls).toEqual([`reveal:${file}`]);
   });
 
-  it.skipIf(skipUnlessWindows('on Linux a rooted path also reads as the project own (R6), so the first reading is not this one'))('an absent out-of-project one goes to its parent, with no notice', async () => {
+  it('an absent out-of-project one answers notFound, and no folder opens', async () => {
     const resolver = makeResolver();
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
-    await expect(follow(resolver, link(join(outside, 'no-such.txt')))).resolves.toEqual({ kind: 'revealed' });
-    expect(calls).toEqual([`folder:${outside}`]);
+    await expect(follow(resolver, link(join(outside, 'no-such.txt')))).resolves.toMatchObject({ kind: 'notFound' });
+    expect(calls).toEqual([]);
   });
 
   it('FR-160a: an existing in-project folder that is not the root opens as itself after ONE stat', async () => {
@@ -1062,14 +1056,12 @@ describe('T293 — follow performs the reveal itself and answers `revealed` (FR-
     expect(stats).toEqual([outside]);
   });
 
-  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('FR-158c: a relative sub\\dir\\ from a working directory outside the project reveals the FIRST reading, asking only about that one', async () => {
-    const { fs, stats } = countingFs();
-    const resolver = makeResolver({ fs });
+  it.skipIf(skipUnlessWindows('spelled with backslashes, which are name characters on Linux'))('a relative sub\\dir\\ that no reading finds answers notFound for the first reading, and opens nothing', async () => {
+    const resolver = makeResolver();
     const { shell, calls } = recordingShell();
     resolver.setShell(shell);
-    await expect(follow(resolver, link('sub\\dir\\', { baseDirectory: outside }))).resolves.toEqual({ kind: 'revealed' });
-    expect(calls).toEqual([`folder:${join(outside, 'sub', 'dir')}`]);
-    expect(stats).toEqual([join(outside, 'sub', 'dir')]);
+    await expect(follow(resolver, link('sub\\dir\\', { baseDirectory: outside }))).resolves.toEqual({ kind: 'notFound', path: join(outside, 'sub', 'dir') });
+    expect(calls).toEqual([]);
   });
 
   it('the OS refusing answers `refused` with its words (FR-036)', async () => {

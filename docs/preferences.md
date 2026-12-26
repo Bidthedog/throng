@@ -1812,7 +1812,8 @@ alone; nothing checks that it exists before it is drawn.
 loopback address opens in the system browser; a file in the project opens in throng, in a preview or
 an editor by that file type's default open action under [Previews](#previews), and always an editor
 when the link names a line and column; a folder, a network path, a `file:` URL and anything else on
-disk is shown in OS Explorer; and an allowed protocol goes to its own handler. **A click never runs a
+disk is shown in OS Explorer; and an allowed protocol goes to its own handler. When nothing exists at
+the location, throng shows a notice and opens nothing. **A click never runs a
 file and never opens one in its default program.** For that, choose *Open in OS
 Default Program* or, for an executable, *Open Program* from the Link menu. *Find in File Explorer* on
 the Link menu selects a linked file or folder in throng's own File Explorer; it is offered once the link

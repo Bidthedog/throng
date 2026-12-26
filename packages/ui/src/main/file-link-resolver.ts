@@ -251,8 +251,9 @@ export class FileLinkResolver {
    *   | an existing in-project FILE                     | `openInThrong` — the renderer's click rule opens it |
    *   | a folder, anywhere (FR-160a), or by grammar     | OS Explorer on the folder itself → `revealed`        |
    *   | an existing out-of-project file                 | OS Explorer on its parent, selected → `revealed`     |
-   *   | nothing behind an in-project first reading      | `notFound` (FR-160) — or `unreachable` (FR-124)      |
-   *   | nothing behind an out-of-project first reading  | OS Explorer on its parent, no notice → `revealed`    |
+   *   | nothing there, in the project or out of it      | `notFound`, and nothing opens                       |
+   *   | an in-project location that did not answer      | `unreachable` (FR-124)                              |
+   *   | an out-of-project location that did not answer  | OS Explorer on its parent, no notice → `revealed`    |
    *
    * A request `sanitiseLinkTarget` refuses answers `rejected` (FR-156). A panel with no project, or one
    * main has never heard of, has no root, so every target is out-of-project (M3, I2) — never `rejected`.
@@ -276,9 +277,9 @@ export class FileLinkResolver {
       if (found.executable) return this.revealedNotRun(found.path);
       return this.revealed(found.path, (shell, p) => shell.revealInFileManager(p));
     }
-    if (isLinkInProject(first, plan.projectRoot)) {
-      return { kind: found === 'unreachable' ? 'unreachable' : 'notFound', path: first };
-    }
+    // Never its parent instead: on Linux the parent of `D:\my notes\x` is `.`, which opened the home folder.
+    if (found === 'missing') return { kind: 'notFound', path: first };
+    if (isLinkInProject(first, plan.projectRoot)) return { kind: 'unreachable', path: first };
     const bundle = this.bundleAround(first);
     if (bundle !== null) return this.revealedNotRun(bundle);
     return this.revealed(dirname(first), (shell, p) => shell.openFolder(p));
@@ -335,10 +336,9 @@ export class FileLinkResolver {
    *
    * Re-resolved from the request, never a path the renderer supplied (FR-035a, I1). The one bounded
    * pass is also the file-or-folder check: a folder opens AS ITSELF, a file opens its parent with it
-   * selected, and a location that is not there — or does not answer, outside the project — is handed to
-   * OS Explorer on its PARENT with no throng notice, never answered `gone` (S10). A folder by grammar is
-   * opened as a folder unless the disk says it is a file ({@link settled}). Only an in-project first
-   * reading that did not answer is reported, as FR-124's `unreachable`.
+   * selected, and a location that is not there answers `gone` and opens nothing. One that does not answer
+   * is FR-124's `unreachable` in the project; outside it, OS Explorer is handed its PARENT with no notice.
+   * A folder by grammar is opened as a folder unless the disk says otherwise ({@link settled}).
    */
   async revealInFileManager(request: LinkResolutionRequest): Promise<LinkActionOutcome> {
     const planned = this.plan(request);
@@ -355,9 +355,8 @@ export class FileLinkResolver {
         ? this.openFolderOrReveal(found.path)
         : this.act(found.path, (shell, p) => shell.revealInFileManager(p));
     }
-    if (found === 'unreachable' && isLinkInProject(first, plan.projectRoot)) {
-      return { ok: false, reason: 'unreachable', path: text };
-    }
+    if (found === 'missing') return { ok: false, reason: 'gone', path: text };
+    if (isLinkInProject(first, plan.projectRoot)) return { ok: false, reason: 'unreachable', path: text };
     const bundle = this.bundleAround(first);
     if (bundle !== null) return this.act(bundle, (shell, p) => shell.revealInFileManager(p));
     return this.act(dirname(first), (shell, p) => shell.openFolder(p));
@@ -464,14 +463,16 @@ export class FileLinkResolver {
    * A folder by grammar is the spelling's claim, and the disk has the last word on it (#879). A trailing
    * separator on a FILE (`setup.bat/`, an OSC 8 target `file:///C:/tools/setup.bat/`) must not open it
    * as a folder: the OS would run it. So the first reading is checked, and when it is a file the plan
-   * becomes that file's, and the in-project route and the executable rule decide (082 FR-002). A
-   * folder, a missing path and one that does not answer keep the folder plan, so a root in back-off
-   * still opens as before. The project root itself is a folder throng already holds, and is not asked.
+   * becomes that file's, and the in-project route and the executable rule decide (082 FR-002). When it is
+   * not there, the readings left decide, and with none the link is not found. A folder and one that does
+   * not answer keep the folder plan, so a root in back-off still opens as before. The project root itself
+   * is a folder throng already holds, and is not asked.
    */
   private async settled(plan: Plan): Promise<Plan> {
     if (!plan.folderByGrammar || plan.first === null) return plan;
     if (plan.projectRoot !== null && comparable(plan.first) === comparable(plan.projectRoot)) return plan;
     const kind = await this.kindOf(plan.first, Date.now() + this.timeoutMs());
+    if (kind === null) return { ...plan, readings: plan.readings.slice(1), folderByGrammar: false };
     if (kind !== 'file') return plan;
     return { ...plan, readings: [plan.first], folderByGrammar: false };
   }

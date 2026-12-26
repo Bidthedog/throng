@@ -142,7 +142,7 @@ The editor finds links and file paths in your text. Ctrl+click follows one to th
 
 1. Point at a link. Its popup says how to follow it, and whether it opens in throng (internal) or leaves
    it (external). Hold **Ctrl** (macOS: **Cmd**) and the popup reads **Visit** followed by the whole address.
-2. Hold **Ctrl** (macOS: **Cmd**) and click a path or URL.
+2. Hold **Ctrl** (macOS: **Cmd**) and click a path or URL. If the path does not exist, throng shows a notice.
 3. Or put the caret on it and press **Ctrl+Enter**.
 4. Right-click a link for every other place it could open. For a file or folder, **Open In** lists the same places
    as the File Explorer's **Open In** for that file.

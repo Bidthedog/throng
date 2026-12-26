@@ -733,6 +733,11 @@ focus lands on the target, then presses the way back.
   never as a Windows drive: `/a/b/c.pdf` reads `Visit /a/b/c.pdf`. The popup MUST word such a path as external when it lies
   outside the project. Windows keeps its drive forms. Applies 062 FR-021 to 045 FR-167a, FR-168 and FR-176. Maintainer,
   2026-12-25 (#845).
+- **FR-134**: Following a link, or choosing **Open in OS Explorer** for it, MUST raise one notice when nothing exists at
+  its location, inside the project or outside it, and MUST NOT open any folder in its place. A location that does not
+  answer in time keeps its behaviour. Supersedes, for a location that is not there, 045 FR-158, FR-158a, FR-158b, FR-158d
+  and FR-160's "outside → its parent to OS Explorer", and 082 FR-004's reveal of the bundle around a missing location.
+  Maintainer, 2026-12-26 (#845).
 
 ### Key Entities
 
