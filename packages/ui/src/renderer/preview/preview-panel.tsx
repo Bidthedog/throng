@@ -242,16 +242,23 @@ import {
   selectionRangeIn,
   type CapturedSelection,
 } from './copy.js';
+import { caretBrowsingOffered, caretBrowsingOn, toggleCaretBrowsing } from './caret-browsing.js';
+import { isKeyboardMenu } from '../workspace/keyboard-menu.js';
+import { trackKeyboardScroll } from '../common/input-modality.js';
+import { caretCopyAnchor } from '../common/caret-selection.js';
+import { showCopiedFlyout } from '../common/copied-flyout.js';
 import { LinkTargetPopover } from '../common/link-target-popover.js';
 import { PreviewStatusBar } from './preview-status-bar.js';
 import { toggleSyncScroll } from './sync-scroll-toggle.js';
 import { toggleFrontMatter } from './front-matter-toggle.js';
-import { clearSyncMark, settleSyncMark, syncMarkSource } from './sync-mark-store.js';
+import { clearSyncMark, flashSyncMark, settleSyncMark, syncMarkSource } from './sync-mark-store.js';
 import {
   editorDocLinesOf,
   editorTopLineOf,
   editorCentreLineOf,
   requestEditorTopLine,
+  revealEditorLine,
+  subscribeEditorClicked,
   subscribeEditorScrolled,
   useEditorCaret,
   useEditorDocLines,
@@ -1994,9 +2001,11 @@ export function PreviewPanel({
   const exportHtml = view?.exportHtml?.bind(view);
 
   const copySelection = useCallback(
-    (captured: CapturedSelection | null, format: PreviewCopyFormat): void => {
+    (captured: CapturedSelection | null, format: PreviewCopyFormat, onCopied?: () => void): void => {
       if (captured === null) return;
-      void copyCapturedSelection(captured, format, window.throng?.clipboard, exportHtml);
+      void copyCapturedSelection(captured, format, window.throng?.clipboard, exportHtml).then((copied) => {
+        if (copied) onCopied?.();
+      });
     },
     [exportHtml],
   );
@@ -2111,6 +2120,22 @@ export function PreviewPanel({
    * leading is marked where it asks the editor to follow (`onTopLineChange`). The first line seen is only recorded.
    */
   const syncMarkSrc = useMemo(() => (syncing && parentId !== null ? syncMarkSource(parentId) : null), [syncing, parentId]);
+  /** Whether a key made the latest scroll of either view: the pair keeps in step, and nothing is marked. */
+  const keyboardScrolls = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    if (!syncing) return;
+    const input = trackKeyboardScroll(window);
+    keyboardScrolls.current = input.keyboard;
+    return () => {
+      input.stop();
+      keyboardScrolls.current = () => false;
+    };
+  }, [syncing]);
+  /** One of the pair scrolled: mark the place once scrolling stops, or drop any mark when the keyboard moved it. */
+  const markWhenSettled = useCallback((editor: string, lineAt: () => number | null): void => {
+    if (keyboardScrolls.current()) clearSyncMark(editor);
+    else settleSyncMark(editor, lineAt, highlightMsRef.current);
+  }, []);
   const lastEditorLine = useRef<EditorTopLine | null>(null);
   useEffect(() => {
     const seen = lastEditorLine.current;
@@ -2119,15 +2144,20 @@ export function PreviewPanel({
     if (parentTop.fromSync || seen.line === parentTop.line) return;
     // 073 FR-033g — nothing is drawn while scrolling continues; the mark is made 300 ms after the last scroll, from
     // where the editor is THEN. 073 FR-033e — its centre line, not its top (sync itself keys on the top).
-    settleSyncMark(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null, highlightMsRef.current);
-  }, [parentTop, parentId, syncing]);
+    markWhenSettled(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null);
+  }, [parentTop, parentId, syncing, markWhenSettled]);
   // 081 FR-032 (R7) — a scroll that moved the editor's centre but not its top line (inside a wrapped line) marks too.
   useEffect(() => {
     if (!syncing || parentId === null) return;
     return subscribeEditorScrolled(parentId, () => {
       if (lastEditorLine.current === null) return;
-      settleSyncMark(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null, highlightMsRef.current);
+      markWhenSettled(parentId, () => editorCentreLineOf(parentId) ?? editorTopLineOf(parentId)?.line ?? null);
     });
+  }, [parentId, syncing, markWhenSettled]);
+  // A click on an editor line flashes it here and there: the caret it placed anchors this view, so its line is the place.
+  useEffect(() => {
+    if (!syncing || parentId === null) return;
+    return subscribeEditorClicked(parentId, (line) => flashSyncMark(parentId, line, highlightMsRef.current));
   }, [parentId, syncing]);
   useEffect(() => {
     if (!syncing || parentId === null) return;
@@ -2258,8 +2288,19 @@ export function PreviewPanel({
     // 073 FR-033e — the mark names the line at the CENTRE of this view; sync itself keyed on the top.
     // 073 FR-033g — drawn once scrolling has stopped for 300 ms, at the latest place this view reported.
     // 081 FR-032 — a blank line there names the next non-blank line of the text drawn, or the previous one at its end.
-    settleSyncMark(editor, () => drawnSyncLine(stateRef.current?.content, centreLine ?? line), highlightMsRef.current);
+    markWhenSettled(editor, () => drawnSyncLine(stateRef.current?.content, centreLine ?? line));
     return true;
+  }, [markWhenSettled]);
+
+  /** The reader clicked a row here: the editor shows the line it is, and both flash it. */
+  const onLineClick = useCallback((line: number): void => {
+    const current = stateRef.current;
+    const editor = current?.parent?.panelId;
+    if (!syncingRef.current || editor === undefined) return;
+    // The text drawn is behind the editor's, so its line numbers may name other lines there.
+    if (isBehind(drawnLines.current, current, editorDocLinesOf(editor))) return;
+    revealEditorLine(editor, line);
+    flashSyncMark(editor, line, highlightMsRef.current);
   }, []);
 
   /**
@@ -2437,6 +2478,11 @@ export function PreviewPanel({
       const selectionEmpty = captured === null;
 
       if (link !== null && selectionEmpty && openLinkMenuOverPreview(link, point)) return;
+      /*
+       * MT-10/11 feedback — the chord's own toggle. A pointer's menu starts the caret where it was opened; the keyboard's
+       * point is a stand-in (`keyboard-menu.ts`), so it starts the caret as the chord does.
+       */
+      const caretAt = isKeyboardMenu() ? undefined : point;
 
       const content: PreviewContentSection | null = textSelection
         ? {
@@ -2469,6 +2515,13 @@ export function PreviewPanel({
         flowingDocument: flowingRef.current,
         // #772 — the menu route to the status bar's Show front matter toggle.
         frontMatter: frontMatterRef.current === null ? null : { on: frontMatterRef.current.on, toggle: onToggleFrontMatter },
+        caretSelection: caretBrowsingOffered(panelId)
+          ? {
+              on: caretBrowsingOn(panelId),
+              toggle: () => void toggleCaretBrowsing(panelId, caretAt),
+              chord: firstBinding(keybindings, 'preview.caretBrowsing'),
+            }
+          : null,
         pageLayout: (() => {
           const control = bodyPageLayout.current;
           return control === null ? null : { value: control.get(), set: (layout: PageLayout) => control.set(layout) };
@@ -2542,7 +2595,14 @@ export function PreviewPanel({
       e.preventDefault();
       // 054 FR-074 — the document is covered by its maximised diagram: nothing is copied from it.
       if (isPanelSectionMaximised(panelId)) return;
-      copySelection(captureSelection(host), copyFormatRef.current);
+      // MT-11 feedback — the copy keys in Caret Selection Mode say they copied, over where the selection ends, as a
+      // Copy button does. A copy with the pointer's selection says nothing, as before.
+      const anchor = caretBrowsingOn(panelId) ? caretCopyAnchor(host) : null;
+      // The write settles later: a panel closed by then has nothing left to stand the flyout over.
+      const said = anchor === null ? undefined : (): void => {
+        if (host.isConnected) showCopiedFlyout(anchor);
+      };
+      copySelection(captureSelection(host), copyFormatRef.current, said);
     },
     [copySelection, panelId, selectionHost],
   );
@@ -2724,6 +2784,19 @@ export function PreviewPanel({
     settings.editor.showStatusBar && (onEditorRoute !== undefined || (providerKind === 'binary' && (bodyReadout !== null || readOnlyGrid)));
 
   return (
+    // The drop targets wrap the WHOLE panel, not only its body: a banner (a file too large to preview, a failed
+    // load) covers the body and makes it inert, so the pointer then lands on the banner or the panel around the
+    // hidden body, and a drop there must open the file exactly as a drop on a healthy body does. Both targets
+    // are `display: contents`, so they add no box.
+    <TreeDropTarget
+      panelId={panelId}
+      accepts={(paths, singleFile) => singleFile && paths.length === 1 && dropAccepts(paths[0]!)}
+      onDrop={(paths) => {
+        onDropBatchStart();
+        onDropAccepted(paths[0]!);
+      }}
+    >
+    <PanelDropTarget ctx={dropCtx} onOpen={onDropAccepted} onBatchStart={onDropBatchStart} accepts={dropAccepts}>
     <div
       className="preview-panel"
       data-testid={`preview-${panelId}`}
@@ -2762,15 +2835,6 @@ export function PreviewPanel({
       ) : null}
       {/* #779 — a body's own notices portal in here; #790 — none while a file notice stands (`bodyBannersOff`). */}
       <div className="preview-panel__banners" ref={setBannerHost} hidden={bodyBannersOff} />
-      <TreeDropTarget
-        panelId={panelId}
-        accepts={(paths, singleFile) => singleFile && paths.length === 1 && dropAccepts(paths[0]!)}
-        onDrop={(paths) => {
-          onDropBatchStart();
-          onDropAccepted(paths[0]!);
-        }}
-      >
-        <PanelDropTarget ctx={dropCtx} onOpen={onDropAccepted} onBatchStart={onDropBatchStart} accepts={dropAccepts}>
           <div
             className={`preview-panel__body${flowing ? ' preview-panel__body--flowing' : ''}`}
             data-testid={`preview-body-${panelId}`}
@@ -2813,6 +2877,7 @@ export function PreviewPanel({
             syncEcho={syncEcho}
             syncCaret={syncCaret}
             onTopLineChange={onTopLineChange}
+            onLineClick={onLineClick}
             onTopLineRead={onTopLineRead}
             syncMarkSource={syncMarkSrc}
             placePolicy={placePolicy}
@@ -2881,8 +2946,6 @@ export function PreviewPanel({
           ref={matchFrameLayerRef}
         />
           </div>
-        </PanelDropTarget>
-      </TreeDropTarget>
       {/* 047 US1 (FR-007) — the one shared find bar; renders only while find is open on this panel. */}
       <FindBar panelId={panelId} />
       {/* 047 US4 (research R7) — the Go to Heading pop-down; renders only while open. */}
@@ -2922,5 +2985,7 @@ export function PreviewPanel({
         />
       ) : null}
     </div>
+    </PanelDropTarget>
+    </TreeDropTarget>
   );
 }

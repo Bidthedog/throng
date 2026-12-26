@@ -148,24 +148,18 @@ describe('an application bundle is revealed, never launched (FR-004)', () => {
     expect(calls).toEqual(['reveal:/Apps/Tool.app']);
   });
 
-  it('reveals the bundle when a missing location lies under one', async () => {
+  it('answers not found for a missing location under a bundle, and opens nothing', async () => {
     const { resolver, calls } = build(MAC, { '/Apps/Tool.app': { kind: 'folder' } });
     await expect(resolver.follow(request('/Apps/Tool.app/Contents/gone.txt'))).resolves.toEqual({
-      kind: 'revealed-not-run',
-      path: '/Apps/Tool.app',
+      kind: 'notFound',
+      path: '/Apps/Tool.app/Contents/gone.txt',
     });
-    expect(calls).toEqual(['reveal:/Apps/Tool.app']);
+    expect(calls).toEqual([]);
   });
 
   it('opens an ordinary folder as before', async () => {
     const { resolver, calls } = build(MAC, { '/Apps/Tools': { kind: 'folder' } });
     await expect(resolver.follow(request('/Apps/Tools'))).resolves.toEqual({ kind: 'revealed' });
-    expect(calls).toEqual(['folder:/Apps/Tools']);
-  });
-
-  it('opens a missing location outside the project on its parent, as before', async () => {
-    const { resolver, calls } = build(MAC, {});
-    await expect(resolver.follow(request('/Apps/Tools/gone.txt'))).resolves.toEqual({ kind: 'revealed' });
     expect(calls).toEqual(['folder:/Apps/Tools']);
   });
 
@@ -217,5 +211,21 @@ describe('a trailing separator does not make a file a folder', () => {
     const { resolver, calls } = build(LINUX, { '/opt/tools': { kind: 'folder' } });
     await expect(resolver.follow(request('/opt/tools/'))).resolves.toEqual({ kind: 'revealed' });
     expect(calls).toEqual(['folder:/opt/tools']);
+  });
+});
+
+describe('a location that is not there is reported, and no folder is opened in its place', () => {
+  // On Linux and macOS a backslash is a name character, so the parent of the first one is `.`: the OS opened the home folder.
+  it.each(['D:\\my notes\\x', 'D:/my notes/', '/opt/gone.txt', '/opt/gone/'])('%s: Ctrl+click answers notFound', async (text) => {
+    const { resolver, calls } = build(LINUX, { '/opt': { kind: 'folder' } });
+    const path = text.replace(/\/$/, '');
+    await expect(resolver.follow(request(text, 'exactPath'))).resolves.toEqual({ kind: 'notFound', path });
+    expect(calls).toEqual([]);
+  });
+
+  it.each(['D:\\my notes\\x', '/opt/gone.txt', '/opt/gone/'])('%s: Open in OS Explorer answers gone', async (text) => {
+    const { resolver, calls } = build(LINUX, { '/opt': { kind: 'folder' } });
+    await expect(resolver.revealInFileManager(request(text, 'exactPath'))).resolves.toEqual({ ok: false, reason: 'gone', path: text });
+    expect(calls).toEqual([]);
   });
 });

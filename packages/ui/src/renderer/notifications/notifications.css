@@ -37,6 +37,13 @@
   gap: 6px;
 }
 
+/* An entry expands downwards, wherever the list is scrolled: its actions stay where they were. Left to itself, Chromium
+   scrolls the list to hold the text in view still, which pushed the top of an entry, and its actions, up and out of view.
+   Only while one is expanded: at rest that same scrolling holds the user's place as a new notification arrives. */
+.notifications-panel__list:has(> .notification-entry[data-expanded='true']) {
+  overflow-anchor: none;
+}
+
 .notification-entry {
   display: flex;
   flex-direction: column;

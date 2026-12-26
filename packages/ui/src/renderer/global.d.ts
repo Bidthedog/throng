@@ -139,6 +139,9 @@ declare global {
         state: () => Promise<import('@throng/core').DaemonState>;
         restart: () => Promise<{ ok: boolean; error?: string }>;
         onState: (cb: (s: import('@throng/core').DaemonState) => void) => () => void;
+        /** #860 hand test — how well throng can reach its daemon, and whether its process is there and not answering. */
+        link?: () => Promise<import('@throng/core').DaemonLinkState>;
+        onLink?: (cb: (s: import('@throng/core').DaemonLinkState) => void) => () => void;
         /** #533 — the other development checkout whose daemon serves this build, or null. */
         foreign?: () => Promise<{ checkout: string } | null>;
         onForeign?: (cb: (foreign: { checkout: string } | null) => void) => () => void;
@@ -205,6 +208,10 @@ declare global {
         layout: (top: number) => void;
         ready: () => void;
         onState: (cb: (state: { title: string; canGoBack: boolean; canGoForward: boolean }) => void) => () => void;
+        /** 083 — Tab past this document's edge hands the keyboard to the guide; Esc closes the window. */
+        focusGuide?: (edge: 'first' | 'last') => void;
+        close?: () => void;
+        onFocusToolbar?: (cb: (edge: 'first' | 'last') => void) => () => void;
       };
       /** 080 FR-063 — the external-link prompt window's bridge. */
       /** 080 FR-070 — main asks this window to show the external-link prompt inline; it answers with the id. */

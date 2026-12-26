@@ -34,6 +34,7 @@ import {
   type VirtualItem,
   type Virtualizer,
 } from '@tanstack/react-virtual';
+import { flushSync } from 'react-dom';
 import {
   forwardRef,
   useCallback,
@@ -75,6 +76,7 @@ import {
 } from './grid-selection.js';
 import { CELL_PADDING_X, fitColumnWidth, wrappedLineCount, type MeasureText } from './fit.js';
 import { primaryModifierHeld } from '../config/host-modifiers.js';
+import { showInCell } from './found-text.js';
 import { registerNodeScroller } from '../preview/node-reveal.js';
 import { registerTextSource, type TextSource } from '../preview/text-source.js';
 import type { TextModelNode } from '../preview/preview-search-model.js';
@@ -108,6 +110,10 @@ export type GridMenuTarget =
 export interface DataGridHandle {
   focus(): void;
   selectAll(): void;
+  /** The whole rows the selection spans, as Shift+Space selects them. */
+  selectRows(): void;
+  /** The whole columns the selection spans, as Ctrl+Space selects them. */
+  selectColumns(): void;
   getSelection(): GridSelection;
   setSelection(sel: GridSelection): void;
   selectedRange(): GridRange;
@@ -152,7 +158,7 @@ export interface DataGridProps {
   onEditAttempt?(): void;
   /** Missing = default width. Widths are at zoom 1. */
   columnWidths: Readonly<Record<number, number>>;
-  /** On resize-drag end, with the width at zoom 1 clamped to 40–2000. */
+  /** On resize-drag end, with the width at zoom 1 clamped to 40–2000: once for each column the drag sizes. */
   onColumnWidthChange(col: number, width: number): void;
   /** Multiplies row height, widths and font size. */
   zoom: number;
@@ -269,6 +275,13 @@ function makeMeasures(el: Element): { measure: MeasureText; measureBold: Measure
 function makeMeasure(el: Element): MeasureText {
   return makeMeasures(el).measure;
 }
+
+/**
+ * How far a selection drag held `past` pixels beyond an edge scrolls in `elapsedMs`: 200 px a second at the edge, faster
+ * the further out, to 4,000. A late frame counts as 50 ms, so a stall never throws the selection down the sheet.
+ */
+const dragScrollStep = (past: number, elapsedMs: number): number =>
+  Math.sign(past) * Math.ceil((Math.min(4000, 200 + Math.abs(past) * 12) * Math.min(50, elapsedMs)) / 1000);
 
 const clampWidth = (w: number): number =>
   Math.round(Math.min(GRID_MAX_COLUMN_WIDTH, Math.max(GRID_MIN_COLUMN_WIDTH, w)));
@@ -389,6 +402,7 @@ const GridCell = memo(function GridCell(p: CellProps): ReactElement {
       data-grid-cell=""
       data-row={p.row}
       data-col={p.col}
+      data-held={p.stickyLeft !== null ? 'left' : undefined}
       className={
         'data-grid__cell' +
         (p.wrap ? ' data-grid__cell--wrap' : '') +
@@ -444,6 +458,7 @@ const GridRow = memo(function GridRow(p: RowProps): ReactElement {
     <div
       role="row"
       aria-rowindex={p.row + 2}
+      data-held={p.stickyTop !== null ? 'top' : undefined}
       className={
         'data-grid__row' +
         (p.stickyTop !== null ? ' data-grid__row--locked' : '') +
@@ -554,6 +569,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const lastKeyboardMenu = useRef(0);
   // FR-008f — the middle button pans. `pan` is the drag in progress (where it began and the scroll it began at).
   const [panning, setPanning] = useState(false);
+  /** Where the pointer last was in a selection drag; `null` until it moves. */
+  const dragPoint = useRef<{ x: number; y: number } | null>(null);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   // When a middle button was last pressed or released here, for `onPasteEvent`: Linux pastes the PRIMARY selection on
   // a middle click, and that paste must not land in the grid.
@@ -649,8 +666,22 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     }
   };
 
+  /** The first and last row and column drawn, as of the last commit. */
+  const drawnSpan = useRef({ rows: [0, -1], cols: [0, -1] });
+  const [, drawNow] = useState(0);
+  /**
+   * The browser paints a scroll as soon as its event is handled. One that brings in rows or columns not drawn yet (the
+   * scrollbar's thumb dragged, a jump) painted an empty grid until React's next turn, so it is drawn inside the event.
+   */
+  const drawJump = (v: Virtualizer<HTMLDivElement, Element>, axis: 'rows' | 'cols', scrolled: boolean): void => {
+    if (!scrolled || presizing.current || v.range === null) return;
+    const [first, last] = drawnSpan.current[axis];
+    if (v.range.startIndex >= first! && v.range.endIndex <= last!) return;
+    flushSync(() => drawNow((n) => n + 1));
+  };
+
   // `useFlushSync: false` lets React batch the window update with the browser's own scroll instead of
-  // flushing synchronously inside every scroll event (SC-009).
+  // flushing synchronously inside every scroll event (SC-009); `drawJump` flushes the ones that would show a gap.
   const rowV = useVirtualizer<HTMLDivElement, Element>({
     count: rows,
     getScrollElement: () => scrollRef.current,
@@ -659,7 +690,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     useFlushSync: false,
     initialRect: FALLBACK_RECT,
     observeElementRect: observeRect,
-    onChange: (instance) => presize(instance),
+    onChange: (instance, scrolled) => {
+      presize(instance);
+      drawJump(instance, 'rows', scrolled);
+    },
   });
   const colV = useVirtualizer<HTMLDivElement, Element>({
     horizontal: true,
@@ -670,6 +704,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     useFlushSync: false,
     initialRect: FALLBACK_RECT,
     observeElementRect: observeRect,
+    onChange: (instance, scrolled) => drawJump(instance, 'cols', scrolled),
   });
 
   // The virtualisers cache item sizes; a new zoom, width or live resize preview invalidates them.
@@ -697,13 +732,11 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   }, []);
 
   /**
-   * Scroll the least distance that brings `part` of the cell at `row`, `col` into view (the whole cell when no part is
-   * given), in the cells' own coordinates. A part larger than the view shows its start: its top and left are where the
-   * text begins, so a cell wider or taller than the view is never revealed as its far end alone. A `null` row is a
-   * column letter's: it is always in view vertically, so only the horizontal scroll moves.
+   * Scroll the least distance that brings the cell at `row`, `col` into view. A cell wider or taller than the view shows
+   * its start, where its text begins, never its far end alone.
    */
-  const revealCellPart = useCallback(
-    (row: number | null, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
+  const ensureVisible = useCallback(
+    (row: number, col: number): void => {
       const el = scrollRef.current;
       if (!el) return;
       const { w, h } = viewport();
@@ -713,19 +746,19 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       // revealed once it is clear of them; the locked row and column themselves are always in view.
       const lockedH = lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
       const lockedW = lockFirstColumn ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
-      const rm = row === null ? undefined : rowV.measurementsCache[row];
-      const top = part?.top ?? (rm ? rm.start : (row ?? 0) * rowH);
-      const bottom = part?.bottom ?? (rm ? rm.end : top + rowH);
+      const rm = rowV.measurementsCache[row];
+      const top = rm ? rm.start : row * rowH;
+      const bottom = rm ? rm.end : top + rowH;
       let st = el.scrollTop;
-      if (row !== null && !(lockFirstRow && row === 0)) {
+      if (!(lockFirstRow && row === 0)) {
         if (top - lockedH < st) st = top - lockedH;
         else if (bottom > st + bodyH) st = Math.min(bottom - bodyH, top - lockedH);
       }
       const m = colV.measurementsCache[col];
       let sl = el.scrollLeft;
       if (m && !(lockFirstColumn && col === 0)) {
-        const left = part?.left ?? m.start;
-        const right = part?.right ?? m.end;
+        const left = m.start;
+        const right = m.end;
         if (left - lockedW < sl) sl = left - lockedW;
         else if (right > sl + bodyW) sl = Math.min(right - bodyW, left - lockedW);
       }
@@ -734,24 +767,50 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     },
     [colV, gutterW, headerH, lockFirstColumn, lockFirstRow, rowH, rowV, viewport, widthOf],
   );
-  const ensureVisible = useCallback((row: number, col: number): void => revealCellPart(row, col), [revealCellPart]);
+
+  /**
+   * Scroll `part` of the cell at `row`, `col` (the whole cell when no part is given) to the middle of what the locked row
+   * and column leave of the view, as Find does with its current match. Where that would hide the start of the cell and
+   * the part shows beside the start too, the cell's start stays at the edge, so its text reads from the beginning. A
+   * `null` row is a column letter's. The locked row and column never move.
+   */
+  const centreCellPart = useCallback(
+    (row: number | null, col: number, part?: { top: number; bottom: number; left: number; right: number }): void => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const { w, h } = viewport();
+      const lockedH = lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
+      const lockedW = lockFirstColumn ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
+      const offset = (cellStart: number, start: number, end: number, locked: number, view: number): number => {
+        const centred = (start + end - view - locked) / 2;
+        const atCell = cellStart - locked;
+        // A part larger than the view shows its start.
+        return Math.max(0, centred > atCell && end - atCell <= view ? atCell : Math.min(centred, start - locked));
+      };
+      const rm = row === null ? undefined : rowV.measurementsCache[row];
+      if (rm && !(lockFirstRow && row === 0)) el.scrollTop = offset(rm.start, part?.top ?? rm.start, part?.bottom ?? rm.end, lockedH, h - headerH);
+      const m = colV.measurementsCache[col];
+      if (m && !(lockFirstColumn && col === 0)) el.scrollLeft = offset(m.start, part?.left ?? m.start, part?.right ?? m.end, lockedW, w - gutterW);
+    },
+    [colV, gutterW, headerH, lockFirstColumn, lockFirstRow, rowH, rowV, viewport, widthOf],
+  );
 
   /**
    * Where `range` (or, with none, `el`) sits in the cell at `row`, `col`, in the cells' own coordinates and kept within
-   * the cell; undefined when it has no box on screen, which leaves the reveal to the whole cell.
+   * the cell (a `null` row is a column's name, and gives no place down the rows); undefined when it has no box on screen, which leaves the reveal to the whole cell.
    */
   const textPart = useCallback(
     (
       cellEl: Element,
       el: Element | null,
       range: Range | undefined,
-      row: number,
+      row: number | null,
       col: number,
     ): { top: number; bottom: number; left: number; right: number } | undefined => {
       const scroller = scrollRef.current;
       const box = (range ?? (el && el !== cellEl ? el : null))?.getBoundingClientRect();
       if (!scroller || !box || (box.width === 0 && box.height === 0)) return undefined;
-      const rm = rowV.measurementsCache[row];
+      const rm = row === null ? { start: 0, end: 0 } : rowV.measurementsCache[row];
       const m = colV.measurementsCache[col];
       if (!rm || !m) return undefined;
       const origin = scroller.getBoundingClientRect();
@@ -765,22 +824,23 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     [colV, gutterW, headerH, rowV],
   );
 
-  // #856 — a preview's Find (and a Find in Files match revealed) brings a cell's text into view through the grid's own
-  // reveal: clear of the header, the row numbers and a locked first row or column, and not moved when already in view.
+  // #856 — a preview's Find (and a Find in Files match revealed) brings a cell's text to the middle of the view, clear of
+  // the header, the row numbers and a locked first row or column.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     return registerNodeScroller(root, (node, range) => {
       const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
-      const cellEl = el?.closest<HTMLElement>('[data-grid-cell]');
+      // A column's name is always in view vertically, so it has no row to bring in.
+      const cellEl = el?.closest<HTMLElement>('[data-grid-cell], [data-grid-colheader]');
       if (!cellEl || !root.contains(cellEl)) return false;
-      const row = Number(cellEl.dataset['row']);
+      const row = cellEl.hasAttribute('data-grid-colheader') ? null : Number(cellEl.dataset['row']);
       const col = Number(cellEl.dataset['col']);
-      if (!Number.isInteger(row) || !Number.isInteger(col)) return false;
-      revealCellPart(row, col, textPart(cellEl, el, range, row, col));
+      if ((row !== null && !Number.isInteger(row)) || !Number.isInteger(col)) return false;
+      centreCellPart(row, col, textPart(cellEl, el, range, row, col));
       return true;
     });
-  }, [revealCellPart, textPart]);
+  }, [centreCellPart, textPart]);
 
   /*
    * #875 — a preview's Find searches the grid's data, not the cells the virtualiser has drawn: every column label the
@@ -809,8 +869,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       return out;
     };
   }, [colCount, columnHeader, getCell, heads, rowCount, wrap]);
-  const findState = useRef({ texts: findTexts, heads, colCount, rowCount, reveal: revealCellPart });
-  findState.current = { texts: findTexts, heads, colCount, rowCount, reveal: revealCellPart };
+  const findState = useRef({ texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart, wrap });
+  findState.current = { texts: findTexts, heads, colCount, rowCount, reveal: centreCellPart, wrap };
+  /** Puts back the text of the cell showing the current match from its middle (`showInCell`). */
+  const putBackText = useRef<(() => void) | null>(null);
   /** The drawn text node of each text on screen, by text index; rebuilt on first ask after each draw. */
   const drawnTexts = useRef<Map<number, Node> | null>(null);
   const drawListeners = useRef(new Set<() => void>());
@@ -843,6 +905,21 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         if (index < h) reveal(null, index);
         else if (cc > 0) reveal(Math.floor((index - h) / cc), (index - h) % cc);
       },
+      showMatch: (match) => {
+        putBackText.current?.();
+        putBackText.current = null;
+        if (match === null) return;
+        // A wrapped cell shows all its text; a column letter never wraps.
+        const node = findState.current.wrap && match.index >= findState.current.heads ? undefined : drawnMap().get(match.index);
+        if (node !== undefined) putBackText.current = showInCell(node, match.from, match.to);
+      },
+      // The first cell of the selection: the selected cell, or a selected row's or column's first. From the sheet's first
+      // cell the whole sheet is ahead, its column names included.
+      startAt: () => {
+        const { heads: h, colCount: cc } = findState.current;
+        const { top, left } = rangeOf(selRef.current, cc);
+        return top === 0 && left === 0 ? 0 : h + top * cc + Math.min(left, cc);
+      },
       onDrawn: (listener) => {
         drawListeners.current.add(listener);
         return () => void drawListeners.current.delete(listener);
@@ -867,6 +944,22 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   );
 
   const rangeNow = (): GridRange => rangeOf(selRef.current, dataCols);
+
+  // 083 slice 1 row 8 — the whole rows or columns the selection spans: Shift+Space, Ctrl+Space and the menu's Select ▸.
+  // The cells selected before the last whole-row or whole-column pick, and what that pick made. While the selection is
+  // still that pick, the other key works from those cells: a column spans every row, so Shift+Space on it selected the
+  // whole sheet, and a row selection has lost the column it was in.
+  const wholeFrom = useRef<{ before: GridSelection; made: GridSelection } | null>(null);
+  const selectWhole = useCallback(
+    (what: 'rows' | 'columns'): void => {
+      const cur = selRef.current;
+      const from = wholeFrom.current && sameSel(wholeFrom.current.made, cur) ? wholeFrom.current.before : cur;
+      const next = what === 'rows' ? selectRow(from.active.row, from) : selectColumn(from.active.col, dataRows, from);
+      wholeFrom.current = { before: from, made: next };
+      commitSel(next, false);
+    },
+    [commitSel, dataRows],
+  );
 
   const beginEdit = useCallback(
     (initial?: string, selectAllText = false): void => {
@@ -902,6 +995,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     () => ({
       focus: () => rootRef.current?.focus(),
       selectAll: () => commitSel(selectAll(dataRows, dataCols), false),
+      selectRows: () => selectWhole('rows'),
+      selectColumns: () => selectWhole('columns'),
       getSelection: () => selRef.current,
       setSelection: (s) => commitSel(clampSelection(s, rows, cols)),
       selectedRange: () => rangeOf(selRef.current, dataCols),
@@ -944,7 +1039,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       },
       fitColumns: (targets) => fitColumnsRef.current(targets),
     }),
-    [beginEdit, cols, commitSel, dataCols, dataRows, ensureVisible, headerH, lockFirstRow, rowH, rowV, rows, viewport],
+    [beginEdit, cols, commitSel, dataCols, dataRows, ensureVisible, headerH, lockFirstRow, rowH, rowV, rows, selectWhole, viewport],
   );
 
   // ── Pointer: cell / row / column selection, drag, resize ─────────────────────────────────────────────
@@ -974,18 +1069,73 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       return;
     }
     if (!dragging) return;
-    const at = hit(e.clientX, e.clientY);
+    dragPoint.current = { x: e.clientX, y: e.clientY };
+    dragSelectTo(e.clientX, e.clientY);
+  });
+  /** How far a point is past the edges of the cells' window, per axis: negative before it, 0 inside. A row drag has no sideways. */
+  const pastEdge = (clientX: number, clientY: number): { dx: number; dy: number } => {
+    const el = scrollRef.current;
+    if (!el || !dragging) return { dx: 0, dy: 0 };
+    const rect = el.getBoundingClientRect();
+    const { w, h } = viewport();
+    const past = (at: number, size: number): number => (at < 0 ? at : Math.max(0, at - size));
+    return {
+      dx: dragging.mode === 'rows' ? 0 : past(clientX - rect.left - gutterW, w - gutterW),
+      dy: dragging.mode === 'cols' ? 0 : past(clientY - rect.top - headerH, h - headerH),
+    };
+  };
+  /** Extend the selection drag to the cell at a point, or to the last one in view when the point is past an edge. */
+  const dragSelectTo = (clientX: number, clientY: number): void => {
+    const el = scrollRef.current;
+    if (!dragging || !el) return;
+    const { dx, dy } = pastEdge(clientX, clientY);
+    // Before the start edge the first cell in view is the one past the locked row or column, until the start is reached.
+    const lockedH = lockFirstRow && el.scrollTop > 0 ? (rowV.measurementsCache[0]?.size ?? rowH) : 0;
+    const lockedW = lockFirstColumn && el.scrollLeft > 0 ? (colV.measurementsCache[0]?.size ?? widthOf(0)) : 0;
+    const at = hit(
+      dx === 0 ? clientX : clientX - dx + (dx < 0 ? lockedW : -1),
+      dy === 0 ? clientY : clientY - dy + (dy < 0 ? lockedH : -1),
+    );
     if (dragging.mode === 'cells') commitSel({ anchor: dragging.anchor, active: at }, false);
     else if (dragging.mode === 'rows') {
       commitSel(selectRow(at.row, { anchor: dragging.anchor, active: dragging.anchor, rows: true }), false);
     } else {
       commitSel(selectColumn(at.col, dataRows, { anchor: dragging.anchor, active: dragging.anchor }), false);
     }
+  };
+  /** One frame of a selection drag: past an edge, scroll that way and take in what came into view. */
+  const onDragFrame = useEffectEvent((elapsedMs: number): void => {
+    const el = scrollRef.current;
+    const point = dragPoint.current;
+    if (!el || point === null) return;
+    const { dx, dy } = pastEdge(point.x, point.y);
+    if (dx === 0 && dy === 0) return;
+    const { scrollLeft, scrollTop } = el;
+    if (dx !== 0) el.scrollLeft = Math.max(0, scrollLeft + dragScrollStep(dx, elapsedMs));
+    if (dy !== 0) el.scrollTop = Math.max(0, scrollTop + dragScrollStep(dy, elapsedMs));
+    if (el.scrollLeft !== scrollLeft || el.scrollTop !== scrollTop) dragSelectTo(point.x, point.y);
   });
+  const selecting = dragging !== null;
+  useEffect(() => {
+    if (!selecting) return undefined;
+    let last = performance.now();
+    const step = (): void => {
+      const now = performance.now();
+      onDragFrame(now - last);
+      last = now;
+      frame = requestAnimationFrame(step);
+    };
+    let frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      dragPoint.current = null;
+    };
+  }, [selecting]);
   const onWindowUp = useEffectEvent((): void => {
     if (resizing) {
       if (preview && preview.col === resizing.col && preview.width !== resizing.startWidth) {
-        onColumnWidthChange(resizing.col, preview.width);
+        // The dragged column follows the pointer; the rest of a selection takes its width here, so the edge stays under it.
+        for (const col of columnsSizedWith(resizing.col)) onColumnWidthChange(col, preview.width);
       }
       setPreview(null);
       setResizing(null);
@@ -1142,10 +1292,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   fitColumnsRef.current = fitColumns;
 
   /**
-   * #769 — the columns a double-click on `col`'s resize edge fits: every selected column when whole columns are selected
+   * #769 — the columns `col`'s resize edge sizes, by a double-click or a drag: every selected column when whole columns are selected
    * (a select-all included) and `col` is one of them, else `col` alone.
    */
-  const columnsToFit = (col: number): number[] => {
+  const columnsSizedWith = (col: number): number[] => {
     const span = selectedColumns(selRef.current, dataRows, dataCols);
     if (span === null || col < span.left || col > span.right) return [col];
     return Array.from({ length: span.right - span.left + 1 }, (_, i) => span.left + i);
@@ -1159,7 +1309,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const col = numAttr(colEl, 'data-col');
       // A click on a letter selects its column alone first, so only the resize edge, which leaves the selection be,
       // reaches several columns.
-      if (col !== null) fitColumns(columnsToFit(col));
+      if (col !== null) fitColumns(columnsSizedWith(col));
       return;
     }
     // FR-012a — a row number's double-click does nothing: there is no row resize.
@@ -1200,10 +1350,24 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   const openKeyboardMenu = (): void => {
     lastKeyboardMenu.current = Date.now();
-    const { row, col } = selRef.current.active;
-    const el = rootRef.current?.querySelector(`[data-grid-cell][data-row="${row}"][data-col="${col}"]`);
-    const r = (el ?? rootRef.current)?.getBoundingClientRect();
-    openMenu({ kind: 'cell', row, col }, { x: r?.left ?? 0, y: r?.bottom ?? 0 });
+    const cur = selRef.current;
+    const { row, col } = cur.active;
+    const near = (selector: string): { x: number; y: number } => {
+      const r = (rootRef.current?.querySelector(selector) ?? rootRef.current)?.getBoundingClientRect();
+      return { x: r?.left ?? 0, y: r?.bottom ?? 0 };
+    };
+    // 083 slice 1 row 8 — whole rows or whole columns selected (Shift+Space, Ctrl+Space, the gutter, the letters): the
+    // keyboard opens their menu, as a right-click on their header does, so Delete Rows and Delete Columns are reachable.
+    if (cur.rows) {
+      openMenu({ kind: 'row', row }, near(`[data-grid-rowheader][data-row="${row}"]`));
+      return;
+    }
+    const whole = selectedColumns(cur, dataRows, dataCols);
+    if (whole && !(whole.left === 0 && whole.right >= dataCols - 1)) {
+      openMenu({ kind: 'column', col }, near(`[data-grid-colheader][data-col="${col}"]`));
+      return;
+    }
+    openMenu({ kind: 'cell', row, col }, near(`[data-grid-cell][data-row="${row}"][data-col="${col}"]`));
   };
 
   const onContextMenuEvent = (e: ReactMouseEvent<HTMLDivElement>): void => {
@@ -1295,6 +1459,14 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           return;
         }
       }
+    }
+
+    // 083 slice 1 row 8 — Excel's keys for the rows (Shift+Space) or the columns (Ctrl+Space) the selection spans. The
+    // Control key on every platform: Cmd+Space is the system's.
+    if (e.key === ' ' && !e.altKey && !e.metaKey && e.shiftKey !== e.ctrlKey) {
+      consume();
+      selectWhole(e.shiftKey ? 'rows' : 'columns');
+      return;
     }
 
     let move: GridMoveKey | null = null;
@@ -1436,18 +1608,27 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const colItems = useMemo(() => (lockFirstColumn ? colItemsAll.filter((c) => c.index > 0) : colItemsAll), [colItemsAll, lockFirstColumn]);
   const rowItemsWindow = useMemo(() => (lockFirstRow ? rowItems.filter((r) => r.index > 0) : rowItems), [rowItems, lockFirstRow]);
   // #875 — a draw may replace any cell's text node, so the find source's map of drawn texts is rebuilt on its next ask;
-  // a draw that changes which cells are drawn, or what they show, is reported to the find session holding the source.
+  // a draw that changes which cells are drawn, where they stand (a column dragged wider, a row grown by its wrapped
+  // text, a zoom) or what they show is reported to the find session holding the source. The virtualisers' lists are new
+  // whenever an item's place or size is.
   useLayoutEffect(() => {
     drawnTexts.current = null;
+    drawnSpan.current = {
+      rows: [rowItems[0]?.index ?? 0, rowItems.at(-1)?.index ?? -1],
+      cols: [colItemsAll[0]?.index ?? 0, colItemsAll.at(-1)?.index ?? -1],
+    };
   });
   const drawnFirstRow = rowItemsWindow[0]?.index ?? -1;
   const drawnLastRow = rowItemsWindow.at(-1)?.index ?? -1;
   const drawnFirstCol = colItems[0]?.index ?? -1;
   const drawnLastCol = colItems.at(-1)?.index ?? -1;
+  const lockedColSize = colV.measurementsCache[0]?.size ?? widthOf(0);
+  // What the parts held still cover of the scroller's top and left: a match's outline is cut there (preview-search.ts).
+  const coveredTop = headerH + (lockFirstRow ? (rowV.measurementsCache[0]?.size ?? rowH) : 0);
+  const coveredLeft = gutterW + (lockFirstColumn ? lockedColSize : 0);
   useLayoutEffect(() => {
     for (const listener of [...drawListeners.current]) listener();
-  }, [drawnFirstRow, drawnLastRow, drawnFirstCol, drawnLastCol, findTexts]);
-  const lockedColSize = colV.measurementsCache[0]?.size ?? widthOf(0);
+  }, [drawnFirstRow, drawnLastRow, drawnFirstCol, drawnLastCol, rowItems, colItemsAll, findTexts, coveredTop, coveredLeft]);
   const stickyLeft = lockFirstColumn ? gutterW : null;
   const totalW = colV.getTotalSize();
   const totalH = rowV.getTotalSize();
@@ -1469,6 +1650,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       aria-colindex={c.index + 1}
       data-grid-colheader=""
       data-col={c.index}
+      data-held={locked ? 'left' : undefined}
       {...(isEntry ? { 'data-entry-column': '', 'aria-label': 'New column' } : {})}
       className={
         'data-grid__colhead' +
@@ -1597,9 +1779,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       onCut={onCutEvent}
       onPaste={onPasteEvent}
     >
-      <div ref={scrollRef} className="data-grid__scroller" onScroll={onScroll}>
+      <div ref={scrollRef} className="data-grid__scroller" data-covered-top={coveredTop} data-covered-left={coveredLeft} onScroll={onScroll}>
         <div className="data-grid__canvas" style={{ width: gutterW + totalW, height: headerH + totalH }}>
-          <div className="data-grid__header" role="row" style={{ width: gutterW + totalW, height: headerH }}>
+          <div className="data-grid__header" role="row" data-held="top" style={{ width: gutterW + totalW, height: headerH }}>
             <div
               className="data-grid__corner"
               data-grid-corner=""

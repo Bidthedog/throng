@@ -1,3 +1,5 @@
+import { logExpected } from '@throng/core';
+
 /**
  * Leave the tree where it is when the row being revealed is already in full view (#419).
  *
@@ -18,8 +20,12 @@
  * react-arborist 4.1 asks for the scroll a click's focus and selection make through `scrollQuietly`, not `scrollTo`, so
  * the guard wraps both.
  *
- * A CENTRED scroll passes straight through (#794): a reveal (Follow the active file, Find in
+ * A CENTRED scroll is never answered by "already in view" (#794): a reveal (Follow the active file, Find in
  * File Explorer) puts its row on the pane's middle line even when the row is already in view.
+ *
+ * Its offset is worked out here too. react-window's 'center' averages two offsets it has already clamped to the list and
+ * answers 0 when the average is under half the pane, so in a pane nearly as tall as its list, revealing a file near the
+ * bottom sent the view to the TOP with the file out of sight, and a file near the end stopped short of the middle line.
  */
 
 const GUARDED = Symbol('throng.visibleRowScroll');
@@ -32,6 +38,11 @@ export interface ScrollableTree {
   readonly idToIndex: Record<string, number>;
   readonly rowHeight: number;
   readonly listEl: { current: HTMLElement | null };
+  /** The rows the list holds, open folders' children included. */
+  readonly visibleNodes?: readonly unknown[];
+  /** The list's height as react-arborist was given it, before any scrollbar. */
+  readonly height?: number;
+  scrollToOffset?: (offset: number) => void;
   /** react-arborist's node lookup and its private horizontal reveal (#220), when present. */
   get?: (id: string) => unknown;
   scrollToNodeHorizontally?: (node: unknown) => void;
@@ -53,6 +64,12 @@ export function rowFullyVisible(el: HTMLElement, index: number, rowHeight: numbe
   return top >= el.scrollTop && top + rowHeight <= el.scrollTop + el.clientHeight;
 }
 
+/** The offset that puts the row at `index` on the pane's middle line, short of it only at the list's top or bottom. */
+export function centredOffset(index: number, rowHeight: number, rowCount: number, paneHeight: number): number {
+  const last = Math.max(0, rowCount * rowHeight - paneHeight);
+  return Math.min(last, Math.max(0, Math.round(index * rowHeight - (paneHeight - rowHeight) / 2)));
+}
+
 /** Wrap the tree's `scrollTo` once, so a row already in full view is left where it is, unless the scroll centres it. */
 export function guardVisibleRowScroll(tree: object): void {
   // Typed as `object` because react-arborist's TreeApi keeps the horizontal reveal private; the
@@ -70,12 +87,36 @@ export function guardVisibleRowScroll(tree: object): void {
     api.scrollToNodeHorizontally?.(api.get?.(id));
     return true;
   };
+  /** Put a row react-arborist has just scrolled to on the middle line, in the same frame. */
+  const centre = (identity: unknown): void => {
+    const id = idOf(identity);
+    const index = id === null ? undefined : api.idToIndex[id];
+    const paneHeight = api.listEl.current?.clientHeight || api.height;
+    if (index === undefined || !paneHeight || !api.visibleNodes) return;
+    api.scrollToOffset?.(centredOffset(index, api.rowHeight, api.visibleNodes.length, paneHeight));
+  };
   const original = api.scrollTo.bind(api);
-  api.scrollTo = (identity, align) => (inView(identity, align) ? Promise.resolve() : original(identity, align));
+  let centring = 0;
+  api.scrollTo = (identity, align) => {
+    const turn = ++centring;
+    if (inView(identity, align)) return Promise.resolve();
+    const scrolled = original(identity, align);
+    if (align !== 'center') return scrolled;
+    // The row may only now be appearing, under folders just opened. A newer scroll leaves the pane to itself.
+    return scrolled?.then(() => {
+      if (turn === centring) centre(identity);
+    });
+  };
   if (api.scrollQuietly) {
     const quiet = api.scrollQuietly.bind(api);
     api.scrollQuietly = (identity, align) => {
-      if (!inView(identity, align)) quiet(identity, align);
+      // Centred, it goes by `scrollTo`, the one that says when the row is there.
+      if (align === 'center') void api.scrollTo(identity, align)
+          ?.catch((error: unknown) => logExpected('visible-row-scroll: centre a row', 'the row left the tree before it was drawn', error));
+      else {
+        centring += 1;
+        if (!inView(identity, align)) quiet(identity, align);
+      }
     };
   }
   api[GUARDED] = true;

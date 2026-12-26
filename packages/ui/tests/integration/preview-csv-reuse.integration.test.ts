@@ -30,6 +30,7 @@ let recoveryDir: string;
 let coord: EditorCoordinator;
 let previews: PreviewService;
 let grid: CsvGridService;
+let push: ReturnType<typeof recordingPush>;
 
 const history: PreviewHistoryHooks = {
   attach: () => EMPTY_HISTORY,
@@ -83,7 +84,7 @@ beforeEach(async () => {
     settings: settings.get,
     registry: SHIPPED_PREVIEW_PROVIDERS,
     projectRoot: async (id) => (id === 'P' ? root : undefined),
-    push: recordingPush(),
+    push: (push = recordingPush()),
     windows: recordingWindows(1),
     history,
     runEnded: (panelId: string) => gridRef.current?.release(panelId),
@@ -449,5 +450,71 @@ describe('closing the editor of a document the grid follows', () => {
     const { update } = await previews.refresh('v1');
     expect(update).toMatchObject({ dirty: false, content: { kind: 'text', text: 'x,y\n1,2\n' } });
     expect(update?.ownsDocument).not.toBe(true);
+  });
+});
+
+// Maintainer report 2026-12-20 — the grid was edited first, so it holds the document, and the editor opened after it
+// joined that document. The preview was told it had no editor, so neither view followed the other's scrolling.
+describe('an editor that joined the document a grid already holds', () => {
+  const editorAt = (panelId: string, absPath: string) => ({
+    panelId,
+    windowId: 'w1',
+    ownerKind: 'project' as const,
+    ownerProjectId: 'P',
+    ownerRoot: root,
+    allProjectRoots: [root],
+    tabId: 't1',
+    absPath,
+    encoding: 'utf8' as const,
+    hasBom: false,
+    lineEnding: 'lf' as const,
+  });
+  const told = () => push.updates.at(-1)?.update;
+  const gridHolds = async (): Promise<string> => {
+    const a = await file('a.csv', 'x,y\n1,2\n');
+    await attach('v1', a);
+    await grid.edit({ panelId: 'v1', filePath: a, operation: { kind: 'setCells', cells: [{ row: 1, col: 1, value: 'two' }] } });
+    expect(told()).toMatchObject({ parent: null, ownsDocument: true });
+    return a;
+  };
+
+  it('is named to the preview as its editor, while the grid still holds the document', async () => {
+    const a = await gridHolds();
+    await coord.load(editorAt('ed1', a));
+    expect(told()).toMatchObject({ parent: { panelId: 'ed1' }, ownsDocument: true, dirty: true });
+    const { update } = await previews.refresh('v1');
+    expect(update).toMatchObject({ parent: { panelId: 'ed1' }, ownsDocument: true });
+  });
+
+  it('is named when a restored editor links itself back to the grid', async () => {
+    await gridHolds();
+    expect(coord.link('ed1', gridDocumentIdFor('v1'))).not.toBeNull();
+    expect(told()).toMatchObject({ parent: { panelId: 'ed1' }, ownsDocument: true });
+  });
+
+  it('passes its title on, as any editor does', async () => {
+    const a = await gridHolds();
+    await coord.load(editorAt('ed1', a));
+    previews.publishEditorTitle('ed1', 'My table');
+    expect(told()?.parent).toEqual({ panelId: 'ed1', title: 'My table' });
+  });
+
+  it('closing it leaves the next linked editor, then none, and the unsaved edit stays', async () => {
+    const a = await gridHolds();
+    await coord.load(editorAt('ed1', a));
+    await coord.load(editorAt('ed2', a));
+    expect(told()?.parent?.panelId).toBe('ed1');
+    coord.destroy('ed1');
+    expect(told()?.parent?.panelId).toBe('ed2');
+    coord.destroy('ed2');
+    expect(told()).toMatchObject({ parent: null, ownsDocument: true, dirty: true });
+  });
+
+  it('moving it to another file ends the link', async () => {
+    const a = await gridHolds();
+    const b = await file('b.csv', 'p,q\n');
+    await coord.load(editorAt('ed1', a));
+    await coord.load(editorAt('ed1', b));
+    expect(told()).toMatchObject({ parent: null, ownsDocument: true });
   });
 });

@@ -1076,7 +1076,7 @@ Keep a preview and its editor scrolled to the same place, in both directions.
 
 **Default:** on · **Values:** on · off
 
-Scrolling either panel scrolls the other, block by block, so the paragraph you are editing stays in view in the preview. While the editor's caret is on screen, its line anchors the preview: the preview draws that line's content at the height the line has in the editor, and keeps it there through edits and saves. Once you scroll the caret off screen, the preview follows the editor's top line. Also switched from either panel's header menu, the **Synchronise Scrolling** status-bar button, or the [`preview.toggleSyncScroll`](key-bindings.md#editor) command.
+Scrolling either panel scrolls the other, block by block, so the paragraph you are editing stays in view in the preview. While the editor's caret is on screen, its line anchors the preview: the preview draws that line's content at the height the line has in the editor, and keeps it there through edits and saves. Once you scroll the caret off screen, the preview follows the editor's top line. Resizing the panels keeps both at the same place. Also switched from either panel's header menu, the **Synchronise Scrolling** status-bar button, or the [`preview.toggleSyncScroll`](key-bindings.md#editor) command.
 
 #### Scroll-sync highlight duration
 
@@ -1084,11 +1084,11 @@ Scrolling either panel scrolls the other, block by block, so the paragraph you a
 
 `editor.previews.syncHighlightMs`
 
-How long the highlight shows after Synchronise Scrolling moves a preview or editor. 0 shows none.
+How long the Synchronise Scrolling highlight shows after a scroll or a click. 0 shows none.
 
 **Default:** 1.5 s (1,500 ms) · **Values:** 0 – 10 s, step 0.5 s; 0 – 60,000 ms in the box
 
-How long the soft highlight stays on the place a preview and its editor are in step at after Synchronise Scrolling moves one with the other, in both views, before it fades out. `0` shows no highlight at all. A visual guide only: scrolling is kept in step either way.
+How long the soft highlight stays on the place a preview and its editor are in step at after Synchronise Scrolling moves one with the other, in both views, before it fades out. Click a line in the editor and the same highlight marks that line and its content in the preview. Clicking a cell or row number in a CSV preview marks the row and its line in the editor, which scrolls if the line is out of view. Moving either view with the keyboard keeps them in step and shows no highlight. `0` shows no highlight at all. A visual guide only: scrolling is kept in step either way.
 
 #### Markdown
 
@@ -1812,7 +1812,8 @@ alone; nothing checks that it exists before it is drawn.
 loopback address opens in the system browser; a file in the project opens in throng, in a preview or
 an editor by that file type's default open action under [Previews](#previews), and always an editor
 when the link names a line and column; a folder, a network path, a `file:` URL and anything else on
-disk is shown in OS Explorer; and an allowed protocol goes to its own handler. **A click never runs a
+disk is shown in OS Explorer; and an allowed protocol goes to its own handler. When nothing exists at
+the location, throng shows a notice and opens nothing. **A click never runs a
 file and never opens one in its default program.** For that, choose *Open in OS
 Default Program* or, for an executable, *Open Program* from the Link menu. *Find in File Explorer* on
 the Link menu selects a linked file or folder in throng's own File Explorer; it is offered once the link
@@ -1877,7 +1878,7 @@ Extensions that mark where a path with spaces ends, in terminals and editors.
 
 **Default:** The extensions throng ships with · **Values:** A list, each with or without its leading dot, any case; may be empty
 
-A program often prints a path with spaces without quoting it, such as `D:\My Files\report final.pdf`. throng reads such a path as one link up to an extension in this list, so the whole path is clickable rather than only `D:\My`. A path in brackets or quotes ends at one too when only words follow it, so `(D:\My Files\report.pdf, see page 2)` links only the path. A folder whose name ends in one, such as `"D:\Node.js Projects\app"`, stays part of the path, and brackets or quotes around a path with no such extension still hold the whole of it. Each entry is taken with or without its leading dot, and in any case. An empty list means an unquoted path ends at its first space. Once you have edited it, extensions added in a later release do not appear in it.
+A program often prints a path with spaces without quoting it, such as `D:\My Files\report final.pdf`. throng reads such a path as one link up to an extension in this list, so the whole path is clickable rather than only `D:\My`. A path in brackets or quotes ends at one too when only words follow it, so `(D:\My Files\report.pdf, see page 2)` links only the path. A folder whose name ends in one, such as `"D:\Node.js Projects\app"`, stays part of the path, and brackets or quotes around a path with no such extension still hold the whole of it. Each entry is taken with or without its leading dot, and in any case. An empty list means an unquoted path ends at its first space. A space with a backslash before it, as bash writes one (`/data/My\ Files/notes`), is part of the path whatever the list holds. Once you have edited it, extensions added in a later release do not appear in it.
 
 ### Navigation
 

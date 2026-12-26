@@ -116,3 +116,28 @@ describe('stepping out one mode', () => {
     expect(document.activeElement).toBe(parts.frame1);
   });
 });
+
+// 083 slice 1 MT-11 — the fifth mode: a terminal's Select Text or a preview's caret, marked on its element.
+describe('Caret Selection Mode', () => {
+  it('is the mode inside a marked element, and stepping out leaves it through its own exit', async () => {
+    const { enterCaretSelection } = await import('../../src/renderer/common/caret-selection.js');
+    const host = document.createElement('div');
+    host.setAttribute('data-panel-host', 'caret-p');
+    const text = document.createElement('textarea');
+    host.append(text);
+    document.body.append(host);
+    text.focus();
+    expect(keyboardModeOf(text)).toBe('panelBody');
+    let left = 0;
+    const leave = enterCaretSelection(host, () => {
+      left += 1;
+      leave();
+    });
+    expect(keyboardModeOf(text)).toBe('caretSelection');
+    expect(stepOutOneMode()).toBe(true);
+    expect(left).toBe(1);
+    expect(keyboardModeOf(text)).toBe('panelBody');
+    expect(document.activeElement).toBe(text);
+    host.remove();
+  });
+});

@@ -18,6 +18,7 @@ import { formatGrouped, sourceOf } from '@throng/core';
 import { IconButton } from '../../../common/icon-button.js';
 import { PreviewBodyBanner } from '../../preview-banner-slot.js';
 import type { BlockedKind, BlockedResource } from './html-sanitise.js';
+import { NEEDS_DAEMON } from '../../../common/daemon-link.js';
 
 /** The global preference the notice names, as Preferences' search finds it. */
 export const SAFE_SOURCES_SETTING = 'editor.previews.providers.html.safeSources';
@@ -115,6 +116,7 @@ export function BlockedResourcesNotice({ panelId, blocked, onAllow }: Props): Re
                     className="panel-failure__control" // #787 — drawn like every banner control
                     onClick={() => onAllow(source)}
                     testId={`preview-html-blocked-allow-${panelId}`}
+                    dataAttrs={NEEDS_DAEMON}
                   />
                 ) : null}
               </div>

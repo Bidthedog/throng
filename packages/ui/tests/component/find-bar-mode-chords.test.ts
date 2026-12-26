@@ -25,6 +25,7 @@ function controller(kind: FindPanelKind): SearchController {
   const base = {
     seedFromSelection: () => '',
     restore: () => NONE,
+    refresh: () => NONE,
     currentFrom: () => null,
     setQuery: () => NONE,
     findNext: () => NONE,

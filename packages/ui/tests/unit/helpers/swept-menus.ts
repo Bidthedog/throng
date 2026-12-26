@@ -49,7 +49,7 @@ export const ALL_BOUND: Keybindings = {
 };
 export const bound = (id: ActionId): string => firstBinding(ALL_BOUND, id)!;
 
-export const FIXED_KEYS: readonly FixedShortcut[] = ['cut', 'copy', 'paste', 'selectAll', 'undo', 'redo'];
+export const FIXED_KEYS: readonly FixedShortcut[] = ['cut', 'copy', 'paste', 'selectAll', 'selectRow', 'selectColumn', 'undo', 'redo'];
 
 /** What a shown key may be: a live binding, or a key a surface handles itself (rule 4). */
 export const SHOWABLE = new Set<string>([
@@ -228,7 +228,7 @@ export const csv = (target: CsvGridMenuArgs['target'], copied: CsvGridMenuArgs['
     actions: new Proxy({} as CsvGridMenuArgs['actions'], { get: () => noop }),
   });
 export const sheet = (target: CsvGridMenuArgs['target']): MenuAction[] =>
-  spreadsheetMenu({ target, sel: target.kind === 'corner' ? everyCell : gridSel, rowCount: 5, colCount: 5, keybindings: ALL_BOUND, copyFormat: 'rich', toggles: GRID_TOGGLES, actions: { copy: noop, selectAll: noop, goToRow: noop, columnWidth: noop, resetWidth: noop, fitColumns: noop } });
+  spreadsheetMenu({ target, sel: target.kind === 'corner' ? everyCell : gridSel, rowCount: 5, colCount: 5, keybindings: ALL_BOUND, copyFormat: 'rich', toggles: GRID_TOGGLES, sheets: [{ name: 'Data', current: true }, { name: 'Notes', current: false }], actions: { copy: noop, selectAll: noop, goToRow: noop, showSheet: noop, columnWidth: noop, resetWidth: noop, fitColumns: noop } });
 
 export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
   { name: 'Explorer file', build: () => explorer('file', 'src/app.ts') },
@@ -273,12 +273,15 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
     build: () =>
       tabContextMenu({
         tabId: 't1',
+        tabName: 'One',
         destroyTabDisabled: false,
         destroyOthersDisabled: false,
         stepDisabled: false,
+      moveLeftDisabled: false,
+      moveRightDisabled: false,
         detach: { subWorkspaces: [{ id: 's1', name: 'Sub One' }], detachToNew: noop, syncToExisting: noop },
         keybindings: ALL_BOUND,
-        actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop },
+        actions: { rename: noop, destroyTab: noop, destroyOthers: noop, step: noop, move: noop },
       }),
   },
   { name: 'Split button', build: () => splitMenuItems('p1', ALL_BOUND, noop) },
@@ -290,7 +293,10 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
         findChord: bound('search.find'),
         // 083 re-plan row 15: Paste shows `terminal.paste`'s live chord, no longer the fixed Ctrl+V.
         pasteChord: bound('terminal.paste'),
-        actions: { copySelection: noop, paste: noop, find: noop },
+        links: ['https://example.com', 'src/app.ts:42'],
+        copyChord: bound('terminal.copy'),
+        selectChord: bound('terminal.selectionMode'),
+        actions: { copySelection: noop, paste: noop, find: noop, openLink: noop, selectText: noop },
       }),
   },
   {
@@ -312,8 +318,19 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
         },
       }),
   },
-  { name: 'Preview body', build: () => preview({ fold: previewFold(false), frontMatter: { on: true, toggle: noop } }) },
-  { name: 'Preview body', build: () => preview({ fold: previewFold(true) }) },
+  {
+    name: 'Preview body',
+    build: () =>
+      preview({
+        fold: previewFold(false),
+        frontMatter: { on: true, toggle: noop },
+        caretSelection: { on: false, toggle: noop, chord: bound('preview.caretBrowsing') },
+      }),
+  },
+  {
+    name: 'Preview body',
+    build: () => preview({ fold: previewFold(true), caretSelection: { on: true, toggle: noop, chord: bound('preview.caretBrowsing') } }),
+  },
   {
     name: 'Preview body',
     build: () =>
@@ -336,7 +353,12 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
     name: 'Project',
     build: () =>
       projectMenu({
+        name: 'api',
         loaded: true,
+        canMoveUp: true,
+        canMoveDown: true,
+        onMoveUp: noop,
+        onMoveDown: noop,
         defaultAction: 'keepRunning',
         onEdit: noop,
         onRename: noop,
@@ -356,7 +378,7 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
     build: () =>
       categoryMenu({ isDefault: false, minimised: false, canMoveUp: true, canMoveDown: true, onRename: noop, onDelete: noop, onToggleMinimised: noop, onMoveUp: noop, onMoveDown: noop }),
   },
-  { name: 'Sub-workspace', build: () => subWorkspaceMenu({ onOpen: noop, onRename: noop, onChangeColour: noop, onDestroy: noop }) },
+  { name: 'Sub-workspace', build: () => subWorkspaceMenu({ name: 'Backend', onOpen: noop, onRename: noop, onChangeColour: noop, onDestroy: noop, canMoveUp: true, canMoveDown: true, onMoveUp: noop, onMoveDown: noop }) },
   { name: 'Notifications panel', build: () => buildPanelMenu({ order: 'newest', onSetOrder: noop, onDismissAll: noop, minimised: false, onToggleMinimise: noop, hasEntries: true }) },
   {
     name: 'Notification',

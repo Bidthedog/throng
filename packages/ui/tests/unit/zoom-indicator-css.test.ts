@@ -1,5 +1,5 @@
 /**
- * #486 — the zoom indicator's declared rule: top-right, above the content, out of the pointer's way, fading in
+ * #486 — the zoom indicator's declared rule: bottom-left, above the content, out of the pointer's way, fading in
  * fast and out slowly. Its cue is `component/zoom-indicator.test.ts`'s.
  *
  * Layer: unit — jsdom applies no stylesheet, so the declared rule is what a test can hold; how it looks is
@@ -20,11 +20,15 @@ function rule(selector: string): string {
 }
 
 describe('.zoom-indicator', () => {
-  it('sits top-right, above the content, out of the pointer’s way, and fades in fast and out slowly', () => {
+  it('sits bottom-left, clear of a horizontal scrollbar, above the content, out of the pointer’s way, and fades in fast and out slowly', () => {
     const base = rule('.zoom-indicator');
     expect(base).toMatch(/position:\s*absolute/);
-    expect(base).toMatch(/top:\s*\d+px/);
-    expect(base).toMatch(/right:\s*\d+px/);
+    // The find bar takes the top-right and the view controls the top-left.
+    expect(base).toMatch(/bottom:\s*calc\(var\(--throng-size-scrollbar, 12px\) \+ \d+px\)/);
+    expect(base).toMatch(/left:\s*\d+px/);
+    expect(base).not.toMatch(/(top|right):/);
+    // A panel's own stands clear of the status bar drawn at the foot of its body.
+    expect(rule('.panel-box__zoom-anchor > .zoom-indicator')).toMatch(/bottom:\s*calc\(22px \+ var\(--throng-size-scrollbar, 12px\) \+ \d+px\)/);
     expect(base).toMatch(/pointer-events:\s*none/);
     expect(base).toMatch(/opacity:\s*0/);
     const shown = rule('.zoom-indicator--shown');

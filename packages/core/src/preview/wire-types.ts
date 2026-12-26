@@ -74,7 +74,8 @@ export interface PreviewUpdate {
   assetRevision?: number;
   /**
    * 073 data-model §3 — the run follows a document the preview itself opened (a CSV Preview Editor's grid
-   * document): `parent` is `null` because no editor holds it, and `dirty` is that document's. Absent = false.
+   * document), and `dirty` is that document's. `parent` is the first editor that joined it, or `null` while none has.
+   * Absent = false.
    */
   ownsDocument?: boolean;
 }

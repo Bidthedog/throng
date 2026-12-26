@@ -157,6 +157,7 @@ export function linkMenuActions(
     label: item.label,
     section: item.section,
     disabled: item.disabled,
+    needsDaemon: item.id === 'openInNew', // it makes a panel
     ...(iconOf(item.id) !== undefined ? { icon: iconOf(item.id) } : {}),
     ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
     ...(item.disabled

@@ -25,6 +25,15 @@ export interface TerminalContentMenuActions {
   paste: () => void;
   /** v1 review (#732) — open this terminal's find bar (`search.find`). Absent draws no Find row. */
   find?: () => void;
+  /** 083 slice 1 row 12 — start the keyboard selection (`terminal.selectionMode`). Absent draws no Enter Caret Selection Mode row. */
+  selectText?: () => void;
+  /**
+   * Leave the keyboard selection: `clear` as Esc leaves it, else keeping the selection, as focus leaving does. Called
+   * only while {@link TerminalContentMenuArgs.selectTextOn}.
+   */
+  leaveSelectText?: (clear: boolean) => void;
+  /** 083 slice 1 row 11 — open the `index`th of `links`, as a Ctrl+click on it would (#442). */
+  openLink?: (index: number) => void;
 }
 
 /** 076 FR-005 — one status-bar toggle as its menu item: the label, the resolved value, the chord and the flip. */
@@ -44,11 +53,58 @@ export interface TerminalContentMenuArgs {
   findChord?: string;
   /** The chord `terminal.paste` is bound to right now, or undefined when it is unbound. */
   pasteChord?: string;
+  /** The chord `terminal.copy` is bound to right now (083 slice 1 row 12), or undefined when it is unbound. */
+  copyChord?: string;
+  /** The chord `terminal.selectionMode` is bound to right now, or undefined when it is unbound. */
+  selectChord?: string;
+  /** 083 slice 1 row 11 — the links marked in view, by their text; none draws no Links row. */
+  links?: readonly string[];
+  /** Select Text is on: a right-click keeps it (MT-11), so the menu can open in the mode. */
+  selectTextOn?: boolean;
   actions: TerminalContentMenuActions;
 }
 
 export function terminalContentMenu(args: TerminalContentMenuArgs): MenuAction[] {
-  const { selection, actions } = args;
+  const { selection } = args;
+  /*
+   * The maintainer, on MT-11: "right-click should keep the mode and selection". A menu opened in Select Text leaves
+   * the mode in the state its row implies: Copy copies the marked text and leaves, as the mode's own copy keys do;
+   * Leave Caret Selection Mode leaves as Esc does; every other row leaves it, keeping the selection, before it acts,
+   * since none of them is a step of the selection.
+   */
+  const marking = args.selectTextOn === true && args.actions.leaveSelectText !== undefined;
+  const leave = (clear: boolean): void => {
+    if (marking) args.actions.leaveSelectText?.(clear);
+  };
+  const actions: TerminalContentMenuActions = marking
+    ? {
+        ...args.actions,
+        copySelection: () => {
+          args.actions.copySelection();
+          leave(true);
+        },
+        paste: () => {
+          leave(false);
+          args.actions.paste();
+        },
+        ...(args.actions.find === undefined
+          ? {}
+          : {
+              find: () => {
+                leave(false);
+                args.actions.find?.();
+              },
+            }),
+        ...(args.actions.openLink === undefined
+          ? {}
+          : {
+              openLink: (i: number) => {
+                leave(false);
+                args.actions.openLink?.(i);
+              },
+            }),
+      }
+    : args.actions;
 
   const items: MenuAction[] = [];
 
@@ -57,9 +113,32 @@ export function terminalContentMenu(args: TerminalContentMenuArgs): MenuAction[]
     icon: 'copy',
     section: 'content',
     disabled: selection.length === 0,
+    // 083 slice 1 row 12: `terminal.copy` (Ctrl+Shift+C; Cmd+C on macOS), taken only while text is selected.
+    shortcut: args.copyChord,
     onClick: () => actions.copySelection(),
   });
+  if (marking) {
+    items.push({
+      // As a preview's body menu reads while its caret is on (`preview/content-menu.ts`).
+      label: 'Leave Caret Selection Mode',
+      icon: 'selectAll',
+      section: 'content',
+      shortcut: args.selectChord,
+      onClick: () => leave(true),
+    });
+  } else if (actions.selectText !== undefined) {
+    const selectText = actions.selectText;
+    items.push({
+      // MT-10/11 feedback — named for the mode it enters, as a preview's body menu names it (`preview/content-menu.ts`).
+      label: 'Enter Caret Selection Mode',
+      icon: 'selectAll',
+      section: 'content',
+      shortcut: args.selectChord,
+      onClick: () => selectText(),
+    });
+  }
   items.push({
+    needsDaemon: true,
     label: 'Paste',
     icon: 'paste',
     section: 'content',
@@ -86,6 +165,21 @@ export function terminalContentMenu(args: TerminalContentMenuArgs): MenuAction[]
       group: 'search',
       shortcut: args.findChord,
       onClick: () => find(),
+    });
+  }
+
+  /*
+   * 083 slice 1 row 11 — the keyboard's route to a link: the Link menu opens only over a hovered link, so the body menu
+   * lists the links in view, and choosing one opens it (#442; it used to open that link's menu). Navigate, as Go to
+   * Row… is on a grid.
+   */
+  const links = args.links ?? [];
+  if (links.length > 0 && actions.openLink !== undefined) {
+    const open = actions.openLink;
+    items.push({
+      label: 'Links',
+      section: 'navigate',
+      submenu: links.map((label, i) => ({ label, section: 'navigate' as const, onClick: () => open(i) })),
     });
   }
 

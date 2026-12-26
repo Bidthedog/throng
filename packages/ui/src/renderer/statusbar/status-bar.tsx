@@ -47,3 +47,18 @@ export function StatusBar(): ReactElement {
     </footer>
   );
 }
+
+/**
+ * A sub-workspace window's status bar: the keyboard mode pill, centred as in the main window. The window has no
+ * project of its own and no daemon indicator or resource readout to repeat, so the two sides are empty (083 manual
+ * test: the mode was shown only in the main window).
+ */
+export function SubWorkspaceStatusBar(): ReactElement {
+  return (
+    <footer className="throng-status-bar" data-testid="status-bar" data-tab-group="status-bar">
+      <span className="throng-status-bar__left" />
+      <KeyboardModePill />
+      <span className="throng-status-bar__right" />
+    </footer>
+  );
+}

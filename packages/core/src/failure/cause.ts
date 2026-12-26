@@ -198,6 +198,13 @@ export interface CauseMessageOptions {
  * non-deterministic order — so the same fault would read differently run to run and FR-015 could
  * never be guaranteed. Five causes, five sentences.
  */
+/**
+ * What every notice about a daemon throng cannot reach says, stopped or not answering: one sentence, naming the one
+ * control that restarts it (#860 hand test).
+ */
+export const DAEMON_DOWN_MESSAGE =
+  "throng can’t reach its daemon, so nothing that needs it will work. Click the red daemon status at the right of the main window’s status bar to restart it.";
+
 export function causeMessage(cause: FailureCause, opts: CauseMessageOptions = {}): string {
   const { subject, holder } = cause;
   // "It" where the heading has already said which — the sentence is otherwise character-identical,
@@ -219,7 +226,7 @@ export function causeMessage(cause: FailureCause, opts: CauseMessageOptions = {}
     case 'daemon-stopped':
       // No subject in this sentence at all: the daemon is named because it IS the subject, and a
       // notice about it presents `{ kind: 'none' }` — there is no daemon member of `NoticeSubject`.
-      return `throng's daemon has stopped. Restart it from the status bar to continue.`;
+      return DAEMON_DOWN_MESSAGE;
     case 'privacy-withheld':
       // Names the protected folder, never the path below it (FR-017), and where the user allows it.
       return `${it} is a folder macOS has not let throng open. Allow throng in System Settings, under Privacy & Security, Files & Folders.`;
@@ -330,11 +337,15 @@ export function isDaemonTimeout(raw: string): boolean {
   return /\bRPC "[^"]+" timed out\s*$/.test(raw.trim());
 }
 
-/** What a notice says for {@link isDaemonTimeout}: one sentence for every surface, so the wording lives here. */
-export const DAEMON_TIMEOUT_MESSAGE = "throng's background service did not answer in time. Try again in a moment.";
+/**
+ * What a notice says for {@link isDaemonTimeout}. A call that ran out of time has been sent twice by then (#860), and
+ * the status bar's daemon status has turned red, so it says what the stopped daemon's notice says, under the same key:
+ * the user meets one notice about the daemon, whichever way it went (#860 hand test).
+ */
+export const DAEMON_TIMEOUT_MESSAGE = DAEMON_DOWN_MESSAGE;
 
-/** One stall fails every call made during it: one key, so they raise one notice. */
-export const DAEMON_TIMEOUT_CAUSE_KEY = 'daemon-timeout:throng';
+/** Every call that cannot reach the daemon, stopped or stalled, raises the one notice. */
+export const DAEMON_TIMEOUT_CAUSE_KEY = 'daemon-stopped:throng';
 
 export function isTransportFailure(raw: string): boolean {
   const text = raw.trim();

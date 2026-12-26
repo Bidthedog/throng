@@ -88,6 +88,17 @@ export function publishSyncMark(editorId: string, line: number, fadeMs: number =
   );
 }
 
+/**
+ * The reader clicked `line` in the editor: mark it now. There is no scroll to wait out, and a centre mark still waiting
+ * for an earlier scroll to settle is dropped, so it cannot replace the line clicked.
+ */
+export function flashSyncMark(editorId: string, line: number, fadeMs: number = SYNC_MARK_FADE_MS): void {
+  const waiting = quietTimers.get(editorId);
+  if (waiting !== undefined) clearTimeout(waiting);
+  quietTimers.delete(editorId);
+  publishSyncMark(editorId, line, fadeMs);
+}
+
 /** Drop the pair's mark at once — sync stopped, or a view went. */
 export function clearSyncMark(editorId: string): void {
   stopTimers(editorId);

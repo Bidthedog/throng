@@ -106,11 +106,12 @@ describe('describeOpenInTargets — a file already open (060 FR-045)', () => {
     expect(byKind(targets, 'new')).toHaveLength(0);
   });
 
-  it('draws Current Editor first, and keeps every other tab drawn but disabled', () => {
+  it('draws Current Editor first, and keeps New Tab and every other tab drawn but disabled', () => {
     const targets = describeOpenInTargets(
       facts({ alreadyOpen: true, otherTabs: [{ id: 'tab-2', title: 'Docs' }] }),
     );
-    expect(targets.map((t) => t.kind)).toEqual(['current', 'tab']);
+    expect(targets.map((t) => t.kind)).toEqual(['current', 'newTab', 'tab']);
+    expect(byKind(targets, 'newTab').map((t) => t.disabled)).toEqual([true]);
     expect(byKind(targets, 'tab').map((t) => t.disabled)).toEqual([true]);
   });
 });
@@ -124,16 +125,15 @@ describe('describeOpenInTargets — no active tab', () => {
   });
 });
 
-describe('describeOpenInTargets — Other Tab (006 FR-030)', () => {
-  it('is absent, not disabled, when there is no other tab', () => {
-    /*
-     * The one place Constitution VI's split lands on ABSENT. A control that is temporarily
-     * unavailable is drawn and disabled; one that is structurally meaningless is not drawn — and a
-     * flyout naming a SET is meaningless over an empty set. Asserted at both levels, because the
-     * menu row is what the user sees and the target list is what decides it.
-     */
-    expect(byKind(describeOpenInTargets(facts()), 'tab')).toHaveLength(0);
-    expect(openInMenuActions(describeOpenInTargets(facts()), () => undefined)).toHaveLength(2);
+describe('describeOpenInTargets — Tab', () => {
+  it('offers New Tab with no other tab, so the Tab flyout is never empty', () => {
+    // Maintainer, 2026-12-17: the flyout is "Tab", holding New Tab and then the other tabs.
+    const targets = describeOpenInTargets(facts());
+    expect(byKind(targets, 'tab')).toHaveLength(0);
+    expect(one(targets, 'newTab')).toMatchObject({ label: 'New Tab', disabled: false });
+    const rows = openInMenuActions(targets, () => undefined);
+    expect(rows.map((r) => r.label)).toEqual(['Last Active Editor (Scratch)', 'New Editor', 'Tab']);
+    expect(rows.at(-1)?.submenu?.map((r) => r.label)).toEqual(['New Tab']);
   });
 
   it('lists every other tab, in layout order, carrying its own id', () => {
@@ -165,13 +165,14 @@ describe('openInMenuActions — the rows the two menus share', () => {
   const withTabs = (): OpenInTarget[] =>
     describeOpenInTargets(facts({ otherTabs: [{ id: 'tab-2', title: 'Docs' }] }));
 
-  it('draws the two editor targets then the Other Tab parent, in that order', () => {
+  it('draws the two editor targets then the Tab parent, New Tab first in it', () => {
     const rows = openInMenuActions(withTabs(), () => undefined);
     expect(rows.map((r) => r.label)).toEqual([
       'Last Active Editor (Scratch)',
       'New Editor',
-      'Other Tab',
+      'Tab',
     ]);
+    expect(rows.at(-1)?.submenu?.map((r) => r.label)).toEqual(['New Tab', 'Docs']);
   });
 
   it('puts every row in the navigate section, so the flyout derives no divider', () => {
@@ -202,6 +203,9 @@ describe('openInMenuActions — the rows the two menus share', () => {
     expect(pick).toHaveBeenCalledWith(expect.objectContaining({ kind: 'new' }));
 
     rows.at(-1)?.submenu?.[0]?.onClick?.();
+    expect(pick).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'newTab' }));
+
+    rows.at(-1)?.submenu?.[1]?.onClick?.();
     expect(pick).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'tab', tabId: 'tab-2' }));
   });
 
@@ -210,9 +214,9 @@ describe('openInMenuActions — the rows the two menus share', () => {
       describeOpenInTargets(facts({ alreadyOpen: true, otherTabs: [{ id: 'tab-2', title: 'Docs' }] })),
       () => undefined,
     );
-    expect(rows.map((r) => r.label)).toEqual(['Current Editor', 'Other Tab']);
+    expect(rows.map((r) => r.label)).toEqual(['Current Editor', 'Tab']);
     expect(rows[0]?.disabled).toBe(false);
-    expect(rows.at(-1)?.submenu?.[0]?.disabled).toBe(true);
+    expect(rows.at(-1)?.submenu?.map((r) => r.disabled)).toEqual([true, true]);
   });
 
   it('hands Current Editor back as its own kind (060 FR-045)', () => {

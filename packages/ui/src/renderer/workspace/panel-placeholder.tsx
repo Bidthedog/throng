@@ -1,6 +1,7 @@
 import { enterPanel } from './panel-frame.js';
 import { enterPanelLevel, isBodyStop, panelBody, panelChrome } from '../common/panel-chrome.js';
 import { workspaceArrow, workspaceNavigator } from '../common/keyboard-mode.js';
+import { focusActiveFrameAfterClose } from './panel-focus.js';
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { dragFromNonInteractive } from './drag-handle.js';
@@ -61,6 +62,7 @@ import { useProjects } from '../state/projects-store.js';
 import { useServices } from '../composition-root.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { panelFailureText } from '../common/notice-text.js';
+import { DRAG_NEEDS_DAEMON, NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
 import { bannerRaisedAt, retryPanelFailure } from '../common/panel-failure-banner.js';
 import { panelSubject, usePanelPlace } from '../common/panel-subject.js';
 import { useCopyToClipboard } from '../common/use-copy.js';
@@ -69,6 +71,7 @@ import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { previewEditorOpen } from '../editor/editor-open.js';
 import { requestRedraw } from '../terminal/redraw.js';
 import { focusTerminal } from '../terminal/focus-registry.js';
+import { focusPanelOnPress } from './press-focus.js';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
 import { PanelHeaderMark } from '../attention/holder-marks.js';
@@ -420,9 +423,16 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
   // context menu. A confirmation is shown only when the Panel hosts a live
   // terminal; a plain/empty Panel is removed immediately.
   const destroyPanel = async (): Promise<void> => {
+    // Refused before anything is asked. Asked again once the dialogs are answered (below): a daemon that went while one
+    // was open must not cost the panel its text and session when the panel then stays.
+    if (refuseWhileDaemonDown()) return;
     // The name every prompt and confirm below gives the panel: what its header shows, never the stored fallback title
     // ("Blank Panel 3"), which the reader cannot find on screen (MT-16 / MT-107 walk-through, 2026-11-21).
     const shownName = fullTitle;
+    // Read before any prompt takes focus: a close from inside the panel (its ✕ from the keyboard, the destroy chord)
+    // takes the focused control with it, so focus is handed to the panel left active once this one has gone.
+    const focusWasHere =
+      document.querySelector(`[data-panel-host="${CSS.escape(panel.id)}"]`)?.contains(document.activeElement) === true;
     // #852 — read before any prompt takes focus: is the user somewhere else (the File Explorer, the Projects pane)
     // while this, the active panel, closes? Then the panel the close leaves active is not somewhere they went.
     const closedFromElsewhere = isActive && getActivePane() !== 'workspace';
@@ -489,7 +499,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         cancelLabel: 'Cancel',
         danger: true,
       });
-      if (!ok) return;
+      if (!ok || refuseWhileDaemonDown()) return;
       if (killsSession && panelHasLiveTerminal(panel.id)) {
         void window.throng?.terminal?.kill?.(panel.id);
         clearTerminalViewState(panel.id); // the session is gone — don't leak its saved scroll/selection
@@ -549,6 +559,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       });
       if (!sure) return;
     }
+    if (refuseWhileDaemonDown()) return;
     // Destroying a Terminal Panel terminates its live session once (FR-018) — but a
     // LOCAL sub-workspace destroy of a CLONED project Panel leaves the shared session
     // running (only this view detaches, FR-021); `killsSession` captures that.
@@ -606,6 +617,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
     if (!inSubWorkspace && totalPanels <= 1) ws.clearPanelType(panel.id);
     if (closedFromElsewhere) passNextActiveFileChange();
     ws.removePanel(panel.id);
+    if (focusWasHere) focusActiveFrameAfterClose(panel.id);
     // Cascade to the sub-workspaces ONLY when destroying from the project (FR-026).
     // A sub-workspace destroy stays local (no broadcast → the project is untouched).
     if (!inSubWorkspace) window.throng?.panel?.notifyDestroyed?.(panel.id);
@@ -628,6 +640,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
    * `panel.toggleFlag` chord run these two.
    */
   const flagThisPanel = (): void => {
+    if (refuseWhileDaemonDown()) return; // the daemon keeps the flag
     window.throng?.attention?.flag({
       panelId: panel.id,
       projectId: panel.originProjectId,
@@ -636,7 +649,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
       projectName: place?.project ?? '',
     });
   };
-  const unflagThisPanel = (): void => window.throng?.attention?.unflag?.(panel.id);
+  const unflagThisPanel = (): void => {
+    if (!refuseWhileDaemonDown()) window.throng?.attention?.unflag?.(panel.id);
+  };
   // Read through a ref, so the chord acts on the mark and place as they are when it is pressed.
   const toggleFlagRef = useRef<() => void>(() => {});
   toggleFlagRef.current = attentionMark !== null ? unflagThisPanel : flagThisPanel;
@@ -726,6 +741,9 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
          * the textarea holds focus before the keydown that follows the click can be dispatched.
          */
         if (panel.kind === 'terminal') focusTerminal(panel.id);
+        // MT-08 — any button, and a press a handler prevented (a diagram's middle-button pan), gives the panel focus
+        // too, so Ctrl+wheel and every key after it act on the panel now active.
+        focusPanelOnPress(e.currentTarget, e.target, panel.id, e.button, e.defaultPrevented);
       }}
       /*
        * 074 FR-083a (2026-11-19) — a press INSIDE a frame (an HTML preview's sandboxed page) never reaches this
@@ -1059,6 +1077,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         // The panel's header is a stop of its own in panel focus: Left and Right move between its buttons, and Tab moves
         // on to the body and the status bar (`common/panel-chrome.ts`).
         {...panelChrome('head', panel.id)}
+        {...DRAG_NEEDS_DAEMON}
       >
         {/* Panel-type marker (012): a small themeable icon at the head of the title,
             replacing the former "TERMINAL/EDITOR PANEL" text pill. The type and
@@ -1240,6 +1259,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             disabled={tabModal}
             className=""
             testId={`panel-add-${panel.id}`}
+            dataAttrs={NEEDS_DAEMON}
             ariaHasPopup="menu"
             // The provider closes an open menu on any `pointerdown`, before this click — so a click on
             // the + while its menu is open would close and reopen it. Remember whether one was open when
@@ -1277,7 +1297,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
             testId={`panel-close-${panel.id}`}
             // #852 — the press changes no focus: the frame's pointer-down passes it by (so the panel is not made active),
             // and the button does not take focus from where it is. It still bubbles, so an open menu closes on it.
-            dataAttrs={{ 'data-panel-close': '' }}
+            dataAttrs={{ 'data-panel-close': '', ...NEEDS_DAEMON }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void destroyPanel()}
           />
@@ -1352,11 +1372,6 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
           ) : null}
         </span>
       </div>
-      {showsZoomIndicator ? (
-        <div className="panel-box__zoom-anchor" inert={modalOpen || undefined} data-panel-modal-inert={panel.id}>
-          <ZoomIndicator percent={zoomFactor(zoomLevel) * 100} cue={zoomCue} testId={`panel-zoom-indicator-${panel.id}`} />
-        </div>
-      ) : null}
       <div
         className="panel-box__body"
         data-testid={`panel-body-${panel.id}`}
@@ -1380,6 +1395,11 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
           <PanelBody panel={panel} tabId={tabId} onDestroy={() => void destroyPanel()} />
         </PanelErrorBoundary>
       </div>
+      {showsZoomIndicator ? (
+        <div className="panel-box__zoom-anchor" inert={modalOpen || undefined} data-panel-modal-inert={panel.id}>
+          <ZoomIndicator percent={zoomFactor(zoomLevel) * 100} cue={zoomCue} testId={`panel-zoom-indicator-${panel.id}`} />
+        </div>
+      ) : null}
       {showZones ? (
         <div className="edge-zones">
           {EDGES.map((edge) => (

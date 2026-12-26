@@ -25,6 +25,7 @@ import {
 } from '../workspace/active-pane.js';
 import { logExpected } from '@throng/core';
 import { trackPending } from '../common/pending-action.js';
+import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 
 /** The pending key of an action on one project's row (`PendingOverlay`). */
 export function projectPendingKey(id: string): string {
@@ -262,6 +263,9 @@ export function ProjectsProvider({
     void refresh();
   }, [refresh]);
 
+  // #860 hand test — a window started while the daemon was down loaded nothing; read the lists again once it answers.
+  useDaemonReconnect(() => void refresh());
+
   // Refresh when ANOTHER window mutates a project (create/rename/recolour/delete),
   // so this window's projects list — and the sub-workspace owner labels derived from
   // it — stay live without a reload.
@@ -291,6 +295,9 @@ export function ProjectsProvider({
       action: () => Promise<unknown>,
       pendingKey: string | null,
     ): Promise<boolean> => {
+      // #860 hand test — every action here needs the daemon: refused before it starts while the daemon is down, and the
+      // daemon status says why.
+      if (refuseWhileDaemonDown()) return false;
       try {
         // #860 — what the action is about (a row, or the list) shows a spinner while the daemon call and its one
         // retry are out. The key is required so a new action cannot leave it out; only an open passes null.
@@ -349,6 +356,7 @@ export function ProjectsProvider({
       clearError: () => fail(null),
       refresh,
       createProject: async (input, opts) => {
+        if (refuseWhileDaemonDown()) return false;
         try {
           const created = await trackPending(PROJECTS_LIST_PENDING_KEY, () => client.create(input));
           fail(null);
@@ -369,7 +377,7 @@ export function ProjectsProvider({
       updateProject: (params) =>
         run('update', projectSubject(params.id), () => client.update(params), projectPendingKey(params.id)),
       deleteProject: async (id) => {
-        await run('delete', projectSubject(id), () => client.remove(id), projectPendingKey(id));
+        if (!(await run('delete', projectSubject(id), () => client.remove(id), projectPendingKey(id)))) return;
         setOpenedId((cur) => (cur === id ? null : cur)); // closing what was open
         setLoadedIds((prev) => {
           if (!prev.has(id)) return prev;
@@ -379,6 +387,8 @@ export function ProjectsProvider({
         });
       },
       switchProject: async (id) => {
+        // Refused before the optimistic open below, so the list does not move to a project it cannot enter.
+        if (refuseWhileDaemonDown()) return;
         /*
          * Optimistic, and REVERTED when the open fails (#212).
          *
@@ -467,6 +477,7 @@ export function ProjectsProvider({
       // the action's own return value, and the caller needs the created category's id (046 FR-053
       // controller ruling — New Category… from a project's menu also moves that project into it).
       createCategory: async (name) => {
+        if (refuseWhileDaemonDown()) return null;
         try {
           const created = await trackPending(PROJECTS_LIST_PENDING_KEY, () => client.createCategory(name));
           fail(null);

@@ -272,6 +272,13 @@ contextBridge.exposeInMainWorld('throng', {
       ipcRenderer.on('throng:daemon:state', h);
       return () => ipcRenderer.removeListener('throng:daemon:state', h);
     },
+    // #860 hand test — how well throng can reach its daemon (green, yellow, red), pushed as it changes.
+    link: () => ipcRenderer.invoke('throng:daemon:link'),
+    onLink: (cb: (s: unknown) => void) => {
+      const h = (_e: unknown, s: unknown): void => cb(s);
+      ipcRenderer.on('throng:daemon:link', h);
+      return () => ipcRenderer.removeListener('throng:daemon:link', h);
+    },
   },
   // Generic JSON-RPC bridge to the daemon (projects.* / workspace.*). Returns a
   // tagged { ok, result } | { ok, error } envelope; the renderer's typed clients
@@ -533,6 +540,14 @@ contextBridge.exposeInMainWorld('throng', {
       ipcRenderer.on('throng:help:cover', handler);
       if (helpCover) cb(helpCover);
       return () => ipcRenderer.removeListener('throng:help:cover', handler);
+    },
+    // 083 — the keyboard's crossings between this toolbar and the guide, and Esc closing the window.
+    focusGuide: (edge: 'first' | 'last') => ipcRenderer.send('throng:help:focusGuide', edge),
+    close: () => ipcRenderer.send('throng:help:close'),
+    onFocusToolbar: (cb: (edge: 'first' | 'last') => void) => {
+      const handler = (_event: unknown, edge: 'first' | 'last'): void => cb(edge);
+      ipcRenderer.on('throng:help:focusToolbar', handler);
+      return () => ipcRenderer.removeListener('throng:help:focusToolbar', handler);
     },
     layout: (top: number) => ipcRenderer.send('throng:help:layout', top),
     ready: () => ipcRenderer.send('throng:help:ready'),

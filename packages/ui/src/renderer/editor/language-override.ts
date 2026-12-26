@@ -10,6 +10,7 @@ import type { DocumentClient } from '../state/document-client.js';
 import { applyLanguage, claimLanguage, effectiveLanguage, setPanelLanguage } from './editor-language.js';
 import { getEditorView } from './editor-views.js';
 import { publishDocumentLanguageChange } from './document-language-events.js';
+import { refuseWhileDaemonDown } from '../common/daemon-link.js';
 
 /** Normalise a path for comparison: forward slashes, lower-cased (Windows is case-insensitive). */
 function normalise(path: string): string {
@@ -51,6 +52,8 @@ export interface SetOverrideArgs {
  */
 export async function setDocumentOverride(args: SetOverrideArgs): Promise<void> {
   const { panelId, projectId, relPath, languageId, documents } = args;
+  // The daemon keeps a project file's language. Refused here, before the text is recoloured, by every route.
+  if (projectId && relPath && refuseWhileDaemonDown()) return;
 
   const view = getEditorView(panelId);
   if (view) {
@@ -96,6 +99,7 @@ export interface ClearOverrideArgs {
  */
 export async function clearDocumentOverride(args: ClearOverrideArgs): Promise<void> {
   const { panelId, projectId, relPath, documents } = args;
+  if (projectId && relPath && refuseWhileDaemonDown()) return;
   if (documents && projectId && relPath) {
     try {
       await documents.setState(projectId, relPath, null);

@@ -133,6 +133,24 @@ phase's detail lives in its own folder, `phases/NN-<name>/`, created when that p
 - Q: Where does a panel move land from each mode? → A: From App, Workspace or Panel Mode, on the neighbour in Workspace
   Mode; from Panel Body Mode, in the neighbour's content, so typing flow is kept.
 
+### Session 2026-12-15
+
+Slice 1's manual test (MT-01 to MT-11), the maintainer's findings and answers.
+
+- Q: Where does focus go when the user switches tabs? → A: To the tab itself, by keyboard and by mouse: a click, Enter
+  on the chip, Next Tab and Previous Tab by chord or menu all leave focus on the new tab's chip, in App Mode, whatever
+  mode the user was in (FR-099, superseding #144's click into the panel).
+- Q: What does a grid cell's Select submenu offer? → A: All (Ctrl+A), Row (Shift+Space) and Column (Ctrl+Space), each
+  showing its key (FR-100).
+- Q: Is there a mode below Panel Body Mode for selecting text? → A: Yes, a fifth mode, **Caret Selection Mode**,
+  covering a preview's caret browsing and the terminal's Select Text. Both are entered with Ctrl+Shift+M (macOS
+  Shift+Cmd+M), the terminal's chord, replacing caret browsing's F7; Esc leaves it for Panel Body Mode. The
+  constitution's 9.9.0 amendment is approved (FR-101, superseding the 2026-12-06 answer's `F7`).
+- Q: How does the user re-centre a panned diagram without the keyboard? → A: A Centre View button on the diagram's view
+  toolbar, its title naming Home (FR-102).
+- Q: What happens at the last sheet of a workbook on Ctrl+PageDown? → A: It wraps round to the first sheet, and
+  Ctrl+PageUp on the first to the last (FR-103).
+
 ## Phases
 
 | Phase | Scope | Holds | Status |
@@ -570,6 +588,156 @@ focus lands on the target, then presses the way back.
   stops from first to last (every link of a PDF, every stop of an HTML page), then the controls again; Shift+Tab
   the other way. Tab past the last control MUST go to the document's first stop, and Shift+Tab before the first
   control to its last. Refines FR-096. Maintainer, 2026-12-06.
+
+- **FR-099**: Every tab switch the user makes (a click on a tab, Enter or Space on its chip, Next Tab or Previous Tab by
+  chord or menu, a tab chosen with the pointer in the tab list) MUST leave focus on that tab's chip, in App Mode,
+  whatever mode focus was in. No panel of the tab may take focus as it remounts. Opening a file into a tab is not a
+  tab switch. Supersedes the click-into-panel behaviour of #144. Maintainer, 2026-12-15.
+- **FR-100**: A CSV or spreadsheet cell's menu MUST offer Select › All, Row and Column, each running the same call as
+  its key (Ctrl+A, Shift+Space, Ctrl+Space) and showing it. A header's menu keeps no Select Row or Select Column.
+  Maintainer, 2026-12-15.
+- **FR-101**: The keyboard MUST have a fifth mode, **Caret Selection Mode**, one below Panel Body Mode: a caret the keys
+  move through a preview's or a terminal's text, Shift with them selecting. `preview.caretBrowsing` and
+  `terminal.selectionMode` MUST both default to Ctrl+Shift+M (macOS Shift+Cmd+M); Esc and Select panel MUST leave the
+  mode for Panel Body Mode with focus where it was and the selection kept, and the status bar MUST name the mode. The
+  caret MUST be visible in every preview that offers it, a PDF's transparent text layer included. Supersedes the
+  2026-12-06 answer's `F7`. Maintainer, 2026-12-15.
+- **FR-102**: A diagram's or picture's view toolbar MUST offer Centre View where the arrows pan the drawing, running the
+  same call as Home and naming Home in its title. Maintainer, 2026-12-15.
+- **FR-103**: Ctrl+PageDown on a workbook's last sheet MUST show its first, and Ctrl+PageUp on the first its last.
+  Maintainer, 2026-12-15.
+- **FR-104**: Below a PDF's least readable zoom (50%), a drag and Caret Selection Mode MUST still select text: the page
+  the pointer comes over MUST lay its text layer out, and every painted page MUST while Caret Selection Mode is on.
+  Scrolling at that zoom still lays out none. Supersedes in part 074 FR-065e's "only at a view zoom of 50% or more",
+  which left nothing to select below it. Maintainer, 2026-12-16.
+- **FR-105**: A PDF page with nothing drawn yet MUST show its spinner from 150 ms after it comes near the view, while the
+  scroll still moves and at any zoom or page layout, centred in the part of the page the panel shows. A page MUST fade
+  in briefly when it is first drawn, except for a reader who asked for reduced motion, and MUST NOT when it redraws.
+  Supersedes in part 074 FR-065c's delay from the start of the page's paint and its centring in the placeholder.
+  Maintainer, 2026-12-20.
+- **FR-106**: The zoom percentage of a panel or drawing MUST show in the bottom-left corner of what zoomed, above its
+  status bar and horizontal scrollbar, so the find bar neither covers it nor sits under it. Supersedes the top-right
+  corner of 054 FR-046n and 074 FR-031g. Maintainer, 2026-12-20.
+- **FR-107**: A panel with a find session MUST be searched again as it becomes the active panel, its count and matches
+  those of the content it has now, without scrolling it. Supersedes in part 043 FR-002's "restore that session
+  unchanged": the term, replacement and modes are unchanged, the results are not when the content is not. Maintainer,
+  2026-12-20.
+- **FR-108**: In a CSV or spreadsheet grid, dragging the resize edge of one of several selected columns MUST give every
+  selected column the width it is dragged to, as Column Width… does (073 FR-011a). An edge outside the selection sizes
+  its own column alone. Maintainer, 2026-12-20.
+- **FR-109**: In a CSV or spreadsheet grid, the outline of a match MUST NOT show over a part the grid holds still: the
+  column letters, the row numbers, the locked first row and the locked first column. An outline partly behind one MUST
+  be cut at its edge, and a match inside a locked cell MUST keep its whole outline.
+- **FR-110**: A CSV or spreadsheet grid scrolled past the rows or columns it has drawn (its scrollbar dragged, a jump)
+  MUST draw where it lands before the browser paints that scroll, so no empty grid shows. A scroll within what is drawn
+  keeps its batching (073 SC-009).
+- **FR-111**: In a CSV or spreadsheet grid, Find MUST put its current match in the middle of the view, across and down,
+  each time it moves to one, a match already in view included. The middle is that of the area the header, the row numbers
+  and a locked first row and column leave. Where that would hide the start of the match's cell and the match still shows
+  beside the start, the cell's start stays at the edge of that area instead. The grid goes no further than its ends, and
+  a match in the locked row or column moves nothing on that axis. The arrow keys still scroll the least distance.
+  Replaces the rule that Find leaves a match already in view where it is (#856). Maintainer, 2026-12-20.
+- **FR-112**: In a CSV or spreadsheet grid, a match's outline MUST stay on its text while the grid moves its cells: a
+  column edge dragged (before the button is released), a row grown by wrapped text, a zoom. Maintainer, 2026-12-20.
+- **FR-113**: Over a CSV or spreadsheet grid, the find bar MUST start under the column letters, at any zoom and under any
+  notice above the grid, so every column edge can be dragged while it is open. Maintainer, 2026-12-20.
+- **FR-114**: In a CSV or spreadsheet grid, Find's current match MUST show within its cell, or its column's name, however
+  narrow the column: where the match is further into the text than the column shows, the cell shows the text around it,
+  with an ellipsis at each end that is cut. A match too wide for that shows from its start, without the ellipsis after it.
+  Letters are never cut part way at an ellipsis, and no match is outlined where an ellipsis stands for its text.
+  It holds while the column is sized, and the cell shows its text from the start again once the match fits there, Find
+  moves to another match, or Find closes. Wrapped cells show all their text already. Scrolling or selecting elsewhere
+  does not move Find: Next and Previous go on from the current match. Refines 073 FR-004's ellipsis. Maintainer,
+  2026-12-20.
+- **FR-115**: A new search in a CSV or spreadsheet grid MUST start from the selection: the first match shown is the first in
+  or after the selected cell, or the first cell of the selected row, column or block, and past the last match it goes round
+  to the first. Opening Find, typing in it and changing its options each start a search. Next and Previous go on from the
+  current match, wherever the selection has moved. From the sheet's first cell its column names are searched first.
+  Maintainer, 2026-12-20.
+- **FR-116**: A Refresh MUST NOT move any preview, however often it is asked for, at any zoom, and whenever what it reloads
+  arrives. A redraw because the file changed keeps the place the same way. The reader, or anything that moves the view,
+  ends the hold. Maintainer, 2026-12-20.
+- **FR-117**: A click on a line of an editor in step with a preview MUST flash that line and its counterpart in the preview
+  (the block or record it falls in), with the scroll-sync highlight and for its duration (`editor.previews.syncHighlightMs`,
+  0 for none). A drag that selects text, a Ctrl or Cmd click and a caret moved with the keyboard flash nothing. Extends
+  073 FR-033d. Maintainer, 2026-12-20.
+- **FR-118**: A CSV preview and an editor on the same file MUST scroll in step whichever was opened or edited first. When
+  the grid was edited first it holds the document and the editor joins it; the first editor to join is then that preview's
+  editor, for scrolling and for Open in Editor. Supersedes 073's `parent` being `null` while a run follows a grid
+  document (`contracts/preview-ipc-073.md`): that is so only while no editor has joined. Maintainer, 2026-12-20.
+- **FR-119**: A panel changing width MUST NOT put a Markdown preview and its editor out of step, during the drag or after
+  it: the preview keeps the place at its top, or the caret's content at the caret's height while the caret is on screen,
+  and never moves the editor. Extends 044 FR-113 and FR-121. Maintainer, 2026-12-20.
+- **FR-120**: A plain click on a cell or row number of a CSV grid in step with an editor MUST flash that row and the line its
+  record starts on in the editor, as FR-117 does from the editor. When that line is out of view the editor scrolls as far
+  as it must to show it, and the grid stays where it is. A drag over several rows, a Shift or Ctrl (Cmd) click and a
+  selection moved with the keyboard flash nothing. Maintainer, 2026-12-20.
+- **FR-121**: The scroll-sync highlight MUST show only after a scroll made with the pointer (the wheel, a touch or the
+  scrollbar) or a click (FR-117, FR-120). A key that scrolls either view (Home, End, Page Up, Page Down, the arrows, Find
+  Next, typing) keeps the pair in step, shows no highlight, and takes down one still showing. Narrows 073 FR-033d and
+  FR-033g, which marked every scroll. Maintainer, 2026-12-20.
+- **FR-122**: In a CSV or spreadsheet grid, a selection drag held past an edge of the cells MUST scroll the grid that way,
+  with the pointer still, and extend the selection to the last cell in view, until the pointer comes back inside, the
+  button is released or the grid ends. It scrolls faster the further out the pointer is. A drag from a row number scrolls
+  up and down only, one from a column letter sideways only. Above a locked first row, or left of a locked first column,
+  the selection stops at the first cell in view beyond it until the grid reaches its start. Maintainer, 2026-12-20.
+- **FR-123**: Every themed scrollbar MUST drag from any point of its thumb, its outermost row included, where Chromium
+  starts no drag of its own. Ctrl+click (Cmd+click on macOS) anywhere on a bar MUST scroll so the thumb is centred on
+  the pointer, and a drag held from there carries on from that place. Over a bar the pointer MUST show a left-right
+  arrow on a horizontal bar and an up-down arrow on a vertical one. Maintainer, 2026-12-21 (#862).
+- **FR-124**: The main window's status bar MUST show the daemon's status at its right end at all times: green while
+  throng reaches it, yellow while a call to it waits past the slow mark or it is reconnecting or restarting, red
+  while it cannot be reached (a call timed out or found no connection, or it stopped). throng MUST read the status
+  from every call it makes to the daemon, and ask the daemon itself when nothing has been sent for a while. While red
+  the status is a button that restarts the daemon, asking first when its process is still there and not answering,
+  since that restart ends its terminals. Supersedes 029's indicator drawn only while the daemon was unhealthy, which
+  stayed hidden while a stalled daemon failed every call. Maintainer, 2026-12-21 (#860).
+- **FR-125**: While the daemon cannot be reached, every action that needs it MUST be refused before it changes anything
+  on screen and MUST NOT be sent; the daemon status flashes and the one notice about the daemon is raised or raised
+  again. Quitting throng MUST always work. A call that runs out of time raises that same notice, under the same key.
+  Supersedes 029 FR-010b's "moving panels" (a layout change needs the daemon to keep it) and 029 FR-010's failing
+  each action on its own; 029 FR-010a's controls stay enabled. Constitution 9.10.0. Maintainer, 2026-12-21 (#860).
+- **FR-126**: A sub-workspace window still loading MUST show a spinner in the middle of its body. When its load fails
+  or the daemon cannot be reached it MUST show a banner across its body saying throng can't reach its daemon, with a
+  Restart Daemon button that restarts it as FR-124's status does, and raise FR-125's notice; it loads again on its
+  own once the daemon answers. Maintainer, 2026-12-21 (#860).
+- **FR-127**: A sub-workspace recolour that cannot be saved MUST put back the colour it had before, even when the
+  stored colour cannot be read back either. Maintainer, 2026-12-21 (#860).
+- **FR-128**: While throng cannot reach its daemon, the pointer over a control whose action FR-125 refuses MUST be the
+  not-allowed cursor, in every window: a panel's Split and Destroy buttons, a tab's Destroy button, New Tab, the
+  project rows, their Edit and Remove buttons, New Project, the category headers, New Sub-workspace, a sub-workspace's
+  swatch and its Destroy button. Menu rows keep their cursor. A sub-workspace's swatch opens no colour picker then,
+  since FR-125 would refuse the colour it saves. Maintainer, 2026-12-22 (#860).
+- **FR-129**: The daemon status's restart MUST work on a daemon that holds its endpoint without answering even when
+  this throng never heard it answer (an earlier throng left it frozen). The daemon records its process id beside its
+  store; the restart ends the recorded process only when it is alive, runs the daemon's script and does not answer.
+  Maintainer, 2026-12-22 (#860).
+- **FR-130**: When the daemon status turns green again after it was red, every window MUST read again what it
+  could not read while the daemon was down: the project list, the project categories, the sub-workspace list, and a
+  project or sub-workspace layout whose load failed. A throng started with its daemon stopped shows its stored
+  projects and sub-workspaces once the daemon is restarted, with no relaunch. The reads wait for green: yellow after
+  red is a restart still under way, and a read sent then fails. Maintainer, 2026-12-22 (#860).
+- **FR-131**: While throng cannot reach its daemon, every control anywhere in the app whose action needs it MUST take no
+  press, by pointer or keyboard, and MUST show FR-128's cursor: beyond FR-128's list, a sub-workspace's Open button,
+  drag handle and name, a panel form's Confirm, a terminal's Reload and Try again, Clear panel type, the status bars'
+  Open Preview and Open in Editor when they would make a panel, a project file's language, and the project settings'
+  edits. A menu row that needs the daemon MUST be drawn disabled, saying why; this supersedes FR-128's "Menu rows keep
+  their cursor". A drag of a panel, tab, project, category or sub-workspace MUST NOT start. No dialog, form or name box
+  opens for an action that would be refused, and an action refused after its dialog was answered MUST leave the panels'
+  text and sessions as they were. Every control works again as soon as the daemon answers. Controls that need no daemon
+  are unaffected. Maintainer, 2026-12-23 (#860).
+- **FR-132**: A Notifications panel entry MUST expand downwards wherever the list is scrolled: its top edge and its
+  actions stay where they were, and only what is below it moves. While no entry is expanded, a new notification that
+  arrives above the view MUST NOT move the entries in view. Amends 068 FR-085. Maintainer, 2026-12-24.
+- **FR-133**: On Linux and macOS a link's popup and status bar text MUST show a path that starts with `/` as written, and
+  never as a Windows drive: `/a/b/c.pdf` reads `Visit /a/b/c.pdf`. The popup MUST word such a path as external when it lies
+  outside the project. Windows keeps its drive forms. Applies 062 FR-021 to 045 FR-167a, FR-168 and FR-176. Maintainer,
+  2026-12-25 (#845).
+- **FR-134**: Following a link, or choosing **Open in OS Explorer** for it, MUST raise one notice when nothing exists at
+  its location, inside the project or outside it, and MUST NOT open any folder in its place. A location that does not
+  answer in time keeps its behaviour. Supersedes, for a location that is not there, 045 FR-158, FR-158a, FR-158b, FR-158d
+  and FR-160's "outside → its parent to OS Explorer", and 082 FR-004's reveal of the bundle around a missing location.
+  Maintainer, 2026-12-26 (#845).
 
 ### Key Entities
 

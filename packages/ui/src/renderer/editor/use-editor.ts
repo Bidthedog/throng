@@ -1949,6 +1949,7 @@ export function useEditor(params: UseEditorParams): void {
             languageName: languageName(getPanelLanguage(panelId)?.languageId ?? 'plaintext'),
             // 083 re-plan row 20
             languageChord: firstBinding(kb, 'editor.setLanguage'),
+            languageStored: rel !== null,
             // 055 FR-024b
             resetLanguage: {
               enabled: getPanelLanguage(panelId)?.source === 'override',

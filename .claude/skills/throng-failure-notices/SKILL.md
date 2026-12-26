@@ -31,9 +31,26 @@ A daemon call that ran out of time is not one of the kinds: the daemon is there,
 and `DAEMON_TIMEOUT_MESSAGE` in `cause.ts` recognise and word it, and `speakFailure` applies them, so no notice
 shows `RPC "<method>" timed out`.
 
+A call that ran out of time also turns the daemon link red, so its notice says what a stopped daemon's does
+(`DAEMON_DOWN_MESSAGE`), under the same key (`daemon-stopped:throng`): the user meets one notice about the daemon,
+whichever way it failed. The link is `daemon-link.ts` in core (the rules), `main/daemon-link-monitor.ts` (fed by
+every `DaemonClient` call, plus a heartbeat) and `renderer/common/daemon-link.ts` (the window's copy). While it is
+red, a renderer action that needs the daemon calls `refuseWhileDaemonDown()` before it changes anything: refused,
+the status bar's daemon status flashes and raises that one notice again, and the action raises none of its own.
+Quitting never asks. A new daemon-dependent route calls it first, before any dialog, form or name box opens, and again
+after a dialog is answered when what follows ends a session or drops text.
+
+A control whose action needs the daemon also says so before it is pressed:
+
+- a button or row spreads `NEEDS_DAEMON` (`needsDaemonIf(…)` when only some of its states need it). One window listener
+  blocks its press while the link is red, and the stylesheet draws the not-allowed cursor;
+- a menu row sets `needsDaemon: true`, on the parent and on each row of its submenu, and is drawn disabled;
+- a drag whose drop the daemon keeps uses `DaemonPointerSensor` (`common/daemon-drag.ts`), never dnd-kit's own
+  `PointerSensor`; its handle spreads `DRAG_NEEDS_DAEMON` when a press on it does something else too.
+
 ## Where presentation lives
 
-- `packages/core/src/failure/` — `cause.ts`, `daemon-state.ts`.
+- `packages/core/src/failure/` — `cause.ts`, `daemon-state.ts`, `daemon-link.ts`.
 - `packages/core/src/notice/` — the pure notice model, and the first place to look before
   writing anything about what a notice *says*: `display-mode.ts` (the three modes, the 3000–30000 ms
   bounds and the total `parseNotificationSettings`), `subject.ts` (`NoticeSubject` and the one

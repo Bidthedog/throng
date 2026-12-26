@@ -2,7 +2,6 @@ import { PaneEmptyMessage } from '../common/pane-empty.js';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import {
   DndContext,
-  PointerSensor,
   useDraggable,
   useSensor,
   useSensors,
@@ -19,6 +18,8 @@ import { useConfirm } from '../confirm-dialog.js';
 import { useAppSettings } from '../config/config-store.js';
 import { Icon } from '../common/icon.js';
 import { IconButton } from '../common/icon-button.js';
+import { NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
+import { DaemonPointerSensor } from '../common/daemon-drag.js';
 import { MinimisePanelButton } from '../panes/collapse-icon.js';
 import { useCollapsedHover } from '../panes/use-collapsed-hover.js';
 import { useContextMenuOptional } from '../context-menu-provider.js';
@@ -26,6 +27,7 @@ import { ColourField } from '../common/colour-picker.js';
 import { moveAmongRowControls } from '../common/row-controls.js';
 import { subWorkspaceMenu } from './subworkspace-menu.js';
 import { PendingOverlay } from '../common/pending-action.js';
+import { movedBy } from '../common/move-in-list.js';
 import { setActivePane, useActivePane } from '../workspace/active-pane.js';
 
 const dragId = (id: string): string => `subws|${id}`;
@@ -40,6 +42,7 @@ function SubWorkspaceGrip({ id }: { id: string }): ReactElement {
       className="subworkspace-item__grip"
       data-testid={`subworkspace-grip-${id}`}
       title="Drag to reorder"
+      {...NEEDS_DAEMON}
       {...listeners}
       {...attributes}
       // 083 FR-020 — out of the Tab order, as the project grip is: the row is the list's one stop.
@@ -108,6 +111,7 @@ export function SubworkspacesPanel({
   }, [renamingId]);
 
   const startRename = (id: string): void => {
+    if (refuseWhileDaemonDown()) return;
     boxDone.current = false;
     boxReturn.current = rowRefs.current.get(id) ?? null;
     setRenamingId(id);
@@ -134,7 +138,7 @@ export function SubworkspacesPanel({
   const moveListener = useRef<((e: PointerEvent) => void) | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [indicatorY, setIndicatorY] = useState<number | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useSensors(useSensor(DaemonPointerSensor, { activationConstraint: { distance: 4 } }));
 
   /**
    * Leave the name box: keep what was typed unless it is empty or the name it already had (an emptied box keeps the
@@ -153,6 +157,8 @@ export function SubworkspacesPanel({
   };
 
   const destroy = async (id: string, name: string): Promise<void> => {
+    // Refused before anything is asked, and nothing is released unless the daemon did destroy it (below).
+    if (refuseWhileDaemonDown()) return;
     // 082 FR-118, FR-121 — unsaved work in the editors this sub-workspace owns is asked about first, once, at
     // every confirmation level. Cancel, or a failed save, leaves the sub-workspace exactly as it was.
     const full = detach?.subWorkspaces.find((s) => s.id === id);
@@ -192,7 +198,7 @@ export function SubworkspacesPanel({
     const neighbour = ids[at + 1] ?? ids[at - 1] ?? null;
     // The daemon ends the owned sessions with the delete, the window open or closed (FR-122); what the panels
     // hold here and in main is released with it.
-    await remove(id);
+    if (!(await remove(id))) return;
     releaseSubWorkspacePanels(owned, id);
     // Focus left with the destroyed row (or with the dialog that confirmed it): it goes to the row that moved into its
     // place, or to New sub-workspace when none is left. Focus the user has put elsewhere stays there.
@@ -344,6 +350,7 @@ export function SubworkspacesPanel({
               type="button"
               className="panel__action panel__action--icon panel__action--neutral"
               data-testid="subworkspace-new"
+              {...NEEDS_DAEMON}
               title="New sub-workspace"
               aria-label="New sub-workspace"
               onClick={() => void startCreate()}
@@ -392,7 +399,7 @@ export function SubworkspacesPanel({
               />
             </li>
           ) : (
-            subWorkspaces.map((sw) => {
+            subWorkspaces.map((sw, index) => {
               const loaded = loadedIds.has(sw.id);
               return (
                 <li
@@ -415,10 +422,15 @@ export function SubworkspacesPanel({
                     if (!contextMenu) return;
                     e.preventDefault();
                     contextMenu.openMenu(e.clientX, e.clientY, subWorkspaceMenu({
+                      name: sw.name,
                       onOpen: () => open(sw.id),
                       onRename: () => startRename(sw.id),
                       onChangeColour: () => openColour(sw.id),
                       onDestroy: () => void destroy(sw.id, sw.name),
+                      canMoveUp: index > 0,
+                      canMoveDown: index < subWorkspaces.length - 1,
+                      onMoveUp: () => void reorder(movedBy(subWorkspaces.map((s) => s.id), index, -1)),
+                      onMoveDown: () => void reorder(movedBy(subWorkspaces.map((s) => s.id), index, 1)),
                     }));
                   }}
                 >
@@ -427,6 +439,7 @@ export function SubworkspacesPanel({
                       picker never reaches the row, which would otherwise take the mouse-down (open, drag). */}
                   <span
                     className="subworkspace-item__swatch"
+                    {...NEEDS_DAEMON}
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
@@ -441,6 +454,7 @@ export function SubworkspacesPanel({
                       label="Sub-workspace colour"
                       tabIndex={-1}
                       onCommit={(colour) => void recolour(sw.id, colour)}
+                      beforeOpen={() => !refuseWhileDaemonDown()}
                     />
                   </span>
                   {renamingId === sw.id ? (
@@ -463,6 +477,7 @@ export function SubworkspacesPanel({
                       <span
                         className="subworkspace-item__name"
                         data-testid={`subworkspace-name-${sw.id}`}
+                        {...NEEDS_DAEMON}
                         title="Double-click to rename"
                         onDoubleClick={() => startRename(sw.id)}
                       >
@@ -490,6 +505,7 @@ export function SubworkspacesPanel({
                       token="detach"
                       className=""
                       testId={`subworkspace-open-${sw.id}`}
+                      dataAttrs={NEEDS_DAEMON}
                       title="Open"
                       tabIndex={-1}
                       onClick={() => open(sw.id)}
@@ -498,6 +514,7 @@ export function SubworkspacesPanel({
                       token="destroy"
                       className="subworkspace-item__delete"
                       testId={`subworkspace-delete-${sw.id}`}
+                      dataAttrs={NEEDS_DAEMON}
                       title="Destroy sub-workspace"
                       tabIndex={-1}
                       onClick={() => void destroy(sw.id, sw.name)}

@@ -4,6 +4,7 @@ import type { OpenInTarget as ExplorerOpenInTarget } from '../editor/open-in-tar
 import type { RevealTarget } from '../editor/reveal-range.js';
 import { getEditorState } from '../editor/editor-state.js';
 import { isPanelHidden } from '../workspace/maximise-store.js';
+import { requestFileInNewTab } from '../workspace/file-in-new-tab.js';
 import { linkOpenInEditors, type LinkOpenInTarget, type OpenInEditorRow } from './link-open-in.js';
 
 /**
@@ -72,6 +73,11 @@ export async function performLinkEditorTarget(
 ): Promise<void> {
   if (target.kind === 'tab') {
     if (target.tabId) await openFileInTab(ws, target.tabId, absPath, 'lastActive', range, { flash: true });
+    return;
+  }
+  if (target.kind === 'newTab') {
+    // The tab strip's own route, the one a file dropped on its + takes.
+    requestFileInNewTab(absPath, { view: 'editor', flash: true, ...(range ? { range } : {}) });
     return;
   }
   const tabId = ws.layout?.activeTabId;

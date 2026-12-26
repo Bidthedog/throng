@@ -89,6 +89,14 @@ export function createTerminalSearchController(
       return this.setQuery(nextTerm, nextModes);
     },
 
+    /**
+     * The addon searches again by itself as the buffer changes, shown or not, and reports through `onCountChange`, so
+     * the count held is the live one. Asking it again would scroll the view back to the current match.
+     */
+    refresh(): SearchCount {
+      return count;
+    },
+
     currentFrom(): number | null {
       return null;
     },

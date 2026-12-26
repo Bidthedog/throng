@@ -15,7 +15,7 @@
  */
 import { useEffect, type RefObject } from 'react';
 import { GROUP, isGroupMember, moveInTabGroup } from './tab-groups.js';
-import { FRAME_KEY, trackInputModality } from './input-modality.js';
+import { FRAME_KEY, keyActsOnContent, keyOfInput, trackInputModality } from './input-modality.js';
 import { installSettledFocusTracker } from './settled-focus.js';
 import { bodyStop, CHROME, fitBodyBox, isBodyStop, movePanelStop, panelLevelOf } from './panel-chrome.js';
 import { listOpen } from './open-list.js';
@@ -233,7 +233,9 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
     };
     // Box the body of the panel whose content `t` is in, while a key was the last input. Returns whether it did.
     const markBodyMode = (t: Element | null): boolean => {
-      const body = modality.keyboard() && keyboardModeOf(t) === 'panelBody' ? bodyStop(panelOf(t) ?? '', doc) : null;
+      const mode = keyboardModeOf(t);
+      // Caret Selection Mode is inside the body: the same box.
+      const body = modality.keyboard() && (mode === 'panelBody' || mode === 'caretSelection') ? bodyStop(panelOf(t) ?? '', doc) : null;
       if (!body) return false;
       fitBodyBox(body);
       markElement(root, body, true);
@@ -242,9 +244,12 @@ export function useAppSections(ref: RefObject<HTMLElement | null>): void {
     // A key pressed in content the pointer put focus in switches Panel Body Mode to the keyboard without moving focus,
     // so no focusin draws the box: the key draws it. Heard after the modality tracker, which has just said "keyboard".
     // A key an HTML Preview's page keeps for itself reaches the window only as `FRAME_KEY`, so that draws it too.
-    const onKeyInBody = (): void => {
+    // A lone modifier or a function key the content does not read (MT-11: F7 drew the box) is not the keyboard entering
+    // the content, and draws nothing.
+    const onKeyInBody = (e: Event): void => {
       const active = doc.activeElement;
       if (!active || !root.contains(active)) return;
+      if (!keyActsOnContent(keyOfInput(e), active)) return;
       if (bodyStop(panelOf(active) ?? '', doc)?.hasAttribute(BODY_MODE)) return;
       markBodyMode(active);
     };

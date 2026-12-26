@@ -532,6 +532,37 @@ describe('Delete asks first, and only a confirmed Delete reaches the filesystem 
   });
 });
 
+// 083 slice 1 row 7 — with nothing focused after a delete, the tree's keys did nothing until Home or a click.
+describe('a Delete from the tree leaves the keyboard on a row', () => {
+  it('selects the row before the deleted last one, with the tree still focused', async () => {
+    const { user, tree, files } = await mount();
+
+    await user.click(within(tree).getByText('a.txt'));
+    tree.focus();
+    await user.pointer({ keys: '[MouseRight]', target: within(tree).getByText('a.txt') });
+    await user.click(await screen.findByTestId('menu-item-Delete'));
+    await user.click(await screen.findByTestId('confirm-accept'));
+    await waitFor(() => expect(files.delete).toHaveBeenCalledTimes(1));
+
+    await waitFor(() => expect(tree.querySelector('.tree-row--selected .tree-label')).toHaveTextContent('sub'));
+    expect(tree.contains(document.activeElement)).toBe(true);
+  });
+
+  it('leaves the selection alone when the toolbar Delete holds focus', async () => {
+    const { user, tree, files } = await mount();
+
+    await user.click(within(tree).getByText('a.txt'));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(await screen.findByTestId('confirm-accept'));
+    await waitFor(() => expect(files.delete).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+
+    // The fake listing keeps a.txt, so it comes back on the reload; what matters is that nothing moved to `sub`.
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
+    expect(tree.querySelector('.tree-row--selected .tree-label')?.textContent).not.toBe('sub');
+  });
+});
+
 describe('a delete that removed only some of its items (082 FR-086, FR-087)', () => {
   it('records one undo entry for the items that went, and clears only their language overrides', async () => {
     const calls: { method: string; params: Record<string, unknown> }[] = [];

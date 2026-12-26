@@ -35,6 +35,7 @@
  * absence assertions (`queryByTestId(...)` is null), and absence is exactly what an empty document
  * satisfies for free. The guard is that every test asserts the bar itself is PRESENT first.
  */
+import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
 import { render, screen, waitFor } from '@testing-library/react';
 import { createElement, useEffect, type ReactElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -121,10 +122,14 @@ async function mount(projects: ProjectDto[]): Promise<void> {
       children: createElement(
         NotificationProvider,
         null,
-        createElement(OpenProject, {
-          id: projects[0]?.id ?? null,
-          children: createElement(StatusBar, null),
-        }),
+        createElement(
+          ConfirmProvider,
+          null,
+          createElement(OpenProject, {
+            id: projects[0]?.id ?? null,
+            children: createElement(StatusBar, null),
+          }),
+        ),
       ),
     }),
   );

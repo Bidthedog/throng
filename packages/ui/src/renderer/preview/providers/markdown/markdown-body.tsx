@@ -73,6 +73,7 @@
  *   never see the keys, and would ignore the binding if it did.
  */
 import { createPortal } from 'react-dom';
+import { registerCaretBrowsing } from '../../caret-browsing.js';
 import {
   useCallback,
   useEffect,
@@ -132,7 +133,7 @@ import type { WikiHrefTarget } from './pipeline.js';
 import { CALLOUT_BODY_ATTRIBUTE } from './callout-markup.js';
 import { CALLOUT_COLLAPSED_ATTRIBUTE, createCalloutFolds, revealCalloutsAt, type CalloutFolds } from './callout-dom.js';
 import { hasMath, showMathPending } from './math-dom.js';
-import { showImagesPending } from '../../loading-placeholder.js';
+import { IMAGE_PENDING_ATTRIBUTE, showImagesPending } from '../../loading-placeholder.js';
 import { applyImageEmbedResolution, EMBED_ATTRIBUTE, embedReadRefOf, embedRefOf } from './embeds.js';
 import { previewImageRevision } from '../../refresh-preview.js';
 import { embedRefusalText, type PreviewEmbedRead } from '@throng/core';
@@ -351,6 +352,9 @@ type PlaceAction = 'sync' | 'restore' | 'keep' | 'top' | 'none';
  * engine no scroll anchor of its own to compensate with. So the place stays pending, is re-applied at each of
  * those settle points (once each, never per frame — Principle XII), and is dropped after the table pass, or as
  * soon as the reader scrolls, or anything else places the view.
+ *
+ * Images settle last. Refresh gives every image a new address, so each is a one-line placeholder until it has loaded
+ * again: the reader's place then waits for them too.
  */
 const READER_INPUT = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
 
@@ -682,6 +686,39 @@ export function MarkdownBody({
   const tableLayoutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** 048 FR-083 — a restored place still waiting for the content to settle (see {@link PendingPlace}). */
   const pendingPlace = useRef<PendingPlace | null>(null);
+  /** Whether a pending place waits for the images drawn last to load. */
+  const awaitingImages = useRef(false);
+  /** The image revision the document on screen was drawn with: a Refresh moves it. */
+  const drawnImageRevision = useRef<number | null>(null);
+  /** Where the pending place last put the scroller: any other position is somebody's move, and ends it. */
+  const heldTop = useRef(0);
+  /**
+   * Keep `place`, just applied to `scroller`, until the content settles. The engine's own scroll anchoring is off
+   * meanwhile: it queues its adjustment for after this body has put the place back, and moved the view once more.
+   */
+  const holdPlace = useCallback((scroller: HTMLElement, place: PendingPlace): void => {
+    pendingPlace.current = place;
+    heldTop.current = scroller.scrollTop;
+    scroller.style.setProperty('overflow-anchor', 'none');
+  }, []);
+  const dropPlace = useCallback((): void => {
+    pendingPlace.current = null;
+    awaitingImages.current = false;
+    if (bodyRef.current !== null) scrollerOf(bodyRef.current).style.removeProperty('overflow-anchor');
+  }, []);
+  /**
+   * The place still settling, or `null`. The view moved since by anything but the engine's clamp to a shorter document
+   * (a heading clicked in the outline, Find, the reader) is where it should be, and ends the wait.
+   */
+  const settlingPlace = useCallback((scroller: HTMLElement): PendingPlace | null => {
+    const top = scroller.scrollTop;
+    if (pendingPlace.current !== null && top !== heldTop.current && !(top < heldTop.current && atScrollEnd(scroller))) dropPlace();
+    return pendingPlace.current;
+  }, [dropPlace]);
+  /** Drop a pending place once nothing is left that can move the content under it. */
+  const dropSettledPlace = useCallback((): void => {
+    if (tableLayoutTimer.current === null && !awaitingImages.current) dropPlace();
+  }, [dropPlace]);
   /** Re-apply a pending place; assigned below, once the reporting it needs is defined. */
   const reanchorRef = useRef<(scroller: HTMLElement) => void>(() => undefined);
   const drawTableLayout = useCallback(
@@ -691,13 +728,13 @@ export function MarkdownBody({
         tableLayoutTimer.current = null;
         if (bodyRef.current === body && body.isConnected) {
           applyTableLayout(body, tableLayoutOptions());
-          // The last settle point: the place lands under the final layout, and is no longer pending.
+          // The last settle point but for images: the place lands under the laid-out tables.
           reanchorRef.current(scrollerOf(body));
         }
-        pendingPlace.current = null;
+        dropSettledPlace();
       }, TABLE_LAYOUT_DEBOUNCE_MS);
     },
-    [tableLayoutOptions],
+    [tableLayoutOptions, dropSettledPlace],
   );
   useEffect(
     () => () => {
@@ -766,12 +803,74 @@ export function MarkdownBody({
   /** A report the chrome could not act on yet, to be made again when `syncLine` changes. */
   const reportDeferred = useRef(false);
 
+  /**
+   * Where this body is while it is in step with an editor: how far through the block at its top, or the editor's caret
+   * when that placed it. A panel that changes width wraps the text again and moves every block under the scroll position,
+   * so the place has to be known from before. `null` at the very top, which no width moves, and out of step.
+   */
+  const restingPlace = useRef<{ line: number; ratio: number; byCaret: boolean } | null>(null);
+  /** The width the resting place was laid out at. */
+  const laidWidth = useRef<number | null>(null);
+  /** While the width is changing: where the place was last put back, which is no new place to remember. */
+  const reflowTop = useRef<number | null>(null);
+  const noteRestingPlace = useCallback((scroller: HTMLElement): void => {
+    if (reflowTop.current !== null && scroller.scrollTop === reflowTop.current) return;
+    const caret = syncCaretRef.current;
+    const byCaret = caret !== null && !caret.echo && ownScrollTop.current === scroller.scrollTop;
+    const index = blockIndex.current;
+    const line = editorLineRef.current === null || index === null || (scroller.scrollTop <= 0 && !byCaret) ? null : index.topLine(scroller);
+    const at = line === null ? null : index!.lineOffset(scroller, line);
+    restingPlace.current = line === null || at === null ? null : { line, ratio: at.height > 0 ? -at.offset / at.height : 0, byCaret };
+  }, []);
+
+  /** Put the resting place back under the layout as it now is. This body's own scroll: it drives nothing. */
+  const holdRestingPlace = useCallback((scroller: HTMLElement): void => {
+    // A place still settling after a draw is put back by its own rules, which also say whether the editor hears of it.
+    if (pendingPlace.current !== null) {
+      reanchorRef.current(scroller);
+      return;
+    }
+    const place = restingPlace.current;
+    if (place === null) return;
+    // Off for the length of the drag, as in `holdPlace`: the engine would move the view again after this.
+    scroller.style.setProperty('overflow-anchor', 'none');
+    if (place.byCaret && syncCaretRef.current !== null) {
+      caretAppliedRef.current = null;
+      applyCaretRef.current(scroller);
+    } else {
+      const at = blockIndex.current?.lineOffset(scroller, place.line) ?? null;
+      if (at === null) return;
+      scroller.scrollTop += at.offset + place.ratio * at.height;
+    }
+    ownScrollTop.current = scroller.scrollTop;
+    reflowTop.current = scroller.scrollTop;
+  }, []);
+  /** {@link applyPendingCaret}, defined below. */
+  const applyCaretRef = useRef<(scroller: HTMLElement) => void>(() => undefined);
+
+  /** The body was laid out again: hold the place when its width changed. `true` when it did. */
+  const followWidth = useCallback(
+    (body: HTMLElement): boolean => {
+      const width = body.clientWidth;
+      // No box at all: its tab went behind, or its panel was minimised.
+      if (width === 0 || width === laidWidth.current) return false;
+      const first = laidWidth.current === null;
+      laidWidth.current = width;
+      if (!first) holdRestingPlace(scrollerOf(body));
+      return !first;
+    },
+    [holdRestingPlace],
+  );
+
   /** FR-121f — report the top block to the chrome, unless it is this body's own sync or the same block (FR-121g). */
   const reportTopLine = useCallback((): void => {
     reportFrame.current = null;
     const body = bodyRef.current;
     if (body === null || shown.current === null) return;
     const scroller = scrollerOf(body);
+    // This frame may run before the observer has heard of a new width: what moved is the layout, not the reader.
+    if (followWidth(body)) return;
+    noteRestingPlace(scroller);
     const own = ownScrollTop.current;
     ownScrollTop.current = null;
     // The claim stands while the position is this body's, so a shrink that lands in a later frame is read the
@@ -799,7 +898,7 @@ export function MarkdownBody({
       return;
     }
     editorLineRef.current = top;
-  }, []);
+  }, [followWidth, noteRestingPlace]);
 
   /** Report at the next frame — coalescing every scroll, and every place this body applied, in between. */
   const scheduleReport = useCallback((): void => {
@@ -824,10 +923,10 @@ export function MarkdownBody({
     const index = blockIndex.current!;
     if (!shouldFollow({ previewTopBlock: index.topLine(scroller), editorLineBlock: index.blockOf(line) })) return;
     // The editor moved, and the preview follows it: a place still settling is no longer where it should be.
-    pendingPlace.current = null;
+    dropPlace();
     index.scrollLineToTop(scroller, line);
     ownScrollTop.current = scroller.scrollTop;
-  }, []);
+  }, [dropPlace]);
 
   /**
    * #854 — before a live update replaces the blocks: where the caret's block is drawn now, when the caret anchors this
@@ -875,10 +974,11 @@ export function MarkdownBody({
     claimCaret();
     const at = blockIndex.current!.lineOffset(scroller, caret.line);
     if (at === null) return;
-    pendingPlace.current = null;
+    dropPlace();
     scroller.scrollTop += at.offset - caretBlockOffset({ ratio: caret.ratio, viewport: at.viewport, block: at.height, within: at.within });
     ownScrollTop.current = scroller.scrollTop;
-  }, [claimCaret]);
+  }, [claimCaret, dropPlace]);
+  applyCaretRef.current = applyPendingCaret;
 
   /** FR-107, FR-121e, FR-121h — what a place handed to this body does, under the chrome's policy. */
   const placeActionFor = useCallback((place: unknown, crossFile: boolean): PlaceAction => {
@@ -907,7 +1007,7 @@ export function MarkdownBody({
     (scroller: HTMLElement, place: unknown, action: PlaceAction, drawnText: string | null): void => {
       if (action === 'none') return;
       restoredRef.current = place;
-      pendingPlace.current = null;
+      dropPlace();
       // 048 review R3 — a place taken on another text (a view shown again after edits it did not hear) is carried
       // onto the text drawn, by the edit between them, exactly as a live update carries the reader's anchor.
       const basis = viewStateBasisRef.current;
@@ -928,7 +1028,7 @@ export function MarkdownBody({
         // reports nothing, and the editor's current line counts as applied, so it does not pull the view away.
         const anchor = place as ScrollAnchor;
         restoreScrollAnchor(scroller, anchor);
-        pendingPlace.current = { anchor, report: false };
+        holdPlace(scroller, { anchor, report: false });
         syncedRef.current = syncLineRef.current;
         claimCaret();
         ownScrollTop.current = scroller.scrollTop;
@@ -936,7 +1036,7 @@ export function MarkdownBody({
       }
       if (action === 'restore') {
         restoreScrollAnchor(scroller, place as ScrollAnchor);
-        pendingPlace.current = { anchor: place as ScrollAnchor, report: true };
+        holdPlace(scroller, { anchor: place as ScrollAnchor, report: true });
       } else scroller.scrollTop = 0;
       // The reader's place WINS over the editor's line (FR-107, FR-101): claim the line as already applied, so
       // the sync leaves this place alone until the editor really moves. Without this a Back onto a parented
@@ -949,25 +1049,42 @@ export function MarkdownBody({
       ownScrollTop.current = null;
       scheduleReport();
     },
-    [applyPendingSync, applyPendingCaret, claimCaret, scheduleReport],
+    [applyPendingSync, applyPendingCaret, claimCaret, scheduleReport, holdPlace, dropPlace],
   );
 
   /** 048 FR-083 — at a settle point, put a pending place back where it belongs under the layout as it now is. */
   const reanchor = useCallback(
     (scroller: HTMLElement): void => {
-      const pending = pendingPlace.current;
+      const pending = settlingPlace(scroller);
       if (pending === null) return;
       const before = scroller.scrollTop;
       restoreScrollAnchor(scroller, pending.anchor);
+      heldTop.current = scroller.scrollTop;
       if (!pending.report) ownScrollTop.current = scroller.scrollTop;
       else if (scroller.scrollTop !== before) {
         ownScrollTop.current = null;
         scheduleReport();
       }
     },
-    [scheduleReport],
+    [scheduleReport, settlingPlace],
   );
   reanchorRef.current = reanchor;
+  /**
+   * An image drawn here has loaded or failed: its height is final. The place is put back once for all that arrive in one
+   * frame, before it is painted: each time measures the whole document.
+   */
+  const imageFrame = useRef<number | null>(null);
+  const onImageSettled = useCallback((): void => {
+    if (!awaitingImages.current || imageFrame.current !== null) return;
+    imageFrame.current = requestAnimationFrame(() => {
+      imageFrame.current = null;
+      const body = bodyRef.current;
+      if (!awaitingImages.current || body === null) return;
+      reanchorRef.current(scrollerOf(body));
+      awaitingImages.current = body.querySelector(`img[${IMAGE_PENDING_ATTRIBUTE}]`) !== null;
+      dropSettledPlace();
+    });
+  }, [dropSettledPlace]);
 
   /*
    * FR-113 — the editor scrolled: follow it now, if the body already shows this file's text. Otherwise the
@@ -986,12 +1103,13 @@ export function MarkdownBody({
     const drawn = shown.current;
     if (body === null || drawn === null || drawn.filePath !== filePath || drawn.text !== text) return;
     applyPendingSync(scrollerOf(body));
+    noteRestingPlace(scrollerOf(body));
     if (reportDeferred.current) {
       // FR-121f — a report the chrome deferred, decided again against the line just handed down.
       reportDeferred.current = false;
       scheduleReport();
     }
-  }, [syncLine, syncEcho, filePath, text, applyPendingSync, scheduleReport]);
+  }, [syncLine, syncEcho, filePath, text, applyPendingSync, noteRestingPlace, scheduleReport]);
 
   /*
    * #854 — the caret moved in the editor, or the editor scrolled under it: its block goes to the caret's height now, if
@@ -1012,10 +1130,12 @@ export function MarkdownBody({
       // The caret moved the body off the last top line applied, so that line applies again even if it has not moved.
       syncedRef.current = null;
       applyPendingSync(scroller);
+      noteRestingPlace(scroller);
       return;
     }
     applyPendingCaret(scroller);
-  }, [caretLine, caretRatio, caretEcho, filePath, text, applyPendingSync, applyPendingCaret]);
+    noteRestingPlace(scroller);
+  }, [caretLine, caretRatio, caretEcho, filePath, text, applyPendingSync, applyPendingCaret, noteRestingPlace]);
 
   /*
    * 044 US7b fix round 1, item 4 — a place that arrives for the file ALREADY drawn: a re-attaching view
@@ -1032,9 +1152,9 @@ export function MarkdownBody({
     if (place === undefined || place === restoredRef.current || body === null) return;
     if (drawn === null || drawn.filePath !== filePath || drawn.text !== text) return; // the draw will apply it
     applyPlace(scrollerOf(body), place, placeActionFor(place, false), text);
-    // 048 FR-083 — already drawn and folded; only a table pass still to come can move the content under it.
-    if (tableLayoutTimer.current === null) pendingPlace.current = null;
-  }, [initialViewState, filePath, text, applyPlace, placeActionFor]);
+    // 048 FR-083 — already drawn and folded; only a table pass or an image still to come can move the content under it.
+    dropSettledPlace();
+  }, [initialViewState, filePath, text, applyPlace, placeActionFor, dropSettledPlace]);
 
   /*
    * FR-121f — every scroll of the host, reported once a frame. The engine fires `scroll` for the reader's
@@ -1048,7 +1168,7 @@ export function MarkdownBody({
     const onScroll = (): void => scheduleReport();
     // 048 FR-083 — the reader's own wheel, key or scrollbar press ends a pending place: never fight the reader.
     const onReaderInput = (): void => {
-      pendingPlace.current = null;
+      dropPlace();
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
     for (const type of READER_INPUT) scroller.addEventListener(type, onReaderInput, { capture: true, passive: true });
@@ -1058,7 +1178,7 @@ export function MarkdownBody({
       if (reportFrame.current !== null) body.ownerDocument.defaultView?.cancelAnimationFrame(reportFrame.current);
       reportFrame.current = null;
     };
-  }, [scheduleReport]);
+  }, [scheduleReport, dropPlace]);
 
   // FR-121h — the chrome reads where this body is, to place an editor it adopts there.
   useEffect(() => {
@@ -1074,10 +1194,10 @@ export function MarkdownBody({
       const body = bodyRef.current;
       // 048 FR-083 — a place still settling IS where the reader is: the layout under it is what has not
       // finished, and reading it now would store a place the reader never had.
-      if (pendingPlace.current !== null) return pendingPlace.current.anchor;
-      return body === null ? null : captureScrollAnchor(scrollerOf(body));
+      if (body === null) return pendingPlace.current?.anchor ?? null;
+      return settlingPlace(scrollerOf(body))?.anchor ?? captureScrollAnchor(scrollerOf(body));
     });
-  }, [onViewStateCapture]);
+  }, [onViewStateCapture, settlingPlace]);
 
   useEffect(() => {
     if (text === null) return;
@@ -1134,30 +1254,41 @@ export function MarkdownBody({
         // document under a new path, which is an update, not a place to arrive at.
         const repointed =
           previous !== null && previous.filePath !== file && navigated !== undefined && previous.navigationSeq === navigated;
-        claimDiagrams(fragment, previous !== null && (previous.filePath === file || repointed), previous === null);
+        const updating = previous !== null && (previous.filePath === file || repointed);
+        // A Refresh: the same text, its images to be loaded again.
+        const refreshed = previous?.text === text && drawnImageRevision.current !== imageRevision;
+        drawnImageRevision.current = imageRevision;
+        // The reader's place, taken BEFORE the diagrams are claimed: claiming moves the hosts on the page into the
+        // fragment, and measuring the page without them let the engine move the reader first — by a rounded pixel, or
+        // by a whole diagram near the end of the document — and every redraw kept what it had moved.
+        // 048 FR-083 — a place still settling is the reader's place, not the unsettled layout's.
+        const pending = updating ? settlingPlace(scroller) : null;
+        const anchor = updating ? (pending?.anchor ?? captureScrollAnchor(scroller)) : null;
+        // #854 — with the caret on screen in the editor, its block holds where it is drawn, if it is in view: an
+        // edit or a save that changes the height of anything above it moves nothing the user is looking at.
+        // A Refresh changes no text, so the reader's own place is kept to the pixel instead.
+        const caretHold = updating && pending === null && !refreshed ? caretHoldBefore(scroller, previous.text, text) : null;
+        claimDiagrams(fragment, updating, previous === null);
         // 075 — callouts are dressed before insertion, like the front matter, so the place kept below is measured
         // with collapsed callouts collapsed. A different file starts from its markers' signs (FR-008).
-        if (!(previous !== null && (previous.filePath === file || repointed))) calloutFoldsRef.current?.reset();
+        if (!updating) calloutFoldsRef.current?.reset();
         calloutFoldsRef.current?.decorate(fragment, text, calloutIconFor);
         // 075 FR-043a — what is still to load holds its place with the shared placeholder, measured with the rest:
         // an equation until the typesetter draws it, an image until it arrives.
         if (typesetMath) showMathPending(fragment, calloutIconFor('busy'));
-        showImagesPending(fragment, calloutIconFor('busy'));
-        if (previous !== null && (previous.filePath === file || repointed)) {
-          // FR-024 — an UPDATE. Capture, replace and restore in one synchronous turn, so no scroll the
+        showImagesPending(fragment, calloutIconFor('busy'), onImageSettled);
+        if (updating) {
+          // FR-024 — an UPDATE. Captured above, replaced and restored here in one synchronous turn, so no scroll the
           // user makes can fall between the two and be undone.
-          // 048 FR-083 — a place still settling is the reader's place, not the unsettled layout's.
-          const pending = pendingPlace.current;
-          const anchor = pending?.anchor ?? captureScrollAnchor(scroller);
-          // #854 — with the caret on screen in the editor, its block holds where it is drawn, if it is in view: an
-          // edit or a save that changes the height of anything above it moves nothing the user is looking at.
-          const caretHold = pending === null ? caretHoldBefore(scroller, previous.text, text) : null;
           // MT-02 — only the blocks that changed are replaced; the rest stay the very same elements.
           if (!reconcileBlocks(body, fragment, previousPristine, pristine)) body.replaceChildren(fragment);
           const kept = anchor === null ? null : remapAnchorLine(anchor, previous.text, text);
           if (kept !== null) restoreScrollAnchor(scroller, kept);
-          if (pending !== null && kept !== null) pendingPlace.current = { ...pending, anchor: kept };
-          if (caretHold !== null && holdCaretAfter(scroller, caretHold)) {
+          const caretHeld = caretHold !== null && holdCaretAfter(scroller, caretHold);
+          // Tables are laid out and images arrive after this, so the place waits for them. A renumbered one is the
+          // editor's to hear of, as below.
+          if (kept !== null && !caretHeld) holdPlace(scroller, { anchor: kept, report: pending?.report === true || kept.line !== anchor?.line });
+          if (caretHeld) {
             // This body's own place: nothing to tell the editor, whose caret is where it was.
             if (reportDeferred.current) {
               reportDeferred.current = false;
@@ -1180,7 +1311,7 @@ export function MarkdownBody({
         } else {
           body.replaceChildren(fragment);
           // A different file: whatever place was settling belonged to the one it replaced.
-          pendingPlace.current = null;
+          dropPlace();
           // 047 FR-064 — a different file drops every hand-set table width the reader dragged.
           tableHandSetRef.current = new Map();
           // A different file is shown from its top (FR-024's second sentence, FR-090b)…
@@ -1216,6 +1347,7 @@ export function MarkdownBody({
         // The draw replaced every block: the index is rebuilt on the next question, and the indicator is placed again.
         blockIndex.current?.invalidate();
         indicator.current?.apply(syncMarkRef.current);
+        awaitingImages.current = pendingPlace.current !== null && body.querySelector(`img[${IMAGE_PENDING_ATTRIBUTE}]`) !== null;
         // 048 FR-083 — the collapsed sections just hidden moved everything below them: a place applied above
         // lands again under the folded layout. In the same task, so the reader never sees the unfolded one.
         reanchor(scroller);
@@ -1308,7 +1440,7 @@ export function MarkdownBody({
     // it is a re-point (T177) — and links and images resolve against it either way. The project, the panel
     // and the remote-image setting change what they resolve to; the front matter setting changes what is
     // drawn at the top. `navigationSeq` is read, not depended on: it never moves without the file moving.
-  }, [text, filePath, projectRoot, panelId, remoteImages, imageRevision, frontMatter, linkScan, typesetMath, renderMermaid, embedTick, claimDiagrams, applyPendingSync, applyPendingCaret, caretHoldBefore, holdCaretAfter, claimCaret, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor]);
+  }, [text, filePath, projectRoot, panelId, remoteImages, imageRevision, frontMatter, linkScan, typesetMath, renderMermaid, embedTick, claimDiagrams, applyPendingSync, applyPendingCaret, caretHoldBefore, holdCaretAfter, claimCaret, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor, onImageSettled, holdPlace, dropPlace, settlingPlace]);
 
   /*
    * 047 US3 — the reader (or the chrome) toggled a section, Collapse/Expand All, or the gutter setting
@@ -1378,17 +1510,27 @@ export function MarkdownBody({
    *
    * 081 FR-020 (#730) — a draw made while the body had no box (collapsed, or its tab behind) measured nothing, and
    * `relayoutTables` measures it in full on the resize that first gives it a width: the 0 → W change, once.
+   *
+   * In step with an editor, the body also puts its place back at every width, before the frame is painted, and once more
+   * under the tables as they end up. A change of height alone (a fold, an image, an edit) moves what is at the top, so
+   * the place is read again.
    */
   useEffect(() => {
     const body = bodyRef.current;
     if (body === null || typeof ResizeObserver === 'undefined') return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const observer = new ResizeObserver(() => {
+      if (bodyRef.current !== null && !followWidth(bodyRef.current)) noteRestingPlace(scrollerOf(bodyRef.current));
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
         const current = bodyRef.current;
         if (current !== null && tableLayoutTimer.current === null) relayoutTables(current, tableLayoutOptions());
+        if (current === null || reflowTop.current === null) return;
+        const scroller = scrollerOf(current);
+        if (scroller.scrollTop === reflowTop.current) holdRestingPlace(scroller);
+        reflowTop.current = null;
+        if (pendingPlace.current === null) scroller.style.removeProperty('overflow-anchor');
       }, TABLE_RESIZE_DEBOUNCE_MS);
     });
     observer.observe(body);
@@ -1396,7 +1538,7 @@ export function MarkdownBody({
       observer.disconnect();
       if (timer !== null) clearTimeout(timer);
     };
-  }, [tableLayoutOptions]);
+  }, [tableLayoutOptions, followWidth, noteRestingPlace, holdRestingPlace]);
 
   // FR-084 — an image that fails to load shows its alternative text. `error` does not bubble: captured.
   useEffect(() => {
@@ -1422,6 +1564,9 @@ export function MarkdownBody({
     if (drawn === null) return;
     onToggleTaskRef.current?.(taskToggleFor(box, drawn.text));
   }, []);
+
+  // 083 slice 1 row 13 — F7's caret runs through the rendered document.
+  useEffect(() => registerCaretBrowsing(panelId, () => bodyRef.current), [panelId]);
 
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>): void => {

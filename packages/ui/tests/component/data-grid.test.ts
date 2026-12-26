@@ -5,10 +5,10 @@
  * (`grid-selection.test.ts`), so these cases prove WIRING with one representative each. jsdom has no
  * layout, so the grid draws a fallback 800 x 600 window — enough to assert what is virtualised.
  */
-import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, createRef } from 'react';
 import { formatGrouped } from '@throng/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DataGrid,
   GRID_DEFAULT_COLUMN_WIDTH,
@@ -49,7 +49,7 @@ function setup(over: Partial<DataGridProps> = {}) {
     ref,
   };
   const utils = render(createElement(DataGrid, props));
-  const root = screen.getByTestId('grid');
+  const root = screen.getByTestId(props.testId ?? 'grid');
   const cellAt = (r: number, c: number): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-grid-cell][data-row="${r}"][data-col="${c}"]`);
     if (!el) throw new Error(`no cell ${r},${c} in the DOM`);
@@ -204,6 +204,80 @@ describe('DataGrid mouse', () => {
     });
     fireEvent.mouseUp(window);
     expect(g.ref.current!.selectedRange()).toEqual({ top: 0, left: 0, bottom: 4, right: 2 });
+  });
+
+  describe('a selection drag held past an edge', () => {
+    // jsdom lays nothing out, so the view is the fallback 800 x 600, its corner at 0,0.
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }));
+    afterEach(() => void vi.useRealTimers());
+    const run = (ms: number): void => act(() => void vi.advanceTimersByTime(ms));
+    const at = (g: ReturnType<typeof setup>): { top: number; left: number } => g.ref.current!.getScroll();
+
+    it('keeps scrolling while the pointer is still, and selects what comes into view', () => {
+      const g = setup({ rowCount: 1000, colCount: 60 });
+      fireEvent.mouseDown(g.cellAt(2, 1), { button: 0 });
+      fireEvent.mouseMove(window, { clientX: 820, clientY: 620 });
+      const before = g.ref.current!.selectedRange();
+      run(1000);
+      const after = g.ref.current!.selectedRange();
+      expect(at(g).left).toBeGreaterThan(100);
+      expect(at(g).top).toBeGreaterThan(100);
+      expect(after).toMatchObject({ top: 2, left: 1 });
+      expect(after.right).toBeGreaterThan(before.right);
+      expect(after.bottom).toBeGreaterThan(before.bottom);
+      // The last cell in view, not one further out under the pointer.
+      expect(after.bottom).toBeLessThanOrEqual(Math.ceil((at(g).top + 600) / 22));
+      fireEvent.mouseUp(window);
+      const rested = at(g);
+      run(1000);
+      expect(at(g)).toEqual(rested);
+      expect(g.ref.current!.selectedRange()).toEqual(after);
+    });
+
+    it('scrolls faster the further out the pointer is, and not at all inside the view', () => {
+      const moved = (clientY: number): number => {
+        const g = setup({ rowCount: 5000, testId: `grid-${clientY}` } as Partial<DataGridProps>);
+        fireEvent.mouseDown(g.cellAt(2, 1), { button: 0 });
+        fireEvent.mouseMove(window, { clientX: 300, clientY });
+        run(500);
+        fireEvent.mouseUp(window);
+        const { top } = at(g);
+        cleanup();
+        return top;
+      };
+      expect(moved(580)).toBe(0);
+      const near = moved(610);
+      expect(near).toBeGreaterThan(0);
+      expect(moved(800)).toBeGreaterThan(near * 2);
+    });
+
+    it('scrolls back up and left, as far as the first cell', () => {
+      const g = setup({ rowCount: 1000, colCount: 60 });
+      scrollTo(g.root, { top: 660, left: 1200 });
+      fireEvent.mouseDown(g.cellAt(35, 12), { button: 0 });
+      fireEvent.mouseMove(window, { clientX: -60, clientY: -60 });
+      run(5000);
+      expect(at(g)).toEqual({ top: 0, left: 0 });
+      expect(g.ref.current!.selectedRange()).toEqual({ top: 0, left: 0, bottom: 35, right: 12 });
+      fireEvent.mouseUp(window);
+    });
+
+    it('from a row number scrolls down only, and from a column letter sideways only', () => {
+      const g = setup({ rowCount: 1000, colCount: 60 });
+      fireEvent.mouseDown(g.root.querySelector('[role="rowheader"][data-row="2"]')!, { button: 0 });
+      fireEvent.mouseMove(window, { clientX: 820, clientY: 620 });
+      run(500);
+      fireEvent.mouseUp(window);
+      expect(at(g).left).toBe(0);
+      expect(at(g).top).toBeGreaterThan(0);
+      const { top } = at(g);
+      fireEvent.mouseDown(g.root.querySelector('[role="columnheader"][data-col="1"]')!, { button: 0 });
+      fireEvent.mouseMove(window, { clientX: 820, clientY: 620 });
+      run(500);
+      fireEvent.mouseUp(window);
+      expect(at(g).left).toBeGreaterThan(0);
+      expect(at(g).top).toBe(top);
+    });
   });
 
   it('a row number selects the whole row; a column letter selects the whole column', () => {
@@ -477,6 +551,55 @@ describe('DataGrid context menu', () => {
     fireEvent.contextMenu(g.root);
     expect(g.onContextMenu).toHaveBeenCalledOnce();
   });
+
+  // 083 slice 1 row 8 — no key selected a whole row or column, and the keyboard menu was always the cell's.
+  it('Shift+Space selects the rows of the selection, and the keyboard menu is then the row menu', () => {
+    const g = setup();
+    g.key('ArrowDown');
+    g.key('ArrowDown', { shiftKey: true });
+    g.key(' ', { shiftKey: true });
+    expect(g.onSelectionChange).toHaveBeenLastCalledWith({ anchor: { row: 1, col: 0 }, active: { row: 2, col: 0 }, rows: true });
+    asKeyboardMenu(() => fireEvent.contextMenu(g.root, { clientX: 1, clientY: 1 }));
+    expect(g.onContextMenu.mock.calls[0]![0]).toEqual({ kind: 'row', row: 2 });
+    expect(g.onCommitEdit).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+Space selects the columns of the selection, and the keyboard menu is then the column menu', () => {
+    const g = setup();
+    g.key('ArrowRight');
+    g.key(' ', { ctrlKey: true });
+    expect(g.onSelectionChange).toHaveBeenLastCalledWith({ anchor: { row: 49, col: 1 }, active: { row: 0, col: 1 } });
+    asKeyboardMenu(() => fireEvent.contextMenu(g.root, { clientX: 1, clientY: 1 }));
+    expect(g.onContextMenu.mock.calls[0]![0]).toEqual({ kind: 'column', col: 1 });
+  });
+
+  // 083 manual test — Shift+Space straight after Ctrl+Space selected the whole sheet: the column selection spans every
+  // row. The other key replaces it with the rows (or columns) of the cells selected before the first key.
+  it('Shift+Space after Ctrl+Space replaces the column with the row the cell was on', () => {
+    const g = setup();
+    g.key('ArrowDown');
+    g.key('ArrowDown');
+    g.key('ArrowRight');
+    g.key(' ', { ctrlKey: true });
+    g.key(' ', { shiftKey: true });
+    expect(g.onSelectionChange).toHaveBeenLastCalledWith({ anchor: { row: 2, col: 0 }, active: { row: 2, col: 0 }, rows: true });
+  });
+
+  it('Ctrl+Space after Shift+Space replaces the row with the column the cell was in', () => {
+    const g = setup();
+    g.key('ArrowDown');
+    g.key('ArrowRight');
+    g.key(' ', { shiftKey: true });
+    g.key(' ', { ctrlKey: true });
+    expect(g.onSelectionChange).toHaveBeenLastCalledWith({ anchor: { row: 49, col: 1 }, active: { row: 0, col: 1 } });
+  });
+
+  it('a select-all keeps the cell menu', () => {
+    const g = setup();
+    g.key('a', { ctrlKey: true });
+    asKeyboardMenu(() => fireEvent.contextMenu(g.root, { clientX: 1, clientY: 1 }));
+    expect(g.onContextMenu.mock.calls[0]![0]).toMatchObject({ kind: 'cell' });
+  });
 });
 
 describe('DataGrid column resize (FR-006)', () => {
@@ -516,6 +639,39 @@ describe('DataGrid column resize (FR-006)', () => {
     fireEvent.mouseUp(window);
     expect(g.onColumnWidthChange).not.toHaveBeenCalled();
     expect(sel(g).active).toEqual({ row: 1, col: 0 });
+  });
+
+  describe('with several columns selected', () => {
+    const selectColumns = (g: ReturnType<typeof setup>, from: number, to: number): void => {
+      const letter = (col: number): HTMLElement => g.root.querySelector<HTMLElement>(`[role="columnheader"][data-col="${col}"]`)!;
+      fireEvent.mouseDown(letter(from), { button: 0, clientX: 10 });
+      fireEvent.mouseUp(window);
+      fireEvent.mouseDown(letter(to), { button: 0, clientX: 10, shiftKey: true });
+      fireEvent.mouseUp(window);
+    };
+    const drag = (g: ReturnType<typeof setup>, col: number, by: number): void => {
+      fireEvent.mouseDown(handle(g, col), { button: 0, clientX: 100 });
+      fireEvent.mouseMove(window, { clientX: 100 + by });
+      fireEvent.mouseUp(window);
+    };
+
+    it('gives every selected column the width one of their edges is dragged to', () => {
+      const g = setup({ columnWidths: { 1: 100, 2: 180 } });
+      selectColumns(g, 1, 3);
+      drag(g, 2, 40);
+      expect(g.onColumnWidthChange.mock.calls).toEqual([
+        [1, 220],
+        [2, 220],
+        [3, 220],
+      ]);
+    });
+
+    it('sizes a column outside the selection alone', () => {
+      const g = setup();
+      selectColumns(g, 1, 2);
+      drag(g, 4, 40);
+      expect(g.onColumnWidthChange).toHaveBeenCalledExactlyOnceWith(4, GRID_DEFAULT_COLUMN_WIDTH + 40);
+    });
   });
 });
 
@@ -1308,6 +1464,23 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
     expect(g.ref.current!.selectedRange()).toMatchObject({ top: 0, bottom: 35 });
   });
 
+  it('a drag held above the locked row scrolls up and selects the row below it, then row 0 at the top', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const g = setup({ rowCount: 200, lockFirstRow: true });
+    scrollTo(g.root, { top: 660, left: 0 });
+    fireEvent.mouseDown(g.cellAt(35, 1), { button: 0 });
+    fireEvent.mouseMove(window, { clientX: GUTTER + 130, clientY: HEADER - 10 });
+    act(() => void vi.advanceTimersByTime(200));
+    const { top } = scrollerOf(g).scrollTop > 0 ? g.ref.current!.selectedRange() : { top: -1 };
+    expect(top).toBe(Math.floor((scrollerOf(g).scrollTop + 22) / 22));
+    expect(top).toBeLessThan(31);
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(scrollerOf(g).scrollTop).toBe(0);
+    expect(g.ref.current!.selectedRange()).toMatchObject({ top: 0, bottom: 35 });
+    fireEvent.mouseUp(window);
+    vi.useRealTimers();
+  });
+
   it('a wrapped locked row keeps its height though it is far out of the window', () => {
     stubCanvas();
     const g = setup({
@@ -1379,25 +1552,73 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
           ({ left: left - sl + GUTTER, right: right - sl + GUTTER, top: HEADER + 4, bottom: HEADER + 18, width: right - left, height: 14 }) as DOMRect,
       }) as unknown as Range;
 
-    it('leaves a match already in view where it is, though its cell is wider than the view', () => {
-      const g = setup({ colCount: 6, columnWidths: { 2: WIDE } });
-      scrollTo(g.root, { top: 0, left: 0 });
-      act(() => scrollNodeIntoView(textOf(g, 0, 2), matchAt(246, 280, 0)));
-      expect(scrollerOf(g).scrollLeft).toBe(0);
+    // Column F (index 5) starts at 600, its match 70 px in and 24 wide: the match's middle is at 682.
+    it.each([
+      ['right', 0],
+      ['left', 690],
+    ])('puts a match hidden to the %s in the middle of the view', (_side, from) => {
+      const g = setup({ colCount: 50 });
+      scrollTo(g.root, { top: 0, left: from });
+      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(670, 694, from)));
+      expect(scrollerOf(g).scrollLeft).toBe(682 - 380);
     });
 
-    it('brings a match out of view in a wide cell to the edge of the view, not the whole cell', () => {
+    it('centres a match in a column’s name, and leaves the rows where they are', () => {
+      const g = setup({ colCount: 50, columnHeader: (c) => `name ${c}` });
+      scrollTo(g.root, { top: 44, left: 200 });
+      const label = g.root.querySelector('[role="columnheader"][data-col="5"] .data-grid__colhead-label')!.firstChild!;
+      act(() => scrollNodeIntoView(label, matchAt(670, 694, 200)));
+      expect(scrollerOf(g).scrollLeft).toBe(682 - 380);
+      expect(scrollerOf(g).scrollTop).toBe(44);
+    });
+
+    it('centres a match already in view', () => {
+      const g = setup({ colCount: 50 });
+      scrollTo(g.root, { top: 0, left: 200 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(670, 694, 200)));
+      expect(scrollerOf(g).scrollLeft).toBe(682 - 380);
+    });
+
+    it('counts the middle from the locked column’s edge', () => {
+      const g = setup({ colCount: 50, lockFirstColumn: true });
+      scrollTo(g.root, { top: 0, left: 400 });
+      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(670, 694, 400)));
+      // 760 px of cells, 120 of them behind the locked column: the middle of the rest is 440 px in.
+      expect(scrollerOf(g).scrollLeft).toBe(682 - 440);
+    });
+
+    it('keeps the start of the cell in view where the match still shows beside it', () => {
+      const g = setup({ colCount: 6, columnWidths: { 2: WIDE }, lockFirstColumn: true });
+      scrollTo(g.root, { top: 0, left: 500 });
+      // 500 px into a cell that starts at 240: centred, its first 180 px would be hidden behind the locked column.
+      act(() => scrollNodeIntoView(textOf(g, 0, 2), matchAt(740, 780, 500)));
+      expect(scrollerOf(g).scrollLeft).toBe(240 - 120);
+    });
+
+    it('centres a match too far into its cell to show beside its start', () => {
       const g = setup({ colCount: 6, columnWidths: { 2: WIDE } });
       scrollTo(g.root, { top: 0, left: 0 });
       act(() => scrollNodeIntoView(textOf(g, 0, 2), matchAt(1600, 1640, 0)));
-      expect(scrollerOf(g).scrollLeft).toBe(1640 - 760);
+      expect(scrollerOf(g).scrollLeft).toBe(1620 - 380);
     });
 
-    it('a match to the left of the view lands clear of the locked column', () => {
+    it('a match in the locked column moves nothing sideways', () => {
       const g = setup({ colCount: 50, lockFirstColumn: true });
       scrollTo(g.root, { top: 0, left: 600 });
-      act(() => scrollNodeIntoView(textOf(g, 0, 5), matchAt(606, 630, 600)));
-      expect(scrollerOf(g).scrollLeft).toBe(606 - 120);
+      act(() => scrollNodeIntoView(textOf(g, 0, 0), matchAt(606, 630, 600)));
+      expect(scrollerOf(g).scrollLeft).toBe(600);
+    });
+
+    it('centres its row between the locked row and the bottom', () => {
+      const g = setup({ rowCount: 500, lockFirstRow: true });
+      scrollTo(g.root, { top: 2200, left: 0 });
+      const top = 2200 + 100;
+      const row = Math.floor(top / 22);
+      const inRow = row * 22 + 4;
+      const range = { getBoundingClientRect: () => ({ left: 250 + GUTTER, right: 270 + GUTTER, top: HEADER + inRow - 2200, bottom: HEADER + inRow + 14 - 2200, width: 20, height: 14 }) as DOMRect } as unknown as Range;
+      act(() => scrollNodeIntoView(textOf(g, row, 2), range));
+      // The 600 px window less the header, less the locked row.
+      expect(scrollerOf(g).scrollTop).toBe(inRow + 7 - 22 - (600 - HEADER - 22) / 2);
     });
 
     it('with no box for the match, a cell wider than the view shows its start, not its end', () => {
@@ -1407,11 +1628,11 @@ describe('DataGrid lock first row and column (FR-039a)', () => {
       expect(scrollerOf(g).scrollLeft).toBe(240);
     });
 
-    it('declines a node outside its cells, which falls back to scrollIntoView', () => {
+    it('declines a node outside its cells and column names, which falls back to scrollIntoView', () => {
       const g = setup();
-      const header = g.root.querySelector<HTMLElement>('[role="columnheader"]')!;
-      const spy = vi.spyOn(header, 'scrollIntoView').mockImplementation(() => {});
-      scrollNodeIntoView(header);
+      const number = g.root.querySelector<HTMLElement>('[role="rowheader"]')!;
+      const spy = vi.spyOn(number, 'scrollIntoView').mockImplementation(() => {});
+      scrollNodeIntoView(number);
       expect(spy).toHaveBeenCalledWith({ block: 'center' });
     });
   });

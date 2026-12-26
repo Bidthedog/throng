@@ -168,6 +168,7 @@ import {
   instanceDatabasePath,
 } from './instance-paths.js';
 import { checkoutOfDaemonEntry, createProgramsPush, ensureDaemon, pingDaemon, pushExternalPrograms, resolveDaemonNodeExe } from './daemon-lifecycle.js';
+import { frozenDaemonPid, systemFrozenDaemonChecks } from './frozen-daemon.js';
 import { fork, spawn } from 'node:child_process';
 import { watchChild, watchEventLoopStalls } from '@throng/platform-node';
 import { isDevToolsToggle } from './devtools-toggle.js';
@@ -242,6 +243,7 @@ import { raiseWindow } from './window-raise.js';
 import { AttentionService, type AttentionWindows } from './attention-service.js';
 import { NoticeOs } from './notice-os.js';
 import { DaemonSupervisor } from './daemon-supervisor.js';
+import { DaemonLinkMonitor } from './daemon-link-monitor.js';
 import { registerTerminalIpc, UNLOAD_RPC_TIMEOUT_MS } from './terminal-ipc.js';
 import { TerminalOutputRoutes } from './terminal-output-routes.js';
 import { invokeDaemon } from './daemon-invoke.js';
@@ -928,6 +930,30 @@ app.on('browser-window-focus', () => installedVersionMonitor.check());
 setInterval(() => installedVersionMonitor.check(), 60_000).unref();
 
 /** Bring the main window forward for a second launch: restore, onto a visible display, show, focus. */
+/**
+ * End a daemon whose process is there and does not answer (#860 hand test), and wait until it has gone, so the daemon
+ * started next finds its endpoint free. A stopped process does not see a polite signal until it runs again, so it is
+ * killed outright. Waits at most two seconds; the restart reports it if the endpoint is still held.
+ */
+async function endHungDaemon(pid: number): Promise<void> {
+  try {
+    process.kill(pid, 'SIGKILL');
+    console.warn(`daemon-link: ended daemon ${String(pid)}, which was not answering, to restart it`);
+  } catch (error) {
+    logExpected('daemon-link: end the daemon that was not answering', 'it had already gone', error);
+    return;
+  }
+  for (let waited = 0; waited < 2000; waited += 50) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      logExpected('daemon-link: wait for the ended daemon to go', 'it has gone, which is what this waits for', error);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 function bringMainWindowForward(): void {
   const existing =
     instanceMainWindow && !instanceMainWindow.isDestroyed() ? instanceMainWindow : BrowserWindow.getAllWindows()[0];
@@ -2370,6 +2396,7 @@ if (isPrimaryInstance)
     dirtyChanged: (panelId, dirty) => previewService?.dirtyChanged(panelId, dirty),
     gridHeirFor: (panelId) => previewService?.gridHeirFor(panelId),
     handedOver: (from, to) => previewService?.handedOver(from, to),
+    linkedChanged: (panelId) => previewService?.linkedChanged(panelId),
   };
   /*
    * 044 US7 — the ONE owner of every editor and preview panel's navigation history (Principle XI,
@@ -2907,21 +2934,58 @@ if (isPrimaryInstance)
    * the supervisor stays ignorant of daemon lifecycle details.
    */
   const daemonSupervisor = new DaemonSupervisor();
+  /*
+   * #860 hand test — how well throng can reach the daemon, read from every call sent to it and from a heartbeat when
+   * nothing has been sent for a while. While it cannot be reached, `DaemonClient` refuses every call at once.
+   */
+  const daemonLink = new DaemonLinkMonitor({
+    status: () => daemonSupervisor.current().status,
+    broadcast: (state) => broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:daemon:link', state),
+    heartbeat: async () => {
+      const status = await daemonClient.getStatus();
+      return status.available ? { pid: status.pid } : {};
+    },
+    log: (line) => console.info(line),
+  });
+  daemonClient.observe(daemonLink);
+  daemonSupervisor.onChange(() => daemonLink.statusChanged());
   // #533 — set for the one restart that replaces another checkout's daemon, at the user's request.
   let replaceForeignOnRestart = false;
+  /*
+   * The process of a daemon that is there and does not answer, read when the user asks for the restart: once the
+   * restart begins the supervisor says `restarting`, and the link no longer calls it hung.
+   */
+  let hungPidOnRestart: number | null = null;
   daemonSupervisor.setRestartHandler(async () => {
     // The SAME options the app started with — see `daemonOptions`. A restart that reconfigured the
     // daemon behind the user's back would be a stranger bug than the one the control fixes.
     const replaceForeign = replaceForeignOnRestart;
     replaceForeignOnRestart = false;
+    // A daemon whose process is there and does not answer still holds its endpoint, so a new one cannot start until it
+    // has gone. The user agreed to end it, and its terminals, before asking for this restart.
+    // One this throng never heard answer (an earlier throng left it frozen) is found from the daemon's own record.
+    const hungPid =
+      hungPidOnRestart ??
+      (await frozenDaemonPid(
+        settings.pipeName,
+        systemFrozenDaemonChecks(instanceDatabasePath(app.getPath('userData'), process.env), () =>
+          pingDaemon(settings.pipeName, settings.pingTimeoutMs),
+        ),
+      ));
+    hungPidOnRestart = null;
+    if (hungPid !== null) await endHungDaemon(hungPid);
     const res = await ensureDaemon({ ...daemonOptions(), replaceForeign });
     noteDaemonResult(res);
     sendProgramsToDaemon();
     if (res.foreign) return false; // still someone else's: nothing of ours is serving
     return res.spawned || (await pingDaemon(settings.pipeName, settings.pingTimeoutMs));
   });
-  ipcMain.handle('throng:daemon:restart', () => daemonSupervisor.requestRestart());
+  ipcMain.handle('throng:daemon:restart', () => {
+    hungPidOnRestart = daemonLink.current().hung ? daemonLink.pid() : null;
+    return daemonSupervisor.requestRestart();
+  });
   ipcMain.handle('throng:daemon:state', () => daemonSupervisor.current());
+  ipcMain.handle('throng:daemon:link', () => daemonLink.current());
   // #533 — whose daemon this is, and the user's way to make it this build's. Through the supervisor's
   // restart, so the swap reads as "restarting" rather than as the daemon dying under the user.
   ipcMain.handle('throng:daemon:foreign', () => foreignDaemon);
@@ -3097,6 +3161,8 @@ if (isPrimaryInstance)
   const daemonEvents = new DaemonEvents(settings.pipeName, daemonSupervisor, {
     onSignal: (signal) => attentionService.onSignal(signal),
     onConnected: () => {
+      // The heartbeat starts once the daemon has first answered, so a launch still starting it is never called unreachable.
+      daemonLink.start();
       void attentionService.onDaemonConnected();
       // A daemon that has just come up (or come back) holds no map: send it again.
       programsPush.reset();
@@ -3117,6 +3183,7 @@ if (isPrimaryInstance)
   const stopAttention = (): void => {
     daemonEvents.stop();
     daemonSupervisor.dispose();
+    daemonLink.dispose();
     attentionService.dispose();
   };
   app.on('will-quit', (event) => {

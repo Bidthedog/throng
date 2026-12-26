@@ -16,7 +16,7 @@
  */
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetEditorScrollStore, publishEditorCentreLine, publishEditorTopLine, registerEditorScroller } from '../../src/renderer/editor/editor-scroll-store.js';
+import { __resetEditorScrollStore, publishEditorCentreLine, publishEditorTopLine, registerEditorRevealer, registerEditorScroller } from '../../src/renderer/editor/editor-scroll-store.js';
 import { SYNC_MARK_QUIET_MS, __resetSyncMarks, subscribeSyncMark, syncMarkOf } from '../../src/renderer/preview/sync-mark-store.js';
 import { COLD, mountMarkdownPreview, previewUpdate, type MountedPreviewWindow } from './helpers/mount-preview-panel.js';
 
@@ -104,6 +104,19 @@ async function mountPair(rows: number, wrap: boolean) {
     done: off,
   };
 }
+
+describe('a click on a grid row', () => {
+  it('flashes the editor line the row starts on, at once, and has the editor show it', async () => {
+    const reveal = vi.fn<(line: number) => void>();
+    const pair = await mountPair(3000, false);
+    registerEditorRevealer('ed-1', reveal);
+    act(() => void document.querySelector('[data-grid-cell][data-row="4"][data-col="1"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(syncMarkOf('ed-1')).toEqual({ line: 4, on: true });
+    expect(reveal).toHaveBeenCalledExactlyOnceWith(4);
+    expect(pair.counts().follows).toBe(0);
+    pair.done();
+  });
+});
 
 describe.each([
   [3000, false],

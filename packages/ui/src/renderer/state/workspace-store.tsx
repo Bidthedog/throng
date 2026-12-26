@@ -71,6 +71,7 @@ import {
 } from '../workspace/maximise-store.js';
 import type { WorkspaceClient } from './workspace-client.js';
 import { inFlightSavesByProject, registerLayoutFlusher, trackLayoutSave } from './layout-saves.js';
+import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 import { useAppSettings } from '../config/config-store.js';
 import { useProjectsOptional } from './projects-store.js';
 import { useServicesOptional } from '../composition-root.js';
@@ -256,6 +257,13 @@ export function WorkspaceProvider({
   // #884 — bumped by `retryLoad` to re-run the load effect; `retryWaiters` are settled by that load's outcome.
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryWaiters = useRef<Array<(ok: boolean) => void>>([]);
+  // #860 hand test — a layout that could not load while the daemon was down loads again once it answers, in the main
+  // window and a sub-workspace window alike, without the user pressing Try again.
+  const loadFailedRef = useRef(loadFailedFor);
+  loadFailedRef.current = loadFailedFor;
+  useDaemonReconnect(() => {
+    if (loadFailedRef.current !== null) setLoadAttempt((n) => n + 1);
+  });
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The layout pending a debounced save, so it can be flushed immediately on a
   // project switch or unmount rather than being dropped (no silent data loss).
@@ -559,6 +567,19 @@ export function WorkspaceProvider({
     [scheduleSave],
   );
 
+  /*
+   * #860 hand test — a change to what the workspace holds (a tab or panel added, closed, moved, split, retyped) needs the
+   * daemon to keep it. While the daemon cannot be reached it is refused before anything on screen changes, rather than
+   * shown and then lost; which tab or panel is active, zoom and split sizes are the view's and still follow the user.
+   */
+  const applyStructural = useCallback(
+    (op: (current: WorkspaceLayout) => WorkspaceLayout) => {
+      if (refuseWhileDaemonDown()) return;
+      apply(op);
+    },
+    [apply],
+  );
+
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       layout,
@@ -572,11 +593,13 @@ export function WorkspaceProvider({
         }),
       addTab: () => {
         const tab = newId();
+        if (refuseWhileDaemonDown()) return tab;
         apply((l) => opAddTab(l, { tab, panel: newId() }, newTabPosition.current));
         return tab;
       },
       addPanel: (tabId, originProjectId) => {
         const panel = newId();
+        if (refuseWhileDaemonDown()) return panel;
         // 054 FR-074 — a placing open restores a maximised tab first, so the new panel is seen (the
         // explorer's Open terminal here and Find in Files' new panel end here, as `createDedicatedEditor` does).
         restoreAll(tabId);
@@ -584,6 +607,7 @@ export function WorkspaceProvider({
         return panel;
       },
       addPanelBeside: (targetId, edge, originProjectId) => {
+        if (refuseWhileDaemonDown()) return null;
         const target = layout?.tabs.flatMap((t) => collectPanels(t.root)).find((p) => p.id === targetId);
         if (!target) return null;
         // 054 FR-074 — as `addPanel`: a preview's Open in Editor places beside a maximised preview.
@@ -603,6 +627,7 @@ export function WorkspaceProvider({
         return id;
       },
       splitPanel: (tabId, panelId, direction) => {
+        if (refuseWhileDaemonDown()) return null;
         const tab = layout?.tabs.find((t) => t.id === tabId);
         if (!tab || !collectPanels(tab.root).some((p) => p.id === panelId)) return null;
         // 054 FR-074 — a tab with something maximised takes no new panel: every split route (the chords,
@@ -616,17 +641,17 @@ export function WorkspaceProvider({
         return id;
       },
       movePanelToEdge: (sourceId, targetId, edge) =>
-        apply((l) => opMovePanelToEdge(l, sourceId, targetId, edge)),
+        applyStructural((l) => opMovePanelToEdge(l, sourceId, targetId, edge)),
       // 048 FR-060 — `apply` skips the save when core returns the same layout (a no-op drop).
-      movePanelToOuterEdge: (tabId, panelId, edge) => apply((l) => opMovePanelToOuterEdge(l, panelId, tabId, edge)),
+      movePanelToOuterEdge: (tabId, panelId, edge) => applyStructural((l) => opMovePanelToOuterEdge(l, panelId, tabId, edge)),
       movePanelToTab: (sourceId, tabId) => {
         // 054 FR-074 — a maximised tab takes no panel (it would land hidden); the UI draws the routes disabled.
         if (getMaximiseStack(tabId).length > 0) return;
-        apply((l) => opMovePanelToTab(l, sourceId, tabId));
+        applyStructural((l) => opMovePanelToTab(l, sourceId, tabId));
       },
-      addTabFromPanel: (sourceId) => apply((l) => opAddTabFromPanel(l, sourceId, { tab: newId() })),
+      addTabFromPanel: (sourceId) => applyStructural((l) => opAddTabFromPanel(l, sourceId, { tab: newId() })),
       removePanel: (panelId) =>
-        apply((l) => {
+        applyStructural((l) => {
           // Deterministic focus fallback (012, FR-005): when the panel being
           // removed is the active one, re-home focus to the panel preceding it in
           // layout order (or the following one if it was first) so the window is
@@ -638,26 +663,28 @@ export function WorkspaceProvider({
           if (next === l) return l; // removal refused (last panel) — no change
           return tab && fallback ? opSetActivePanel(next, tab.id, fallback) : next;
         }),
-      removePanelsWhere: (predicate) => apply((l) => opRemovePanelsWhere(l, predicate, newId)),
-      reorderTab: (tabId, toIndex) => apply((l) => opReorderTab(l, tabId, toIndex)),
+      removePanelsWhere: (predicate) => applyStructural((l) => opRemovePanelsWhere(l, predicate, newId)),
+      reorderTab: (tabId, toIndex) => applyStructural((l) => opReorderTab(l, tabId, toIndex)),
       setActiveTab: (tabId) => apply((l) => opSetActiveTab(l, tabId)),
       setActivePanel: (tabId, panelId) => apply((l) => opSetActivePanel(l, tabId, panelId)),
       bumpZoom: (panelId, presses) => apply((l) => opBumpZoom(l, panelId, presses)),
       resetZoom: (panelId) => apply((l) => opResetZoom(l, panelId)),
-      renameTab: (tabId, title) => apply((l) => opRenameTab(l, tabId, title)),
+      renameTab: (tabId, title) => applyStructural((l) => opRenameTab(l, tabId, title)),
       retitlePanel: (panelId, title) => apply((l) => opRetitlePanel(l, panelId, title)),
-      closeTab: (tabId) => apply((l) => opCloseTab(l, tabId)),
-      closeOtherTabs: (tabId) => apply((l) => opCloseOtherTabs(l, tabId)),
+      closeTab: (tabId) => applyStructural((l) => opCloseTab(l, tabId)),
+      closeOtherTabs: (tabId) => applyStructural((l) => opCloseOtherTabs(l, tabId)),
       resizeSplit: (tabId, path, sizes) => apply((l) => opResizeSplit(l, tabId, path, sizes)),
       setPanelType: (panelId, kind, config) => {
+        if (refuseWhileDaemonDown()) return;
         // 054 FR-075 — a panel that changes kind stays maximised, but its sections cannot outlive the type.
         const before = layout?.tabs.flatMap((t) => collectPanels(t.root)).find((p) => p.id === panelId);
         if (before && before.kind !== kind) panelTypeChanged(panelId);
         apply((l) => opSetPanelType(l, panelId, kind, config));
       },
       convertPanelToProject: (panelId, projectId) =>
-        apply((l) => opConvertPanelToProject(l, panelId, projectId)),
+        applyStructural((l) => opConvertPanelToProject(l, panelId, projectId)),
       clearPanelType: (panelId) => {
+        if (refuseWhileDaemonDown()) return;
         panelTypeChanged(panelId); // 054 FR-075 — as `setPanelType`: the panel stays, its sections go
         apply((l) => opClearPanelType(l, panelId));
       },
@@ -709,7 +736,7 @@ export function WorkspaceProvider({
           return { ...l, sidePanes: next };
         }),
     }),
-    [layout, loading, restoreFailed, loadFailedFor, apply, scheduleSave, client, boundForSave],
+    [layout, loading, restoreFailed, loadFailedFor, apply, applyStructural, scheduleSave, client, boundForSave],
   );
 
   /*

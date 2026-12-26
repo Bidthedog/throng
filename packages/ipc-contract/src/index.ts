@@ -259,3 +259,4 @@ export type {
 
 export * from './external-programs.js';
 export { RETRY_SAFE_METHODS } from './retry-safe.js';
+export * from './daemon-pid-record.js';

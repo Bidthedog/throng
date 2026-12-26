@@ -22,9 +22,12 @@ export interface LinkPosition {
 
 /** A span of text that LOOKS like a path. It is not a link until it resolves (FR-006). */
 export interface LinkCandidate {
-  /** The path as written, with position and trailing punctuation already stripped (FR-004, FR-005). */
+  /**
+   * The path as written, with position and trailing punctuation already stripped (FR-004, FR-005), and a shell's
+   * escaped spaces unescaped (`a\ b` names `a b`).
+   */
   readonly text: string;
-  /** Offsets into the scanned line; what gets underlined. Always `text`'s own extent. */
+  /** Offsets into the scanned line; what gets underlined: the path as printed, escapes and position included. */
   readonly start: number;
   readonly end: number;
   /** FR-004. Absent when the span carried none. The position is never part of `text`. */
@@ -135,8 +138,8 @@ export type LinkActionOutcome =
  *   follows again with `confirmed`.
  * - `declined` — 082 FR-005: the user cancelled the prompt for another machine; nothing was contacted, nothing to show.
  * - `revealed` — OS Explorer was asked: a folder as itself, a file's parent with it selected, or an
- *   out-of-project location that is not there on its parent (FR-158a, FR-158b, FR-160a).
- * - `notFound` — an in-project first reading with nothing behind it (FR-160): one notice, no editor.
+ *   out-of-project location that did not answer in time on its parent (FR-158a, FR-160a).
+ * - `notFound` — nothing is there, in the project or out of it: one notice, and nothing opens.
  * - `unreachable` — an in-project first reading that did not answer in time (FR-124).
  * - `refused` — the OS declined, in its own words where it gave any (FR-036).
  * - `rejected` — the request failed I1's whitelist or main's `sanitiseLinkTarget` (FR-156). No gesture

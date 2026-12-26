@@ -200,6 +200,19 @@
   white-space: pre;
 }
 
+/* Find's current match, further into its text than the column is wide: the text starts part way in (found-text.ts), and
+   these ellipses stand for what is cut from its start and its end. */
+[data-text-from-middle]::before,
+[data-text-from-middle='both']::after {
+  content: '…';
+  flex: 0 0 auto;
+}
+
+[data-text-from-middle] > .data-grid__cell-text,
+[data-text-from-middle] > .data-grid__colhead-label {
+  text-overflow: clip;
+}
+
 .data-grid__cell--wrap .data-grid__cell-text {
   display: block;
   white-space: pre-wrap;
@@ -229,7 +242,9 @@
 }
 
 /* T18 — a read-only grid (a workbook) draws its values in the theme's muted text, so it reads as not editable. */
-.data-grid[aria-readonly='true'] .data-grid__cell-text {
+.data-grid[aria-readonly='true'] .data-grid__cell-text,
+.data-grid[aria-readonly='true'] .data-grid__cell::before,
+.data-grid[aria-readonly='true'] .data-grid__cell::after {
   color: var(--throng-colour-textMuted);
 }
 

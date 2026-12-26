@@ -129,6 +129,29 @@ describe('a menu closes when the user leaves it (FR-017, FR-017a)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // 083 manual test — a double-click on the title bar maximised the window with the cog menu (or any menu placed
+  // against the right edge) left where it was drawn: the drag region sends the page no press and no blur.
+  it('closes when the window resizes, as maximising or restoring it does', () => {
+    const { onClose } = open();
+    fireEvent(window, new Event('resize'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('closes when the window is minimised (the page is hidden), and not when it is shown', () => {
+    const { onClose } = open();
+    const state = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      state.mockReturnValue('visible');
+      fireEvent(document, new Event('visibilitychange'));
+      expect(onClose).not.toHaveBeenCalled();
+      state.mockReturnValue('hidden');
+      fireEvent(document, new Event('visibilitychange'));
+      expect(onClose).toHaveBeenCalled();
+    } finally {
+      state.mockRestore();
+    }
+  });
+
   it('stops listening once it is gone, so a later click cannot close a menu that has closed', async () => {
     // The teardown half of the same listeners. A leaked `pointerdown` handler is invisible until a
     // second menu is opened and the FIRST menu's listener closes it — a bug that reads as "menus

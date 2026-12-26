@@ -167,6 +167,11 @@ export interface DocumentLifecycleListener {
    * `unregistered`/`registered` pair, so a view following `from` follows `to` instead of falling to disk.
    */
   handedOver?(from: string, to: string): void;
+  /**
+   * The panels linked to this document changed: an editor joined it, or left it. Never fired for a hand-over, which
+   * `handedOver` reports. Read who is linked now from {@link EditorCoordinator.linkedEditorOf}.
+   */
+  linkedChanged?(documentPanelId: string): void;
 }
 
 /**
@@ -562,6 +567,19 @@ export class EditorCoordinator {
     return undefined;
   }
 
+  /** The first editor panel linked to a document, or `null`: the editor of a grid document, which no panel answers to. */
+  linkedEditorOf(documentPanelId: string): string | null {
+    return this.heirOf(documentPanelId) ?? null;
+  }
+
+  /** End the link `panelId` holds, if any, and say so to the listener. */
+  private dropLink(panelId: string): void {
+    const link = this.links.get(panelId);
+    if (link === undefined) return;
+    this.links.delete(panelId);
+    this.tell('linkedChanged', (l) => l.linkedChanged?.(link.owner));
+  }
+
   /**
    * #703 — with no linked panel left, a CSV Preview Editor still showing an UNSAVED document inherits it as
    * its grid document, so closing the editor loses nothing (Principle XI; 073 FR-033). A clean document
@@ -753,8 +771,10 @@ export class EditorCoordinator {
       }
       this.handOver(previous, heir);
     }
+    if (this.links.get(meta.panelId)?.owner !== holder.panelId) this.dropLink(meta.panelId);
     this.links.set(meta.panelId, { owner: holder.panelId, ...view });
     this.deps.relaySync(-1, { panelId: meta.panelId, linkedTo: holder.panelId, reset: this.stateOf(holder) });
+    this.tell('linkedChanged', (l) => l.linkedChanged?.(holder.panelId));
   }
 
   /**
@@ -781,7 +801,7 @@ export class EditorCoordinator {
     // clean — there is nothing to recover for it yet).
     let previous = this.docs.get(meta.panelId);
     // 052 — a linked panel that loads a file of its own is no longer a view of its owner's document.
-    this.links.delete(meta.panelId);
+    this.dropLink(meta.panelId);
     /*
      * 052 R4 — an OWNER opening a different file in place (from the tree, or Back/Forward) must not take its
      * linked panels with it: the reset below would fan out to them and drag them to the new file. They keep
@@ -1193,6 +1213,7 @@ export class EditorCoordinator {
     const told = victim.reported.path;
     victim.reported.path = null;
     if (told !== null) this.tell('unregistered', (l) => l.unregistered(told, id));
+    this.tell('linkedChanged', (l) => l.linkedChanged?.(owner.panelId));
     // After `unregistered`, as `destroy` orders it: a preview falling back to standalone seeds from this key.
     this.forgetFoldIfUnused(wrapKey);
   }
@@ -1221,6 +1242,7 @@ export class EditorCoordinator {
     const owner = this.docFor(ownerId);
     if (!owner || owner.panelId === panelId || this.docs.has(panelId)) return null;
     this.links.set(panelId, { owner: owner.panelId, windowId: view?.windowId ?? owner.windowId, tabId: view?.tabId ?? null });
+    this.tell('linkedChanged', (l) => l.linkedChanged?.(owner.panelId));
     return this.stateOf(owner);
   }
 
@@ -1273,6 +1295,7 @@ export class EditorCoordinator {
       this.links.delete(linked);
       this.deps.relaySync(-1, { panelId: linked, linkedTo: null });
     }
+    this.tell('linkedChanged', (l) => l.linkedChanged?.(ownerId));
   }
 
   /**
@@ -1328,7 +1351,7 @@ export class EditorCoordinator {
    */
   register(meta: DocMeta, text = '', opts: { unloadable?: boolean; movedOut?: boolean; replaced?: boolean } = {}): void {
     const previous = this.docs.get(meta.panelId);
-    this.links.delete(meta.panelId); // 052 — a document of its own ends any link (see `replaceDoc`)
+    this.dropLink(meta.panelId); // 052 — a document of its own ends any link (see `replaceDoc`)
     const doc: CoordDoc = {
       panelId: meta.panelId,
       windowId: meta.windowId,
@@ -2760,7 +2783,7 @@ export class EditorCoordinator {
     const doc = this.docs.get(panelId);
     if (!doc) {
       // 052 FR-011 — a linked panel has no document of its own; closing it ends only the link.
-      this.links.delete(panelId);
+      this.dropLink(panelId);
       return;
     }
     const heir = this.heirOf(panelId) ?? this.gridHeirOf(doc);

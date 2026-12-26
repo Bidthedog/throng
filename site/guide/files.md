@@ -65,6 +65,8 @@ Opening a file puts it in an editor or a preview, by its type's default open act
 2. Click, double-click or press **Enter**. You choose which clicks open a file in the
    [File Explorer settings](../../docs/preferences.md#file-explorer); **Enter** works whatever you choose.
 3. The panel it opens in flashes, and the keyboard stays in the tree so you can keep going.
+4. To pick the editor yourself, right-click the file and choose **Open In** › **Last Active Editor** or
+   **New Editor**, or **Tab** › **New Tab** or one of your other tabs.
 
 A file throng cannot show as text goes to your OS program instead, after throng asks. The prompt names the file and
 offers **Open in the OS** and **Cancel**. You can turn it off in
@@ -79,7 +81,8 @@ The File Explorer's menu creates, renames and deletes files and folders, so you 
 1. Right-click a folder and choose **New File** or **New Folder**. For a folder, you can also select where it goes and
    press **Ctrl+Shift+N**.
 2. Select an item and press **F2** to rename it.
-3. Press **Delete** to delete it. The confirmation lists the full path of each item it will delete.
+3. Press **Delete** to delete it. The confirmation lists the full path of each item it will delete. Afterwards the
+   keyboard stays in the tree, on the next item.
 
 ![The File Explorer's menu on a file](images/files/right-click-a-file.png)
 

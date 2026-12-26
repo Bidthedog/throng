@@ -187,6 +187,42 @@ async function setWindowHeight(app: ElectronApplication, win: Page, height: numb
   };
 }
 
+/**
+ * With less than a pixel of the current match, page 4's, showing above the pages' bottom edge, the panel's body, which
+ * holds the pages' own scroller, has nothing to scroll. An outline is never thinner than its border, so the sliver of
+ * one cut there once stood past the body's edge: the body took a scrollbar of its own, which narrowed the pages.
+ *
+ * Sampled a frame at a time inside the page: that scrollbar refits the pages and moves the match off the edge again.
+ */
+async function bodyNeverScrolls(win: Page, id: string): Promise<void> {
+  const pages = win.getByTestId(`preview-pdf-${id}`);
+  // Fitted, the pages have no horizontal scrollbar of their own between them and the body's edge. Pressed by event: in
+  // a narrow panel the find bar lies over it.
+  await win.getByTestId(`pdf-fit-${id}`).dispatchEvent('click');
+  await expect.poll(() => pages.evaluate((el) => el.scrollWidth - el.clientWidth), { timeout: 5_000 }).toBe(0);
+  const seen = await win.evaluate(async (panel) => {
+    const el = document.querySelector<HTMLElement>(`[data-testid="preview-pdf-${panel}"]`)!;
+    const body = document.querySelector<HTMLElement>(`[data-testid="preview-body-${panel}"]`)!;
+    const widths = new Set<number>();
+    let slivers = 0;
+    for (let frame = 0; frame < 120 && slivers < 10; frame += 1) {
+      const current = document.querySelector(`[data-testid="preview-match-frames-${panel}"] .preview-match-frame--current`)?.getBoundingClientRect();
+      const showing = current === undefined ? null : el.getBoundingClientRect().top + el.clientHeight - current.top;
+      if (showing === null) el.querySelector('[data-pdf-page="4"]')!.scrollIntoView({ block: 'start' });
+      else if (showing > 0 && showing <= 1) slivers += 1;
+      else el.scrollTop += Math.floor(-showing) + 1;
+      // Two frames: the outlines are drawn in the one after the scroll.
+      for (let n = 0; n < 2; n += 1) {
+        await new Promise((r) => requestAnimationFrame(r));
+        widths.add(body.clientWidth);
+      }
+    }
+    return { slivers, widths: [...widths] };
+  }, id);
+  expect(seen.widths, 'the body keeps its width, never giving some to a scrollbar').toHaveLength(1);
+  expect(seen.slivers, 'a sliver of the current match stood at the bottom edge of the pages').toBeGreaterThan(0);
+}
+
 async function strayOutlines(win: Page, id: string): Promise<void> {
   const bar = await find(win, id, 'needle');
   await expect(bar.getByTestId('find-count')).toHaveText(`1 of ${NEEDLE_PAGES}`, { timeout: 20_000 });
@@ -222,6 +258,7 @@ async function strayOutlines(win: Page, id: string): Promise<void> {
   await agreed('after a long scroll');
   await toPage(9);
   await agreed('after scrolling back');
+  await bodyNeverScrolls(win, id);
 
   await win.keyboard.press('Escape');
   await expect(bar).toBeHidden();

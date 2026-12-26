@@ -60,6 +60,11 @@ const ADDED_AFTER_070 = new Set([
   'terminal.pageDown',
   // #849: a preview's Refresh, on Ctrl+F5 in the preview scope, which no command held there.
   'preview.refresh',
+  // 083 slice 1 row 12: the terminal's copy and text-selection commands, new.
+  'terminal.copy',
+  'terminal.selectionMode',
+  // 083 slice 1 row 13: caret browsing in a preview, new.
+  'preview.caretBrowsing',
 ]);
 
 /**

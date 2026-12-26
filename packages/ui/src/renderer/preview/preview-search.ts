@@ -24,7 +24,9 @@ import { countOf, indexFrom, NO_MATCHES, seedFrom, stepIndex, type MatchModes, t
 import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
 import { scrollNodeIntoView } from './node-reveal.js';
-import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, paintableMatches, sourceTextAt, type TextModelNode } from './preview-search-model.js';
+import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, paintableMatches, searchStart,
+  sourceTextAt, type TextModelNode } from './preview-search-model.js';
+import type { TextSource } from './text-source.js';
 import { logExpected } from '@throng/core';
 
 /** The two named highlights this feature paints (R1); colours come from theme tokens in `preview.css`. */
@@ -66,6 +68,11 @@ export interface MatchFrame {
   width: number;
   height: number;
   current: boolean;
+  /**
+   * The sides at which a box the text scrolls in cut the frame: the frame stops at that box's edge and draws no border
+   * there, as the box would have clipped it. Absent when nothing cut it.
+   */
+  cut?: { left?: true; top?: true; right?: true; bottom?: true };
 }
 
 /**
@@ -99,6 +106,10 @@ export function createDomFramePainter(layer: () => HTMLElement | null): FramePai
         frame.style.top = `${f.top - origin.top}px`;
         frame.style.width = `${f.width}px`;
         frame.style.height = `${f.height}px`;
+        if (f.cut?.left) frame.style.borderLeftWidth = '0';
+        if (f.cut?.top) frame.style.borderTopWidth = '0';
+        if (f.cut?.right) frame.style.borderRightWidth = '0';
+        if (f.cut?.bottom) frame.style.borderBottomWidth = '0';
         return frame;
       });
       el.replaceChildren(...drawn);
@@ -155,8 +166,118 @@ function frameMapping(range: Range, panelDoc: Document): ((rect: DOMRectReadOnly
   };
 }
 
+/** A clip on each axis, in the panel's viewport coordinates; an axis left open is not clipped. */
+type Clip = { left: number; right: number; top: number; bottom: number };
+const OPEN: Clip = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+
 /**
- * The preview's own `SearchController` — `search/search-controller.ts`'s `PreviewSearchController`
+ * A scroller that holds parts of itself still over what scrolls (a grid's column letters and row numbers, its locked first
+ * row and column) says how much they cover of its top and left in `data-covered-top` and `data-covered-left`, in CSS
+ * pixels; an element inside it that is itself held there, and so is never behind them, carries `data-held="top"` or
+ * `"left"`. An outline lies above the content, so one behind a held part is cut as the part hides its text.
+ */
+function coveredBy(el: Element, side: 'top' | 'left', held: ReadonlySet<string>): number {
+  if (held.has(side)) return 0;
+  return Number((el as HTMLElement).dataset?.[side === 'top' ? 'coveredTop' : 'coveredLeft'] ?? 0);
+}
+
+/**
+ * Where the text `el` still shows ends, when the browser has put its ellipsis in place of the rest; `Infinity` when it
+ * cuts nothing. The browser lays such a text out twice, whole and cut short, and reports a box for each: the outline of a
+ * match the ellipsis stands for was drawn round the ellipsis, or as a sliver after it.
+ */
+function beforeEllipsis(el: Element, right: number): number {
+  if (el.scrollWidth <= el.clientWidth) return Infinity;
+  const range = el.ownerDocument.createRange();
+  range.selectNodeContents(el);
+  if (typeof range.getClientRects !== 'function') return Infinity;
+  const ends = Array.from(range.getClientRects(), (r) => r.right).filter((end) => end <= right);
+  return ends.length === 0 ? Infinity : Math.max(...ends);
+}
+
+/** What `el` clips its content to, on the axes it clips; `null` when it clips neither. A frame clips to its own box. */
+function clipOf(el: Element): Clip | null {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const framed = el.tagName === 'IFRAME';
+  if (!framed && (style === undefined || style.display === 'inline' || style.display === 'contents')) return null;
+  const clips = (axis: string | undefined): boolean => axis !== undefined && axis !== '' && axis !== 'visible';
+  const clipsX = framed || clips(style?.overflowX);
+  const clipsY = framed || clips(style?.overflowY);
+  if (!clipsX && !clipsY) return null;
+  // The padding box, inside the borders and short of a scrollbar: what the box shows of what it holds. Its client
+  // measures are before any transform (the panel's zoom scales an HTML Preview's frame with one), its box after.
+  const box = el.getBoundingClientRect();
+  const html = el as HTMLElement;
+  const scale = html.offsetWidth > 0 && box.width > 0 ? box.width / html.offsetWidth : 1;
+  const left = box.left + el.clientLeft * scale;
+  const top = box.top + el.clientTop * scale;
+  const right = left + el.clientWidth * scale;
+  return {
+    left: clipsX ? left : -Infinity,
+    right: clipsX ? (style?.textOverflow === 'ellipsis' ? Math.min(right, beforeEllipsis(el, right)) : right) : Infinity,
+    top: clipsY ? top : -Infinity,
+    bottom: clipsY ? top + el.clientHeight * scale : Infinity,
+  };
+}
+
+/**
+ * The part of the panel's viewport `range`'s text can show in: every box between it and `host` that clips it (a PDF's
+ * page scroller, a grid's, a code block that scrolls sideways, an HTML Preview's frame), intersected. `OPEN` when none
+ * does: the text scrolls with the body, which frames a band beyond its view (`paintFrames`). `cache` holds each box's
+ * clip for one paint.
+ */
+function visibleClip(range: Range, host: HTMLElement, cache: Map<Element, Clip | null>): Clip {
+  let node: Node | null = range.startContainer;
+  // A range in a same-origin frame is shown through that frame's element in the panel's document.
+  for (let doc = node.ownerDocument; doc !== null && doc !== host.ownerDocument; doc = node?.ownerDocument ?? null) {
+    node = doc.defaultView?.frameElement ?? null;
+    if (node === null) return OPEN;
+  }
+  let clip = OPEN;
+  const held = new Set<string>();
+  for (let el = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null); el !== null && el !== host; el = el.parentElement) {
+    let own = cache.get(el);
+    if (own === undefined) {
+      own = clipOf(el);
+      cache.set(el, own);
+    }
+    const side = (el as HTMLElement).dataset?.held;
+    if (side !== undefined) held.add(side);
+    if (own === null) continue;
+    clip = {
+      left: Math.max(clip.left, own.left + coveredBy(el, 'left', held)),
+      right: Math.min(clip.right, own.right),
+      top: Math.max(clip.top, own.top + coveredBy(el, 'top', held)),
+      bottom: Math.min(clip.bottom, own.bottom),
+    };
+  }
+  return clip;
+}
+
+const sameBox = (a: MatchFrame, b: MatchFrame): boolean =>
+  Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1;
+
+/** `r` cut to `clip`, with the sides cut; `null` when none of it is inside. */
+function cutTo(r: Box, clip: Clip, current: boolean): MatchFrame | null {
+  const left = Math.max(r.left, clip.left);
+  const top = Math.max(r.top, clip.top);
+  const right = Math.min(r.right, clip.right);
+  const bottom = Math.min(r.bottom, clip.bottom);
+  if (right <= left || bottom <= top) return null;
+  // Too thin to hold a letter: the rounding at the edge of a match that is out of sight, drawn as a stray line.
+  if (right - left < 3 && right - left < r.right - r.left) return null;
+  const frame: MatchFrame = { left, top, width: right - left, height: bottom - top, current };
+  const cut: NonNullable<MatchFrame['cut']> = {};
+  if (left > r.left) cut.left = true;
+  if (top > r.top) cut.top = true;
+  if (right < r.right) cut.right = true;
+  if (bottom < r.bottom) cut.bottom = true;
+  if (Object.keys(cut).length > 0) frame.cut = cut;
+  return frame;
+}
+
+/**
+ * The preview's own `SearchController` —`search/search-controller.ts`'s `PreviewSearchController`
  * (already in the shared `SearchController` union) plus one extra member this file alone calls.
  * Find-only by TYPE — there are no replace methods to gate.
  */
@@ -175,6 +296,12 @@ export interface PreviewSearchController extends BaseSearchController {
    * of triggers in a frame cost one repaint; a no-op while no query is active.
    */
   repaintFrames(): void;
+  /**
+   * The matches' geometry is moving under the frames (a PDF zooming): `true` takes every frame down and draws none
+   * until `false`, which draws them again from the geometry as it is then. The fill follows the text by itself and is
+   * left alone. Zooming quickly otherwise left the frames trailing behind the zoom (v1.0.0 manual test, 2026-12-17).
+   */
+  holdFrames(held: boolean): void;
   /**
    * 049 FR-029 — the body scrolled. The frames scroll with their text and need no work, so this does nothing
    * (reads two numbers) unless the viewport has left the band the frames were drawn for, and then asks for one repaint.
@@ -263,6 +390,17 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     }
   };
 
+  /** The source told of the current match, so it is told when there is none. */
+  let showing: TextSource | null = null;
+  /** Have the current match's source show it within its text, before anything measures where it is. */
+  const showCurrent = (): void => {
+    const m = matches[current];
+    const at = m === undefined ? null : sourceTextAt(model, m.from);
+    if (showing !== null && showing !== at?.source) showing.showMatch(null);
+    showing = at?.source ?? null;
+    if (m !== undefined && at !== null) at.source.showMatch({ index: at.index, from: at.offset, to: at.offset + (m.to - m.from) });
+  };
+
   const runQuery = (): void => {
     const h = host();
     model = h ? buildPreviewTextModel(h as unknown as TextModelNode) : EMPTY_MODEL;
@@ -303,6 +441,8 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   let frameHandle: number | null = null;
   /** The scroll-content region the last paint framed (049 FR-029); null before the first paint. */
   let band: { left: number; right: number; top: number; bottom: number } | null = null;
+  /** The frames are down while the geometry moves (`holdFrames`). */
+  let framesHeld = false;
 
   /**
    * FR-074 — a frame per client rect of each match range still inside the body's viewport. A range with no
@@ -310,7 +450,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
    * (jsdom) draws none.
    */
   const paintFrames = (): void => {
-    if (!framePainter) return;
+    if (!framePainter || framesHeld) return;
     const h = host();
     if (!h) return framePainter.clear();
     const view = h.getBoundingClientRect();
@@ -326,15 +466,34 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       bottom: h.scrollTop + h.clientHeight + bandY,
     };
     const out: MatchFrame[] = [];
+    const clips = new Map<Element, Clip | null>();
     ranges.forEach((range, i) => {
       if (typeof range.getClientRects !== 'function' || !drawn(range)) return;
       const toPanel = frameMapping(range, h.ownerDocument);
       if (toPanel === undefined) return;
+      /*
+       * Text in a box that scrolls or clips inside the body (a PDF's pages, a grid, a page in a frame) is framed only
+       * where that box shows it, and cut at its edges as the box cuts the text. A frame beyond it sat outside the body's
+       * own box as well when the body does not scroll, and the body grew a second scrollbar for it (v1.0.0 manual test,
+       * 2026-12-17). That box's scroll repaints the frames (`preview-panel.tsx`), so no band is wanted there.
+       */
+      const clip = visibleClip(range, h, clips);
+      const own = new Set<MatchFrame | undefined>();
       for (const rect of Array.from(range.getClientRects())) {
         const r = toPanel === null ? rect : toPanel(rect);
         if (r === null) continue;
         if (r.right < view.left - bandX || r.left > view.right + bandX || r.bottom < view.top - bandY || r.top > view.bottom + bandY) continue;
-        out.push({ left: r.left, top: r.top, width: r.width, height: r.height, current: i === currentRange });
+        if (clip === OPEN) {
+          out.push({ left: r.left, top: r.top, width: r.width, height: r.height, current: i === currentRange });
+          continue;
+        }
+        const frame = cutTo(r, clip, i === currentRange);
+        // A text cut by the browser's ellipsis has two boxes for one match (`beforeEllipsis`): one outline, the whole box's.
+        const last = out.at(-1);
+        if (frame !== null && !(own.has(last) && sameBox(last!, frame))) {
+          out.push(frame);
+          own.add(frame);
+        }
       }
     });
     framePainter.paint(out);
@@ -361,7 +520,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   };
 
   const repaintFrames = (): void => {
-    if (!framePainter || ranges.length === 0 || frameHandle !== null) return;
+    if (!framePainter || framesHeld || ranges.length === 0 || frameHandle !== null) return;
     frameHandle = requestFrame(() => {
       frameHandle = null;
       paintFrames();
@@ -371,6 +530,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   const paint = (): void => {
     const from = matches[current]?.from;
     if (from !== undefined) lastFrom = from;
+    showCurrent();
     const h = host();
     const out: Range[] = [];
     currentRange = -1;
@@ -468,7 +628,8 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       term = nextTerm;
       modes = nextModes;
       runQuery();
-      current = matches.length === 0 ? -1 : 0;
+      // From the selection on, round to the start when nothing follows it; -1 with no match.
+      current = indexFrom(matches, searchStart(model));
       paint();
       revealAndScroll();
       return countOf(matches, current);
@@ -529,6 +690,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       term = '';
       matches = [];
       lastFrom = null;
+      showCurrent();
       current = 0;
       ranges = [range];
       currentRange = 0;
@@ -564,14 +726,27 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
 
     repaintFrames,
 
+    holdFrames(held: boolean): void {
+      if (held === framesHeld) return;
+      framesHeld = held;
+      if (held) {
+        cancelPendingFrame();
+        framePainter?.clear();
+      } else {
+        repaintFrames();
+      }
+    },
+
     close(opts?: { refocus?: boolean }): void {
       term = '';
       matches = [];
       current = -1;
       lastFrom = null;
+      showCurrent();
       model = EMPTY_MODEL;
       ranges = [];
       currentRange = -1;
+      framesHeld = false;
       stopWatchingSources();
       cancelPendingFrame();
       stopListeningToFrames();

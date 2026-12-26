@@ -12,6 +12,71 @@ Each record is an HTML comment, so read this file as source rather than rendered
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 9.8.0 → 9.9.0 (amendment approved by the maintainer, 2026-12-15, spec 083 slice 1 manual test MT-11)
+Bump rationale: MINOR. The keyboard gains a fifth mode, Caret Selection Mode, one below Panel Body Mode: a caret the
+                keys move through a panel's text, Shift with them selecting. A preview's caret browsing and a
+                terminal's Select Text are its two forms. Both are entered with Ctrl+Shift+M (macOS Shift+Cmd+M) and
+                left with Esc, back into Panel Body Mode. Caret browsing moves off F7 to the terminal's chord, so one
+                chord means the same thing in both.
+                - Not MAJOR: no guarantee is withdrawn. A terminal still keeps Esc in Panel Body Mode; in Caret
+                  Selection Mode Esc was already Select Text's own exit.
+                - MINOR, which decides it: Principle XI's mode list grows, and the family exceptions swap F7 for a
+                  second, disjointly scoped Ctrl+Shift+M.
+Modified principles: IV. Native Terminal Support (the family exceptions); XI (the keyboard's modes).
+Added sections: none. Removed sections: none.
+Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (families and exceptions);
+                packages/ui/tests/component/keyboard-mode.test.ts and preview-caret-selection-mode.test.ts (the mode).
+Templates requiring updates: none.
+Follow-up TODOs: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 9.7.0 → 9.8.0 (amendment approved by the maintainer, 2026-12-06, spec 083 decisions D1 and D3)
+Bump rationale: MINOR. Spec 083 slice 1 (#442): the terminal gains a keyboard route to its text. `terminal.copy`
+                takes Ctrl+Shift+C, only while text is selected, so the key reaches the shell otherwise; and
+                `terminal.selectionMode` takes Ctrl+Shift+M, Windows Terminal's mark-mode chord. macOS uses Cmd+C and
+                Shift+Cmd+M, which never reach the shell. Caret browsing in a preview takes F7, Chromium's and
+                Firefox's key, live in previews only.
+                - Not MAJOR: no guarantee is withdrawn.
+                - MINOR, which decides it: three chords join the exhaustive family exceptions: two in the
+                  terminal's Ctrl+Shift entry, and F7 with the function keys.
+Modified principles: IV. Native Terminal Support, the family exceptions. Detail in the throng-config-preferences
+                skill (references/constitution-chords.md).
+Added sections: none. Removed sections: none.
+Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (families and exceptions);
+                packages/core/tests/unit/terminal-line-editor-keys.test.ts.
+Templates requiring updates: none.
+Follow-up TODOs: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 9.6.0 → 9.7.0 (amendment approved by the maintainer, 2026-12-07)
+Bump rationale: MINOR. Spec 083's re-plan (#442), approved by the maintainer 2026-12-06: the terminal's own chords
+                settle on Ctrl+Shift, as Windows Terminal and the Linux terminals ship them. Scroll to top and bottom
+                move from Ctrl+Home / Ctrl+End, on which PSReadLine's Windows mode and cmd delete typed input, to
+                Ctrl+Shift+Home / Ctrl+Shift+End; paste moves to Ctrl+Shift+V so Ctrl+V always reaches the shell; line
+                scroll keeps Ctrl+Shift+Arrow. New Folder keeps Ctrl+Shift+N, Windows' own New Folder chord.
+                Argued against the project's own test:
+                - Not MAJOR: no guarantee is withdrawn. The two "kept until spec 083 reviews them" entries become
+                  settled entries; every chord they named still ships.
+                - MINOR, which decides it: three chords join the exhaustive family exceptions.
+Modified principles: IV. Native Terminal Support, the family exceptions. Detail in the throng-config-preferences
+                skill (references/constitution-chords.md).
+Added sections: none. Removed sections: none.
+Enforcement: packages/core/tests/unit/keybindings-tiers.test.ts (families and exceptions);
+                packages/core/tests/unit/terminal-line-editor-keys.test.ts (a terminal-live default may not take a
+                hosted shell's line-editor key unrecorded); packages/core/tests/unit/keybindings-compact-keyboard.test.ts.
+Templates requiring updates: none.
+Follow-up TODOs: none.
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 9.5.0 → 9.6.0 (amendment approved by the maintainer, 2026-12-06)
 Bump rationale: MINOR. Spec 083 (#442), the maintainer's keyboard modes of 2026-12-06: the keyboard works in four
                 named modes, App, Workspace, Panel and Panel Body, with Enter one mode in and Esc (where the content

@@ -22,6 +22,9 @@
  */
 import type { MenuAction } from '../workspace/context-menu.js';
 
+/** Every row changes what the daemon stores about the category. */
+const needsDaemon = (row: MenuAction): MenuAction => ({ ...row, needsDaemon: true });
+
 export interface CategoryMenuArgs {
   /** The default category cannot be deleted, reordered or minimised by any route (FR-050, FR-083). */
   isDefault: boolean;
@@ -55,7 +58,7 @@ export function categoryMenu(args: CategoryMenuArgs): MenuAction[] {
     { label: 'Rename', testId: 'menu-item-Rename Category', icon: 'rename', section: 'content', onClick: onRename },
   ];
 
-  if (isDefault) return items;
+  if (isDefault) return items.map(needsDaemon);
 
   items.push(
     { label: 'Delete', testId: 'menu-item-Delete Category', icon: 'destroy', section: 'destroy', onClick: onDelete },
@@ -85,5 +88,5 @@ export function categoryMenu(args: CategoryMenuArgs): MenuAction[] {
     },
   );
 
-  return items;
+  return items.map(needsDaemon);
 }

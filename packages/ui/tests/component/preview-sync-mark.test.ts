@@ -13,7 +13,7 @@
  */
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetEditorScrollStore, publishEditorCentreLine, publishEditorDocLines, publishEditorTopLine, registerEditorCentreReader, registerEditorScroller } from '../../src/renderer/editor/editor-scroll-store.js';
+import { __resetEditorScrollStore, noteEditorClicked, noteEditorScrolled, publishEditorCentreLine, publishEditorDocLines, publishEditorTopLine, registerEditorCentreReader, registerEditorScroller } from '../../src/renderer/editor/editor-scroll-store.js';
 import { SYNC_MARK_FADE_MS, SYNC_MARK_QUIET_MS, SYNC_MARK_REMOVE_MS, __resetSyncMarks, subscribeSyncMark, syncMarkOf } from '../../src/renderer/preview/sync-mark-store.js';
 import { COLD, README, mountMarkdownPreview, previewUpdate, type MountedPreviewWindow } from './helpers/mount-preview-panel.js';
 
@@ -140,6 +140,101 @@ describe('the preview leads (FR-033d, FR-033e)', () => {
     expect(ed1).toHaveBeenCalledWith(24);
     await waitFor(() => expect(syncMarkOf('ed-1')).toEqual({ line: 34, on: true }), { timeout: 2000 });
     await waitFor(() => expect(marked().map((e) => e.textContent)).toEqual(['P17']));
+  });
+});
+
+describe('a scroll made with the keyboard', () => {
+  const press = (key: string): void => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  const wheel = (): void => void document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
+
+  it.each(['Home', 'End', 'PageDown', 'ArrowDown', 'F3'])('marks nothing when %s moves the editor', async (key) => {
+    await mountParented();
+    vi.useFakeTimers();
+    press(key);
+    act(() => noteEditorScrolled('ed-1'));
+    editorScrolledTo(13);
+    settle();
+    expect(syncMarkOf('ed-1')).toBeNull();
+    expect(marked()).toEqual([]);
+  });
+
+  it('marks nothing when a key moves the preview, which the editor still follows', async () => {
+    await mountParented();
+    press('PageDown');
+    await readerScrolls(480);
+    expect(ed1).toHaveBeenCalledWith(24);
+    await new Promise((resolve) => setTimeout(resolve, SYNC_MARK_QUIET_MS + 100)); // an absence: the quiet period, then a margin
+    expect(syncMarkOf('ed-1')).toBeNull();
+  });
+
+  it('takes down the mark an earlier click left, and one still waiting for a wheel scroll to settle', async () => {
+    await mountParented();
+    vi.useFakeTimers();
+    act(() => noteEditorClicked('ed-1', 22));
+    press('End');
+    editorScrolledTo(13);
+    expect(syncMarkOf('ed-1')).toBeNull();
+    wheel();
+    editorScrolledTo(15);
+    press('End');
+    editorScrolledTo(17);
+    settle();
+    expect(syncMarkOf('ed-1')).toBeNull();
+  });
+
+  it('marks again once the wheel or a press on the scrollbar scrolls, and a lone modifier changes nothing', async () => {
+    await mountParented();
+    vi.useFakeTimers();
+    press('End');
+    wheel();
+    press('Control');
+    editorScrolledTo(13);
+    settle();
+    expect(syncMarkOf('ed-1')).toEqual({ line: 23, on: true });
+    press('End');
+    editorScrolledTo(5);
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    editorScrolledTo(7);
+    settle();
+    expect(syncMarkOf('ed-1')).toEqual({ line: 17, on: true });
+  });
+});
+
+describe('a click on an editor line', () => {
+  const click = (line: number): void => act(() => noteEditorClicked('ed-1', line));
+
+  it('marks the block that line belongs to at once, with no scroll and no quiet wait', async () => {
+    await mountParented();
+    click(22);
+    expect(syncMarkOf('ed-1')).toEqual({ line: 22, on: true });
+    expect(marked().map((e) => e.textContent)).toEqual(['P11']);
+  });
+
+  it('wins over the centre mark a scroll just before it was about to draw', async () => {
+    await mountParented();
+    vi.useFakeTimers();
+    editorScrolledTo(13);
+    click(22);
+    settle();
+    expect(syncMarkOf('ed-1')).toEqual({ line: 22, on: true });
+  });
+
+  it('fades after the highlight duration, and marks nothing at 0 or with Synchronise Scrolling off', async () => {
+    await mountParented();
+    vi.useFakeTimers();
+    click(22);
+    act(() => void vi.advanceTimersByTime(SYNC_MARK_FADE_MS));
+    expect(syncMarkOf('ed-1')).toEqual({ line: 22, on: false });
+    act(() => void vi.advanceTimersByTime(SYNC_MARK_REMOVE_MS));
+    expect(marked()).toEqual([]);
+    vi.useRealTimers();
+    for (const previews of [{ syncHighlightMs: 0 }, { syncScroll: false }]) {
+      m?.unmount();
+      document.body.replaceChildren();
+      await mountParented({ editor: { previews } });
+      click(22);
+      expect(syncMarkOf('ed-1')).toBeNull();
+    }
   });
 });
 

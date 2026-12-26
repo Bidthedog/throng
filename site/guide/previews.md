@@ -46,10 +46,11 @@ stays in view in both. While the caret is on screen in the editor, the preview s
 the same height, and keeps it there as you type and save.
 
 1. Open the file in an editor, and its preview in a panel beside it.
-2. Click a line, or move to it with the arrow keys: the preview brings that line's content into view.
+2. Click a line: the preview brings its content into view, and a highlight shows on both for a moment. Moving to a line with the arrow keys brings its content into view too, without the highlight.
 3. Type and save: the content you are editing stays where it is in the preview.
 4. Scroll the editor until the caret is off screen, and the preview follows the editor's top line instead.
-5. Click **Open in Editor** in the preview to jump back to the source.
+5. In a CSV preview, click a cell or a row number: its line in the editor comes into view, and the highlight shows on both.
+6. Click **Open in Editor** in the preview to jump back to the source.
 
 A Markdown or HTML preview also redraws an image it shows when that image file changes on disk, and shows
 its missing-image state when the file is deleted. You keep your place in the page.
@@ -81,7 +82,11 @@ headings in Markdown, pages in a PDF, rows in a CSV.
 You can paste rendered content into another program, keeping its formatting, or as plain text. Pictures
 and diagrams copy as images.
 
-1. Select what you want, then right-click.
+1. Select what you want, then right-click. To select from the keyboard in a Markdown, PDF or HTML preview, press
+   [Ctrl+Shift+M](../../docs/key-bindings.md#preview.caretBrowsing) for a text caret, as in a terminal, or right-click
+   and choose **Enter Caret Selection Mode** to start it where you clicked. The arrows move it, Shift with them
+   selects, **Ctrl+C** or **Ctrl+Shift+C** copies, and **Esc** or a left click puts it away. A right-click keeps the
+   caret and the selection, so the menu's **Copy as** copies it.
 2. Choose **Copy as** › **Rich Text** or **Plain Text**. The one marked **Ctrl+C** is the format the copy format
    setting picks, and the one **Ctrl+C** copies in.
 3. For pictures and diagrams, choose **Copy Image**.

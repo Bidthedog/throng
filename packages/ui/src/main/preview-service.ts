@@ -124,6 +124,8 @@ function documentHasNoFile(content: PreviewDocumentContent): boolean {
 export interface PreviewDocuments {
   getContent(panelId: string): PreviewDocumentContent | null;
   documentFor(absPath: string): { panelId: string; windowId: string } | null;
+  /** The first editor panel linked to a document another holder owns, or `null`. */
+  linkedEditorOf(documentPanelId: string): string | null;
 }
 
 /** Main → renderer. `broadcast*` reach every window; the rest reach the one named. */
@@ -942,7 +944,7 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
   publishEditorTitle(editorPanelId: string, title: string): void {
     if (this.editorTitles.get(editorPanelId) === title) return;
     this.editorTitles.set(editorPanelId, title);
-    for (const run of this.parentedTo(editorPanelId)) this.emit(run, null);
+    for (const run of this.runs.values()) if (this.editorOf(run) === editorPanelId) this.emit(run, null);
   }
 
   /**
@@ -1519,6 +1521,15 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
     }
   }
 
+  /**
+   * An editor joined, or left, the document a CSV Preview Editor holds: that editor is the preview's to scroll with and
+   * to go to, so the run says who it is now. A document an editor holds already names its own panel.
+   */
+  linkedChanged(documentPanelId: string): void {
+    if (!isGridDocumentId(documentPanelId)) return;
+    for (const run of this.parentedTo(documentPanelId)) this.emit(run, null);
+  }
+
   unregistered(_absPath: string, documentPanelId: string): void {
     for (const run of this.parentedTo(documentPanelId)) this.makeStandalone(run);
     // The editor's published title goes with the editor. Only when the panel holds no document at all:
@@ -1818,11 +1829,19 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
     this.foldSnapshots.delete(run.panelId);
   }
 
-  private parentOf(run: PreviewRun): PreviewUpdate['parent'] {
+  /**
+   * The editor panel showing the document a run follows: the panel that holds it, or, for a grid document (which no
+   * panel answers to), the first editor that joined it. `null` when no editor shows it, and the run reads as standalone.
+   */
+  private editorOf(run: PreviewRun): string | null {
     if (run.source.kind !== 'document') return null;
     const id = run.source.documentPanelId;
-    // 073 R1 — a grid document is no editor: there is nothing to go to (FR-015), so the run reads as standalone.
-    if (isGridDocumentId(id)) return null;
+    return isGridDocumentId(id) ? this.deps.documents.linkedEditorOf(id) : id;
+  }
+
+  private parentOf(run: PreviewRun): PreviewUpdate['parent'] {
+    const id = this.editorOf(run);
+    if (id === null) return null;
     return { panelId: id, title: this.editorTitles.get(id) ?? editorAutoTitle(run.filePath) };
   }
 

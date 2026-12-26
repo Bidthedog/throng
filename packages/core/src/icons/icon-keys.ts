@@ -229,6 +229,11 @@ export const ICON_KEYS = [
   'fileDocument',
   'fileMermaid',
   'opensInDefaultProgram',
+  'moveLeft',
+  'moveRight',
+  'diagramCentre',
+  // #860 hand test — the status bar's daemon status: green, yellow or red, and the way to restart it.
+  'daemonStatus',
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -639,6 +644,11 @@ export const ICON_KEY_DESCRIPTIONS: Readonly<Record<IconKey, string>> = {
   fileDocument:
     'The icon shown beside a word-processor document in the tree, such as a Word, OpenDocument or rich text file.',
   fileMermaid: 'The icon shown beside a Mermaid diagram file in the tree.',
+  moveLeft: 'The icon on the tab menu row that moves the tab one place to the left along the tab strip.',
+  moveRight: 'The icon on the tab menu row that moves the tab one place to the right along the tab strip.',
+  diagramCentre: 'The diagram and picture view controls’ button that puts a panned drawing back in the middle, at the same zoom.',
+  daemonStatus:
+    'The status bar control at the right that shows how well throng can reach its daemon, green, yellow or red, and restarts the daemon when it cannot be reached.',
   opensInDefaultProgram:
     'The badge on a file in the tree that throng cannot open itself, which opens in the program your operating system uses for it.',
 };

@@ -695,7 +695,7 @@ describe('an expand the daemon is slow to answer (#860)', () => {
     await act(async () => answer(new RpcError('RPC "projects.categories.setMinimised" timed out', null)));
 
     const notice = await screen.findByTestId('project-error');
-    expect(notice).toHaveTextContent("throng's background service did not answer in time.");
+    expect(notice).toHaveTextContent('throng can’t reach its daemon');
     expect(notice.textContent).not.toMatch(/RPC|setMinimised|timed out/);
     expect(screen.queryByTestId('pending-category:cat-a')).toBeNull();
   });

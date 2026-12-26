@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { Panel } from '@throng/core';
 import { useAppSettings } from '../config/config-store.js';
 import { usePanelDisplayNames } from '../workspace/use-panel-display-names.js';
+import { NEEDS_DAEMON } from '../common/daemon-link.js';
 
 /**
  * 039 FR-023 (#293) — a terminal Panel that has not been reloaded.
@@ -71,6 +72,7 @@ export function DormantTerminal({
         type="button"
         className="terminal-dormant__reload"
         data-testid="terminal-dormant-reload"
+        {...NEEDS_DAEMON}
         onClick={onReload}
       >
         Reload

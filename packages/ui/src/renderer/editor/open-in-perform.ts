@@ -14,6 +14,7 @@ import { getLastActiveEditor } from './last-active-editor.js';
 import type { OpenInFacts, OpenInTarget } from './open-in-targets.js';
 import type { RevealRange } from './reveal-range.js';
 import { currentPanelTitle } from '../workspace/use-panel-display-names.js';
+import { requestFileInNewTab } from '../workspace/file-in-new-tab.js';
 
 /** The workspace slice this needs — whatever `openFileInTab` takes, and nothing more. */
 export type OpenInWorkspace = Parameters<typeof openFileInTab>[0];
@@ -93,9 +94,17 @@ export async function performOpenIn(args: {
   const extra: [] | [{ flash: true }] = args.flash === true ? [{ flash: true }] : [];
 
   if (target.kind === 'tab') {
-    // A named tab reuses THAT tab's last active editor, which is what the explorer's Other Tab has
+    // A named tab reuses THAT tab's last active editor, which is what the explorer's tab rows have
     // always done. `openFileInTab` activates the tab on the way.
     return target.tabId ? openFileInTab(ws, target.tabId, absPath, 'lastActive', range, ...extra) : false;
+  }
+  if (target.kind === 'newTab') {
+    // The tab strip's own route, the one a file dropped on its + takes: it makes the tab and fills its one panel.
+    return requestFileInNewTab(absPath, {
+      view: 'editor',
+      ...(args.flash === true ? { flash: true } : {}),
+      ...(range ? { range } : {}),
+    });
   }
 
   const activeTabId = ws.layout?.activeTabId;

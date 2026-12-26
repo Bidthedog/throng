@@ -85,6 +85,8 @@ export interface DetectOptions {
    *
    * The predicate answers for the directory itself and for an ancestor of it at a separator boundary,
    * so a prompt printing a parent extends too; it must be pure and must not touch the disk (FR-155).
+   * A terminal also answers yes (#442) for a path with a space that its screen already shows whole, so
+   * a command's unquoted output of a path it quoted is read whole too.
    */
   readonly namesKnownDirectory?: (text: string) => boolean;
 }
@@ -128,25 +130,28 @@ export function detectPathCandidates(
   TOKEN.lastIndex = 0;
   let token: RegExpExecArray | null;
   while ((token = TOKEN.exec(line)) !== null) {
-    const tokenEnd = token.index + token[0].length;
+    // #442: a POSIX shell's escaped space (`UPPER\ CASE`) joins the words either side of it into one token.
+    const tokenEnd = escapedSpacesEnd(line, token.index, token.index + token[0].length);
+    const shellEscaped = tokenEnd > token.index + token[0].length;
+    if (shellEscaped) TOKEN.lastIndex = tokenEnd;
     if (token.index < resumeAt || blocked(token.index, tokenEnd)) continue;
     // D12: PowerShell's provider qualifier is not part of the path. It is dropped before the token
     // is judged, so the candidate — and its span — is the path alone; every other `Name::` token is
     // still judged whole, and still refused for its colon.
     const qualifier = PROVIDER_QUALIFIER.exec(token[0]);
     const skip = qualifier === null ? 0 : qualifier[0].length;
-    const raw = token[0].slice(skip);
+    const raw = line.slice(token.index + skip, tokenEnd);
     if (raw.length === 0) continue;
     const at = token.index + skip;
     if (isSlashCommand(line, at, raw)) continue;
 
     const crossedTo = scanAcrossSpaces(line, at, tokenEnd, known, blocked, options.namesKnownDirectory);
     if (crossedTo !== null) {
-      emitReadings(out, line.slice(at, crossedTo), at, acceptsCrossed);
+      emitReadings(out, line.slice(at, crossedTo), at, acceptsCrossed, shellEscaped);
       resumeAt = crossedTo;
       continue;
     }
-    emitReadings(out, raw, at, looksLikePath);
+    emitReadings(out, raw, at, looksLikePath, shellEscaped);
   }
 
   // D2: a span overlapping a range the web-link scanner already claimed yields nothing (FR-009).
@@ -178,6 +183,9 @@ export function detectPathSpans(line: string, options: DetectOptions = {}): stri
 
 /** A whitespace-separated run. Quotes and backticks end it, so an unpaired one is never kept. */
 const TOKEN = /[^\s"'`]+/g;
+
+/** {@link TOKEN}, read at a fixed offset: the run after a shell's escaped space. */
+const NEXT_TOKEN = /[^\s"'`]+/y;
 
 /** One whitespace-separated word, read at a fixed offset (sticky) by the scan. */
 const WORD = /\S+/y;
@@ -471,31 +479,66 @@ function emitReadings(
   raw: string,
   rawStart: number,
   accepts: (text: string) => boolean,
+  /** #442: the span holds a shell's escaped spaces. Its text is the name with them unescaped; its span stays as printed. */
+  shellEscaped = false,
 ): void {
   const trimmed = trim(raw);
   if (trimmed.text.length === 0) return;
   const start = rawStart + trimmed.offset;
+  const name = shellEscaped ? unescapeSpaces : (text: string): string => text;
 
   const positioned = splitPosition(trimmed.text);
-  if (positioned && accepts(positioned.base)) {
+  if (positioned && accepts(name(positioned.base))) {
     // The reading WITH the position, first (R7). Its TEXT is the path alone (FR-004: the position is
     // not part of the path); its SPAN covers the position too, so the line it opens at is underlined
     // and hovered as part of the link (FR-188g, #526 follow-up, superseding FR-004 in part).
     out.push({
-      text: positioned.base,
+      text: name(positioned.base),
       start,
       end: start + trimmed.text.length,
       position: positioned.position,
       positionText: positioned.positionText,
     });
     // …and the reading WITHOUT it, for the file that genuinely ends in `:42:7`.
-    out.push({ text: trimmed.text, start, end: start + trimmed.text.length });
+    out.push({ text: name(trimmed.text), start, end: start + trimmed.text.length });
     return;
   }
 
-  if (accepts(trimmed.text)) {
-    out.push({ text: trimmed.text, start, end: start + trimmed.text.length });
+  if (accepts(name(trimmed.text))) {
+    out.push({ text: name(trimmed.text), start, end: start + trimmed.text.length });
   }
+}
+
+/**
+ * #442 — the end of a token `[start, end)` once every space a POSIX shell escaped is taken into it. bash prints a name
+ * with a space as `UPPER\ CASE` (completion, `ls`, `printf %q`), and the backslash says the space belongs to the name.
+ *
+ * Only for a path written with `/` and no drive or UNC host: there `\` is the shell's escape, where in a Windows path it
+ * is a separator, so a path with a drive or a host is left as it was. An odd run of backslashes escapes the space; an
+ * even run is escaped backslashes, and the space ends the token as the shell would end the word.
+ */
+function escapedSpacesEnd(line: string, start: number, end: number): number {
+  let to = end;
+  while (line[to] === ' ' && oddBackslashesBefore(line, start, to)) {
+    const token = line.slice(start, to);
+    if (!token.includes('/') || DRIVE_FORM.test(token) || UNC_FORM.test(token)) break;
+    NEXT_TOKEN.lastIndex = to + 1;
+    const next = NEXT_TOKEN.exec(line);
+    if (next === null) break;
+    to = to + 1 + next[0].length;
+  }
+  return to;
+}
+
+function oddBackslashesBefore(line: string, start: number, at: number): boolean {
+  let n = 0;
+  while (at - n - 1 >= start && line[at - n - 1] === '\\') n += 1;
+  return n % 2 === 1;
+}
+
+/** A token's text with each escaped space as a space: `UPPER\ CASE` names `UPPER CASE`. */
+function unescapeSpaces(text: string): string {
+  return text.replace(/(?<!\\)((\\\\)*)\\ /g, '$1 ');
 }
 
 /**

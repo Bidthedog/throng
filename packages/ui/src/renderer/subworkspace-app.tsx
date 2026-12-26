@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { SubWorkspaceStatusBar } from './statusbar/status-bar.js';
 import { collectPanels, countPanels } from '@throng/core';
 import type { WorkspaceLoadSubsResult } from '@throng/ipc-contract';
 import { claimAndSeedPanelState } from './workspace/panel-state-capture.js';
@@ -24,6 +25,8 @@ import { TransientScrim } from './common/transient-scrim.js';
 import { SearchKeybindings } from './search/search-keybindings.js';
 import { SUB_WORKSPACE_CAPABILITIES, WindowDispatcher } from './keybindings/window-dispatcher.js';
 import { TitleBar } from './title-bar/title-bar.js';
+import { SECTIONS_ROOT, useAppSections } from './common/app-sections.js';
+import { useTabGroups } from './common/tab-groups.js';
 import { windowTitle } from './common/window-title.js';
 import { HoverSuppression } from './common/use-hover-suppression.js';
 import { TerminalTitleContextFeeder } from './terminal/title-context.js';
@@ -31,7 +34,13 @@ import {
   SubWorkspaceWindowContext,
   type SubWorkspaceWindowIdentity,
 } from './workspace/subworkspace-window-context.js';
-import { logCaught } from '@throng/core';
+import { DAEMON_DOWN_MESSAGE, logCaught } from '@throng/core';
+import { useDaemonLink } from './common/daemon-link.js';
+import { useNotify } from './common/notification.js';
+import { useConfirm } from './confirm-dialog.js';
+import { Spinner, useDelayedFlag } from './common/loading.js';
+import { PanelFailureBanner } from './common/panel-failure-banner.js';
+import { restartDaemon } from './statusbar/restart-daemon.js';
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -41,13 +50,52 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
  * group whose Panels MAY span projects (INV-5) — so docking, rename, destroy and
  * the active-panel highlight all work identically here.
  */
-function SubWorkspacePane(): ReactElement {
-  const { layout } = useWorkspace();
+export function SubWorkspacePane({ subWorkspaceId }: { subWorkspaceId: string }): ReactElement {
+  const { layout, loadFailedFor } = useWorkspace();
+  const identity = useContext(SubWorkspaceWindowContext);
+  const link = useDaemonLink();
+  const down = link.link === 'unreachable';
+  const failed = loadFailedFor !== null;
+  const { notify } = useNotify();
+  const confirm = useConfirm();
+  // A load that answers quickly never shows the spinner (#860 hand test: a spinner, not a line of text).
+  const showSpinner = useDelayedFlag(200);
+  const name = identity?.name ?? 'this sub-workspace';
+
+  /*
+   * #860 hand test — a load that ran out of time, or found the daemon down, says so once in a notice, as every other
+   * daemon call does, under the same key: the user meets one notice about the daemon whichever window asked.
+   */
+  useEffect(() => {
+    if (!failed) return;
+    notify({
+      severity: 'error',
+      subject: { kind: 'subWorkspace', name },
+      title: `Couldn’t load ${name}`,
+      message: DAEMON_DOWN_MESSAGE,
+      testId: 'subworkspace-load-error',
+      causeKey: 'daemon-stopped:throng',
+    });
+  }, [failed, name, notify]);
+
+  const banner =
+    down || failed ? (
+      <PanelFailureBanner
+        panelId={`subworkspace:${subWorkspaceId}`}
+        testId="subworkspace-daemon-banner"
+        headline="throng can’t reach its daemon"
+        note="This sub-workspace can’t load or save anything until the daemon answers. Restart it here, or with the red daemon status in the main window’s status bar."
+        subject={{ kind: 'none' }}
+        actions={[{ label: 'Restart Daemon', type: 'confirm', onClick: () => void restartDaemon({ confirm, notify }) }]}
+      />
+    ) : null;
+
   if (!layout || layout.tabs.length === 0) {
     return (
       <main className="pane pane--workspace" data-testid="subworkspace-pane">
-        <div className="workspace-empty" data-testid="subworkspace-loading">
-          <p>Loading sub-workspace…</p>
+        {banner}
+        <div className="workspace-empty workspace-empty--loading" data-testid="subworkspace-loading">
+          {!banner && showSpinner ? <Spinner label="Loading the sub-workspace" /> : null}
         </div>
       </main>
     );
@@ -58,6 +106,7 @@ function SubWorkspacePane(): ReactElement {
       data-testid="subworkspace-pane"
       data-project={layout.projectId}
     >
+      {banner}
       <TabGroup />
     </main>
   );
@@ -82,6 +131,25 @@ function SubWorkspaceTitle({ name }: { name: string }): null {
  * remount a `reloadKey` change causes) finds its caret, scroll, selection and find session already there.
  * The children are keyed by the reload that completed, so the remount happens after the claim, never before.
  */
+/**
+ * The window's root, which carries the main window's keyboard model: the section ring (here the tab strip, the workspace
+ * and the window controls), the arrows inside a group, the five modes and Esc stepping out (083 slice 1 row 4).
+ *
+ * Its own component, inside `PanelStateGate` (MT-03): both hooks bind to the element their ref holds when they mount,
+ * and the gate draws nothing until the panel state has been handed over, so hooks mounted above it found no root and
+ * the window had no ring, no groups and no Esc. A reload remounts this with the rest, so it binds the new root.
+ */
+export function SubWorkspaceRoot({ children }: { children: ReactNode }): ReactElement {
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  useTabGroups(sectionsRef);
+  useAppSections(sectionsRef);
+  return (
+    <div className="throng-root" data-modal-inert-root="" ref={sectionsRef} {...{ [SECTIONS_ROOT]: '' }}>
+      {children}
+    </div>
+  );
+}
+
 export function PanelStateGate({
   subWorkspaceId,
   reloadKey,
@@ -204,7 +272,7 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
           <WindowDispatcher capabilities={SUB_WORKSPACE_CAPABILITIES} />
           {/* Editor keybindings + save/discard/notice dialogs — so a sub-workspace-
               owned editor can be saved and destroyed here too (FR-077). */}
-          <div className="throng-root" data-modal-inert-root="">
+          <SubWorkspaceRoot>
             {/* Sub-workspace custom title bar (007, FR-007): identity + window
                 controls, NO cog (the preferences entry point is main-window only). */}
             <TitleBar
@@ -217,8 +285,10 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
               data-testid="subworkspace-window"
               data-subworkspace={subWorkspaceId}
             >
-              <SubWorkspacePane />
+              <SubWorkspacePane subWorkspaceId={subWorkspaceId} />
             </div>
+            {/* 083 — the keyboard mode, shown as in the main window. */}
+            <SubWorkspaceStatusBar />
             {/* 033 (#219) — the SECOND of the two mounts. A sub-workspace window is its own renderer
                 realm, so a chord live only in the main window would be dead here (Assumption 6).
                 048 D1 (FR-091, 033 FR-071) — INSIDE `.throng-root`, never beside it: `.throng-root`
@@ -227,7 +297,7 @@ export function SubWorkspaceApp({ subWorkspaceId }: { subWorkspaceId: string }):
                 it. The main window mounts both inside its shell (`app.tsx`). */}
             <TransientScrim />
             <NavigationChrome />
-          </div>
+          </SubWorkspaceRoot>
         </WorkspaceProvider>
         </PanelStateGate>
       </SubWorkspaceWindowContext.Provider>

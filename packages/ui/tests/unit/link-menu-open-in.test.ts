@@ -25,7 +25,7 @@ const FLAVOURS: readonly FlavourOption[] = [{ value: 'bash', label: 'Bash', defa
 const EDITOR_ROWS: MenuAction[] = [
   { label: 'Last Active Editor', icon: 'add', section: 'navigate', onClick: noop },
   { label: 'New Editor', icon: 'add', section: 'navigate', onClick: noop },
-  { label: 'Other Tab', icon: 'tab', section: 'navigate', submenu: [{ label: 'Tab 2', icon: 'tab', section: 'navigate', onClick: noop }] },
+  { label: 'Tab', icon: 'tab', section: 'navigate', submenu: [{ label: 'Tab 2', icon: 'tab', section: 'navigate', onClick: noop }] },
 ];
 const PREVIEW = {
   affordance: { state: 'enabled', provider: markdown } satisfies PreviewAffordance,
@@ -170,7 +170,7 @@ describe('081 FR-051, FR-052 — 045’s omission rules hold inside the submenu'
       ['Open in OS Default Program', true],
       ['Last Active Editor', true],
       ['New Editor', true],
-      ['Other Tab', true],
+      ['Tab', true],
       ['Last Preview Panel', true],
       ['New Preview Panel', true],
       ['Terminal', true],

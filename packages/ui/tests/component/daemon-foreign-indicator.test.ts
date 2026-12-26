@@ -7,6 +7,7 @@
  * all renderer behaviour. Whether main reports the condition and retires the daemon is
  * `integration/daemon-foreign-instance.test.ts`.
  */
+import { ConfirmProvider } from '../../src/renderer/confirm-dialog.js';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,8 +39,15 @@ function stubDaemon(foreign: Foreign): { replaceForeign: ReturnType<typeof vi.fn
   return { replaceForeign, push: (f) => listener?.(f) };
 }
 
+/** The indicator once it shows another checkout's daemon: it is drawn green first, before the foreign read answers. */
+async function foreignIndicator(): Promise<HTMLElement> {
+  const indicator = await screen.findByTestId('status-daemon');
+  await waitFor(() => expect(screen.getByTestId('status-daemon')).toHaveAttribute('data-status', 'foreign'));
+  return screen.getByTestId('status-daemon') ?? indicator;
+}
+
 function mount(): void {
-  render(createElement(NotificationProvider, null, createElement(DaemonIndicator)));
+  render(createElement(NotificationProvider, null, createElement(ConfirmProvider, null, createElement(DaemonIndicator))));
 }
 
 afterEach(() => {
@@ -51,8 +59,7 @@ describe('another checkout\u2019s daemon (#533)', () => {
     stubDaemon({ checkout: CHECKOUT });
     mount();
 
-    const indicator = await screen.findByTestId('status-daemon');
-    expect(indicator).toHaveAttribute('data-status', 'foreign');
+    const indicator = await foreignIndicator();
     expect(indicator.getAttribute('title')).toContain(CHECKOUT);
 
     const notices = await screen.findAllByTestId('daemon-foreign');
@@ -64,19 +71,21 @@ describe('another checkout\u2019s daemon (#533)', () => {
     const { replaceForeign } = stubDaemon({ checkout: CHECKOUT });
     mount();
 
-    fireEvent.click(await screen.findByTestId('status-daemon'));
+    fireEvent.click(await foreignIndicator());
 
     await waitFor(() => expect(replaceForeign).toHaveBeenCalledTimes(1));
   });
 
-  it('draws nothing once the daemon is this build\u2019s again', async () => {
+  // #860 hand test — the daemon status is always drawn; once the daemon is this build's it is green and does nothing.
+  it('shows the daemon connected once it is this build\u2019s again', async () => {
     const { push } = stubDaemon({ checkout: CHECKOUT });
     mount();
-    await screen.findByTestId('status-daemon');
+    await foreignIndicator();
 
     push(null);
 
-    await waitFor(() => expect(screen.queryByTestId('status-daemon')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId('status-daemon')).toHaveAttribute('data-link', 'connected'));
+    expect(screen.getByTestId('status-daemon').tagName).not.toBe('BUTTON');
   });
 
   /*
@@ -106,12 +115,12 @@ describe('another checkout\u2019s daemon (#533)', () => {
     expect(screen.queryByTestId('daemon-foreign')).toBeNull();
   });
 
-  it('draws nothing for this build\u2019s own daemon', async () => {
+  it('shows this build\u2019s own daemon as connected, with no notice', async () => {
     stubDaemon(null);
     mount();
-    // Give the state and foreign reads their turn before asserting absence.
+    // Give the state and foreign reads their turn before asserting.
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByTestId('status-daemon')).toBeNull();
+    expect(screen.getByTestId('status-daemon')).toHaveAttribute('data-link', 'connected');
     expect(screen.queryByTestId('daemon-foreign')).toBeNull();
   });
 });

@@ -49,8 +49,8 @@ let pendingFocusPanelId: string | null = null;
  * A new tab opens with its name box focused, and the same click makes the new tab active, which
  * `PanelFocusSync` answers by asking for focus in its panel. Delivered, that takes the caret out of the
  * name box, which commits and closes it on blur. So the New Tab control holds delivery for as long as
- * the box is open and releases it when the box closes; the parked request then lands, and focus moves
- * into the new tab's panel as FR-125 requires.
+ * the box is open and releases it when the box closes. By then the strip has put focus on the new tab's
+ * chip, so the parked request is dropped; it lands only where nothing holds focus.
  */
 let focusHeld = false;
 
@@ -128,6 +128,31 @@ export function preferPanelFrameFocus(): void {
  * Focus `panelId`'s frame and hold it there while the panel mounts (an editor restoring its caret, a terminal
  * attaching), over the next frames: a panel created for the file has no frame yet.
  */
+/**
+ * A panel closed while focus was in it (its ✕ from the keyboard, the destroy chord) takes the focused control with it,
+ * and focus fell to the page: nothing hands it on, since the panel-focus sync acts on a tab switch only. Once the
+ * panel's frame has gone, the panel left active is selected in Workspace Mode, as a removed row hands focus to the row
+ * in its place. Stops if focus has gone somewhere else by then (a dialog, the user moving on).
+ */
+export function focusActiveFrameAfterClose(closedPanelId: string): void {
+  let tries = 60;
+  const step = (): void => {
+    tries -= 1;
+    // Still drawn: the layout has not caught up with the close yet.
+    if (document.querySelector(`[data-panel-host="${CSS.escape(closedPanelId)}"]`) !== null) {
+      if (tries > 0) requestAnimationFrame(step);
+      return;
+    }
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active !== document.documentElement) return;
+    const frame = document.querySelector<HTMLElement>('[data-panel-host][data-active-frame="true"]');
+    const id = frame?.getAttribute('data-panel-host');
+    if (id) focusFrameOf(id);
+    else if (tries > 0) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** Bumped by every focus request: a frame focus still settling stops when the user asks for focus elsewhere. */
 let focusGeneration = 0;
 

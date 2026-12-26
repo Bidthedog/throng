@@ -9,6 +9,7 @@
  * "mounts before the daemon indicator" test fails; every other test mounts the item directly, so they
  * would not notice — that test is the one that pins the mount.
  */
+import { ConfirmProvider } from '../../../src/renderer/confirm-dialog.js';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -325,7 +326,7 @@ function realBar(): ReactElement {
   return createElement(
     ProjectsProvider,
     { client: new ProjectsClient(bridge) },
-    createElement(NotificationProvider, null, createElement(StatusBar)),
+    createElement(NotificationProvider, null, createElement(ConfirmProvider, null, createElement(StatusBar))),
   );
 }
 

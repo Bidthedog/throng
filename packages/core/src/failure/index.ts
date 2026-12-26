@@ -12,6 +12,7 @@ export {
   isTransportFailure,
   isDaemonTimeout,
   DAEMON_TIMEOUT_MESSAGE,
+  DAEMON_DOWN_MESSAGE,
   DAEMON_TIMEOUT_CAUSE_KEY,
   type FailureKind,
   type FailureOperation,
@@ -28,3 +29,15 @@ export {
   type DaemonState,
   type DaemonEvent,
 } from './daemon-state.js';
+export {
+  DAEMON_SLOW_MS,
+  initialDaemonCalls,
+  nextDaemonCalls,
+  daemonLink,
+  daemonLinkState,
+  type DaemonLink,
+  type DaemonLinkState,
+  type DaemonCalls,
+  type DaemonCallEvent,
+  type DaemonCallOutcome,
+} from './daemon-link.js';

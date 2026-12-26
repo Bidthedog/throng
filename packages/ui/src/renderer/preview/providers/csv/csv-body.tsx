@@ -23,7 +23,7 @@
  * Column letters and the first record as row 1, always (FR-042). A document with an unterminated quote is
  * not drawn as a grid — one inline notice names its first bad line, with Open in Editor (FR-046).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement } from 'react';
 import {
   cellDialogOn,
   wrapCellsOn,
@@ -157,7 +157,7 @@ type GridEditAnswer =Awaited<ReturnType<NonNullable<NonNullable<NonNullable<Wind
 const CSV_PREVIEW_LABEL = previewPanelTypeLabel(SHIPPED_PREVIEW_PROVIDERS.get('csv') ?? { displayName: 'CSV' });
 
 export function CsvBody(props: PreviewBodyProps): ReactElement {
-  const { panelId, content, filePath, projectRoot, providerSettings, cellDialogChoice, wrapChoice, lockFirstRowChoice, lockFirstColumnChoice, registerGoTo, navigationSeq, syncLine, syncEcho, syncCaret, onTopLineChange, onTopLineRead, syncMark: syncMarkProp, syncMarkSource, onDrawn, onViewStateCapture, onOpenInEditor, onCopyCapped, gridToggles, zoom = 1 } = props;
+  const { panelId, content, filePath, projectRoot, providerSettings, cellDialogChoice, wrapChoice, lockFirstRowChoice, lockFirstColumnChoice, registerGoTo, navigationSeq, syncLine, syncEcho, syncCaret, onTopLineChange, onTopLineRead, onLineClick, syncMark: syncMarkProp, syncMarkSource, onDrawn, onViewStateCapture, onOpenInEditor, onCopyCapped, gridToggles, zoom = 1 } = props;
   const text = content.kind === 'text' ? content.text : '';
   const parsed = useCsvModel(text);
   const run = usePreviewState(panelId);
@@ -639,6 +639,15 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `parsed` stands for the starts it keys
     [syncMark, parsed, gridSync.starts],
   );
+  // A plain click on a row: a press and release on one cell or row number. A drag over several sends its click to
+  // neither, and Shift or Ctrl (Cmd) extends a selection or follows a link.
+  const onRowClick = (e: ReactMouseEvent<HTMLDivElement>): void => {
+    if (onLineClick === undefined || syncLine === null || syncLine === undefined) return;
+    if (e.shiftKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
+    const row = (e.target as HTMLElement).closest('[data-grid-cell], [data-grid-rowheader]')?.getAttribute('data-row');
+    const line = row === null || row === undefined ? undefined : gridSync.starts()?.[Number(row)];
+    if (line !== undefined && Number(row) < rowCount) onLineClick(line);
+  };
   const goTo = useGridGoTo(panelId, gridRef, rowCount, registerGoTo);
 
   /* ── Menus (contracts/grid-ui.md) ────────────────────────────────────────────────────────────── */
@@ -669,6 +678,8 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
           copy,
           paste: pasteFromMenu,
           selectAll: () => grid.selectAll(),
+          selectRows: () => grid.selectRows(),
+          selectColumns: () => grid.selectColumns(),
           history,
           goToRow: goTo.open,
           deleteRows,
@@ -755,7 +766,7 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
   }
 
   return (
-    <div className="preview-grid-body" data-testid={`csv-body-${panelId}`} ref={printRootRef}>
+    <div className="preview-grid-body" data-testid={`csv-body-${panelId}`} ref={printRootRef} onClick={onRowClick}>
       <DataGrid
         longCellThreshold={cellDialogAvailable ? longCellThreshold : undefined}
         multiLineInDialog={providerSettings.multiLineCellsInDialog !== false}

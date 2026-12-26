@@ -5,10 +5,13 @@
    flex-stacked, so a rapid resize repositions them at fixed insets (no flex
    reflow) — the status bar stays glued to the bottom and the right pane to the
    right edge instead of smearing/ghosting. */
+:root {
+  --status-bar-height: 24px;
+}
+
 .throng-root {
   position: fixed;
   inset: 0;
-  --status-bar-height: 24px;
 }
 
 .throng-root .throng-shell {
@@ -124,4 +127,60 @@
   font-size: 10px;
   letter-spacing: 0.5px;
   line-height: 16px;
+}
+
+/* The daemon status at the right end: green while throng reaches the daemon, yellow while it answers slowly or is coming
+   back, red while it cannot be reached. The hover title says which too, so colour is never the only signal. */
+.throng-status-bar__daemon {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  line-height: inherit;
+  color: var(--throng-colour-success);
+}
+
+.throng-status-bar__daemon[data-link='degraded'],
+.throng-status-bar__daemon[data-link='foreign'] {
+  color: var(--throng-colour-warning);
+}
+
+.throng-status-bar__daemon[data-link='unreachable'] {
+  color: var(--throng-colour-danger);
+}
+
+button.throng-status-bar__daemon {
+  cursor: pointer;
+}
+
+:where(body:not([data-window-blurred])) button.throng-status-bar__daemon:hover {
+  background: var(--throng-colour-hoverSurface);
+}
+
+button.throng-status-bar__daemon:focus-visible {
+  outline: var(--focus-ring-width) solid var(--throng-colour-activePanelBorder);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--focus-ring-radius);
+}
+
+/* An action refused while the daemon is down: the status flashes, so the eye goes to the one control that fixes it. */
+.throng-status-bar__daemon--flash {
+  animation: throng-daemon-flash 0.3s steps(1, end) 3;
+}
+
+@keyframes throng-daemon-flash {
+  50% {
+    background: var(--throng-colour-danger);
+    color: var(--throng-colour-dangerText);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .throng-status-bar__daemon--flash {
+    animation: none;
+    background: var(--throng-colour-danger);
+    color: var(--throng-colour-dangerText);
+  }
 }

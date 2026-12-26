@@ -124,23 +124,22 @@ describe('the bar keeps its existing anchoring within its panel (FR-012)', () =>
     expect(declared(bar, 'position')).toBe('absolute');
     // jsdom may normalise a bare `0` either way; both spellings are the same declaration.
     expect(['0', '0px']).toContain(declared(bar, 'top'));
-    expect(['0', '0px']).toContain(declared(bar, 'right'));
+    // Beside the panel's vertical scrollbar, by the width the theme gives it.
+    expect(declared(bar, 'right')).toBe('var(--throng-size-scrollbar, 12px)');
     // #732 — above everything else its panel draws (the zoom badge, the view controls), below a panel modal.
     expect(declared(bar, 'z-index')).toBe('30');
   });
 
   it('keeps the corner treatment that makes it read as hanging from the panel edge', () => {
-    // The bar meets the panel's top and right edges, so only the inner corner is rounded and the
-    // two outer borders are suppressed. A re-space that restored them would draw a line across the
-    // panel's own border.
+    // The bar meets the panel's top edge alone, so its top border is suppressed and both lower corners
+    // are rounded. A re-space that restored the top border would draw a line across the panel's own.
     expect(declared(bar, 'border-top-style')).toBe('none');
-    expect(declared(bar, 'border-right-style')).toBe('none');
     /*
      * The SHORTHAND, deliberately. jsdom's cssstyle does not expand `border-radius` into its four
      * corner longhands, so `border-bottom-left-radius` reads back as `0` however the sheet is
      * written — an assertion on it fails against correct CSS, which is worse than no assertion.
      */
-    expect(declared(bar, 'border-radius')).toBe('0 0 0 4px');
+    expect(declared(bar, 'border-radius')).toBe('0 0 4px 4px');
   });
 });
 
@@ -212,6 +211,7 @@ function editorController(): SearchController {
     panelKind: 'editor',
     seedFromSelection: () => '',
     restore: () => ({ current: 0, total: 0 }),
+    refresh: () => ({ current: 0, total: 0 }),
     currentFrom: () => null,
     setQuery: () => NO_MATCHES,
     findNext: () => NO_MATCHES,

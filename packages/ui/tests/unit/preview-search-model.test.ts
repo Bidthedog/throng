@@ -180,6 +180,8 @@ describe('a registered text source (#875) — a body that draws only part of its
       nodeAt: (i) => drawn[i] ?? null,
       drawn: () => Object.keys(drawn).map(Number),
       reveal: (i) => void revealed.push(i),
+      showMatch: () => {},
+      startAt: () => 0,
       onDrawn: () => () => {},
     };
     return { source, revealed };
@@ -207,10 +209,10 @@ describe('a registered text source (#875) — a body that draws only part of its
       const model = buildPreviewTextModel(el([grid]));
       const [a, b] = findPreviewMatches(model, 'a', { caseSensitive: false, wholeWord: false }).filter((_, i) => i === 0 || i === 2);
       expect(locate(model, a!.from)).toBeNull();
-      expect(sourceTextAt(model, a!.from)).toEqual({ source, index: 0 });
+      expect(sourceTextAt(model, a!.from)).toEqual({ source, index: 0, offset: 0 });
       expect(locate(model, b!.from)).toEqual({ node, offset: 3 });
       expect(locateEnd(model, b!.to)).toEqual({ node, offset: 4 });
-      expect(sourceTextAt(model, b!.from)).toEqual({ source, index: 2 });
+      expect(sourceTextAt(model, b!.from)).toEqual({ source, index: 2, offset: 3 });
     } finally {
       off();
     }

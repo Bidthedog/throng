@@ -158,6 +158,7 @@ function focusedSelection(selection: string): void {
     panelKind: 'editor',
     seedFromSelection: () => selection,
     restore: () => ({ current: 0, total: 0 }),
+    refresh: () => ({ current: 0, total: 0 }),
     currentFrom: () => null,
     setQuery: () => ({ total: 0, current: 0 }),
     findNext: () => ({ total: 0, current: 0 }),

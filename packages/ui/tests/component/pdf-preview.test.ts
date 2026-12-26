@@ -30,6 +30,7 @@ import {
 import type { SearchCount } from '@throng/core';
 import { resetRememberedViewsForTest } from '../../src/renderer/preview/remembered-view-store.js';
 import { pdfView } from '../../src/renderer/preview/providers/pdf/view.js';
+import { toggleCaretBrowsing } from '../../src/renderer/preview/caret-browsing.js';
 import { PREVIEW_LOADING_CLASS } from '../../src/renderer/preview/loading-placeholder.js';
 import { HELD_TITLE } from '../../src/renderer/common/title-tooltips.js';
 import { primaryModifierLabel } from '../../src/renderer/config/host-modifiers.js';
@@ -208,6 +209,52 @@ describe('selectable text (FR-068a, superseding FR-068)', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(texts).toEqual([]);
     expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('');
+  });
+
+  // Below the least readable zoom the reader could still drag across a page or move a caret into it, and nothing was
+  // there to select: the page they reach for lays its text out, and only that page.
+  it('lays out the text of a page painted below the least readable zoom once the pointer comes over it', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(2) });
+    mount(props(), '0.4');
+    await waitFor(() => expect(pages()).toHaveLength(2));
+    act(() => show(pages()[0]!, pages()[1]!));
+    await waitFor(() => expect(renders).toHaveLength(2));
+    await sleep(50);
+    expect(texts).toEqual([]);
+    fireEvent.pointerOver(screen.getByTestId('pdf-text-p1-2'));
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-2').textContent).toBe('Text of page 2'));
+    expect(texts).toEqual([expect.objectContaining({ page: 2, scale: 0.4 })]);
+    expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('');
+  });
+
+  it('lays out the text of a page the pointer is over when its paint below the least readable zoom ends', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(1) });
+    slowPages = new Set([1]);
+    mount(props(), '0.4');
+    await waitFor(() => expect(pages()).toHaveLength(1));
+    act(() => show(pages()[0]!));
+    await waitFor(() => expect(releases.has(1)).toBe(true));
+    fireEvent.pointerOver(pages()[0]!);
+    act(() => releases.get(1)!());
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('Text of page 1'));
+    expect(texts).toHaveLength(1);
+  });
+
+  it('lays out every painted page’s text below the least readable zoom while Caret Selection Mode is on', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
+    mount(props(), '0.4');
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    act(() => show(pages()[0]!, pages()[1]!));
+    await waitFor(() => expect(renders).toHaveLength(2));
+    await sleep(50);
+    expect(texts).toEqual([]);
+    act(() => void toggleCaretBrowsing('p1'));
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('Text of page 1'));
+    expect(screen.getByTestId('pdf-text-p1-2').textContent).toBe('Text of page 2');
+    // A page painted while the mode is on lays its text out with the paint.
+    act(() => show(pages()[2]!));
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-3').textContent).toBe('Text of page 3'));
+    act(() => void toggleCaretBrowsing('p1'));
   });
 
   it('drops the pages’ text once the zoom settles below it, and lays it out again on the way back up', async () => {
@@ -819,6 +866,50 @@ describe('Find across the whole document, pages not yet drawn included (FR-086c)
     expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('');
   });
 
+  /*
+   * v1.0.0 manual test (2026-12-17) — zooming in and out quickly left the match frames drawn where the matches were
+   * before the zoom, trailing behind it. They go as the zoom starts and come back once it has settled.
+   */
+  it('hides the match frames while the zoom moves, and draws them again once it has settled', async () => {
+    const rangeProto = Range.prototype as unknown as { getClientRects?: () => unknown };
+    const had = 'getClientRects' in rangeProto;
+    const original = rangeProto.getClientRects;
+    rangeProto.getClientRects = () => [{ left: 30, top: 40, width: 25, height: 12, right: 55, bottom: 52, x: 30, y: 40 }];
+    try {
+      openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(2) });
+      const { host } = mount(props());
+      await waitFor(() => expect(pages()).toHaveLength(2));
+      vi.spyOn(host, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0 } as DOMRect);
+      const shown: number[] = [];
+      attachPanelSearch(
+        'p1',
+        createPreviewSearchController({
+          host: () => host,
+          painter: createCssHighlightPainter('p1'),
+          frames: { paint: (frames) => shown.push(frames.length), clear: () => shown.push(0) },
+          requestFrame: (cb) => setTimeout(cb, 0) as unknown as number,
+          cancelFrame: (h) => clearTimeout(h),
+        }),
+      );
+      openFind('p1', 'preview');
+      act(() => setTerm('p1', 'page 1'));
+      await waitFor(() => expect(count()).toEqual({ current: 1, total: 1 }));
+      await waitFor(() => expect(shown.at(-1)).toBe(1));
+
+      fireEvent.click(screen.getByTestId('pdf-zoom-in-p1'));
+      expect(shown.at(-1)).toBe(0);
+      // Still moving: a second step inside the settle draws nothing.
+      await act(() => sleep(PDF_ZOOM_SETTLE_MS / 2));
+      fireEvent.click(screen.getByTestId('pdf-zoom-out-p1'));
+      expect(shown.at(-1)).toBe(0);
+
+      await waitFor(() => expect(shown.at(-1)).toBe(1), { timeout: PDF_ZOOM_SETTLE_MS * 4 });
+    } finally {
+      if (had) rangeProto.getClientRects = original as () => unknown;
+      else delete rangeProto.getClientRects;
+    }
+  });
+
   it('builds no text layer while there is nothing to find', async () => {
     openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(5) });
     mount(props());
@@ -913,6 +1004,49 @@ describe('smooth scrolling and resizing (FR-065a – FR-065c)', () => {
     expect(spinner.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Loading page 1');
     act(() => releases.get(1)!());
     await waitFor(() => expect(screen.queryByTestId('pdf-page-loading-p1-1')).toBeNull());
+  });
+
+  it('shows a spinner in a page that has come near while the scroll is still going, before any page paints', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
+    mount(props());
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    const scroller = screen.getByTestId('preview-pdf-p1');
+    fireEvent.scroll(scroller);
+    act(() => show(pages()[1]!, pages()[2]!));
+    // A wheel that keeps turning: a scroll event well inside the settle, for longer than the spinner's delay.
+    for (let waited = 0; waited < PDF_PAGE_SPINNER_DELAY_MS * 2; waited += PDF_SCROLL_SETTLE_MS / 4) {
+      await act(() => sleep(PDF_SCROLL_SETTLE_MS / 4));
+      fireEvent.scroll(scroller);
+    }
+    expect(renders, 'nothing paints while it moves').toEqual([]);
+    expect(screen.getByTestId('pdf-page-loading-p1-2')).toBeTruthy();
+    // One that scrolled past drops its spinner; the one still near draws once the scroll is still.
+    act(() => hide(pages()[1]!));
+    expect(screen.queryByTestId('pdf-page-loading-p1-2')).toBeNull();
+    await waitFor(() => expect(renders).toEqual([{ page: 3, scale: 1 }]));
+    await waitFor(() => expect(screen.queryByTestId('pdf-page-loading-p1-3')).toBeNull());
+  });
+
+  it('marks a page’s canvas to fade in when it is first drawn, not when it redraws, and again after it was released', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(1) });
+    const { host } = mount(props(), '1');
+    await waitFor(() => expect(pages()).toHaveLength(1));
+    const canvas = pages()[0]!.querySelector('canvas')!;
+    const marks: string[] = [];
+    const watch = new MutationObserver((all) => marks.push(...all.map(() => (canvas.hasAttribute('data-drawn') ? 'drawn' : 'empty'))));
+    watch.observe(canvas, { attributes: true, attributeFilter: ['data-drawn'] });
+    expect(canvas).not.toHaveAttribute('data-drawn');
+    act(() => show(pages()[0]!));
+    await waitFor(() => expect(marks).toEqual(['drawn']));
+    host.style.setProperty('--throng-zoom-preview', '2');
+    await waitFor(() => expect(renders).toHaveLength(2));
+    await sleep(20);
+    expect(marks, 'a redraw swaps in place').toEqual(['drawn']);
+    act(() => hide(pages()[0]!));
+    await waitFor(() => expect(marks).toEqual(['drawn', 'empty']));
+    act(() => show(pages()[0]!));
+    await waitFor(() => expect(marks).toEqual(['drawn', 'empty', 'drawn']));
+    watch.disconnect();
   });
 
   it('shows no spinner for a page drawn within the delay (FR-065c)', async () => {

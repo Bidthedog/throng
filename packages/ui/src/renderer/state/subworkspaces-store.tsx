@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -11,8 +12,9 @@ import {
 import type { NoticeSubject } from '@throng/core';
 import type { SubWorkspaceMetaDto } from '@throng/ipc-contract';
 import type { SubWorkspacesClient } from './subworkspaces-client.js';
-import { logCaught } from '@throng/core';
+import { isDaemonTimeout, isTransportFailure, logCaught } from '@throng/core';
 import { trackPending } from '../common/pending-action.js';
+import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 
 /** The pending key of an action on one sub-workspace's row (`PendingOverlay`, #860). */
 export function subWorkspacePendingKey(id: string): string {
@@ -61,9 +63,16 @@ export interface SubWorkspacesContextValue {
   create(): Promise<SubWorkspaceMetaDto | null>;
   rename(id: string, name: string): Promise<void>;
   recolour(id: string, colour: string): Promise<void>;
-  remove(id: string): Promise<void>;
+  /** Resolves `true` once the daemon has destroyed it; `false` when it was refused or failed, and it is still there. */
+  remove(id: string): Promise<boolean>;
   /** Reorder the list to match `orderedIds` (drag-to-reorder), then persist. */
   reorder(orderedIds: string[]): Promise<void>;
+}
+
+/** The call never reached the daemon, or timed out waiting for it: the daemon status and its one notice say so. */
+function daemonIsTheCause(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return isTransportFailure(message) || isDaemonTimeout(message);
 }
 
 const SubWorkspacesContext = createContext<SubWorkspacesContextValue | null>(null);
@@ -101,15 +110,25 @@ export function SubWorkspacesProvider({
   }, []);
   const open = useCallback(
     (id: string) => {
+      // The window reads its tabs from the daemon: opened without it, there is only an empty window to show.
+      if (refuseWhileDaemonDown()) return;
       markLoaded(id);
       window.throng?.subWorkspace?.open(id);
     },
     [markLoaded],
   );
 
+  /*
+   * #860 hand test — each sub-workspace's colour as the daemon last saved it. A recolour that cannot be saved puts this
+   * back on screen: reading the stored colour again fails too when the daemon is what failed.
+   */
+  const savedColours = useRef(new Map<string, string>());
+
   const refresh = useCallback(async () => {
     try {
-      setSubWorkspaces(await client.list());
+      const list = await client.list();
+      savedColours.current = new Map(list.map((s) => [s.id, s.colour]));
+      setSubWorkspaces(list);
     } catch (error) {
       /* leave the current list on a transient failure */
       logCaught('subworkspaces-store: list sub-workspaces', error);
@@ -119,6 +138,9 @@ export function SubWorkspacesProvider({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // #860 hand test — a window started while the daemon was down listed nothing; read the list again once it answers.
+  useDaemonReconnect(() => void refresh());
 
   /*
    * An open that could not complete says so (#287).
@@ -148,7 +170,9 @@ export function SubWorkspacesProvider({
    * the sub-workspace, and never rejects: every caller fires these with `void`. Each catch logs the raw error.
    */
   const reportActionFailure = useCallback(
-    (what: string, action: string, id: string | null) => {
+    (what: string, action: string, id: string | null, error: unknown) => {
+      // #860 hand test — a call that could not reach the daemon is the daemon's notice to raise, once, not this one.
+      if (daemonIsTheCause(error)) return;
       const name = id === null ? undefined : subWorkspaces.find((s) => s.id === id)?.name;
       reportError(
         `The sub-workspace could not be ${what}. The details are in the diagnostics log.`,
@@ -171,13 +195,16 @@ export function SubWorkspacesProvider({
       clearError,
       open,
       markLoaded,
+      // #860 hand test — every change here needs the daemon: refused, with nothing changed on screen, while it is down.
       create: async () => {
+        if (refuseWhileDaemonDown()) return null;
         try {
           const created = await trackPending(SUBWORKSPACES_LIST_PENDING_KEY, () => client.create());
           await refresh();
           return created;
         } catch (error) {
           logCaught('subworkspaces-store: create a sub-workspace', error);
+          if (daemonIsTheCause(error)) return null;
           reportError(
             'A new sub-workspace could not be created. The details are in the diagnostics log.',
             'create a sub-workspace',
@@ -187,11 +214,12 @@ export function SubWorkspacesProvider({
         }
       },
       rename: async (id, name) => {
+        if (refuseWhileDaemonDown()) return;
         try {
           await trackPending(subWorkspacePendingKey(id), () => client.rename(id, name));
         } catch (error) {
           logCaught('subworkspaces-store: rename a sub-workspace', error);
-          reportActionFailure('renamed', 'rename a sub-workspace', id);
+          reportActionFailure('renamed', 'rename a sub-workspace', id, error);
           return;
         }
         await refresh();
@@ -205,13 +233,19 @@ export function SubWorkspacesProvider({
         // remount the list and close the picker under the pointer (the swatch
         // "closes the moment you mouse-down"). Persisting without re-rendering keeps
         // the picker open and the swatch live.
+        if (refuseWhileDaemonDown()) return;
+        const before = subWorkspaces.find((s) => s.id === id)?.colour;
+        if (before !== undefined && !savedColours.current.has(id)) savedColours.current.set(id, before);
         setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour } : s)));
         try {
           await trackPending(subWorkspacePendingKey(id), () => client.recolour(id, colour));
+          savedColours.current.set(id, colour);
         } catch (error) {
-          // The colour on screen was never saved: read the stored one back.
+          // The colour on screen was never saved: put back the one that was, then read the stored one in case it moved.
           logCaught('subworkspaces-store: recolour a sub-workspace', error);
-          reportActionFailure('recoloured', 'recolour a sub-workspace', id);
+          reportActionFailure('recoloured', 'recolour a sub-workspace', id, error);
+          const saved = savedColours.current.get(id);
+          if (saved !== undefined) setSubWorkspaces((prev) => prev.map((s) => (s.id === id ? { ...s, colour: saved } : s)));
           await refresh();
           return;
         }
@@ -221,12 +255,13 @@ export function SubWorkspacesProvider({
         window.throng?.subWorkspace?.notifyChanged(id);
       },
       remove: async (id) => {
+        if (refuseWhileDaemonDown()) return false;
         try {
           await trackPending(subWorkspacePendingKey(id), () => client.remove(id));
         } catch (error) {
           logCaught('subworkspaces-store: delete a sub-workspace', error);
-          reportActionFailure('deleted', 'delete a sub-workspace', id);
-          return;
+          reportActionFailure('deleted', 'delete a sub-workspace', id, error);
+          return false;
         }
         // If the sub-workspace's window is open, close it — a deleted
         // sub-workspace must not linger on screen.
@@ -238,8 +273,10 @@ export function SubWorkspacesProvider({
           return next;
         });
         await refresh();
+        return true;
       },
       reorder: async (orderedIds) => {
+        if (refuseWhileDaemonDown()) return;
         // Optimistic local reorder so the drop lands instantly; persist after.
         setSubWorkspaces((prev) => {
           const byId = new Map(prev.map((s) => [s.id, s]));
@@ -250,7 +287,7 @@ export function SubWorkspacesProvider({
         } catch (error) {
           // The order on screen was never saved: read the stored one back.
           logCaught('subworkspaces-store: reorder the sub-workspaces', error);
-          reportActionFailure('reordered', 'reorder the sub-workspaces', null);
+          reportActionFailure('reordered', 'reorder the sub-workspaces', null, error);
           await refresh();
         }
       },

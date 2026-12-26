@@ -5,7 +5,9 @@
  *
  * 049 FR-029: the layer is a child of the scrolling preview body (which is `position: relative`), a zero-size
  * anchor at the content's origin. Frames are placed against it, so they scroll with their text by the compositor
- * and a scroll costs no script; the body's own overflow clips what is under the header and bars. It draws nothing
+ * and a scroll costs no script; the body's own overflow clips what is under the header and bars. Text that scrolls in a
+ * box of its own (a PDF's pages, a grid) is framed only inside that box, cut at its edges by script
+ * (`preview-search.ts`): a frame beyond it would widen the body's scrollable overflow. It draws nothing
  * itself and lets every pointer event through. Each frame is placed by script from the match's client rect; only
  * its colour is decided here, from the theme tokens the editor's own match outlines use (ordinary:
  * searchMatchBorder; current: the stronger searchMatchCurrentBorder, so the two stay distinguishable).
@@ -18,6 +20,23 @@
   width: 0;
   height: 0;
   pointer-events: none;
+}
+
+/* A view that scrolls itself (a PDF, a grid, a page) fills the body, and the layer covers the body and clips: a frame is
+   never thinner than its border, so the last sliver of one cut at the view's bottom edge stood past the body's, which took
+   a scrollbar of its own for that scroll position and narrowed the view. */
+.preview-panel__body:not(.preview-panel__body--flowing) > .preview-match-frames {
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: clip;
+}
+
+/* A grid's column letters and its locked row and column are stacked above its cells on an opaque ground, which hid the
+   outline of a match in one of them. The outlines behind them are cut away by script, so the layer stands above them all;
+   not while a cell is edited, whose editor covers the cell's outline. */
+.preview-panel__body:has(.data-grid):not(:has(.data-grid__editor)) > .preview-match-frames {
+  z-index: 4;
 }
 
 .preview-match-frame {

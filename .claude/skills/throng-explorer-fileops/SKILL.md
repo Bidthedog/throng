@@ -37,6 +37,9 @@ description: Load before working on the project file explorer and every filesyst
   watcher shows as a tree that simply stops updating, which reads as a UI bug.
 - **react-arborist rows shift** under async updates: auto-reveal of the active file can move the
   selection out from under a click. Assert on selection state rather than position.
+- **react-window's `'center'` misses.** It averages two offsets already clamped to the list, and answers 0 when the
+  average is under half the pane's height: a reveal in a pane nearly as tall as its list jumped to the top with the
+  file out of sight. `visible-row-scroll.ts` works out the centre itself (`centredOffset`); centre through it.
 - **Partial failure.** A multi-file move or delete can half-complete; surface a cause per item rather
   than one aggregate success. See `files-delete-mixed`, `files-move-bracket`, `files-move-same-folder`
   and `files-service-cause` integration tests, and hand presentation to

@@ -4,11 +4,15 @@
 
 /* #732 (maintainer's v1 review, 2026-11-28) — above everything else its panel draws: the zoom badge, the view
    controls, the status strip's picker. Only the active ring (35) and a panel modal (40) sit higher. */
+/* It stands beside the panel's vertical scrollbar, never over it, and gives up width from its search box in a panel too
+   narrow for it. */
 .find-bar {
   position: absolute;
   top: 0;
-  right: 0;
+  right: var(--throng-size-scrollbar, 12px);
   z-index: 30;
+  box-sizing: border-box;
+  max-width: calc(100% - var(--throng-size-scrollbar, 12px));
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -16,10 +20,20 @@
   background: var(--throng-colour-surface);
   border: 1px solid var(--throng-colour-border, #2a3344);
   border-top: none;
-  border-right: none;
-  border-radius: 0 0 0 4px;
+  border-radius: 0 0 4px 4px;
   box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
   transition: opacity 120ms ease;
+}
+
+/* Over a grid the bar starts under the column letters, so every column edge can be dragged while it is open. The body is
+   the anchor, not the panel, because a notice may stand above it. 24px is the grid's header height (data-grid.tsx),
+   which grows with the panel's zoom. */
+.preview-panel__body:has(.data-grid) {
+  anchor-name: --throng-grid-view;
+}
+
+.preview-panel__body:has(.data-grid) ~ .find-bar {
+  top: calc(anchor(--throng-grid-view top, 0px) + 24px * var(--throng-zoom-preview, 1));
 }
 
 /* The bar covers the top-right of the panel's content. While neither the keyboard nor the pointer is in it, it fades
@@ -52,6 +66,8 @@
  * they are three DIFFERENT kinds of thing rather than a set of sibling buttons, so 2px reads as
  * crowding. Its own gap keeps the two rows' fields aligned with each other. */
 .find-bar-group--field {
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 4px;
 }
 
@@ -63,6 +79,7 @@
 
 .find-bar-input {
   width: 160px;
+  min-width: 0;
   padding: 2px 6px;
   color: var(--throng-colour-text, #e6ebf2);
   background: var(--throng-colour-appBg, #10131a);

@@ -55,9 +55,11 @@ import {
   publishEditorCaret,
   type CaretView,
   forgetEditorTopLine,
+  noteEditorClicked,
   noteEditorScrolled,
   publishEditorDocLines,
   registerEditorCentreReader,
+  registerEditorRevealer,
   publishEditorTopLine,
   registerEditorScroller,
   type TopLineView,
@@ -65,6 +67,11 @@ import {
 
 /** What the relay reads and drives of an editor view. */
 export interface RelayView extends TopLineView {
+  /** Where clicks are heard. A test's fake without listeners reports none. */
+  readonly contentDOM: TopLineView['contentDOM'] & {
+    addEventListener?(type: 'mousedown' | 'mouseup', listener: (event: MouseEvent) => void): void;
+    removeEventListener?(type: 'mousedown' | 'mouseup', listener: (event: MouseEvent) => void): void;
+  };
   readonly scrollDOM: TopLineView['scrollDOM'] & {
     readonly scrollTop: number;
     addEventListener(type: 'scroll', listener: () => void, options?: AddEventListenerOptions): void;
@@ -86,6 +93,15 @@ function caretOf(view: RelayView): { line: number; ratio: number } | null {
   const state = view.state as Partial<CaretView['state']> & RelayView['state'];
   if (view.coordsAtPos === undefined || state.selection === undefined) return null;
   return editorCaretOnScreen(view as unknown as CaretView);
+}
+
+/** The 0-based line of the view's one empty caret; `null` with text selected, several carets, or a fake with none. */
+function clickedLineOf(view: RelayView): number | null {
+  const { doc, selection } = view.state as RelayView['state'] & {
+    selection?: { ranges: readonly unknown[]; main: { empty: boolean; head: number } };
+  };
+  if (selection === undefined || selection.ranges.length !== 1 || !selection.main.empty) return null;
+  return doc.lineAt(selection.main.head).number - 1;
 }
 
 /** The animation-frame pair — `window`'s in the app, a hand-driven one in tests. */
@@ -180,6 +196,16 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
     disarm();
   };
 
+  /** Scroll because a preview asked: what this view then publishes is an echo, which no preview follows. */
+  const scrollForPreview = (effects: StateEffect<unknown>): void => {
+    if (lapseFrame !== null) frames.caf(lapseFrame);
+    armed = true;
+    scrolledSinceDispatch = false;
+    scrollTopAtDispatch = view.scrollDOM.scrollTop;
+    view.dispatch({ effects });
+    lapseFrame = frames.raf(() => lapseCheck(false));
+  };
+
   const apply = (requested: number): void => {
     const last = Math.max(0, view.state.doc.lines - 1);
     const line = Math.min(Math.max(0, Math.trunc(requested)), last);
@@ -188,14 +214,21 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
       if (line !== requested) publishUnmoved();
       return;
     }
-    if (lapseFrame !== null) frames.caf(lapseFrame);
-    armed = true;
-    scrolledSinceDispatch = false;
-    scrollTopAtDispatch = view.scrollDOM.scrollTop;
     // `yMargin: 0` — CodeMirror's default 5px would leave the line above showing, and `editorTopLine` would
     // then read that line back as the top (T246, measured in preview-scroll.e2e.ts).
-    view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(line + 1).from, { y: 'start', yMargin: 0 }) });
-    lapseFrame = frames.raf(() => lapseCheck(false));
+    scrollForPreview(EditorView.scrollIntoView(view.state.doc.line(line + 1).from, { y: 'start', yMargin: 0 }));
+  };
+
+  /** Bring `requested` into view for a preview, unless a row's height of it shows already. */
+  const reveal = (requested: number): void => {
+    if (disposed || !isReady) return;
+    const real = view as unknown as EditorView;
+    const { from } = real.state.doc.line(Math.min(Math.max(0, Math.trunc(requested)) + 1, real.state.doc.lines));
+    const box = real.scrollDOM.getBoundingClientRect();
+    const block = real.lineBlockAt(from);
+    const shown = Math.min(box.bottom, real.documentTop + block.bottom) - Math.max(box.top, real.documentTop + block.top);
+    if (shown >= real.defaultLineHeight - 1) return;
+    scrollForPreview(EditorView.scrollIntoView(from, { y: 'nearest' }));
   };
 
   const scroller = (line: number): void => {
@@ -207,8 +240,27 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
     apply(line);
   };
 
+  /**
+   * A plain click on the text, heard as a press and a release: the press moves the active line, the editor draws that
+   * line again, and the browser sends no `click` for an element that has gone. Ctrl or Cmd with a click follows a link
+   * or adds a caret, so neither is one.
+   */
+  let pressed = false;
+  const onPress = (event: MouseEvent): void => {
+    pressed = event.button === 0 && !event.ctrlKey && !event.metaKey;
+  };
+  const onRelease = (event: MouseEvent): void => {
+    if (!pressed || event.button !== 0) return;
+    pressed = false;
+    const line = clickedLineOf(view);
+    if (line !== null) noteEditorClicked(panelId, line);
+  };
+
   view.scrollDOM.addEventListener('scroll', onScroll, { passive: true });
+  view.contentDOM.addEventListener?.('mousedown', onPress);
+  view.contentDOM.addEventListener?.('mouseup', onRelease);
   const unregister = registerEditorScroller(panelId, scroller);
+  const unregisterReveal = registerEditorRevealer(panelId, reveal);
   // A preview that mounted first finds out this view exists, and where it is (FR-113).
   publishEditorDocLines(panelId, view.state.doc.lines);
   const unregisterCentre = registerEditorCentreReader(panelId, () => editorCentreLine(view));
@@ -233,11 +285,14 @@ export function attachEditorScrollRelay(view: RelayView, panelId: string, frames
       if (disposed) return;
       disposed = true;
       view.scrollDOM.removeEventListener('scroll', onScroll);
+      view.contentDOM.removeEventListener?.('mousedown', onPress);
+      view.contentDOM.removeEventListener?.('mouseup', onRelease);
       if (publishFrame !== null) frames.caf(publishFrame);
       if (lapseFrame !== null) frames.caf(lapseFrame);
       publishFrame = null;
       lapseFrame = null;
       unregister();
+      unregisterReveal();
       unregisterCentre();
       forgetEditorTopLine(panelId);
     },
