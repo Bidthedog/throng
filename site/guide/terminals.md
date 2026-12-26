@@ -195,7 +195,8 @@ throng finds file paths and URLs in terminal output. Ctrl+click opens a file at 
 1. Point at a link. Its popup says whether a click opens it in throng (internal) or outside it (external).
    Hold **Ctrl** (macOS: **Cmd**) and the popup reads **Visit** followed by the whole address.
 2. Hold **Ctrl** (macOS: **Cmd**) and click a path such as `src/foo.ts:42:7`, a URL or a hyperlink.
-3. A project file opens in throng at that line; a web address opens in your browser.
+3. A project file opens in throng at that line; a web address opens in your browser. If the path does not
+   exist, throng shows a notice.
 4. For anywhere else it could open, right-click the link instead. From the keyboard, open the terminal's menu
    (**Shift+F10**) and choose **Links**: it lists each link on screen once, and choosing one opens it.
 5. A link to a place on another computer, such as a network share, shows a prompt naming the full address and its

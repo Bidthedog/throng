@@ -60,8 +60,8 @@ export interface LinkActionDeps {
 
 /**
  * Every way a followed link can fail, as the one notice sees it: an action's failure arm
- * (`LinkActionOutcome`), plus the two a follow adds (data-model §16.18, §16.21) — `notFound`, an
- * in-project link with nothing behind it (FR-160), and `failed`, main's service throwing.
+ * (`LinkActionOutcome`), plus the two a follow adds (data-model §16.18, §16.21) — `notFound`, a
+ * link with nothing behind it (FR-160), and `failed`, main's service throwing.
  */
 export type LinkFailure =
   | Extract<LinkActionOutcome, { ok: false }>
