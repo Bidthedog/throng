@@ -36,6 +36,9 @@ long manual opens fast.
 2. Choose a page layout and zoom.
 3. Press **Ctrl+G** to go to a page, or **Ctrl+F** to find text.
 
+throng reads the whole PDF's text when you open it, so Find counts every match straight away. Step to a match on a page
+that is not drawn yet and throng turns to the page first, then highlights the match when the page appears.
+
 You can select text and follow links as you would in any PDF reader. Working inside the PDF from the keyboard,
 **Tab** goes from link to link through the whole document, turning to each link's page as it reaches it. Past the
 last link it goes to the view's buttons, and from there back to the first link. The buttons are one stop: **Left**

@@ -33,7 +33,7 @@ function fakeDoc(): PdfDocument {
         width: 600,
         height: 800,
         render: () => Promise.resolve(),
-        renderText: () => Promise.resolve(() => undefined),
+        renderText: () => Promise.resolve(() => undefined), text: () => Promise.resolve(''),
         links: () => Promise.resolve(LINKS[n] ?? []),
         release: () => undefined,
       }),

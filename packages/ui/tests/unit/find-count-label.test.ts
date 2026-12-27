@@ -78,6 +78,11 @@ describe('the two states that are not a count at all', () => {
     expect(findCountLabel(count(0, 0), 'zzz', 'en-US')).toBe('No results');
   });
 
+  it('says it is still searching while the text is being read, never "No results"', () => {
+    expect(findCountLabel({ ...count(0, 0), pending: true }, 'the', 'en-US')).toBe('Searching…');
+    expect(findCountLabel({ ...count(0, 0), pending: true }, '', 'en-US')).toBe('');
+  });
+
   it('says nothing at all before a term is typed', () => {
     /*
      * An empty bar has not searched and must not claim it found nothing — the distinction 013

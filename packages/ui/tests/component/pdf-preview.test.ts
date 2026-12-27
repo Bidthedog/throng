@@ -70,6 +70,7 @@ function fakeDoc(pageCount: number, links: Record<number, PdfLink[]> = {}): PdfD
           container.replaceChildren(span);
           return Promise.resolve(() => undefined);
         },
+        text: () => Promise.resolve(`Text of page ${n}`),
         links: () => Promise.resolve(links[n] ?? []),
       }),
     destroy: vi.fn(),
@@ -815,15 +816,16 @@ describe('Find across the whole document, pages not yet drawn included (FR-086c)
 
   afterEach(() => __resetFindState());
 
-  it('counts a match on a page never scrolled near, and scrolls that page’s match into view', async () => {
+  it('counts a match on a page never scrolled near, and scrolls that page into view', async () => {
     await findIn(5);
     vi.mocked(Element.prototype.scrollIntoView).mockClear();
     act(() => setTerm('p1', 'page 4'));
     await waitFor(() => expect(count()).toEqual({ current: 1, total: 1 }));
     const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock.contexts as Element[];
     expect(scrolled.some((el) => pages()[3]!.contains(el))).toBe(true);
-    // Text only: no page was painted to find it.
+    // Text only: no page was painted, and none laid its text out, to find it.
     expect(renders).toEqual([]);
+    expect(texts).toEqual([]);
   });
 
   it('steps Next / Previous through every page’s matches', async () => {
@@ -851,8 +853,8 @@ describe('Find across the whole document, pages not yet drawn included (FR-086c)
     await waitFor(() => expect(count()).toEqual({ current: 1, total: 1 }));
   });
 
-  // 074 T086 (FR-065e): the text Find laid out below the least readable zoom goes once there is nothing to find.
-  it('drops the text Find laid out below the least readable zoom once the query clears', async () => {
+  // 074 T086 (FR-065e): the text laid out for Find below the least readable zoom goes once there is nothing to find.
+  it('drops the text laid out for Find below the least readable zoom once the query clears', async () => {
     openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(2) });
     const { host } = mount(props(), '0.4');
     await waitFor(() => expect(pages()).toHaveLength(2));
@@ -860,10 +862,10 @@ describe('Find across the whole document, pages not yet drawn included (FR-086c)
     openFind('p1', 'preview');
     act(() => setTerm('p1', 'page 1'));
     await waitFor(() => expect(count()).toEqual({ current: 1, total: 1 }));
-    expect(screen.getByTestId('pdf-text-p1-2').textContent).toBe('Text of page 2');
+    act(() => show(pages()[0]!));
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('Text of page 1'));
     act(() => setTerm('p1', ''));
-    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-2').textContent).toBe(''));
-    expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('');
+    await waitFor(() => expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe(''));
   });
 
   /*
@@ -894,6 +896,7 @@ describe('Find across the whole document, pages not yet drawn included (FR-086c)
       openFind('p1', 'preview');
       act(() => setTerm('p1', 'page 1'));
       await waitFor(() => expect(count()).toEqual({ current: 1, total: 1 }));
+      act(() => show(pages()[0]!));
       await waitFor(() => expect(shown.at(-1)).toBe(1));
 
       fireEvent.click(screen.getByTestId('pdf-zoom-in-p1'));

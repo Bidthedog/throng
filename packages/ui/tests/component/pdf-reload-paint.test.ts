@@ -38,7 +38,7 @@ function fakeDoc(rev: string, pageCount: number): PdfDocument {
               canvas.height = 800;
               return Promise.resolve();
             },
-            renderText: () => Promise.resolve(() => undefined),
+            renderText: () => Promise.resolve(() => undefined), text: () => Promise.resolve(''),
             links: () => Promise.resolve([]),
           }),
     destroy: () => {

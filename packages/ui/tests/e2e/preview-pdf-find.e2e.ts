@@ -241,6 +241,15 @@ async function strayOutlines(win: Page, id: string): Promise<void> {
   };
   await agreed('at the first match');
 
+  // Previous from the first match reaches the last page, far from anything drawn: counted at once, outlined once drawn.
+  await bar.getByTestId('find-previous').click();
+  await expect(bar.getByTestId('find-count')).toHaveText(`${NEEDLE_PAGES} of ${NEEDLE_PAGES}`);
+  await agreed('after Previous to the last page');
+  await expect(win.locator(`[data-testid="preview-match-frames-${id}"] .preview-match-frame--current`)).toBeInViewport();
+  await bar.getByTestId('find-next').click();
+  await expect(bar.getByTestId('find-count')).toHaveText(`1 of ${NEEDLE_PAGES}`);
+  await agreed('after Next round to the first page');
+
   for (let n = 0; n < 4; n += 1) await bar.getByTestId('find-next').click();
   await expect(bar.getByTestId('find-count')).toHaveText(`5 of ${NEEDLE_PAGES}`);
   await agreed('after Next across pages');
@@ -317,8 +326,9 @@ async function drawingOf(win: Page, id: string, n: number): Promise<'blank' | 'r
   }, n);
 }
 
-const textOfPages = (win: Page, id: string): Promise<string> =>
-  win.getByTestId(`pdf-pages-${id}`).evaluate((el) => (el.textContent ?? '').replace(/\s+/g, ''));
+/** Page `n`'s text as it is laid out over the drawing: empty while the page is not near the view. */
+const textOfPage = (win: Page, id: string, n: number): Promise<string> =>
+  win.getByTestId(`pdf-text-${id}-${n}`).evaluate((el) => (el.textContent ?? '').replace(/\s+/g, ''));
 
 test('a PDF regenerated on disk reloads as the file now is: its page count and its pages, nothing of the last revision (#853)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
   const win = shared!.win;
@@ -337,15 +347,14 @@ test('a PDF regenerated on disk reloads as the file now is: its page count and i
     ['Foxtrot', 9, 'truncate', true],
     ['Golf', 3, 'replace', true],
   ] as const;
+  let last = 'Alpha';
   for (const [word, count, mode, holdQuery] of revisions) {
-    const expected = Array.from({ length: count }, (_, i) => `${word}page${i + 1}`).join('');
     const held = holdQuery ? await find(win, id, 'page') : null;
     await trackRedraws(win, id);
     await regenerate(path, linesPdf(Array.from({ length: count }, (_, i) => [`${word} page ${i + 1}`])), mode);
     await expect(pages, `the ${word} revision's page count (${mode})`).toHaveCount(count, { timeout: 15_000 });
     if (held !== null) {
       await expect(held.getByTestId('find-count'), `Find counts the ${word} revision (${mode})`).toHaveText(new RegExp(` of ${count}$`), { timeout: 15_000 });
-      await expect.poll(() => textOfPages(win, id), { timeout: 15_000, message: `the ${word} revision's text under a held query` }).toBe(expected);
       await win.keyboard.press('Escape');
       await expect(held).toBeHidden();
     }
@@ -353,11 +362,14 @@ test('a PDF regenerated on disk reloads as the file now is: its page count and i
     for (let n = 1; n <= count; n += 1) {
       await pages.nth(n - 1).scrollIntoViewIfNeeded();
       await expect.poll(() => drawingOf(win, id, n), { timeout: 15_000, message: `page ${n} of the ${word} revision (${mode})` }).toBe('redrawn');
+      await expect.poll(() => textOfPage(win, id, n), { timeout: 15_000, message: `page ${n}'s text in the ${word} revision (${mode})` }).toBe(`${word}page${n}`);
     }
-    // Every page's text, as Find reads it over the whole document: this revision's, each page once, and nothing else.
-    const bar = await find(win, id, 'page');
-    await expect(bar.getByTestId('find-count'), `the ${word} revision (${mode}) has one "page" per page`).toHaveText(new RegExp(` of ${count}$`), { timeout: 15_000 });
-    await expect.poll(() => textOfPages(win, id), { timeout: 15_000, message: `the ${word} revision's text` }).toBe(expected);
+    // Find reads the whole document: this revision's word once a page, and none of the last one's.
+    const bar = await find(win, id, word);
+    await expect(bar.getByTestId('find-count'), `the ${word} revision (${mode}) has its word once a page`).toHaveText(new RegExp(` of ${count}$`), { timeout: 15_000 });
+    await bar.getByTestId('find-input').fill(last);
+    await expect(bar.getByTestId('find-count'), `nothing of the ${last} revision is found`).toHaveText('No results');
+    last = word;
     await win.keyboard.press('Escape');
     await expect(bar).toBeHidden();
   }

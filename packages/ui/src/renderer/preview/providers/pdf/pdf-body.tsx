@@ -32,9 +32,10 @@
  * - (Maintainer, 2026-11-22) A page's selectable text is laid out only at {@link PDF_TEXT_MIN_ZOOM} and above, and
  *   dropped when the zoom settles below it. Measured on that 400-page PDF at 10%: every page's text layer (thousands
  *   of transformed spans) cost 7.0 s to paint everything with five to eight long tasks of up to 96 ms; without them,
- *   5.3 s and none. Find still lays out every page's text while it holds a query, at any zoom. Below it, the page the
- *   pointer comes over lays its text out, and every painted page does while Caret Selection Mode is on, so a drag or the
- *   caret still selects: a reader reaching for one page costs that page's layer, never a layer per page in view.
+ *   5.3 s and none. While Find holds a query every page near the view lays its text out, at any zoom, for the highlights
+ *   to land on. Otherwise, below it, the page the pointer comes over lays its text out, and every painted page does while
+ *   Caret Selection Mode is on, so a drag or the caret still selects: a reader reaching for one page costs that page's
+ *   layer, never a layer per page in view.
  *
  * ══ LINKS ══
  *
@@ -60,10 +61,13 @@
  *
  * ══ FIND (FR-086c) ══
  *
- * The panel's one find engine searches the text layers in this body. So that it finds the whole document, not the
- * pages painted so far, every page still without a text layer gets one — text only, no canvas — in idle batches
- * while this panel's find bar holds a query, and the find session is re-run as each batch lands. The match the
- * reader is on is a span in its page's layer, so stepping to it scrolls that page into view, which paints it.
+ * The document's text is read once, in the background, as soon as it opens: text only, nothing laid out or drawn. The
+ * panel's one find engine searches that (`text-source.ts`, as it searches a grid's cells), so the count is whole and
+ * Next and Previous reach every match whatever has been drawn. It used to search the pages' text layers, laid out four
+ * pages at a time from the top while the bar held a query: a 400-page document's count climbed for seconds, and Previous
+ * from the first match went to the last one laid out so far (maintainer, 2026-12-27). A match on a page with no text
+ * layer has nowhere to be highlighted, so a step to it brings its page into view; the page lays its text out as it is
+ * painted, and the match is highlighted and centred then.
  *
  * ══ PLACE ══
  *
@@ -122,9 +126,10 @@ import {
   type DiagramZoomAction,
   type DiagramZoomPoint,
 } from '../../diagram/diagram-zoom.js';
-import { registerNodeScroller } from '../../node-reveal.js';
 import { getPanelSearch } from '../../../search/search-controller.js';
 import type { PreviewSearchController } from '../../preview-search.js';
+import type { TextModelNode } from '../../preview-search-model.js';
+import { registerTextSource, type TextSource } from '../../text-source.js';
 import { isFindShowingOn, updateCount, useFindSession } from '../../../search/search-store.js';
 import { textLayerRunning } from './text-layer-guard.js';
 import { openPdf, type PdfDocument, type PdfLink, type PdfPage } from './pdf-renderer.js';
@@ -221,19 +226,35 @@ function PdfViewToolbar({ panelId, children }: { panelId: string; children: Reac
   );
 }
 
-/** FR-086c — pages whose text is laid out for Find in one idle moment. */
-const TEXT_BATCH_PAGES = 4;
+/** How many pages' text is read at once: few, so a page waiting to be painted never waits behind many. */
+const TEXT_READ_CONCURRENCY = 4;
 
-type IdleHandle = { idle: number } | { timer: ReturnType<typeof setTimeout> };
+/** The document's text for Find, one entry per page; `complete` once every page has been read. */
+interface DocumentText {
+  readonly pages: readonly string[];
+  readonly complete: boolean;
+}
+const TEXT_UNREAD: DocumentText = { pages: [], complete: false };
+const NO_TEXT: DocumentText = { pages: [], complete: true };
 
-/** Run `cb` when the renderer is idle; a runtime without `requestIdleCallback` (jsdom) runs it on the next task. */
-function whenIdle(cb: () => void): IdleHandle {
-  return typeof requestIdleCallback === 'function' ? { idle: requestIdleCallback(cb, { timeout: 500 }) } : { timer: setTimeout(cb, 0) };
+/** A page's text layer as offsets into the page's text: its text nodes in order, and where each starts. */
+interface LayerText {
+  readonly nodes: readonly Text[];
+  readonly starts: readonly number[];
 }
 
-function cancelIdle(handle: IdleHandle): void {
-  if ('idle' in handle) cancelIdleCallback(handle.idle);
-  else clearTimeout(handle.timer);
+function layerTextOf(layer: HTMLElement): LayerText {
+  const nodes: Text[] = [];
+  const starts: number[] = [];
+  let at = 0;
+  const walker = layer.ownerDocument.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node !== null; node = walker.nextNode() as Text | null) {
+    if (node.length === 0) continue;
+    nodes.push(node);
+    starts.push(at);
+    at += node.length;
+  }
+  return { nodes, starts };
 }
 
 /** This panel's preview find engine (`preview-search.ts`), or `null` while the panel has none. */
@@ -356,8 +377,15 @@ export function PdfBody({
   const painted = useRef(new Map<number, number>());
   /** Each page's text layer in progress, cancelled when the page is painted again. */
   const textLayers = useRef(new Map<number, () => void>());
-  /** FR-086c — the pages whose text layer has been laid out, painted or not. */
+  /** The pages whose text layer is laid out, whole. */
   const textBuilt = useRef(new Set<number>());
+  /** The document's text, as Find searches it. */
+  const documentText = useRef<DocumentText>(TEXT_UNREAD);
+  /** Each laid-out page's text nodes, read on Find's first ask after the page is laid out. */
+  const layerTexts = useRef(new Map<number, LayerText>());
+  const drawListeners = useRef(new Set<() => void>());
+  /** The page Find brought into view for a match it cannot highlight yet, until the page's text is laid out or the reader moves. */
+  const awaitedPage = useRef<number | null>(null);
   /** FR-065a — each page's paint in progress, cancelled when the page leaves or is painted again. */
   const paints = useRef(new Map<number, AbortController>());
   /** FR-065c — the pages whose canvas holds a drawing, at any scale. */
@@ -577,20 +605,20 @@ export function PdfBody({
       painted.current.clear();
       visible.current.clear();
       /*
-       * The old document's text goes with it. The pages stay mounted through a reload, so a text layer, or text held for
-       * Find, would stay in the page until that page's layer was laid out again: Find's refresh on this draw found the
-       * old document's matches, and in a long document went on finding them while its pages were laid out a few at a
-       * time (v1.0.0 manual test, 2026-12-17). The engine's pages belong to the old document too.
+       * The old document's text goes with it, on the page and in what Find searches: Find's refresh on this draw would
+       * otherwise find the old document's matches (v1.0.0 manual test, 2026-12-17). The engine's pages belong to the old
+       * document too.
        */
       for (const cancel of textLayers.current.values()) cancel();
       textLayers.current.clear();
       for (const el of pageEls.current.values()) {
         const text = el.querySelector<HTMLElement>('.preview-pdf__text');
-        if (text === null) continue;
-        text.replaceChildren();
-        delete text.dataset.findOnly;
+        text?.replaceChildren();
       }
       textBuilt.current.clear();
+      layerTexts.current.clear();
+      documentText.current = TEXT_UNREAD;
+      awaitedPage.current = null;
       enginePages.current.clear();
       drawn.current.clear();
       setDrawing(new Set());
@@ -645,6 +673,11 @@ export function PdfBody({
     }
   }, [loaded]);
 
+  // A document that cannot be shown has no text to wait for: Find says "No results", not that it is still searching.
+  useEffect(() => {
+    if (loaded.kind === 'failed') documentText.current = NO_TEXT;
+  }, [loaded]);
+
   // Report every draw (provider-view.ts): the laid-out document, or the one notice.
   useEffect(() => {
     if (loaded.kind === 'loading') return;
@@ -664,58 +697,70 @@ export function PdfBody({
   useEffect(() => () => latest.current.onStatusReadout?.(null), []);
 
   /*
-   * FR-086c — this panel's find session, its bar up or hidden behind another active panel: a document regenerated
-   * meanwhile is searched as it loads, and the matches are there when the panel is active again. A text layer laid out under it replaces the spans its
-   * matches were found in, so the session is re-run (once per task, however many layers landed) to find them again
-   * and paint them over the new spans. A session that had no current match and now has one scrolls to it, while its bar is up.
+   * This panel's find session, its bar up or hidden behind another active panel: a document regenerated
+   * meanwhile is searched once its text is read, and the matches are there when the panel is active again.
    */
   const findSession = useFindSession(panelId);
   const hasQuery = (findSession?.term.length ?? 0) > 0;
   const hasQueryRef = useRef(hasQuery);
   hasQueryRef.current = hasQuery;
-  const findRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /**
-   * #851 — the page Find was asked to bring a match into view on while that page's text was only held for Find, or null.
-   * Held text has no place on the page, so the page itself was brought into view; once its layer is laid out the match
-   * has one, and is brought into view then. The reader scrolling first takes the request back.
-   */
-  const revealOnLayout = useRef<number | null>(null);
-  const scheduleFindRefresh = useCallback((): void => {
-    if (!hasQueryRef.current || findRefreshTimer.current !== null) return;
-    findRefreshTimer.current = setTimeout(() => {
-      findRefreshTimer.current = null;
-      const engine = previewEngine(panelId);
-      if (engine === null || !hasQueryRef.current) return;
-      const before = engine.currentFrom();
-      updateCount(panelId, engine.refresh());
-      const waiting = revealOnLayout.current;
-      const laidOut =
-        waiting !== null &&
-        textBuilt.current.has(waiting) &&
-        pageEls.current.get(waiting)?.querySelector<HTMLElement>('.preview-pdf__text')?.dataset.findOnly === undefined;
-      if (laidOut) revealOnLayout.current = null;
-      if ((before === null || laidOut) && isFindShowingOn(panelId) && engine.currentFrom() !== null) engine.scrollToCurrent();
-    }, 0);
-  }, [panelId]);
-  // #851 — Find brings a match on a page whose text is held for it into view by its page, and again once the page has
-  // laid its text out (above). A match on a laid-out page is left to the default, which centres the match itself.
-  useEffect(() => {
+
+  /** Page `n`'s text layer as Find maps a match onto it, or null while the page has none laid out. */
+  const layerText = useCallback((n: number): LayerText | null => {
+    if (!textBuilt.current.has(n)) return null;
+    const known = layerTexts.current.get(n);
+    if (known !== undefined) return known;
+    const layer = pageEls.current.get(n)?.querySelector<HTMLElement>('.preview-pdf__text');
+    if (layer == null) return null;
+    const text = layerTextOf(layer);
+    layerTexts.current.set(n, text);
+    return text;
+  }, []);
+
+  // What Find searches: the document's text, one entry per page (index 0 is page 1).
+  const layTextForRef = useRef<(n: number) => void>(() => undefined);
+  useLayoutEffect(() => {
     const root = scrollerRef.current;
     if (root === null) return undefined;
-    const unregister = registerNodeScroller(root, (node) => {
-      const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
-      const pageEl = el?.closest<HTMLElement>('.preview-pdf__text[data-find-only]')?.closest<HTMLElement>('[data-pdf-page]');
-      if (pageEl == null || !root.contains(pageEl)) {
-        revealOnLayout.current = null;
-        return false;
-      }
-      revealOnLayout.current = Number(pageEl.dataset.pdfPage);
-      pageEl.scrollIntoView({ block: 'start' });
-      return true;
-    });
-    const readerMoved = (): void => {
-      revealOnLayout.current = null;
+    const source: TextSource = {
+      texts: () => documentText.current.pages,
+      pending: () => !documentText.current.complete,
+      nodeAt: (index) => (layerText(index + 1)?.nodes[0] as unknown as TextModelNode | undefined) ?? null,
+      pointAt: (index, offset, end) => {
+        const layer = layerText(index + 1);
+        if (layer === null) return null;
+        const { nodes, starts } = layer;
+        const target = end ? offset - 1 : offset;
+        let lo = 0;
+        let hi = nodes.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (target < starts[mid]!) hi = mid - 1;
+          else if (target >= starts[mid]! + nodes[mid]!.length) lo = mid + 1;
+          else return { node: nodes[mid] as unknown as TextModelNode, offset: offset - starts[mid]! };
+        }
+        return null;
+      },
+      drawn: () => Array.from(textBuilt.current, (n) => n - 1),
+      reveal: (index) => {
+        awaitedPage.current = index + 1;
+        pageEls.current.get(index + 1)?.scrollIntoView({ block: 'start' });
+        // A page already drawn too small to read has no layer yet, and is not painted again for this.
+        layTextForRef.current(index + 1);
+      },
+      awaitingReveal: () => awaitedPage.current !== null,
+      showMatch: () => undefined,
+      startAt: () => 0,
+      onDrawn: (listener) => {
+        drawListeners.current.add(listener);
+        return () => void drawListeners.current.delete(listener);
+      },
     };
+    // The reader moving the view themselves takes the request back. A key Find or the window took is not one.
+    const readerMoved = (e: Event): void => {
+      if (!e.defaultPrevented) awaitedPage.current = null;
+    };
+    const unregister = registerTextSource(root, source);
     root.addEventListener('wheel', readerMoved, { passive: true });
     root.addEventListener('pointerdown', readerMoved);
     root.addEventListener('keydown', readerMoved);
@@ -725,13 +770,57 @@ export function PdfBody({
       root.removeEventListener('pointerdown', readerMoved);
       root.removeEventListener('keydown', readerMoved);
     };
+  }, [layerText]);
+
+  /** Tell Find which pages have text to highlight now, once per task however many changed. */
+  const drawnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reportTextDrawn = useCallback((): void => {
+    if (!hasQueryRef.current || drawnTimer.current !== null) return;
+    drawnTimer.current = setTimeout(() => {
+      drawnTimer.current = null;
+      for (const listener of [...drawListeners.current]) listener();
+      if (awaitedPage.current !== null && textBuilt.current.has(awaitedPage.current)) awaitedPage.current = null;
+    }, 0);
   }, []);
   useEffect(
     () => () => {
-      if (findRefreshTimer.current !== null) clearTimeout(findRefreshTimer.current);
+      if (drawnTimer.current !== null) clearTimeout(drawnTimer.current);
     },
     [],
   );
+
+  // Read the document's text as soon as it opens, then search it for a query typed meanwhile.
+  useEffect(() => {
+    if (loaded.kind !== 'ready') return undefined;
+    const doc = loaded.doc;
+    let cancelled = false;
+    const pages = new Array<string>(doc.pageCount).fill('');
+    let next = 1;
+    const readPages = async (): Promise<void> => {
+      while (!cancelled && next <= doc.pageCount) {
+        const n = next;
+        next += 1;
+        try {
+          pages[n - 1] = await (await doc.page(n)).text();
+        } catch (error) {
+          // A document closed or replaced meanwhile refuses the read; otherwise the page is left out and the rest are found.
+          if (!cancelled) logCaught(`pdf-body: read page ${n}’s text for Find`, error);
+        }
+      }
+    };
+    void Promise.all(Array.from({ length: TEXT_READ_CONCURRENCY }, readPages)).then(() => {
+      if (cancelled) return;
+      documentText.current = { pages, complete: true };
+      const engine = previewEngine(panelId);
+      if (engine === null || !hasQueryRef.current) return;
+      const before = engine.currentFrom();
+      updateCount(panelId, engine.refresh());
+      if (before === null && isFindShowingOn(panelId) && engine.currentFrom() !== null) engine.scrollToCurrent();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded, panelId]);
 
   const setPageDrawing = useCallback((n: number, on: boolean): void => {
     setDrawing((d) => {
@@ -761,29 +850,39 @@ export function PdfBody({
     [setPageDrawing],
   );
 
-  /**
-   * 082 FR-069 (T294) — hold page `n`'s text for Find as ONE text node, in place of its layer of positioned spans. Find
-   * reads rendered text and not geometry, and the model joins text nodes without separators, so what it finds is the same;
-   * the page lays its layer out again when it is painted, and the held text is hidden until then.
-   */
-  const holdTextForFind = useCallback((n: number): void => {
-    const el = pageEls.current.get(n)?.querySelector<HTMLElement>('.preview-pdf__text');
-    // A layer still streaming into the container would append spans beside the held text and be counted twice: it is held
-    // once the stream has ended (the paint's own end calls this again).
-    if (el == null || textLayerRunning(el)) return;
-    const held = el.textContent ?? '';
+  /** Page `n`'s text layer goes, and any still streaming into it stops. */
+  const dropText = useCallback((n: number): void => {
     textLayers.current.get(n)?.();
     textLayers.current.delete(n);
-    el.replaceChildren(document.createTextNode(held));
-    el.dataset.findOnly = '';
-    // #851 — the matches on the spans just replaced are found again in the held text, so no outline stays behind.
-    scheduleFindRefresh();
-  }, [scheduleFindRefresh]);
+    pageEls.current.get(n)?.querySelector('.preview-pdf__text')?.replaceChildren();
+    textBuilt.current.delete(n);
+    layerTexts.current.delete(n);
+  }, []);
+
+  /** Lay page `n`'s text out at `scale`, and tell Find once it is whole. */
+  const layText = useCallback(
+    async (n: number, page: PdfPage, text: HTMLElement, scale: number): Promise<void> => {
+      dropText(n);
+      const cancel = await page.renderText(text, scale);
+      // A newer layer took this one's place in the page while it streamed: that one reports itself.
+      if (textLayerRunning(text)) return;
+      // The page left the margin meanwhile, and was released before there was a layer to let go of.
+      if (!visible.current.has(n)) {
+        cancel();
+        dropText(n);
+        return;
+      }
+      textLayers.current.set(n, cancel);
+      textBuilt.current.add(n);
+      reportTextDrawn();
+    },
+    [dropText, reportTextDrawn],
+  );
 
   /**
    * 082 FR-069 — page `n` has moved beyond the paint margin: its drawing, its text layer and the engine's data for it
    * go, so what the preview holds depends on the pages near the view, not the pages visited. It is painted again, at its
-   * size, when it returns. While Find has a term its text layer stays: Find walks the pages' text.
+   * size, when it returns. Find has the page's text apart from its layer, so it still counts and reaches its matches.
    */
   const releasePage = useCallback((n: number): void => {
     const el = pageEls.current.get(n);
@@ -795,18 +894,12 @@ export function PdfBody({
     }
     drawn.current.delete(n);
     painted.current.delete(n);
-    if (!hasQueryRef.current) {
-      textLayers.current.get(n)?.();
-      textLayers.current.delete(n);
-      el?.querySelector('.preview-pdf__text')?.replaceChildren();
-      textBuilt.current.delete(n);
-    } else if (textBuilt.current.has(n)) {
-      holdTextForFind(n);
-    }
+    dropText(n);
+    reportTextDrawn();
     const page = enginePages.current.get(n);
     enginePages.current.delete(n);
     page?.release?.();
-  }, [holdTextForFind]);
+  }, [dropText, reportTextDrawn]);
 
   /** Whether the reader is reaching for page `n`'s text below the least readable zoom: the pointer is over it, or the caret is on. */
   const textWanted = (n: number): boolean => caretOn.current || pointerPage.current === n;
@@ -842,17 +935,11 @@ export function PdfBody({
           setPageDrawing(n, false);
           // FR-068a — the selectable text, at the scale just painted; a layer still building for an older one stops.
           const text = pageEl?.querySelector<HTMLElement>('.preview-pdf__text');
-          // Below the least readable zoom no layer is drawn for reading, but a held query still needs one that Find can
-          // frame and scroll to, as Find's own build laid it out before the text was held; and the page the pointer is
-          // over, or every page while the caret is on, needs one to select.
+          // Below the least readable zoom no layer is drawn for reading, but a held query still needs one for Find to
+          // highlight and scroll to; and the page the pointer is over, or every page while the caret is on, needs one to
+          // select.
           if (text && painted.current.get(n) === scale && (scale >= PDF_TEXT_MIN_ZOOM || hasQueryRef.current || textWanted(n))) {
-            textLayers.current.get(n)?.();
-            delete text.dataset.findOnly;
-            textLayers.current.set(n, await page.renderText(text, scale));
-            textBuilt.current.add(n);
-            // The page left the margin while its layer streamed: hold it now the stream has ended.
-            if (hasQueryRef.current && !visible.current.has(n)) holdTextForFind(n);
-            scheduleFindRefresh();
+            await layText(n, page, text, scale);
           }
           const found = await page.links();
           setLinks((l) => (l[n] === undefined && found.length === 0 ? l : { ...l, [n]: found }));
@@ -866,7 +953,7 @@ export function PdfBody({
           logCaught('pdf-body: paint a page', error);
         });
     },
-    [loaded, scheduleFindRefresh, setPageDrawing, holdTextForFind],
+    [loaded, setPageDrawing, layText],
   );
 
   /** Start the queued paints, up to {@link PDF_PAINT_CONCURRENCY} at once; each that ends hands the thread back first. */
@@ -941,51 +1028,6 @@ export function PdfBody({
     [],
   );
 
-/** Whether page `n`'s paint lays out its text: painted, at a zoom the text is laid out at. */
-  const paintLaysText = (n: number): boolean => (painted.current.get(n) ?? 0) >= PDF_TEXT_MIN_ZOOM;
-
-  // FR-086c — while there is a query, every page still without text gets its text layer (no canvas), a few pages per
-  // idle moment so typing and scrolling stay responsive; the find session re-runs as each batch lands.
-  useEffect(() => {
-    if (loaded.kind !== 'ready' || !hasQuery) return undefined;
-    const doc = loaded.doc;
-    const pending = Array.from({ length: doc.pageCount }, (_, i) => i + 1).filter((n) => !textBuilt.current.has(n));
-    if (pending.length === 0) return undefined;
-    let cancelled = false;
-    let handle: IdleHandle | null = null;
-    const buildText = async (n: number): Promise<void> => {
-      if (textBuilt.current.has(n) || paintLaysText(n)) return;
-      const page = await doc.page(n);
-      const text = pageEls.current.get(n)?.querySelector<HTMLElement>('.preview-pdf__text');
-      // A page painted meanwhile lays its own text out, at the scale it was painted.
-      if (cancelled || text == null || textBuilt.current.has(n) || paintLaysText(n)) return;
-      const cancel = await page.renderText(text, zoomRef.current);
-      if (!textLayers.current.has(n)) textLayers.current.set(n, cancel);
-      textBuilt.current.add(n);
-      // Beyond the margin the layer is not kept: Find holds the page's text as one node.
-      if (!visible.current.has(n)) holdTextForFind(n);
-      // 082 FR-069: Find reads the text layer's spans, not the engine's page, so a page laid out only for Find gives the
-      // engine's data back at once. A page the view holds (painted or near) keeps its own, and releases it on leaving.
-      if (!enginePages.current.has(n)) page.release?.();
-    };
-    const step = (): void => {
-      handle = null;
-      const batch = pending.splice(0, TEXT_BATCH_PAGES);
-      void Promise.all(batch.map((n) => buildText(n)))
-        .catch((error: unknown) => logCaught('pdf-body: lay out a page’s text for Find', error))
-        .then(() => {
-          if (cancelled) return;
-          scheduleFindRefresh();
-          if (pending.length > 0) handle = whenIdle(step);
-        });
-    };
-    handle = whenIdle(step);
-    return () => {
-      cancelled = true;
-      if (handle !== null) cancelIdle(handle);
-    };
-  }, [loaded, hasQuery, scheduleFindRefresh, holdTextForFind]);
-
   // FR-065 — pages near the viewport are painted; the rest stay placeholders.
   useEffect(() => {
     if (loaded.kind !== 'ready') return undefined;
@@ -1014,12 +1056,8 @@ export function PdfBody({
 
   /** Every page's selectable text, gone: too small to select at this zoom, and costly in every frame (FR-065a). */
   const dropTextLayers = useCallback((): void => {
-    for (const cancel of textLayers.current.values()) cancel();
-    textLayers.current.clear();
-    for (const n of textBuilt.current) pageEls.current.get(n)?.querySelector('.preview-pdf__text')?.replaceChildren();
-    textBuilt.current.clear();
-    scheduleFindRefresh();
-  }, [scheduleFindRefresh]);
+    for (const n of [...textBuilt.current]) dropText(n);
+  }, [dropText]);
 
   /*
    * Below the least readable zoom a reader can still drag across a page or move the caret into it, and with no layer
@@ -1033,19 +1071,12 @@ export function PdfBody({
       const scale = painted.current.get(n);
       const text = pageEls.current.get(n)?.querySelector<HTMLElement>('.preview-pdf__text');
       if (page === undefined || scale === undefined || text == null) return;
-      if (paints.current.has(n) || textLayerRunning(text) || (textBuilt.current.has(n) && text.dataset.findOnly === undefined)) return;
-      delete text.dataset.findOnly;
-      void page
-        .renderText(text, scale)
-        .then((cancel) => {
-          textLayers.current.set(n, cancel);
-          textBuilt.current.add(n);
-          scheduleFindRefresh();
-        })
-        .catch((error: unknown) => logCaught('pdf-body: lay out a page’s text for selection', error));
+      if (paints.current.has(n) || textLayerRunning(text) || textBuilt.current.has(n)) return;
+      void layText(n, page, text, scale).catch((error: unknown) => logCaught('pdf-body: lay out a small page’s text', error));
     },
-    [scheduleFindRefresh],
+    [layText],
   );
+  layTextForRef.current = layTextFor;
 
   const onPagesPointerOver = useCallback(
     (e: PointerEvent<HTMLElement>): void => {
@@ -1075,18 +1106,11 @@ export function PdfBody({
     return () => observer.disconnect();
   }, [loaded, layTextFor]);
 
-  // 082 FR-069 (T307) — the query cleared: the text held only for Find on pages beyond the paint margin goes, at any zoom.
-  // A page in view keeps its own layer, which is the reader's selection and copy and is not marked find-only.
+  // A query on pages drawn too small to read: those near the view lay their text out, for the highlights to land on. It
+  // goes again once the query does (below).
   useEffect(() => {
-    if (hasQuery) return;
-    for (const [n, el] of pageEls.current) {
-      const held = el.querySelector<HTMLElement>('.preview-pdf__text[data-find-only]');
-      if (held === null || visible.current.has(n)) continue;
-      held.replaceChildren();
-      delete held.dataset.findOnly;
-      textBuilt.current.delete(n);
-    }
-  }, [hasQuery]);
+    if (loaded.kind === 'ready' && hasQuery) for (const n of visible.current) layTextFor(n);
+  }, [loaded, hasQuery, layTextFor]);
 
   // A text layer still building when the body goes stops there.
   useEffect(
@@ -1122,7 +1146,7 @@ export function PdfBody({
       schedulePaints();
     }, PDF_ZOOM_SETTLE_MS);
     return () => clearTimeout(timer);
-    // On the query too: the text Find laid out below the least readable zoom goes once there is nothing to find (074 T086).
+    // On the query too: the text laid out for Find below the least readable zoom goes once there is nothing to find (074 T086).
   }, [zoom, hasQuery, schedulePaints, dropTextLayers]);
 
   // The page whose row starts last above the middle of the view is the current page — the first of that row, where a

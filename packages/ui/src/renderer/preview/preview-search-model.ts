@@ -95,6 +95,8 @@ export type OffsetEntry = NodeEntry | SourceEntry;
 export interface PreviewTextModel {
   readonly text: string;
   readonly entries: readonly OffsetEntry[];
+  /** A source's texts are still being read, so what is here is not the whole of the text. */
+  readonly pending?: boolean;
 }
 
 function hasClass(node: TextModelNode, name: string): boolean {
@@ -181,12 +183,14 @@ export function buildPreviewTextModel(
   isExcluded: (node: TextModelNode) => boolean = defaultPreviewSearchExclusion,
 ): PreviewTextModel {
   let text = '';
+  let pending = false;
   const entries: OffsetEntry[] = [];
 
   const walk = (node: TextModelNode): void => {
     if (node.nodeType === ELEMENT_NODE && isExcluded(node)) return;
     const source = node.nodeType === ELEMENT_NODE ? textSourceOf(node) : undefined;
     if (source !== undefined) {
+      if (source.pending?.() === true) pending = true;
       const basis = source.texts();
       const block = blockOf(basis);
       if (block.text.length === 0) return;
@@ -212,7 +216,7 @@ export function buildPreviewTextModel(
   };
   walk(root);
 
-  return { text, entries };
+  return pending ? { text, entries, pending } : { text, entries };
 }
 
 /**
@@ -269,7 +273,9 @@ function resolve(entry: OffsetEntry, offset: number, end: boolean): { node: Text
   if (entry.source === undefined) return { node: entry.node, offset: offset - entry.from };
   const at = textIn(entry.block, offset - entry.from, end);
   if (at === null) return null;
-  const node = entry.source.nodeAt(entry.block.keys[at.k]!);
+  const index = entry.block.keys[at.k]!;
+  if (entry.source.pointAt !== undefined) return entry.source.pointAt(index, at.offset, end);
+  const node = entry.source.nodeAt(index);
   return node === null ? null : { node, offset: at.offset };
 }
 

@@ -56,6 +56,7 @@ import '../common/setting-toggle.css';
 export function findCountLabel(count: SearchCount, term: string, locale?: string): string {
   // An empty bar has not searched, so it must not report that it found nothing: 013 FR-009 draws
   // "no results" and "not yet run" as different states, and `0 of 0` would be neither.
+  if (count.pending === true && term.length > 0) return 'Searching…';
   if (count.total === 0) return term.length > 0 ? 'No results' : '';
   return `${formatGrouped(count.current, locale)} of ${formatGrouped(count.total, locale)}`;
 }
@@ -124,7 +125,7 @@ export function FindBar({ panelId }: FindBarProps): React.JSX.Element | null {
 
   if (!session) return null;
 
-  const noResults = session.term.length > 0 && session.count.total === 0;
+  const noResults = session.term.length > 0 && session.count.total === 0 && session.count.pending !== true;
   const label = findCountLabel(session.count, session.term);
 
   const onKeyDown = (e: React.KeyboardEvent): void => {

@@ -23,12 +23,25 @@ export interface TextSource {
   /** The drawn text node holding text `index`, or `null` while the body has not drawn it. */
   nodeAt(index: number): TextModelNode | null;
   /**
+   * For a body that draws one text in several nodes (a PDF page's runs): the node character `offset` of text `index` is
+   * in, and where in that node. `end` reads an offset on a join as the end of the node before it, as a range's end is.
+   * Absent, a text is the one node `nodeAt` gives.
+   */
+  pointAt?(index: number, offset: number, end: boolean): { node: TextModelNode; offset: number } | null;
+  /** Whether `texts()` is still being read; the body refreshes find once it is whole. Absent, it always is. */
+  pending?(): boolean;
+  /**
    * The index of every text the body has drawn now, in any order. Find paints only the matches in these, so a
    * repaint costs what is on screen, not every match in the file.
    */
   drawn(): Iterable<number>;
   /** Bring text `index` into view. The body draws it on its next redraw, which it reports through `onDrawn`. */
   reveal(index: number): void;
+  /**
+   * For a body whose next redraw may not be the one that draws a revealed text: whether that text is still wanted. It is
+   * not once the reader has moved the view themselves. Absent, the next redraw settles the reveal.
+   */
+  awaitingReveal?(): boolean;
   /**
    * The current match is characters `from` to `to` of text `index`, or `null` for none. A body that can draw a text with
    * part of it cut off shows that part until told of another. Told again on every repaint, so it costs little unchanged.

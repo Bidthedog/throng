@@ -25,7 +25,7 @@ import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
 import { scrollNodeIntoView } from './node-reveal.js';
 import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, paintableMatches, searchStart,
-  sourceTextAt, type TextModelNode } from './preview-search-model.js';
+  sourceTextAt, type PreviewTextModel, type TextModelNode } from './preview-search-model.js';
 import type { TextSource } from './text-source.js';
 import { logExpected } from '@throng/core';
 
@@ -125,9 +125,9 @@ export function createDomFramePainter(layer: () => HTMLElement | null): FramePai
 type Box = { left: number; top: number; right: number; bottom: number; width: number; height: number };
 
 /**
- * #851 — whether `range`'s text is drawn on screen. Text laid out but never drawn (a PDF page's text held for Find beyond
- * the paint margin, `visibility: hidden`) still has client rects, so a frame drawn from them outlined empty space. A
- * runtime without `checkVisibility` (jsdom) counts every range as drawn.
+ * #851 — whether `range`'s text is drawn on screen. Text laid out but never drawn (`visibility: hidden`) still has client
+ * rects, so a frame drawn from them outlined empty space. A runtime without `checkVisibility` (jsdom) counts every range
+ * as drawn.
  */
 function drawn(range: Range): boolean {
   const node = range.startContainer as Node | undefined;
@@ -352,7 +352,7 @@ export interface PreviewSearchDeps {
 /** Viewports of margin, each side, that are framed ahead of a scroll (049 FR-029). */
 const BAND = 3;
 
-const EMPTY_MODEL ={ text: '', entries: [] } as const;
+const EMPTY_MODEL: PreviewTextModel = { text: '', entries: [] };
 
 /** Build a `PreviewSearchController` over `deps.host()`'s current content. */
 export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewSearchController {
@@ -361,11 +361,24 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
 
   let term = '';
   let modes: MatchModes = { caseSensitive: false, wholeWord: false };
-  let model: ReturnType<typeof buildPreviewTextModel> = EMPTY_MODEL;
+  let model: PreviewTextModel = EMPTY_MODEL;
   let matches: Match[] = [];
   let current = -1;
   /** The text offset of the current match the last time there was one — see `restore` (049 R1). */
   let lastFrom: number | null = null;
+  /** The steps asked for (Next +1, Previous -1) while the text was still being read: taken once the matches are known. */
+  let queuedSteps = 0;
+  /** The count the bar shows: none yet while the text is still being read. */
+  const counted = (): SearchCount => (model.pending === true ? { ...NO_MATCHES, pending: true } : countOf(matches, current));
+  /** Move the current match by `by`, wrapping at both ends, or keep the step until there are matches to move through. */
+  const step = (by: 1 | -1): SearchCount => {
+    if (model.pending === true) queuedSteps += by;
+    if (matches.length === 0) return counted();
+    current = stepIndex(current, matches.length, by);
+    paint();
+    revealAndScroll();
+    return counted();
+  };
 
   /*
    * #875 — a body with a text source (a virtualised grid) is searched through its data, so a match can be in a text it
@@ -596,6 +609,16 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     }
     paint();
     if (!revealPending) return;
+    const m = matches[current];
+    const source = m === undefined ? undefined : sourceTextAt(model, m.from)?.source;
+    if (m !== undefined && source?.awaitingReveal !== undefined) {
+      if (!source.awaitingReveal()) {
+        revealPending = false;
+        return;
+      }
+      // Another part of the body was drawn first: the match's own is still to come.
+      if (locate(model, m.from) === null) return;
+    }
     revealPending = false;
     revealAndScroll(false);
   };
@@ -627,29 +650,20 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     setQuery(nextTerm: string, nextModes: MatchModes): SearchCount {
       term = nextTerm;
       modes = nextModes;
+      queuedSteps = 0;
       runQuery();
+      // The last search's place is not this one's: once the text is read it starts at its own first match.
+      if (model.pending === true) lastFrom = null;
       // From the selection on, round to the start when nothing follows it; -1 with no match.
       current = indexFrom(matches, searchStart(model));
       paint();
       revealAndScroll();
-      return countOf(matches, current);
+      return counted();
     },
 
-    findNext(): SearchCount {
-      if (matches.length === 0) return countOf(matches, current);
-      current = stepIndex(current, matches.length, 1);
-      paint();
-      revealAndScroll();
-      return countOf(matches, current);
-    },
+    findNext: () => step(1),
 
-    findPrevious(): SearchCount {
-      if (matches.length === 0) return countOf(matches, current);
-      current = stepIndex(current, matches.length, -1);
-      paint();
-      revealAndScroll();
-      return countOf(matches, current);
-    },
+    findPrevious: () => step(-1),
 
     refresh(): SearchCount {
       if (term.length === 0) return NO_MATCHES;
@@ -658,8 +672,13 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       const anchor = matches[current]?.from ?? lastFrom ?? 0;
       runQuery();
       current = matches.length === 0 ? -1 : Math.min(indexFrom(matches, anchor), matches.length - 1);
+      if (model.pending !== true) {
+        for (; queuedSteps !== 0; queuedSteps -= Math.sign(queuedSteps)) {
+          current = stepIndex(current, matches.length, queuedSteps > 0 ? 1 : -1);
+        }
+      }
       paint();
-      return countOf(matches, current);
+      return counted();
     },
 
     /**
@@ -672,10 +691,11 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       term = nextTerm;
       modes = nextModes;
       lastFrom = anchor;
+      queuedSteps = 0;
       runQuery();
       current = matches.length === 0 ? -1 : indexFrom(matches, anchor ?? 0);
       paint();
-      return countOf(matches, current);
+      return counted();
     },
 
     currentFrom(): number | null {
@@ -687,6 +707,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     },
 
     markRevealed(range: Range): void {
+      queuedSteps = 0;
       term = '';
       matches = [];
       lastFrom = null;
@@ -738,6 +759,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
     },
 
     close(opts?: { refocus?: boolean }): void {
+      queuedSteps = 0;
       term = '';
       matches = [];
       current = -1;
