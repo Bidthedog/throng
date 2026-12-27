@@ -6,8 +6,9 @@
  * then works was seen in a built app.
  */
 import { describe, expect, it } from 'vitest';
+import type { OrphanCandidate } from '@throng/core';
 import { formatDaemonPidRecord, parseDaemonPidRecord } from '@throng/ipc-contract';
-import { frozenDaemonPid, type FrozenDaemonChecks } from '../../src/main/frozen-daemon.js';
+import { frozenDaemonPid, systemFrozenDaemonChecks, type FrozenDaemonChecks } from '../../src/main/frozen-daemon.js';
 
 const PIPE = '/run/throng/daemon.dev';
 const ENTRY = '/opt/throng/daemon/dist/main.js';
@@ -49,5 +50,21 @@ describe('a frozen daemon found from its record', () => {
 
   it('is nothing when the daemon answers after all', async () => {
     expect(await frozenDaemonPid(PIPE, checks({ answers: async () => true }))).toBeNull();
+  });
+});
+
+describe('the recorded process’s command line', () => {
+  const commandLine = (snapshot: () => Promise<OrphanCandidate[]>): Promise<string | null> =>
+    systemFrozenDaemonChecks('/data/throng.db', { snapshot }, async () => false).commandLine(4242);
+  const row = (pid: number, line: string): OrphanCandidate => ({ pid, ppid: 1, name: 'node', createdMs: 0, commandLine: line });
+
+  it('comes from the platform’s process list', async () => {
+    expect(await commandLine(async () => [row(7, 'other'), row(4242, `node ${ENTRY}`)])).toBe(`node ${ENTRY}`);
+  });
+
+  it('is unknown when the list lacks the process, hides its command line or cannot be read', async () => {
+    expect(await commandLine(async () => [row(7, 'other')])).toBeNull();
+    expect(await commandLine(async () => [row(4242, '')])).toBeNull();
+    expect(await commandLine(() => Promise.reject(new Error('powershell is not set')))).toBeNull();
   });
 });

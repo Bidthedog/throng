@@ -2968,7 +2968,7 @@ if (isPrimaryInstance)
       hungPidOnRestart ??
       (await frozenDaemonPid(
         settings.pipeName,
-        systemFrozenDaemonChecks(instanceDatabasePath(app.getPath('userData'), process.env), () =>
+        systemFrozenDaemonChecks(instanceDatabasePath(app.getPath('userData'), process.env), platform.orphanProcesses(), () =>
           pingDaemon(settings.pipeName, settings.pingTimeoutMs),
         ),
       ));
