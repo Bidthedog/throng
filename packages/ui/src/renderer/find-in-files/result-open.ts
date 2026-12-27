@@ -25,7 +25,7 @@ import { openFileInTab } from '../editor/editor-open.js';
 import { committedWrite, rebase, rebaseLine, type CommittedEdits } from './find-in-files-store.js';
 import { performOpenIn, readOpenInFacts } from '../editor/open-in-perform.js';
 import { describeOpenInTargets, type OpenInTarget } from '../editor/open-in-targets.js';
-import type { PreviewOpenInFacts } from '../preview/preview-open-in.js';
+import type { PreviewOpenInFacts, PreviewOpenInTarget } from '../preview/preview-open-in.js';
 
 /** One row, resolved to something the editor can open. */
 export interface ResultOpenRequest {
@@ -62,10 +62,10 @@ export interface ResultOpenRequest {
   text?: string;
   line?: number;
   /**
-   * 060 FR-048 — Open In's preview row the user chose: the file opens in a preview, reusing the last one
-   * or a new one, rather than through the default open action. Exclusive with `target`.
+   * 060 FR-048 — Open In's preview row the user chose: the file opens in a preview where the row says, rather
+   * than through the default open action. Exclusive with `target`.
    */
-  previewTarget?: 'lastActive' | 'new';
+  previewTarget?: PreviewOpenInTarget;
 }
 
 /**

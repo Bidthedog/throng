@@ -58,13 +58,14 @@ import {
   resolveInboundDragEffect,
   resolveTarget,
   type FlavourOption,
-  type PreviewAffordance,
   type TargetNode,
   type TerminalPanelConfig,
 } from '@throng/core';
 import { useOsBadge } from './use-os-badge.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
-import { readPreviewOpenIn } from '../preview/preview-open-in.js';
+import { isPreviewable, readPreviewOpenIn } from '../preview/preview-open-in.js';
+import { performPreviewOpenIn } from '../preview/preview-open-in-perform.js';
+import type { OpenInOps } from './open-in-rows.js';
 import { useFlavours } from '../panel-type/use-flavours.js';
 import { ProgramReason, showProgramSetting, useProgramAvailability } from '../external-programs/use-program-availability.js';
 import { requestFindInFiles } from '../find-in-files/open-find-in-files.js';
@@ -743,9 +744,7 @@ export function FileTree({
        */
       const osFiles = osFilesRef.current;
       let openIn: MenuAction[] | undefined;
-      let preview:
-        | { affordance: PreviewAffordance; openLastActive: () => void; openNew: () => void; lastPreviewTitle: string | null }
-        | undefined;
+      let preview: OpenInOps['preview'];
       if (node.data.kind === 'file' && node.data.relPath !== '') {
         const absPath = `${rootFolder}/${node.data.relPath}`;
         // Awaited BEFORE the facts are read, so the whole decision is sampled from one moment
@@ -757,16 +756,6 @@ export function FileTree({
           window.throng?.preview?.isOpen?.(absPath) ?? false,
           editorRefusesAsBinary(ws, absPath, previewRegistryRef.current, projectId),
         ]);
-        openIn = binary
-          ? undefined
-          : openInMenuActions(
-              describeOpenInTargets(readOpenInFacts(ws, absPath, alreadyOpen)),
-              // 047 FR-083 — the editor it lands in flashes.
-              (target) => {
-                markTreeOpen(node.data.relPath);
-                void performOpenIn({ ws, absPath, target, flash: true });
-              },
-            );
         // 044 FR-003, FR-004, FR-062 — core decides; the menu draws. The live settings and the injected
         // registry are read through refs, so the answer is this moment's rather than the last render's.
         // The reuse candidate and its name are read in `preview-open-in.ts`, shared with Find in Files (060 FR-048).
@@ -779,18 +768,23 @@ export function FileTree({
             projectRoot: rootFolder,
             previewOpen,
           }),
-          // 047 US2 — the two explicit overrides (T037): the `preview.open` request with an EXPLICIT
-          // target. The plain, setting-driven Preview row is gone (FR-075). The preview flashes (FR-083).
-          openLastActive: () =>
-          {
+          // 047 US2 — every row names its destination; the plain, setting-driven Preview row is gone (FR-075).
+          pick: (target) => {
             markTreeOpen(node.data.relPath);
-            void requestPreviewOpen({ absPath, projectId, target: { mode: 'lastActive' }, flash: true });
-          },
-          openNew: () => {
-            markTreeOpen(node.data.relPath);
-            void requestPreviewOpen({ absPath, projectId, target: { mode: 'new' }, flash: true });
+            performPreviewOpenIn({ absPath, projectId, target });
           },
         };
+        openIn = binary
+          ? undefined
+          : openInMenuActions(
+              describeOpenInTargets(readOpenInFacts(ws, absPath, alreadyOpen)),
+              // 047 FR-083 — the editor it lands in flashes.
+              (target) => {
+                markTreeOpen(node.data.relPath);
+                void performOpenIn({ ws, absPath, target, flash: true });
+              },
+              { previewable: isPreviewable(preview) },
+            );
       }
       const items = buildContextMenuItems({
         node: node.data,

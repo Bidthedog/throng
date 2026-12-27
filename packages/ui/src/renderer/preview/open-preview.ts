@@ -72,6 +72,11 @@ export interface PreviewOpenIntent {
    */
   target?: { mode: 'lastActive' | 'new' };
   /**
+   * The tab a menu row named (Open In (Preview)): the preview is placed there, beside the file's editor when that
+   * tab holds it, whichever tab or window the editor is in otherwise. Window-local, like `intoPanelId`.
+   */
+  tabId?: string;
+  /**
    * 047 FR-077 (R18) — a file dropped onto an EMPTY panel: place the preview INTO this panel rather than
    * adding one. Window-local — never sent to main, whose decision about the run is the same either way.
    * Honoured only while the panel is still untyped in this layout; otherwise placement is as if it were absent.
@@ -214,6 +219,8 @@ function placePreview(
   into: string | null = null,
   keepFocus = false,
   registry: PreviewProviderRegistry = SHIPPED_PREVIEW_PROVIDERS,
+  /** The tab a standalone preview lands in; the active one when none is named. */
+  inTab: string | undefined = undefined,
 ): string | null {
   const layout = ws.layout;
   if (layout === null) return null;
@@ -240,7 +247,7 @@ function placePreview(
     tabId = restoring(tabHolding(layout, beside)?.id);
     panelId = tabId === undefined ? null : ws.addPanelBeside(beside, 'right', projectId);
   } else {
-    tabId = layout.activeTabId ?? undefined;
+    tabId = inTab ?? layout.activeTabId ?? undefined;
     panelId =
       tabId === undefined || !layout.tabs.some((t) => t.id === tabId) ? null : ws.addPanel(restoring(tabId)!, projectId);
   }
@@ -347,6 +354,9 @@ export async function openPreview({
   if (bridge === undefined) return { kind: 'unavailable' };
   const current = (): PreviewPlacementWorkspace => (typeof wsOrGetter === 'function' ? wsOrGetter() : wsOrGetter);
   const layoutBefore = current().layout;
+  // The named tab closed while the menu was open: nothing opens, rather than landing where the row did not say.
+  const tabGone = intent.tabId !== undefined && layoutBefore?.tabs.some((t) => t.id === intent.tabId) !== true;
+  if (tabGone && intent.intoPanelId === undefined) return { kind: 'unavailable' };
   const mode = intent.target?.mode ?? defaultOpenTarget;
   // R8 — the visible tab's most recently active preview, still live in THIS window's layout; `null`
   // for `mode: 'new'` (main never consults it there) or a tab/candidate this window no longer holds.
@@ -377,7 +387,9 @@ export async function openPreview({
     absPath: intent.absPath,
     projectId: intent.projectId,
     ...(intent.requesterPanelId !== undefined ? { requesterPanelId: intent.requesterPanelId } : {}),
-    hasParentLocally: localParentFor(layoutBefore, intent.absPath) !== null,
+    // A named tab is this window's, so main must answer it here rather than send the preview to the window that
+    // holds the file's editor.
+    hasParentLocally: intent.tabId !== undefined || localParentFor(layoutBefore, intent.absPath) !== null,
     target: { mode, reusePanelId },
     // 082 FR-184 — the place the reused preview is leaving, so Back returns the reader to it.
     ...(reusePanelId !== null && previewPlaceLeft(reusePanelId) !== undefined ? { leavingViewState: previewPlaceLeft(reusePanelId) } : {}),
@@ -439,6 +451,7 @@ export async function openPreview({
       else if (answer.besidePanelId !== null) {
         beside = held(intent.requesterPanelId) ? intent.requesterPanelId : localParentFor(layout, intent.absPath);
       }
+      if (intent.tabId !== undefined && beside !== null && tabHolding(layout, beside)?.id !== intent.tabId) beside = null;
       const panelId = placePreview(
         ws,
         intent.absPath,
@@ -448,6 +461,7 @@ export async function openPreview({
         intent.intoPanelId ?? null,
         intent.keepFocus === true,
         registry,
+        intent.tabId,
       );
       if (panelId !== null) shown(panelId, true);
       return panelId === null ? { kind: 'unavailable' } : { kind: 'placed', panelId };

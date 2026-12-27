@@ -51,6 +51,7 @@ import { FileTree } from '../../src/renderer/explorer/file-tree.js';
 import { PreviewProviderRegistryContext } from '../../src/renderer/preview/provider-registry-context.js';
 import { PREVIEW_PROVIDER_VIEWS } from '../../src/renderer/preview/providers/index.js';
 import { registerPreviewOpener, type PreviewOpenIntent } from '../../src/renderer/preview/open-preview.js';
+import { registerFileInNewTab } from '../../src/renderer/workspace/file-in-new-tab.js';
 import { __resetLastActivePreview, recordLastActivePreview } from '../../src/renderer/preview/last-active-preview.js';
 import type { FileTreeEntry } from '../../src/renderer/global.js';
 
@@ -241,7 +242,11 @@ describe('where the preview rows sit in Open In (contracts §5; 047 FR-075)', ()
     expect(last, `Last Preview Panel in ${JSON.stringify(labels)}`).toBeGreaterThan(-1);
     expect(last).toBeGreaterThan(labels.indexOf('New Editor'));
     expect(labels[last + 1]).toBe('New Preview Panel');
-    expect(last).toBe(labels.indexOf('Terminal') - 2);
+    expect(last).toBe(labels.indexOf('Terminal') - 3);
+    expect(labels[last + 2]).toBe('Open In (Preview)');
+    // A file that has a preview names both tab flyouts by what they open.
+    expect(labels[labels.indexOf('New Editor') + 1]).toBe('Open In (Editor)');
+    expect(labels).not.toContain('Tab');
   });
 });
 
@@ -369,5 +374,51 @@ describe('Last Preview Panel / New Preview Panel (FR-014)', () => {
       target: { mode: 'new' },
       flash: true,
     });
+  });
+});
+
+/* Maintainer, 2026-12-27: a file that has a preview can be previewed in a new tab or in a tab that is there already. */
+describe('Open In (Preview) opens the preview in another tab', () => {
+  const twoTabs = (): WorkspaceLayout => {
+    const base = createDefaultLayout(PROJECT_ID, { tab: 't1', panel: 'p1' });
+    const second = createDefaultLayout(PROJECT_ID, { tab: 't2', panel: 'p2' }).tabs[0]!;
+    return { ...base, tabs: [...base.tabs, { ...second, title: 'Docs' }] };
+  };
+  const tabRows = async (user: ReturnType<typeof userEvent.setup>, tree: HTMLElement): Promise<HTMLElement> => {
+    const flyout = await openInFlyout(user, tree, 'README.md');
+    await user.click(within(flyout).getByTestId('menu-item-Open In (Preview)'));
+    return screen.findByTestId('submenu-Open In (Preview)');
+  };
+
+  afterEach(() => registerFileInNewTab(null));
+
+  it('lists New Tab and every tab but the active one, and asks for a new preview in the tab chosen', async () => {
+    const { user, tree } = await mount({ layout: twoTabs() });
+    const rows = await tabRows(user, tree);
+    expect(within(rows).getByTestId('menu-item-New Tab')).toBeVisible();
+    expect(within(rows).queryByTestId('menu-item-Tab 1')).toBeNull();
+
+    await user.click(within(rows).getByTestId('menu-item-Docs'));
+    expect(opened).toEqual([
+      { absPath: `${ROOT_FOLDER}/README.md`, projectId: PROJECT_ID, target: { mode: 'new' }, tabId: 't2', flash: true },
+    ]);
+  });
+
+  it('New Tab goes through the tab strip’s own route, asking for a preview', async () => {
+    const strip = vi.fn();
+    registerFileInNewTab(strip);
+    const { user, tree } = await mount({ layout: twoTabs() });
+    await user.click(within(await tabRows(user, tree)).getByTestId('menu-item-New Tab'));
+
+    expect(strip).toHaveBeenCalledWith(`${ROOT_FOLDER}/README.md`, { view: 'preview', projectId: PROJECT_ID, flash: true });
+    expect(opened).toEqual([]);
+  });
+
+  it('is drawn with its rows disabled once the file has its preview', async () => {
+    const { user, tree } = await mount({ layout: twoTabs(), previewOpen: true });
+    const rows = await tabRows(user, tree);
+    for (const name of ['New Tab', 'Docs']) {
+      expect(within(rows).getByTestId(`menu-item-${name}`).getAttribute('aria-disabled')).toBe('true');
+    }
   });
 });

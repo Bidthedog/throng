@@ -274,7 +274,7 @@ describe('drawn and disabled where the menu names no file (FR-087d)', () => {
  * claims gets the File Explorer's two preview rows, from the shared builder.
  */
 describe('the preview rows, for a file a provider claims (060 FR-048)', () => {
-  const FACTS: PreviewOpenInFacts = { affordance: { state: 'enabled' }, lastPreviewTitle: 'notes.md' };
+  const FACTS: PreviewOpenInFacts = { affordance: { state: 'enabled' }, lastPreviewTitle: 'notes.md', otherTabs: [{ id: 'tab-2', title: 'Docs' }] };
 
   async function markdownRow(): Promise<ReturnType<typeof userEvent.setup>> {
     const user = userEvent.setup({ delay: null });
@@ -303,9 +303,24 @@ describe('the preview rows, for a file a provider claims (060 FR-048)', () => {
     await user.click(within(flyout).getByTestId('menu-item-New Preview Panel'));
 
     expect(opened).toEqual([
-      expect.objectContaining({ relPath: 'docs/guide.md', from: 12, previewTarget: 'new', text: expect.any(String) }),
+      expect.objectContaining({ relPath: 'docs/guide.md', from: 12, previewTarget: { kind: 'new' }, text: expect.any(String) }),
     ]);
     expect(opened[0]?.target).toBeUndefined();
+  });
+
+  it('Open In (Preview) sends the tab chosen with the row’s match, beside Open In (Editor)', async () => {
+    registerResultPreviewOpenIn(async () => FACTS);
+    const user = await markdownRow();
+    await rightClick(user, 'fif-row-docs/guide.md-12');
+    const flyout = await openFlyout(user);
+    expect(within(flyout).getByTestId('menu-item-Open In (Editor)')).toBeTruthy();
+    expect(within(flyout).queryByTestId('menu-item-Tab')).toBeNull();
+
+    await user.click(within(flyout).getByTestId('menu-item-Open In (Preview)'));
+    await user.click(within(screen.getByTestId('submenu-Open In (Preview)')).getByTestId('menu-item-Docs'));
+    expect(opened).toEqual([
+      expect.objectContaining({ relPath: 'docs/guide.md', from: 12, previewTarget: { kind: 'tab', tabId: 'tab-2' } }),
+    ]);
   });
 
   it('a file heading offers them too, opening the preview at its top', async () => {
@@ -315,7 +330,7 @@ describe('the preview rows, for a file a provider claims (060 FR-048)', () => {
     const flyout = await openFlyout(user);
     await user.click(within(flyout).getByTestId('menu-item-Last Preview Panel (notes.md)'));
 
-    expect(opened).toEqual([expect.objectContaining({ relPath: 'docs/guide.md', previewTarget: 'lastActive' })]);
+    expect(opened).toEqual([expect.objectContaining({ relPath: 'docs/guide.md', previewTarget: { kind: 'lastActive' } })]);
     expect(opened[0]?.text).toBeUndefined();
   });
 
@@ -324,6 +339,7 @@ describe('the preview rows, for a file a provider claims (060 FR-048)', () => {
     registerResultPreviewOpenIn(async () => ({
       affordance: { state: 'disabled', reason: 'preview-open', provider: {} as never },
       lastPreviewTitle: 'notes.md',
+      otherTabs: [],
     }));
     const user = await markdownRow();
     await rightClick(user, 'fif-row-docs/guide.md-12');
@@ -333,11 +349,11 @@ describe('the preview rows, for a file a provider claims (060 FR-048)', () => {
     const row = within(flyout).getByTestId('menu-item-Current Preview');
     expect(row).toHaveAttribute('aria-disabled', 'false');
     await user.click(row);
-    expect(opened).toEqual([expect.objectContaining({ relPath: 'docs/guide.md', from: 12, previewTarget: 'lastActive' })]);
+    expect(opened).toEqual([expect.objectContaining({ relPath: 'docs/guide.md', from: 12, previewTarget: { kind: 'lastActive' } })]);
   });
 
   it('draws none for a file no provider claims', async () => {
-    registerResultPreviewOpenIn(async () => ({ affordance: { state: 'absent' }, lastPreviewTitle: null }));
+    registerResultPreviewOpenIn(async () => ({ affordance: { state: 'absent' }, lastPreviewTitle: null, otherTabs: [] }));
     const user = await markdownRow();
     await rightClick(user, 'fif-row-docs/guide.md-12');
     const flyout = await openFlyout(user);

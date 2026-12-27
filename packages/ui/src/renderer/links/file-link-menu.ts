@@ -22,8 +22,8 @@ import { readOpenInFacts } from '../editor/open-in-perform.js';
 import { describeOpenInTargets, openInMenuActions } from '../editor/open-in-targets.js';
 import { openInRows, type OpenInOps } from '../explorer/open-in-rows.js';
 import { requestFindInFiles } from '../find-in-files/open-find-in-files.js';
-import { requestPreviewOpen } from '../preview/open-preview.js';
-import { readPreviewOpenIn } from '../preview/preview-open-in.js';
+import { isPreviewable, readPreviewOpenIn } from '../preview/preview-open-in.js';
+import { performPreviewOpenIn } from '../preview/preview-open-in-perform.js';
 import { linkFirstReadingByName } from './path-by-name.js';
 import { openTerminalAt } from './open-terminal-at.js';
 import { readFlavours } from '../panel-type/use-flavours.js';
@@ -222,6 +222,20 @@ export function openFileLinkMenu(args: {
       folderPath ??
       linkFirstReadingByName({ text: request.text, baseDirectory: request.baseDirectory, projectRoot });
     const projectId = request.originProjectId;
+    const preview: OpenInOps['preview'] =
+      projectRoot !== null && projectId !== undefined
+        ? {
+            ...readPreviewOpenIn({
+              layout: ws.layout,
+              registry: args.previewRegistry,
+              settings: args.previewSettings,
+              absPath,
+              projectRoot,
+              previewOpen,
+            }),
+            pick: (target) => performPreviewOpenIn({ absPath, projectId, target }),
+          }
+        : undefined;
     const editorRows = openInMenuActions(describeOpenInTargets(readOpenInFacts(ws, absPath, fileOpen)), (target) => {
       if (!resolvedLink) return;
       // Through `performLinkTarget`, so FR-055's refusal of an out-of-project target stays below every caller.
@@ -236,27 +250,12 @@ export function openFileLinkMenu(args: {
             performLinkEditorTarget(ws, target, link.path, pos ? positionRevealTarget(pos.line, pos.column) : undefined),
         },
       });
-    });
+    }, { previewable: isPreviewable(preview) });
     const ops: OpenInOps = {
       osExplorer: () => void performers.osExplorer(),
       osDefaultProgram: () => void performers.osDefaultProgram(),
       editorRows,
-      ...(projectRoot !== null && projectId !== undefined
-        ? {
-            preview: {
-              ...readPreviewOpenIn({
-                layout: ws.layout,
-                registry: args.previewRegistry,
-                settings: args.previewSettings,
-                absPath,
-                projectRoot,
-                previewOpen,
-              }),
-              openLastActive: () => void requestPreviewOpen({ absPath, projectId, target: { mode: 'lastActive' }, flash: true }),
-              openNew: () => void requestPreviewOpen({ absPath, projectId, target: { mode: 'new' }, flash: true }),
-            },
-          }
-        : {}),
+      ...(preview !== undefined ? { preview } : {}),
       flavours,
       openInTerminal: (path, flavour) => openTerminalAt(ws, folderOf(path, state.kind), flavour),
       ...(projectRoot !== null

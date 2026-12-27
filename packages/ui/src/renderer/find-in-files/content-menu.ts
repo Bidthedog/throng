@@ -38,7 +38,7 @@
  */
 import { leftTruncatePath } from '@throng/core';
 import { openInMenuActions, type OpenInTarget } from '../editor/open-in-targets.js';
-import { previewOpenInRows, type PreviewOpenInFacts } from '../preview/preview-open-in.js';
+import { isPreviewable, previewOpenInRows, type PreviewOpenInFacts, type PreviewOpenInTarget } from '../preview/preview-open-in.js';
 import type { MenuAction } from '../workspace/context-menu.js';
 
 /** The panel's own commands this menu offers — the same mutators the panel calls elsewhere. */
@@ -121,7 +121,7 @@ export interface FindInFilesOpenIn {
   pick: (target: OpenInTarget) => void;
   /** 060 FR-048 — the File Explorer's preview rows for the file, from the shared builder; absent draws none. */
   preview?: PreviewOpenInFacts | null;
-  pickPreview?: (mode: 'lastActive' | 'new') => void;
+  pickPreview?: (target: PreviewOpenInTarget) => void;
 }
 
 
@@ -145,14 +145,12 @@ export function findInFilesContentMenu(args: FindInFilesMenuArgs): MenuAction[] 
    *
    * Recorded because the Contextual test genuinely does fire here, and the next reader will ask.
    */
-  const editorRows = openIn ? openInMenuActions(openIn.targets, openIn.pick) : [];
+  const previewable = openIn?.pickPreview !== undefined && isPreviewable(openIn.preview);
+  const editorRows = openIn ? openInMenuActions(openIn.targets, openIn.pick, { previewable }) : [];
   // 060 FR-048 — the explorer's preview rows after the editor targets, divided from them as the explorer does.
   const previewRows =
     editorRows.length > 0 && openIn?.preview && openIn.pickPreview
-      ? previewOpenInRows(openIn.preview, {
-          lastActive: () => openIn.pickPreview?.('lastActive'),
-          new: () => openIn.pickPreview?.('new'),
-        })
+      ? previewOpenInRows(openIn.preview, openIn.pickPreview)
       : [];
   const openInRows =
     previewRows.length > 0 ? [...editorRows.map((row) => ({ ...row, group: 'editor' })), ...previewRows] : editorRows;

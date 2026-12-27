@@ -25,13 +25,13 @@ const FLAVOURS: readonly FlavourOption[] = [{ value: 'bash', label: 'Bash', defa
 const EDITOR_ROWS: MenuAction[] = [
   { label: 'Last Active Editor', icon: 'add', section: 'navigate', onClick: noop },
   { label: 'New Editor', icon: 'add', section: 'navigate', onClick: noop },
-  { label: 'Tab', icon: 'tab', section: 'navigate', submenu: [{ label: 'Tab 2', icon: 'tab', section: 'navigate', onClick: noop }] },
+  { label: 'Open In (Editor)', icon: 'tab', section: 'navigate', submenu: [{ label: 'Tab 2', icon: 'tab', section: 'navigate', onClick: noop }] },
 ];
 const PREVIEW = {
   affordance: { state: 'enabled', provider: markdown } satisfies PreviewAffordance,
   lastPreviewTitle: null,
-  openLastActive: noop,
-  openNew: noop,
+  otherTabs: [{ id: 'tab-2', title: 'Tab 2' }],
+  pick: noop,
 };
 
 const ops: OpenInOps = {
@@ -107,8 +107,12 @@ function explorerOpenIn(kind: 'file' | 'folder'): MenuAction[] {
   return openInOf(items);
 }
 
+/** Every label, a tab flyout's rows after its own name: both flyouts list the same tabs. */
 const labels = (rows: readonly MenuAction[]): string[] =>
-  rows.flatMap((r) => [r.label ?? '', ...(r.submenu ? labels(r.submenu) : [])]);
+  rows.flatMap((r) => {
+    const beneath = r.submenu ? labels(r.submenu) : [];
+    return [r.label ?? '', ...(r.label?.startsWith('Open In (') === true ? beneath.map((l) => `${r.label} › ${l}`) : beneath)];
+  });
 
 describe("081 FR-050 — the link's Open In ▸ is openInRows for the same target", () => {
   const cases: [string, ResolvedTarget, LinkMenuApplicable, OpenInTarget][] = [
@@ -160,7 +164,7 @@ describe('081 FR-051, FR-052 — 045’s omission rules hold inside the submenu'
 
   it('a binary file: no editor rows, every other row kept', () => {
     const got = openInOf(linkMenu(file({ binary: true }), applicable({ binaryByExtension: true }))).map((r) => r.label);
-    expect(got).toEqual(['OS File Explorer', 'Open in OS Default Program', 'Last Preview Panel', 'New Preview Panel', 'Terminal', 'Search']);
+    expect(got).toEqual(['OS File Explorer', 'Open in OS Default Program', 'Last Preview Panel', 'New Preview Panel', 'Open In (Preview)', 'Terminal', 'Search']);
   });
 
   it('before main answers: the rows that need the answer are drawn disabled, never hidden; the OS reveal stays live', () => {
@@ -170,9 +174,10 @@ describe('081 FR-051, FR-052 — 045’s omission rules hold inside the submenu'
       ['Open in OS Default Program', true],
       ['Last Active Editor', true],
       ['New Editor', true],
-      ['Tab', true],
+      ['Open In (Editor)', true],
       ['Last Preview Panel', true],
       ['New Preview Panel', true],
+      ['Open In (Preview)', true],
       ['Terminal', true],
       ['Search', true],
     ]);

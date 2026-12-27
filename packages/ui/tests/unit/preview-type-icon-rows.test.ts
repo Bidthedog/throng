@@ -30,7 +30,7 @@ function explorerRows(path: string, previewOpen = false): MenuAction[] {
     previewOpen,
     surface: 'explorer',
   });
-  return previewOpenInRows({ affordance, lastPreviewTitle: 'notes' }, { lastActive: noop, new: noop });
+  return previewOpenInRows({ affordance, lastPreviewTitle: 'notes', otherTabs: [] }, noop);
 }
 
 describe('Open In → Preview rows wear the type’s preview icon (074 FR-103)', () => {
@@ -43,19 +43,19 @@ describe('Open In → Preview rows wear the type’s preview icon (074 FR-103)',
     ['D:/proj/index.html', 'previewHtml'],
     ['D:/proj/people.csv', 'previewCsv'],
     ['D:/proj/book.xlsx', 'previewSpreadsheet'],
-  ])('%s → %s, on both rows and on Current Preview', (path, icon) => {
+  ])('%s → %s, on both rows, on Current Preview and on the tab flyout', (path, icon) => {
     const rows = explorerRows(path);
-    expect(rows.map((r) => r.icon)).toEqual([icon, icon]);
-    expect(explorerRows(path, true).map((r) => r.icon)).toEqual([icon]);
+    expect(rows.map((r) => r.icon)).toEqual([icon, icon, icon]);
+    expect(explorerRows(path, true).map((r) => r.icon)).toEqual([icon, icon]);
   });
 
   it('a provider that declares no icon draws the generic preview icon', () => {
     const bare: PreviewProviderDescriptor = { id: 'bare', displayName: 'Bare', extensions: ['.bare'], kind: 'text' };
     const rows = previewOpenInRows(
-      { affordance: { state: 'enabled', provider: bare }, lastPreviewTitle: null },
-      { lastActive: noop, new: noop },
+      { affordance: { state: 'enabled', provider: bare }, lastPreviewTitle: null, otherTabs: [] },
+      noop,
     );
-    expect(rows.map((r) => r.icon)).toEqual(['preview', 'preview']);
+    expect(rows.map((r) => r.icon)).toEqual(['preview', 'preview', 'preview']);
   });
 });
 

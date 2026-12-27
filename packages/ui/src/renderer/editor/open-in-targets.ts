@@ -157,9 +157,11 @@ export function describeOpenInTargets(facts: OpenInFacts): OpenInTarget[] {
 export function openInMenuActions(
   targets: readonly OpenInTarget[],
   pick: (target: OpenInTarget) => void,
+  /** The file has a preview too, so the menu holds two tab flyouts and each is named by what it opens. */
+  opts: { previewable?: boolean } = {},
 ): MenuAction[] {
   const rows: MenuAction[] = [];
-  // The Tab flyout: New Tab, then the other tabs, in the order the targets list them.
+  // The tab flyout: New Tab, then the other tabs, in the order the targets list them.
   const inTabFlyout = (t: OpenInTarget): boolean => t.kind === 'tab' || t.kind === 'newTab';
   const tabs = targets.filter(inTabFlyout);
 
@@ -192,20 +194,36 @@ export function openInMenuActions(
   }
 
   if (tabs.length > 0) {
-    rows.push({
-      label: 'Tab',
-      icon: 'tab',
-      section: 'navigate',
-      submenu: tabs.map((target) => ({
-        label: target.label,
-        icon: target.kind === 'newTab' ? ('add' as const) : ('tab' as const),
-        section: 'navigate' as const,
-        disabled: target.disabled,
-        needsDaemon: target.needsDaemon,
-        onClick: () => pick(target),
-      })),
-    });
+    rows.push(tabFlyout({ label: opts.previewable === true ? 'Open In (Editor)' : 'Tab', icon: 'tab' }, tabs, pick));
   }
 
   return rows;
+}
+
+/** One row of a tab flyout: New Tab, or a tab that is there already. */
+interface TabFlyoutTarget {
+  readonly kind: string;
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly needsDaemon?: boolean;
+}
+
+/** A tab flyout: the editor section's, and the preview section's Open In (Preview) (`preview-open-in.ts`). */
+export function tabFlyout<T extends TabFlyoutTarget>(
+  parent: Pick<MenuAction, 'label' | 'icon' | 'group'>,
+  tabs: readonly T[],
+  pick: (target: T) => void,
+): MenuAction {
+  return {
+    ...parent,
+    section: 'navigate',
+    submenu: tabs.map((target) => ({
+      label: target.label,
+      icon: target.kind === 'newTab' ? ('add' as const) : ('tab' as const),
+      section: 'navigate' as const,
+      disabled: target.disabled,
+      needsDaemon: target.needsDaemon,
+      onClick: () => pick(target),
+    })),
+  };
 }

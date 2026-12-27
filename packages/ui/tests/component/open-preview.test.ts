@@ -412,6 +412,55 @@ describe('placement in a sub-workspace window takes the REQUEST’s project, not
   });
 });
 
+describe('placement in a tab the caller names (Open In (Preview))', () => {
+  const OTHER = 'D:/proj/other.md';
+  const inTab = (tabId: string, absPath = OTHER) => ({ absPath, projectId: PROJECT, target: { mode: 'new' as const }, tabId });
+
+  it('adds the preview to that tab, and shows the tab', async () => {
+    const ws = fakeWs(twoTabs());
+    const bridge = fakeBridge({ kind: 'placeLocally', reservation: 'r-1', besidePanelId: null });
+
+    expect(await openPreview({ ws, bridge, intent: inTab('t2') })).toEqual({ kind: 'placed', panelId: 'new-1' });
+
+    const l = ws.layout as WorkspaceLayout;
+    expect(tabOf(l, 'new-1')?.id).toBe('t2');
+    expect(l.activeTabId).toBe('t2');
+    expect(collectPanels(l.tabs[0]!.root).map((p) => p.id)).toEqual(['front']);
+  });
+
+  it('stays in that tab when the file’s editor is in another one, and goes beside the editor when it is in this one', async () => {
+    const away = fakeWs(twoTabs());
+    await openPreview({
+      ws: away,
+      bridge: fakeBridge({ kind: 'placeLocally', reservation: 'r-1', besidePanelId: 'ed' }),
+      intent: inTab('t1', FILE),
+    });
+    expect(tabOf(away.layout as WorkspaceLayout, 'new-1')?.id).toBe('t1');
+
+    const here = fakeWs(twoTabs());
+    await openPreview({
+      ws: here,
+      bridge: fakeBridge({ kind: 'placeLocally', reservation: 'r-1', besidePanelId: 'ed' }),
+      intent: inTab('t2', FILE),
+    });
+    expect(here.calls).toContain('addPanelBeside');
+    expect(tabOf(here.layout as WorkspaceLayout, 'new-1')?.id).toBe('t2');
+  });
+
+  it('asks main to answer this window, even when another window holds the file’s editor', async () => {
+    const bridge = fakeBridge({ kind: 'placeLocally', reservation: 'r-1', besidePanelId: null });
+    await openPreview({ ws: fakeWs(twoTabs()), bridge, intent: inTab('t2') });
+    expect(bridge.open.mock.calls[0]![0].hasParentLocally).toBe(true);
+    expect(bridge.open.mock.calls[0]![0]).not.toHaveProperty('tabId');
+  });
+
+  it('asks main nothing when the tab has gone since the menu opened', async () => {
+    const bridge = fakeBridge({ kind: 'placeLocally', reservation: 'r-1', besidePanelId: null });
+    expect(await openPreview({ ws: fakeWs(twoTabs()), bridge, intent: inTab('gone') })).toEqual({ kind: 'unavailable' });
+    expect(bridge.open).not.toHaveBeenCalled();
+  });
+});
+
 describe('focused — the file already has its one preview (FR-012, FR-014)', () => {
   function withPreviewInBackground(): WorkspaceLayout {
     const l = twoTabs();
