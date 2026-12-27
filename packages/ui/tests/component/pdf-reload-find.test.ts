@@ -23,13 +23,12 @@ import { resetRememberedViewsForTest } from '../../src/renderer/preview/remember
 
 const BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
 
-/** The pages whose text layer is waiting to start, and the call that lays each out. */
+/** The pages whose text is waiting to be read, and the call that lets each be. */
 const releases = new Map<number, () => void>();
 
 /**
  * A document whose page `n` reads `text(n)`, refusing every call once destroyed, as PDF.js does. A page in `waiting` has
- * not started laying its text out yet (a long document lays its pages' text out a few per idle moment): its text arrives
- * when `releases.get(n)` is called.
+ * not had its text read yet (a long document's takes a moment): it is when `releases.get(n)` is called.
  */
 function fakeDoc(pageCount: number, text: (n: number) => string, waiting: ReadonlySet<number> = new Set()): PdfDocument {
   let destroyed = false;
@@ -43,22 +42,13 @@ function fakeDoc(pageCount: number, text: (n: number) => string, waiting: Readon
             height: 800,
             render: () => Promise.resolve(),
             renderText: (container: HTMLElement) => {
-              const lay = (): void => {
-                const span = document.createElement('span');
-                span.textContent = text(n);
-                container.replaceChildren(span);
-              };
-              if (!waiting.has(n)) {
-                lay();
-                return Promise.resolve(() => undefined);
-              }
-              return new Promise<() => void>((resolve) => {
-                releases.set(n, () => {
-                  lay();
-                  resolve(() => undefined);
-                });
-              });
+              const span = document.createElement('span');
+              span.textContent = text(n);
+              container.replaceChildren(span);
+              return Promise.resolve(() => undefined);
             },
+            text: () =>
+              waiting.has(n) ? new Promise<string>((resolve) => releases.set(n, () => resolve(text(n)))) : Promise.resolve(text(n)),
             links: () => Promise.resolve([]),
           }),
     destroy: () => {
@@ -136,7 +126,7 @@ describe('Find over a PDF reloaded in place', () => {
     act(() => setTerm('p1', 'first'));
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
 
-    // The file is regenerated: the same pages, none of which says "first" any more. Page 3's text is laid out last.
+    // The file is regenerated: the same pages, none of which says "first" any more. Page 3's text is read last.
     openPdf.mockResolvedValueOnce({ ok: true, doc: fakeDoc(3, (n) => `Page ${n} of the second revision`, new Set([3])) });
     const before = draws;
     view.rerender(createElement(PdfBody, props(2)));
@@ -144,13 +134,15 @@ describe('Find over a PDF reloaded in place', () => {
     await waitFor(() => expect(releases.has(3)).toBe(true));
 
     // The old document's text went with it: Find counts nothing the reloaded document does not say.
-    expect(getFindSession('p1')?.count).toEqual({ current: 0, total: 0 });
+    expect(getFindSession('p1')?.count).toEqual({ current: 0, total: 0, pending: true });
     expect(host.textContent).not.toContain('first');
 
     act(() => setTerm('p1', 'second'));
-    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 2 }));
+    expect(getFindSession('p1')?.count).toEqual({ current: 0, total: 0, pending: true });
     act(() => releases.get(3)!());
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+    act(() => setTerm('p1', 'first'));
+    expect(getFindSession('p1')?.count).toEqual({ current: 0, total: 0 });
   });
 
   it('has its matches when the panel becomes active again after a reload behind another panel', async () => {

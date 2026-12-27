@@ -1,9 +1,9 @@
 /**
  * 074 FR-068a / FR-086c — at most one text layer streams into a page's text container at a time.
  *
- * A page's selectable text is laid out by two callers: the paint (at the scale just drawn) and Find's background
- * build (for pages not drawn yet). PDF.js appends spans as its text stream arrives, so two layers running into the
- * same container interleave their spans — doubled text on Copy, doubled matches in Find. Each new layer stops the one
+ * A page's selectable text is laid out by two callers: the paint (at the scale just drawn), and a page too small to read
+ * whose text the pointer, the caret or Find wants. PDF.js appends spans as its text stream arrives, so two layers running into the
+ * same container interleave their spans: doubled text on Copy, and highlights on the wrong words. Each new layer stops the one
  * still running in its container BEFORE it starts, and is registered before it is awaited, so a third caller can stop
  * it in turn.
  */
@@ -16,7 +16,7 @@ export interface CancellableLayer {
 
 const running = new WeakMap<HTMLElement, CancellableLayer>();
 
-/** Whether a layer is still streaming into `container` (082 FR-069: text is held for Find only once none is). */
+/** Whether a layer is still streaming into `container`. */
 export function textLayerRunning(container: HTMLElement): boolean {
   return running.has(container);
 }

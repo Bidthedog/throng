@@ -30,7 +30,7 @@ const BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
 const fakeDoc = (pageCount: number): PdfDocument => ({
   pageCount,
   page: () =>
-    Promise.resolve({ width: 600, height: 800, render: () => Promise.resolve(), renderText: () => Promise.resolve(() => undefined), links: () => Promise.resolve([]) }),
+    Promise.resolve({ width: 600, height: 800, render: () => Promise.resolve(), renderText: () => Promise.resolve(() => undefined), text: () => Promise.resolve(''), links: () => Promise.resolve([]) }),
   destroy: vi.fn(),
 });
 

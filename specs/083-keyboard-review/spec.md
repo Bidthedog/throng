@@ -741,6 +741,13 @@ focus lands on the target, then presses the way back.
   answer in time keeps its behaviour. Supersedes, for a location that is not there, 045 FR-158, FR-158a, FR-158b, FR-158d
   and FR-160's "outside → its parent to OS Explorer", and 082 FR-004's reveal of the bundle around a missing location.
   Maintainer, 2026-12-26 (#845).
+- **FR-135**: A PDF preview MUST read the whole document's text in the background as soon as it opens, and Find MUST search
+  that text, so its count is the document's from the first result it shows and Next and Previous step through every match,
+  wrapping to the true first and last. Until the text has been read the find bar MUST show that it is still searching, and
+  MUST NOT show a partial count or "No results". A step to a match on a page not drawn yet MUST bring the page into view at
+  once, without a highlight; the match MUST be highlighted and brought into view when the page's text is laid out, unless
+  the reader has moved the view since. Amends 074 FR-086c, whose count grew as pages were laid out, and 082 FR-069: a page
+  beyond the paint margin lets its text layer go while Find is open too. Maintainer, 2026-12-27.
 
 ### Key Entities
 

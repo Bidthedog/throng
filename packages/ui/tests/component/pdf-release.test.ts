@@ -67,6 +67,7 @@ function fakeDoc(pageCount: number): PdfDocument {
           container.replaceChildren(span);
           return Promise.resolve(() => undefined);
         },
+        text: () => Promise.resolve(`Text of page ${n}`),
         links: () => Promise.resolve([]),
         release: () => {
           released.push(n);
@@ -144,83 +145,43 @@ async function mountShowing(pageCount: number, shown: number[]): Promise<void> {
   await waitFor(() => expect(textOf(shown[0]!)).not.toBe(''));
 }
 
-describe('Find reads page text without keeping the pages (FR-069, T274)', () => {
+/** The preview over `pageCount` pages with Find open on `term`, no page near the view yet. */
+async function mountFinding(pageCount: number, term: string, zoom = '1'): Promise<void> {
+  openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(pageCount) });
+  const host = document.createElement('div');
+  host.style.setProperty('--throng-zoom-preview', zoom);
+  host.setAttribute('data-panel-host', 'p1');
+  document.body.appendChild(host);
+  render(createElement(PdfBody, props()), { container: host });
+  await waitFor(() => expect(pages()).toHaveLength(pageCount));
+  attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
+  openFind('p1', 'preview');
+  act(() => setTerm('p1', term));
+}
+
+describe('Find keeps no page (FR-069, T274)', () => {
   afterEach(() => __resetFindState());
 
-  it('lets go of the engine’s data for every page it laid text out for, and still counts them all', async () => {
-    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(5) });
-    const host = document.createElement('div');
-    host.style.setProperty('--throng-zoom-preview', '1');
-    host.setAttribute('data-panel-host', 'p1');
-    document.body.appendChild(host);
-    render(createElement(PdfBody, props()), { container: host });
-    await waitFor(() => expect(pages()).toHaveLength(5));
-    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
-    openFind('p1', 'preview');
-    act(() => setTerm('p1', 'Text of page'));
-    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 5 }));
-    // Nothing was painted, so no page was near the view: every page's data goes once its text is laid out.
-    await waitFor(() => expect([...released].sort()).toEqual([1, 2, 3, 4, 5]));
-    expect(renders).toEqual([]);
-  });
-
-  // 082 FR-069, US30-AC1 (T294): beyond the margin Find holds each page's text as one node, not a layer of positioned spans.
-  it('holds a page beyond the margin as one text node for Find, and lays the layer out again when it returns', async () => {
-    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
-    const host = document.createElement('div');
-    host.style.setProperty('--throng-zoom-preview', '1');
-    host.setAttribute('data-panel-host', 'p1');
-    document.body.appendChild(host);
-    render(createElement(PdfBody, props()), { container: host });
-    await waitFor(() => expect(pages()).toHaveLength(3));
-    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
-    openFind('p1', 'preview');
-    act(() => setTerm('p1', 'Text of page'));
+  it('counts every page without laying out or drawing one, and a page that leaves lets its text go while Find is open', async () => {
+    await mountFinding(3, 'Text of page');
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
-    const layer = (n: number): HTMLElement => document.querySelector(`[data-testid="pdf-text-p1-${n}"]`)!;
-    await waitFor(() => expect(layer(3).dataset.findOnly).toBeDefined());
-    for (const n of [1, 2, 3]) {
-      expect(layer(n).childNodes).toHaveLength(1);
-      expect(layer(n).firstChild?.nodeType).toBe(Node.TEXT_NODE);
-      expect(layer(n).textContent).toBe(`Text of page ${n}`);
-    }
-    // T307: once the query clears, text held only for Find goes, beyond the margin, at any zoom.
-    act(() => setTerm('p1', ''));
-    await waitFor(() => expect(layer(3).childNodes).toHaveLength(0));
-    for (const n of [1, 2, 3]) {
-      expect(layer(n).dataset.findOnly).toBeUndefined();
-      expect(layer(n).textContent).toBe('');
-    }
-    act(() => setTerm('p1', 'Text of page'));
-    await waitFor(() => expect(layer(3).dataset.findOnly).toBeDefined());
-    // The page comes into view: it is painted, and its own layer replaces the held text.
+    expect(renders).toEqual([]);
+    expect([1, 2, 3].map(textOf)).toEqual(['', '', '']);
     act(() => report(pages()[0]!, true));
-    await waitFor(() => expect(layer(1).dataset.findOnly).toBeUndefined());
-    await waitFor(() => expect(layer(1).querySelector('span')).not.toBeNull());
-    // Leaving the margin again, with the query still set, holds it as text once more.
+    await waitFor(() => expect(textOf(1)).toBe('Text of page 1'));
     act(() => report(pages()[0]!, false));
-    await waitFor(() => expect(layer(1).dataset.findOnly).toBeDefined());
-    expect(layer(1).textContent).toBe('Text of page 1');
+    await waitFor(() => expect(textOf(1)).toBe(''));
+    expect(released).toEqual([1]);
+    expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 });
   });
 });
 
-describe('a Find step onto a page whose text is held for Find (#851)', () => {
+describe('a Find step onto a page not drawn yet (#851)', () => {
   afterEach(() => __resetFindState());
 
   it('brings the page into view, then the match itself once the page has laid its text out', async () => {
-    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
-    const host = document.createElement('div');
-    host.style.setProperty('--throng-zoom-preview', '1');
-    host.setAttribute('data-panel-host', 'p1');
-    document.body.appendChild(host);
-    render(createElement(PdfBody, props()), { container: host });
-    await waitFor(() => expect(pages()).toHaveLength(3));
-    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
-    openFind('p1', 'preview');
-    act(() => setTerm('p1', 'Text of page'));
+    await mountFinding(3, 'Text of page');
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
-    const layer = document.querySelector<HTMLElement>('[data-testid="pdf-text-p1-3"]')!;
-    await waitFor(() => expect(layer.dataset.findOnly).toBeDefined());
     const scrolls = vi.mocked(Element.prototype.scrollIntoView);
     scrolls.mockClear();
     act(() => {
@@ -228,29 +189,16 @@ describe('a Find step onto a page whose text is held for Find (#851)', () => {
       findNext('p1');
     });
     expect(getFindSession('p1')?.count).toEqual({ current: 3, total: 3 });
-    // Held text has no place on its page: the page is what is brought into view.
+    // The match has no place on its page yet: the page is what is brought into view.
     expect(scrolls.mock.contexts.at(-1)).toBe(pages()[2]);
-    // The page comes near and lays its text out: now the match has its place, and is brought into view by it.
     act(() => report(pages()[2]!, true));
-    await waitFor(() => expect(layer.dataset.findOnly).toBeUndefined());
-    await waitFor(() => expect(layer.contains(scrolls.mock.contexts.at(-1) as Element)).toBe(true));
-    expect((scrolls.mock.contexts.at(-1) as Element).tagName).toBe('SPAN');
+    await waitFor(() => expect((scrolls.mock.contexts.at(-1) as Element).tagName).toBe('SPAN'));
+    expect(pages()[2]!.contains(scrolls.mock.contexts.at(-1) as Element)).toBe(true);
   });
 
   it('leaves the reader where they scrolled to, once they have moved before the page laid its text out', async () => {
-    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(3) });
-    const host = document.createElement('div');
-    host.style.setProperty('--throng-zoom-preview', '1');
-    host.setAttribute('data-panel-host', 'p1');
-    document.body.appendChild(host);
-    render(createElement(PdfBody, props()), { container: host });
-    await waitFor(() => expect(pages()).toHaveLength(3));
-    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
-    openFind('p1', 'preview');
-    act(() => setTerm('p1', 'Text of page'));
+    await mountFinding(3, 'Text of page');
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
-    const layer = document.querySelector<HTMLElement>('[data-testid="pdf-text-p1-3"]')!;
-    await waitFor(() => expect(layer.dataset.findOnly).toBeDefined());
     act(() => findPrevious('p1'));
     expect(getFindSession('p1')?.count).toEqual({ current: 3, total: 3 });
     const scrolls = vi.mocked(Element.prototype.scrollIntoView);
@@ -260,7 +208,7 @@ describe('a Find step onto a page whose text is held for Find (#851)', () => {
     });
     scrolls.mockClear();
     act(() => report(pages()[2]!, true));
-    await waitFor(() => expect(layer.dataset.findOnly).toBeUndefined());
+    await waitFor(() => expect(textOf(3)).toBe('Text of page 3'));
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });
@@ -271,61 +219,22 @@ describe('a Find step onto a page whose text is held for Find (#851)', () => {
 describe('a text layer still streaming when its page leaves the margin (L4)', () => {
   afterEach(() => __resetFindState());
 
-  it('is not replaced by held text mid-stream, so Find counts the page once', async () => {
-    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(2) });
-    const host = document.createElement('div');
-    host.style.setProperty('--throng-zoom-preview', '1');
-    host.setAttribute('data-panel-host', 'p1');
-    document.body.appendChild(host);
-    render(createElement(PdfBody, props()), { container: host });
-    await waitFor(() => expect(pages()).toHaveLength(2));
-    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
-    openFind('p1', 'preview');
-    act(() => setTerm('p1', 'Text of page 1'));
+  it('is let go once the stream ends, and Find still counts the page once', async () => {
+    await mountFinding(2, 'Text of page 1');
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 1 }));
-    // The page is painted, and its own layer starts to stream; the page leaves the margin before it ends.
     let open!: () => void;
     textGate = new Promise<void>((resolve) => {
       open = resolve;
     });
     act(() => report(pages()[0]!, true));
-    await waitFor(() => expect(renders.some((r) => r.page === 1)).toBe(true));
+    await waitFor(() => expect(textOf(1)).toBe('Text of '));
     act(() => report(pages()[0]!, false));
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
       open();
       await new Promise((r) => setTimeout(r, 30));
     });
-    const layer = document.querySelector<HTMLElement>('[data-testid="pdf-text-p1-1"]')!;
-    // Once the stream ended beyond the margin the page is held as ONE node, with its text once, and counted once.
-    await waitFor(() => expect(layer.dataset.findOnly).toBeDefined());
-    expect(layer.childNodes).toHaveLength(1);
-    expect(layer.textContent).toBe('Text of page 1');
-    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 1 }));
-  });
-});
-
-describe('a held page painted again below the least readable zoom (L5)', () => {
-  afterEach(() => __resetFindState());
-
-  it('lays its positioned layer out again while a query is held, so Find lands on the text', async () => {
-    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(2) });
-    const host = document.createElement('div');
-    host.style.setProperty('--throng-zoom-preview', '0.4');
-    host.setAttribute('data-panel-host', 'p1');
-    document.body.appendChild(host);
-    render(createElement(PdfBody, props()), { container: host });
-    await waitFor(() => expect(pages()).toHaveLength(2));
-    attachPanelSearch('p1', createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') }));
-    openFind('p1', 'preview');
-    act(() => setTerm('p1', 'Text of page'));
-    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 2 }));
-    const layer = document.querySelector<HTMLElement>('[data-testid="pdf-text-p1-1"]')!;
-    await waitFor(() => expect(layer.dataset.findOnly).toBeDefined());
-    act(() => report(pages()[0]!, true));
-    await waitFor(() => expect(renders.some((r) => r.page === 1)).toBe(true));
-    await waitFor(() => expect(layer.dataset.findOnly).toBeUndefined());
-    expect(layer.querySelector('span')).not.toBeNull();
+    expect(textOf(1)).toBe('');
+    expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 1 });
   });
 });
 

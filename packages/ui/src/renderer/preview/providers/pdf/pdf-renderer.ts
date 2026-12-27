@@ -50,6 +50,11 @@ export interface PdfPage {
    */
   renderText(container: HTMLElement, scale: number): Promise<() => void>;
   /**
+   * The page's text, without drawing or laying out anything: exactly the text {@link renderText}'s spans hold, joined in
+   * order, so an offset into it is an offset into them. Find searches this.
+   */
+  text(): Promise<string>;
+  /**
    * 082 FR-069 — let the engine drop what it holds for this page (its decoded operators, images and fonts used only
    * here). The page can be painted again afterwards; it is read again from the document.
    */
@@ -171,11 +176,16 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfOpenResult> {
           const viewport = page.getViewport({ scale });
           // The layer sizes itself and its spans from `--total-scale-factor`, which the page element carries at the
           // view's CURRENT zoom (`pdf-body.tsx`) — never set here, at the paint's, where it would go stale. One layer
-          // streams into a container at a time: the paint and Find's background build both lay text out.
+          // streams into a container at a time: a page is laid out again on a zoom, and for the pointer or the caret.
           return exclusiveTextLayer(
             container,
             () => new lib.TextLayer({ textContentSource: page.streamTextContent(), container, viewport }),
           );
+        },
+        async text() {
+          // The items the text layer makes its spans from; the others are marked-content marks, which hold no text.
+          const { items } = await page.getTextContent();
+          return items.map((item) => ('str' in item ? item.str : '')).join('');
         },
         release() {
           page.cleanup();

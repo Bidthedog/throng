@@ -52,6 +52,8 @@ export interface Match {
 export interface SearchCount {
   current: number;
   total: number;
+  /** The text is still being read, so there is no count yet: neither a total nor "no results". Absent once there is. */
+  pending?: true;
 }
 
 export const NO_MODES: MatchModes = { caseSensitive: false, wholeWord: false };
