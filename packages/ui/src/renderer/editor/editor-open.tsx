@@ -299,7 +299,7 @@ function originOf(root: LayoutNode, id: string): string | undefined {
  * preview, a Find in Files row, a drop — when that panel belongs to a project. A panel the
  * sub-workspace itself owns gives no project, and the open stays sub-workspace-owned, as before.
  */
-function openOwner(ws: Ws, tabId: string, ownerProjectId: string | undefined): string | undefined {
+export function openOwner(ws: Pick<Ws, 'layout'>, tabId: string, ownerProjectId?: string): string | undefined {
   const layout = ws.layout;
   if (!layout || SubWorkspaceWorkspaceClient.subWorkspaceIdOf(layout.projectId) === null) return undefined;
   if (ownerProjectId !== undefined) return ownerProjectId;

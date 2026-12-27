@@ -67,6 +67,8 @@ Opening a file puts it in an editor or a preview, by its type's default open act
 3. The panel it opens in flashes, and the keyboard stays in the tree so you can keep going.
 4. To pick the editor yourself, right-click the file and choose **Open In** › **Last Active Editor** or
    **New Editor**, or **Tab** › **New Tab** or one of your other tabs.
+5. For a file that has a preview, choose what opens in the other tab: **Open In** › **Open In (Editor)** or
+   **Open In (Preview)**, then **New Tab** or one of your other tabs.
 
 A file throng cannot show as text goes to your OS program instead, after throng asks. The prompt names the file and
 offers **Open in the OS** and **Cancel**. You can turn it off in

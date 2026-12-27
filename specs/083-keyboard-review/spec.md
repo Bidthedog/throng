@@ -748,6 +748,12 @@ focus lands on the target, then presses the way back.
   once, without a highlight; the match MUST be highlighted and brought into view when the page's text is laid out, unless
   the reader has moved the view since. Amends 074 FR-086c, whose count grew as pages were laid out, and 082 FR-069: a page
   beyond the paint margin lets its text layer go while Find is open too. Maintainer, 2026-12-27.
+- **FR-136**: For a file that has a preview, **Open In** MUST offer a tab submenu in each of its two sections: **Open In
+  (Editor)** after the editor rows and **Open In (Preview)** after the preview rows, each holding New Tab and then every
+  tab but the active one, on the File Explorer's menu, a file link's and a Find in Files result's. Open In (Preview) MUST
+  place the preview in the tab it names and show that tab, beside the file's editor when that tab holds it, and wherever
+  else the editor is. Its rows MUST be drawn disabled when the file already has its preview, or its preview type is off. A
+  file with no preview keeps the one **Tab** submenu. Extends 060 FR-048 and FR-049. Maintainer, 2026-12-27.
 
 ### Key Entities
 

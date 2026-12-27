@@ -15,6 +15,7 @@ import { collectPanels, defaultOpenActionFor, normaliseForCompare } from '@thron
 import { useAppSettings } from '../config/config-store.js';
 import { requestPreviewOpen } from '../preview/open-preview.js';
 import { readPreviewOpenIn } from '../preview/preview-open-in.js';
+import { performPreviewOpenIn } from '../preview/preview-open-in-perform.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { useProjects } from '../state/projects-store.js';
 import { useWorkspace } from '../state/workspace-store.js';
@@ -105,11 +106,10 @@ export function FindInFilesChrome(): ReactElement | null {
       // 060 FR-048 — an Open In preview row names its preview, which wins; a row's match travels with it.
       if (request.previewTarget !== undefined) {
         if (owner === undefined) return;
-        void requestPreviewOpen({
+        performPreviewOpenIn({
           absPath,
           projectId: owner,
-          target: { mode: request.previewTarget },
-          flash: true,
+          target: request.previewTarget,
           ...(request.text === undefined
             ? {}
             : { reveal: { from: request.from, to: request.to, text: request.text, line: request.line ?? null, fallback: inEditor } }),

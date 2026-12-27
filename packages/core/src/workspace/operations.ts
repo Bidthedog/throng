@@ -157,11 +157,13 @@ export function addTab(
   layout: WorkspaceLayout,
   ids: NewTabIds,
   position: NewTabPosition = 'end',
+  /** The project its panel belongs to, as {@link addPanel}'s: the layout's own unless named. */
+  originProjectId: string = layout.projectId,
 ): WorkspaceLayout {
   const tab: Tab = {
     id: ids.tab,
     title: `Tab ${layout.tabs.length + 1}`,
-    root: makePanel(ids.panel, layout.projectId, nextBlankTitle(layout)),
+    root: makePanel(ids.panel, originProjectId, nextBlankTitle(layout)),
     activePanelId: ids.panel,
   };
   const activeIndex = layout.tabs.findIndex((t) => t.id === layout.activeTabId);

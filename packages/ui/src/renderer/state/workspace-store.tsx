@@ -123,7 +123,7 @@ export interface WorkspaceContextValue {
   /** #884 — load the active project's layout again. Resolves `true` when it loaded, `false` when it failed again. */
   retryLoad(): Promise<boolean>;
   /** Returns the new Tab's id so the caller can immediately rename it. */
-  addTab(): string;
+  addTab(originProjectId?: string): string;
   /**
    * Returns the new Panel's id. It belongs to the layout's project unless `originProjectId` names one —
    * a sub-workspace window's layout belongs to the sub-workspace, not to the project a command is placing.
@@ -611,10 +611,10 @@ export function WorkspaceProvider({
           retryWaiters.current.push(resolve);
           setLoadAttempt((n) => n + 1);
         }),
-      addTab: () => {
+      addTab: (originProjectId) => {
         const tab = newId();
         if (refuseWhileDaemonDown()) return tab;
-        apply((l) => opAddTab(l, { tab, panel: newId() }, newTabPosition.current));
+        apply((l) => opAddTab(l, { tab, panel: newId() }, newTabPosition.current, originProjectId));
         return tab;
       },
       addPanel: (tabId, originProjectId) => {

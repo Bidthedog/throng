@@ -6,7 +6,7 @@
  */
 import type { MenuAction } from '../workspace/context-menu.js';
 import { copyPathSubmenu } from '../common/copy-path-menu.js';
-import { openInRows, openInSubmenu } from './open-in-rows.js';
+import { openInRows, openInSubmenu, type OpenInOps } from './open-in-rows.js';
 import type { ProgramSurface } from '../external-programs/program-surfaces.js';
 import type { FileClipboard } from '@throng/core';
 import {
@@ -15,7 +15,6 @@ import {
   pathForms,
   type FlavourOption,
   type Keybindings,
-  type PreviewAffordance,
   type TargetNode,
 } from '@throng/core';
 
@@ -135,32 +134,16 @@ export function buildContextMenuItems(args: {
   /** 082 FR-014b1: why a row's program cannot start (see `OpenInOps.programReason`), and the link to the setting. */
   programReason?: (surface: ProgramSurface) => string | null;
   showProgramSetting?: () => void;
-  /**
-   * 044 FR-003, FR-004, FR-012, FR-062 — *Open In → Preview* for a FILE: core's affordance, computed by
-   * `file-tree.tsx` at right-click with `preview.isOpen` awaited, and the `preview.open` request for it.
-   *
-   * Its OWN argument, deliberately not one of the `openIn` targets: those come from
-   * `describeOpenInTargets`, which a Find in Files row also draws, and a result row always opens an
-   * editor (FR-054, contracts/menus-and-controls.md §5). Absent, or an `absent` affordance, draws no row.
-   *
-   * 047 US2 (FR-014, contracts/menus-commands-controls.md, the Open In section for a file or folder) draws two
-   * rows: `openLastActive`/`openNew` send the explicit `target` override (`{mode:'lastActive'}` /
-   * `{mode:'new'}`) rather than letting *editor.previews.openTarget* decide, and carry the
-   * `affordance`-based absent/disabled rule — `lastPreviewTitle` is *Last Preview Panel*'s one EXTRA
-   * disable (`null`: nothing to reuse in the visible tab) and its label's name (FR-076). 047 FR-075
-   * removed the plain *Preview* row, so there is no `open` here.
-   */
   /** 067 FR-021 — `explorer.showOpenInOsDefaultProgram`: whether Open in OS Default Program is offered. */
   showOpenInDefaultProgram?: boolean;
   /** 067 FR-001 — the OS clipboard holds a file list, so Paste is available with no internal record. */
   osFiles?: boolean;
-  preview?: {
-    affordance: PreviewAffordance;
-    openLastActive: () => void;
-    openNew: () => void;
-    /** The header title of the preview panel *Last Preview Panel* would reuse; `null` when there is none. */
-    lastPreviewTitle: string | null;
-  };
+  /**
+   * A FILE's preview rows: core's affordance, computed by `file-tree.tsx` at
+   * right-click with `preview.isOpen` awaited, the tabs, and what opens the row chosen. Its own argument rather than
+   * more `openIn` rows, because the two groups are divided. Absent, or an `absent` affordance, draws no row.
+   */
+  preview?: OpenInOps['preview'];
 }): MenuAction[] {
   const { node, selectedRelPaths, clipboard, ops, openIn, pasteLabel: pasteText = 'Paste', keybindings, projectRoot, undoState, flavours, preview, showOpenInDefaultProgram = true, osFiles = false } = args;
   // US1 (#125): the first bound chord for an explorer command, or undefined (→ no brackets).

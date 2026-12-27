@@ -92,7 +92,7 @@ describe('an Open In preview row (060 FR-048)', () => {
     m.preview.open.mockResolvedValue({ kind: 'focused', panelId: m.id });
 
     act(() => {
-      requestOpenResult({ ...row('README.md'), previewTarget: 'new' });
+      requestOpenResult({ ...row('README.md'), previewTarget: { kind: 'new' } });
     });
 
     await waitFor(() => expect(m.preview.open).toHaveBeenCalledTimes(1));

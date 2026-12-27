@@ -36,9 +36,9 @@ function openIn(kind: 'file' | 'folder'): MenuAction[] {
       kind === 'file'
         ? {
             affordance: { state: 'enabled', provider: markdown } satisfies PreviewAffordance,
-            openLastActive: noop,
-            openNew: noop,
+            pick: noop,
             lastPreviewTitle: null,
+            otherTabs: [],
           }
         : undefined,
     flavours: [{ id: 'pwsh', label: 'PowerShell' }] as never,
@@ -59,6 +59,7 @@ describe('Open In (#483)', () => {
       '---',
       'Last Preview Panel',
       'New Preview Panel',
+      'Open In (Preview)',
       '---',
       'Terminal',
       '---',

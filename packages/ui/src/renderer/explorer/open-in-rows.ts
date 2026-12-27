@@ -16,7 +16,7 @@
 import type { FlavourOption, MenuSection } from '@throng/core';
 import type { MenuAction } from '../workspace/context-menu.js';
 import type { ProgramSurface } from '../external-programs/program-surfaces.js';
-import { previewOpenInRows, type PreviewOpenInFacts } from '../preview/preview-open-in.js';
+import { previewOpenInRows, type PreviewOpenInFacts, type PreviewOpenInTarget } from '../preview/preview-open-in.js';
 
 export interface OpenInTarget {
   readonly absPath: string;
@@ -36,8 +36,8 @@ export interface OpenInOps {
   readonly osDefaultProgram?: (absPath: string) => void;
   /** The editor targets, from `openInMenuActions(describeOpenInTargets(…))`. Absent draws none. */
   readonly editorRows?: readonly MenuAction[];
-  /** The preview targets' facts and their two opens. Absent draws none. */
-  readonly preview?: PreviewOpenInFacts & { readonly openLastActive: () => void; readonly openNew: () => void };
+  /** The preview targets' facts, and what opens the one chosen. Absent draws none. */
+  readonly preview?: PreviewOpenInFacts & { readonly pick: (target: PreviewOpenInTarget) => void };
   /** The terminal flavour catalogue; empty or absent draws Terminal disabled (033 FR-035). */
   readonly flavours?: readonly FlavourOption[];
   /** Opens a terminal at the folder, or at a file's folder. Absent draws Terminal disabled. */
@@ -100,8 +100,7 @@ export function openInRows(target: OpenInTarget, ops: OpenInOps): MenuAction[] {
   }
   // 044 FR-003 — after the editor targets, before Terminal; previewOpenInRows owns absent vs disabled.
   if (isFile && ops.preview !== undefined) {
-    const preview = ops.preview;
-    rows.push(...live(previewOpenInRows(preview, { lastActive: preview.openLastActive, new: preview.openNew })));
+    rows.push(...live(previewOpenInRows(ops.preview, ops.preview.pick)));
   }
 
   // 033 FR-029 / FR-035 — Terminal, for a folder or a file's folder; drawn disabled with no flavour to offer.

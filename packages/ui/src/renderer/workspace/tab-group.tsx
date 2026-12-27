@@ -46,7 +46,7 @@ import { useWorkspace } from '../state/workspace-store.js';
 import { useProjects } from '../state/projects-store.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { openFileInEmptyPanel, previewIntoPanelIntent, previewProjectForDrop } from './open-dropped-file.js';
-import { requestPreviewOpen, requestPreviewOpenOutcome } from '../preview/open-preview.js';
+import { requestPreviewOpen, requestPreviewOpenOutcome, type PreviewOpenIntent } from '../preview/open-preview.js';
 import { useServices } from '../composition-root.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { useEditorDirty } from '../editor/editor-state.js';
@@ -66,7 +66,7 @@ import { showTab, stepTab } from './tab-step.js';
 import { useContextMenu } from '../context-menu-provider.js';
 import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { setActivePane } from './active-pane.js';
-import { openFileInTab } from '../editor/editor-open.js';
+import { openFileInTab, openOwner } from '../editor/editor-open.js';
 import { openDecisionFor } from '../editor/open-into-panel.js';
 import { publishRefusedOpen, refusedOpenOf } from '../editor/refusal-store.js';
 import { revealRangeInEditor } from '../editor/reveal-range.js';
@@ -826,6 +826,14 @@ function useHoldRepeat(
   return { start, stop, repeating, consumedClick };
 }
 
+/** What a preview row asked for beside its tab: the flash, and a match to show. */
+function previewExtras(options: Extract<FileInNewTabOptions, { view: 'preview' }>): Pick<PreviewOpenIntent, 'flash' | 'reveal'> {
+  return {
+    ...(options.flash === true ? { flash: true } : {}),
+    ...(options.reveal !== undefined ? { reveal: options.reveal } : {}),
+  };
+}
+
 /**
  * The Workspace Pane's tab group (Principle XI / FR-010,012): a reorderable tab
  * strip plus the active Tab's split tree. One DndContext drives all docking
@@ -1007,6 +1015,14 @@ export function TabGroup(): ReactElement {
     },
     [projects, registry, previewSettings],
   );
+  /** The same, once the caller has had its say: Open In's rows name an editor or a preview themselves. */
+  const previewProjectOf = useCallback(
+    (options: FileInNewTabOptions, absPath: string, ownerProjectId: string | undefined): string | null => {
+      if (options.view === 'editor') return null;
+      return options.view === 'preview' ? options.projectId : previewProjectFor(absPath, ownerProjectId);
+    },
+    [previewProjectFor],
+  );
   useEffect(() => {
     const pending = fileForNewTab.current;
     const tab = layout?.tabs.find((t) => t.id === pending?.tabId);
@@ -1017,25 +1033,27 @@ export function TabGroup(): ReactElement {
     const [panel] = collectPanels(tab.root);
     if (!panel) return;
     const { options } = pending;
-    const previewProject = options.view === 'editor' ? null : previewProjectFor(pending.path, panel.originProjectId);
+    const previewProject = previewProjectOf(options, pending.path, panel.originProjectId);
     if (previewProject === null) {
       openFileInEmptyPanel(ws, panel.id, pending.path, null);
       if (options.flash === true) requestPanelFlash(panel.id);
-      if (options.range) void revealRangeInEditor(panel.id, options.range);
+      if (options.view !== 'preview' && options.range) void revealRangeInEditor(panel.id, options.range);
       return;
     }
     // A preview is one per file (044 FR-012): main may focus an existing one, place it in another
     // window, or refuse. Only `placed` fills this panel — anything else leaves the new tab EMPTY, so it
     // is taken back rather than left behind (FR-038).
     const tabId = tab.id;
-    void requestPreviewOpenOutcome(previewIntoPanelIntent(panel.id, pending.path, previewProject)).then(
-      (outcome) => {
-        if (outcome.kind !== 'placed') wsRef.current.closeTab(tabId);
-      },
-    );
-  }, [layout, ws, previewProjectFor]);
+    void requestPreviewOpenOutcome({
+      ...previewIntoPanelIntent(panel.id, pending.path, previewProject),
+      // A row that named a new tab gets the preview there, even when another window holds the file's editor.
+      ...(options.view === 'preview' ? { tabId, ...previewExtras(options) } : {}),
+    }).then((outcome) => {
+      if (outcome.kind !== 'placed') wsRef.current.closeTab(tabId);
+    });
+  }, [layout, ws, previewProjectOf]);
   /**
-   * A single file dropped on +, or a menu's Open In ▸ Tab ▸ New Tab (`file-in-new-tab.ts`). Already open
+   * A single file dropped on +, or New Tab in one of Open In's tab flyouts (`file-in-new-tab.ts`). Already open
    * in an editor: the existing open path focuses it, and no tab is made (006 FR-011a). Refused by the
    * editor: the refusal is published and no tab is made, as `openFileInTab` does. Otherwise a new tab,
    * without the rename box a click opens, and the file opened into it.
@@ -1046,13 +1064,17 @@ export function TabGroup(): ReactElement {
       // Focusing an existing editor applies only to a file that opens AS an editor (FR-038): a file whose
       // default open action is Preview goes to a preview in the new tab, whatever editor holds it.
       const current = layoutRef.current;
-      const previewProject = options.view === 'editor' ? null : previewProjectFor(path, current?.projectId);
+      // In a sub-workspace the new panel belongs to the file's project, as every other open's does there: one the
+      // sub-workspace owned would refuse the file.
+      const activeTabId = current?.activeTabId;
+      const owner = options.view === 'preview' ? options.projectId : activeTabId ? openOwner(ws, activeTabId) : undefined;
+      const previewProject = previewProjectOf(options, path, owner ?? current?.projectId);
       if (previewProject !== null) {
         // A preview of this file already exists (any tab, any window — one per file, 044 FR-012): ask for
         // it WITHOUT a panel to place into, so main only focuses it, and make no tab. The request is made
         // before the tab, because a tab made first is left empty when the answer is not `placed`.
         if ((await window.throng?.preview?.isOpen?.(path)) === true) {
-          void requestPreviewOpen({ absPath: path, projectId: previewProject });
+          void requestPreviewOpen({ absPath: path, projectId: previewProject, ...(options.view === 'preview' ? previewExtras(options) : {}) });
           return;
         }
       }
@@ -1060,8 +1082,9 @@ export function TabGroup(): ReactElement {
       if (open === true && current) {
         const tabId = current.activeTabId ?? current.tabs[0]?.id;
         if (tabId === undefined) return;
-        if (options.range === undefined && options.flash === undefined) await openFileInTab(ws, tabId, path);
-        else await openFileInTab(ws, tabId, path, 'lastActive', options.range, options.flash === true ? { flash: true } : {});
+        const range = options.view === 'preview' ? undefined : options.range;
+        if (range === undefined && options.flash === undefined) await openFileInTab(ws, tabId, path);
+        else await openFileInTab(ws, tabId, path, 'lastActive', range, options.flash === true ? { flash: true } : {});
         return;
       }
       if (previewProject === null && window.throng?.editor?.openInto !== undefined) {
@@ -1072,7 +1095,7 @@ export function TabGroup(): ReactElement {
           return;
         }
       }
-      fileForNewTab.current = { tabId: ws.addTab(), path, options };
+      fileForNewTab.current = { tabId: ws.addTab(owner), path, options };
     })();
   };
   // Menus open a file in a new tab through this same function (`file-in-new-tab.ts`).

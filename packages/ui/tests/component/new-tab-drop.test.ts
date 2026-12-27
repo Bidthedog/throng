@@ -85,7 +85,7 @@ function settingsWith(action: 'preview' | 'editor'): typeof DEFAULT_APP_SETTINGS
   return settings;
 }
 
-function mount(isOpen: boolean, markdown: 'preview' | 'editor' = 'editor', previewOpen = false): void {
+function mount(isOpen: boolean, markdown: 'preview' | 'editor' = 'editor', previewOpen = false, layout: WorkspaceLayout = createDefaultLayout(PROJECT, { tab: 't1', panel: 'p1' })): void {
   Reflect.set(window, 'throng', {
     panel: { notifyDestroyed: vi.fn(), notifyRenamed: vi.fn(), notifyTyped: vi.fn(), publishIdentities: vi.fn() },
     config: { get: () => Promise.resolve({ settings: settingsWith(markdown) }), onChange: () => () => {} },
@@ -94,7 +94,6 @@ function mount(isOpen: boolean, markdown: 'preview' | 'editor' = 'editor', previ
     editor: { isOpen: vi.fn(() => Promise.resolve(isOpen)), load: vi.fn(() => Promise.resolve(undefined)) },
     preview: { isOpen: vi.fn(() => Promise.resolve(previewOpen)) },
   });
-  const layout: WorkspaceLayout = createDefaultLayout(PROJECT, { tab: 't1', panel: 'p1' });
   const bridge: ThrongBridge = {
     invoke<T>(method: string, params?: unknown): Promise<T> {
       switch (method) {
@@ -136,7 +135,7 @@ function mount(isOpen: boolean, markdown: 'preview' | 'editor' = 'editor', previ
           { client: services.projects },
           createElement(
             WorkspaceProvider,
-            { client: services.workspace, activeProjectId: PROJECT },
+            { client: services.workspace, activeProjectId: layout.projectId },
             createElement(
               NotificationProvider,
               null,
@@ -408,6 +407,61 @@ describe('a file opened in a new tab from a menu runs the + drop’s route', () 
 
     await waitFor(() => expect(newTab().panels[0]?.kind).toBe('editor'));
     expect(requestPreviewOpenOutcome).not.toHaveBeenCalled();
+  });
+
+  it('opens a preview when the row asks for one, whatever the file’s default open action and its editor', async () => {
+    mount(true, 'editor');
+    await screen.findByTestId('tab-add');
+    await waitFor(() => expect(tabCount()).toBe(1));
+    const reveal = { from: 1, to: 2, text: 'x', line: 0, fallback: () => undefined };
+
+    act(() => {
+      requestFileInNewTab(MD, { view: 'preview', projectId: PROJECT, flash: true, reveal });
+    });
+
+    await waitFor(() => expect(requestPreviewOpenOutcome).toHaveBeenCalledTimes(1));
+    const created = newTab();
+    expect(requestPreviewOpenOutcome).toHaveBeenCalledWith({
+      absPath: MD,
+      projectId: PROJECT,
+      target: { mode: 'new' },
+      intoPanelId: created.panels[0]!.id,
+      tabId: created.id,
+      flash: true,
+      reveal,
+    });
+    expect(openFileInTab).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a preview', { view: 'preview', projectId: PROJECT }],
+    ['an editor', { view: 'editor' }],
+  ] as const)('in a sub-workspace, %s’s new panel belongs to the file’s project, not the sub-workspace', async (_what, options) => {
+    const base = createDefaultLayout('subworkspace:sw1', { tab: 't1', panel: 'p1' });
+    const root = { ...base.tabs[0]!.root, originProjectId: PROJECT } as (typeof base.tabs)[number]['root'];
+    mount(false, 'editor', false, { ...base, tabs: [{ ...base.tabs[0]!, root }] });
+    await screen.findByTestId('tab-add');
+    await waitFor(() => expect(tabCount()).toBe(1));
+
+    act(() => {
+      requestFileInNewTab(MD, options);
+    });
+
+    await waitFor(() => expect(tabCount()).toBe(2));
+    expect(newTab().panels[0]!.originProjectId).toBe(PROJECT);
+  });
+
+  it('a file whose preview opened since the menu did is shown there, and no tab is made', async () => {
+    mount(false, 'editor', true);
+    await screen.findByTestId('tab-add');
+    await waitFor(() => expect(tabCount()).toBe(1));
+
+    act(() => {
+      requestFileInNewTab(MD, { view: 'preview', projectId: PROJECT, flash: true });
+    });
+
+    await waitFor(() => expect(requestPreviewOpen).toHaveBeenCalledWith({ absPath: MD, projectId: PROJECT, flash: true }));
+    expect(tabCount()).toBe(1);
   });
 
   it('a file already open in an editor is focused there, and no tab is made', async () => {

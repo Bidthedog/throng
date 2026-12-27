@@ -30,11 +30,12 @@ describe('absent where a preview means nothing (FR-003, FR-004)', () => {
       selectedRelPaths: [],
       clipboard: null,
       ops,
-      preview: { affordance, openLastActive: noop, openNew: noop, lastPreviewTitle: null },
+      preview: { affordance, pick: noop, lastPreviewTitle: null, otherTabs: [] },
     });
     const openIn = items.find((i) => i.label === 'Open In');
     const labels = openIn?.submenu?.map((i) => i.label) ?? [];
     expect(labels).not.toContain('New Preview Panel');
     expect(labels).not.toContain('Last Preview Panel');
+    expect(labels).not.toContain('Open In (Preview)');
   });
 });

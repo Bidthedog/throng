@@ -99,7 +99,7 @@ export const explorer = (kind: 'file' | 'folder', relPath: string): MenuAction[]
     projectRoot: '/project',
     undoState: { canUndo: true, canRedo: true },
     flavours: FLAVOURS,
-    preview: { affordance: AFFORDANCE, openLastActive: noop, openNew: noop, lastPreviewTitle: null },
+    preview: { affordance: AFFORDANCE, pick: noop, lastPreviewTitle: null, otherTabs: [] },
   });
 
 export const fold = (collapsed: boolean) => ({
@@ -313,7 +313,7 @@ export const MENUS: readonly { name: string; build: () => MenuAction[] }[] = [
         openIn: {
           targets: [{ kind: 'new', label: 'New Editor', disabled: false }],
           pick: noop,
-          preview: { affordance: AFFORDANCE, lastPreviewTitle: null },
+          preview: { affordance: AFFORDANCE, lastPreviewTitle: null, otherTabs: [] },
           pickPreview: noop,
         },
       }),
