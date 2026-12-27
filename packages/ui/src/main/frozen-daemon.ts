@@ -1,7 +1,6 @@
-import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { logExpected } from '@throng/core';
+import { logExpected, type IOrphanProcesses } from '@throng/core';
 import { DAEMON_PID_RECORD_FILE, parseDaemonPidRecord } from '@throng/ipc-contract';
 
 /**
@@ -29,8 +28,12 @@ export async function frozenDaemonPid(pipe: string, checks: FrozenDaemonChecks):
   return (await checks.answers()) ? null : record.pid;
 }
 
-/** The checks against the real system, for the store at `databasePath`. */
-export function systemFrozenDaemonChecks(databasePath: string, answers: () => Promise<boolean>): FrozenDaemonChecks {
+/** The checks against the real system, for the store at `databasePath`. `processes` is the platform's process reader. */
+export function systemFrozenDaemonChecks(
+  databasePath: string,
+  processes: Pick<IOrphanProcesses, 'snapshot'>,
+  answers: () => Promise<boolean>,
+): FrozenDaemonChecks {
   return {
     readRecord: async () => {
       try {
@@ -49,37 +52,14 @@ export function systemFrozenDaemonChecks(databasePath: string, answers: () => Pr
         return false;
       }
     },
-    commandLine: (pid) => processCommandLine(pid),
+    commandLine: async (pid) => {
+      try {
+        return (await processes.snapshot()).find((p) => p.pid === pid)?.commandLine || null;
+      } catch (error) {
+        logExpected('frozen-daemon: read the process list', 'the system will not say, so the process is left alone', error);
+        return null;
+      }
+    },
     answers,
   };
-}
-
-function run(file: string, args: string[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    // child-exempt: a one-shot read ended by its own timeout; its callback hears every outcome.
-    execFile(file, args, { timeout: 5000, windowsHide: true }, (error, stdout) => {
-      if (error) logExpected('frozen-daemon: read a process command line', 'the process has gone, or the system will not say', error);
-      resolve(error ? null : stdout);
-    });
-  });
-}
-
-async function processCommandLine(pid: number): Promise<string | null> {
-  if (process.platform === 'linux') {
-    try {
-      return (await readFile(`/proc/${String(pid)}/cmdline`, 'utf8')).split('\0').join(' ');
-    } catch (error) {
-      logExpected('frozen-daemon: read the command line', 'the process may have exited', error);
-      return null;
-    }
-  }
-  if (process.platform === 'win32') {
-    return run('powershell.exe', [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      `(Get-CimInstance Win32_Process -Filter "ProcessId=${String(pid)}").CommandLine`,
-    ]);
-  }
-  return run('ps', ['-o', 'command=', '-p', String(pid)]);
 }
