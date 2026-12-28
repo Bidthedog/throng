@@ -175,4 +175,35 @@ describe('Find over a PDF reloaded in place', () => {
     await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 6 }));
     expect(matchScrolls(), 'neither the reload nor coming back scrolls to a match').toBe(scrolled);
   });
+
+  it('keeps the reader’s place when it reloads with the find bar open, and shows the match of a word typed meanwhile', async () => {
+    openPdf.mockResolvedValueOnce({ ok: true, doc: fakeDoc(3, (n) => `Page ${n} of the report`) });
+    const host = document.createElement('div');
+    host.style.setProperty('--throng-zoom-preview', '1');
+    document.body.appendChild(host);
+    const view = render(createElement(PdfBody, props(1)), { container: host, wrapper: BannerSlotWrapper });
+    await waitFor(() => expect(pages()).toHaveLength(3));
+    engine = createPreviewSearchController({ host: () => host, painter: createCssHighlightPainter('p1') });
+    attachPanelSearch('p1', engine);
+    openFind('p1', 'preview');
+    act(() => setTerm('p1', 'report'));
+    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+
+    const shown = vi.spyOn(engine, 'scrollToCurrent');
+    openPdf.mockResolvedValueOnce({ ok: true, doc: fakeDoc(3, (n) => `Page ${n} of the report again`, new Set([3])) });
+    view.rerender(createElement(PdfBody, props(2)));
+    await waitFor(() => expect(releases.has(3)).toBe(true));
+    act(() => releases.get(3)!());
+    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+    expect(shown, 'the rebuild moved the reader to the match').not.toHaveBeenCalled();
+
+    releases.clear();
+    openPdf.mockResolvedValueOnce({ ok: true, doc: fakeDoc(3, (n) => `Page ${n} of the third report`, new Set([3])) });
+    view.rerender(createElement(PdfBody, props(3)));
+    await waitFor(() => expect(releases.has(3)).toBe(true));
+    act(() => setTerm('p1', 'third'));
+    act(() => releases.get(3)!());
+    await waitFor(() => expect(getFindSession('p1')?.count).toEqual({ current: 1, total: 3 }));
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
 });
