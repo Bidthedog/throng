@@ -29,6 +29,8 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+## 1.0.0-rc1 — 2026-12-28
+
 ### Added
 
 - Right-click **Back** or **Forward** in a panel's title bar, or press `Shift+F10` on it, to list the files in that direction and go straight to one. ([guide](https://throng-ide.com/guide/editing/#go-back-to-where-you-were), [#847](https://github.com/Bidthedog/throng/issues/847))
@@ -47,7 +49,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 - Right-clicking a button in a panel's title bar, such as Focus Mode, Split or ✕, no longer opens the panel's title menu. Right-click anywhere else on the title bar for it. ([guide](https://throng-ide.com/guide/editing/#go-back-to-where-you-were), [#847](https://github.com/Bidthedog/throng/issues/847))
 - A tab you have not opened since its project loaded has its title in italics, in the tab strip and in **Show all tabs**. ([guide](https://throng-ide.com/guide/layout/#use-the-tab-strip), [#905](https://github.com/Bidthedog/throng/issues/905))
-- Clicking a panel's ✕ leaves focus where it was, so the File Explorer keeps its selection when you close a panel from it ([guide](https://throng-ide.com/guide/layout/#close-a-panel)).
+- Clicking a panel's ✕ leaves focus where it was, so the File Explorer keeps its selection when you close a panel from it. ([guide](https://throng-ide.com/guide/layout/#close-a-panel), [#852](https://github.com/Bidthedog/throng/issues/852))
 - A Markdown or HTML preview redraws an image it shows when the image file changes, appears or is deleted on disk,
   and you keep your place. Refresh reloads a Markdown preview's images too. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#848](https://github.com/Bidthedog/throng/issues/848))
 - While the background service cannot be reached, throng disables every control that needs it instead of letting the action fail. They come back, and your projects and sub-workspaces reload, once it answers. ([guide](https://throng-ide.com/guide/troubleshooting/#the-background-service-has-stopped), [#860](https://github.com/Bidthedog/throng/issues/860))
@@ -89,6 +91,17 @@ What changed in each release of throng, written for someone deciding whether to 
 - Refresh, a file changing on disk and resizing a panel no longer move your place in a PDF or Markdown preview. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#849](https://github.com/Bidthedog/throng/issues/849))
 - Dragging a CSV or spreadsheet scrollbar no longer shows an empty grid, and dragging a selection past the edge keeps scrolling.
 - Notifications no longer cover the status bar, and one you expand in the Notifications panel grows downwards.
+- A symbolic link or junction that points outside the project, or at nothing, can be deleted, renamed, moved and copied. Its target is never touched. ([#889](https://github.com/Bidthedog/throng/issues/889))
+- Copying or moving a folder keeps its relative symbolic links relative. They pointed back into the original folder, and broke after a move to another drive. ([#886](https://github.com/Bidthedog/throng/issues/886))
+- On Windows, undoing a delete no longer restores a file with the same name and a different extension. ([#887](https://github.com/Bidthedog/throng/issues/887))
+- A link to a file that ends in `/` or `\` opens as a file, so a program or script it names no longer runs. ([#879](https://github.com/Bidthedog/throng/issues/879))
+- A path in brackets or quotes ends its link at a known file extension, so the words after it are no longer part of the link. ([#845](https://github.com/Bidthedog/throng/issues/845))
+- A project whose layout cannot be loaded says so and offers **Try again**. It showed the previous project's layout, and saved your changes into that project. ([#884](https://github.com/Bidthedog/throng/issues/884))
+- Renaming, recolouring, deleting or reordering a sub-workspace shows a notice when it fails, and puts back the old colour or order. ([#888](https://github.com/Bidthedog/throng/issues/888))
+- A malformed SVG in an icon pack no longer holds up start-up. An icon file over 1 MB is not read, and the default icon is drawn. ([guide](https://throng-ide.com/guide/themes-and-icons/), [#885](https://github.com/Bidthedog/throng/issues/885))
+- Find in a CSV or spreadsheet preview outlines each match, so the text stays readable, and scrolls sideways to it. ([#855](https://github.com/Bidthedog/throng/issues/855), [#856](https://github.com/Bidthedog/throng/issues/856))
+- The first key you press in a panel you clicked into draws the keyboard box round the panel's body. ([#846](https://github.com/Bidthedog/throng/issues/846))
+- Follow active file scrolls to the file in a tall File Explorer, and a file dropped on a preview that shows a banner opens.
 
 ## 1.0.0-beta5 — 2026-12-09
 
