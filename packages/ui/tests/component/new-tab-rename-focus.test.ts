@@ -182,6 +182,26 @@ describe.each([
     );
   });
 
+  // REGRESSION (release run 52352017430, `tab-strip-overflow.e2e.ts`): naming one tab and at once making another closed
+  // the second name box. The first tab's chip was still being given focus back, a frame at a time.
+  it.each([1, 2, 3])('a second new tab made %i frame(s) after Enter keeps its own name box', async (frames) => {
+    const { input, tabId } = await addTab();
+    act(() => {
+      fireEvent.keyDown(input, { key: 'Enter' });
+    });
+    for (let i = 0; i < frames; i++) await act(async () => new Promise<void>((r) => requestAnimationFrame(() => r())));
+    act(() => {
+      fireEvent.click(screen.getByTestId('tab-add'), { detail });
+    });
+    await settle();
+    await settle();
+    const second = activeTab()!.id;
+    expect(second).not.toBe(tabId);
+    const box = screen.queryByTestId(`tab-rename-input-${second}`);
+    expect(box, 'the second tab’s name box closed: something took focus from it').not.toBeNull();
+    expect(document.activeElement).toBe(box);
+  });
+
   it('a click away commits it and leaves focus where the click put it', async () => {
     const { input, tabId, panelId } = await addTab();
     const picker = screen.getByTestId(`panel-type-select-${panelId}`);

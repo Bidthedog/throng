@@ -51,11 +51,13 @@ export function showTab(ws: TabStepHost, tabId: string): void {
 
 /**
  * Over the next frames, put focus back on the chip a remount or a closing menu took it from. Focus inside the chip (its
- * rename box, opened by the double-click whose first click switched the tab) is left alone.
+ * rename box, opened by the double-click whose first click switched the tab) is left alone. It ends once another tab is
+ * showing: a tab made with New tab has its name box focused, and taking focus from the box closes it.
  */
 function keepOnChip(testId: string, frames: number): void {
   requestAnimationFrame(() => {
     const el = document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testId)}"]`);
+    if (el?.dataset.active === 'false') return;
     if (el && !el.contains(document.activeElement)) {
       el.focus({ preventScroll: true });
       holdFocus(el);
