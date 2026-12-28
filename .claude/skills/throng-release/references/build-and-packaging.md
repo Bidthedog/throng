@@ -41,8 +41,8 @@ Versioning → packaging → **reconcile** → **verification** (one verdict per
 deliberate, documented choice, not an omission to fix.
 
 **A release is a DECLARED SET of artifacts, not a file the pipeline finds**. The declaration
-is `packages/core/src/config/release-artifacts.ts` — seven roles (`setup`, `msi`, `portable`,
-`archive`, `deb`, `rpm`, `tarball`), the two Windows installers each with two install scopes. The Linux layout (version
+is `packages/core/src/config/release-artifacts.ts` — nine roles (`setup`, `msi`, `portable`,
+`archive`, `deb`, `rpm`, `tarball`, `dmg`, `macarchive`), the two Windows installers each with two install scopes. The Linux layout (version
 folders of hard links, the launcher, the maintainer scripts in `packaging/linux/`) and why it is that shape are
 [linux-packaging.md](linux-packaging.md). Every step resolves by **role** through
 `scripts/artifact-set.mjs` (`list`, `list --combinations`, `resolve`, `reconcile`, `checksums`).
