@@ -52,6 +52,8 @@ export interface PickerEntry {
   meta?: string;
   /** Marks the entry the user is already on, so "where am I?" is answerable without choosing. */
   isCurrent?: boolean;
+  /** Draws the label in italics; the reason is what assistive technology reads in place of the italics (#905). */
+  italicBecause?: string;
   /**
    * Something drawn after the label (057: a tab's attention mark). Additive — no existing caller sets
    * it, and it takes no part in matching, ordering or choosing.
@@ -354,8 +356,9 @@ export function Picker({
               }}
               onMouseEnter={() => setHighlighted(i)}
             >
-              <span className="picker__label">
+              <span className={`picker__label${entry.italicBecause ? ' picker__label--italic' : ''}`}>
                 <Marked text={entry.label} query={compiled} />
+                {entry.italicBecause ? <span role="img" aria-label={entry.italicBecause} /> : null}
               </span>
               {entry.adornment ?? null}
               {entry.meta ? <span className="picker__meta">{entry.meta}</span> : null}

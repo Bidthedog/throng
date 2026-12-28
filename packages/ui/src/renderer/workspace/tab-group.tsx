@@ -42,6 +42,7 @@ import { useTabScroll } from './tab-scroll.js';
 import { TabPicker, registerTabPicker } from './tab-picker.js';
 import { WORKSPACE_STOP, enterWorkspaceMode } from '../common/keyboard-mode.js';
 import { registerTabRename } from './tab-rename.js';
+import { useUnloadedTabs } from './tab-loaded-store.js';
 import { useWorkspace } from '../state/workspace-store.js';
 import { useProjects } from '../state/projects-store.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
@@ -118,6 +119,7 @@ interface TabMenuState {
 function TabChip({
   tab,
   active,
+  unloaded,
   renaming,
   maxNameLength,
   closeArmingDelayMs,
@@ -131,6 +133,8 @@ function TabChip({
 }: {
   tab: Tab;
   active: boolean;
+  /** #905 — not shown since its project was loaded, so its panels are not mounted yet. */
+  unloaded: boolean;
   renaming: boolean;
   /** `tabs.maxNameLength`, in grapheme clusters (031 US4). */
   maxNameLength: number;
@@ -434,7 +438,7 @@ function TabChip({
   return (
     <div
       ref={mergeRefs(drag.setNodeRef, drop.setNodeRef, holdChip)}
-      className={`tab-chip${active ? ' tab-chip--active' : ''}${panelOver || treeOver ? ' tab-chip--over' : ''}`}
+      className={`tab-chip${active ? ' tab-chip--active' : ''}${unloaded ? ' tab-chip--unloaded' : ''}${panelOver || treeOver ? ' tab-chip--over' : ''}`}
       data-testid={`tab-${tab.id}`}
       data-drop-disabled={dropRefused ? 'true' : undefined}
       data-active={active ? 'true' : 'false'}
@@ -548,6 +552,8 @@ function TabChip({
           >
             {shownTitle}
           </span>
+          {/* The italics in words, for assistive technology: no text, so it takes no room and is in no title. */}
+          {unloaded ? <span role="img" aria-label="not loaded yet" /> : null}
           {tabDirty ? (
             <span
               className="throng-unsaved-dot tab-chip__unsaved"
@@ -1393,6 +1399,7 @@ export function TabGroup(): ReactElement {
   }, [tabIds]);
   const hold = useHoldRepeat(chevronRepeatDelayMs, (direction) => stepRef.current(direction));
   // 054 FR-072 — the shown tab's maximised panel, if any (read before the early return: it is a hook).
+  const unloadedTabs = useUnloadedTabs(layout?.projectId);
   const maximisedPanelId = useMaximisedPanel(layout ? (layout.activeTabId ?? layout.tabs[0]?.id ?? null) : null);
 
   if (!layout) return <></>;
@@ -1981,6 +1988,7 @@ export function TabGroup(): ReactElement {
                 key={tab.id}
                 tab={tab}
                 active={tab.id === activeTab?.id}
+                unloaded={unloadedTabs.has(tab.id)}
                 renaming={renamingTabId === tab.id}
                 maxNameLength={maxNameLength}
                 closeArmingDelayMs={closeArmingDelayMs}
@@ -2100,6 +2108,7 @@ export function TabGroup(): ReactElement {
           <TabPicker
             tabs={layout.tabs}
             activeTabId={layout.activeTabId ?? null}
+            unloadedTabs={unloadedTabs}
             maxNameLength={maxNameLength}
             onChoose={chooseTab}
             onDismiss={() => setPickerOpen(false)}

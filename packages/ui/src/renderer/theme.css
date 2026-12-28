@@ -3517,6 +3517,16 @@ button.icon-button.help-link .icon {
   font-style: var(--throng-font-tab-style);
   text-decoration: var(--throng-font-tab-decoration);
 }
+/* #905 — a tab not shown since its project was loaded: italic only, over the theme's own tab style. Its colour stays,
+   so it does not read as disabled. A slanted last letter leans past its own advance and the label clips there, so the
+   label takes a little room for it, over its width cap too, and gives the same room back: the chip is as wide as its
+   text either way. */
+.tab-chip--unloaded .tab-chip__label {
+  font-style: italic;
+  max-width: calc(round(down, var(--tabstrip-max-width, 32ch), 1px) + 3px);
+  padding-right: 3px;
+  margin-right: -3px;
+}
 .panel-box__title {
   font-family: var(--throng-font-panel-family);
   font-size: var(--throng-font-panel-size);
@@ -4275,6 +4285,12 @@ button.icon-button.help-link .icon {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* #905 — a tab not loaded yet, as the strip draws it. The room is for the slant of the last letter. */
+.picker__label--italic {
+  font-style: italic;
+  padding-right: 3px;
 }
 
 /* K10 — why this row matched, marked in place. Terms may have matched in an order the user did not

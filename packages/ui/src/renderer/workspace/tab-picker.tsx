@@ -41,6 +41,8 @@ export function requestTabPicker(): boolean {
 export interface TabPickerProps {
   tabs: readonly Tab[];
   activeTabId: string | null;
+  /** #905 — the tabs not shown since their project was loaded, drawn as the strip draws them. */
+  unloadedTabs: ReadonlySet<string>;
   /** `tabs.maxNameLength` — the picker shows the same bounded name the strip does. */
   maxNameLength: number;
   /** Reveal the tab in the strip AND make it active (K2). */
@@ -72,6 +74,7 @@ export function tabPickerEntries(
 export function TabPicker({
   tabs,
   activeTabId,
+  unloadedTabs,
   maxNameLength,
   onChoose,
   onDismiss,
@@ -91,6 +94,7 @@ export function TabPicker({
       emptyMessage="No tabs match"
       entries={tabPickerEntries(tabs, activeTabId, maxNameLength).map((entry, i) => ({
         ...entry,
+        ...(unloadedTabs.has(entry.id) ? { italicBecause: 'not loaded yet' } : {}),
         // 057 FR-010 — a tab with a marked panel says so in its row.
         adornment: (
           <TabMark site="tab-picker" tabId={entry.id} panelIds={collectPanels(tabs[i]!.root).map((p) => p.id)} />
