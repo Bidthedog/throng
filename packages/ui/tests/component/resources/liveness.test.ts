@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THRONG_THEME } from '@throng/core';
 import { MonitorApp } from '../../../src/renderer/resources/monitor-app.js';
 import { __resetSession } from '../../../src/renderer/resources/monitor-session.js';
@@ -19,6 +19,13 @@ import { installResourcesBridge, type ResourcesBridge } from '../helpers/resourc
 import { frame, sampleHierarchy } from '../helpers/resource-fixtures.js';
 
 let bridge: ResourcesBridge;
+
+// The window asks for its body as it mounts, and the line is in the shell too, so every test here can pass before the
+// body has loaded. On a slow macOS runner the file ended mid-import, and each import still waiting was an unhandled
+// rejection that failed the job (run 52354445014). Loaded first, nothing is left waiting.
+beforeAll(async () => {
+  await import('../../../src/renderer/resources/monitor-body.js');
+});
 
 beforeEach(() => {
   bridge = installResourcesBridge(null);

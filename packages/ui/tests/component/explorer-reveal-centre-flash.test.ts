@@ -128,8 +128,9 @@ describe('a revealed file is centred and flashes (#794)', () => {
 
     await waitFor(() => expect(classOf(m.tree, 'f010.md')).toContain('tree-row--flash'));
     expect(classOf(m.tree, 'a.txt')).not.toContain('tree-row--flash');
+    // That it ends, not how fast: the 900 ms flash outlasted 2 s on a loaded macOS runner (run 52354445014).
     await waitFor(() => expect(classOf(m.tree, 'f010.md')).not.toContain('tree-row--flash'), {
-      timeout: 2000,
+      timeout: 10_000,
     });
   });
 });
