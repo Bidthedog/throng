@@ -309,9 +309,11 @@ test('guide screenshots', async () => {
     await shot('attention/attention', async () => {
       const term = win.getByTestId(`terminal-${right}`);
       await term.click();
-      await win.keyboard.type(process.platform === 'win32' ? 'echo \x07\r' : "printf '\\a'\r", { delay: 30 });
-      await win.waitForTimeout(1500);
+      // The bell sounds once the editor has focus: throng raises no mark for the panel you are in, and whether this
+      // window counted as focused used to depend on the desktop the generator ran on.
+      await win.keyboard.type(process.platform === 'win32' ? 'timeout 3 & echo \x07\r' : "sleep 3; printf '\\a'\r", { delay: 30 });
       await win.getByTestId(`editor-${left}`).click();
+      await win.getByTestId(`attention-panel-${right}`).waitFor();
       await win.waitForTimeout(800);
       await snap(win, 'attention', 'see-what-needs-you');
       // 082 FR-173: the same moment shows the Notifications panel the bell raised.
