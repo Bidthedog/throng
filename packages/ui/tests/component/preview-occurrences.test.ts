@@ -79,6 +79,20 @@ function hostWith(html: string): HTMLDivElement {
   return host;
 }
 
+/**
+ * A host holding `lines`, one per line, parsed 500 at a time. jsdom's parse of one long string is quadratic under
+ * parse5 8.1.1 (10,000 paragraphs: 14 s whole, 1 s in parts); the resulting tree is the same.
+ */
+function hostWithLines(lines: readonly string[]): HTMLDivElement {
+  const host = hostWith('');
+  for (let i = 0; i < lines.length; i += 500) {
+    const part = document.createElement('div');
+    part.innerHTML = (i === 0 ? '' : '\n') + lines.slice(i, i + 500).join('\n');
+    host.append(...part.childNodes);
+  }
+  return host;
+}
+
 interface Opts {
   panelId?: string;
   enabled?: () => boolean;
@@ -256,8 +270,9 @@ describe('the setting (FR-019)', () => {
  */
 describe('cost on a 10,000-line rendered document (Principle XII, SC-005)', { tags: ['regression'] }, () => {
   it('the frame completes well inside 100 ms, and the handler only schedules', () => {
-    const html = Array.from({ length: 10_000 }, (_, i) => (i % 4 === 0 ? `<p>needle ${i} and needle again</p>` : `<p>plain line ${i}</p>`)).join('\n');
-    const host = hostWith(html);
+    const host = hostWithLines(
+      Array.from({ length: 10_000 }, (_, i) => (i % 4 === 0 ? `<p>needle ${i} and needle again</p>` : `<p>plain line ${i}</p>`)),
+    );
     const requested = vi.fn(requestFrame);
     const o = createPreviewOccurrences({
       host: () => host,
