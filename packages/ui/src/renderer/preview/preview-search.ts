@@ -24,7 +24,7 @@ import { countOf, indexFrom, NO_MATCHES, seedFrom, stepIndex, type MatchModes, t
 import type { BaseSearchController } from '../search/search-controller.js';
 import { setPanelRanges } from './highlight-registry.js';
 import { scrollNodeIntoView } from './node-reveal.js';
-import { buildPreviewTextModel, findPreviewMatches, locate, locateEnd, paintableMatches, searchStart,
+import { buildPreviewTextModel, findPreviewMatches, firstMatch, locate, locateEnd, paintableMatches,
   sourceTextAt, type PreviewTextModel, type TextModelNode } from './preview-search-model.js';
 import type { TextSource } from './text-source.js';
 import { logExpected } from '@throng/core';
@@ -654,8 +654,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       runQuery();
       // The last search's place is not this one's: once the text is read it starts at its own first match.
       if (model.pending === true) lastFrom = null;
-      // From the selection on, round to the start when nothing follows it; -1 with no match.
-      current = indexFrom(matches, searchStart(model));
+      current = firstMatch(model, matches);
       paint();
       revealAndScroll();
       return counted();

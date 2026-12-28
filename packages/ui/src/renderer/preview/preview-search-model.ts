@@ -25,7 +25,7 @@
  * real body and a test hands it a plain object tree.
  */
 import { Text as CodeMirrorText } from '@codemirror/state';
-import { editorMatches, type Match, type MatchModes } from '@throng/core';
+import { editorMatches, indexFrom, type Match, type MatchModes } from '@throng/core';
 import { logExpected } from '@throng/core';
 import { MATH_TYPESET_ATTRIBUTE } from './math-host.js';
 import { textSourceOf, type TextSource } from './text-source.js';
@@ -292,8 +292,8 @@ export function sourceTextAt(model: PreviewTextModel, offset: number): { source:
   return null;
 }
 
-/** Where a new search starts in the model: at the first source's own start (a grid's selection), else at the beginning. */
-export function searchStart(model: PreviewTextModel): number {
+/** Where the text a new search looks through first starts in the model: at the first source's own start (a grid's selection), else at the beginning. */
+function searchStart(model: PreviewTextModel): number {
   for (const entry of model.entries) {
     if (entry.source === undefined) continue;
     const { keys, starts } = entry.block;
@@ -310,6 +310,26 @@ export function searchStart(model: PreviewTextModel): number {
     return lo === keys.length ? entry.to : entry.from + starts[lo]!;
   }
   return 0;
+}
+
+/**
+ * The match a new search shows first: the first in what is selected, else the first from the selection's start on, round
+ * to the first of all when nothing follows it; -1 with no match.
+ */
+export function firstMatch(model: PreviewTextModel, matches: Match[]): number {
+  const first = indexFrom(matches, searchStart(model));
+  const entry = model.entries.find((e) => e.source !== undefined);
+  if (first < 0 || entry?.source?.selected === undefined) return first;
+  const { source, block, from, to } = entry;
+  // Both the matches and the block's texts ascend, so one pass over each finds the text every match is in.
+  let k = 0;
+  for (let i = first; i < matches.length && matches[i]!.from < to; i++) {
+    const rel = matches[i]!.from - from;
+    if (rel < 0) continue;
+    while (k + 1 < block.starts.length && block.starts[k + 1]! <= rel) k += 1;
+    if (source.selected!(block.keys[k]!)) return i;
+  }
+  return first;
 }
 
 /** The first index in `matches` (sorted by `from`) whose `from` is at or after `offset`. */

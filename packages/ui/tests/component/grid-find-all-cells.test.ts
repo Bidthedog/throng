@@ -465,13 +465,45 @@ describe('a search starts from the selection', () => {
     expect(currentOf(g)).toBe(1);
   });
 
-  it('starts at the first cell of a selected row, and of a selected column', () => {
+  const pickColumn = (g: ReturnType<typeof mountGrid>, c: number): void => pick(g.root.querySelector(`[data-grid-colheader][data-col="${c}"]`)!);
+
+  it('starts at the first cell of a selected row', () => {
     const g = mountGrid(NEEDLES);
     pick(cellAt(g, 4, 3));
     pick(g.root.querySelector('[role="rowheader"][data-row="4"]')!);
     expect(currentOf(g)).toBe(3);
-    pick(g.root.querySelector('[data-grid-colheader][data-col="3"]')!);
+  });
+
+  it('finds a selected column’s own first match, past matches in the rows above it, then goes on from there', () => {
+    const g = mountGrid(NEEDLES);
+    pickColumn(g, 3);
+    expect(currentOf(g)).toBe(4);
+    expect(g.controller.findNext().current).toBe(5);
+    pickColumn(g, 2);
+    expect(currentOf(g)).toBe(5);
+  });
+
+  it('starts at the top of a selected column that has no match', () => {
+    const g = mountGrid(NEEDLES);
+    pickColumn(g, 4);
     expect(currentOf(g)).toBe(1);
+  });
+
+  it('finds a selected column’s name before its cells, and no other column’s', () => {
+    const g = mountGrid(NEEDLES, { columnHeader: (c) => (c === 0 || c === 3 ? 'needle name' : `h${c}`) });
+    pickColumn(g, 3);
+    expect(currentOf(g)).toBe(2);
+    pickColumn(g, 2);
+    expect(currentOf(g)).toBe(7);
+  });
+
+  it('finds the first match inside a selected block before one beside it', () => {
+    const g = mountGrid(NEEDLES);
+    fireEvent.mouseDown(cellAt(g, 2, 2), { button: 0 });
+    fireEvent.mouseUp(window);
+    fireEvent.mouseDown(cellAt(g, 5, 3), { button: 0, shiftKey: true });
+    fireEvent.mouseUp(window);
+    expect(currentOf(g)).toBe(4);
   });
 
   it('starts each change of the search there, and leaves Next and Previous alone when the selection moves', () => {

@@ -650,10 +650,11 @@ focus lands on the target, then presses the way back.
   does not move Find: Next and Previous go on from the current match. Refines 073 FR-004's ellipsis. Maintainer,
   2026-12-20.
 - **FR-115**: A new search in a CSV or spreadsheet grid MUST start from the selection: the first match shown is the first in
-  or after the selected cell, or the first cell of the selected row, column or block, and past the last match it goes round
-  to the first. Opening Find, typing in it and changing its options each start a search. Next and Previous go on from the
+  the selected cell, row, column (its name, then its cells) or block, whatever matches in the rows above it lie outside the
+  selection. With none in it, the first match after its first cell shows, and past the last match it goes round to the
+  first. Opening Find, typing in it and changing its options each start a search. Next and Previous go on from the
   current match, wherever the selection has moved. From the sheet's first cell its column names are searched first.
-  Maintainer, 2026-12-20.
+  Maintainer, 2026-12-20; a match inside a selected column or block first, 2026-12-28.
 - **FR-116**: A Refresh MUST NOT move any preview, however often it is asked for, at any zoom, and whenever what it reloads
   arrives. A redraw because the file changed keeps the place the same way. The reader, or anything that moves the view,
   ends the hold. Maintainer, 2026-12-20.

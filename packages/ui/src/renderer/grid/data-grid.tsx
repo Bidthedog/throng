@@ -913,12 +913,22 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         const node = findState.current.wrap && match.index >= findState.current.heads ? undefined : drawnMap().get(match.index);
         if (node !== undefined) putBackText.current = showInCell(node, match.from, match.to);
       },
-      // The first cell of the selection: the selected cell, or a selected row's or column's first. From the sheet's first
-      // cell the whole sheet is ahead, its column names included.
+      // The first cell of the selection: the selected cell, or a selected row's or block's first; a selected column starts
+      // at its name. From the sheet's first cell the whole sheet is ahead, its column names included.
       startAt: () => {
-        const { heads: h, colCount: cc } = findState.current;
+        const { heads: h, colCount: cc, rowCount: rc } = findState.current;
         const { top, left } = rangeOf(selRef.current, cc);
+        const columns = selectedColumns(selRef.current, rc, cc);
+        if (columns !== null) return columns.left;
         return top === 0 && left === 0 ? 0 : h + top * cc + Math.min(left, cc);
+      },
+      selected: (index) => {
+        const { heads: h, colCount: cc, rowCount: rc } = findState.current;
+        const range = rangeOf(selRef.current, cc);
+        if (index >= h) return inRange(range, Math.floor((index - h) / cc), (index - h) % cc);
+        const columns = selectedColumns(selRef.current, rc, cc);
+        if (columns !== null) return index >= columns.left && index <= columns.right;
+        return range.top === 0 && range.left === 0;
       },
       onDrawn: (listener) => {
         drawListeners.current.add(listener);
