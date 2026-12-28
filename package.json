@@ -1,6 +1,6 @@
 {
   "name": "throng",
-  "version": "1.0.0-beta5",
+  "version": "1.0.0-rc1",
   "private": true,
   "description": "throng — the IDE for people who direct agents and review their work",
   "author": "Christopher Sebok",
