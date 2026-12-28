@@ -33,12 +33,23 @@ What changed in each release of throng, written for someone deciding whether to 
 
 - `Ctrl+F5` (`Shift+Cmd+F5` on macOS) refreshes the focused preview, as the Refresh row on its title menu does, and
   the row shows the key. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#849](https://github.com/Bidthedog/throng/issues/849))
+- **Caret Selection Mode** (`Ctrl+Shift+M`, `Shift+Cmd+M` in a preview on macOS) puts a text caret in a terminal or a Markdown, PDF or HTML preview, so you can select and copy its text from the keyboard. ([guide](https://throng-ide.com/guide/previews/#copy-from-a-preview), [#442](https://github.com/Bidthedog/throng/issues/442))
+- A terminal has a **Copy** key, `Ctrl+Shift+C` (`Cmd+C` on macOS), and a **Links** submenu that opens any link on screen. ([guide](https://throng-ide.com/guide/terminals/#follow-links-in-terminal-output), [#442](https://github.com/Bidthedog/throng/issues/442))
+- The Help window, sub-workspace windows, workbook sheets, grid rows and columns, and the panning of diagrams and pictures all work from the keyboard. ([guide](https://throng-ide.com/guide/layout/#move-around-with-the-keyboard), [#442](https://github.com/Bidthedog/throng/issues/442))
+- **Move Left** and **Move Right** on a tab's menu, and **Move Up** and **Move Down** on a project's or sub-workspace's, reorder them without dragging. ([guide](https://throng-ide.com/guide/layout/#add-rename-reorder-and-close-tabs), [#442](https://github.com/Bidthedog/throng/issues/442))
+- The status bar always shows the state of throng's background service: green, yellow while it is slow, red when it cannot be reached. Red is a button that restarts it. ([guide](https://throng-ide.com/guide/troubleshooting/#the-background-service-has-stopped), [#860](https://github.com/Bidthedog/throng/issues/860))
+- **Open In** can send a file to a new tab or any other tab, as an editor or as a preview. ([guide](https://throng-ide.com/guide/files/#open-a-file))
+- With Synchronise Scrolling on, clicking a line in an editor flashes it and its content in the preview, and clicking a row in a CSV preview flashes its line in the editor. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step))
+- `Ctrl+click` (`Cmd+click` on macOS) on a scrollbar jumps to that place. ([guide](https://throng-ide.com/guide/layout/#scroll-with-the-scrollbars), [#862](https://github.com/Bidthedog/throng/issues/862))
 
 ### Changed
 
 - Clicking a panel's ✕ leaves focus where it was, so the File Explorer keeps its selection when you close a panel from it ([guide](https://throng-ide.com/guide/layout/#close-a-panel)).
 - A Markdown or HTML preview redraws an image it shows when the image file changes, appears or is deleted on disk,
   and you keep your place. Refresh reloads a Markdown preview's images too. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#848](https://github.com/Bidthedog/throng/issues/848))
+- While the background service cannot be reached, throng disables every control that needs it instead of letting the action fail. They come back, and your projects and sub-workspaces reload, once it answers. ([guide](https://throng-ide.com/guide/troubleshooting/#the-background-service-has-stopped), [#860](https://github.com/Bidthedog/throng/issues/860))
+- Find in a CSV or spreadsheet preview starts in the selected cell, row, column or block, brings each match to the middle of the view, and shows it inside a column too narrow for the whole text. ([guide](https://throng-ide.com/guide/finding/#find-in-a-preview-or-a-terminal))
+- Dragging the edge of one selected column in a CSV or spreadsheet sizes them all. ([guide](https://throng-ide.com/guide/csv-and-spreadsheets/#set-column-widths-and-edit-long-cells))
 
 ### Fixed
 
@@ -69,6 +80,12 @@ What changed in each release of throng, written for someone deciding whether to 
 - A PDF preview that reloads while you scroll it draws every page from the new file. A page could stay blank before. ([#853](https://github.com/Bidthedog/throng/issues/853))
 - With Auto Save on, closing a window no longer brings back a file you deleted while an editor had it open. Only
   Save or Save As writes it back. ([#883](https://github.com/Bidthedog/throng/issues/883))
+- Find in a PDF preview counts every match at once and wraps to the true first and last match, however long the PDF. ([guide](https://throng-ide.com/guide/finding/#find-in-a-preview-or-a-terminal))
+- Following a link to a path that does not exist shows a notice. It could open the parent folder, or your home folder on Linux and macOS. ([guide](https://throng-ide.com/guide/terminals/#follow-links-in-terminal-output), [#845](https://github.com/Bidthedog/throng/issues/845))
+- Restarting the background service works when an earlier throng left it frozen. ([guide](https://throng-ide.com/guide/troubleshooting/#the-background-service-has-stopped), [#860](https://github.com/Bidthedog/throng/issues/860))
+- Refresh, a file changing on disk and resizing a panel no longer move your place in a PDF or Markdown preview. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#849](https://github.com/Bidthedog/throng/issues/849))
+- Dragging a CSV or spreadsheet scrollbar no longer shows an empty grid, and dragging a selection past the edge keeps scrolling.
+- Notifications no longer cover the status bar, and one you expand in the Notifications panel grows downwards.
 
 ## 1.0.0-beta5 — 2026-12-09
 
