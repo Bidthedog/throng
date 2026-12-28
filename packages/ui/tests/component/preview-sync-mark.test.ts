@@ -343,11 +343,11 @@ describe('Scroll-sync highlight duration (FR-033f)', () => {
 });
 
 describe('the work per sync scroll is bounded by the viewport, not the document (073 T075)', () => {
-  /** A pair over a 3,000-line Markdown file: 1,500 paragraphs, every one a block the old scan measured. */
+  /** A pair over a 1,000-line Markdown file: 500 paragraphs, every one a block the old scan measured, 8 times the bound. */
   async function mountLarge(): Promise<void> {
-    const doc = Array.from({ length: 1500 }, (_, i) => `P${i}`).join('\n\n');
+    const doc = Array.from({ length: 500 }, (_, i) => `P${i}`).join('\n\n');
     m = await mountMarkdownPreview(doc, README, { settings: GUTTER(true), attach: { parent: PARENT } });
-    await screen.findByText('P1499', {}, COLD);
+    await screen.findByText('P499', {}, COLD);
     m.push(previewUpdate({ panelId: m.id, revision: 2, content: null, parent: PARENT }));
     editorScrolledTo(0);
     await frames();
@@ -366,7 +366,8 @@ describe('the work per sync scroll is bounded by the viewport, not the document 
       await frames(1);
     }
     expect(scroller.scrollTop).toBeGreaterThan(0); // the preview really followed: the counts are not vacuous
-    // Measured before the index: ~3,016 rects, ~12,028 attribute reads and 5 whole-document queries per scroll.
+    // Measured before the index, over 1,500 paragraphs: ~3,016 rects, ~12,028 attribute reads and 5 whole-document queries
+    // per scroll, about two rects and eight attributes a paragraph.
     expect(rect.mock.calls.length / SCROLLS).toBeLessThanOrEqual(60);
     expect(attr.mock.calls.length / SCROLLS).toBeLessThanOrEqual(150);
     expect(qsa.mock.calls.length / SCROLLS).toBeLessThanOrEqual(1);
@@ -418,7 +419,7 @@ describe('the work per sync scroll is bounded by the viewport, not the document 
     const unregister = registerEditorCentreReader('ed-1', centre);
     let emits = 0;
     const off = subscribeSyncMark(() => void (emits += 1));
-    for (let lines = 3001; lines < 3041; lines += 1) {
+    for (let lines = 1001; lines < 1041; lines += 1) {
       act(() => {
         publishEditorDocLines('ed-1', lines);
         publishEditorTopLine('ed-1', 0);

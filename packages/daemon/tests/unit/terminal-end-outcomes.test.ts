@@ -98,7 +98,16 @@ function makeService(lock: { acquire(path: string): Promise<{ path: string }>; r
   return { host, service, call, attach, sessions, exits };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/**
+ * Run out the grace a forced end gives its host to report the exit. The scripted host reports none after `forceEnd`, so
+ * each test that forces an end would wait all of it: two real seconds, which these spend on a fake clock.
+ */
+const graceRunsOut = () => vi.advanceTimersByTimeAsync(END_SETTLE_GRACE_MS + 10);
 
 describe('051 FR-003 / FR-005 — terminal.kill', () => {
   it('acknowledges before the end settles, then reports a successful end as user-initiated', async () => {
@@ -189,15 +198,17 @@ describe('051 FR-002 / FR-005 — terminal.killAll reports outcomes', () => {
   });
 
   it('with escalate (Terminate all), a failed end is forced, and only survivors are reported', async () => {
+    vi.useFakeTimers();
     const { host, call, attach } = makeService();
     await attach('a');
     await attach('b');
     const [a, b] = host.started.map((h) => h.pid);
     host.survivors = [];
     const result = call('terminal.killAll', { escalate: true });
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
     host.fail(a!);
     host.succeed(b!);
+    await graceRunsOut();
     await expect(result).resolves.toEqual({ killed: ['a', 'b'], failed: [] });
     expect(host.forceEnds).toEqual([a]);
   });
@@ -365,15 +376,17 @@ describe('051 FR-011 — busy decisions and ending sessions', () => {
 
 describe('051 FR-015 / FR-015a — shutdown', () => {
   it('ends every session concurrently, escalates any that fail, and never reattaches one', async () => {
+    vi.useFakeTimers();
     const { host, service, attach } = makeService();
     await attach('a');
     await attach('b');
     const [a, b] = host.started.map((h) => h.pid);
     const done = service.shutdown();
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(host.endCalls.sort()).toEqual([a, b].sort());
     host.succeed(a!);
     host.fail(b!);
+    await graceRunsOut();
     await done;
     expect(host.forceEnds).toEqual([b]);
   });
@@ -444,13 +457,15 @@ describe('051 FR-015 / FR-015a — shutdown', () => {
   });
 
   it('escalates an end that was already in flight when shutdown began, if it then fails', async () => {
+    vi.useFakeTimers();
     const { host, service, call, attach } = makeService();
     await attach('a');
     const a = host.started[0]!.pid;
     await call('terminal.kill', { panelId: 'a' });
     const done = service.shutdown();
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
     host.fail(a);
+    await graceRunsOut();
     await done;
     expect(host.forceEnds).toEqual([a]);
   });

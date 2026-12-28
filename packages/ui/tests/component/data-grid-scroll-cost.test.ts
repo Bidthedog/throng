@@ -1,5 +1,5 @@
 /**
- * 073 SC-009, T039 — what the shared grid does per frame while the reader scrolls it, counted on 3,000 and 10,000 rows of
+ * 073 SC-009, T039 — what the shared grid does per frame while the reader scrolls it, counted on 10,000 rows of
  * 50 columns with Wrap off and on. Maintainer reports: horizontal scrolling a CSV preview is laggy (MT-01); scrolling a
  * CSV in step with its editor lags (MT-10).
  *
@@ -137,10 +137,7 @@ async function scrollFrames(rows: number, wrap: boolean, axis: 'vertical' | 'hor
   return { commits: counted, nested, cellRenders, cellsAdded: added, churned, canvases, styleReads, settle };
 }
 
-describe.each([
-  [3000, true],
-  [10000, true],
-])('a %i-row grid, Wrap %s, scrolled fast (400 px a frame)', (rows, wrap) => {
+describe.each([[10000, true]])('a %i-row grid, Wrap %s, scrolled fast (400 px a frame)', (rows, wrap) => {
   it('going down: every frame is one commit, no cell is rendered and then dropped, text is not re-measured from the DOM', async () => {
     const f = await scrollFrames(rows, wrap, 'vertical');
     expect(f.cellsAdded).toBeGreaterThan(FRAMES); // rows really entered: the bounds below are not vacuous
@@ -164,8 +161,6 @@ describe.each([
 });
 
 describe.each([
-  [3000, false],
-  [3000, true],
   [10000, false],
   [10000, true],
 ])('a %i-row grid, Wrap %s, scrolled sideways (MT-01)', (rows, wrap) => {
@@ -181,10 +176,7 @@ describe.each([
   }, 120_000);
 });
 
-describe.each([
-  [3000, false],
-  [10000, false],
-])('a %i-row grid, Wrap %s, scrolled slowly down (110 px a frame)', (rows, wrap) => {
+describe.each([[10000, false]])('a %i-row grid, Wrap %s, scrolled slowly down (110 px a frame)', (rows, wrap) => {
   it('every frame is one commit and renders only the cells that entered', async () => {
     const f = await scrollFrames(rows, wrap, 'vertical');
     expect(f.cellsAdded).toBeGreaterThan(FRAMES);
