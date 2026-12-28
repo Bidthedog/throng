@@ -49,6 +49,11 @@ export interface TextSource {
   showMatch(match: { index: number; from: number; to: number } | null): void;
   /** The index of the text a new search starts at: the first match in it or after it is the first one shown. */
   startAt(): number;
+  /**
+   * Whether text `index` is in what is selected: a new search shows the first match in a selected text before any other
+   * after `startAt`. A selected column's texts are not side by side in reading order. Absent, the start alone decides.
+   */
+  selected?(index: number): boolean;
   /** Called after each redraw that changes which texts are drawn. Returns the call that removes the listener. */
   onDrawn(listener: () => void): () => void;
 }
