@@ -447,7 +447,8 @@ test('a remembered directory that has gone is reported in the panel, and is not 
  * The panel has to RE-ATTACH while the daemon is dead. Switching projects would be the obvious way
  * and cannot be: that is itself an RPC, so it fails before any panel re-attaches. A tab switch is
  * renderer-local — it unmounts and remounts the panel — so it reaches the attach path with no daemon
- * needed to get there.
+ * needed to get there. The tab to switch from is made while the daemon is up: New tab is refused once it
+ * is down (#860).
  */
 test('a terminal keeps its configuration when the daemon is gone, not just when a folder is', { tag: ['@extended', '@terminal', '@reserve:runtime'] }, async () => {
   skipIfElevated();
@@ -477,6 +478,13 @@ test('a terminal keeps its configuration when the daemon is gone, not just when 
           })
           .toBe(true);
 
+        // A second tab, showing, so the terminal's panel is unmounted and a click on its tab mounts it again.
+        await win.getByTestId('tab-add').click();
+        const chips = win.getByTestId('tab-strip').locator('.tab-chip');
+        await expect(chips).toHaveCount(2, { timeout: 20_000 });
+        await win.keyboard.press('Enter');
+        await expect(win.getByTestId(`terminal-${pid}`)).toHaveCount(0, { timeout: 20_000 });
+
         // ── Kill the daemon, and confirm the app noticed. ──────────────────────────────────────
         const daemon = await daemonPid(pipeName);
         expect(daemon).toBeGreaterThan(0);
@@ -484,10 +492,8 @@ test('a terminal keeps its configuration when the daemon is gone, not just when 
         await expect(win.getByTestId('daemon-error')).toHaveCount(1, { timeout: 30_000 });
 
         // ── Force a re-attach with the daemon dead. ────────────────────────────────────────────
-        await win.getByTestId('tab-add').click();
-        const chips = win.getByTestId('tab-strip').locator('.tab-chip');
-        await expect(chips).toHaveCount(2, { timeout: 20_000 });
         await chips.first().click();
+        await expect(win.getByTestId(`panel-${pid}`)).toBeVisible({ timeout: 20_000 });
         await expect(win.getByTestId(`panel-type-form-${pid}`)).toHaveCount(0, { timeout: 20_000 });
 
         /**
