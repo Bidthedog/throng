@@ -22,7 +22,8 @@ So: never end a turn mid-release to report progress or ask. A one-line progress 
 step. The long wait is the tag's `release.yml` run, which runs the full pipeline before it publishes: one
 blocking watch, and a `PushNotification` only for the final result or a stop.
 
-**The tag's run is the release's full pipeline. Nothing runs it before the tag.** The release PR merges on
+**The tag's run is the release's full pipeline. Nothing runs it on the release branch.** The preflight wants the head of
+master proved by a full pipeline already, so the tag's run has only the release's own commits to fault. The release PR merges on
 its own PR CI (`CI verdict`), exactly as any PR does: a PR never waits on a run it cannot see. The tag is
 then cut and watched. A tag stays disposable until its run has built, tested, verified **and published**:
 a run that fails before `publish` is fixed through an ordinary PR, the tag is deleted, and the same
@@ -69,7 +70,7 @@ How prerelease suffixes are compared and published: [references/versioning.md](r
 ## The shape of it
 
 ```
-preflight → branch → dependency sweep (own commit) → CHANGELOG → version bump → docs and guide
+preflight (master's head proved by a full pipeline) → branch → dependency sweep (own commit) → CHANGELOG → version bump → docs and guide
   → test-suite audit → local checks → commit → PR (CI verdict) → merge → tag
   → release.yml (on-master → full pipeline: every test, package, reconcile, verify every combination,
   coexistence, render body → sign → publish → repositories) → target milestone's description
@@ -95,10 +96,14 @@ node scripts/release-preflight.mjs   # exit 0, or a line for each thing to fix
 
 - **Every line `release-preflight` prints is yours to fix, before the version is settled. Do not ask.**
   Exit 2 means it could not read the facts: an outside fault, retried once.
-  - `[master]` is a red latest full pipeline on master, a green only on a re-run, or an open
+  - `[master]` is a red latest full pipeline on master, a green only on a re-run, a green of a commit older than
+    master's head when a file CI reads has changed since, or an open
     "Nightly pipeline failed on master" issue. Treat it as a [failure to fix](#12-fix-and-go-again); a
-    flake gets a real fix, with the issue closed by its PR. Then `gh workflow run pipeline.yml --ref master`,
+    flake gets a real fix, with the issue closed by its PR. Then `gh workflow run pipeline.yml --ref master -f run_to_completion=true`,
     wait for it (a full green run on master's head closes the issue), and run the preflight again.
+    **Always run it to completion.** A pull request runs only the E2E specs it changes, on Linux, so what a merge breaks
+    elsewhere first shows in a full run, and a tag's run stops at the first failure it meets: 1.0.0-rc1 met them
+    one at a time and needed five tags. Fix everything the run lists, then prove master again.
   - `[environment]` means the `release` Environment drifted from its required shape: no required
     reviewers, deployments from `v*` tags only. Apply it yourself: `PUT`
     `repos/{owner}/{repo}/environments/release` with no reviewers and `custom_branch_policies: true`,
@@ -466,7 +471,7 @@ cancels the run.
    `artifact-set.mjs list --combinations --json`.
 3. **Build the release artifacts** `build-installer` — `npm run package`, then
    `artifact-set.mjs reconcile`, which fails in **both** directions: a declared artifact that was not
-   built, and a built artifact nobody declared. Four uploads (`throng-setup`, `throng-msi`,
+   built, and a built artifact nobody declared. Four uploads, the Windows roles (`throng-setup`, `throng-msi`,
    `throng-portable`, `throng-archive`); a guard step fails if the declared roles and the uploads
    differ. ~5 min.
 4a. **Build the Linux packages** `build-linux` and **Verify `deb`/`rpm`/`tarball`** `verify-linux` ×3 —
@@ -501,11 +506,13 @@ cancels the run.
 clean machines, with a throwaway key. What it proves: [`docs/releasing.md`](../../../docs/releasing.md#the-package-repositories).
 
 **What a passing verdict looks like**, so a skipped check is not mistaken for a clean one. The
-vocabulary is 19 steps. Applicable counts: `setup-user` **15**, `msi-user` **15**, `setup-machine`
-**18**, `msi-machine` **17**, `portable`, `archive` and `tarball` **8** (11 `not-applicable`), `deb` and `rpm` **13** (6 `not-applicable`). The coexistence
+vocabulary is 21 steps, and every verdict but coexistence lists all of them. Applicable counts: `setup-user` **15**, `msi-user` **15**, `setup-machine`
+**18**, `msi-machine` **17**, `portable`, `archive` and `tarball` **8** (13 `not-applicable`), `deb` and `rpm` **13** (8 `not-applicable`),
+`dmg-current` and `dmg-previous` **13**, `macarchive-current` and `macarchive-previous` **12**. The coexistence
 verdict has **5** copies and **7** steps, all `passed`. `second-account` and `not-elevated-launch` are expected to read
 `unproven` on hosted runners — the GUI half is never attempted there, and the runner's desktop is high integrity; the daemon half carries the
-proof, and both gaps are listed in the body. Any other shape deserves a look: a `not-applicable` on an
+proof. `gatekeeper-first-launch` reads `unproven` on the four macOS verdicts, because no hosted runner can click Open
+Anyway. All of these gaps are listed in the body. Any other shape deserves a look: a `not-applicable` on an
 installer combination, `unproven` on any other step, or fewer results than the counts above is a
 check that did not run.
 
@@ -514,7 +521,7 @@ gh run download <tag-run-id> --pattern 'verdict-*' --dir <scratch>
 gh run download <tag-run-id> --name release-body --dir <scratch>
 ```
 
-Those carry the ten verdicts and `release-body-preview.md`. Read them when a job fails, and summarise
+Those carry the fourteen verdicts (six Windows, three Linux, four macOS, coexistence) and `release-body-preview.md`. Read them when a job fails, and summarise
 them in the final report.
 
 The declared roles are listed in
@@ -559,7 +566,7 @@ gh release view v<version> --json name,isPrerelease,assets,publishedAt \
 
 Confirm, and report:
 
-- seven assets attached (setup, MSI, portable, archive, `.deb`, `.rpm`, `.tar.gz`), named for this version, plus the
+- nine assets attached (setup, MSI, portable, archive, `.deb`, `.rpm`, `.tar.gz`, `.dmg`, macOS `.zip`), named for this version, plus the
   `throng-repo-index-<version>.tar.gz` bundle, which is not part of the declared set;
 - `isPrerelease: true` for any version carrying a suffix;
 - `https://throng-ide.com/apt/dists/<channel>/InRelease` names this version's channel, and its `Packages` this version;

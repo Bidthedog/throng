@@ -2,7 +2,7 @@
 
 What verification proves, the verdict model, what each artifact costs to start, and how to run it on
 a developer machine without mistaking the harness for the product. What a *passing* verdict looks
-like on a real release run is in [`SKILL.md`](../SKILL.md) step 10.
+like on a real release run is in [`SKILL.md`](../SKILL.md) step 11.
 
 ## Linux
 
@@ -72,7 +72,7 @@ has `%APPDATA%\throng` (pass `--allow-dirty-profile` to override, locally only).
 ## A step has four outcomes, not two
 
 `passed`, `failed`, **`not-applicable`**, and **`unproven`**. `unproven` is allowed for exactly two
-steps. `second-account`'s GUI half — the hosted runner cannot be assumed to give a second account an
+steps on Windows, and for the one macOS step named above. `second-account`'s GUI half — the hosted runner cannot be assumed to give a second account an
 interactive desktop, so that half is never attempted and its daemon half carries the proof. `not-elevated-launch`, only while the runner's desktop (explorer.exe) is above medium integrity, as a hosted runner's is with UAC disabled. Any other
 step reporting `unproven` is treated as `failed`. An `unproven` passes the gate but is named in the job
 summary and in the release body, every run.
