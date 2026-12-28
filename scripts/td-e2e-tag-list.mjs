@@ -5,10 +5,13 @@
 // list instead, passes with no tests, and names each test the way its JUnit reporter does: the describe titles and the
 // test title joined by " › ", with the file relative to the repository root.
 //
+// The `e2e` tag is the layer itself, which td takes a test's time cap from: every spec file, though no test carries it.
+//
 // Usage: node scripts/td-e2e-tag-list.mjs <tag>      (the tag without its @, as td's tag.names maps it)
 import { spawnSync } from 'node:child_process';
 import { relative, resolve } from 'node:path';
 import { isMain } from './is-main.mjs';
+import { layerFiles, layerTagOf } from './td-vitest-tag-list.mjs';
 
 /** Flatten Playwright's JSON report into `{ name, file }`, file relative to `repoRoot`. */
 export function testsFromReport(report, repoRoot) {
@@ -30,6 +33,10 @@ function main() {
   if (!tag) {
     console.error('usage: node scripts/td-e2e-tag-list.mjs <tag>');
     process.exit(64);
+  }
+  if (tag === layerTagOf('e2e')) {
+    process.stdout.write(`${JSON.stringify(layerFiles('e2e'))}\n`);
+    return;
   }
   const res = spawnSync('npx', ['playwright', 'test', '--list', '--reporter=json', '--pass-with-no-tests', '--grep', `@${tag}\\b`], {
     encoding: 'utf8',

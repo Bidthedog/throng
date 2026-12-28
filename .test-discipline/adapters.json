@@ -22,7 +22,7 @@
         "term": "{tag}",
         "not": "!",
         "and": " && ",
-        "list": "npx vitest list --project unit --project unit-isolated --json --tags-filter={tag}"
+        "list": "node scripts/td-vitest-tag-list.mjs unit {tag}"
       },
       "benched": { "env": "TD_BENCHED", "annotate": "test('name', { tags: ['benched'], skip: process.env.TD_BENCHED !== '1' }, fn)" },
       "idFrom": { "file": "classname-as-path" },
@@ -54,7 +54,7 @@
         "term": "{tag}",
         "not": "!",
         "and": " && ",
-        "list": "npx vitest list --project component --json --tags-filter={tag}"
+        "list": "node scripts/td-vitest-tag-list.mjs component {tag}"
       },
       "benched": { "env": "TD_BENCHED", "annotate": "test('name', { tags: ['benched'], skip: process.env.TD_BENCHED !== '1' }, fn)" },
       "idFrom": { "file": "classname-as-path" },
@@ -85,7 +85,7 @@
         "term": "{tag}",
         "not": "!",
         "and": " && ",
-        "list": "npx vitest list --project integration --json --tags-filter={tag}"
+        "list": "node scripts/td-vitest-tag-list.mjs integration {tag}"
       },
       "benched": { "env": "TD_BENCHED", "annotate": "test('name', { tags: ['benched'], skip: process.env.TD_BENCHED !== '1' }, fn)" },
       "idFrom": { "file": "classname-as-path" },
@@ -116,7 +116,7 @@
         "term": "{tag}",
         "not": "!",
         "and": " && ",
-        "list": "npx vitest list --project contract --json --tags-filter={tag}"
+        "list": "node scripts/td-vitest-tag-list.mjs contract {tag}"
       },
       "benched": { "env": "TD_BENCHED", "annotate": "test('name', { tags: ['benched'], skip: process.env.TD_BENCHED !== '1' }, fn)" },
       "idFrom": { "file": "classname-as-path" },
