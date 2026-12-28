@@ -91,8 +91,16 @@ const scrolls = (): Element[] => vi.mocked(Element.prototype.scrollIntoView).moc
 /** What Find has painted: each highlighted text, and which of them is the current match. */
 let painted: { texts: string[]; current: string | null } = { texts: [], current: null };
 
+/**
+ * The elements reported in view and not since reported gone. A real observer reports an element's current state as soon as
+ * it is observed, so a page shown before the body's effect observes it is still reported then; without this the report
+ * reached nobody and the page was never drawn (release run 52362043030, Windows: component).
+ */
+const shownElements = new Set<Element>();
 function near(n: number, isIntersecting: boolean): void {
   const target = pages()[n - 1]!;
+  if (isIntersecting) shownElements.add(target);
+  else shownElements.delete(target);
   for (const o of observers) {
     if (o.targets.includes(target)) o.callback([{ target, isIntersecting } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
   }
@@ -127,6 +135,7 @@ beforeEach(() => {
   read.length = 0;
   laid.length = 0;
   observers.length = 0;
+  shownElements.clear();
   readGate = null;
   unreadable.clear();
   painted = { texts: [], current: null };
@@ -141,6 +150,9 @@ beforeEach(() => {
       }
       observe(el: Element): void {
         this.record.targets.push(el);
+        if (shownElements.has(el)) {
+          setTimeout(() => this.record.callback([{ target: el, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver), 0);
+        }
       }
       unobserve(): void {}
       disconnect(): void {}
@@ -232,7 +244,8 @@ describe('Find in a PDF searches text read when the document opens', () => {
     await mount(3, '0.4');
     act(() => near(1, true));
     await waitFor(() => expect(read).toHaveLength(3));
-    await settle(150);
+    await waitFor(() => expect(pages()[0]!.querySelector('canvas')).toHaveAttribute('data-drawn'));
+    await settle();
     expect(laid).toEqual([]);
     openFind('p1', 'preview');
     act(() => setTerm('p1', 'text of page'));

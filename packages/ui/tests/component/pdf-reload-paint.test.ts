@@ -47,7 +47,14 @@ function fakeDoc(rev: string, pageCount: number): PdfDocument {
   };
 }
 
+/**
+ * The elements reported in view and not since reported gone. A real observer reports an element's current state as soon as
+ * it is observed, so a page shown before the body's effect observes it is still reported then; without this the report
+ * reached nobody and the page was never drawn (release run 52362043030, Windows: component).
+ */
+const shownElements = new Set<Element>();
 function report(element: Element): void {
+  shownElements.add(element);
   for (const o of observers) {
     if (o.targets.includes(element)) o.callback([{ target: element, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
   }
@@ -74,6 +81,7 @@ const pages = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[
 beforeEach(() => {
   renders.length = 0;
   observers.length = 0;
+  shownElements.clear();
   openPdf.mockReset();
   vi.stubGlobal(
     'IntersectionObserver',
@@ -85,6 +93,9 @@ beforeEach(() => {
       }
       observe(el: Element): void {
         this.record.targets.push(el);
+        if (shownElements.has(el)) {
+          setTimeout(() => this.record.callback([{ target: el, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver), 0);
+        }
       }
       unobserve(): void {}
       disconnect(): void {
