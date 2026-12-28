@@ -111,6 +111,16 @@ async function mountSection(
 
 const withSet = (name: string): Theme => ({ ...THRONG_THEME, iconPack: name });
 
+/** The grid's elements by test id, read once: a `getByTestId` for every icon key searches the whole section each time. */
+function gridByTestId(): (id: string) => HTMLElement {
+  const found = new Map([...screen.getByTestId('icon-grid').querySelectorAll<HTMLElement>('[data-testid]')].map((el) => [el.dataset.testid, el]));
+  return (id) => {
+    const el = found.get(id);
+    if (el === undefined) throw new Error(`no ${id} in the icon grid`);
+    return el;
+  };
+}
+
 afterEach(() => {
   cleanup();
   Reflect.deleteProperty(window, 'throng');
@@ -122,8 +132,9 @@ describe('the default set is a read-only grid (FR-012, FR-027, FR-028, FR-032)',
 
     const cells = screen.getByTestId('icon-grid').querySelectorAll('.icon-cell');
     expect(cells).toHaveLength(ICON_KEYS.length);
+    const inGrid = gridByTestId();
     for (const key of ICON_KEYS) {
-      const cell = screen.getByTestId(`icon-cell-${key}`);
+      const cell = inGrid(`icon-cell-${key}`);
       expect(drawnIcon(cell.querySelector('.icon-cell__icon')), `${key} icon`).toBe(iconMarkup(key));
       expect(cell.querySelector('.icon-cell__name')).toHaveTextContent(key);
       expect(cell.querySelector('.icon-cell__file')).toHaveTextContent(`${key}.svg`);
@@ -135,9 +146,10 @@ describe('the default set is a read-only grid (FR-012, FR-027, FR-028, FR-032)',
     await mountSection();
 
     expect(screen.getByTestId('icon-grid').querySelectorAll('input')).toHaveLength(0);
+    const inGrid = gridByTestId();
     for (const key of ICON_KEYS) {
       for (const id of [`icon-override-${key}`, `icon-reset-${key}`]) {
-        const control = screen.getByTestId(id);
+        const control = inGrid(id);
         expect(control, id).toBeDisabled();
         expect(control).toHaveAttribute('title', 'Select one of your own icon sets to use this');
       }
@@ -486,8 +498,9 @@ describe('each row says Overridden or Default, by file presence alone (FR-027)',
 describe('Override this icon (FR-030, FR-032, FR-033)', () => {
   it('is usable on every row of a user set, as a titled icon control, and greyed out on the default set', async () => {
     await mountSection(withSet('mine'), [userSet('mine')]);
+    const inGrid = gridByTestId();
     for (const key of ICON_KEYS) {
-      const button = screen.getByTestId(`icon-override-${key}`);
+      const button = inGrid(`icon-override-${key}`);
       expect(drawnIcon(button)).toBe(iconMarkup('overrideIcon'));
       expect(button).toHaveAttribute('title', 'Override this icon');
       expect(button).not.toBeDisabled();

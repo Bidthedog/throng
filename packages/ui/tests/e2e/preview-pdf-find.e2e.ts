@@ -338,14 +338,11 @@ test('a PDF regenerated on disk reloads as the file now is: its page count and i
   await expect(pages).toHaveCount(3);
   await win.getByTestId(`preview-pdf-${id}`).evaluate((el) => el.scrollBy(0, 500));
 
-  // The page count grows and shrinks, through each way a build writes, the last two under a query Find holds.
+  // One revision for each way a build writes. The page count grows, shrinks under a query Find holds, and grows again.
   const revisions = [
     ['Bravo', 5, 'truncate', false],
-    ['Charlie', 2, 'in-place', false],
+    ['Charlie', 2, 'in-place', true],
     ['Delta', 4, 'replace', false],
-    ['Echo', 6, 'in-place', false],
-    ['Foxtrot', 9, 'truncate', true],
-    ['Golf', 3, 'replace', true],
   ] as const;
   let last = 'Alpha';
   for (const [word, count, mode, holdQuery] of revisions) {

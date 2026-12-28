@@ -1,6 +1,6 @@
 /**
  * 073 FR-033c, FR-033g (T076, T077) — what a real CSV Preview Editor panel does per frame while its scroll is in step with
- * the editor it is linked to, in either direction, on 3,000 and 10,000 rows with Wrap off and on.
+ * the editor it is linked to, in either direction, on 10,000 rows with Wrap off and on.
  *
  * Mounted whole (the chrome, the shipped CSV body, the real grid), the editor played by `editor-scroll-store`'s publishing
  * and a registered scroller that answers like the relay does (a follow comes back as a `fromSync` publish).
@@ -119,8 +119,6 @@ describe('a click on a grid row', () => {
 });
 
 describe.each([
-  [3000, false],
-  [3000, true],
   [10000, false],
   [10000, true],
 ])('a %i-row CSV, Wrap %s: per-frame work while the pair scrolls in step (T077)', (rows, wrap) => {

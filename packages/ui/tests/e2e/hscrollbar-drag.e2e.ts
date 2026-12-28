@@ -50,7 +50,12 @@ const CSV = [
 ].join('\n');
 const TXT = Array.from({ length: 80 }, (_, i) => `${i} ${'y'.repeat(500)}`).join('\n');
 
-const ZOOMS = [1, 1.1, 1.25, 1.65];
+/*
+ * Two fractional zooms, where the strip took a whole device row. Zooms 1 and 1.65 were here too, and proved nothing these
+ * do not: with the strip's clip removed, and with the thumb's unpainted pixel and the pointer handling removed together,
+ * every one of the four failed; with either of those last two removed alone, none did. Each zoom costs 10 to 20 s a runner.
+ */
+const ZOOMS = [1.1, 1.25];
 // Short enough that a drag from the middle never reaches the end of the content, where a further drag reads as none.
 const DRAG_PX = 30;
 
@@ -288,9 +293,8 @@ async function deadRowsAt(
 }
 
 /*
- * One app for the file, one test per zoom. All four zooms in one test pressed about 160 points and ran past the 60 s
- * test timeout on the hosted Linux and Windows runners (each zoom took 10 to 17 s there, against about 5 locally); a
- * zoom per test keeps every press and gives each its own budget. The file runs in order in one worker
+ * One app for the file, one test per zoom: each zoom presses about 40 points and takes 10 to 20 s on a hosted runner, so
+ * each has its own budget. The file runs in order in one worker
  * (`fullyParallel: false`), and each test sets its own zoom, so none depends on the zoom another left.
  */
 let shared: OpenApp | undefined;
@@ -332,7 +336,7 @@ for (const zoom of ZOOMS) {
     dead.push(...(await deadRows(app, win, 'CSV Preview grid', '[data-testid^="csv-grid-"] .data-grid__scroller')));
     dead.push(...(await deadRows(app, win, 'editor', '.cm-editor .cm-scroller')));
     expect(dead, 'every row in the bottom half of the bar must start a drag, and every point of it hit the scroller').toEqual([]);
-    if (zoom !== 1) return;
+    if (zoom !== ZOOMS[0]) return;
 
     // The strip's clip must not cut off the picker that pops upward out of it: the picker's middle, which sits over
     // the editor's text, takes the pointer.
