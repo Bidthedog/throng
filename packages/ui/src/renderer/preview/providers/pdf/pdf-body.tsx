@@ -813,9 +813,8 @@ export function PdfBody({
       documentText.current = { pages, complete: true };
       const engine = previewEngine(panelId);
       if (engine === null || !hasQueryRef.current) return;
-      const before = engine.currentFrom();
       updateCount(panelId, engine.refresh());
-      if (before === null && isFindShowingOn(panelId) && engine.currentFrom() !== null) engine.scrollToCurrent();
+      if (engine.takeShowWhenRead() && isFindShowingOn(panelId) && engine.currentFrom() !== null) engine.scrollToCurrent();
     });
     return () => {
       cancelled = true;

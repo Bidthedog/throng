@@ -314,6 +314,11 @@ export interface PreviewSearchController extends BaseSearchController {
    */
   scrollToCurrent(): void;
   /**
+   * Whether the reader searched or stepped while the text was still being read, asked once it is: their match is then
+   * brought into view. A document read again behind an open find bar is not that, and keeps the reader's place.
+   */
+  takeShowWhenRead(): boolean;
+  /**
    * 049 FR-013 — the matches currently painted, as text-model offsets in document order. The occurrence tint reads
    * this to leave a range that is a find match to find's own highlight.
    */
@@ -368,11 +373,16 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
   let lastFrom: number | null = null;
   /** The steps asked for (Next +1, Previous -1) while the text was still being read: taken once the matches are known. */
   let queuedSteps = 0;
+  /** The reader searched or stepped while the text was still being read, so its match is to be shown once it is. */
+  let showWhenRead = false;
   /** The count the bar shows: none yet while the text is still being read. */
   const counted = (): SearchCount => (model.pending === true ? { ...NO_MATCHES, pending: true } : countOf(matches, current));
   /** Move the current match by `by`, wrapping at both ends, or keep the step until there are matches to move through. */
   const step = (by: 1 | -1): SearchCount => {
-    if (model.pending === true) queuedSteps += by;
+    if (model.pending === true) {
+      queuedSteps += by;
+      showWhenRead = true;
+    }
     if (matches.length === 0) return counted();
     current = stepIndex(current, matches.length, by);
     paint();
@@ -653,7 +663,8 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       queuedSteps = 0;
       runQuery();
       // The last search's place is not this one's: once the text is read it starts at its own first match.
-      if (model.pending === true) lastFrom = null;
+      showWhenRead = model.pending === true;
+      if (showWhenRead) lastFrom = null;
       current = firstMatch(model, matches);
       paint();
       revealAndScroll();
@@ -691,10 +702,17 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
       modes = nextModes;
       lastFrom = anchor;
       queuedSteps = 0;
+      showWhenRead = false;
       runQuery();
       current = matches.length === 0 ? -1 : indexFrom(matches, anchor ?? 0);
       paint();
       return counted();
+    },
+
+    takeShowWhenRead(): boolean {
+      const wanted = showWhenRead;
+      showWhenRead = false;
+      return wanted;
     },
 
     currentFrom(): number | null {
@@ -707,6 +725,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
 
     markRevealed(range: Range): void {
       queuedSteps = 0;
+      showWhenRead = false;
       term = '';
       matches = [];
       lastFrom = null;
@@ -759,6 +778,7 @@ export function createPreviewSearchController(deps: PreviewSearchDeps): PreviewS
 
     close(opts?: { refocus?: boolean }): void {
       queuedSteps = 0;
+      showWhenRead = false;
       term = '';
       matches = [];
       current = -1;
