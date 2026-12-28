@@ -44,6 +44,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Changed
 
+- A tab you have not opened since its project loaded has its title in italics, in the tab strip and in **Show all tabs**. ([guide](https://throng-ide.com/guide/layout/#use-the-tab-strip), [#905](https://github.com/Bidthedog/throng/issues/905))
 - Clicking a panel's ✕ leaves focus where it was, so the File Explorer keeps its selection when you close a panel from it ([guide](https://throng-ide.com/guide/layout/#close-a-panel)).
 - A Markdown or HTML preview redraws an image it shows when the image file changes, appears or is deleted on disk,
   and you keep your place. Refresh reloads a Markdown preview's images too. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#848](https://github.com/Bidthedog/throng/issues/848))

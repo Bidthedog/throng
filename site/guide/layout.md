@@ -45,7 +45,8 @@ To start again, choose **Clear panel type** from the panel's menu; it goes back 
 
 The tab strip holds the project's tabs, each its own arrangement of panels, and the buttons that manage them.
 
-1. Click a tab to open it. Drag it along the strip to reorder it, and click its ✕ to destroy it.
+1. Click a tab to open it. Drag it along the strip to reorder it, and click its ✕ to destroy it. A title in
+   *italics* is a tab you have not opened since its project loaded: its panels start when you first open it.
 2. Click **New tab** at the end of the strip to add a tab. Drop a panel's header on it to move that panel into a
    new tab.
 3. When there are more tabs than fit, the arrows at each end scroll to the hidden ones, and **Show all tabs** (▾)

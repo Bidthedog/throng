@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -69,6 +70,7 @@ import {
   registerPanelTabResolver,
   restoreAll,
 } from '../workspace/maximise-store.js';
+import { forgetShownTabs, noteShownTabs } from '../workspace/tab-loaded-store.js';
 import type { WorkspaceClient } from './workspace-client.js';
 import { inFlightSavesByProject, registerLayoutFlusher, trackLayoutSave } from './layout-saves.js';
 import { daemonLinkNow, refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
@@ -802,6 +804,19 @@ export function WorkspaceProvider({
    * a tab missing from the layout is kept only while it belongs to ANOTHER project that is still loaded.
    */
   const loadedIds = projectsCtx?.loadedIds;
+  /*
+   * #905 — the tabs shown since each project was loaded. Layout effects, so a tab never paints a frame in the wrong
+   * style. A project is forgotten as it LEAVES the loaded set, after the note above it, so unloading the shown project
+   * cannot leave its last tab recorded.
+   */
+  useLayoutEffect(() => {
+    if (layout) noteShownTabs(layout);
+  }, [layout]);
+  const loadedBefore = useRef(loadedIds);
+  useLayoutEffect(() => {
+    for (const id of loadedBefore.current ?? []) if (loadedIds?.has(id) !== true) forgetShownTabs(id);
+    loadedBefore.current = loadedIds;
+  }, [loadedIds]);
   useEffect(() => {
     if (!layout) return undefined;
     const note = (): void => {
