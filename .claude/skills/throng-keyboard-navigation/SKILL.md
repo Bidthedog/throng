@@ -398,6 +398,13 @@ bar, window controls.
     in the state it implies (`terminal-content-menu.ts`): Copy copies the marked text and leaves, as the mode's copy
     keys do; Paste, Find and a link leave it, keeping the selection, before they act. While the menu is open its keys
     are its own, and Esc closes it and hands focus back with the mode still on.
+33. **The menu key on a button does what a right-click on it does.** A panel title-bar button opens only a menu of its
+    own, by either route: Back and Forward list their side of the history (`navigation/history-menu.ts`), and every other
+    button opens nothing, never the panel title menu behind it. A folded title bar has no arrows, so its Panel actions menu has **Back History…**
+    and **Forward History…** rows.
+34. **An arrow spent from the keyboard hands focus to the other one.** A step that reaches the end of the history disables
+    the arrow it was pressed on, and a disabled button drops focus to the page. `BackForwardButtons` moves it to the
+    other arrow, which is always enabled then. A control that its own action can disable needs the same.
 
 ## Adding something the keyboard must reach
 
@@ -486,6 +493,7 @@ bar, window controls.
 | In an HTML preview's Caret Selection Mode the caret keys moved nothing after a menu closed (a right-click's or the keyboard's), though the mode and the selection were kept | The menu took focus from the page's root, and closing it focused the frame element, which gives the frame's window focus but no element in it (`activeElement` reads `body` either way) | `caretBrowse` focuses the root again, its selection and direction kept, on the frame element's `focus` (`focusKeeping` in `preview/caret-browsing.ts`). Anything editable inside a frame needs the same |
 | A terminal's Select Text stayed on when focus left the terminal, though the code ended it on blur | The textarea's `blur` listener was added before `term.open` had made the textarea, so `term.textarea?.` added nothing | Attach it after `term.open`. Anything listening on xterm's textarea or element is attached after `open` |
 | In Caret Selection Mode the caret was a 1px line in the theme's caret colour, lost on a PDF page, and a terminal's Select Text showed only a selected cell | The mode used the engine's caret (`caret-color` sets only its colour, and `caret-shape` only a shape: `bar`, `block` or `underscore`, never a width) and xterm's selection | A drawn bar (rule 31). A probe's screenshot shows it, where the engine's caret never painted: read `.caret-bar:not([hidden])`'s box |
+| A left-click on Back left its open history list on screen | The arrows stop their `pointerdown` (the header is the drag handle), and an open menu closes on a `pointerdown` it hears at the window | The arrows' click calls `closeMenu()`. A button that stops its press and can have a menu open over it needs the same |
 
 ## Seeing it in the built app
 
