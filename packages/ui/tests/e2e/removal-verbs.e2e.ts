@@ -5,6 +5,7 @@ import {
   reloadWindow,
   type AppOptions,
   type OpenApp,
+  TITLE_BAR_MENU,
 } from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
 
@@ -156,7 +157,7 @@ test('a sub-workspace-OWNED panel uses Destroy in its sub-workspace window', { t
 
     // The sub-workspace OWNS panel 'p' (no backing project) → Destroy, not Close.
     await expect(child.getByTestId('panel-close-p')).toHaveAttribute('title', /destroy/i);
-    await child.getByTestId('panel-handle-p').click({ button: 'right' });
+    await child.getByTestId('panel-handle-p').click(TITLE_BAR_MENU);
     await expect(child.getByTestId('menu-item-Destroy Panel')).toBeVisible();
     await expect(child.getByTestId('menu-item-Close Panel')).toHaveCount(0);
   });

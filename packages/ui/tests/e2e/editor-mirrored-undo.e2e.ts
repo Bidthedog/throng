@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import { runApp, createProject, firstPanelId, reloadWindow, cleanupTemp, geom, quiesced, HOST_OS } from './harness.js';
+import { runApp, createProject, firstPanelId, reloadWindow, cleanupTemp, geom, quiesced, HOST_OS, TITLE_BAR_MENU } from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
 
 /**
@@ -53,7 +53,7 @@ test('Undo in a mirrored view reverts an edit made in the OTHER view (SC-013), a
       const child = await openSubWorkspaceWindow(app, win, 'sw1');
       await child.waitForLoadState('domcontentloaded');
 
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').click();
       await win.getByTestId('menu-item-Mirror').click();
       await win.getByTestId('menu-item-T').click();

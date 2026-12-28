@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { TERMINAL_OUTPUT_TIMEOUT_MS, TEST_SHELL, cleanupTemp, createProject, daemonPid, firstPanelId, forceKillProcessTree, runApp } from './harness.js';
+import { TERMINAL_OUTPUT_TIMEOUT_MS, TEST_SHELL, cleanupTemp, createProject, daemonPid, firstPanelId, forceKillProcessTree, runApp, TITLE_BAR_MENU } from './harness.js';
 import { skipIfElevated } from './admin.js';
 
 const WINDOWS = process.platform === 'win32';
@@ -244,7 +244,7 @@ test('a terminal that could not start offers Try again and Clear, on the badge a
          * FR-004d — and both are in the panel's TITLE menu. The v1 review (#732) moved the failure's
          * commands there from the body menu: they act on the panel's failed state, not on its content.
          */
-        await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+        await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
         await expect(win.getByTestId('context-menu')).toBeVisible();
         await expect(win.getByTestId('menu-item-Try again')).toBeVisible();
         await expect(win.getByTestId('menu-item-Clear panel type')).toBeVisible();

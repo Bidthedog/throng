@@ -17,6 +17,7 @@ import {
   type OpenApp,
   type SplitDirectionName,
   pressAction,
+  TITLE_BAR_MENU,
 } from './harness.js';
 
 /*
@@ -284,7 +285,7 @@ test('an editor with an open find, dropped on another tab, shows that tab, has f
 // The editor-dropped-on-another-tab test above is kept: it covers the real dwell and real focus.
 
 async function syncToNewSubWorkspace(app: ElectronApplication, win: Page, panelId: string): Promise<Page> {
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),

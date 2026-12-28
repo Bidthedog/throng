@@ -6,6 +6,7 @@ import {
   reloadWindow,
   type AppOptions,
   type OpenApp,
+  TITLE_BAR_MENU,
 } from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
 
@@ -132,7 +133,7 @@ test('syncs a Panel into a chosen Tab of an existing sub-workspace (third level)
     await expect(win.getByTestId('subworkspace-counts-sw1')).toContainText('1T·1P');
 
     // Right-click the Panel → Sync to → Detached A → its Tab "T".
-    await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Sync to').click();
     await win.getByTestId('menu-item-Detached A').click();
     // The third-level flyout must be fully on-screen (not clipped to a scrollbar).
@@ -174,7 +175,7 @@ test('a sub-workspace edited in its own window updates the main window’s sync 
 
       // Sync the project Panel into Detached A's existing Tab "T". The child window
       // re-reads (cross-window content sync) and now shows both panels.
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').click();
       await win.getByTestId('menu-item-Detached A').click();
       await win.getByTestId('menu-item-T').click();
@@ -182,7 +183,7 @@ test('a sub-workspace edited in its own window updates the main window’s sync 
       await expect(child.getByTestId(`panel-${pid}`)).toBeVisible();
 
       // The menu now greys "Detached A" — the Panel is already in it (correct).
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').click();
       await expect(win.getByTestId('menu-item-Detached A')).toHaveClass(
         /context-menu__item--disabled/,
@@ -192,7 +193,7 @@ test('a sub-workspace edited in its own window updates the main window’s sync 
       // Delete the synced Panel INSIDE Detached A's window (empty Panel → no
       // confirmation, removed immediately). A sub-workspace destroy is LOCAL (FR-026):
       // it only leaves this sub-workspace — the project keeps its Panel.
-      await child.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await child.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await child.getByTestId('menu-item-Close Panel').click();
       await expect(child.getByTestId(`panel-${pid}`)).toHaveCount(0);
 
@@ -200,7 +201,7 @@ test('a sub-workspace edited in its own window updates the main window’s sync 
       await expect(win.getByTestId('subworkspace-counts-sw1')).toContainText('1T·1P');
 
       // … and the sync menu no longer greys "Detached A" (re-adding is allowed now).
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').click();
       await expect(win.getByTestId('menu-item-Detached A')).not.toHaveClass(
         /context-menu__item--disabled/,

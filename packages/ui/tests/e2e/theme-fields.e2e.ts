@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { openApp, createProject, cleanupTemp, type AppOptions, type OpenApp } from './harness.js';
+import { openApp, createProject, cleanupTemp, type AppOptions, type OpenApp, TITLE_BAR_MENU } from './harness.js';
 import { configRootSeeded } from './helpers/config-snapshot.js';
 import { closePrefsWindow } from './helpers/prefs-window.js';
 
@@ -121,7 +121,7 @@ test('every surface resolves to its consolidated token + the relabel renders', {
       // --- A menu/dropdown card == surfaceActive. ---
       const panelBox = win.locator('.panel-box').first();
       const pid = await panelBox.evaluate((el) => (el as HTMLElement).dataset.panelId ?? '');
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await expect(win.getByTestId('context-menu')).toBeVisible();
       expect(await bgOf(win, '.context-menu')).toBe(rgb(VALUES.surfaceActive));
       await win.keyboard.press('Escape');

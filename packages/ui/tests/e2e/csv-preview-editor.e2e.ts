@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import * as XLSX from 'xlsx';
-import { openApp, createProject, cleanupTemp, geom, headerControlDrawn, type OpenApp } from './harness.js';
+import { openApp, createProject, cleanupTemp, geom, headerControlDrawn, type OpenApp, TITLE_BAR_MENU } from './harness.js';
 
 const CSV = 'name,note\r\n"Smith, J","said ""hi"""\r\nLee,plain\r\n';
 
@@ -122,7 +122,7 @@ test('Find in a CSV Preview brings each match to the middle of the view, clear o
   if (await headerControlDrawn(win, id, 'panel-maximise')) {
     await win.getByTestId(`panel-maximise-${id}`).click();
   } else {
-    await win.getByTestId(`panel-handle-${id}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${id}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Enter Focus Mode').click();
   }
   await expect(win.getByTestId('tab-body')).toHaveAttribute('data-maximised', id);

@@ -1589,7 +1589,7 @@ export async function splitPanelViaMenu(
   if (await headerControlDrawn(win, panelId, 'panel-add')) {
     await win.getByTestId(`panel-add-${panelId}`).click();
   } else {
-    await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Split').click();
   }
   await win.getByTestId(`menu-item-${label}`).click();
@@ -1616,7 +1616,7 @@ export async function closePanelViaHeader(win: Page, panelId: string): Promise<v
     await win.getByTestId(`panel-close-${panelId}`).click();
     return;
   }
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.locator('[data-testid="menu-item-Destroy Panel"], [data-testid="menu-item-Close Panel"]').first().click();
 }
 
@@ -1626,7 +1626,7 @@ export async function closePanelViaHeader(win: Page, panelId: string): Promise<v
  */
 export async function historyStepEnabled(win: Page, panelId: string, which: 'back' | 'forward'): Promise<boolean> {
   if (await headerControlDrawn(win, panelId, `panel-${which}`)) return win.getByTestId(`panel-${which}-${panelId}`).isEnabled();
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   const row = win.getByTestId(`menu-item-${which === 'back' ? 'Back' : 'Forward'}`);
   await expect(row).toBeVisible();
   const enabled = (await row.getAttribute('aria-disabled')) !== 'true' && !(await row.isDisabled());
@@ -2285,6 +2285,13 @@ export interface ConhostProbe {
  * The flavour a neutral spec opens (062 FR-045): `cmd` on Windows, as these specs have always used, and `bash`, which
  * every Linux machine has, elsewhere. A spec whose SUBJECT is one shell names that shell instead.
  */
+/**
+ * How to open a panel's title menu: a right-click on the left end of its title bar (`panel-handle-<id>`), where the
+ * panel's icon or name is. Never the middle: on a macOS runner's 1024 px window the middle of an editor's title bar is a
+ * button, and a button opens no title menu (#847).
+ */
+export const TITLE_BAR_MENU = { button: 'right', position: { x: 10, y: 10 } } as const;
+
 export const TEST_SHELL = process.platform === 'win32' ? 'cmd' : 'bash';
 
 /** A command that keeps a terminal busy for about 30 seconds, as a real child process of its shell. */

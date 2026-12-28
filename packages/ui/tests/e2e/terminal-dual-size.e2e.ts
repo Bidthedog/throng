@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import { TERMINAL_OUTPUT_TIMEOUT_MS, cleanupTemp, createProject, daemonRpc, firstPanelId, reloadWindow, runApp, TEST_SHELL } from './harness.js';
+import { TERMINAL_OUTPUT_TIMEOUT_MS, cleanupTemp, createProject, daemonRpc, firstPanelId, reloadWindow, runApp, TEST_SHELL, TITLE_BAR_MENU } from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
 
 /**
@@ -46,7 +46,7 @@ test('one terminal in two different-sized windows renders legibly in both, stabl
 
       // "Sync to" → <sub-workspace name "Small"> → tab "T". Submenu parents open on a
       // hover dwell, so hover them (keeping the pointer there) and click only the leaf tab.
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').hover();
       await win.getByTestId('menu-item-Small').hover();
       await win.getByTestId('menu-item-T').click();

@@ -28,6 +28,7 @@ import {
   NEW_WINDOW_TIMEOUT_MS,
   type OpenApp,
   pressAction,
+  TITLE_BAR_MENU,
 } from './harness.js';
 
 const FIXTURES = fileURLToPath(new URL('../fixtures/preview/', import.meta.url));
@@ -79,7 +80,7 @@ test('an editor synced into a new sub-workspace window keeps its selection and i
     const count = await win.getByTestId(`find-bar-${editorId}`).getByTestId('find-count').innerText();
 
     // Sync the panel into a NEW sub-workspace: a second window whose renderer has never seen it.
-    await win.getByTestId(`panel-handle-${editorId}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${editorId}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Sync to').click();
     [child] = await Promise.all([
       shared.app.waitForEvent('window', { timeout: NEW_WINDOW_TIMEOUT_MS }),

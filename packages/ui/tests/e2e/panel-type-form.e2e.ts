@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { TERMINAL_OUTPUT_TIMEOUT_MS, TEST_SHELL, cleanupTemp, createProject, firstPanelId, openApp, type AppOptions, type OpenApp } from './harness.js';
+import { TERMINAL_OUTPUT_TIMEOUT_MS, TEST_SHELL, cleanupTemp, createProject, firstPanelId, openApp, type AppOptions, type OpenApp, TITLE_BAR_MENU } from './harness.js';
 
 /** What the panel header calls {@link TEST_SHELL}: the detected flavour's label. */
 const TEST_SHELL_LABEL = process.platform === 'win32' ? /Command Prompt/ : /Bash/;
@@ -131,7 +131,7 @@ test('the type form renders and confirms in a sub-workspace window (FR-008)', { 
       const pid = await firstPanelId(win);
 
       // Sync (clone) the untyped Panel into a new sub-workspace window.
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await expect(win.getByTestId('context-menu')).toBeVisible();
       await win.getByTestId('menu-item-Sync to').click();
       const [child] = await Promise.all([

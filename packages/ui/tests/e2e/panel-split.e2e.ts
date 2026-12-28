@@ -8,6 +8,7 @@ import {
   splitPanelViaMenu,
   type OpenApp,
   type SplitDirectionName,
+  TITLE_BAR_MENU,
 } from './harness.js';
 
 /*
@@ -114,7 +115,7 @@ test('each direction splits only the panel whose + was used (SC-001, SC-002)', {
 
 /** Right-click the panel handle and sync it into a brand-new sub-workspace window. */
 async function syncToNewSubWorkspace(app: ElectronApplication, win: Page, panelId: string): Promise<Page> {
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),
