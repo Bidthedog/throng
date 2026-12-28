@@ -287,8 +287,8 @@ the panel here.
 
 1. In Workspace Mode, press **Enter**. The panel's body is highlighted.
 2. Press **Tab** or **Shift+Tab** to move between the title bar, the body and the status bar.
-3. On the title bar or the status bar, **Left** and **Right** move along its buttons. **Shift+F10** opens the menu of
-   whatever is highlighted.
+3. On the title bar or the status bar, **Left** and **Right** move along its buttons. **Shift+F10** does what a
+   right-click on the highlighted button does: it opens that button's own menu, or nothing if it has none.
 4. On the body, press **Enter** to work inside the panel in
    [Panel Body Mode](#work-inside-a-panel-panel-body-mode).
 5. Press **Esc** to go back to Workspace Mode with the panel highlighted. The panel moves

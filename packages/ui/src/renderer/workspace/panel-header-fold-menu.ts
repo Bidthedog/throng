@@ -4,7 +4,8 @@
  * When a header is too narrow for every title action (`panel-header-fit.ts`), the actions leave the title bar and one
  * menu button takes the X's place. This builds what that button lists: every action the wide title bar shows, in the
  * order it shows them, each with its button's icon, then Close. Each row runs the handler its button runs and is
- * disabled when its button is, so the menu is the title bar laid out as rows, not a second set of commands.
+ * disabled when its button is, so the menu is the title bar laid out as rows, not a second set of commands. The lists a
+ * right-click on Back and Forward opens have a row each, since a folded title bar has no arrows to right-click (#847).
  *
  * Rows share one section so the menu keeps the title bar's order; the groups draw a divider where the title bar
  * draws a separator. Close is in `destroy`, the section every menu ends with.
@@ -17,7 +18,14 @@ import { saveTitle } from './panel-header-save-icons.js';
 export interface FoldMenuArgs {
   keybindings: Keybindings;
   /** Back and Forward, where the panel draws them (an editor or a preview). */
-  history?: { canGoBack: boolean; canGoForward: boolean; back: () => void; forward: () => void };
+  history?: {
+    canGoBack: boolean;
+    canGoForward: boolean;
+    back: () => void;
+    forward: () => void;
+    /** Open the list a right-click on Back or Forward opens (#847). */
+    list: (dir: 'back' | 'forward') => void;
+  };
   /** Open in OS Default Program and Find in File Explorer, where the panel draws them (081 FR-040). */
   file?: {
     state: PanelFileActionState;
@@ -56,6 +64,20 @@ export function foldedHeaderMenu(args: FoldMenuArgs): MenuAction[] {
         shortcut: firstBinding(keybindings, 'navigate.forward'),
         disabled: !h.canGoForward,
         onClick: h.forward,
+      },
+      {
+        label: 'Back History…',
+        section: 'navigate',
+        group: 'history',
+        disabled: !h.canGoBack,
+        onClick: () => h.list('back'),
+      },
+      {
+        label: 'Forward History…',
+        section: 'navigate',
+        group: 'history',
+        disabled: !h.canGoForward,
+        onClick: () => h.list('forward'),
       },
     );
   }

@@ -10,10 +10,11 @@
  *   the form every other binding is shown in.
  * - A press stops `pointerdown` from reaching the header, which is the dnd-kit drag handle
  *   (`tab-group.tsx`, 4 px activation): clicking Back must not start moving the panel.
+ * - A right-click on either lists that side of the history (#847). The header handles it, reading `data-history-side`.
  *
  * What a press DOES is the caller's: the header hands in the same `navigatePanelHistory` its menu rows run.
  */
-import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
+import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { canGoBack, canGoForward, firstBinding } from '@throng/core';
 import { IconButton } from '../common/icon-button.js';
 import { useKeybindings } from '../config/config-store.js';
@@ -37,6 +38,17 @@ export function chordTitled(label: string, chord: string | undefined): string {
 export function BackForwardButtons({ panelId, onBack, onForward }: BackForwardButtonsProps): ReactElement {
   const history = usePanelHistory(panelId);
   const keybindings = useKeybindings();
+  const backDisabled = history === undefined || !canGoBack(history);
+  const forwardDisabled = history === undefined || !canGoForward(history);
+  const backButton = useRef<HTMLButtonElement | null>(null);
+  const forwardButton = useRef<HTMLButtonElement | null>(null);
+  // A step from the keyboard that reaches the end of the history disables the arrow it was pressed on, and a disabled
+  // button cannot hold focus: it goes to the other arrow, never to the page (#847).
+  useLayoutEffect(() => {
+    const [spent, other] = backDisabled ? [backButton.current, forwardButton.current] : [forwardButton.current, backButton.current];
+    if (backDisabled === forwardDisabled || spent === null || document.activeElement !== spent) return;
+    if (spent.matches(':focus-visible')) other?.focus({ preventScroll: true });
+  }, [backDisabled, forwardDisabled]);
   return (
     <span className="panel-box__history" data-testid={`panel-history-${panelId}`}>
       {/* `className=""` for the reason the header's Add button gives: `icon-button` is a preferences-window
@@ -47,7 +59,11 @@ export function BackForwardButtons({ panelId, onBack, onForward }: BackForwardBu
         ariaLabel="Back"
         className=""
         testId={`panel-back-${panelId}`}
-        disabled={history === undefined || !canGoBack(history)}
+        dataAttrs={{ 'data-history-side': 'back' }}
+        nodeRef={(el) => {
+          backButton.current = el;
+        }}
+        disabled={backDisabled}
         onPointerDown={stopDrag}
         onClick={() => onBack()}
       />
@@ -57,7 +73,11 @@ export function BackForwardButtons({ panelId, onBack, onForward }: BackForwardBu
         ariaLabel="Forward"
         className=""
         testId={`panel-forward-${panelId}`}
-        disabled={history === undefined || !canGoForward(history)}
+        dataAttrs={{ 'data-history-side': 'forward' }}
+        nodeRef={(el) => {
+          forwardButton.current = el;
+        }}
+        disabled={forwardDisabled}
         onPointerDown={stopDrag}
         onClick={() => onForward()}
       />

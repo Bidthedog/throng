@@ -416,7 +416,8 @@ function MenuLevel({
         const hasSub = !!item.submenu && item.submenu.length > 0;
         return (
           <li
-            key={item.label}
+            // A list of files can hold one label twice; its rows carry their own test ids (#847).
+            key={item.testId ?? item.label}
             ref={(node) => {
               itemRefs.current[index] = node;
             }}

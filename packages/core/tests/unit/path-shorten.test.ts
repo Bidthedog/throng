@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lastFolder, shortenEnd, shortenPath } from '@throng/core';
+import { lastFolder, shortenEnd, shortenPath, shortenPathStart } from '@throng/core';
 
 /**
  * 053 FR-012 / research R3 — `{path}` keeps its root and its last folder and drops whole middle
@@ -63,6 +63,21 @@ describe('shortenEnd (053 FR-012, {command})', () => {
     expect(shortenEnd('ping localhost -t', 40)).toBe('ping localhost -t');
     expect(shortenEnd('ping localhost -t', 17)).toBe('ping localhost -t');
     expect(shortenEnd('ping localhost -t', 10)).toBe('ping loca…');
+  });
+});
+
+describe('shortenPathStart (#847, the Back and Forward lists)', () => {
+  it('leaves a path that fits alone', () => {
+    expect(shortenPathStart('/srv/uu/a.ts', 12)).toBe('/srv/uu/a.ts');
+  });
+
+  it('drops whole folders from the left, the root first', () => {
+    expect(shortenPathStart('/srv/work/git/throng/a.ts', 20)).toBe('…/git/throng/a.ts');
+    expect(shortenPathStart('D:\\git\\throng\\packages\\a.ts', 18)).toBe('…\\packages\\a.ts');
+  });
+
+  it('never cuts the file name, even past the limit', () => {
+    expect(shortenPathStart('/srv/a-very-long-file-name.ts', 10)).toBe('…/a-very-long-file-name.ts');
   });
 });
 

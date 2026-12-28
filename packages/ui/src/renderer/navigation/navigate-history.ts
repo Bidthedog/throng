@@ -5,6 +5,7 @@
  * ```text
  * navigate.back | navigate.forward (chord) → the FOCUSED editor or preview panel; none → nothing
  * header button, header menu row, mouse button 3 / 4 → the panel they belong to
+ * a row of the list a right-click on a header button opens (#847) → the same, at the entry the row names
  *   → target = targetOf(history-store, dir); none → nothing
  *   → editor:  openIntoEditorPanel(ws, panelId, entry.filePath, { kind: 'history', index })
  *   → preview: the mounted panel's own history step — preview.navigate with the history intent and the
@@ -15,7 +16,7 @@
  * load or the navigate. One panel's step touches no other panel's history (FR-112): the only panel named is
  * the one passed.
  */
-import { PREVIEW_KIND, collectPanels, effectiveActivePanelId, targetOf, type Panel } from '@throng/core';
+import { PREVIEW_KIND, collectPanels, effectiveActivePanelId, samePath, targetOf, type Panel } from '@throng/core';
 import { openIntoEditorPanel, type WorkspaceApi } from '../editor/open-into-panel.js';
 import { navigatePreviewHistory } from '../preview/preview-panel-handles.js';
 import { getActivePane } from '../workspace/active-pane.js';
@@ -29,16 +30,30 @@ function panelIn(ws: WorkspaceApi, panelId: string): Panel | undefined {
 
 /** Step `panelId` one entry back or forward. Nothing happens for a panel with no history or no target. */
 export async function navigatePanelHistory(ws: WorkspaceApi, panelId: string, dir: HistoryDirection): Promise<void> {
-  const panel = panelIn(ws, panelId);
-  if (panel?.kind !== 'editor' && panel?.kind !== PREVIEW_KIND) return;
   const history = getPanelHistory(panelId);
   const target = history ? targetOf(history, dir) : null;
   if (target === null) return;
+  await openPanelHistoryEntry(ws, panelId, { index: target.index, filePath: target.entry.filePath });
+}
+
+/**
+ * Move `panelId` to history entry `index`, which the caller read as naming `filePath`. Nothing happens when the
+ * history has changed since and the entry now names another file.
+ */
+export async function openPanelHistoryEntry(
+  ws: WorkspaceApi,
+  panelId: string,
+  target: { index: number; filePath: string },
+): Promise<void> {
+  const panel = panelIn(ws, panelId);
+  if (panel?.kind !== 'editor' && panel?.kind !== PREVIEW_KIND) return;
+  const entry = getPanelHistory(panelId)?.entries[target.index];
+  if (entry === undefined || !samePath(entry.filePath, target.filePath)) return;
   if (panel.kind === 'editor') {
-    await openIntoEditorPanel(ws, panelId, target.entry.filePath, { kind: 'history', index: target.index });
+    await openIntoEditorPanel(ws, panelId, entry.filePath, { kind: 'history', index: target.index });
     return;
   }
-  navigatePreviewHistory(panelId, { index: target.index, filePath: target.entry.filePath });
+  navigatePreviewHistory(panelId, { index: target.index, filePath: entry.filePath });
 }
 
 /**

@@ -495,7 +495,7 @@ export { rankFilePath, rankStable, QUICK_OPEN_MAX_ROWS } from './picker/rank.js'
 // 031 US4 — grapheme-cluster counting and truncation (FR-033a-c, FR-037a-e).
 export { countGraphemes, truncateGraphemes, wasTruncated } from './text/grapheme.js';
 // 053 FR-012 — shortening `{command}` and `{path}` in a terminal's name; `{folder}`.
-export { shortenEnd, shortenPath, lastFolder } from './text/path-shorten.js';
+export { shortenEnd, shortenPath, shortenPathStart, lastFolder } from './text/path-shorten.js';
 // 031 FR-040 — the persistence half: names are bounded at the layout WRITE boundary, never on read.
 export { boundLayoutNames } from './workspace/bound-names.js';
 // 031 FR-053a — where a new tab lands. Declared by the OPERATION (see app-settings.ts for why),

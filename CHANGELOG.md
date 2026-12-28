@@ -31,6 +31,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Added
 
+- Right-click **Back** or **Forward** in a panel's title bar, or press `Shift+F10` on it, to list the files in that direction and go straight to one. ([guide](https://throng-ide.com/guide/editing/#go-back-to-where-you-were), [#847](https://github.com/Bidthedog/throng/issues/847))
 - `Ctrl+F5` (`Shift+Cmd+F5` on macOS) refreshes the focused preview, as the Refresh row on its title menu does, and
   the row shows the key. ([guide](https://throng-ide.com/guide/previews/#keep-a-file-and-its-preview-in-step), [#849](https://github.com/Bidthedog/throng/issues/849))
 - **Caret Selection Mode** (`Ctrl+Shift+M`, `Shift+Cmd+M` in a preview on macOS) puts a text caret in a terminal or a Markdown, PDF or HTML preview, so you can select and copy its text from the keyboard. ([guide](https://throng-ide.com/guide/previews/#copy-from-a-preview), [#442](https://github.com/Bidthedog/throng/issues/442))
@@ -44,6 +45,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ### Changed
 
+- Right-clicking a button in a panel's title bar, such as Focus Mode, Split or ✕, no longer opens the panel's title menu. Right-click anywhere else on the title bar for it. ([guide](https://throng-ide.com/guide/editing/#go-back-to-where-you-were), [#847](https://github.com/Bidthedog/throng/issues/847))
 - A tab you have not opened since its project loaded has its title in italics, in the tab strip and in **Show all tabs**. ([guide](https://throng-ide.com/guide/layout/#use-the-tab-strip), [#905](https://github.com/Bidthedog/throng/issues/905))
 - Clicking a panel's ✕ leaves focus where it was, so the File Explorer keeps its selection when you close a panel from it ([guide](https://throng-ide.com/guide/layout/#close-a-panel)).
 - A Markdown or HTML preview redraws an image it shows when the image file changes, appears or is deleted on disk,
