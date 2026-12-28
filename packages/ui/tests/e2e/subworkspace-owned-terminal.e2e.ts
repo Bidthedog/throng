@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { openApp, createProject, firstPanelId, type OpenApp, panelGrip, splitPanelViaMenu, runTypedCommand, TEST_SHELL } from './harness.js';
+import { openApp, createProject, firstPanelId, type OpenApp, panelGrip, splitPanelViaMenu, runTypedCommand, TEST_SHELL, TITLE_BAR_MENU } from './harness.js';
 
 // Batch 3 (2026-07-01):
 //  • FR-028 — a Panel created INSIDE a sub-workspace (owned; no project) can open a
@@ -70,7 +70,7 @@ async function syncToNewSubWorkspace(
   win: Page,
   panelId: string,
 ): Promise<Page> {
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),

@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, expect, type Page, type ElectronApplication } from '@playwright/test';
-import { TERMINAL_OUTPUT_TIMEOUT_MS, TEST_SHELL, cleanupTemp, createProject, daemonRpc, firstPanelId, quiesced, reloadWindow, runApp } from './harness.js';
+import { TERMINAL_OUTPUT_TIMEOUT_MS, TEST_SHELL, cleanupTemp, createProject, daemonRpc, firstPanelId, quiesced, reloadWindow, runApp, TITLE_BAR_MENU } from './harness.js';
 import { skipIfElevated } from './admin.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
 
@@ -169,7 +169,7 @@ test('@quarantine a full-screen (alt-screen) program renders identically in two 
       // Now mirror into the small sub-workspace window.
       const child = await openSubWorkspaceWindow(app, win, 'sw1');
       await child.waitForLoadState('domcontentloaded');
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').hover();
       await win.getByTestId('menu-item-Small').hover();
       await win.getByTestId('menu-item-T').click();

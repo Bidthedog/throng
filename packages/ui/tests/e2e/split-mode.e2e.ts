@@ -28,7 +28,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { openApp, createProject as newProject, chordFor, firstPanelId, panelIds, cleanupTemp, HOST_OS, type AppOptions, type OpenApp, TEST_SHELL } from './harness.js';
+import { openApp, createProject as newProject, chordFor, firstPanelId, panelIds, cleanupTemp, HOST_OS, type AppOptions, type OpenApp, TEST_SHELL, TITLE_BAR_MENU } from './harness.js';
 
 /*
  * ONE app for this file, not one per test: none of these tests seeds state before launch, so each launch
@@ -73,7 +73,7 @@ function terminalLines(win: Page, panelId: string): Promise<string[]> {
 
 /** Right-click the panel handle and sync it into a brand-new sub-workspace window. */
 async function syncToNewSubWorkspace(app: ElectronApplication, win: Page, panelId: string): Promise<Page> {
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),

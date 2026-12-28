@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { runApp, createProject, firstPanelId, reloadWindow, cleanupTemp, geom, pressAction } from './harness.js';
+import { runApp, createProject, firstPanelId, reloadWindow, cleanupTemp, geom, pressAction, TITLE_BAR_MENU } from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
 
 // US10 (Delivery E): the mirrored-document claim (one document across both windows, FR-034) is proved by
@@ -55,7 +55,7 @@ test('cut-line, a column paste and the language picker all work in a sub-workspa
       // Open the sub-workspace window and sync the panel into it.
       const child = await openSubWorkspaceWindow(app, win, 'sw1');
       await child.waitForLoadState('domcontentloaded');
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').click();
       await win.getByTestId('menu-item-Mirror').click();
       await win.getByTestId('menu-item-T').click();

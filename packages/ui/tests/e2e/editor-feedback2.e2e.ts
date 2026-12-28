@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { openApp, createProject, firstPanelId, cleanupTemp, FILE_OP_TIMEOUT_MS, pressAction, type OpenApp } from './harness.js';
+import { openApp, createProject, firstPanelId, cleanupTemp, FILE_OP_TIMEOUT_MS, pressAction, type OpenApp, TITLE_BAR_MENU } from './harness.js';
 
 // Session 2026-07-06 feedback: "This editor" rename + selected-editor disable
 // (FR-082), New Folder tree menu (FR-086), Save As (FR-084), and the save-dialog
@@ -142,7 +142,7 @@ test('Save As writes the document to a newly chosen location', { tag: ['@extende
 
     // Save As → choose a different location; the doc is written there too.
     await stub(app, second);
-    await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
     await item(win, 'Save As…').click();
     await expect.poll(() => (existsSync(second) ? readFileSync(second, 'utf8') : ''), { timeout: FILE_OP_TIMEOUT_MS }).toBe('hello');
   } finally {

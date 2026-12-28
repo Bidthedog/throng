@@ -50,7 +50,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import { openApp, createProject, cleanupTemp, NEW_WINDOW_TIMEOUT_MS, type OpenApp, pressAction } from './harness.js';
+import { openApp, createProject, cleanupTemp, NEW_WINDOW_TIMEOUT_MS, type OpenApp, pressAction, TITLE_BAR_MENU } from './harness.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -108,7 +108,7 @@ async function closeIfOpen(page: Page): Promise<void> {
 
 /** Sync `panelId` into a NEW sub-workspace, returning the window it opened. */
 async function syncToNewSubWorkspace(win: Page, panelId: string): Promise<Page> {
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     shared.app.waitForEvent('window', { timeout: NEW_WINDOW_TIMEOUT_MS }),

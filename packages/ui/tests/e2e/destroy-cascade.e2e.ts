@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addPanels, createProject, firstPanelId, runApp, cleanupTemp, TEST_SHELL } from './harness.js';
+import { addPanels, createProject, firstPanelId, runApp, cleanupTemp, TEST_SHELL, TITLE_BAR_MENU } from './harness.js';
 
 // FR-026 (batch 2, clarified 2026-07-01): the destroy cascade is ONE-directional.
 // A Panel belongs to its project. Destroying it IN THE PROJECT removes it from the
@@ -28,7 +28,7 @@ async function projectWithMirroredPanel(app: ElectronApplication, win: Page) {
   await addPanels(win, 1);
   const b = (await panelIds(win)).find((id) => id !== a)!;
 
-  await win.getByTestId(`panel-handle-${b}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${b}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),
@@ -44,7 +44,7 @@ test('destroying a mirrored Panel in the PROJECT removes it from the sub-workspa
   await runApp(async (app, win) => {
     const { a, b, child } = await projectWithMirroredPanel(app, win);
 
-    await win.getByTestId(`panel-handle-${b}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${b}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Destroy Panel').click();
     // The project destroy warns it also affects the sub-workspace holding the mirror.
     await expect(win.getByTestId('confirm-warning')).toContainText(/sub-workspace/i);
@@ -65,7 +65,7 @@ test('destroying a mirrored Panel INSIDE a sub-workspace is local — the projec
     // guard, then destroy b INSIDE the sub-workspace window.
     await addPanels(child, 1);
 
-    await child.getByTestId(`panel-handle-${b}`).click({ button: 'right' });
+    await child.getByTestId(`panel-handle-${b}`).click(TITLE_BAR_MENU);
     await child.getByTestId('menu-item-Close Panel').click();
     // Empty Panel + local destroy → no confirmation dialog is shown.
     await expect(child.getByTestId('confirm-dialog')).toHaveCount(0);
@@ -96,7 +96,7 @@ test('destroying a mirrored TERMINAL Panel inside a sub-workspace keeps the sess
       await expect(win.getByTestId(`terminal-${a}`)).toBeVisible({ timeout: 15000 });
 
       // Mirror it into a new sub-workspace (one shared session, both views live).
-      await win.getByTestId(`panel-handle-${a}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${a}`).click(TITLE_BAR_MENU);
       await win.getByTestId('menu-item-Sync to').click();
       const [child] = await Promise.all([
         app.waitForEvent('window'),
@@ -113,7 +113,7 @@ test('destroying a mirrored TERMINAL Panel inside a sub-workspace keeps the sess
 
       // Destroy the terminal Panel INSIDE the sub-workspace. The confirmation must
       // NOT threaten termination — the session survives in the project.
-      await child.getByTestId(`panel-handle-${a}`).click({ button: 'right' });
+      await child.getByTestId(`panel-handle-${a}`).click(TITLE_BAR_MENU);
       await child.getByTestId('menu-item-Close Panel').click();
       // Active-panel destroy defaults to 'double' → two confirms; NEITHER may say
       // the terminal will be terminated (it keeps running in the project).

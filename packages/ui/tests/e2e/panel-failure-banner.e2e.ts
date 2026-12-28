@@ -61,7 +61,7 @@ import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { TEST_SHELL, cleanupTemp, createProject, firstPanelId, openApp, runApp as runOwnApp, settle, type OpenApp } from './harness.js';
+import { TEST_SHELL, cleanupTemp, createProject, firstPanelId, openApp, runApp as runOwnApp, settle, type OpenApp, TITLE_BAR_MENU } from './harness.js';
 
 /** The shared banner's root (contract: `data-testid="panel-failure-{panelId}"`). */
 function banner(win: Page, panelId: string): Locator {
@@ -676,7 +676,7 @@ test('Clear panel type returns an editor to panel-type selection, and a terminal
 
   // #784 — the editor's banner stands over its missing file and offers no X; Clear panel type is on the panel's menu.
   await expect(control(win, editorPid, 'Clear panel type')).toHaveCount(0);
-  await win.getByTestId(`panel-handle-${editorPid}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${editorPid}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Clear panel type').click();
 
   await expect(win.getByTestId(`panel-type-form-${editorPid}`)).toBeVisible({ timeout: 20_000 });

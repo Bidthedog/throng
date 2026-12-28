@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openApp, createProject, firstPanelId, cleanupTemp, type OpenApp, splitPanelViaMenu, TEST_SHELL } from './harness.js';
+import { openApp, createProject, firstPanelId, cleanupTemp, type OpenApp, splitPanelViaMenu, TEST_SHELL, TITLE_BAR_MENU } from './harness.js';
 
 // FR-027a (batch 2, revised 2026-07-02): a cloned Panel (same id in the project +
 // its sub-workspaces) syncs its CONTENT across windows — the type-selection form
@@ -75,7 +75,7 @@ async function subWorkspaceIds(win: Page): Promise<string[]> {
 
 /** Right-click the panel handle and sync it into a brand-new sub-workspace window. */
 async function syncToNewSubWorkspace(app: OpenApp['app'], win: Page, panelId: string): Promise<Page> {
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),
@@ -92,7 +92,7 @@ test('the type-selection form syncs live across the project and sub-workspace wi
   const a = await firstPanelId(win);
 
   // Clone the untyped Panel into a new sub-workspace window.
-  await win.getByTestId(`panel-handle-${a}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${a}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),
@@ -130,7 +130,7 @@ test('confirming a Panel type in one window types the clone in the other', { tag
     await createProject(win, 'ConfirmSync', root);
     const a = await firstPanelId(win);
 
-    await win.getByTestId(`panel-handle-${a}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${a}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Sync to').click();
     const [opened] = await Promise.all([
       app.waitForEvent('window'),
@@ -186,7 +186,7 @@ test('panel selection is INDEPENDENT across windows (not mirrored)', { tag: ['@e
   // Which sub-workspaces already exist is recorded first, so the one this test creates can be
   // told from the ones tests 1 and 2 left behind.
   const before = await subWorkspaceIds(win);
-  await win.getByTestId(`panel-handle-${a}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${a}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     app.waitForEvent('window'),
@@ -207,7 +207,7 @@ test('panel selection is INDEPENDENT across windows (not mirrored)', { tag: ['@e
     ).trim();
     expect(createdName).not.toBe('');
 
-    await win.getByTestId(`panel-handle-${b}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${b}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Sync to').click();
     await win.getByTestId(`menu-item-${createdName}`).click();
     // Unchanged, and deliberately: Tab names are generated per sub-workspace, so a brand-new

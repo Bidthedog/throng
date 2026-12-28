@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { runApp, createProject, firstPanelId, cleanupTemp, pressAction, TEST_SHELL } from './harness.js';
+import { runApp, createProject, firstPanelId, cleanupTemp, pressAction, TEST_SHELL, TITLE_BAR_MENU } from './harness.js';
 
 /**
  * 028 / #163 — "Refresh / redraw terminal".
@@ -49,7 +49,7 @@ test('a redraw from the title menu, and from Ctrl+F5 three times, loses nothing 
       await expect(win.getByTestId('menu-item-Copy')).toHaveCount(0);
 
       // --- the panel title menu (FR-041). The chord it shows is `tests/unit/redraw-menu-parity.test.ts`'s (034 FR-045). ---
-      await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+      await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
       const headerItem = win.getByText('Refresh / redraw terminal', { exact: true });
       await expect(headerItem).toBeVisible();
       await headerItem.click();

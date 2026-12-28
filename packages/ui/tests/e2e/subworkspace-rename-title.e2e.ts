@@ -6,6 +6,7 @@ import {
   openApp,
   type AppOptions,
   type OpenApp,
+  TITLE_BAR_MENU,
 } from './harness.js';
 
 // Bug (2026-07-01): renaming a sub-workspace while its window is open did not update
@@ -77,7 +78,7 @@ test('renaming a sub-workspace updates its open window title live', { tag: ['@ex
     const pid = await firstPanelId(win);
 
     // Sync the Panel into a new sub-workspace and open its window.
-    await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Sync to').click();
     const [child] = await Promise.all([
       app.waitForEvent('window'),
@@ -112,7 +113,7 @@ test('recolouring a sub-workspace updates its open window accent live', { tag: [
     await createProject(win, 'RecolourWS', 'C:/c/recolourws');
     const pid = await firstPanelId(win);
 
-    await win.getByTestId(`panel-handle-${pid}`).click({ button: 'right' });
+    await win.getByTestId(`panel-handle-${pid}`).click(TITLE_BAR_MENU);
     await win.getByTestId('menu-item-Sync to').click();
     const [child] = await Promise.all([
       app.waitForEvent('window'),

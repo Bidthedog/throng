@@ -2,7 +2,7 @@ import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { runApp, createProject, reloadWindow, cleanupTemp, FILE_OP_TIMEOUT_MS, pressAction } from './harness.js';
+import { runApp, createProject, reloadWindow, cleanupTemp, FILE_OP_TIMEOUT_MS, pressAction, TITLE_BAR_MENU } from './harness.js';
 import { openSubWorkspaceWindow } from './helpers/subworkspace-open.js';
 
 // FR-077 (post-Delivery-E feedback): a sub-workspace-OWNED editor (created inside a
@@ -57,7 +57,7 @@ test('a sub-workspace-owned editor saves outside projects and can be destroyed',
       // (before the fix this hung: the dialog was never mounted in this window).
       await child.getByTestId('editor-p').locator('.cm-content').click();
       await child.keyboard.type(' more');
-      await child.getByTestId('panel-handle-p').click({ button: 'right' });
+      await child.getByTestId('panel-handle-p').click(TITLE_BAR_MENU);
       await menu(child, 'Destroy Panel').click();
       await expect(child.getByTestId('dirty-close-dialog')).toBeVisible({ timeout: 6000 });
       // Cancel leaves it in place (destroy is no longer blocked, just prompted).

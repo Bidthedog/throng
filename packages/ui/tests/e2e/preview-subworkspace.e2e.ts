@@ -39,6 +39,7 @@ import {
   pressAction,
   historyStepEnabled,
   type OpenApp,
+  TITLE_BAR_MENU,
 } from './harness.js';
 
 const FIXTURES = fileURLToPath(new URL('../fixtures/preview/', import.meta.url));
@@ -65,7 +66,7 @@ async function closeIfOpen(page: Page): Promise<void> {
 
 /** Sync `panelId` into a NEW sub-workspace, returning the window it opened. */
 async function syncToNewSubWorkspace(win: Page, panelId: string): Promise<Page> {
-  await win.getByTestId(`panel-handle-${panelId}`).click({ button: 'right' });
+  await win.getByTestId(`panel-handle-${panelId}`).click(TITLE_BAR_MENU);
   await win.getByTestId('menu-item-Sync to').click();
   const [child] = await Promise.all([
     shared.app.waitForEvent('window', { timeout: NEW_WINDOW_TIMEOUT_MS }),

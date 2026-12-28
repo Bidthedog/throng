@@ -15,7 +15,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import { openApp, runApp as runOwnApp, createProject, firstPanelId, panelIds, focusEditor, commitTabRename, cleanupTemp, type AppOptions, type OpenApp, splitPanelViaMenu } from './harness.js';
+import { openApp, runApp as runOwnApp, createProject, firstPanelId, panelIds, focusEditor, commitTabRename, cleanupTemp, type AppOptions, type OpenApp, splitPanelViaMenu, TITLE_BAR_MENU } from './harness.js';
 
 /**
  * A project with a root-level file and one buried two folders deep, so "expands every ancestor" is a
@@ -326,7 +326,7 @@ test('off: the tree never moves on its own, and the setting re-applies with no r
         );
 
         // The manual route still works while the preference is off (#137).
-        await win.getByTestId(`panel-handle-${pidB}`).click({ button: 'right' });
+        await win.getByTestId(`panel-handle-${pidB}`).click(TITLE_BAR_MENU);
         await win.getByTestId('menu-item-Find in File Explorer').click();
         await expect(tree.getByText('deep.txt', { exact: true })).toBeVisible();
         await expect(tree.locator('.tree-row--selected')).toContainText('deep.txt');
