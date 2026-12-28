@@ -17,6 +17,7 @@ import { __resetDirtyCloseStore } from '../../src/renderer/editor/dirty-close-st
 import { REVEAL_IN_TREE_EVENT } from '../../src/renderer/explorer/reveal-in-tree.js';
 import { __resetMaximise, getMaximiseStack } from '../../src/renderer/workspace/maximise-store.js';
 import { headerFoldWidth } from '../../src/renderer/workspace/panel-header-fit.js';
+import { __resetHistoryStore, setPanelHistory } from '../../src/renderer/navigation/history-store.js';
 import { mountEditor } from './helpers/mount-editor.js';
 import { mountMarkdownPreview } from './helpers/mount-preview-panel.js';
 import { drawnIcon, iconMarkup } from './helpers/icon-markup.js';
@@ -74,6 +75,7 @@ afterEach(() => {
   window.removeEventListener(REVEAL_IN_TREE_EVENT, onReveal);
   __resetDirtyCloseStore();
   __resetMaximise();
+  __resetHistoryStore();
   removeEditorState(PANEL);
   Reflect.deleteProperty(window, 'throng');
   Reflect.deleteProperty(globalThis, 'ResizeObserver');
@@ -190,6 +192,8 @@ describe('the menu button (FR-069c)', () => {
     expect(labels.slice(0, -1)).toEqual([
       'Back',
       'Forward',
+      'Back History…',
+      'Forward History…',
       'Open in OS Default Program',
       'Find in File Explorer',
       'Save',
@@ -198,7 +202,8 @@ describe('the menu button (FR-069c)', () => {
       'Split',
     ]);
     expect(labels.at(-1)).toMatch(/^(Close|Destroy) Panel$/);
-    const icons = rows.map(drawnIcon);
+    // The two history lists are not buttons of the title bar, so they have no icon to draw.
+    const icons = rows.filter((r) => !rowLabel(r).endsWith('History…')).map(drawnIcon);
     expect(icons).toEqual(
       [
         'navigateBack',
@@ -245,6 +250,24 @@ describe('each row does what its button does (FR-069c)', () => {
     expect(back).toBeDisabled();
     expect(screen.getByTestId('menu-item-Back')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('menu-item-Forward')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('Back History… and Forward History… open the lists the arrows’ right-click opens (#847)', async () => {
+    await folded();
+    act(() =>
+      setPanelHistory(PANEL, {
+        entries: ['C:/proj/a.txt', 'C:/proj/note.txt', 'C:/proj/b.txt'].map((filePath) => ({ filePath })),
+        index: 1,
+      }),
+    );
+    for (const [row, entry] of [['Back History…', 'history-back-0'], ['Forward History…', 'history-forward-2']]) {
+      openFolded();
+      fireEvent.click(screen.getByTestId(`menu-item-${row}`));
+      expect(await screen.findByTestId(entry)).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByTestId('context-menu'));
+      fireEvent.keyDown(screen.getByTestId('context-menu'), { key: 'Escape' });
+      await waitFor(() => expect(document.activeElement).toBe(menuButton()));
+    }
   });
 
   it('Find in File Explorer reveals the file', async () => {
@@ -314,7 +337,7 @@ describe('a preview title bar (FR-069c)', () => {
     expect(screen.queryByTestId(`panel-close-${m.id}`)).toBeNull();
     openFolded(m.id);
     const labels = menuRows().map(rowLabel);
-    expect(labels.slice(0, 4)).toEqual(['Back', 'Forward', 'Open in OS Default Program', 'Find in File Explorer']);
+    expect(labels.slice(0, 4)).toEqual(['Back', 'Forward', 'Back History…', 'Forward History…']);
     expect(labels).not.toContain('Save');
     expect(labels.at(-1)).toMatch(/^(Close|Destroy) Panel$/);
     m.unmount();

@@ -160,6 +160,13 @@ Each editor panel keeps a Back and Forward history of the files it has shown.
 
 1. Press **Alt+Left** (macOS: **Cmd+[**) or the mouse's back button to go back.
 2. Press **Alt+Right** (macOS: **Cmd+]**) or the forward button to go forward again.
+3. To go back several files at once, right-click the **Back** arrow in the panel's title bar and choose a file. The
+   nearest is at the top. The **Forward** arrow lists the files ahead of you the same way.
+4. Without the mouse, move to an arrow in [Panel Mode](layout.md#work-with-one-panel-panel-mode) and press
+   **Shift+F10**.
+
+On a narrow panel the arrows fold into the **Panel actions** menu, where the lists are **Back History…** and
+**Forward History…**.
 
 Each panel remembers the files it has shown, across restarts.
 

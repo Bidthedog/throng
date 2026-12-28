@@ -55,6 +55,23 @@ export function shortenPath(path: string, limit: number): string {
   return `${head}${sep}${kept}`;
 }
 
+/**
+ * `path` bounded to `limit` graphemes from its LEFT (#847): unchanged when it fits; otherwise the ellipsis, as many
+ * trailing folders as fit, and the file name. The name is never cut, so one longer than the limit overruns it.
+ */
+export function shortenPathStart(path: string, limit: number): string {
+  if (!Number.isFinite(limit) || countGraphemes(path) <= limit) return path;
+  const { folders, sep } = splitPath(path);
+  let kept = folders.at(-1);
+  if (kept === undefined) return path;
+  for (let i = folders.length - 2; i >= 0; i -= 1) {
+    const next: string = `${folders[i]}${sep}${kept}`;
+    if (countGraphemes(`${ELLIPSIS}${sep}${next}`) > limit) break;
+    kept = next;
+  }
+  return `${ELLIPSIS}${sep}${kept}`;
+}
+
 /** `{folder}` — the last folder of `path`; a path that is only a root is its root; `''` stays `''`. */
 export function lastFolder(path: string): string {
   const { root, folders } = splitPath(path);

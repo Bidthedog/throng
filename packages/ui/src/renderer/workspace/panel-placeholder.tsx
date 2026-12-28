@@ -115,7 +115,8 @@ import { revealPanelFile } from './reveal-panel-file.js';
 import { revealInFileExplorer } from '../explorer/reveal-in-tree.js';
 import { BackForwardButtons } from '../navigation/back-forward-buttons.js';
 import { usePanelHistory } from '../navigation/history-store.js';
-import { navigatePanelHistory } from '../navigation/navigate-history.js';
+import { navigatePanelHistory, openPanelHistoryEntry, type HistoryDirection } from '../navigation/navigate-history.js';
+import { historyMenu } from '../navigation/history-menu.js';
 import { registerPanelModalHost, usePanelModalOpen } from '../common/modal-store.js';
 import { purgePanelHistory } from '../navigation/purge-history.js';
 import { keepTabInPanel } from '../common/panel-tab-stop.js';
@@ -145,7 +146,7 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
   const ws = useWorkspace();
   const { activeProject, projects } = useProjects();
   const confirm = useConfirm();
-  const { openMenu, openId } = useContextMenu();
+  const { openMenu, closeMenu, openId } = useContextMenu();
   const addMenuWasOpen = useRef(false);
   /** The opening id of the split menu THIS + last opened — only that one is the + 's to toggle shut (R6). */
   const addMenuOpId = useRef<number | null>(null);
@@ -325,6 +326,13 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
    */
   const hasHistory = panel.kind === 'editor' || isPreview;
   const panelHistory = usePanelHistory(panel.id);
+  /** The files on one side of this panel's history (#847); no menu at all when that side is empty. */
+  const openHistoryList = (dir: HistoryDirection, x: number, y: number): void => {
+    const rows = historyMenu(panelHistory, dir, os, (target) => {
+      void openPanelHistoryEntry(wsRef.current, panel.id, target);
+    });
+    if (rows.length > 0) openMenu(x, y, rows);
+  };
   // #486 — an editor's or a preview's zoom step shows the new zoom in the panel's top-right corner.
   const zoomLevel = panelZoomLevel(panel);
   const zoomCue = useChangeCue(zoomLevel);
@@ -835,6 +843,15 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         title={headerTooltip}
         onContextMenu={(e) => {
           e.preventDefault();
+          // #847 — Back and Forward list their own side of the history. Any other button has no menu of its own, so a
+          // right-click or the menu key on it opens nothing: the title menu is the title bar's, not the button's.
+          const button = e.target instanceof Element ? e.target.closest('button') : null;
+          const side = button?.dataset.historySide;
+          if (side === 'back' || side === 'forward') {
+            openHistoryList(side, e.clientX, e.clientY);
+            return;
+          }
+          if (button !== null) return;
           // 054 FR-074 — a maximised tab takes no panel: its row is drawn disabled, as the tab chip's drop is.
           const others = (ws.layout?.tabs ?? [])
             .filter((t) => t.id !== tabId)
@@ -1114,8 +1131,16 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
         {hasHistory && !headerFold ? (
           <BackForwardButtons
             panelId={panel.id}
-            onBack={() => void navigatePanelHistory(wsRef.current, panel.id, 'back')}
-            onForward={() => void navigatePanelHistory(wsRef.current, panel.id, 'forward')}
+            // The arrows stop their pointer-down (the header is the drag handle), so an open menu, their own list
+            // above all, never hears the press that should close it.
+            onBack={() => {
+              closeMenu();
+              void navigatePanelHistory(wsRef.current, panel.id, 'back');
+            }}
+            onForward={() => {
+              closeMenu();
+              void navigatePanelHistory(wsRef.current, panel.id, 'forward');
+            }}
           />
         ) : null}
         <span
@@ -1319,7 +1344,8 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
                 if (wasOpen) return;
                 ws.setActivePanel(tabId, panel.id);
                 setActivePane('workspace');
-                const rect = e.currentTarget.getBoundingClientRect();
+                const foldButton = e.currentTarget as HTMLElement;
+                const rect = foldButton.getBoundingClientRect();
                 // Each row runs what its button runs, and is disabled when its button is.
                 foldMenuOpId.current = openMenu(
                   rect.left,
@@ -1333,6 +1359,14 @@ export function PanelPlaceholder({ panel, tabId }: { panel: Panel; tabId: string
                             canGoForward: panelHistory !== undefined && canGoForward(panelHistory),
                             back: () => void navigatePanelHistory(wsRef.current, panel.id, 'back'),
                             forward: () => void navigatePanelHistory(wsRef.current, panel.id, 'forward'),
+                            // The list opens as a menu of its own once this one has closed, from the button, which is
+                            // then where focus returns.
+                            list: (dir) => {
+                              setTimeout(() => {
+                                foldButton.focus({ preventScroll: true });
+                                openHistoryList(dir, rect.left, rect.bottom);
+                              }, 0);
+                            },
                           },
                         }
                       : {}),
