@@ -17,6 +17,7 @@ const run = (over: Record<string, unknown> = {}) => ({
   event: 'schedule',
   display_title: 'pipeline (full)',
   html_url: 'https://example.test/run',
+  head_sha: 'head',
   ...over,
 });
 
@@ -55,6 +56,8 @@ const green = () => ({
   requiredReviewers: 0,
   tagPolicies: ['tag:v*'],
   pipelineRuns: [run()],
+  masterHead: 'head',
+  changedSinceFullRun: [] as string[] | null,
   nightlyIssues: [] as { number: number; title: string }[],
 });
 
@@ -174,6 +177,31 @@ describe('the release preflight', () => {
   it('accepts a newer full dispatch over an older red nightly', () => {
     const pipelineRuns = [run({ event: 'workflow_dispatch' }), run({ conclusion: 'failure' })];
     expect(kinds({ ...green(), pipelineRuns })).toEqual([]);
+  });
+
+  // 1.0.0-rc1 started on a green full run of a commit 54 behind master. What those commits had broken on macOS and in
+  // specs no pull request had run was then found by the tag's own runs, one failure a run.
+  it('refuses a green full pipeline of an older master, and says how to prove this one', () => {
+    const stale = { ...green(), pipelineRuns: [run({ head_sha: 'older' })], changedSinceFullRun: ['specs/001/spec.md', 'packages/ui/src/a.ts'] };
+    const [finding, ...rest] = evaluatePreflight(stale) as { kind: string; message: string }[];
+    expect(rest).toEqual([]);
+    expect(finding!.kind).toBe('master');
+    expect(finding!.message).toContain('older');
+    expect(finding!.message).toContain('gh workflow run pipeline.yml --ref master -f run_to_completion=true');
+  });
+
+  it('accepts a full pipeline of an older master when nothing merged since is a file CI reads', () => {
+    const facts = { ...green(), pipelineRuns: [run({ head_sha: 'older' })], changedSinceFullRun: ['specs/001/spec.md'] };
+    expect(kinds(facts)).toEqual([]);
+  });
+
+  it('refuses an older full pipeline when what merged since could not be read', () => {
+    expect(kinds({ ...green(), pipelineRuns: [run({ head_sha: 'older' })], changedSinceFullRun: null })).toEqual(['master']);
+  });
+
+  it('reports a red full pipeline once, whatever commit it ran on', () => {
+    const facts = { ...green(), pipelineRuns: [run({ head_sha: 'older', conclusion: 'failure' })], changedSinceFullRun: ['packages/ui/src/a.ts'] };
+    expect(kinds(facts)).toEqual(['master']);
   });
 
   it('refuses when no full pipeline has run on master', () => {

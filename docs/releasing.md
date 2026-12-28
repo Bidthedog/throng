@@ -12,8 +12,8 @@ stage. This page is the overview.
 
 A release runs **unattended**: the maintainer asks for one, naming a version or taking the next on the
 current prerelease track, and the next thing they see is a published release or a report of why there
-is none. The skill sweeps the dependencies, writes the notes, checks that master's latest full pipeline
-run is green, fixes what breaks through its own pull requests, and pushes a `v*` tag on `master`.
+is none. The skill sweeps the dependencies, writes the notes, checks that a full pipeline
+run has proved the head of master green, fixes what breaks through its own pull requests, and pushes a `v*` tag on `master`.
 [`release.yml`](../.github/workflows/release.yml) runs on that tag and nothing else: it runs the full
 pipeline (every test on every platform, every artifact built and verified on a clean runner) in the
 same run, and only then publishes the GitHub Release. Nobody approves it.
