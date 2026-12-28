@@ -261,6 +261,9 @@ describe('each row does what its button does (FR-069c)', () => {
       }),
     );
     for (const [row, entry] of [['Back History…', 'history-back-0'], ['Forward History…', 'history-forward-2']]) {
+      // A real click focuses the button, which is then where each menu hands focus back. `fireEvent.click` alone left the
+      // editor as the first menu's opener, and on a slow runner its late hand-back beat the list's (run 52354445014).
+      act(() => menuButton()!.focus());
       openFolded();
       fireEvent.click(screen.getByTestId(`menu-item-${row}`));
       expect(await screen.findByTestId(entry)).toBeTruthy();
