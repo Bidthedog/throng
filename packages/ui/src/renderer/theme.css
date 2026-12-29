@@ -1010,10 +1010,14 @@ textarea,
   transform: translateY(-50%);
 }
 
-/* 083 FR-024 — and while the keyboard has the row or one of its controls, as on hover. */
+/*
+ * And while the keyboard has the row or one of its controls, as on hover. The last selector asks the controls, never the
+ * row (#922): `.project-item:has(…) .project-item__controls` made the engine restyle the controls of every project in the
+ * list on any change anywhere in the window, a character measured in a terminal included.
+ */
 .project-item:hover .project-item__controls,
 .project-item:focus-visible .project-item__controls,
-.project-item:has(.project-item__controls :focus-visible) .project-item__controls {
+.project-item__controls:has(:focus-visible) {
   opacity: 1;
   position: static;
   transform: none;
@@ -2106,6 +2110,60 @@ textarea,
 .project-item__path-text {
   display: inline-block;
   will-change: transform;
+}
+
+/*
+ * #923 — a loading project's status and bar, drawn over its path, which stays in place unseen and keeps the line its
+ * size. The path's class gives them its font and colour (the active row's included), so the text meets the contrast the
+ * path does. The bar is drawn in that same colour, its track in a wash of it.
+ */
+.project-item[aria-busy='true'] .project-item__labels {
+  flex: 1 1 auto;
+}
+
+.project-item__loading-line {
+  display: block;
+  position: relative;
+}
+
+.project-item__path-held {
+  visibility: hidden;
+}
+
+.project-item__load {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-item__load-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+
+.project-item__load-bar {
+  flex: 1 1 24px;
+  min-width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.project-item__load-fill {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transition: width 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-item__load-fill {
+    transition: none;
+  }
 }
 
 /* --- Project form: folder picker (FR-034) ---------------------------- */

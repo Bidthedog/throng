@@ -30,6 +30,8 @@ import { NEEDS_DAEMON, refuseWhileDaemonDown } from '../common/daemon-link.js';
 import { DaemonPointerSensor } from '../common/daemon-drag.js';
 import { CategoryHeaderMark, ProjectRowLead } from '../attention/holder-marks.js';
 import { ProjectsCountPill } from './projects-summary.js';
+import { ProjectRowSecondLine, projectLoadStatusId } from './project-row-progress.js';
+import { useProjectsShowingLoad } from '../state/project-load-store.js';
 import { goToNextMarkedOf, hasMarkedPanel, projectCycleKey } from '../attention/mark-cycle.js';
 import { useErrorNotice } from '../common/notification.js';
 import { useDirtyProjectKey } from '../editor/editor-state.js';
@@ -287,6 +289,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
   // Projects with any unsaved editor light the shared unsaved dot (006, US8) —
   // which replaces the old "loaded" dot.
   const dirtyKey = useDirtyProjectKey();
+  const showingLoad = useProjectsShowingLoad();
   const dirtyProjects = useMemo(
     () => new Set(dirtyKey ? dirtyKey.split(',') : []),
     [dirtyKey],
@@ -1538,6 +1541,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                 fillText === null
                   ? undefined
                   : ({ '--project-fill': project.colour, '--project-fill-text': fillText } as CSSProperties);
+              const busy = showingLoad.has(project.id);
               return (
                 <DraggableProjectRow
                   key={project.id}
@@ -1563,6 +1567,9 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                   // (never simply absent) on every project row, true only for the active project.
                   // Category headers carry no selection state at all — there is nothing to select.
                   aria-selected={isActive}
+                  // #923 — while its load shows on the row, the row is busy and its status describes it.
+                  aria-busy={busy || undefined}
+                  aria-describedby={busy ? projectLoadStatusId(project.id) : undefined}
                   tabIndex={effectiveFocusedKey === key ? 0 : -1}
                   // #695, 077 FR-027 — the row's popover. Pointer-down is taken in the CAPTURE phase so the
                   // drag sensor's own onPointerDown on this element is left in place.
@@ -1624,7 +1631,7 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                       // the launch restore) until its layout has arrived and drawn. The load clears
                       // `loading` whether it succeeds or fails, and a refused switch moves the active
                       // row back, so neither leaves the glyph turning.
-                      opening={isActive && ws.loading}
+                      opening={(isActive && ws.loading) || busy}
                     />
                     <span className="project-item__labels">
                       <span className="project-item__name-row">
@@ -1638,7 +1645,10 @@ export function ProjectsPanel({ headerExtra }: { headerExtra?: ReactNode } = {})
                           />
                         ) : null}
                       </span>
-                      <MarqueeLabel text={project.rootFolder} className="project-item__path" testId="project-path" />
+                      <ProjectRowSecondLine
+                        projectId={project.id}
+                        path={<MarqueeLabel text={project.rootFolder} className="project-item__path" testId="project-path" />}
+                      />
                     </span>
                   </button>
                 )}

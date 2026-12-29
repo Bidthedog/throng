@@ -63,9 +63,29 @@ export interface EditorActions {
 }
 
 const registry = new Map<string, EditorActions>();
+/** Callers waiting for a panel's editor to be there. */
+const awaited = new Map<string, Set<() => void>>();
 
 export function registerEditorActions(panelId: string, actions: EditorActions): void {
   registry.set(panelId, actions);
+  for (const heard of [...(awaited.get(panelId) ?? [])]) heard();
+}
+
+/** Resolves once `panelId` has a live editor, or after `boundMs` without one. */
+export function editorRegistered(panelId: string, boundMs: number): Promise<void> {
+  if (registry.has(panelId)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const waiting = awaited.get(panelId) ?? new Set();
+    awaited.set(panelId, waiting);
+    const done = (): void => {
+      clearTimeout(timer);
+      waiting.delete(done);
+      if (waiting.size === 0) awaited.delete(panelId);
+      resolve();
+    };
+    const timer = setTimeout(done, boundMs);
+    waiting.add(done);
+  });
 }
 
 export function unregisterEditorActions(panelId: string): void {

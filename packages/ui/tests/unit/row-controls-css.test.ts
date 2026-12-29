@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * 083 FR-024 — a project row's and a sub-workspace row's controls show while the keyboard has the row or one of its
+ * A project row's and a sub-workspace row's controls show while the keyboard has the row or one of its
  * controls, as they do on hover, and a control reached with Left or Right wears the row's focus ring. jsdom applies no
  * stylesheet, so the rules are read from `theme.css`.
  */
@@ -19,14 +19,18 @@ function rulesNaming(selector: string): string[] {
   return out;
 }
 
-describe('row controls show for the keyboard (083 FR-024)', () => {
+describe('row controls show for the keyboard', () => {
   it.each([
     ['.project-item:focus-visible .project-item__controls'],
-    ['.project-item:has(.project-item__controls :focus-visible) .project-item__controls'],
+    ['.project-item__controls:has(:focus-visible)'],
     ['.subworkspace-item:focus-visible .subworkspace-item__controls'],
     ['.subworkspace-item:has(:focus-visible) .subworkspace-item__controls'],
   ])('%s shares the hover rule that shows them', (selector) => {
     expect(rulesNaming(selector).some((body) => /opacity:\s*1/.test(body))).toBe(true);
+  });
+
+  it('asks a project row’s controls for the focus, not the row, which restyles every row on any change (#922)', () => {
+    expect(THEME).not.toMatch(/\.project-item:has\([^{},]*\)\s+\S/);
   });
 
   it.each([

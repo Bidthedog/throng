@@ -17,7 +17,7 @@ import { useAppSettings } from '../config/config-store.js';
 import { useReportSubjectFailure } from '../workspace/panel-failure-notice.js';
 import { binaryRefusalMessage, missingFileMessage, previewToggleToTurnOn } from './editor-missing-notice.js';
 import { drainRefusedOpens, publishRefusedOpen, refusedOpenOf, useRefusedOpens } from './refusal-store.js';
-import { getEditorActions } from './editor-actions.js';
+import { editorRegistered, getEditorActions } from './editor-actions.js';
 import { getEditorState } from './editor-state.js';
 import { getLastActiveEditor, setLastActiveEditor } from './last-active-editor.js';
 import {
@@ -32,6 +32,7 @@ import type { PreviewEditorOpen } from '../preview/open-in-editor.js';
 import { openFromTree } from './open-router.js';
 import { claimPanelFrameFocus } from '../workspace/panel-focus.js';
 import type { TreeOpenGesture } from '../explorer/explorer-context.js';
+import { mountNow } from '../workspace/mount-turns.js';
 import { requestPanelFlash } from '../workspace/panel-flash.js';
 import { maximisedPanelOf } from '../workspace/maximise-store.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
@@ -276,6 +277,14 @@ export function EditorOpenListener(): null {
 
 type Ws = ReturnType<typeof useWorkspace>;
 
+/** How long an open waits for an editor it has asked to mount; past it, the open goes on as if there were none. */
+const MOUNT_BOUND_MS = 2000;
+
+/** The panels of a tab mount one after another (#922). An editor still waiting for its turn is there to take a file. */
+async function mountIfWaiting(panelId: string): Promise<void> {
+  if (mountNow(panelId)) await editorRegistered(panelId, MOUNT_BOUND_MS);
+}
+
 /** Editor panelIds present in the given tab (in document order). */
 function editorPanelsInTab(root: LayoutNode): string[] {
   return collectPanels(root)
@@ -410,6 +419,7 @@ export async function openFileInTab(
    * or revealing one restores the tab. Any other maximised kind leaves the routes below to restore it.
    */
   const focused = maximisedPanelOf(tabId);
+  if (focused !== null) await mountIfWaiting(focused);
   const focusedEditor =
     focused !== null &&
     editorPanelsInTab(tab.root).includes(focused) &&
@@ -446,6 +456,7 @@ export async function openFileInTab(
     return true;
   }
 
+  await mountIfWaiting(targetId);
   if (!getEditorActions(targetId)) {
     void revealRange(landedAt(createDedicatedEditor(ws, tabId, absPath, owner)), range);
     return true;
@@ -507,6 +518,7 @@ export async function openFileInPanel(
    */
   range?: RevealTarget,
 ): Promise<void> {
+  await mountIfWaiting(panelId);
   if (!getEditorActions(panelId)) {
     // The panel is not an editor yet (or its view has gone). Fall back to the tab-level route rather
     // than dropping the file on the floor. That route takes the same one-buffer decision first — an

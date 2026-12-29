@@ -103,7 +103,7 @@
     "tab-presentation.e2e.ts": "UNATTRIBUTED",
     "tab-scroll.e2e.ts": "TIMING",
     "tab-strip-overflow.e2e.ts": "UNATTRIBUTED",
-    "terminal-activation-cost.e2e.ts": "TIMING",
+    "project-load-responsiveness.e2e.ts": "TIMING",
     "terminal-altscreen-parity.e2e.ts": "FOCUS",
     "terminal-clipboard.e2e.ts": "FOCUS",
     "terminal-command-memory.e2e.ts": "CPU",

@@ -7,6 +7,7 @@ import { EditorFailureBanner } from './editor-failure-banner.js';
 import { registerPickerReveal, unregisterPickerReveal, type PickerRequest } from './picker-request.js';
 import { toRelPath } from './language-override.js';
 import { PanelSkeleton, useDelayedFlag } from '../common/loading.js';
+import { panelLoaded } from '../state/project-load-store.js';
 import { useAppSettings } from '../config/config-store.js';
 import { LinkTargetPopover } from '../common/link-target-popover.js';
 import { useEditorCaretLinkTarget, useEditorLinkTarget } from './editor-hovered-link-store.js';
@@ -52,6 +53,10 @@ export function EditorPanel({
   useRemeasureOnZoom(panel.id, zoom);
   const filePath = (panel.config as { filePath?: string } | undefined)?.filePath ?? null;
   const showStatusBar = useAppSettings().editor.showStatusBar;
+  useEffect(() => {
+    if (loaded || giveUp) panelLoaded(panel.id);
+    // Said again for another file: one opened into a blank editor makes it part of a load it had no part in before.
+  }, [loaded, giveUp, panel.id, filePath]);
   // 024 US1 follow-up: with the status bar hidden, "Set Language…" had nowhere to open — the strip
   // owns the picker, and an unmounted strip cannot show one, so the menu item did nothing at all.
   // Asking for the picker now REVEALS the strip for as long as the picker is up, then puts it away

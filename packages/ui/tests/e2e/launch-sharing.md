@@ -197,7 +197,7 @@ row is the gap, and SC-009 is not met while any remain.
 | `subworkspace-sync.e2e.ts` | 2 | 1 | 1 | ALREADY-SHARED | One openApp in beforeAll (:31) serves both tests; the second (:160) is the one merged from `subworkspace-content-sync.e2e.ts`. |
 | `tab-actions.e2e.ts` | 8 | 1 | 1 | ALREADY-SHARED | One launch already serves 8 tests — at the floor. |
 | `tab-strip-overflow.e2e.ts` | 4 | 1 | 1 | ALREADY-SHARED | One launch already serves 4 tests — at the floor. |
-| `terminal-activation-cost.e2e.ts` | 1 | 1 | 1 | SINGLE-LAUNCH | 1 test, 1 launch — at the floor; there is no second test to share with. |
+| `project-load-responsiveness.e2e.ts` | 1 | 2 | 2 | OWN-LAUNCH | One test in two halves: the row's box, everywhere, on two empty projects whose layout loads it holds; then the figures, on a reference machine only, in an app with nothing else done to it. |
 | `terminal-altscreen-fidelity.e2e.ts` | 3 | 1 | 1 | ALREADY-SHARED | One launch already serves 3 tests — at the floor. |
 | `terminal-altscreen-parity.e2e.ts` | 1 | 1 | 1 | SINGLE-LAUNCH | 1 test, 1 launch — at the floor; there is no second test to share with. |
 | `terminal-command-launcher.e2e.ts` | 3 | 1 | 1 | ALREADY-SHARED | One openApp({ dataDir }) in beforeAll (:43) serves all three cases: nothing is seeded before launch, each case names its own project so persisted layout rows never collide, and the one launch option is the dataDir they all read the layout back from. |
