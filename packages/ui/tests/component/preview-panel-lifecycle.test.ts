@@ -67,8 +67,8 @@ vi.mock('../../src/renderer/preview/providers/markdown/markdown-renderer.js', as
         throw new Error('renderer chunk failed to load');
       }
       const built = actual.createMarkdownRenderer(...args);
-      const render = built.render.bind(built);
-      built.render = (...renderArgs: Parameters<typeof render>) => {
+      const render = built.renderInPieces.bind(built);
+      built.renderInPieces = async (...renderArgs: Parameters<typeof render>) => {
         if (rendererFaults.renders > 0) {
           rendererFaults.renders -= 1;
           throw new Error('renderer failed to draw');

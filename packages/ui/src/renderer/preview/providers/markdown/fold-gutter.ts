@@ -60,14 +60,24 @@ function labelFor(collapsed: boolean, headingText: string): string {
   return `${collapsed ? 'Expand' : 'Collapse'} section ${headingText}`;
 }
 
-/** The `<span class="icon">` an inserted toggle carries, built exactly as the shared `Icon` component would. */
-function renderIconInto(host: HTMLElement, markup: string): void {
-  const span = host.ownerDocument.createElement('span');
-  span.className = 'icon';
-  span.setAttribute('aria-hidden', 'true');
-  // Safe: default set compiled in, user sets sanitised in main at load time, as `common/icon.tsx` relies on.
-  span.innerHTML = markup;
-  host.append(span);
+/**
+ * Makes the `<span class="icon">` an inserted toggle carries, built exactly as the shared `Icon` component would. Each
+ * icon is parsed once and copied after that: parsed per heading, it was most of the cost of drawing a long document.
+ */
+function iconMaker(doc: Document, iconFor: IconResolver): (token: IconKey) => Node {
+  const made = new Map<IconKey, HTMLElement>();
+  return (token) => {
+    let span = made.get(token);
+    if (span === undefined) {
+      span = doc.createElement('span');
+      span.className = 'icon';
+      span.setAttribute('aria-hidden', 'true');
+      // Safe: default set compiled in, user sets sanitised in main at load time, as `common/icon.tsx` relies on.
+      span.innerHTML = iconFor(token);
+      made.set(token, span);
+    }
+    return span.cloneNode(true);
+  };
 }
 
 /**
@@ -75,7 +85,7 @@ function renderIconInto(host: HTMLElement, markup: string): void {
  * derived from — and never mistaken for — the document's own content. Not in the Tab order (FR-096b's
  * links keep it): folding is reached by the chords and the menus, not by tabbing through the document.
  */
-function insertToggle(headingEl: HTMLElement, slug: string, collapsed: boolean, options: FoldGutterOptions): void {
+function insertToggle(headingEl: HTMLElement, slug: string, collapsed: boolean, options: FoldGutterOptions, icon: (token: IconKey) => Node): void {
   const button = headingEl.ownerDocument.createElement('button');
   button.type = 'button';
   button.className = TOGGLE_CLASS;
@@ -95,14 +105,22 @@ function insertToggle(headingEl: HTMLElement, slug: string, collapsed: boolean, 
     e.stopPropagation();
     options.onToggle(slug);
   });
-  renderIconInto(button, options.iconFor(collapsed ? ICON_COLLAPSED : ICON_EXPANDED));
+  button.append(icon(collapsed ? ICON_COLLAPSED : ICON_EXPANDED));
   headingEl.insertBefore(button, headingEl.firstChild);
 }
 
-/** The elements in `children` strictly after `after` and strictly before `before` (or to the end). */
-function blocksBetween(children: readonly HTMLElement[], after: HTMLElement, before: HTMLElement | null): HTMLElement[] {
-  const startIndex = children.indexOf(after) + 1;
-  const endIndex = before === null ? children.length : children.indexOf(before);
+/**
+ * The elements in `children` strictly after `after` and strictly before `before` (or to the end). `positions` holds each
+ * child's place in `children`: searching for it, once per heading, grew with the square of a long document.
+ */
+function blocksBetween(
+  children: readonly HTMLElement[],
+  positions: ReadonlyMap<HTMLElement, number>,
+  after: HTMLElement,
+  before: HTMLElement | null,
+): HTMLElement[] {
+  const startIndex = (positions.get(after) ?? -1) + 1;
+  const endIndex = before === null ? children.length : (positions.get(before) ?? -1);
   return endIndex > startIndex ? children.slice(startIndex, endIndex) : [];
 }
 
@@ -139,6 +157,8 @@ export function applyFoldGutter(root: HTMLElement, headings: readonly HeadingRec
 
   const bySlug = headingElements(root, headings);
   const children = Array.from(root.children).filter((el): el is HTMLElement => el instanceof HTMLElement);
+  const icon = iconMaker(root.ownerDocument, options.iconFor);
+  const positions = new Map(children.map((el, i) => [el, i]));
   const visible = visibleSections(options.foldState, buildSymbolTree(headings));
 
   headings.forEach((record, index) => {
@@ -150,8 +170,8 @@ export function applyFoldGutter(root: HTMLElement, headings: readonly HeadingRec
     const hideTrailing = !shown || collapsedHere;
     const next = headings[index + 1];
     const nextEl = next ? (bySlug.get(next.slug) ?? null) : null;
-    for (const block of blocksBetween(children, headingEl, nextEl)) block.hidden = hideTrailing;
-    if (shown && options.gutter) insertToggle(headingEl, record.slug, collapsedHere, options);
+    for (const block of blocksBetween(children, positions, headingEl, nextEl)) block.hidden = hideTrailing;
+    if (shown && options.gutter) insertToggle(headingEl, record.slug, collapsedHere, options, icon);
   });
 }
 

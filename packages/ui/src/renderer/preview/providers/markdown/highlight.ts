@@ -2,10 +2,11 @@
  * Syntax highlighting for fenced code in a rendered preview (044, FR-080, FR-083, FR-086,
  * contracts/security-policy.md Layer 1, research R5).
  *
- * ══ AFTER INSERTION, AS DOM ══
+ * ══ AFTER SANITISING, AS DOM ══
  *
  * The pipeline emits every fence as escaped text in `<pre><code data-lang>`, the sanitiser passes it,
- * and only then — on the inserted element — does this run. It parses the element's `textContent` with the
+ * and only then does this run: on the inserted element, so a document is on screen before its colours are, or for a long
+ * document before it is inserted, because colouring one already laid out lays it out again. It parses the element's `textContent` with the
  * EDITOR's grammar for that language (`languageForFenceInfo` → `loadLanguage`, the same registry and
  * loaders an editor uses) and rebuilds the element's children from text nodes and `<span>`s made with
  * `createElement` / `textContent`. No highlighter output is ever a string of markup, so there is no
@@ -31,7 +32,8 @@ import { StyleModule } from 'style-mod';
 import { languageForFenceInfo } from '@throng/core';
 import { LONG_LINE_THRESHOLD, throngHighlightStyle } from '../../../editor/highlight-style.js';
 import { loadLanguage } from '../../../editor/language-loaders.js';
-import { logCaught } from '@throng/core';
+import { logCaught, runInSlices } from '@throng/core';
+import { nextTurn } from '../../../common/next-turn.js';
 
 /** Set on a code element once it has been highlighted, so a second pass leaves it alone. */
 const DONE = 'data-highlighted';
@@ -96,25 +98,12 @@ function put(into: DocumentFragment, doc: Document, text: string, classes: strin
   into.append(span);
 }
 
-/**
- * Highlight one `<code data-lang>` element in place. Resolves `true` when it was highlighted, `false`
- * when it stays plain (unknown language, a grammar that failed to load, already done).
- */
-export async function highlightCodeElement(code: HTMLElement): Promise<boolean> {
-  if (code.hasAttribute(DONE)) return false;
-  // Over budget: plain, and no grammar is even fetched for it.
-  if ((code.textContent ?? '').length > HIGHLIGHT_BUDGET_CHARS) return false;
-  const languageId = languageForFenceInfo(code.getAttribute('data-lang') ?? '');
-  let support: Awaited<ReturnType<typeof loadLanguage>>;
-  try {
-    support = await supportFor(languageId);
-  } catch (error) {
-    // A grammar chunk that did not arrive leaves the code readable, as plain text.
-    logCaught('highlight: load a grammar', error);
-    return false;
-  }
-  if (support === null || !code.isConnected || code.hasAttribute(DONE)) return false;
+type Support = Awaited<ReturnType<typeof loadLanguage>>;
 
+const languageOf = (code: HTMLElement): string => languageForFenceInfo(code.getAttribute('data-lang') ?? '');
+
+/** Highlight one `<code data-lang>` element in place. */
+function highlightCodeElement(code: HTMLElement, support: NonNullable<Support>): void {
   const text = code.textContent ?? '';
   const doc = code.ownerDocument;
   const tree = support.language.parser.parse(text);
@@ -160,21 +149,44 @@ export async function highlightCodeElement(code: HTMLElement): Promise<boolean> 
   mountStyle(doc);
   code.replaceChildren(out);
   code.setAttribute(DONE, 'true');
-  return true;
 }
 
 /**
  * Highlight the fenced blocks under `root`, in document order, while their running total of characters
- * stays within {@link HIGHLIGHT_BUDGET_CHARS}; the rest stay plain. Resolves once each has been highlighted
- * or left plain.
+ * stays within {@link HIGHLIGHT_BUDGET_CHARS}; the rest stay plain: an unknown language, a grammar that failed to load,
+ * one already done. Resolves once each has been highlighted or left plain.
+ *
+ * In slices (#922): a long document's, all coloured in one go, held the window.
+ *
+ * `drawnElsewhere` names the fence languages a block renderer will draw, for a document whose blocks it has yet to take.
  */
-export async function highlightCodeBlocks(root: ParentNode): Promise<void> {
+export async function highlightCodeBlocks(root: ParentNode & Node, drawnElsewhere: (lang: string) => boolean = () => false): Promise<void> {
   const within: HTMLElement[] = [];
   let total = 0;
   for (const code of root.querySelectorAll<HTMLElement>('pre > code[data-lang]')) {
+    if (drawnElsewhere(code.getAttribute('data-lang') ?? '')) continue;
     total += (code.textContent ?? '').length;
     if (total > HIGHLIGHT_BUDGET_CHARS) break;
-    within.push(code);
+    if (!code.hasAttribute(DONE)) within.push(code);
   }
-  await Promise.all(within.map((code) => highlightCodeElement(code)));
+  const loaded = new Map<string, Support>();
+  await Promise.all([...new Set(within.map(languageOf))].map(async (id) => {
+    try {
+      loaded.set(id, await supportFor(id));
+    } catch (error) {
+      // A grammar chunk that did not arrive leaves the code readable, as plain text.
+      logCaught('highlight: load a grammar', error);
+    }
+  }));
+  await runInSlices(within, (code) => {
+    const support = loaded.get(languageOf(code)) ?? null;
+    // Replaced by a newer draw, or done by another pass, while this one waited.
+    if (support === null || !root.contains(code) || code.hasAttribute(DONE)) return;
+    try {
+      highlightCodeElement(code, support);
+    } catch (error) {
+      // Text its grammar cannot read stays plain, and costs neither the other blocks their colours nor the document its draw.
+      logCaught('highlight: colour a code block', error);
+    }
+  }, { defer: nextTurn });
 }

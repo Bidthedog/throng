@@ -49,6 +49,14 @@
  * (`syncEcho`) is recorded as where the editor is, and never scrolled to. Where a place lands is
  * `placePolicy`'s (FR-121e, FR-121h; `scroll-sync-policy.ts`).
  *
+ * ══ A LONG DOCUMENT IS DRAWN IN PIECES (#922) ══
+ *
+ * Preparing one and laying it out held the window for a second. It is sanitised a few milliseconds at a time, and what
+ * is on screen stays until all of it is ready. A document with nothing of its own on screen yet is then laid out in
+ * pieces too, hidden, so a half-drawn one is never seen. Text that arrives meanwhile waits for the draw under way and is
+ * drawn next, so steady typing cannot keep the preview from ever drawing; anything else that changes the drawing, the
+ * file above all, abandons it.
+ *
  * ══ LINKS ══
  *
  * The sanitiser has already classified each link into `data-throng-link` (`link-dom.ts`). Here:
@@ -100,7 +108,7 @@ import {
 import type { PreviewBodyProps } from '../../provider-view.js';
 import { linkElementOf, linkOf, linkTargetOf, previewLinkHoverText } from '../../link-dom.js';
 import { taskBoxOf, taskToggleFor } from '../../task-toggle.js';
-import { claimRenderedBlocks, type BlockRendererEntry } from '../../blocks/block-renderers.js';
+import { blockRendererFor, claimRenderedBlocks, type BlockRendererEntry } from '../../blocks/block-renderers.js';
 import { imageUrlEntry, prefersReducedMotion } from '../../blocks/picture.js';
 import { assetPathOf, claimFramedImages, inDocumentOrder, sizeFramedPicture, type FramedImageSize } from './framed-images.js';
 import { DiagramBlock } from '../../diagram/diagram-block.js';
@@ -124,7 +132,8 @@ import {
   type ScrollAnchor,
 } from './scroll-anchor.js';
 import { highlightCodeBlocks } from './highlight.js';
-import { applyFoldGutter } from './fold-gutter.js';
+import { applyFoldGutter, GUTTER_CLASS } from './fold-gutter.js';
+import { BLOCKS_AT_ONCE, insertInPieces } from './insert-in-pieces.js';
 import { SyncMarkIndicator } from './sync-mark.js';
 import { BlockIndex } from './block-index.js';
 import { useSyncMarkFrom } from '../../sync-mark-store.js';
@@ -211,6 +220,15 @@ const calloutHides = (el: Element): boolean =>
 /** The table layout this body runs, over the hand-set widths it keeps (`tableHandSetRef`). */
 function tableOptions(handSet: Map<number, TableHandSet>): TableLayoutOptions {
   return { measure: measureColumns, measureAll: measureTables, minLegiblePx: chToPx, handSet, hides: calloutHides };
+}
+
+/** A draw from its start to its insertion. */
+interface DrawJob {
+  /** What it draws besides the text: a draw for another file, project or setting has another. */
+  readonly scene: object;
+  abandoned: boolean;
+  /** Settles once it has drawn, failed or let go of the body. Never rejects. */
+  ended: Promise<void>;
 }
 
 const FRONT_MATTER_CLASS = 'preview-markdown__front-matter';
@@ -579,6 +597,9 @@ export function MarkdownBody({
     },
     [imageEntry],
   );
+  const rendererAdmitted = useCallback((lang: string): boolean => lang !== 'mermaid' || renderMermaidRef.current, []);
+  /** Whether `claimDiagrams` will take a fence in `lang`, which is then never coloured as code. */
+  const drawnByRenderer = useCallback((lang: string): boolean => blockRendererFor(lang) !== null && rendererAdmitted(lang), [rendererAdmitted]);
   const claimDiagrams = useCallback((fragment: DocumentFragment, sameDocument: boolean, firstDraw: boolean): void => {
     if (!sameDocument) {
       diagramGenerationRef.current += 1;
@@ -586,7 +607,7 @@ export function MarkdownBody({
     }
     const generation = diagramGenerationRef.current;
     const claimed = inDocumentOrder(
-      claimRenderedBlocks(fragment, (lang) => lang !== 'mermaid' || renderMermaidRef.current),
+      claimRenderedBlocks(fragment, rendererAdmitted),
       claimFramedImages(fragment, imageEntry, imageAltsRef.current, sizedImageEntry),
     );
     const mounts = claimed.map((block, ordinal): DiagramMount => {
@@ -610,7 +631,7 @@ export function MarkdownBody({
         ? prev
         : mounts,
     );
-  }, [panelId, imageEntry, sizedImageEntry]);
+  }, [panelId, imageEntry, sizedImageEntry, rendererAdmitted]);
   const themeRef = useRef(theme);
   themeRef.current = theme;
   const setsRef = useRef(sets);
@@ -1191,24 +1212,68 @@ export function MarkdownBody({
   // FR-107 — the chrome reads the position when it leaves this entry (a link followed, a history step).
   useEffect(() => {
     onViewStateCapture(() => {
+      // A long document takes many turns to be drawn (#922). Until it is on the page the reader's place in it is the one it
+      // will be put at; what the page would say is the top of a part of it, or a place in the file before.
+      const drawn = shown.current;
+      const sameUnderNewPath = drawn?.navigationSeq !== undefined && drawn.navigationSeq === navigationSeqRef.current;
+      if (drawn === null || (drawn.filePath !== filePath && !sameUnderNewPath)) return viewStateRef.current ?? null;
       const body = bodyRef.current;
       // 048 FR-083 — a place still settling IS where the reader is: the layout under it is what has not
       // finished, and reading it now would store a place the reader never had.
       if (body === null) return pendingPlace.current?.anchor ?? null;
       return settlingPlace(scrollerOf(body))?.anchor ?? captureScrollAnchor(scrollerOf(body));
     });
-  }, [onViewStateCapture, settlingPlace]);
+  }, [onViewStateCapture, settlingPlace, filePath]);
+
+  /** Changes with everything a draw depends on except the text (see "drawn in pieces" above). */
+  const scene = useMemo(
+    () => ({ filePath, projectRoot, panelId, remoteImages, imageRevision, frontMatter, linkScan, typesetMath, renderMermaid, embedTick }),
+    [filePath, projectRoot, panelId, remoteImages, imageRevision, frontMatter, linkScan, typesetMath, renderMermaid, embedTick],
+  );
+  const drawing = useRef<{ now: DrawJob | null; next: (() => void) | null }>({ now: null, next: null });
+  useEffect(
+    () => () => {
+      if (drawing.current.now) drawing.current.now.abandoned = true;
+      drawing.current.next = null;
+    },
+    [],
+  );
 
   useEffect(() => {
-    if (text === null) return;
+    const draws = drawing.current;
+    if (text === null) {
+      if (draws.now) draws.now.abandoned = true;
+      return;
+    }
     let cancelled = false;
-    markdownRenderer()
-      .then((r) => {
+    const job: DrawJob = { scene, abandoned: false, ended: Promise.resolve() };
+    const start = (): void => {
+      // An abandoned draw empties the body as it stops, a turn from now. This one would have drawn into it by then.
+      const before = draws.now;
+      draws.now = job;
+      job.ended = (before ? before.ended.then(draw) : draw())
+        .catch((error: unknown) => {
+          // The renderer could not be imported or built, or it threw on this text. The chrome says so
+          // through the shared banner; its Try again remounts this body, and the cleared cache above
+          // means the import is really attempted again.
+          logExpected('markdown-body: draw', 'reported on the panel\'s failure banner, whose log record carries this error; a superseded draw has nothing to report to', error);
+          if (!cancelled) onFailureRef.current(error);
+        })
+        .finally(() => {
+          if (draws.now !== job) return;
+          draws.now = null;
+          const next = draws.next;
+          draws.next = null;
+          next?.();
+        });
+    };
+    const draw = (): Promise<void> => markdownRenderer()
+      .then((r) => (job.abandoned ? null : r.renderInPieces(text, { panelId, docPath: filePath, projectRoot, remoteImages, imageRevision, frontMatter, linkWording: linkWordingRef.current ?? {}, followKey: followKeyRef.current, linkScan, typesetMath }, () => job.abandoned)))
+      .then(async (rendered) => {
         const body = bodyRef.current;
-        // A newer text, or an unmount, has overtaken this render: drawing it would show stale content.
-        if (cancelled || body === null) return;
-        const { fragment, headings, wikiTargets } = r.render(text, { panelId, docPath: filePath, projectRoot, remoteImages, imageRevision, frontMatter, linkWording: linkWordingRef.current ?? {}, followKey: followKeyRef.current, linkScan, typesetMath });
-        lastHeadingsRef.current = headings;
+        // Another file, or an unmount, has overtaken this render: drawing it would show stale content.
+        if (rendered === null || job.abandoned || body === null) return;
+        const { fragment, headings, wikiTargets } = rendered;
         // Dressed BEFORE it is inserted, so the place kept or restored below is measured against the layout the
         // reader will see. The front matter class alone makes its table shorter; dressed after the restore, the
         // text below moved up under the reader, and at the preview's end the engine's clamp read as the
@@ -1242,8 +1307,6 @@ export function MarkdownBody({
         if (embedsRef.current.filePath !== filePath) embedsRef.current = { filePath, reads: new Map() };
         const embedRefs = applyEmbeds(fragment, embedsRef.current.reads);
         const pristine = Array.from(fragment.childNodes, (n) => n.cloneNode(true));
-        const previousPristine = pristineRef.current;
-        pristineRef.current = pristine;
         // 054 FR-040, FR-043 — every fence a block renderer claims becomes a diagram host, before insertion
         // (so the place below is measured with it) and before highlighting (so it is never highlighted).
         const scroller = scrollerOf(body);
@@ -1255,6 +1318,18 @@ export function MarkdownBody({
         const repointed =
           previous !== null && previous.filePath !== file && navigated !== undefined && previous.navigationSeq === navigated;
         const updating = previous !== null && (previous.filePath === file || repointed);
+        const inPieces = !updating && fragment.childNodes.length > BLOCKS_AT_ONCE;
+        if (inPieces) {
+          // The colours go in before the document is laid out: put in afterwards they touch every code block, and the whole
+          // of it is laid out a second time. This waits, and the document before this one is on screen until it is done,
+          // so nothing of that one (its headings, its diagrams, its folds) is let go before here.
+          body.ownerDocument.adoptNode(fragment);
+          await highlightCodeBlocks(fragment, drawnByRenderer);
+          if (job.abandoned) return;
+        }
+        lastHeadingsRef.current = headings;
+        const previousPristine = pristineRef.current;
+        pristineRef.current = pristine;
         // A Refresh: the same text, its images to be loaded again.
         const refreshed = previous?.text === text && drawnImageRevision.current !== imageRevision;
         drawnImageRevision.current = imageRevision;
@@ -1277,8 +1352,9 @@ export function MarkdownBody({
         // an equation until the typesetter draws it, an image until it arrives.
         if (typesetMath) showMathPending(fragment, calloutIconFor('busy'));
         showImagesPending(fragment, calloutIconFor('busy'), onImageSettled);
+        let guttered: { folds: unknown; gutter: unknown } | null = null;
         if (updating) {
-          // FR-024 — an UPDATE. Captured above, replaced and restored here in one synchronous turn, so no scroll the
+          // An UPDATE. Captured above, replaced and restored here in one synchronous turn, so no scroll the
           // user makes can fall between the two and be undone.
           // MT-02 — only the blocks that changed are replaced; the rest stay the very same elements.
           if (!reconcileBlocks(body, fragment, previousPristine, pristine)) body.replaceChildren(fragment);
@@ -1309,7 +1385,22 @@ export function MarkdownBody({
             ownScrollTop.current = scroller.scrollTop;
           }
         } else {
-          body.replaceChildren(fragment);
+          if (inPieces) {
+            // The fold toggles go in first, as the colours have: they touch every heading.
+            const dressed = body.ownerDocument.createElement('div');
+            dressed.append(fragment);
+            // Nothing is shown from here until it is all in: what else reads the body finds no document in it.
+            shown.current = null;
+            guttered = { folds: foldStateRef.current, gutter: gutterRef.current };
+            drawFoldGutter(dressed, headings);
+            body.classList.toggle(GUTTER_CLASS, dressed.classList.contains(GUTTER_CLASS));
+            if (!(await insertInPieces(body, dressed, BLOCKS_AT_ONCE, () => job.abandoned))) {
+              pristineRef.current = [];
+              return;
+            }
+          } else {
+            body.replaceChildren(fragment);
+          }
           // A different file: whatever place was settling belonged to the one it replaced.
           dropPlace();
           // 047 FR-064 — a different file drops every hand-set table width the reader dragged.
@@ -1343,7 +1434,8 @@ export function MarkdownBody({
         // 047 R6 — the gutter's toggles and a collapsed section's hidden blocks, over what THIS draw just
         // inserted. After the place above, not before: a toggle's own gutter offset must never be measured
         // as part of the scroll anchor's layout.
-        drawFoldGutter(body, headings);
+        // Already done for a long document, unless a section was folded while it was being put in.
+        if (guttered === null || guttered.folds !== foldStateRef.current || guttered.gutter !== gutterRef.current) drawFoldGutter(body, headings);
         // The draw replaced every block: the index is rebuilt on the next question, and the indicator is placed again.
         blockIndex.current?.invalidate();
         indicator.current?.apply(syncMarkRef.current);
@@ -1425,22 +1517,23 @@ export function MarkdownBody({
         }
         // Exactly one of `onDrawn` / `onBodyFailure` per draw (data-model §13): this is the draw's report.
         onDrawnRef.current(file);
-      })
-      .catch((error: unknown) => {
-        // The renderer could not be imported or built, or it threw on this text. The chrome says so
-        // through the shared banner; its Try again remounts this body, and the cleared cache above
-        // means the import is really attempted again.
-        logExpected('markdown-body: draw', 'reported on the panel\'s failure banner, whose log record carries this error; a superseded draw has nothing to report to', error);
-        if (!cancelled) onFailureRef.current(error);
       });
+    if (draws.now !== null && draws.now.scene === scene) {
+      draws.next = start;
+    } else {
+      if (draws.now) draws.now.abandoned = true;
+      draws.next = null;
+      start();
+    }
     return () => {
       cancelled = true;
+      if (draws.next === start) draws.next = null;
     };
     // `filePath` too: the same text under another file is a navigation — unless the navigation count says
     // it is a re-point (T177) — and links and images resolve against it either way. The project, the panel
     // and the remote-image setting change what they resolve to; the front matter setting changes what is
     // drawn at the top. `navigationSeq` is read, not depended on: it never moves without the file moving.
-  }, [text, filePath, projectRoot, panelId, remoteImages, imageRevision, frontMatter, linkScan, typesetMath, renderMermaid, embedTick, claimDiagrams, applyPendingSync, applyPendingCaret, caretHoldBefore, holdCaretAfter, claimCaret, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor, onImageSettled, holdPlace, dropPlace, settlingPlace]);
+  }, [text, scene, filePath, projectRoot, panelId, remoteImages, imageRevision, frontMatter, linkScan, typesetMath, claimDiagrams, applyPendingSync, applyPendingCaret, caretHoldBefore, holdCaretAfter, claimCaret, applyPlace, placeActionFor, scheduleReport, drawFoldGutter, drawTableLayout, reanchor, calloutIconFor, onImageSettled, holdPlace, dropPlace, settlingPlace, drawnByRenderer]);
 
   /*
    * 047 US3 — the reader (or the chrome) toggled a section, Collapse/Expand All, or the gutter setting

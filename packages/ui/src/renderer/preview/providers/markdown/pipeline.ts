@@ -63,6 +63,7 @@ import {
 } from '../../link-dom.js';
 import { decodeWikiHref, installWikilinks, WIKI_HREF_ATTRIBUTE, WIKI_INDEX_ATTRIBUTE } from './wikilinks.js';
 import { installEmbeds } from './embeds.js';
+import { OpenHtml } from './open-html.js';
 import { installCallouts } from './callouts.js';
 import { installMath, mathFenceHtml, type MathRuleOptions } from './math.js';
 import { DIAGRAM_HEIGHT_ATTRIBUTE, parseDiagramHeight } from '../../diagram/diagram-host.js';
@@ -154,11 +155,22 @@ export interface MarkdownRenderResult<R> {
   readonly wikiTargets: readonly WikiHrefTarget[];
 }
 
+/** A document rendered to HTML and not yet sanitised, cut where each piece can be parsed alone (#922). */
+export interface PreparedMarkdown {
+  /** In document order; end to end they are the whole document. */
+  readonly pieces: readonly string[];
+  readonly context: PipelineContext;
+  readonly headings: readonly HeadingRecord[];
+  readonly wikiTargets: readonly WikiHrefTarget[];
+}
+
 export interface MarkdownPipeline<R> {
   /** The configured markdown-it instance. Exposed for tests; the app calls `render`. */
   readonly md: MarkdownItInstance;
   /** Render a whole document — front matter included — for `environment` (see {@link RenderEnvironment}). */
   render(text: string, environment?: RenderEnvironment): MarkdownRenderResult<R>;
+  /** {@link render}'s first half, which is quick however long the document: everything but the sanitiser. */
+  prepare(text: string, environment?: RenderEnvironment, pieceLength?: number): PreparedMarkdown;
 }
 
 /** Per-render state, kept in markdown-it's `env` so a render never sees the previous one's slugs. */
@@ -622,23 +634,57 @@ function createMarkdownIt(): MarkdownItInstance {
   return md;
 }
 
+/** How much HTML one piece holds, about: a few milliseconds of the sanitiser's time. */
+export const PIECE_LENGTH = 8_000;
+
+/** The raw HTML of a block, the pieces inside its sentences included. */
+function readRawHtml(open: OpenHtml, token: Token): void {
+  if (token.type === 'html_block' || token.type === 'html_inline') open.read(token.content);
+  for (const child of token.children ?? []) readRawHtml(open, child);
+}
+
 export function createMarkdownPipeline<R>(sanitise: Sanitiser<R>): MarkdownPipeline<R> {
   const md = createMarkdownIt();
-  return {
+  const pipeline: MarkdownPipeline<R> = {
     md,
     render(text: string, environment?: RenderEnvironment): MarkdownRenderResult<R> {
+      const { pieces, context, headings, wikiTargets } = pipeline.prepare(text, environment);
+      return { fragment: sanitise(pieces.join(''), context), headings, wikiTargets };
+    },
+    prepare(text: string, environment?: RenderEnvironment, pieceLength = PIECE_LENGTH): PreparedMarkdown {
       const { source, body, bodyLineOffset } = splitFrontMatter(text);
       const env: Env = {};
       // The body keeps the offset whether or not the block is shown, so its lines stay the document's (FR-117).
       const state = renderState(env, bodyLineOffset, environment?.linkScan, environment?.typesetMath === true);
       const showBlock = source !== null && environment?.frontMatter !== false;
-      const html = (showBlock ? renderFrontMatter(source, md, env) : '') + md.render(body, env);
-      const fragment = sanitise(html, {
-        headingSlugs: state.headingSlugs,
-        headingNonce: state.nonce,
-        ...(environment !== undefined ? { environment } : {}),
+      const pieces: string[] = [];
+      let piece = showBlock ? renderFrontMatter(source, md, env) : '';
+      const tokens = md.parse(body, env);
+      const open = new OpenHtml();
+      let depth = 0;
+      let blockAt = 0;
+      tokens.forEach((token, i) => {
+        readRawHtml(open, token);
+        depth += token.nesting;
+        if (depth > 0) return;
+        piece += md.renderer.render(tokens.slice(blockAt, i + 1), md.options, env);
+        blockAt = i + 1;
+        if (piece.length < pieceLength || open.any) return;
+        pieces.push(piece);
+        piece = '';
       });
-      return { fragment, headings: state.headings, wikiTargets: state.wikiTargets };
+      if (piece !== '') pieces.push(piece);
+      return {
+        pieces,
+        context: {
+          headingSlugs: state.headingSlugs,
+          headingNonce: state.nonce,
+          ...(environment !== undefined ? { environment } : {}),
+        },
+        headings: state.headings,
+        wikiTargets: state.wikiTargets,
+      };
     },
   };
+  return pipeline;
 }
