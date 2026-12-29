@@ -579,6 +579,10 @@ flowchart TB
   WP -. "tear off a tab or panel" .-> SW["Sub-workspace window<br/>(may mix projects)"]
 ```
 
+- **Loading never holds the window.** A tab's terminals, editors and previews mount one per frame, the panel in
+  use first (`workspace/mount-turns.ts`); a long Markdown preview is prepared and laid out in pieces, unseen until
+  it is whole. Each part reports to `state/project-load-store.ts` as it starts and finishes, which draws the
+  progress bar on the project's row once a load passes 250 ms.
 - **Panes** sit at the top level: the Projects pane, the Workspace pane and the File Explorer pane.
   The two side panes collapse and expand.
 - **Tabs** live only in the Workspace pane. Each tab is a split tree of panels.
@@ -684,6 +688,9 @@ copy, delete to the Recycle Bin, and undo.
   with the Recycle Bin), `node-file-watcher.ts`, `shared-file-watcher.ts` (one watch per folder,
   shared by the tree, the file index, editors and previews, leaving out only folders every reader ignores;
   `project-watch-exclusion.ts` says which those are for the tree and Find in Files), `explorer-watcher.ts`,
+  which keeps the watch of every loaded project, so switching back reads nothing again. Projects not on screen
+  share half of the system's limit on watched folders, where it has one; past that they are read again on return.
+  `directory-tree-watch.ts` watches a tree folder by folder in slices of 10 ms (`core/src/work/run-in-slices.ts`),
   `undo-service.ts` (the Windows Recycle Bin restore is `packages/platform-windows/src/recycle-bin-restore.ts`, behind `ITrashRestore`) and `in-app-moves.ts`; `file-clipboard.ts`, `transfer-service.ts` and
   `transfer-ipc.ts` for the clipboard and pastes.
 - Renderer: `renderer/explorer/`, with the tree on react-arborist, its drags driven by mouse events through a react-dnd backend of throng's own (`tree-pointer-backend.ts`).

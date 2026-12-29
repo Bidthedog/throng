@@ -91,6 +91,15 @@ Principle XI — layout, sub-workspaces, focus, Panel state). The bullets below 
 
 ## Things that bite in this renderer
 
+- **`:has()` on an ancestor costs on every DOM change.** `.row:has(…) .child` restyles that child in every row whatever
+  changed: one such rule with 48 projects doubled the cost of each character a terminal measured. Ask the
+  nearest element (`.child:has(…)`), or set an attribute on the row.
+- **Work that grows with the document or the project goes in slices** (`runInSlices` with `common/next-turn.ts`), and a
+  panel body that builds a view mounts in its turn (`workspace/mount-turns.ts`). Do not cut layout too finely: each forced
+  layout walks every block already in. `project-load-responsiveness.e2e.ts` measures both sides.
+- **A new panel type with something to load** says so in `loadPartOf` (`panel-body.tsx`) and calls `panelLoaded` when it has
+  drawn or failed, or its project's row never counts it.
+
 - **Focus and blur.** throng closes menus on blur, so anything that steals focus breaks unrelated
   tests. A spec that opens the preferences window or drives a context menu must be listed in
   `packages/ui/tests/e2e/parallel-plan.json`.

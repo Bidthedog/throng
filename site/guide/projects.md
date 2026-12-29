@@ -171,9 +171,11 @@ heading opens it in Preferences.
 
 **Projects pane**
 
-Each row in the Projects pane shows whether the project is loaded, has unsaved changes, or has panels waiting for you.
+Each row in the Projects pane shows whether the project is loaded or still loading, has unsaved changes, or has panels waiting for you.
 
 1. The active project is filled with its colour; an unloaded one is dimmed.
 2. A dot means unsaved changes.
 3. An attention mark replaces the colour dot when a panel in it needs you, and count pills show how many
    are waiting. See [Attention](attention.md).
+4. While a project takes a moment to load, a progress bar takes the place of its path and names what is loading,
+   such as **Reading files…** or **Starting terminals…**. You can work in another project meanwhile.
