@@ -702,7 +702,16 @@ async function openPreview(win: Page, last: string, parent: string): Promise<{ p
   await button.dispatchEvent('click');
   await expect.poll(async () => (await previewIds(win)).some((id) => !existing.includes(id)), { timeout: 300_000 }).toBe(true);
   const previewId = (await previewIds(win)).find((id) => !existing.includes(id)) as string;
-  await expect(win.getByTestId(`preview-body-${previewId}`)).toContainText(last, { timeout: 600_000 });
+  // Reads the end of the document only. A long one is drawn over many turns (#922), and `toContainText` reads all of its text
+  // on every poll between them: at 9 MB that added 22 s to the draw and 91 MB to the live heap this test then measures.
+  await win.waitForFunction(
+    ({ id, text }) => {
+      const body = document.querySelector<HTMLElement>(`[data-testid="preview-body-${CSS.escape(id)}"] .preview-markdown`);
+      return body !== null && body.style.opacity !== '0' && (body.lastElementChild?.textContent ?? '').includes(text);
+    },
+    { id: previewId, text: last },
+    { timeout: 600_000, polling: 250 },
+  );
   const ms = Date.now() - t0;
   await previewSettled(win, previewId);
   return { previewId, ms };

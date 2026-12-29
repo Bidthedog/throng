@@ -219,6 +219,9 @@ export async function mountMarkdownPreview(
   }
   __resetPreviewOpenStore();
   const providerId = opts.providerId ?? 'markdown';
+  // Loaded before anything is timed. The panel imports it on its first draw, and a wait for that draw timed the import: on
+  // a stalled macOS runner it took more than the 10 s allowed, for a draw that takes 0.1 s.
+  if (providerId === 'markdown') await import('../../../src/renderer/preview/providers/markdown/markdown-renderer.js');
   const updateListeners = new Set<(u: PreviewUpdate) => void>();
   const openChangedListeners = new Set<(evt: PreviewOpenChanged) => void>();
   type PathChanged = { panelId: string; filePath: string; movedOut?: boolean };
