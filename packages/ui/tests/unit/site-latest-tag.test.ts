@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { assembleSite, isReleaseTag, latestReleaseTag } from '../../../../scripts/site.mjs';
+import { PREVIEW_VERSION, assembleSite, isReleaseTag, latestReleaseTag } from '../../../../scripts/site.mjs';
 
 /**
  * 082 FR-079: the site build accepts as its release only a tag that is a complete, well-formed version with nothing
@@ -26,6 +26,10 @@ describe('which tags the site build accepts (FR-079)', () => {
     for (const tag of ['v1.0.0$(x)', 'v1.0.0 extra', 'v1.0.0;x', 'v1.0.0`x`', 'v1.0.0\n', 'v1.0', 'v1.0.0-', 'v1.0.0-beta_2', '1.0.0', 'nightly', '', 'v1.0.0/../x']) {
       expect(isReleaseTag(tag), JSON.stringify(tag)).toBe(false);
     }
+  });
+
+  it('accepts the version the local preview stamps, or `npm run site:preview` serves nothing', () => {
+    expect(isReleaseTag(`v${PREVIEW_VERSION}`)).toBe(true);
   });
 
   it('never selects a release whose tag it refuses, even when that release is the newest', () => {

@@ -62,6 +62,9 @@ export function isReleaseTag(tag) {
   return typeof tag === 'string' && tag.startsWith('v') && VERSION_BODY.test(tag.slice(1));
 }
 
+/** What `preview` stamps in place of a release: a version the site build accepts, that no release has. */
+export const PREVIEW_VERSION = '0.0.0-dev';
+
 /**
  * 080 FR-002b — the tag every deployment builds from: the newest published release, prereleases included (every
  * release before 1.0.0 is one), whose tag {@link isReleaseTag} accepts. Never a fallback to master: with nothing
@@ -200,7 +203,7 @@ async function main(argv) {
     const dir = mkdtempSync(join(tmpdir(), 'throng-site-preview-'));
     await assembleSite({
       out: dir,
-      version: 'dev',
+      version: PREVIEW_VERSION,
       guide: { guideSource: join(ROOT, 'site', 'guide'), docsSource: join(ROOT, 'docs'), repoRoot: ROOT, tag: 'master' },
       listReleases: async () => [],
     });
