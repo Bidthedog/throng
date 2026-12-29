@@ -24,6 +24,9 @@
  * A failure is the watch's, not a reader's: every reader is told, and the dead watch is forgotten
  * so the next reader to ask opens a fresh one rather than joining a corpse.
  *
+ * Except the machine's limit on watched folders (#922), which giving up other watches can cure. `makeRoom` is asked to;
+ * if it does, the watch is opened again with the same readers on it, and each is told to read afresh.
+ *
  * **A folder is left out only when every reader can do without it (062 FR-051).** Each reader may say which folders it
  * ignores; the shared watch leaves out a folder only when all of them ignore it, and never a folder on the way to a
  * reader's own, or inside it. A reader joining or leaving re-asks the watch in place (`rescopeWatch`) rather than
@@ -35,11 +38,12 @@
  * path. So a reader whose folder is reached through a link below the watch opens its own. (On macOS `/var` is a link;
  * a watch on `/` had served every project under `/var/folders/…` and the tree heard none of its changes.)
  */
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { lstatSync, statSync } from 'node:fs';
 import {
   logExpected,
   normaliseForCompare,
+  OWN_ENTRIES_ONLY,
   rescopeWatch,
   type Disposable,
   type IFileWatcher,
@@ -97,9 +101,13 @@ interface Reader {
   dir: string;
   /** `below` relative to the watched folder, comparable form; `''` for the watched folder itself. */
   belowRel: string;
-  /** The folders this reader ignores, relative to ITS folder (062 FR-051); absent when it states nothing. */
+  /** The folders this reader ignores, relative to ITS folder; absent when it states nothing. */
   excluded?: (relPath: string) => boolean;
+  onGrew?: () => void;
 }
+
+/** The OS refused another folder watch: the user's limit is reached. */
+const WATCH_LIMIT = 'ENOSPC';
 
 interface SharedWatch {
   key: string;
@@ -176,6 +184,8 @@ export class SharedFileWatcher implements IFileWatcher {
     /** Whether a folder is there; injected so the rule for a reader whose folder went is testable. */
     private readonly exists: (dir: string) => boolean = folderExists,
     private readonly isLink: (path: string) => boolean = folderIsLink,
+    /** The watch on this folder hit the machine's limit: give up others for it. False when there are none to give up. */
+    private readonly makeRoom: (dir: string) => boolean = () => false,
   ) {}
 
   /** Whether `dir`, or a folder between it and the watch keyed `coverKey` above it, is a link. */
@@ -218,14 +228,15 @@ export class SharedFileWatcher implements IFileWatcher {
 
   /**
    * Re-ask the watch, when `reader` joining or leaving can change what it leaves out: a reader that says what it
-   * ignores, or one whose folder is (or was) left out. A reader of the whole folder that states nothing changes
-   * nothing, so opening an editor costs no re-ask.
+   * ignores, or one whose folder is (or was) left out. A reader of the whole folder that states nothing, or that needs
+   * only its entries, changes nothing, so opening an editor costs no re-ask of a project of thousands of folders.
    */
   private rescopeFor(shared: SharedWatch, reader: Reader): void {
     if (!shared.handle) return;
-    if (!reader.excluded && reader.belowRel === '') return;
-    if (!reader.excluded) {
-      // A reader below that states nothing matters only if its folder is cut off without it.
+    const ownFolder = !reader.excluded || reader.excluded === OWN_ENTRIES_ONLY;
+    if (ownFolder && reader.belowRel === '') return;
+    if (ownFolder) {
+      // A reader of one folder below matters only if that folder is cut off without it.
       const present = shared.readers.delete(reader);
       const segments = reader.belowRel.split("/");
       let cut = false;
@@ -246,7 +257,7 @@ export class SharedFileWatcher implements IFileWatcher {
     let reader: Reader;
     const excluded = options?.excluded;
     if (shared) {
-      reader = { onChange, onFailed: options?.onFailed, below: null, dir, belowRel: '', excluded };
+      reader = { onChange, onFailed: options?.onFailed, below: null, dir, belowRel: '', excluded, onGrew: options?.onGrew };
       shared.readers.add(reader);
       this.rescopeFor(shared, reader);
     } else {
@@ -254,11 +265,12 @@ export class SharedFileWatcher implements IFileWatcher {
       const covering = found && !this.linkBetween(dir, found.key) ? found : undefined;
       if (covering) {
         shared = covering;
-        reader = { onChange, onFailed: options?.onFailed, below: key, dir, belowRel: key.slice(covering.key.length + 1), excluded };
+        reader = { onChange, onFailed: options?.onFailed, below: key, dir, belowRel: key.slice(covering.key.length + 1), excluded, onGrew: options?.onGrew };
         covering.readers.add(reader);
         this.rescopeFor(covering, reader);
+        this.reach(covering, reader);
       } else {
-        reader = { onChange, onFailed: options?.onFailed, below: null, dir, belowRel: '', excluded };
+        reader = { onChange, onFailed: options?.onFailed, below: null, dir, belowRel: '', excluded, onGrew: options?.onGrew };
         shared = this.open(dir, key, reader);
       }
     }
@@ -269,6 +281,7 @@ export class SharedFileWatcher implements IFileWatcher {
         // The reader's own answer changed (a setting, a hidden set): the watch re-asks every reader.
         if (!disposed && owner.readers.has(reader)) rescopeWatch(owner.handle);
       },
+      watched: () => (disposed ? 0 : ((owner.handle as Partial<RescopableWatch> | null)?.watched?.() ?? 0)),
       dispose: () => {
         if (disposed) return;
         disposed = true;
@@ -284,10 +297,33 @@ export class SharedFileWatcher implements IFileWatcher {
     };
   }
 
+  /**
+   * Follow the folder `reader` asked for now, when it is below the watched one. A large watch is set up in pieces (#922),
+   * and a write to an open file must not be missed meanwhile.
+   */
+  private reach(shared: SharedWatch, reader: Reader): void {
+    if (reader.below !== null) (shared.handle as Partial<RescopableWatch> | null)?.ensure?.(reader.dir);
+  }
+
+  /** Have every watch stop following what its readers no longer need, before this returns: another needs the room. */
+  private narrowOthers(refused: SharedWatch): void {
+    for (const other of this.watches.values()) {
+      if (other !== refused) (other.handle as Partial<RescopableWatch> | null)?.narrowNow?.();
+    }
+  }
+
   private open(dir: string, key: string, first: Reader): SharedWatch {
     const created: SharedWatch = { key, handle: null, readers: new Set([first]) };
     this.watches.set(key, created);
-    created.handle = this.inner.watch(
+    this.openInner(created, dir);
+    return created;
+  }
+
+  private openInner(created: SharedWatch, dir: string): void {
+    const { key } = created;
+    /** The watch can fail before `watch` has returned: a tree's first folders are followed at once. */
+    let failed = false;
+    const handle = this.inner.watch(
       dir,
       (path, batch) => {
         // The watched folder itself went (#696): its watch reports that alone, and on macOS and Windows nothing
@@ -311,14 +347,38 @@ export class SharedFileWatcher implements IFileWatcher {
       },
       {
         onFailed: (reason) => {
-          if (this.watches.get(key) === created) this.watches.delete(key);
+          failed = true;
+          created.handle?.dispose();
           created.handle = null;
+          if (reason === WATCH_LIMIT && this.makeRoom(dir)) {
+            // A project given up with files still open in it keeps its watch, for those files' folders alone.
+            this.narrowOthers(created);
+            if (created.readers.size > 0) this.reopen(created, dir);
+            return;
+          }
+          if (this.watches.get(key) === created) this.watches.delete(key);
           for (const r of [...created.readers]) r.onFailed?.(reason);
           created.readers.clear();
         },
         excluded: (rel) => this.leavesOut(created, rel),
+        onGrew: () => {
+          for (const r of [...created.readers]) r.onGrew?.();
+        },
       },
     );
-    return created;
+    if (failed) handle.dispose();
+    else created.handle = handle;
+  }
+
+  private reopen(shared: SharedWatch, dir: string): void {
+    this.openInner(shared, dir);
+    for (const r of [...shared.readers]) this.reach(shared, r);
+    // Nobody saw what changed before the new watch reached it. Told once the caller of `watch` has its handle.
+    queueMicrotask(() => {
+      for (const r of [...shared.readers]) {
+        const whole = join(r.dir, '.');
+        if (shared.readers.has(r)) r.onChange(whole, { paths: [whole], complete: false });
+      }
+    });
   }
 }

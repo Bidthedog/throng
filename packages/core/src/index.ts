@@ -201,7 +201,7 @@ export type {
   ConfigValidator,
 } from './abstractions/config-store.js';
 export type { IFileWatcher, Disposable, RescopableWatch, WatchBatch, WatchOptions } from './abstractions/file-watcher.js';
-export { rescopeWatch } from './abstractions/file-watcher.js';
+export { OWN_ENTRIES_ONLY, rescopeWatch } from './abstractions/file-watcher.js';
 
 // File Explorer tree (004): OS seams + pure domain.
 export type { IFileSystem, DirEntry } from './abstractions/file-system.js';
@@ -1812,4 +1812,5 @@ export type { CalloutContrastResult } from './config/callout-colours.js';
 // 080 FR-004a, FR-009 — the user guide's map and help URLs.
 export * from './help/index.js';
 export * from './config/program-paths.js';
+export { runInSlices, SLICE_BUDGET_MS, SliceQueue, type SliceOptions } from './work/run-in-slices.js';
 export { firstProgramReason, newProblems, programDisabledReason, programNoticeMessage, terminalRefusalMessage } from './config/program-notice.js';

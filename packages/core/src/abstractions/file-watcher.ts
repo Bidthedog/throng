@@ -34,13 +34,30 @@ export interface WatchOptions {
    * served by a watch that leaves other folders out.
    */
   excluded?: (relPath: string) => boolean;
+  /** The watch follows more folders than it did (#922): called now and then while a large tree is being walked. */
+  onGrew?: () => void;
 }
 
 /** A watch whose {@link WatchOptions.excluded} answer can change while it is open (062 FR-051). */
 export interface RescopableWatch extends Disposable {
   /** Re-ask the exclusion: follow folders it now includes, stop following folders it now excludes. */
   rescope(): void;
+  /**
+   * Follow `dir`, and the folders above it, now (#922). A watch of thousands of folders is set up in pieces, and a
+   * reader of one file cannot wait for the walk to reach it. Absent where the whole tree is followed from the start.
+   */
+  ensure?(dir: string): void;
+  /** Stop following every folder now excluded before returning, where {@link rescope} may take its time: the room is needed. */
+  narrowNow?(): void;
+  /** How many folders the watch follows. Absent where following a tree costs one watch whatever its size. */
+  watched?(): number;
 }
+
+/**
+ * The {@link WatchOptions.excluded} of a reader that needs only its own folder's entries: one open file, one image. Said
+ * by name, so a watch shared with a whole project's readers knows this one never needs the rest of the project.
+ */
+export const OWN_ENTRIES_ONLY = (): boolean => true;
 
 /** Re-ask a watch's exclusion, when the handle supports it; a watch that cannot leave folders out ignores it. */
 export function rescopeWatch(handle: Disposable | null | undefined): void {

@@ -8,7 +8,7 @@
  * document beside the images, or a report that cannot name its paths, moves nothing.
  */
 import { dirname } from 'node:path';
-import { logExpected, normaliseForCompare, type Disposable, type IFileWatcher, type WatchBatch } from '@throng/core';
+import { logExpected, normaliseForCompare, OWN_ENTRIES_ONLY, type Disposable, type IFileWatcher, type WatchBatch } from '@throng/core';
 import { namesPath } from './shared-file-watcher.js';
 
 /** What an image's file is now, for comparing with what it was: `mtime:size`, or `missing`. */
@@ -42,7 +42,7 @@ export class PreviewAssetWatch {
     const dirKey = normaliseForCompare(dir);
     this.assets.set(key, { absPath, dirKey, signature: this.signatureOf(absPath) });
     if (this.dirs.has(dirKey)) return;
-    this.dirs.set(dirKey, this.watcher.watch(dir, (_path, batch) => void this.report(dirKey, batch)));
+    this.dirs.set(dirKey, this.watcher.watch(dir, (_path, batch) => void this.report(dirKey, batch), { excluded: OWN_ENTRIES_ONLY }));
   }
 
   /** Stop following every image: the run moved to another file, or ended. */

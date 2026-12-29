@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_EXCLUDE_GLOBS, DEFAULT_SEARCH_EXCLUDE_GLOBS } from '@throng/core';
-import { projectWatchLeavesOut } from '../../src/main/project-watch-exclusion.js';
+import { changedExclusions, projectWatchLeavesOut } from '../../src/main/project-watch-exclusion.js';
 
 const defaults = {
   treeGlobs: DEFAULT_EXCLUDE_GLOBS,
@@ -39,5 +39,26 @@ describe('projectWatchLeavesOut (062 FR-051)', () => {
     expect(treeShows('node_modules')).toBe(false);
     const searchScans = projectWatchLeavesOut({ ...defaults, searchGlobs: DEFAULT_SEARCH_EXCLUDE_GLOBS.filter((g) => g !== '**/node_modules') });
     expect(searchScans('node_modules')).toBe(false);
+  });
+});
+
+describe('changedExclusions — when a project list is worth re-examining folders for (#922, #924)', () => {
+  const at = (rootFolder: string, hiddenPaths: string[] = [], searchExcludeGlobs: string[] = []) => ({ rootFolder, hiddenPaths, searchExcludeGlobs });
+  const map = (...projects: ReturnType<typeof at>[]) => new Map(projects.map((p) => [p.rootFolder, p]));
+
+  it('is nothing when the lists are read again unchanged, as after a rename, a switch or a collapsed category', () => {
+    expect(changedExclusions(map(at('/a', ['x']), at('/b')), map(at('/b'), at('/a', ['x'])))).toEqual([]);
+  });
+
+  it('names a project whose hidden set or search list changed', () => {
+    expect(changedExclusions(map(at('/a'), at('/b')), map(at('/a', ['x']), at('/b', [], ['*.log'])))).toEqual(['/a', '/b']);
+  });
+
+  it('names a project not known before', () => {
+    expect(changedExclusions(map(), map(at('/a')))).toEqual(['/a']);
+  });
+
+  it('names one that is gone only if it hid something', () => {
+    expect(changedExclusions(map(at('/a'), at('/b', ['x'])), map())).toEqual(['/b']);
   });
 });

@@ -22,7 +22,7 @@
  * Save-All across windows, crash recovery and the cross-window mirror are all served
  * from the authority's text, with no renderer round-trip for content.
  */
-import { logExpected, pathCompareKey, type IVolumeRoots } from '@throng/core';
+import { logExpected, OWN_ENTRIES_ONLY, pathCompareKey, type IVolumeRoots } from '@throng/core';
 import { existsSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import {
@@ -87,9 +87,6 @@ import type { EditorRecovery, RecoveredDoc, RecoveredFormat, RecoverySnapshot } 
  * the change and drift out of step with its own document.
  */
 const BULK_EDIT_VIEW_ID = '__throng:bulk-edit__';
-
-/** A watch's exclusion that leaves out every folder under it: only the folder's own entries are reported. */
-const SHALLOW = (): boolean => true;
 
 /**
  * 073 research R1 — the id prefix of a GRID DOCUMENT: the document a CSV Preview Editor opens for its
@@ -3038,7 +3035,7 @@ export class EditorCoordinator {
     // Only the folder's own entries can be a link retargeted, so nothing under it is followed: the parent of a linked
     // folder is often far above the project (the home folder, or `/` for macOS's `/var`).
     const watchSpelling = (folder: string): void => {
-      if (!spellingWatches.has(folder)) spellingWatches.set(folder, watcher.watch(folder, onSpellingChange, { excluded: SHALLOW }));
+      if (!spellingWatches.has(folder)) spellingWatches.set(folder, watcher.watch(folder, onSpellingChange, { excluded: OWN_ENTRIES_ONLY }));
     };
     /*
      * The file's folder, in the spelling the user opened when it is the same folder as the real file's. A linked folder
@@ -3061,12 +3058,11 @@ export class EditorCoordinator {
     const realWatch = this.deps.fileWatcher.watch(fileFolder, (_path, batch) => {
       // What this path resolves to may have changed with the folder: the next lookup asks again (082 FR-099, FR-100).
       this.fileKey.forget(target);
-      // #482 — the watch is recursive on the file's FOLDER, which for a file at a project's root is
-      // the whole project. A report that names its paths and does not name this file is about
+      // #482 — the watch may be shared with the whole project's. A report that names its paths and does not name this file is about
       // something else, and re-reading the document for it was a load per tick of unrelated churn.
       if (batch?.complete && !namesPath(batch.paths, real) && !namesPath(batch.paths, target)) return;
       void this.onDiskChange(doc.panelId, target);
-    });
+    }, { excluded: OWN_ENTRIES_ONLY });
     doc.watch = {
       dispose: () => {
         realWatch.dispose();

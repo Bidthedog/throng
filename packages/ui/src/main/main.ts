@@ -197,7 +197,7 @@ import { registerLinkIpc } from './link-ipc.js';
 import { openSubWorkspace, type OpenSubWorkspaceOutcome } from './subworkspace-open.js';
 import { NodeFileWatcher } from './node-file-watcher.js';
 import { SharedFileWatcher } from './shared-file-watcher.js';
-import { projectWatchLeavesOut, withSearchNeeds } from './project-watch-exclusion.js';
+import { changedExclusions, projectWatchLeavesOut, withSearchNeeds } from './project-watch-exclusion.js';
 import { TerminalReconnect } from './terminal-reconnect.js';
 import { reconnectWatcher } from './reconnect-watcher.js';
 import { createAppShellIntegration } from './electron-shell-integration.js';
@@ -1292,12 +1292,16 @@ if (isPrimaryInstance)
    * paths are keyed by project ID and the index by ROOT, and the two line up only because no two
    * projects may share a root — the constraint that makes the id→root map total and unambiguous.
    */
-  const projectsByRoot = new Map<
-    string,
-    // 060 #532 — `searchExcludeGlobs` rides the same list call: Find in Files reads it at scan time.
-    // 074 FR-072a — `htmlSafeSources`, the project's own safe HTML preview sources, rides the same call.
-    { id: string; rootFolder: string; hiddenPaths: string[]; searchExcludeGlobs: string[]; htmlSafeSources: string[] }
-  >();
+  interface ListedInMain {
+    id: string;
+    rootFolder: string;
+    hiddenPaths: string[];
+    /** Find in Files reads it at scan time. */
+    searchExcludeGlobs: string[];
+    /** The project's own safe HTML preview sources. */
+    htmlSafeSources: string[];
+  }
+  const projectsByRoot = new Map<string, ListedInMain>();
   // 082 FR-014: the external programs the user confirmed. Nothing starts a program before they have.
   const launchDirectory = process.cwd();
   const programSkips = () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) });
@@ -1948,7 +1952,7 @@ if (isPrimaryInstance)
    * active root was recursively watched three or four times over, each copy debouncing the same
    * events and triggering its own re-read.
    */
-  const projectWatcher = new SharedFileWatcher(new NodeFileWatcher(150));
+  const projectWatcher = new SharedFileWatcher(new NodeFileWatcher(150), undefined, undefined, (dir) => explorerWatcher.makeRoom(dir));
   /*
    * 062 FR-051 — what the project watch may leave out: folders both the tree and Find in Files ignore. Compiled once
    * per root and forgotten whenever an input changes (the settings, a project's hidden set or search list), at which
@@ -1972,13 +1976,16 @@ if (isPrimaryInstance)
     }
     return withSearchNeeds(compiled, (rel) => searchNeedsWatched(absRoot, rel));
   };
+  const folderWatchLimit = platform.folderWatchLimit();
+  /** Drops Quick Open's index of a root whose watch is given up; wired once the index exists below. */
+  let releaseFileIndex: (root: string) => void = () => undefined;
   const explorerWatcher = new ExplorerWatcher(
     projectWatcher,
-    (evt, absRoot, relPaths) => {
-      // 081 FR-072a — a changed .gitignore re-asks git about every listed entry, not only its own folder's. A report that
+    (evt, absRoot, relPaths, active) => {
+      // A changed .gitignore re-asks git about every listed entry, not only its own folder's. A report that
       // could not name its paths says the same, since the renderer re-reads everything it holds.
       const ignoreRulesChanged = relPaths === null || relPaths.some((p) => p === '.gitignore' || p.endsWith('/.gitignore'));
-      broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:files:changed', ignoreRulesChanged ? { ...evt, ignoreRulesChanged } : evt);
+      if (active) broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:files:changed', ignoreRulesChanged ? { ...evt, ignoreRulesChanged } : evt);
       /*
        * 043 FR-045d — the SECOND consumer of this ONE watch, and no watcher is added.
        *
@@ -2004,6 +2011,11 @@ if (isPrimaryInstance)
       broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:files:watchFailed', { root, reason });
     },
     projectWatchExclusion,
+    {
+      // Half of what the user may follow over every program, so a full Projects list leaves the rest of the machine its share.
+      inactiveFolders: folderWatchLimit === null ? null : Math.floor(folderWatchLimit / 2),
+      onReleased: (root) => releaseFileIndex(root),
+    },
   );
   const filesService = new FilesService(fileSystem, shellIntegration, container.get<IgnoreOracle>(UI_TYPES.IgnoreOracle));
   // FR-018 — a raw error that a classified message replaces still reaches the log, so it outlives
@@ -2096,43 +2108,29 @@ if (isPrimaryInstance)
       // the conservative answer: emptying it would silently UNHIDE every hidden file.
       return [];
     }
-    const changed: string[] = [];
-    const seen = new Set<string>();
+    const listed = new Map<string, ListedInMain>();
     for (const p of projects) {
-      const key = normaliseForCompare(p.rootFolder);
-      seen.add(key);
       // 068 FR-034a/FR-034c — the log names a project by its internal id, never its root or name.
       diagnostics.anonymiser.register('projectRoot', p.rootFolder, p.id);
       if (p.name) diagnostics.anonymiser.register('projectName', p.name, p.id);
-      const hiddenPaths = [...(p.hiddenPaths ?? [])];
-      const searchExcludeGlobs = [...(p.searchExcludeGlobs ?? [])];
-      const before = projectsByRoot.get(key);
-      // #827 — Quick Open leaves out the project's search list too, so a change to it re-walks the root.
-      if (
-        !before ||
-        !sameHidden(before.hiddenPaths, hiddenPaths) ||
-        !sameHidden(before.searchExcludeGlobs, searchExcludeGlobs)
-      ) {
-        changed.push(p.rootFolder);
-      }
-      projectsByRoot.set(key, {
+      listed.set(normaliseForCompare(p.rootFolder), {
         id: p.id,
         rootFolder: p.rootFolder,
-        hiddenPaths,
-        searchExcludeGlobs,
+        hiddenPaths: [...(p.hiddenPaths ?? [])],
+        searchExcludeGlobs: [...(p.searchExcludeGlobs ?? [])],
         htmlSafeSources: [...(p.htmlSafeSources ?? [])],
       });
     }
-    for (const [key, gone] of [...projectsByRoot]) {
-      if (seen.has(key)) continue;
-      projectsByRoot.delete(key);
-      // A project that has been closed still has an index for as long as a window holds it open;
-      // its hidden set going away is a change like any other.
-      if (gone.hiddenPaths.length > 0 || gone.searchExcludeGlobs.length > 0) changed.push(gone.rootFolder);
+    // #827 — Quick Open leaves out the project's search list too, so a change to it re-walks the root. A project that has
+    // been closed still has an index for as long as a window holds it open; its hidden set going away is a change too.
+    const changed = changedExclusions(projectsByRoot, listed);
+    projectsByRoot.clear();
+    for (const [key, project] of listed) projectsByRoot.set(key, project);
+    // The watches re-ask what they may leave out, which costs a question per folder followed, so only for a real change.
+    if (changed.length > 0) {
+      watchExclusions.clear();
+      explorerWatcher.rescope();
     }
-    // 062 FR-051 — a project's hidden set or search list may have changed: the project watch re-asks what it may leave out.
-    watchExclusions.clear();
-    explorerWatcher.rescope();
     // 050 FR-011 — a project removed or re-rooted empties a clipboard holding its items. Here, inside
     // the refresh, so EVERY caller's fresh list is checked — and only a list the daemon actually gave.
     fileClipboard.retainProjects(new Map(projects.map((p) => [p.id, p.rootFolder])));
@@ -2152,7 +2150,9 @@ if (isPrimaryInstance)
       ...(projectsByRoot.get(normaliseForCompare(root))?.searchExcludeGlobs ?? []),
     ],
     pushFileIndexUpdate,
+    { keeps: (root) => explorerWatcher.keeps(root) },
   );
+  releaseFileIndex = (root) => projectFileIndex.release(root);
   registerFileIndexIpc(projectFileIndex);
   /*
    * Fill the cache once at startup, and re-walk whatever the fill changed.

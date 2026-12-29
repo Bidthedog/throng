@@ -15,6 +15,7 @@ import { ProjectsPanel } from './sidebar/projects-panel.js';
 import { SubworkspacesPanel } from './sidebar/subworkspaces-panel.js';
 import { ProjectsRailSummary } from './sidebar/projects-summary.js';
 import { useProjects } from './state/projects-store.js';
+import { LoadedRootsReporter } from './state/loaded-roots.js';
 import { WorkspaceProvider, useWorkspace } from './state/workspace-store.js';
 import { useServices } from './composition-root.js';
 import { TabGroup } from './workspace/tab-group.js';
@@ -577,6 +578,7 @@ export function App(): ReactElement {
       {/* 082 FR-169, FR-170 — under native Wayland Preferences and About are drawn here, not in windows of their own. */}
       <PreferencesPanelHost />
       <AboutPanelHost />
+      <LoadedRootsReporter />
       <WorkspaceProvider client={workspace} activeProjectId={activeProject?.id ?? null}>
         <DetachProvider>
         <SidePanesBridge onSync={setPaneSync} />

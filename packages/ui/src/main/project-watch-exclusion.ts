@@ -53,3 +53,34 @@ export function projectWatchLeavesOut(inputs: ProjectWatchInputs): (relPath: str
   );
   return (relPath) => tree(relPath) && search(relPath);
 }
+
+/** What decides which folders of a project are followed, as the project list carries it. */
+export interface ProjectExclusions {
+  readonly rootFolder: string;
+  readonly hiddenPaths: readonly string[];
+  readonly searchExcludeGlobs: readonly string[];
+}
+
+const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * The roots whose followed folders a new project list may change: a project whose own lists differ, one not known before,
+ * and one that is gone and had a list. Empty for a rename, a colour, a move, a collapsed category or a project opened, so
+ * none of those re-examines thousands of folders (#922, #924). Both maps are keyed by comparable root.
+ */
+export function changedExclusions(
+  before: ReadonlyMap<string, ProjectExclusions>,
+  now: ReadonlyMap<string, ProjectExclusions>,
+): string[] {
+  const changed: string[] = [];
+  for (const [key, project] of now) {
+    const known = before.get(key);
+    if (!known || !sameList(known.hiddenPaths, project.hiddenPaths) || !sameList(known.searchExcludeGlobs, project.searchExcludeGlobs)) {
+      changed.push(project.rootFolder);
+    }
+  }
+  for (const [key, gone] of before) {
+    if (!now.has(key) && (gone.hiddenPaths.length > 0 || gone.searchExcludeGlobs.length > 0)) changed.push(gone.rootFolder);
+  }
+  return changed;
+}

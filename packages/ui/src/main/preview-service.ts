@@ -35,6 +35,7 @@
  */
 import { dirname, join } from 'node:path';
 import {
+  OWN_ENTRIES_ONLY,
   createSettleScheduler,
   editorAutoTitle,
   effectiveMaxWaitMs,
@@ -2081,7 +2082,7 @@ export class PreviewService implements DocumentLifecycleListener, PreviewLookup 
       // #482 — a report that names its paths and not this file is about something else in the folder.
       if (batch?.complete && !namesPath(batch.paths, watchedPath)) return;
       void this.readAndApply(run, { force: false, repeat: false });
-    });
+    }, { excluded: OWN_ENTRIES_ONLY });
     run.source = { kind: 'disk', watch };
   }
 

@@ -77,6 +77,8 @@ export interface ProjectFileIndexOptions {
   quietMs?: number;
   /** Ceiling on postponing that reconcile under sustained churn. Default 10_000 ms. */
   reconcileMaxWaitMs?: number;
+  /** Whether the index of `root` outlives its last subscriber; {@link ProjectFileIndexService.release} then ends it. */
+  keeps?: (root: string) => boolean;
 }
 
 interface Subscriber {
@@ -157,6 +159,9 @@ export class ProjectFileIndexService {
   /** #274 — one watch per root (its comparable form), whichever of its indices are live. */
   private readonly watches = new Map<string, RootWatch>();
 
+  /** Whether `root`'s index outlives its last subscriber (#922). */
+  private readonly keeps: (root: string) => boolean;
+
   private readonly quietMs: number;
 
   private readonly reconcileMaxWaitMs: number;
@@ -195,6 +200,7 @@ export class ProjectFileIndexService {
     private readonly push: (webContentsId: number, payload: FileIndexUpdate) => void,
     options: ProjectFileIndexOptions = {},
   ) {
+    this.keeps = options.keeps ?? (() => false);
     this.quietMs = options.quietMs ?? 750;
     this.reconcileMaxWaitMs = options.reconcileMaxWaitMs ?? 10_000;
   }
@@ -312,6 +318,17 @@ export class ProjectFileIndexService {
   private drop(index: RootIndex, webContentsId: number): void {
     if (!index.subscribers.delete(webContentsId)) return;
     if (index.subscribers.size > 0) return;
+    // A project left for another is still loaded: its index stays, kept right by the watch its tree shares, so coming
+    // back does not walk the project again (#922). "Show hidden" is a question asked for a moment, and never kept.
+    if (!index.includeHidden && !index.disposed && index.watch && this.keeps(index.root)) return;
+    this.teardown(index);
+    this.roots.delete(index.key);
+  }
+
+  /** `root` is no longer kept: drop its index unless a window is still subscribed. */
+  release(root: string): void {
+    const index = this.roots.get(indexKey(root, false));
+    if (!index || index.subscribers.size > 0) return;
     this.teardown(index);
     this.roots.delete(index.key);
   }

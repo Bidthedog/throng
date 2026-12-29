@@ -127,6 +127,7 @@ class Harness {
     reconcileMaxWaitMs?: number;
     globs?: string[];
     watcher?: IFileWatcher;
+    keeps?: (root: string) => boolean;
   }): Promise<Harness> {
     const root = await mkdtemp(join(tmpdir(), 'throng-file-index-'));
     const harness = new Harness(root);
@@ -141,6 +142,7 @@ class Harness {
       {
         quietMs: options?.quietMs ?? 750,
         reconcileMaxWaitMs: options?.reconcileMaxWaitMs ?? 10_000,
+        ...(options?.keeps ? { keeps: options.keeps } : {}),
       },
     );
     return harness;
@@ -1030,4 +1032,46 @@ describe('ProjectFileIndexService over a real tree and a real watcher (033, §2)
       await h.destroy();
     }
   }, 40_000);
+});
+
+describe('the index of a loaded project left for another (#922)', () => {
+  it('is ready at once on the way back, holds what changed meanwhile, and goes when it is released', async () => {
+    const spy = new SpyWatcher();
+    const h = await Harness.create({ watcher: spy, keeps: () => true });
+    try {
+      await writeFile(join(h.root, 'before.ts'), 'x');
+      h.service.subscribe(1, h.root);
+      await waitForReady(h, 1);
+      await armWatch(h, 1);
+
+      h.service.unsubscribe(1, h.root);
+      expect(spy.live, 'the loaded project lost its watch').toBe(1);
+      await writeFile(join(h.root, 'while-away.ts'), 'x');
+      // Asked again until the change is in: subscribing is what a window coming back does.
+      await waitFor('the change made meanwhile', () => {
+        const back = h.service.subscribe(1, h.root);
+        expect(back.status, 'coming back started a new walk').toBe('ready');
+        h.service.unsubscribe(1, h.root);
+        return back.paths?.includes('while-away.ts') ? true : undefined;
+      });
+
+      h.service.release(h.root);
+      expect(spy.live).toBe(0);
+      expect(h.service.subscribe(1, h.root).status).toBe('building');
+    } finally {
+      await h.destroy();
+    }
+  });
+
+  it('stays while a window is subscribed, whatever is released', async () => {
+    const h = await Harness.create({ keeps: () => true });
+    try {
+      h.service.subscribe(1, h.root);
+      await waitForReady(h, 1);
+      h.service.release(h.root);
+      expect(h.service.subscribe(1, h.root).status).toBe('ready');
+    } finally {
+      await h.destroy();
+    }
+  });
 });
