@@ -29,6 +29,8 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+## 1.0.0-rc2 — 2026-12-30
+
 ### Added
 
 - A project that takes a moment to load shows a progress bar on its row, naming what is loading. ([guide](https://throng-ide.com/guide/projects/#read-a-projects-row-at-a-glance), [#923](https://github.com/Bidthedog/throng/issues/923))
