@@ -111,6 +111,14 @@
   box-sizing: border-box;
 }
 
+/* Side by Side the same, but only as wide as its widest page: its max-content is every page in one row, which would
+   never wrap (#926). */
+.preview-pdf__pages--wrap {
+  width: min-content;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+
 .preview-pdf__page {
   position: relative;
   flex: none;

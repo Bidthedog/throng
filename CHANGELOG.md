@@ -37,6 +37,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 - throng no longer freezes while a project or a tab opens, or when you switch between projects. ([#922](https://github.com/Bidthedog/throng/issues/922))
 - Collapsing or expanding a project category takes effect at once. ([#924](https://github.com/Bidthedog/throng/issues/924))
+- A zoomed-in PDF page scrolls to its left edge in the Side by Side layout. ([#926](https://github.com/Bidthedog/throng/issues/926))
 
 ## 1.0.0-rc1 — 2026-12-28
 

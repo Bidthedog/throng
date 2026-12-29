@@ -1,11 +1,12 @@
 /**
  * Find and reload in a PDF Preview, in the real engine: a match is tinted with the word still readable through it
  * (#850), the match outlines stay on their words through Next, Previous and scrolling (#851), and a PDF regenerated on
- * disk is shown as the file now is, with no page of the last revision left (#853).
+ * disk is shown as the file now is, with no page of the last revision left (#853). A page zoomed wider than the panel
+ * scrolls to both its edges in each page layout (#926).
  *
  * Layer: E2E — jsdom paints no canvas, lays no text out and has no `CSS.highlights`, so it cannot say whether the
- * canvas's glyphs show through a match, where a match's outline lands against its word, or what the reloaded pages
- * draw. The body's own bookkeeping is pinned over a fake PDF.js in `pdf-preview.test.ts` and `pdf-release.test.ts`.
+ * canvas's glyphs show through a match, where a match's outline lands against its word, how far a page wider than its
+ * panel scrolls, or what the reloaded pages draw. The body's own bookkeeping is pinned over a fake PDF.js in `pdf-preview.test.ts` and `pdf-release.test.ts`.
  */
 import { closeSync, ftruncateSync, mkdtempSync, openSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,6 +23,7 @@ const NEEDLE_PAGES = 30;
 test.beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'throng-pdf-find-'));
   writeFileSync(join(root, 'two-matches.pdf'), linesPdf([['First long line', 'Second long line'], ['Another page']]));
+  writeFileSync(join(root, 'one-page.pdf'), linesPdf([['A page on its own']]));
   writeFileSync(
     join(root, 'needles.pdf'),
     linesPdf(Array.from({ length: NEEDLE_PAGES }, (_, i) => ['Filler text above', `A needle on page ${i + 1}`, 'Filler text below'])),
@@ -96,7 +98,44 @@ async function contrastingShare(app: ElectronApplication, rect: Box): Promise<nu
   }, rect);
 }
 
-test('a PDF Find match, current or not, is tinted with its word still readable through it (#850)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
+/** How far inside the view each side edge of page 1 lies, in px: negative while that edge is out of view. */
+async function pageEdges(win: Page, id: string): Promise<{ left: number; right: number; overflow: number }> {
+  return win.evaluate((panel) => {
+    const view = document.querySelector<HTMLElement>(`[data-testid="preview-pdf-${panel}"]`)!;
+    const page = view.querySelector('.preview-pdf__page')!.getBoundingClientRect();
+    const from = view.getBoundingClientRect().left;
+    return { left: page.left - from, right: from + view.clientWidth - page.right, overflow: page.width - view.clientWidth };
+  }, id);
+}
+
+/** Zoom in until page 1 is wider than the view, then reach each side edge, and the gap beside it, by arrow key. */
+async function reachBothEdges(win: Page, id: string, layout: 'single' | 'two' | 'wrap'): Promise<void> {
+  await win.getByTestId(`pdf-layout-${layout}-${id}`).click();
+  await expect
+    .poll(
+      async () => {
+        const { overflow } = await pageEdges(win, id);
+        if (overflow <= 100) await win.getByTestId(`pdf-zoom-in-${id}`).click();
+        return overflow;
+      },
+      { timeout: 10_000, message: `${layout}: the page is wider than the view` },
+    )
+    .toBeGreaterThan(100);
+  await win.getByTestId(`preview-pdf-${id}`).focus();
+  for (const [key, edge] of [['ArrowLeft', 'left'], ['ArrowRight', 'right']] as const) {
+    await expect
+      .poll(
+        async () => {
+          for (let i = 0; i < 10; i += 1) await win.keyboard.press(key);
+          return (await pageEdges(win, id))[edge];
+        },
+        { timeout: 10_000, message: `${layout}: ${key} reaches the page's ${edge} edge` },
+      )
+      .toBeGreaterThan(10);
+  }
+}
+
+test('a PDF Find match, current or not, is tinted with its word still readable through it (#850), and a zoomed page scrolls to both edges in each layout (#926)', { tag: ['@extended', '@editor', '@reserve:layout'] }, async () => {
   const win = shared!.win;
   const id = await openPdfPreview(win, 'two-matches.pdf');
   const bar = await find(win, id, 'long');
@@ -114,6 +153,12 @@ test('a PDF Find match, current or not, is tinted with its word still readable t
   await expect(bar).toBeHidden();
   // The control: with Find closed the same boxes hold the bare word, which the sampler must see.
   await expect.poll(() => contrastingShare(shared!.app, current!), { timeout: 10_000, message: 'the sampler sees the bare word' }).toBeGreaterThan(0.05);
+
+  await test.step('zoomed wider than the panel, a page scrolls to both its edges in each layout (#926)', async () => {
+    // One page, so its right edge is the content's in each layout. Single Page last: the next PDF opens in the last layout.
+    const page = await openPdfPreview(win, 'one-page.pdf');
+    for (const layout of ['wrap', 'two', 'single'] as const) await reachBothEdges(win, page, layout);
+  });
 });
 
 /**
