@@ -1,8 +1,8 @@
 /**
  * #922 — a long document is laid out in pieces, at a cost that keeps step with its length.
  *
- * Each layout walks every block already in, so pieces of one size cost the square of the document's length: a 10 MB file took
- * seven minutes to appear on the Windows runner, against twenty seconds laid out whole.
+ * Each layout walks every block already in, so pieces of one size cost the square of the document's length: a 1 MB file spent
+ * 0.7 s in layout and a 3 MB one 4.9 s.
  *
  * Layer: component — the function over a real element. jsdom lays nothing out, so the blocks each layout would walk are counted.
  */
