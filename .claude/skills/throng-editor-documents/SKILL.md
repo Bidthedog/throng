@@ -51,6 +51,9 @@ Relevant tests: `document-authority.contract.test.ts`, `unit/document-authority.
 - **Fidelity** — `text-fidelity.ts` and `editor-fidelity.integration.test.ts` guard round-tripping
   content exactly; treat any change there as high-risk.
 
+- **Long Markdown previews draw in pieces** (`providers/markdown/`: `renderInPieces`, `insert-in-pieces.ts`). Whatever touches
+  every heading, block or code fence goes in before insertion; done after, the whole document is laid out twice.
+
 ## Testing altitude
 
 Most of this belongs at the **integration** layer — there are ~20 `editor-*.integration.test.ts`
