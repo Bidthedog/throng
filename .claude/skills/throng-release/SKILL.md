@@ -353,12 +353,13 @@ next release. `guide:screens-stale` does not look at these pictures.
    The theme is part of each: `theme.css` and `theme/` there, and `packages/core/src/config/default-themes/`.
 3. **Open each listed picture beside the app as built.** Retake it when a reader would see a difference: a control
    added, moved or removed, a new icon, a changed colour or layout. A code change that draws the same keeps its picture.
-4. **Retake with the guide's generator, on its demo project**, never from a real session: a picture is public, and a
-   real one shows project names, paths and terminal output. A picture with no case in
-   `packages/ui/tests/guide-screenshots/guide-screenshots.spec.ts` gets one, showing what its `alt` text says, with
-   prepared output standing in for Claude Code in a terminal. Run `npm run guide:screenshots`, convert to WebP under
-   the same file name (`magick <shot>.png -quality 85 <picture>.webp`), and retake a picture and its `-full` copy
-   together. Set `width`, `height` and `alt` in `site/index.html` to match.
+4. **Retake with the generator, on its demo workspace**, never from a real session: a picture is public, and a
+   real one shows project names, paths and terminal output. `npm run guide:screenshots -- home-page` (Linux only) takes
+   them all from `packages/ui/tests/guide-screenshots/home-page-demo.ts`, whose prepared output stands in for an agent
+   and a build, and leaves PNGs in `packages/ui/test-results/home-page/`. Read each one for a user name, a machine name
+   or a toast before converting it: a shell's own window title once put both names in a notification. Convert to WebP
+   under the same file name (`magick <shot>.png -quality 85 <picture>.webp`); `hero.webp` and `editor.webp` are their
+   `-full` copy at `-resize 1600x`. Set `width`, `height` and `alt` in `site/index.html` to match.
 5. **Look at the page.** `npm run site:preview` serves it at `http://127.0.0.1:8080/`: each picture loads, is sharp,
    and enlarges where it has a link. Run `npx vitest run --project unit packages/ui/tests/unit/site-files.test.ts`.
 6. **Say it in the PR**: the text corrected, the pictures retaken, and for each listed picture that was kept, why.
