@@ -75,6 +75,7 @@ import type { WorkspaceClient } from './workspace-client.js';
 import { inFlightSavesByProject, registerLayoutFlusher, trackLayoutSave } from './layout-saves.js';
 import { daemonLinkNow, refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 import { useAppSettings } from '../config/config-store.js';
+import { abandonProjectLoad, beginProjectLoad, settlePart, waitForPart } from './project-load-store.js';
 import { useProjectsOptional } from './projects-store.js';
 import { useServicesOptional } from '../composition-root.js';
 import { beginOperation } from '../workspace/operation.js';
@@ -213,6 +214,9 @@ export interface WorkspaceContextValue {
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+/** The layout, as a part of its project's load (`project-load-store.ts`). */
+const LAYOUT_PART = 'layout';
 
 /**
  * Renderer workspace store (US2/US3): mirrors the active project's layout and
@@ -357,11 +361,15 @@ export function WorkspaceProvider({
   useDaemonReconnect(() => void flushSave());
 
   /*
-   * 052 T025 — moves heard while a project load is pending (see the listener below and the load effect).
+   * The layout loads under way, by project, each with the moves heard while it is out (see the listener below and the
+   * load effect). A project left while it loads goes on loading, and returning to it joins that load (#922).
    * Roots come from the projects when there are any; a store mounted without them flags nothing moved out.
    */
-  const loadInFlightRef = useRef(false);
-  const movesDuringLoadRef = useRef<{ from: string; to: string }[]>([]);
+  const activeProjectIdRef = useRef(activeProjectId);
+  activeProjectIdRef.current = activeProjectId;
+  const loadsUnderWay = useRef(
+    new Map<string, { result: ReturnType<WorkspaceClient['load']>; moves: { from: string; to: string }[] }>(),
+  );
   const projectsCtx = useProjectsOptional();
   const projectsForMovesRef = useRef(projectsCtx?.projects);
   projectsForMovesRef.current = projectsCtx?.projects;
@@ -376,9 +384,9 @@ export function WorkspaceProvider({
   useEffect(
     () =>
       window.throng?.files?.onMoved?.(({ moves }) => {
-        // 052 T025 — a project LOAD in flight: its layout was read before this move reached the daemon, and
+        // A project LOAD in flight: its layout was read before this move reached the daemon, and
         // nothing patches a layout that has not arrived. Remembered, and applied to what the load returns.
-        if (loadInFlightRef.current) movesDuringLoadRef.current.push(...moves);
+        for (const load of loadsUnderWay.current.values()) load.moves.push(...moves);
         for (const [projectId, settled] of inFlightSavesByProject()) {
           // A sub-workspace window's own layout is held by that window; the walk never touches it.
           if (SubWorkspaceWorkspaceClient.subWorkspaceIdOf(projectId) !== null) continue;
@@ -451,10 +459,22 @@ export function WorkspaceProvider({
      */
     beginOperation(activeProjectId);
     setLoading(true);
-    loadInFlightRef.current = true;
-    movesDuringLoadRef.current = [];
-    void client
-      .load(activeProjectId)
+    waitForPart(activeProjectId, LAYOUT_PART, 'layout');
+    const loads = loadsUnderWay.current;
+    let load = loads.get(activeProjectId);
+    if (load === undefined) {
+      const started = { result: client.load(activeProjectId), moves: [] };
+      load = started;
+      loads.set(activeProjectId, started);
+      const done = (): void => {
+        if (loads.get(activeProjectId) === started) loads.delete(activeProjectId);
+        // Left behind meanwhile: nothing more of it is drawn, so its layout was all it was waiting for.
+        if (activeProjectIdRef.current !== activeProjectId) settlePart(activeProjectId, LAYOUT_PART);
+      };
+      started.result.then(done, done); // a failure is reported below, by whoever is still waiting for it
+    }
+    const { result: loaded, moves: heard } = load;
+    void loaded
       .then((result) => {
         if (cancelled) return;
         settleRetries(true);
@@ -518,8 +538,6 @@ export function WorkspaceProvider({
          * rule, as `MovedPathSync` applies it to a held one). Idempotent when the daemon's read already
          * followed them. Marked for save only when something changed.
          */
-        const heard = movesDuringLoadRef.current;
-        movesDuringLoadRef.current = [];
         const movedTabs =
           heard.length === 0
             ? null
@@ -528,18 +546,18 @@ export function WorkspaceProvider({
                 heard,
                 (panel) => projectsForMovesRef.current?.find((p) => p.id === panel.originProjectId)?.rootFolder,
               );
-        const loaded = movedTabs === null ? restorable : { ...restorable, tabs: movedTabs };
+        const followed = movedTabs === null ? restorable : { ...restorable, tabs: movedTabs };
         /*
          * 054 FR-001, FR-002 (research R1) — seed Last Active from EVERY tab, here at the one restore path,
          * so a restored preview is a reuse candidate exactly as if the user had focused it — including in
          * a tab not shown yet. The persisted order, else core's fallback for a layout saved before 054.
          */
-        for (const tab of loaded.tabs) {
+        for (const tab of followed.tabs) {
           const kinds = new Map(collectPanels(tab.root).map((p) => [p.id, p.kind]));
           seedLastActivePreview(tab.id, initialPreviewRecency(tab, (id) => kinds.get(id) === PREVIEW_KIND));
         }
-        setLayout(loaded);
-        if (loaded !== result.layout) scheduleSave(loaded);
+        setLayout(followed);
+        if (followed !== result.layout) scheduleSave(followed);
         setRestoreFailed(result.restored === false && result.reason === 'corrupt');
         // A layout that was not restored was SYNTHESISED by the repository just now — a default
         // whose panel ids were generated on the spot. Persist it immediately, because until it is
@@ -548,7 +566,7 @@ export function WorkspaceProvider({
         // cannot see this project's panels at all or sees a phantom set that matches nothing.
         // Autosave alone never covers this — it only fires when the layout CHANGES, so a project the
         // user opens and does not edit would stay unsaved forever.
-        if (result.restored === false) scheduleSave(loaded);
+        if (result.restored === false) scheduleSave(followed);
       })
       .catch((error: unknown) => {
         logCaught('workspace-store: load the layout', error);
@@ -561,21 +579,27 @@ export function WorkspaceProvider({
         setLayout(null);
         setRestoreFailed(false);
         setLoadFailedFor(activeProjectId);
+        abandonProjectLoad(activeProjectId);
         settleRetries(false);
       })
       .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-          loadInFlightRef.current = false;
-        }
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
+      // Answered but not drawn before the user left: no draw will come to say so.
+      if (!loads.has(activeProjectId)) settlePart(activeProjectId, LAYOUT_PART);
       // On switch/unmount, persist whatever was queued for this project.
       void flushSave();
     };
   }, [activeProjectId, client, flushSave, scheduleSave, loadAttempt]);
 
+
+  // The layout has drawn. Its panels are children, whose own effects have already said what they are waiting for.
+  const drawnProject = layout?.projectId;
+  useEffect(() => {
+    if (!loading && drawnProject !== undefined && drawnProject === activeProjectId) settlePart(drawnProject, LAYOUT_PART);
+  }, [loading, drawnProject, activeProjectId]);
 
   const apply = useCallback(
     (op: (current: WorkspaceLayout) => WorkspaceLayout) => {
@@ -687,7 +711,10 @@ export function WorkspaceProvider({
         }),
       removePanelsWhere: (predicate) => applyStructural((l) => opRemovePanelsWhere(l, predicate, newId)),
       reorderTab: (tabId, toIndex) => applyStructural((l) => opReorderTab(l, tabId, toIndex)),
-      setActiveTab: (tabId) => apply((l) => opSetActiveTab(l, tabId)),
+      setActiveTab: (tabId) => {
+        if (layout && layout.activeTabId !== tabId) beginProjectLoad(layout.projectId);
+        apply((l) => opSetActiveTab(l, tabId));
+      },
       setActivePanel: (tabId, panelId) => apply((l) => opSetActivePanel(l, tabId, panelId)),
       bumpZoom: (panelId, presses) => apply((l) => opBumpZoom(l, panelId, presses)),
       resetZoom: (panelId) => apply((l) => opResetZoom(l, panelId)),

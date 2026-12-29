@@ -25,6 +25,9 @@ import {
 } from '../workspace/active-pane.js';
 import { logExpected } from '@throng/core';
 import { trackPending } from '../common/pending-action.js';
+import { sameJson } from '../common/same-json.js';
+import { CategoryToggles } from './category-toggles.js';
+import { abandonProjectLoad, beginProjectLoad } from './project-load-store.js';
 import { refuseWhileDaemonDown, useDaemonReconnect } from '../common/daemon-link.js';
 
 /** The pending key of an action on one project's row (`PendingOverlay`). */
@@ -115,7 +118,10 @@ export interface ProjectsContextValue {
   renameCategory(id: string, name: string): Promise<boolean>;
   /** Resolves true on success, false if the delete was refused (the default category). */
   deleteCategory(id: string): Promise<boolean>;
-  /** Resolves true on success, false if the toggle was refused (the default category). */
+  /**
+   * Collapse or expand a category. It shows at once and is saved afterwards (#924). Resolves true once saved, false if
+   * the save failed, which puts the category back.
+   */
   setCategoryMinimised(id: string, minimised: boolean): Promise<boolean>;
   /** Move a project into a category at a position in the owner's global order. */
   moveProject(id: string, categoryId: string, orderedIds: string[]): Promise<boolean>;
@@ -167,8 +173,26 @@ export function ProjectsProvider({
   client: ProjectsClient;
   children: ReactNode;
 }): ReactElement {
+  const clientRef = useRef(client);
+  clientRef.current = client;
   const [projects, setProjects] = useState<ProjectDto[]>([]);
-  const [categories, setCategories] = useState<ProjectCategoryDto[]>([]);
+  /** The categories as last read or saved; {@link categories} is what the user sees, unsaved toggles included. */
+  const [readCategories, setReadCategories] = useState<ProjectCategoryDto[]>([]);
+  const [, setToggled] = useState(0);
+  const togglesRef = useRef<CategoryToggles | null>(null);
+  /** Set once `fail` and `categorySubject` exist, below. */
+  const toggleFailedRef = useRef<(id: string, error: unknown) => void>(() => undefined);
+  togglesRef.current ??= new CategoryToggles({
+    save: (id, minimised) => clientRef.current.setCategoryMinimised(id, minimised),
+    changed: () => setToggled((n) => n + 1),
+    saved: (id, minimised) => {
+      setReadCategories((cs) => cs.map((c) => (c.id === id ? { ...c, minimised } : c)));
+      window.throng?.projects?.notifyChanged?.(); // sync other windows
+    },
+    failed: (id, err) => toggleFailedRef.current(id, err),
+  });
+  const toggles = togglesRef.current;
+  const categories = toggles.shown(readCategories);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [errorAction, setErrorAction] = useState<string | null>(null);
@@ -241,12 +265,20 @@ export function ProjectsProvider({
    * projects at all), and the existing "load your projects" wording already covers it.
    */
   const refresh = useCallback(async () => {
+    const readAt = toggles.beginRead();
     const [projectsResult, categoriesResult] = await Promise.allSettled([
       client.list(),
       client.listCategories(),
     ]);
-    if (projectsResult.status === 'fulfilled') setProjects(projectsResult.value);
-    if (categoriesResult.status === 'fulfilled') setCategories(categoriesResult.value);
+    // A list read again unchanged keeps its identity, so opening a project does not draw every row a second time.
+    if (projectsResult.status === 'fulfilled') {
+      const read = projectsResult.value;
+      setProjects((held) => (sameJson(held, read) ? held : read));
+    }
+    if (categoriesResult.status === 'fulfilled') {
+      const read = toggles.correct(categoriesResult.value ?? [], readAt);
+      setReadCategories((held) => (sameJson(held, read) ? held : read));
+    }
     if (projectsResult.status === 'rejected') {
       fail(messageOf(projectsResult.reason), 'load your projects');
     } else if (categoriesResult.status === 'rejected') {
@@ -257,7 +289,7 @@ export function ProjectsProvider({
       fail(null);
     }
     setLoading(false);
-  }, [client, fail]);
+  }, [client, fail, toggles]);
 
   useEffect(() => {
     void refresh();
@@ -343,6 +375,11 @@ export function ProjectsProvider({
     [],
   );
 
+  toggleFailedRef.current = (id, err) => {
+    logExpected('projects-store: collapse or expand a category', 'reported as the project error notice, whose log record carries this message', err);
+    fail(messageOf(err), 'change', categorySubject(id));
+  };
+
   const value = useMemo<ProjectsContextValue>(
     () => ({
       projects,
@@ -361,7 +398,10 @@ export function ProjectsProvider({
           const created = await trackPending(PROJECTS_LIST_PENDING_KEY, () => client.create(input));
           fail(null);
           // A freshly created project opens immediately — unless the caller asked only to load it (067 FR-035).
-          if (opts?.activate !== false) setOpenedId(created.id);
+          if (opts?.activate !== false) {
+            beginProjectLoad(created.id);
+            setOpenedId(created.id);
+          }
           markLoaded(created.id);
           await refresh();
           window.throng?.projects?.notifyChanged?.(); // sync other windows
@@ -374,10 +414,14 @@ export function ProjectsProvider({
         }
       },
       loadProject: (id) => markLoaded(id),
-      updateProject: (params) =>
-        run('update', projectSubject(params.id), () => client.update(params), projectPendingKey(params.id)),
+      updateProject: (params) => {
+        // Another folder is another tree: what was loading of the old one is no longer what the row is about.
+        if (params.rootFolder !== undefined) abandonProjectLoad(params.id);
+        return run('update', projectSubject(params.id), () => client.update(params), projectPendingKey(params.id));
+      },
       deleteProject: async (id) => {
         if (!(await run('delete', projectSubject(id), () => client.remove(id), projectPendingKey(id)))) return;
+        abandonProjectLoad(id);
         setOpenedId((cur) => (cur === id ? null : cur)); // closing what was open
         setLoadedIds((prev) => {
           if (!prev.has(id)) return prev;
@@ -430,11 +474,13 @@ export function ProjectsProvider({
          */
         const willChangeProject = id !== previousId;
         if (willChangeProject && getActivePane() === 'projects') markProjectSwitchPending(id);
+        if (willChangeProject) beginProjectLoad(id);
         setOpenedId(id); // open on demand (lazy)
         markLoaded(id);
         // The row's lead glyph already turns while a project opens (#702), so this wait marks nothing more.
         const opened = await run('open', projectSubject(id), () => client.setActive(id), null);
         if (!opened) {
+          abandonProjectLoad(id);
           setOpenedId(previousId);
           if (!wasLoaded) unmarkLoaded(id);
           // A failed switch must not leave the mark stuck either — drain it explicitly rather than
@@ -464,6 +510,7 @@ export function ProjectsProvider({
       },
       unloadProject: (id) => {
         unmarkLoaded(id);
+        abandonProjectLoad(id);
         setOpenedId((cur) => (cur === id ? null : cur));
       },
       reportFailure: (message, projectName, action = 'unload') => {
@@ -493,8 +540,12 @@ export function ProjectsProvider({
       renameCategory: (id, name) =>
         run('rename', categorySubject(id), () => client.renameCategory(id, name), categoryPendingKey(id)),
       deleteCategory: (id) => run('delete', categorySubject(id), () => client.deleteCategory(id), categoryPendingKey(id)),
-      setCategoryMinimised: (id, minimised) =>
-        run('change', categorySubject(id), () => client.setCategoryMinimised(id, minimised), categoryPendingKey(id)),
+      setCategoryMinimised: async (id, minimised) => {
+        if (refuseWhileDaemonDown()) return false;
+        const saved = await toggles.set(id, minimised);
+        if (saved) fail(null);
+        return saved;
+      },
       moveProject: (id, categoryId, orderedIds) =>
         run('move', projectSubject(id), () => client.moveProject(id, categoryId, orderedIds), projectPendingKey(id)),
       // NO SUBJECT — a category reorder is about the LIST, not any one category (FR-027), the same
@@ -519,6 +570,7 @@ export function ProjectsProvider({
       projectSubject,
       categorySubject,
       client,
+      toggles,
     ],
   );
 

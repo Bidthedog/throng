@@ -219,6 +219,7 @@ import {
 import { locateRevealDiagram, locateRevealRange, revealAwaitsDiagram } from './reveal-match.js';
 import { DIAGRAM_REVEALED_CLASS, DIAGRAM_REVEALED_MS } from './diagram/diagram-host.js';
 import { PanelFailureBanner } from '../common/panel-failure-banner.js';
+import { panelLoaded } from '../state/project-load-store.js';
 import { panelSubject, usePanelPlace } from '../common/panel-subject.js';
 import { isFileNotice, isMovedOutNotice, PreviewFileNotice, shownPreviewFailure } from './preview-notice.js';
 import { MovedOutNotice } from '../editor/moved-out-notice.js';
@@ -485,6 +486,11 @@ export function PreviewPanel({
   const panelId = panel.id;
   const state = usePreviewState(panelId);
   const failure = usePreviewFailure(panelId);
+  // For its project's load: a failure or a notice is all this preview will show. A draw reports itself (`onDrawn`).
+  const answered = Boolean(failure) || Boolean(state?.notice);
+  useEffect(() => {
+    if (answered) panelLoaded(panelId);
+  }, [answered, panelId]);
   const { views, registry } = usePreviewProviders();
   const settings = useAppSettings();
   const linkAllowlistRef = useRef(settings.editor.links.protocolAllowlist);
@@ -1580,6 +1586,7 @@ export function PreviewPanel({
   const onDrawn = useCallback(
     (filePath: string): void => {
       drawnFile.current = filePath;
+      panelLoaded(panelId);
       const content = stateRef.current?.content;
       // 068 US1 — a hold on the last jump survives a redraw of the SAME file and text (B17: a new file's first embed
       // answer redraws it, and the diagram drawn next still pushes the heading down); another file, or a live edit

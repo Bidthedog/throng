@@ -98,6 +98,7 @@ import { useTerminalReconnect } from './use-terminal-reconnect.js';
 import { followDaemon, useDaemonReconnect } from '../common/daemon-link.js';
 import { FindBar } from '../search/find-bar.js';
 import { PanelSkeleton, useDelayedFlag } from '../common/loading.js';
+import { panelLoaded } from '../state/project-load-store.js';
 import { terminalKeyCommand, terminalReservesKeydown } from '../search/search-actions.js';
 import { isFindShowingOn, openFind, updateCount } from '../search/search-store.js';
 import { registerPanelTitleExtras } from '../workspace/panel-title-extras.js';
@@ -232,6 +233,10 @@ export function TerminalPanel({
   // scrollback is streamed in, so a switch shows a loading placeholder rather than a
   // blank panel that fills in (issue 132 follow-up).
   const [attached, setAttached] = useState(false);
+  // For its project's load: attached, failed (which sets `attached` too), or slow enough to have said so itself.
+  useEffect(() => {
+    if (attached || stillStarting || giveUpSkeleton) panelLoaded(panel.id);
+  }, [attached, stillStarting, giveUpSkeleton, panel.id]);
   const [attempt, setAttempt] = useState(0);
   const config = (panel.config ?? {}) as Partial<TerminalPanelConfig>;
   const appSettings = useAppSettings();

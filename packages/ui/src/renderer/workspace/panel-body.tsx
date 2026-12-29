@@ -13,11 +13,15 @@ import { TreeDropTarget } from '../editor/tree-drop-target.js';
 import { openFileInPanel, openFileInTab, previewEditorOpen } from '../editor/editor-open.js';
 import { openDroppedFiles } from '../editor/open-dropped-files.js';
 import { findEditorPanelByPath } from '../editor/editor-state.js';
-import { collectPanels, FIND_IN_FILES_KIND, PREVIEW_KIND, previewPathOf, type PreviewPanelConfig } from '@throng/core';
+import { collectPanels, effectiveActivePanelId, FIND_IN_FILES_KIND, PREVIEW_KIND, previewPathOf, type PreviewPanelConfig } from '@throng/core';
 import { openFileInEmptyPanel, previewProjectForDrop } from './open-dropped-file.js';
 import { useAppSettings } from '../config/config-store.js';
 import { usePreviewProviders } from '../preview/provider-registry-context.js';
 import { focusPanel } from './panel-focus.js';
+import { useMountTurn } from './mount-turns.js';
+import { usePanelLoadPart } from '../state/project-load-store.js';
+import type { LoadPartKind } from '../state/project-load-model.js';
+import { PanelSkeleton } from '../common/loading.js';
 import { currentPanelTitle } from './use-panel-display-names.js';
 import { PreviewPanel } from '../preview/preview-panel.js';
 import { EmptyPreviewPanel } from '../preview/empty-preview-panel.js';
@@ -37,11 +41,31 @@ import { daemonLinkNow, followDaemon } from '../common/daemon-link.js';
  * The project root is the Panel's origin project (works in the main window and in
  * a sub-workspace where a Panel may belong to another project — FR-008).
  */
-export function PanelBody({
-  panel,
-  tabId,
-  onDestroy,
-}: {
+export function PanelBody(props: PanelBodyProps): ReactElement {
+  const { panel, tabId } = props;
+  const { layout } = useWorkspace();
+  const tab = layout?.tabs.find((t) => t.id === tabId);
+  const inUse = tab === undefined || effectiveActivePanelId(tab) === panel.id;
+  // A panel that builds a whole view waits its turn among others that do (#922); a form or an empty panel costs nothing.
+  const waits = buildsAView(panel) && tab !== undefined && (collectPanels(tab.root) as Panel[]).some((p) => p.id !== panel.id && buildsAView(p));
+  usePanelLoadPart(layout?.projectId ?? null, panel.id, loadPartOf(panel));
+  const mayMount = useMountTurn(!waits ? 'now' : inUse ? 'first' : 'inTurn', panel.id);
+  if (!mayMount) return <PanelSkeleton testId={`panel-waiting-${panel.id}`} />;
+  return <MountedPanelBody {...props} />;
+}
+
+/** What this panel is to its project's load: nothing, where it has nothing to load (a form, a dormant terminal, no file). */
+export function loadPartOf(panel: Panel): LoadPartKind | null {
+  if (panel.kind === 'terminal') return panel.dormant === true ? null : 'terminal';
+  if (panel.kind === 'editor') return (panel.config as { filePath?: string } | undefined)?.filePath ? 'editor' : null;
+  if (panel.kind === PREVIEW_KIND) return previewPathOf(panel.config as PreviewPanelConfig | undefined) === undefined ? null : 'preview';
+  return null;
+}
+
+const BUILDS_A_VIEW: ReadonlySet<string> = new Set(['terminal', 'editor', PREVIEW_KIND]);
+const buildsAView = (panel: Panel): boolean => BUILDS_A_VIEW.has(panel.kind ?? '');
+
+interface PanelBodyProps {
   panel: Panel;
   tabId: string;
   /**
@@ -49,7 +73,9 @@ export function PanelBody({
    * Required, so no body can end its panel by a route that skips that flow's cleanup.
    */
   onDestroy: () => void;
-}): ReactElement {
+}
+
+function MountedPanelBody({ panel, tabId, onDestroy }: PanelBodyProps): ReactElement {
   const { projects, activeProject, loading } = useProjects();
   const ws = useWorkspace();
   const wsRef = useRef(ws);

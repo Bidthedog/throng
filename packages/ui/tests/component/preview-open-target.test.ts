@@ -10,10 +10,11 @@
  * isolation. This file is the missing middle link: a REAL mounted window, a REAL `PreviewCommands`,
  * asking main for a preview the way `open-router.ts` actually does.
  */
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PREVIEW_KIND, SHIPPED_PREVIEW_PROVIDERS, collectPanels, parsePreviewSettings } from '@throng/core';
 import { requestPreviewOpen } from '../../src/renderer/preview/open-preview.js';
+import { previewPlaceLeft } from '../../src/renderer/preview/preview-panel-handles.js';
 import { openFromQuickOpen, openFromTree, type OpenRoute } from '../../src/renderer/editor/open-router.js';
 import { COLD, PROJECT, ROOT, mountMarkdownPreview, type MountedPreviewWindow } from './helpers/mount-preview-panel.js';
 
@@ -80,6 +81,9 @@ describe('a Last Active reuse names the place it is leaving (082 FR-184)', () =>
       await act(async () => {
         await openFromTree(m.ws(), 'D:/proj/a.md', 'lastActive', route());
       });
+      // A panel beside another mounts in its own turn; until it has, it has no place to name.
+      const placedPanel = m.ws().layout!.tabs.flatMap((t) => collectPanels(t.root)).filter((p) => p.kind === PREVIEW_KIND).at(-1)!;
+      await waitFor(() => expect(previewPlaceLeft(placedPanel.id)).toBeDefined(), COLD);
       await act(async () => {
         await openFromTree(m.ws(), 'D:/proj/b.md', 'lastActive', route());
       });

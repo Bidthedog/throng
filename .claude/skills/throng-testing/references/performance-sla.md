@@ -42,7 +42,7 @@ set, with the budgets they assert:
 | `daemon-status-bar` | daemon killed to its notice | 2 s |
 | `editor-highlight-perf` | first syntax highlight; a keystroke into a 10 MiB document | 200 ms; one 16 ms frame, and no long task at all |
 | `editor-find` | find on a 10k-line file | 1 s |
-| `terminal-activation-cost` | main-thread stall switching to a tab of four terminals | 250 ms |
+| `project-load-responsiveness` | the longest hold of UI main and of the renderer: a 15,000-folder project opened, switched to and from, a tab first shown (four terminals; a long preview), a category collapsed | 100 ms |
 
 The preview, resource-monitor and terminal-lifecycle performance specs use the same helper. Each
 budget is the `budgetMs` at its call site.
@@ -50,7 +50,7 @@ budget is the `budgetMs` at its call site.
 **Every one of them lives in the SERIAL tier, and that is a requirement rather than an accident.**
 `workers === 1` is one of the three conditions above, so an SLA spec in the parallel tier asserts
 nothing in any run — not on a reference machine, not anywhere — while still reading like a test.
-`app-shell`, `performance` and `terminal-activation-cost` were exactly that for one branch, which is
+`app-shell` and `performance` were exactly that for one branch, which is
 why `parallel-plan.json` carries a TIMING mechanism: a wall-clock ceiling and a concurrent tier are
 mutually exclusive by construction.
 

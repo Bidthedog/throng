@@ -59,6 +59,7 @@ import {
 import { setLastActiveEditor, forgetEditor } from '../../src/renderer/editor/last-active-editor.js';
 import { useUnsavedOpenRequest, type UnsavedOpenChoice } from '../../src/renderer/editor/unsaved-open-store.js';
 import { openFileInTab, openFileInPanel, EditorOpenListener } from '../../src/renderer/editor/editor-open.js';
+import { useMountTurn } from '../../src/renderer/workspace/mount-turns.js';
 import { ConfigProvider } from '../../src/renderer/config/config-store.js';
 import { __resetPanelFlash, panelFlashRequest } from '../../src/renderer/workspace/panel-flash.js';
 import { __resetMaximise, getMaximiseStack, maximisePanel } from '../../src/renderer/workspace/maximise-store.js';
@@ -223,6 +224,39 @@ afterEach(() => {
 /* ────────────────────────────────────────────────────────────────────────── *
  * The one-buffer rule
  * ────────────────────────────────────────────────────────────────────────── */
+
+describe('an editor that is waiting for its turn to mount (#922)', () => {
+  /** A panel's body, waiting behind another's, whose view registers what it can do as it mounts. */
+  function Waiting({ id, onMount }: { id: string; onMount: () => void }): ReactElement | null {
+    const mayMount = useMountTurn('inTurn', id);
+    useEffect(() => {
+      if (mayMount) onMount();
+    }, [mayMount, onMount]);
+    return null;
+  }
+
+  it.each([
+    ['a file from the tree', (tabId: string) => openFileInTab(live(), tabId, FILE_A)],
+    ['a file dropped on it', (tabId: string, panelId: string) => openFileInPanel(live(), tabId, panelId, FILE_A)],
+  ])('takes %s, and no second editor is made', async (_what, open) => {
+    mount();
+    const ws = await ready();
+    const tabId = tabOf(ws).id;
+    const only = panelsIn(ws)[0].id;
+    act(() => ws.setPanelType(only, 'editor', { filePath: FILE_B }));
+    let openFile: ReturnType<typeof vi.fn> | undefined;
+    // Frames that never come: without being asked for, this one would wait its turn for a long time.
+    render(createElement('div', null,
+      createElement(Waiting, { id: 'before', onMount: () => undefined }),
+      createElement(Waiting, { id: only, onMount: () => void (openFile = asEditor(only).openFile) })));
+    // Not inside `act`, which holds every render until it ends: the open waits for one.
+    const opening = open(tabId, only);
+    await waitFor(() => expect(openFile).toBeDefined());
+    await opening;
+    expect(openFile).toHaveBeenCalledWith(FILE_A);
+    expect(editorPanels(live())).toHaveLength(1);
+  });
+});
 
 describe('a file already open somewhere is focused, never opened twice (FR-011a)', () => {
   it('focuses the holding panel and creates no second editor', async () => {

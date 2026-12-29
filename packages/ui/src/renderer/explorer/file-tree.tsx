@@ -35,6 +35,7 @@ import { useErrorNotice, useNotify } from '../common/notification.js';
 import { isOsFileDrag, osDropPaths } from '../common/os-drop-paths.js';
 import { useAppSettings, useKeybindings } from '../config/config-store.js';
 import { useWorkspace } from '../state/workspace-store.js';
+import { useLoadPart } from '../state/project-load-store.js';
 /*
  * 043 FR-087/FR-089 — the "Open In" targets come from here now, not from ninety lines below.
  *
@@ -282,6 +283,8 @@ export function FileTree({
     undoBlockedReason,
     canRedoFileOp,
   } = useExplorerData(rootFolder, projectId, treeRef, name, hiddenPaths);
+  // The tree's first listing is a part of its project's load, for as long as the tree is on screen to wait for it.
+  useLoadPart(projectId, 'files', 'files', ready);
 
   // US6 (#137) — the editor "Reveal File" action asks the tree to reveal a file by its absolute
   // path; do so only when the file belongs to THIS project's root (`relPathUnderRoot` compares
