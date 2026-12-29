@@ -1,6 +1,6 @@
 ---
 name: throng-release
-description: Cut a throng release end to end, UNATTENDED — settle the version (the one named, or the next on the current prerelease track), sweep the dependencies (npm audit and the open Dependabot alerts, patch and minor updates) as the release branch's first commit, write the release notes into CHANGELOG.md, bump the root manifest and the six workspaces that follow it, bring the docs current, run the full pipeline, tag it, watch release.yml build, verify and publish every artifact with no human gate, and fix whatever breaks through its own PR and go again until a release is published. USE THIS EVERY TIME a release is in play, whatever words are used — "do a release", "cut alpha5", "ship 1.0.0-rc.1", "release this", "tag a new version", "publish the build", "get an installer out", "bump the version", "prepare release notes", "what's in the next release", "the release pipeline failed", "the publish job is stuck", "re-run the release", "why was publishing refused" — and reach for it even when only one part is named, because the parts bind to each other through a four-way version match that fails late and loudly. A release request is the whole authorisation; never stop to ask for the version, a sign-off, a merge or a re-run — the only stops are the ones in "When to stop". This skill OWNS releases in this repository and supersedes the generic github-workflow:release skill and release-manager agent, which know nothing about throng's declared artifact set, its CHANGELOG-derived notes, or its five publish gates. It also carries the build pipeline's area knowledge — tsc project references, the Vite renderer build, electron-builder and the NSIS installer, the bundled host-Node runtime, native module ABI errors, "the packaged app cannot find X", and GitHub Actions workflow edits.
+description: Cut a throng release end to end, UNATTENDED — settle the version (the one named, or the next on the current prerelease track), sweep the dependencies (npm audit and the open Dependabot alerts, patch and minor updates) as the release branch's first commit, write the release notes into CHANGELOG.md, bump the root manifest and the six workspaces that follow it, bring the docs, the user guide and the website (its text and screenshots) current, run the full pipeline, tag it, watch release.yml build, verify and publish every artifact with no human gate, and fix whatever breaks through its own PR and go again until a release is published. USE THIS EVERY TIME a release is in play, whatever words are used — "do a release", "cut alpha5", "ship 1.0.0-rc.1", "release this", "tag a new version", "publish the build", "get an installer out", "bump the version", "prepare release notes", "what's in the next release", "the release pipeline failed", "the publish job is stuck", "re-run the release", "why was publishing refused" — and reach for it even when only one part is named, because the parts bind to each other through a four-way version match that fails late and loudly. A release request is the whole authorisation; never stop to ask for the version, a sign-off, a merge or a re-run — the only stops are the ones in "When to stop". This skill OWNS releases in this repository and supersedes the generic github-workflow:release skill and release-manager agent, which know nothing about throng's declared artifact set, its CHANGELOG-derived notes, or its five publish gates. It also carries the build pipeline's area knowledge — tsc project references, the Vite renderer build, electron-builder and the NSIS installer, the bundled host-Node runtime, native module ABI errors, "the packaged app cannot find X", and GitHub Actions workflow edits.
 ---
 
 # Releasing throng
@@ -70,7 +70,7 @@ How prerelease suffixes are compared and published: [references/versioning.md](r
 ## The shape of it
 
 ```
-preflight (master's head proved by a full pipeline) → branch → dependency sweep (own commit) → CHANGELOG → version bump → docs and guide
+preflight (master's head proved by a full pipeline) → branch → dependency sweep (own commit) → CHANGELOG → version bump → docs, guide and website
   → test-suite audit → local checks → commit → PR (CI verdict) → merge → tag
   → release.yml (on-master → full pipeline: every test, package, reconcile, verify every combination,
   coexistence, render body → sign → publish → repositories) → target milestone's description
@@ -300,7 +300,7 @@ how. If anything moved that a user would notice, it gets an entry in this releas
 patch sweep that clears no advisory and changes no behaviour needs no entry, and saying so in the
 commit message is enough.
 
-## 6. Documentation and guide currency — the step that gets skipped
+## 6. Documentation, guide and website currency — the step that gets skipped
 
 The constitution requires the docs to be current with any user-facing, setup, architecture or
 capability change, and a release is the last place that debt can be repaid cheaply. Do it on the
@@ -327,7 +327,43 @@ a user can see that changed since the previous tag:
 4. **Say it in the PR**: which guide pages changed, which screenshots were regenerated, or "guide current, no
    change needed".
 
-A release whose guide lags a change it ships does not tag.
+**Then prove the website's home page current** — `site/index.html`, `site/llms.txt` and the pictures in
+`site/assets/shots/`. The deployment publishes them from the tag, so what is stale at the tag stays stale until the
+next release. `guide:screens-stale` does not look at these pictures.
+
+1. **Check the text.** Read `site/index.html` and `site/llms.txt` against the list of changes above and against
+   `README.md`: the feature copy, counts (languages, themes), supported systems, install steps, package commands and
+   links. Correct what the release makes untrue. A new headline feature gets its place in the copy; an ordinary change
+   does not.
+2. **List the pictures whose screen changed** since the picture was last committed, which can be several releases ago:
+
+   ```sh
+   git log -1 --format='%h %ad' --date=short -- site/assets/shots/<picture>.webp
+   git diff --stat <that commit>..HEAD -- <its screens>
+   ```
+
+   | Picture | Its screens, under `packages/ui/src/renderer/` |
+   |---|---|
+   | `hero.webp`, `hero-full.webp` | `title-bar/`, `sidebar/`, `workspace/`, `panes/`, `explorer/`, `editor/`, `preview/`, `terminal/`, `statusbar/` |
+   | `projects.webp` | `sidebar/` |
+   | `panels.webp` | `workspace/`, `panes/`, `editor/`, `preview/`, `terminal/` |
+   | `terminals.webp` | `terminal/`, `panes/` |
+   | `editor.webp`, `editor-full.webp` | `editor/`, `preview/`, `panes/` |
+
+   The theme is part of each: `theme.css` and `theme/` there, and `packages/core/src/config/default-themes/`.
+3. **Open each listed picture beside the app as built.** Retake it when a reader would see a difference: a control
+   added, moved or removed, a new icon, a changed colour or layout. A code change that draws the same keeps its picture.
+4. **Retake with the guide's generator, on its demo project**, never from a real session: a picture is public, and a
+   real one shows project names, paths and terminal output. A picture with no case in
+   `packages/ui/tests/guide-screenshots/guide-screenshots.spec.ts` gets one, showing what its `alt` text says, with
+   prepared output standing in for Claude Code in a terminal. Run `npm run guide:screenshots`, convert to WebP under
+   the same file name (`magick <shot>.png -quality 85 <picture>.webp`), and retake a picture and its `-full` copy
+   together. Set `width`, `height` and `alt` in `site/index.html` to match.
+5. **Look at the page.** `npm run site:preview` serves it at `http://127.0.0.1:8080/`: each picture loads, is sharp,
+   and enlarges where it has a link. Run `npx vitest run --project unit packages/ui/tests/unit/site-files.test.ts`.
+6. **Say it in the PR**: the text corrected, the pictures retaken, and for each listed picture that was kept, why.
+
+A release whose guide or home page lags a change it ships does not tag.
 
 Two things the audit does not cover, because they belong to this skill:
 
@@ -570,6 +606,9 @@ Confirm, and report:
   `throng-repo-index-<version>.tar.gz` bundle, which is not part of the declared set;
 - `isPrerelease: true` for any version carrying a suffix;
 - `https://throng-ide.com/apt/dists/<channel>/InRelease` names this version's channel, and its `Packages` this version;
+- `https://throng-ide.com/` and `https://throng-ide.com/guide/` show `v<version>` in the header, and the home page
+  serves the pictures step 6 retook. Still the previous version once the `pages.yml` run is green means the CDN's
+  cache: allow it ten minutes. A failed run is re-run once;
 - at the first full release, `docs/install-linux.md`'s commands change from `prerelease` to `stable`;
 - the body carries this release's notes, one SHA-256 row per artifact against its own filename, and
   the source revision;

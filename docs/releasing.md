@@ -170,6 +170,9 @@ in the repository. Each index points at its release's assets.
 - **The guide's screenshots** are generated, never captured by hand: `npm run build`, then `npm run guide:screenshots`
   drives the built app through the E2E harness (`packages/ui/tests/guide-screenshots/`) and rewrites `site/guide/images/`. It
   is not part of the E2E suite; re-run it whenever a page's screenshot no longer matches the app.
+- **The home page's text and pictures** (`site/index.html`, `site/llms.txt`, `site/assets/shots/`) are checked against
+  the app in each release, before the tag, and a picture that no longer matches is retaken. The `throng-release` skill
+  has the procedure (step 6).
 - **Each `### Added` and `### Changed` entry links the guide task that teaches it.** The release renders its notes with
   `--guide-links` and refuses an entry without one; a unit test holds `## Unreleased` to the same rule.
 
