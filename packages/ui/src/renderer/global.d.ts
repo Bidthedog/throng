@@ -564,6 +564,8 @@ declare global {
       // the active project root by the main process; `onChange` is the live-sync push.
       files?: {
         setRoot: (root: string | null) => void;
+        /** The folders of every loaded project, the whole set each time: main keeps their watches (#922). */
+        setLoadedRoots: (roots: string[]) => void;
         list: (
           relDir: string,
         ) => Promise<{ entries: FileTreeEntry[] } | FilesFailure>;

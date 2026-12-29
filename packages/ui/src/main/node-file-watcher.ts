@@ -32,9 +32,10 @@ function openRecursiveWatch(
   listener: TreeWatchListener,
   onError: (error: NodeJS.ErrnoException) => void,
   excluded?: (relPath: string) => boolean,
+  onGrew?: () => void,
 ): TreeWatch {
   // A native recursive watch cannot leave a folder out; its events from inside one are dropped instead (062 FR-051).
-  if (strategy === 'per-directory') return watchDirectoryTree(dir, listener, onError, excluded);
+  if (strategy === 'per-directory') return watchDirectoryTree(dir, listener, onError, excluded, { onGrew });
   const created = watch(dir, { recursive: true }, listener);
   created.on('error', onError);
   return created;
@@ -137,6 +138,8 @@ export class NodeFileWatcher implements IFileWatcher {
     let rootGuard: (() => void) | null = null;
     let disposed = false;
     let attempts = 0;
+    /** Folders readers asked to be followed at once: a watch opened again walks afresh, and must reach them first too. */
+    const ensured = new Set<string>();
     /**
      * When the current coalescing burst began, or null between bursts.
      *
@@ -433,9 +436,11 @@ export class NodeFileWatcher implements IFileWatcher {
           scheduleRetry(error.code ?? error.message);
           },
           excluded,
+          options?.onGrew,
         );
         if (failed) return;
         watcher = created;
+        for (const target of ensured) created.ensure?.(target);
         if (this.guardRoot && this.recursiveStrategy === 'native') guardTheRoot();
         if (opts?.reportOnArm) {
           // A directory that has just (RE)APPEARED is entirely news: nobody was watching while it
@@ -465,6 +470,15 @@ export class NodeFileWatcher implements IFileWatcher {
       rescope: () => {
         if (!disposed) watcher?.rescope?.();
       },
+      ensure: (target) => {
+        if (disposed) return;
+        ensured.add(target);
+        watcher?.ensure?.(target);
+      },
+      narrowNow: () => {
+        if (!disposed) watcher?.narrowNow?.();
+      },
+      watched: () => (disposed ? 0 : (watcher?.watched?.() ?? 0)),
       dispose: () => {
         // Latch FIRST: everything else checks it, so nothing armed below can fire afterwards.
         // Without this a re-establishment scheduled moments before disposal would quietly resume

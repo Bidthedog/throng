@@ -26,4 +26,5 @@ export { LinuxFileManagerRegistration } from './linux-file-manager-registration.
 export { LinuxFileAttributes } from './linux-file-attributes.js';
 export { LinuxOsPropertiesDialog } from './linux-os-properties-dialog.js';
 export { LinuxFileAccessInfo } from './linux-file-access-info.js';
+export { linuxFolderWatchLimit } from './linux-folder-watch-limit.js';
 export { LinuxProgramDetection } from './linux-program-detection.js';

@@ -25,10 +25,15 @@
  * watching every one of them cost a `readdir` and an inotify watch apiece, on every project opened. Such a folder's
  * own appearance, rename and removal are still reported, by its parent's watch. `rescope()` follows a changed answer
  * without reopening the watch: folders now ignored are let go, folders no longer ignored are walked and watched.
+ *
+ * **It works in pieces (#922).** Watching 15,000 folders in one go held UI main, and with it every window, for half a
+ * second with the disk already warm. The root is watched before the call returns; the folders below it, and a changed
+ * answer about them, are worked through a few milliseconds at a time. A folder changed before the walk reached it reports
+ * its entries as it is reached, and `ensure` follows a folder a reader cannot wait for.
  */
 import { lstatSync, readdirSync, watch, type FSWatcher } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { logExpected } from '@throng/core';
+import { logCaught, logExpected, SliceQueue, type SliceOptions } from '@throng/core';
 
 /** What a watch over a tree reports: the event and the changed path, relative to the root. */
 export type TreeWatchListener = (event: string, filename: string | null) => void;
@@ -38,7 +43,23 @@ export interface TreeWatch {
   close(): void;
   /** Re-ask which folders are ignored (062 FR-051). Absent on a watch that cannot leave folders out. */
   rescope?(): void;
+  /** Follow `dir` (absolute) and the folders above it now, ahead of the walk. Absent on a watch that has no walk. */
+  ensure?(dir: string): void;
+  /** Let go of every folder now ignored before returning, where `rescope` works in pieces. */
+  narrowNow?(): void;
+  /** How many folders are watched right now. */
+  watched?(): number;
 }
+
+/** A folder the walk has still to reach. */
+interface ToFollow {
+  dir: string;
+  announce: boolean;
+}
+
+/** The modified time a file system records can lag the clock by one of its steps; a folder this recent counts as changed. */
+const CLOCK_STEP_MS = 50;
+
 
 interface WatchedDir {
   watcher: FSWatcher;
@@ -62,6 +83,8 @@ export function watchDirectoryTree(
   onError: (error: NodeJS.ErrnoException) => void,
   /** A folder the caller ignores, root-relative and POSIX-separated: not descended into (062 FR-051). Asked live. */
   excluded?: (relPath: string) => boolean,
+  /** How long each piece of work may take, injected by tests; and who to tell, between pieces, that the watch has grown. */
+  { onGrew, ...slices }: Pick<SliceOptions, 'budgetMs'> & { onGrew?: () => void } = {},
 ): TreeWatch {
   /** Resolved once: children are keyed by `join`, which would not match a root spelled with a trailing separator. */
   const root = resolve(rootPath);
@@ -69,18 +92,47 @@ export function watchDirectoryTree(
   /** Folders left unwatched because they are ignored, so `rescope` can find them again without listing anything. */
   const skipped = new Set<string>();
   let closed = false;
+  const openedAt = Date.now();
+  /** True once the walk has given the thread a turn: a folder may have changed before it was reached. */
+  let turned = false;
+
+  const sliced = <T>(what: string, work: (item: T) => void, onError: (error: unknown) => void = () => undefined): SliceQueue<T> =>
+    new SliceQueue(work, (error) => {
+      logCaught(`directory-tree-watch: ${what}`, error);
+      onError(error);
+    }, {
+      ...slices,
+      defer: (resume) => {
+        turned = true;
+        setImmediate(() => {
+          onGrew?.(); // may close this watch, which leaves nothing to resume
+          resume();
+        });
+      },
+    });
+
+  /** Folders found and not yet followed. Following one adds the folders inside it. */
+  const walk = sliced<ToFollow>('follow the folders below', ({ dir, announce }) => {
+    // Before the walk came to it, its parent may have been let go again, or the folder itself come to be ignored.
+    if (closed || !dirs.has(dirname(dir))) return;
+    if (isExcluded(dir)) skipped.add(dir);
+    else addDir(dir, announce);
+  }, (error) => fail(error as NodeJS.ErrnoException));
+
+  /** The steps of following a changed answer about ignored folders. */
+  const scoping = sliced<() => void>('re-ask which folders are ignored', (step) => step());
 
   const isExcluded = (dir: string): boolean =>
     excluded !== undefined && dir !== root && excluded(relative(root, dir).split(sep).join('/'));
 
-  /** Watch `dir` and walk into it — unless it is ignored, in which case remember it and leave it be. */
+  /** Have the walk watch `dir` — unless it is ignored, in which case remember it and leave it be. */
   const follow = (dir: string, announce: boolean): void => {
     if (isExcluded(dir)) {
       skipped.add(dir);
       return;
     }
     skipped.delete(dir);
-    addDir(dir, announce);
+    walk.add([{ dir, announce }]);
   };
 
   const fail = (error: NodeJS.ErrnoException): void => {
@@ -145,6 +197,7 @@ export function watchDirectoryTree(
         }
       }
     }
+    walk.run();
   };
 
   const queue = (dir: string, name: string): void => {
@@ -215,6 +268,11 @@ export function watchDirectoryTree(
     const node: WatchedDir = { watcher, children: new Set() };
     dirs.set(dir, node);
     if (dir !== root) dirs.get(dirname(dir))?.children.add(basename(dir));
+    /*
+     * Nothing was watching this folder between the start of the walk and now, and whoever listed it may have done so
+     * before it changed. A file added or removed moves the folder's own modified time, so its entries are reported.
+     */
+    const news = announce || (turned && dir !== root && changedSince(dir, openedAt - CLOCK_STEP_MS));
     watcher.on('error', (error: NodeJS.ErrnoException) => {
       if (dir === root) {
         fail(error);
@@ -235,20 +293,62 @@ export function watchDirectoryTree(
       unwatch(dir);
       return;
     }
+    // Emptied since: no entry is left to report, so a name in it is, as inotify names a folder's own removal. Readers
+    // re-read the folder a reported path is in.
+    if (news && entries.length === 0) listener('rename', relative(root, join(dir, basename(dir))));
     for (const entry of entries) {
       if (closed) return;
       const child = join(dir, entry.name);
-      if (announce) listener('rename', relative(root, child));
+      if (news) listener('rename', relative(root, child));
       if (entry.isDirectory()) follow(child, announce);
+    }
+  }
+
+  /** True when `dir` was modified at or after `time`. A folder that cannot be asked is not news: its watch says so. */
+  function changedSince(dir: string, time: number): boolean {
+    try {
+      return (lstatSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? 0) >= time;
+    } catch (error) {
+      logExpected('directory-tree-watch: read a modified time', 'an unreadable folder ends its own branch when it is listed', error);
+      return false;
     }
   }
 
   function close(): void {
     if (closed) return;
     closed = true;
+    // In one go: closing costs a few milliseconds for thousands of folders, unlike opening, which reads each one.
     for (const node of dirs.values()) node.watcher.close();
     dirs.clear();
     skipped.clear();
+    walk.clear();
+    scoping.clear();
+  }
+
+  function ensure(target: string): void {
+    const rel = relative(root, resolve(target));
+    if (closed || rel === '' || rel.startsWith('..')) return;
+    let dir = root;
+    for (const segment of rel.split(sep)) {
+      dir = join(dir, segment);
+      if (dirs.has(dir)) continue;
+      if (isExcluded(dir) || !isDirectory(dir)) return;
+      skipped.delete(dir);
+      addDir(dir, false);
+      if (!dirs.has(dir)) break; // closed by a failure, or gone again
+    }
+    walk.run();
+  }
+
+  const letGo = (dir: string): void => {
+    if (!dirs.has(dir) || !isExcluded(dir)) return; // gone with an ancestor already let go, or still wanted
+    unwatch(dir);
+    skipped.add(dir);
+  };
+
+  function narrowNow(): void {
+    if (closed || excluded === undefined) return;
+    for (const dir of [...dirs.keys()]) letGo(dir);
   }
 
   /**
@@ -257,24 +357,25 @@ export function watchDirectoryTree(
    */
   function rescope(): void {
     if (closed || excluded === undefined) return;
-    for (const dir of [...dirs.keys()]) {
-      if (closed) return;
-      if (!dirs.has(dir) || !isExcluded(dir)) continue; // gone with an ancestor already let go, or still wanted
-      unwatch(dir);
-      skipped.add(dir);
-    }
-    for (const dir of [...skipped]) {
-      if (closed) return;
+    const takeUp = (dir: string): void => {
       if (!dirs.has(dirname(dir))) {
         skipped.delete(dir); // its parent is no longer followed; the parent's own walk will ask again
-        continue;
+        return;
       }
-      if (isExcluded(dir)) continue;
+      if (isExcluded(dir)) return;
       skipped.delete(dir);
-      if (isDirectory(dir)) addDir(dir, false);
-    }
+      if (!isDirectory(dir)) return;
+      addDir(dir, false);
+      walk.run();
+    };
+    // A newer answer replaces the work on an older one. First what to let go, then what that leaves skipped.
+    scoping.clear();
+    scoping.add([...dirs.keys()].map((dir) => () => letGo(dir)));
+    scoping.add([() => scoping.add([...skipped].map((dir) => () => takeUp(dir)))]);
+    scoping.run();
   }
 
   addDir(root, false);
-  return { close, rescope };
+  walk.run();
+  return { close, rescope, ensure, narrowNow, watched: () => dirs.size };
 }

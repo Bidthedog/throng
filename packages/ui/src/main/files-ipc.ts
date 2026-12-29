@@ -23,6 +23,9 @@ export function registerFilesIpc(service: FilesService, watcher: ExplorerWatcher
     watcher.setRoot(abs);
   });
 
+  // #922 — every project the main window holds loaded, so that switching between them keeps each one's watch.
+  ipcMain.on('throng:files:loadedRoots', (_event, roots: unknown) => watcher.setLoadedRoots(asStrArr(roots)));
+
   ipcMain.handle('throng:files:list', (_event, relDir: unknown) => service.list(asStr(relDir)));
   // 081 US8 — which of a listing's entries git ignores (folders with a trailing /). Asked after the listing is drawn.
   ipcMain.handle('throng:files:ignored', (_event, relPaths: unknown) => service.ignored(asStrArr(relPaths)));

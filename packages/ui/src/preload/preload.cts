@@ -808,6 +808,7 @@ contextBridge.exposeInMainWorld('throng', {
   files: {
     startOsDrag: (relPaths: readonly string[]) => ipcRenderer.invoke('throng:files:startOsDrag', relPaths),
     setRoot: (root: string | null) => ipcRenderer.send('throng:files:setRoot', root),
+    setLoadedRoots: (roots: string[]) => ipcRenderer.send('throng:files:loadedRoots', roots),
     list: (relDir: string) => ipcRenderer.invoke('throng:files:list', relDir),
     ignored: (relPaths: readonly string[]) => ipcRenderer.invoke('throng:files:ignored', relPaths),
     rename: (relPath: string, newName: string) =>

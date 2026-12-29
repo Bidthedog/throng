@@ -102,6 +102,7 @@ import {
   LinuxUserDirectories,
   LinuxVolumeRoots,
   NoDeElevatedLauncher,
+  linuxFolderWatchLimit,
   linuxTraitsForThisProcess,
   lookupHolder as linuxLookupHolder,
   startupRefusal as linuxStartupRefusal,
@@ -183,6 +184,11 @@ export interface PlatformServices {
   /** Whether a window can carry a taskbar overlay. Electron documents `setOverlayIcon` for Windows only (062 FR-008). */
   readonly hasTaskbarOverlay: boolean;
   readonly volumeRoots: () => IVolumeRoots;
+  /**
+   * How many folders one user may follow for changes, over every program they run, or null where following a whole
+   * tree is one watch and nothing counts them (#922).
+   */
+  readonly folderWatchLimit: () => number | null;
   /** Chromium switches for this process, given the user's display preference. Set before the app is ready. */
   readonly displaySwitches: (nativeWayland: boolean) => readonly (readonly [string, string])[];
   readonly lookupHolder: (absPath: string) => Promise<Holder | undefined>;
@@ -268,6 +274,7 @@ const windowsServices = (programs: IExternalProgramResolver): PlatformServices =
   trashRestore: () => new WindowsTrashRestore(openPowerShellRecycleBin(programs)),
   hasTaskbarOverlay: true,
   volumeRoots: () => new WindowsVolumeRoots(),
+  folderWatchLimit: () => null,
   displaySwitches: () => [],
   lookupHolder: windowsLookupHolder,
   startupRefusal: () => null,
@@ -308,6 +315,7 @@ const linuxServices = (programs: IExternalProgramResolver): PlatformServices => 
   trashRestore: () => new LinuxTrash(),
   hasTaskbarOverlay: false,
   volumeRoots: () => new LinuxVolumeRoots(),
+  folderWatchLimit: () => linuxFolderWatchLimit(),
   // 062 FR-028: XWayland by default, where window placement and tear-off behave as on the other platforms.
   // Native Wayland cannot use Vulkan, and Chromium logged an error on every start before falling back to GL.
   displaySwitches: (nativeWayland) => (nativeWayland ? [['disable-features', 'Vulkan']] : [['ozone-platform', 'x11']]),
@@ -357,6 +365,7 @@ const macosServices = (programs: IExternalProgramResolver): PlatformServices => 
   trashRestore: () => new MacosTrash(),
   hasTaskbarOverlay: false,
   volumeRoots: () => volumeRoots,
+  folderWatchLimit: () => null,
   // Chromium on macOS has one display backend; there is nothing to choose.
   displaySwitches: () => [],
   lookupHolder: posixLookupHolder,

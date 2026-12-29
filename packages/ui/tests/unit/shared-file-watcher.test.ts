@@ -231,3 +231,68 @@ describe('SharedFileWatcher — a folder inside a watched one (#306)', () => {
     expect(inner.opened.map((o) => o.dir)).toEqual(['/w', '/w/link/proj']);
   });
 });
+
+describe('the machine’s limit on watched folders (#922)', () => {
+  const failing = (times: number, sync: boolean) => {
+    const inner = new FakeWatcher();
+    const real = inner.watch.bind(inner);
+    let left = times;
+    inner.watch = (dir, onChange, options) => {
+      const handle = real(dir, onChange, options);
+      if (sync && left > 0) {
+        left -= 1;
+        options?.onFailed?.('ENOSPC');
+      }
+      return handle;
+    };
+    return inner;
+  };
+
+  it.each([['while it is being opened', true], ['later', false]])('reopens a refused watch once there is room, with every reader still on it: %s', async (_when, sync) => {
+    const inner = failing(1, sync);
+    const makeRoom = vi.fn(() => true);
+    const shared = new SharedFileWatcher(inner, () => true, () => false, makeRoom);
+    const tree = { heard: vi.fn(), failed: vi.fn() };
+    const editor = vi.fn();
+    shared.watch('/p', tree.heard, { onFailed: tree.failed });
+    shared.watch('/p/src', editor);
+    if (!sync) inner.opened[0]!.options!.onFailed!('ENOSPC');
+    await Promise.resolve();
+    expect(makeRoom).toHaveBeenCalledExactlyOnceWith('/p');
+    expect(tree.failed).not.toHaveBeenCalled();
+    expect(inner.live(), 'the refused watch was left open').toBe(1);
+    // Nobody saw what changed meanwhile, so whoever was reading is told to read again.
+    expect(tree.heard.mock.calls.map((c) => (c[1] as WatchBatch).complete)).toEqual([false]);
+    editor.mockClear();
+    inner.opened.at(-1)!.onChange('/p/src/x.ts', { paths: ['/p/src/x.ts'], complete: true });
+    expect(editor, 'the editor was left behind').toHaveBeenCalledTimes(1);
+  });
+
+  it('fails for every reader when no room can be made', () => {
+    const inner = failing(0, false);
+    const shared = new SharedFileWatcher(inner, () => true, () => false, () => false);
+    const failed = vi.fn();
+    shared.watch('/p', vi.fn(), { onFailed: failed });
+    inner.opened[0]!.options!.onFailed!('ENOSPC');
+    expect(failed).toHaveBeenCalledExactlyOnceWith('ENOSPC');
+    expect(shared.openWatches).toBe(0);
+  });
+
+  it('asks for room for no other failure', () => {
+    const inner = failing(0, false);
+    const makeRoom = vi.fn(() => true);
+    const shared = new SharedFileWatcher(inner, () => true, () => false, makeRoom);
+    shared.watch('/p', vi.fn());
+    inner.opened[0]!.options!.onFailed!('EPERM');
+    expect(makeRoom).not.toHaveBeenCalled();
+  });
+
+  it('passes on that a watch has grown', () => {
+    const inner = failing(0, false);
+    const shared = new SharedFileWatcher(inner);
+    const onGrew = vi.fn();
+    shared.watch('/p', vi.fn(), { onGrew });
+    inner.opened[0]!.options!.onGrew!();
+    expect(onGrew).toHaveBeenCalledTimes(1);
+  });
+});
