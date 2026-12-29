@@ -112,11 +112,11 @@ export function createPreviewSelection(deps: PreviewSelectionDeps): PreviewSelec
 
   /** Read the live selection into `retained`. A body with no selection of its own keeps what it had unless `clear`. */
   const track = (host: HTMLElement, clear: boolean): void => {
-    const cache = models.get();
-    if (!cache) return;
     const range = liveRange(host, false);
-    const sel = range ? readSelection(range, cache) : null;
-    if (sel) retained = { ...sel, text: cache.model.text.slice(sel.from, sel.to) };
+    const cache = range ? models.get() : null;
+    if (range && !cache) return;
+    const sel = range && cache ? readSelection(range, cache) : null;
+    if (sel && cache) retained = { ...sel, text: cache.model.text.slice(sel.from, sel.to) };
     else if (clear) retained = null;
   };
 
@@ -148,7 +148,7 @@ export function createPreviewSelection(deps: PreviewSelectionDeps): PreviewSelec
   };
 
   const paintInactive = (host: HTMLElement): void => {
-    const cache = models.get();
+    const cache = retained ? models.get() : null;
     const range = retained && cache ? rangeOver(host, cache.model, retained.from, retained.to) : null;
     if (!range) return clearPaint();
     setPanelRanges(PREVIEW_SELECTION_INACTIVE_HIGHLIGHT, deps.panelId, [range]);
@@ -163,7 +163,8 @@ export function createPreviewSelection(deps: PreviewSelectionDeps): PreviewSelec
     if (retained && !drawn) return; // a saved or received selection waits for the first draw's text
     if (revalidate) {
       revalidate = false;
-      const cache = models.get();
+      // Asked only where there is a selection to check: the model reads the whole document (#922).
+      const cache = retained ? models.get() : null;
       if (retained && cache && cache.model.text.slice(retained.from, retained.to) !== retained.text) retained = null;
     }
     if (isFocused(host)) {

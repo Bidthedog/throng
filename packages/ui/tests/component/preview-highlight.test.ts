@@ -15,6 +15,7 @@ import {
   HIGHLIGHT_BUDGET_CHARS,
   highlightCodeBlocks,
 } from '../../src/renderer/preview/providers/markdown/highlight.js';
+import * as turns from '../../src/renderer/common/next-turn.js';
 import { renderFence } from '../../src/renderer/preview/providers/markdown/pipeline.js';
 
 // Pass-through spies: the real highlighter and loaders run, and the calls are counted.
@@ -113,7 +114,29 @@ describe('a known language is highlighted after insertion (FR-080)', () => {
   }, COLD);
 });
 
-describe('what stays plain (FR-086, FR-008a)', () => {
+describe('a document with many blocks (#922)', () => {
+  it('is coloured in slices, from the top, and a block replaced meanwhile is left alone', async () => {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 20));
+    const waiting: (() => void)[] = [];
+    vi.spyOn(turns, 'nextTurn').mockImplementation((resume) => void waiting.push(resume));
+    const host = document.createElement('div');
+    for (let i = 0; i < 4; i += 1) host.append(body('ts', `const a${i} = 1;\n`).firstElementChild!);
+    document.body.append(host);
+    const codes = [...host.querySelectorAll('code')];
+    const done = (): boolean[] => codes.map((c) => c.hasAttribute('data-highlighted'));
+    const all = highlightCodeBlocks(host);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1), COLD);
+    expect(done()).toEqual([true, false, false, false]);
+    codes[2]!.remove();
+    while (waiting.length > 0) waiting.shift()!();
+    await all;
+    expect(done()).toEqual([true, true, false, true]);
+    vi.restoreAllMocks();
+  }, COLD);
+});
+
+describe('what stays plain', () => {
   it.each([
     ['an unknown language', 'nosuchlanguage'],
     // 054 FR-040 supersedes FR-086 for Mermaid: the body hands a mermaid fence to its block renderer before

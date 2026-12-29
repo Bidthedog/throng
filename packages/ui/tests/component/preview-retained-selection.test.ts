@@ -399,3 +399,26 @@ describe('on a mounted preview panel', () => {
     expect(window.getSelection()!.toString()).toBe(body.textContent);
   });
 });
+
+describe('a redraw with nothing selected (#922)', () => {
+  it('does not read the document, focused or not; one with a kept selection does', () => {
+    const host = hostWith(BODY);
+    const models = createModelCache(() => host);
+    let reads = 0;
+    const modelCache = { ...models, get: () => ((reads += 1), models.get()) };
+    const s = createPreviewSelection({ host: () => host, panelId: 'a', requestFrame, cancelFrame, modelCache });
+    created.push(s);
+    s.invalidate();
+    flush();
+    host.focus();
+    flush();
+    s.invalidate();
+    flush();
+    expect(reads).toBe(0);
+
+    selectText(host.querySelector('p')!.firstChild!, 0, 5);
+    flush();
+    expect(s.retained()?.text).toBe('alpha');
+    expect(reads).toBeGreaterThan(0);
+  });
+});
