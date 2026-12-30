@@ -111,4 +111,13 @@ describe.skipIf(!onLinux)('LinuxOsFileManager.reveal against real desktop entrie
     const r = reveal({ entry: () => entry, programs: ['programs/ranger'], path: '$ROOT/programs' });
     expect(r).toMatchObject({ taken: false, ran: null });
   });
+
+  // As Nemo 6.4 and Caja 1.26 ship them: neither entry says it is a file manager.
+  it.each([
+    ['nemo', 'Exec=nemo %U\nCategories=GNOME;GTK;Utility;Core;', []],
+    ['caja', 'Exec=caja --no-desktop %U', ['--no-desktop']],
+  ])('knows %s as a file manager by its program', (program, entry, options) => {
+    const r = reveal({ entry: () => entry, programs: [`programs/${program}`], path: '$ROOT/programs' });
+    expect(r).toMatchObject({ taken: true, ran: [`programs/${program}`, ...options, join(r.root, 'project/src')] });
+  });
 });
