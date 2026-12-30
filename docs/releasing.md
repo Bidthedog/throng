@@ -25,7 +25,8 @@ code and security reviews  →  dependencies  →  version  →  release notes  
 Nothing about a release is done by hand copying files around, and no step has an override. What
 stands in for a person's review is that a release can only come from a commit already on `master`,
 so it went through a pull request and its required checks, and that independent agents have reviewed the
-whole range.
+whole range. They do not read `package-lock.json`: a test in every pull request checks where each package in it
+comes from, and the dependency sweep checks the versions.
 
 ## Code and security reviews
 

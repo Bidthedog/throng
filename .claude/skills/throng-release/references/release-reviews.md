@@ -29,7 +29,8 @@ git diff --stat <base>..<head>
 git diff --name-only <base>..<head> -- . ':(exclude)specs/**' ':(exclude)package-lock.json' ':(exclude)site/**/*.png' ':(exclude)site/**/*.webp'
 ```
 
-The second list is what must be reviewed. The lockfile belongs to the dependency sweep. Split the list into
+The second list is what must be reviewed. The lockfile is left to the dependency sweep and to
+`packages/ui/tests/unit/lockfile-sources.test.ts`, which holds where each package comes from. Split the list into
 segments along these lines, leaving out a row with no changed files:
 
 | Segment | Paths |
