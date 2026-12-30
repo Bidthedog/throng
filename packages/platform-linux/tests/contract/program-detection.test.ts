@@ -41,4 +41,18 @@ describe.skipIf(skipUnlessLinux('looks at real files'))('LinuxProgramDetection m
       expect(await detection.detectAsync(probe, skip)).toBe(join(root, 'installed/probe'));
     }
   });
+
+  it('skips a link on the search path to a program in a project folder, and keeps the name of a link to one elsewhere', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'throng-detect-')));
+    for (const dir of ['project/bin', 'elsewhere', 'links', 'installed']) mkdirSync(join(root, dir), { recursive: true });
+    for (const dir of ['project/bin', 'elsewhere']) writeFileSync(join(root, dir, 'probe'), '#!/bin/sh\n', { mode: 0o755 });
+    symlinkSync(join(root, 'project/bin/probe'), join(root, 'links/probe'));
+    symlinkSync(join(root, 'elsewhere/probe'), join(root, 'installed/probe'));
+    const detection = new LinuxProgramDetection({ env: {}, searchPath: [join(root, 'links'), join(root, 'installed')] });
+    const probe = { searchName: 'probe', candidates: [] };
+    for (const skip of [{ launchDir: '', projectRoots: [join(root, 'project')] }, { launchDir: join(root, 'project'), projectRoots: [] }]) {
+      expect(detection.detect(probe, skip)).toBe(join(root, 'installed/probe'));
+      expect(await detection.detectAsync(probe, skip)).toBe(join(root, 'installed/probe'));
+    }
+  });
 });

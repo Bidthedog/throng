@@ -61,22 +61,22 @@ async function isRunnableFileAsync(os: ProgramPlatform, absPath: string): Promis
   }
 }
 
-/** A folder with its links followed, or as written when it cannot be resolved. */
-function realFolder(dir: string): string {
+/** A path with its links followed, or as written when it cannot be resolved. */
+function realPath(path: string): string {
   try {
-    return realpathSync(dir);
+    return realpathSync(path);
   } catch (error) {
     logUnreadableCandidate(error);
-    return dir;
+    return path;
   }
 }
 
-async function realFolderAsync(dir: string): Promise<string> {
+async function realPathAsync(path: string): Promise<string> {
   try {
-    return await realpath(dir);
+    return await realpath(path);
   } catch (error) {
     logUnreadableCandidate(error);
-    return dir;
+    return path;
   }
 }
 
@@ -89,14 +89,14 @@ const resolving = new Map<string, Promise<string>>();
 const late = new Set<string>();
 
 /**
- * {@link realFolderAsync} for a folder nothing has read yet, such as the root of a project that is not open. One that
+ * {@link realPathAsync} for a folder nothing has read yet, such as the root of a project that is not open. One that
  * does not answer in time is compared as written, and is not asked again until it has answered.
  */
 async function realSkippedFolder(dir: string): Promise<string> {
   if (late.has(dir) || late.size >= MAX_LATE) return dir;
   let answer = resolving.get(dir);
   if (answer === undefined) {
-    answer = realFolderAsync(dir).finally(() => {
+    answer = realPathAsync(dir).finally(() => {
       resolving.delete(dir);
       late.delete(dir);
     });
@@ -127,7 +127,8 @@ async function realSkippedFolders(dirs: readonly string[]): Promise<string[]> {
  * Finds a program by looking at files (082 FR-014a): the system candidates first, then absolute search-path entries.
  * It stats files and never runs one, and skips relative entries, the launch folder and every project root, because
  * a program found there is one a stranger can plant. A folder is skipped however it is spelled: the paths are compared
- * as written, and again with their links followed once a program is found.
+ * as written, and again with their links followed once a program is found. A program that is itself a link is skipped for
+ * the folder it is in and for the one it leads to, and is returned under the name it was found by.
  */
 export class NodeProgramDetection implements ProgramDetection {
   private readonly os: ProgramPlatform;
@@ -151,8 +152,8 @@ export class NodeProgramDetection implements ProgramDetection {
     let skipped: string[] | undefined;
     for (const file of this.places(entry, skip)) {
       if (!this.isProgram(file)) continue;
-      skipped ??= foldersOf(skip).map(realFolder);
-      if (!this.isInside(realFolder(this.p.dirname(file)), skipped)) return file;
+      skipped ??= foldersOf(skip).map(realPath);
+      if (!this.isInside(realPath(this.p.dirname(file)), skipped) && !this.isInside(realPath(file), skipped)) return file;
     }
     return null;
   }
@@ -162,7 +163,7 @@ export class NodeProgramDetection implements ProgramDetection {
     for (const file of this.places(entry, skip)) {
       if (!(await this.isProgramAsync(file))) continue;
       skipped ??= await realSkippedFolders(foldersOf(skip));
-      if (!this.isInside(await realFolderAsync(this.p.dirname(file)), skipped)) return file;
+      if (!this.isInside(await realPathAsync(this.p.dirname(file)), skipped) && !this.isInside(await realPathAsync(file), skipped)) return file;
     }
     return null;
   }

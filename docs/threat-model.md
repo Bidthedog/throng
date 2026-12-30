@@ -221,8 +221,8 @@ exists to keep that content from running script in a renderer document.
   could-not-reach notice. Linux and macOS have no elevation path.
 - **External programs.** Every program throng, its background component or its terminals start, shells included,
   runs from an absolute path the user confirmed in Preferences. throng starts none by bare name and none found in
-  the folder it was launched from or in an opened project, whether or not a link leads there
-  (`packages/core/src/config/external-programs.ts`, `packages/platform-node/src/program-detection.ts`). An
+  the folder it was launched from or in an opened project, whether or not a link to the folder or to the program
+  itself leads there (`packages/core/src/config/external-programs.ts`, `packages/platform-node/src/program-detection.ts`). An
   automated check fails the build when product or installer code can start a helper from a location that rule
   forbids. One program is not confirmed in Preferences: on Linux, showing a file can start the file manager the user
   made the desktop's default. It runs from an absolute path too, never one in the same folders, and the desktop
