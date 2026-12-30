@@ -1,7 +1,7 @@
-import { chmodSync, existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { runProgramDetectionContract, skipUnlessLinux } from '@throng/core/testing';
 import { LinuxProgramDetection } from '@throng/platform-linux';
 
@@ -22,5 +22,23 @@ describe.skipIf(skipUnlessLinux('looks at real files'))('LinuxProgramDetection m
       },
       wasRun: (program) => existsSync(marker(program)),
     });
+  });
+
+  it.each([
+    ['the project is opened through a link', 'real/bin', 'link'],
+    ['the search path goes through a link', 'link/bin', 'real'],
+  ])('skips a project folder when %s', async (_name, searched, project) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'throng-detect-')));
+    for (const dir of ['real/bin', 'installed']) {
+      mkdirSync(join(root, dir), { recursive: true });
+      writeFileSync(join(root, dir, 'probe'), '#!/bin/sh\n', { mode: 0o755 });
+    }
+    symlinkSync(join(root, 'real'), join(root, 'link'));
+    const detection = new LinuxProgramDetection({ env: {}, searchPath: [join(root, searched), join(root, 'installed')] });
+    const probe = { searchName: 'probe', candidates: [] };
+    for (const skip of [{ launchDir: '', projectRoots: [join(root, project)] }, { launchDir: join(root, project), projectRoots: [] }]) {
+      expect(detection.detect(probe, skip)).toBe(join(root, 'installed/probe'));
+      expect(await detection.detectAsync(probe, skip)).toBe(join(root, 'installed/probe'));
+    }
   });
 });
