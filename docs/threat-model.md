@@ -223,7 +223,9 @@ exists to keep that content from running script in a renderer document.
   runs from an absolute path the user confirmed in Preferences. throng starts none by bare name and none found in
   the folder it was launched from or in an opened project (`packages/core/src/config/external-programs.ts`). An
   automated check fails the build when product or installer code can start a helper from a location that rule
-  forbids.
+  forbids. One program is not confirmed in Preferences: on Linux, showing a file can start the file manager the user
+  made the desktop's default. It runs from an absolute path too, looked for outside the same folders, and the desktop
+  shows the file when there is none (`packages/platform-linux/src/linux-os-file-manager.ts`).
 - **Process clean-up.** Clean-up of processes left from an earlier run ends only a process it can attribute to an
   earlier background component of the same account, and never another application's terminal host or another
   account's process.

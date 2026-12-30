@@ -11,10 +11,11 @@
  */
 import { existsSync, readFileSync, readlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { logCaught, logExpected, type IOsFileManager, type OsPickAnswer, type OsPickRequest } from '@throng/core';
+import { logCaught, logExpected, NO_PROGRAMS, type DetectionSkips, type IOsFileManager, type OsPickAnswer, type OsPickRequest } from '@throng/core';
 import { LinuxGio, type FolderApp, type Gio } from './linux-gio.js';
+import { LinuxProgramDetection } from './linux-program-detection.js';
 
 const BUS = { bus: 'org.freedesktop.DBus', path: '/org/freedesktop/DBus', iface: 'org.freedesktop.DBus' } as const;
 const FILE_MANAGER_NAME = 'org.freedesktop.FileManager1';
@@ -48,6 +49,10 @@ export interface LinuxOsFileManagerDeps {
   readonly readText?: (path: string) => string | null;
   /** Where a link under `/proc` points, or null. */
   readonly readLink?: (path: string) => string | null;
+  /** The folders no program is looked for in: the one throng was launched from, and every open project's. */
+  readonly skip?: () => DetectionSkips;
+  /** Where the program of this name is installed, or null. */
+  readonly find?: (name: string, skip: DetectionSkips) => string | null;
 }
 
 function textOf(path: string): string | null {
@@ -75,6 +80,7 @@ export class LinuxOsFileManager implements IOsFileManager {
   private readonly home: string;
   private readonly readText: (path: string) => string | null;
   private readonly readLink: (path: string) => string | null;
+  private readonly find: (name: string) => string | null;
   private requests = 0;
 
   constructor(deps: LinuxOsFileManagerDeps = {}) {
@@ -83,13 +89,18 @@ export class LinuxOsFileManager implements IOsFileManager {
     this.home = deps.home ?? homedir();
     this.readText = deps.readText ?? textOf;
     this.readLink = deps.readLink ?? linkOf;
+    const skip = deps.skip ?? (() => NO_PROGRAMS.searchSkips());
+    const find = deps.find ?? ((searchName, skipped) => new LinuxProgramDetection({ env: this.env }).detect({ searchName, candidates: [] }, skipped));
+    this.find = (name) => find(name, skip());
   }
 
   async reveal(path: string): Promise<boolean> {
     try {
       const app = this.defaultFileManager();
       if (app === null) return false;
-      const name = programName(app.executable);
+      const program = this.programOf(app);
+      if (program === null) return false;
+      const name = programName(program);
       const flag = SELECT_FLAG[name];
       let holder = await this.holder();
       if (holder === null && flag === undefined) {
@@ -98,9 +109,9 @@ export class LinuxOsFileManager implements IOsFileManager {
         holder = await this.holder();
       }
       if (holder === name) return false;
-      if (flag !== undefined) return this.gio.launch(app.executable, flag, pathToFileURL(path).href);
+      if (flag !== undefined) return this.gio.launch(program, flag, pathToFileURL(path).href);
       // No known way to ask this program for a selection, so its folder is shown by the program the user chose.
-      return holder !== null && this.gio.launch(app.executable, '', pathToFileURL(dirname(path)).href);
+      return holder !== null && this.gio.launch(program, '', pathToFileURL(dirname(path)).href);
     } catch (error) {
       logCaught('linux-os-file-manager: reveal in the default file manager', error);
       return false;
@@ -125,6 +136,15 @@ export class LinuxOsFileManager implements IOsFileManager {
   private defaultFileManager(): FolderApp | null {
     const app = this.gio.defaultFolderApp();
     return app !== null && app.categories.includes('FileManager') ? app : null;
+  }
+
+  /**
+   * The absolute path of the program to start. Its desktop entry usually has only a name, which GIO would look up in
+   * every folder of the search path, an opened project's included.
+   */
+  private programOf(app: FolderApp): string | null {
+    if (isAbsolute(app.executable)) return app.executable;
+    return app.executable.includes('/') ? null : this.find(app.executable);
   }
 
   /** The program that would answer a reveal now, or null when none is running. */

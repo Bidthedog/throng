@@ -44,7 +44,7 @@ export interface Gio {
   defaultFolderApp(): FolderApp | null;
   /** The reply's values, or null when the call failed. */
   call(request: DbusCall): Promise<readonly unknown[] | null>;
-  /** Starts `executable flag <uri>` the way the desktop starts a program from its menu. */
+  /** Starts `executable flag <uri>`, `executable` being an absolute path, the way the desktop starts a program from its menu. */
   launch(executable: string, flag: string, uri: string): boolean;
 }
 

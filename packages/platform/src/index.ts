@@ -332,7 +332,7 @@ const linuxServices = (programs: IExternalProgramResolver): PlatformServices => 
   fileListCodec: () => new LinuxFileListCodec(),
   fileAttributes: () => new LinuxFileAttributes(),
   osPropertiesDialog: () => new LinuxOsPropertiesDialog(),
-  osFileManager: () => new LinuxOsFileManager(),
+  osFileManager: () => new LinuxOsFileManager({ skip: () => programs.searchSkips() }),
   fileAccessInfo: () => new LinuxFileAccessInfo(),
   fileManagerRegistration: ({ home, installed }) => new LinuxFileManagerRegistration(home, installed),
   windowChrome: () => FRAMELESS,
