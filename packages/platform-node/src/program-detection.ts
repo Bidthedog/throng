@@ -80,6 +80,49 @@ async function realFolderAsync(dir: string): Promise<string> {
   }
 }
 
+/** How long a skipped folder has to answer. One on a mount whose server has gone never does. */
+const ANSWER_MS = 1000;
+/** How many late folders are waited on at once: each keeps one of the four threads Node reads files with. */
+const MAX_LATE = 2;
+/** The skipped folders being resolved, shared by every search, and those of them that are late. */
+const resolving = new Map<string, Promise<string>>();
+const late = new Set<string>();
+
+/**
+ * {@link realFolderAsync} for a folder nothing has read yet, such as the root of a project that is not open. One that
+ * does not answer in time is compared as written, and is not asked again until it has answered.
+ */
+async function realSkippedFolder(dir: string): Promise<string> {
+  if (late.has(dir) || late.size >= MAX_LATE) return dir;
+  let answer = resolving.get(dir);
+  if (answer === undefined) {
+    answer = realFolderAsync(dir).finally(() => {
+      resolving.delete(dir);
+      late.delete(dir);
+    });
+    resolving.set(dir, answer);
+  }
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<string>((resolve) => {
+    timer = setTimeout(() => {
+      late.add(dir);
+      resolve(dir);
+    }, ANSWER_MS);
+  });
+  try {
+    return await Promise.race([answer, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One at a time, so that no more than {@link MAX_LATE} threads are ever kept. */
+async function realSkippedFolders(dirs: readonly string[]): Promise<string[]> {
+  const real: string[] = [];
+  for (const dir of dirs) real.push(await realSkippedFolder(dir));
+  return real;
+}
+
 /**
  * Finds a program by looking at files (082 FR-014a): the system candidates first, then absolute search-path entries.
  * It stats files and never runs one, and skips relative entries, the launch folder and every project root, because
@@ -103,6 +146,7 @@ export class NodeProgramDetection implements ProgramDetection {
     this.isProgramAsync = options.isProgramAsync ?? (options.isProgram ? (abs) => Promise.resolve(this.isProgram(abs)) : (abs) => isRunnableFileAsync(options.os, abs));
   }
 
+  /** Holds the process while it reads the disk. In the app, use {@link detectAsync}. */
   detect(entry: ProgramToFind, skip: Skips): string | null {
     let skipped: string[] | undefined;
     for (const file of this.places(entry, skip)) {
@@ -117,7 +161,7 @@ export class NodeProgramDetection implements ProgramDetection {
     let skipped: string[] | undefined;
     for (const file of this.places(entry, skip)) {
       if (!(await this.isProgramAsync(file))) continue;
-      skipped ??= await Promise.all(foldersOf(skip).map(realFolderAsync));
+      skipped ??= await realSkippedFolders(foldersOf(skip));
       if (!this.isInside(await realFolderAsync(this.p.dirname(file)), skipped)) return file;
     }
     return null;

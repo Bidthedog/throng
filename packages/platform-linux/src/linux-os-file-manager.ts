@@ -52,7 +52,7 @@ export interface LinuxOsFileManagerDeps {
   /** The folders no program is looked for in: the one throng was launched from, and every open project's. */
   readonly skip?: () => DetectionSkips;
   /** Where the program of this name is installed, or null. `folders` replaces the search path. */
-  readonly find?: (name: string, skip: DetectionSkips, folders?: readonly string[]) => string | null;
+  readonly find?: (name: string, skip: DetectionSkips, folders?: readonly string[]) => Promise<string | null> | string | null;
 }
 
 function textOf(path: string): string | null {
@@ -80,7 +80,7 @@ export class LinuxOsFileManager implements IOsFileManager {
   private readonly home: string;
   private readonly readText: (path: string) => string | null;
   private readonly readLink: (path: string) => string | null;
-  private readonly find: (name: string, folders?: readonly string[]) => string | null;
+  private readonly find: (name: string, folders?: readonly string[]) => Promise<string | null> | string | null;
   private requests = 0;
 
   constructor(deps: LinuxOsFileManagerDeps = {}) {
@@ -90,7 +90,7 @@ export class LinuxOsFileManager implements IOsFileManager {
     this.readText = deps.readText ?? textOf;
     this.readLink = deps.readLink ?? linkOf;
     const skip = deps.skip ?? (() => NO_PROGRAMS.searchSkips());
-    const find = deps.find ?? ((searchName, skipped, searchPath) => new LinuxProgramDetection({ env: this.env, searchPath }).detect({ searchName, candidates: [] }, skipped));
+    const find = deps.find ?? ((searchName, skipped, searchPath) => new LinuxProgramDetection({ env: this.env, searchPath }).detectAsync({ searchName, candidates: [] }, skipped));
     this.find = (name, folders) => find(name, skip(), folders);
   }
 
@@ -98,7 +98,7 @@ export class LinuxOsFileManager implements IOsFileManager {
     try {
       const app = this.defaultFileManager();
       if (app === null) return false;
-      const program = this.programOf(app);
+      const program = await this.programOf(app);
       if (program === null) return false;
       const name = programName(program);
       const flag = SELECT_FLAG[name];
@@ -150,7 +150,7 @@ export class LinuxOsFileManager implements IOsFileManager {
    * The absolute path of the program to start. Its desktop entry usually has only a name, which GIO would look up in
    * every folder of the search path, an opened project's included. An entry that gives a path is held to the same folders.
    */
-  private programOf(app: FolderApp): string | null {
+  private async programOf(app: FolderApp): Promise<string | null> {
     if (isAbsolute(app.executable)) return this.find(basename(app.executable), [dirname(app.executable)]);
     return app.executable.includes('/') ? null : this.find(app.executable);
   }

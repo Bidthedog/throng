@@ -250,6 +250,9 @@ exists to keep that content from running script in a renderer document.
 - The daemon trusts every request from a client that can connect; it does not authenticate the client beyond the
   endpoint's OS access control.
 - On Linux the desktop's opener comes from the user's own search path, whose absolute folders throng trusts.
+- The program search gives each folder it skips one second to have its links followed. One that does not answer, as on
+  a network mount whose server has gone, is compared by its path as written. While two are not answering, so is every
+  other folder not yet followed.
 - Availability across accounts when the owner-only folder check refuses a folder another account created.
 - An elevated daemon's pipe gives full control to the Administrators group, not one account: an elevated process of
   another administrator account can connect. Such a process already holds rights over every process on the machine.
