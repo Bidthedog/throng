@@ -225,7 +225,7 @@ exists to keep that content from running script in a renderer document.
   (`packages/core/src/config/external-programs.ts`, `packages/platform-node/src/program-detection.ts`). An
   automated check fails the build when product or installer code can start a helper from a location that rule
   forbids. One program is not confirmed in Preferences: on Linux, showing a file can start the file manager the user
-  made the desktop's default. It runs from an absolute path too, looked for outside the same folders, and the desktop
+  made the desktop's default. It runs from an absolute path too, never one in the same folders, and the desktop
   shows the file when there is none (`packages/platform-linux/src/linux-os-file-manager.ts`).
 - **The desktop's opener on Linux.** Electron opens files, folders and addresses with the desktop's own opener, found on
   the search path. throng keeps only absolute folders on its own search path from the start
