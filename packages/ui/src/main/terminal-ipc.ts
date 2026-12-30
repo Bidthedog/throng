@@ -156,6 +156,8 @@ export function registerTerminalIpc(deps: {
   shellDetection: ShellDetectionService;
   /** Attach budget (008 FR-004): the terminal.attach RPC uses this, not the ping budget. */
   attachTimeoutMs: number;
+  /** The search path as the user's session set it, where throng's own differs (`session-path.ts`). */
+  sessionPath?: { readonly PATH?: string };
   /**
    * The OS clipboard, THROUGH THE SEAM (016, FR-013a).
    *
@@ -450,7 +452,7 @@ export function registerTerminalIpc(deps: {
              * with an environment that is actually current — a process cannot re-read its
              * parent's after the fact.
              */
-            baseEnv: { ...process.env } as Record<string, string>,
+            baseEnv: { ...process.env, ...deps.sessionPath } as Record<string, string>,
           },
           viewId: req.viewId,
           // Carry the caller's stated intent (008 FR-002/FR-007). An explicit re-type

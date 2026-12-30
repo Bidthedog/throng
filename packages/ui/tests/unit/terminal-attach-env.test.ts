@@ -78,6 +78,7 @@ function register(): void {
     } as never,
     shellDetection: { listFlavours: () => Promise.resolve([FLAVOUR]) } as never,
     attachTimeoutMs: 1000,
+    sessionPath: { PATH: './bin:/usr/bin' },
     clipboard: { writeText: () => {}, writeRich: () => Promise.resolve(), readText: () => '' },
     foregroundHandoff: { handOffForeground: () => {} } as never,
     readTerminalSettings: () => {
@@ -167,6 +168,14 @@ describe('FR-080a — the launching environment is what the decision is made aga
       lastLaunch().env?.FORCE_HYPERLINK,
       'throng neither replaced the user’s value nor added its own beside it',
     ).toBeUndefined();
+  });
+});
+
+describe('the search path of a terminal', () => {
+  it('is the one the user\'s session set, not throng\'s own', async () => {
+    vi.stubEnv('PATH', '/usr/bin');
+    await attach();
+    expect(lastLaunch().baseEnv?.PATH).toBe('./bin:/usr/bin');
   });
 });
 
