@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { IOsFileManager, OsPickAnswer, OsPickRequest } from '@throng/core';
 import { ElectronShellIntegration } from '../../src/main/electron-shell-integration.js';
-import { OsFileDialogs, type DialogOwner, type FileDialogOptions } from '../../src/main/os-file-dialogs.js';
+import { OsFileDialogs, type DialogOwner, type FileDialogOptions, type OsFileDialogsDeps } from '../../src/main/os-file-dialogs.js';
 
 function rig(answer: OsPickAnswer | Promise<OsPickAnswer>, windowsAreX11 = true) {
   const asked: OsPickRequest[] = [];
@@ -19,7 +19,7 @@ function rig(answer: OsPickAnswer | Promise<OsPickAnswer>, windowsAreX11 = true)
       return Promise.resolve(answer);
     },
   };
-  const dialogs = new OsFileDialogs<DialogOwner>({
+  const deps: OsFileDialogsDeps<DialogOwner> = {
     fileManager,
     windowsAreX11,
     isFolder: (path) => path === '/work',
@@ -33,8 +33,8 @@ function rig(answer: OsPickAnswer | Promise<OsPickAnswer>, windowsAreX11 = true)
         return { canceled: false, filePath: '/from/electron' };
       },
     },
-  });
-  return { dialogs, asked, electron };
+  };
+  return { dialogs: new OsFileDialogs(deps), deps, asked, electron };
 }
 
 function owner() {
@@ -82,6 +82,14 @@ describe('OsFileDialogs', () => {
     expect(await r.dialogs.open(undefined, options)).toEqual({ canceled: false, filePaths: ['/from/electron'] });
     expect(await r.dialogs.save(undefined, { defaultPath: '/work/a' })).toEqual({ canceled: false, filePath: '/from/electron' });
     expect(r.electron).toEqual([['open', options], ['save', { defaultPath: '/work/a' }]]);
+  });
+
+  it('still opens a dialog when the starting path cannot be looked at', async () => {
+    const r = rig(null);
+    const dialogs = new OsFileDialogs<DialogOwner>({ ...r.deps, isFolder: undefined });
+    const defaultPath = join(import.meta.dirname, `${'n'.repeat(300)}.md`);
+    expect(await dialogs.save(undefined, { defaultPath })).toEqual({ canceled: false, filePath: '/from/electron' });
+    expect(r.asked[0]).toMatchObject({ folder: import.meta.dirname });
   });
 
   it('names no window to the dialog under native Wayland', async () => {
