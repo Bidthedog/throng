@@ -1,5 +1,5 @@
-import { statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { realpathSync, statSync } from 'node:fs';
+import { realpath, stat } from 'node:fs/promises';
 import nodePath from 'node:path';
 import type { ExternalProgram, ProgramDetection, ProgramPlatform } from '@throng/core';
 import { isAbsoluteProgramPath, logExpected } from '@throng/core';
@@ -15,8 +15,16 @@ export interface NodeProgramDetectionOptions {
   readonly isProgramAsync?: (absPath: string) => Promise<boolean>;
 }
 
+/** The folders a search leaves out. */
+interface Skips {
+  readonly launchDir: string;
+  readonly projectRoots: readonly string[];
+}
+
 /** What a search needs of a program. */
 export type ProgramToFind = Pick<ExternalProgram, 'candidates' | 'searchName'>;
+
+const foldersOf = (skip: Skips): string[] => [skip.launchDir, ...skip.projectRoots].filter((d) => d.length > 0);
 
 /** Windows looks a bare name up with these extensions only; a script on the search path is not a program to run. */
 const WINDOWS_EXTENSIONS = ['.exe', '.com'] as const;
@@ -53,10 +61,30 @@ async function isRunnableFileAsync(os: ProgramPlatform, absPath: string): Promis
   }
 }
 
+/** A folder with its links followed, or as written when it cannot be resolved. */
+function realFolder(dir: string): string {
+  try {
+    return realpathSync(dir);
+  } catch (error) {
+    logUnreadableCandidate(error);
+    return dir;
+  }
+}
+
+async function realFolderAsync(dir: string): Promise<string> {
+  try {
+    return await realpath(dir);
+  } catch (error) {
+    logUnreadableCandidate(error);
+    return dir;
+  }
+}
+
 /**
  * Finds a program by looking at files (082 FR-014a): the system candidates first, then absolute search-path entries.
  * It stats files and never runs one, and skips relative entries, the launch folder and every project root, because
- * a program found there is one a stranger can plant.
+ * a program found there is one a stranger can plant. A folder is skipped however it is spelled: the paths are compared
+ * as written, and again with their links followed once a program is found.
  */
 export class NodeProgramDetection implements ProgramDetection {
   private readonly os: ProgramPlatform;
@@ -75,23 +103,30 @@ export class NodeProgramDetection implements ProgramDetection {
     this.isProgramAsync = options.isProgramAsync ?? (options.isProgram ? (abs) => Promise.resolve(this.isProgram(abs)) : (abs) => isRunnableFileAsync(options.os, abs));
   }
 
-  detect(entry: ProgramToFind, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): string | null {
-    for (const file of this.places(entry, skip)) if (this.isProgram(file)) return file;
+  detect(entry: ProgramToFind, skip: Skips): string | null {
+    let skipped: string[] | undefined;
+    for (const file of this.places(entry, skip)) {
+      if (!this.isProgram(file)) continue;
+      skipped ??= foldersOf(skip).map(realFolder);
+      if (!this.isInside(realFolder(this.p.dirname(file)), skipped)) return file;
+    }
     return null;
   }
 
-  async detectAsync(entry: ProgramToFind, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): Promise<string | null> {
-    for (const file of this.places(entry, skip)) if (await this.isProgramAsync(file)) return file;
+  async detectAsync(entry: ProgramToFind, skip: Skips): Promise<string | null> {
+    let skipped: string[] | undefined;
+    for (const file of this.places(entry, skip)) {
+      if (!(await this.isProgramAsync(file))) continue;
+      skipped ??= await Promise.all(foldersOf(skip).map(realFolderAsync));
+      if (!this.isInside(await realFolderAsync(this.p.dirname(file)), skipped)) return file;
+    }
     return null;
   }
 
   /** Where to look, in order: the system candidates, then the absolute search-path entries; the skipped folders left out. */
-  private places(entry: ProgramToFind, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): string[] {
-    const skipped = [skip.launchDir, ...skip.projectRoots].filter((d) => d.length > 0).map((d) => this.normal(d));
-    const allowed = (file: string): boolean => {
-      const n = this.normal(file);
-      return !skipped.some((dir) => n === dir || n.startsWith(dir.endsWith(this.p.sep) ? dir : dir + this.p.sep));
-    };
+  private places(entry: ProgramToFind, skip: Skips): string[] {
+    const skipped = foldersOf(skip);
+    const allowed = (file: string): boolean => !this.isInside(file, skipped);
 
     const places: string[] = [];
     for (const candidate of entry.candidates) {
@@ -107,6 +142,15 @@ export class NodeProgramDetection implements ProgramDetection {
       }
     }
     return places;
+  }
+
+  /** Whether `path` is one of `folders` or anything under one, by the paths as given. */
+  private isInside(path: string, folders: readonly string[]): boolean {
+    const n = this.normal(path);
+    return folders.some((folder) => {
+      const dir = this.normal(folder);
+      return n === dir || n.startsWith(dir.endsWith(this.p.sep) ? dir : dir + this.p.sep);
+    });
   }
 
   /** `%Name%` from the environment; null when a name is unset, so a candidate never resolves from nothing. */
