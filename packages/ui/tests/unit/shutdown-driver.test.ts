@@ -21,6 +21,18 @@ describe('ShutdownDriver (067 FR-037, FR-038, FR-043, SC-005)', () => {
     expect(result).toBe('completed');
   });
 
+  it('says when each step starts and how long it took, so a close that hangs names the step it hangs in', async () => {
+    const said: string[] = [];
+    const driver = new ShutdownDriver(() => {}, () => Date.now(), undefined, (message) => said.push(message));
+    const running = driver.run([
+      step('a', () => new Promise<void>((resolve) => setTimeout(resolve, 40))),
+      step('stuck', () => new Promise<void>(() => {})),
+    ]);
+    void running;
+    await vi.advanceTimersByTimeAsync(50);
+    expect(said).toEqual(['app-close: a started', 'app-close: a ended after 40 ms', 'app-close: stuck started']);
+  });
+
   it('a failing step does not stop the ones after it', async () => {
     const order: string[] = [];
     const { driver } = setup();
