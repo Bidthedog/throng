@@ -12,19 +12,30 @@ stage. This page is the overview.
 
 A release runs **unattended**: the maintainer asks for one, naming a version or taking the next on the
 current prerelease track, and the next thing they see is a published release or a report of why there
-is none. The skill sweeps the dependencies, writes the notes, checks that a full pipeline
+is none. The skill has everything changed since the last release [reviewed](#code-and-security-reviews), sweeps the dependencies, writes the notes, checks that a full pipeline
 run has proved the head of master green, fixes what breaks through its own pull requests, and pushes a `v*` tag on `master`.
 [`release.yml`](../.github/workflows/release.yml) runs on that tag and nothing else: it runs the full
 pipeline (every test on every platform, every artifact built and verified on a clean runner) in the
 same run, and only then publishes the GitHub Release. Nobody approves it.
 
 ```
-dependencies  →  version  →  release notes  →  tag  →  full pipeline: every test, build & package, verify every artifact  →  publish
+code and security reviews  →  dependencies  →  version  →  release notes  →  tag  →  full pipeline: every test, build & package, verify every artifact  →  publish
 ```
 
 Nothing about a release is done by hand copying files around, and no step has an override. What
 stands in for a person's review is that a release can only come from a commit already on `master`,
-so it went through a pull request and its required checks.
+so it went through a pull request and its required checks, and that independent agents have reviewed the
+whole range.
+
+## Code and security reviews
+
+Before a release is prepared, it has the full set of changes since the last published release reviewed twice:
+once for bugs, and once for security against the [threat model](threat-model.md). Both reviews are adversarial, and
+agents that know nothing of the release session run them, so the session that merged the code never judges it. They
+only report. A separate agent then tries to disprove each finding and fixes the ones it can prove, which reach `master`
+through a pull request of their own and are reviewed in turn. A serious finding that needs a decision, or that can be neither proved nor
+disproved, stops the release. How it runs:
+[the reviews](../.claude/skills/throng-release/references/release-reviews.md).
 
 ## A dependency no sweep updates
 

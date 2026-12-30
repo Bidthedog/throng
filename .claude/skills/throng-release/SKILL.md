@@ -1,6 +1,6 @@
 ---
 name: throng-release
-description: Cut a throng release end to end, UNATTENDED — settle the version (the one named, or the next on the current prerelease track), sweep the dependencies (npm audit and the open Dependabot alerts, patch and minor updates) as the release branch's first commit, write the release notes into CHANGELOG.md, bump the root manifest and the six workspaces that follow it, bring the docs, the user guide and the website (its text and screenshots) current, run the full pipeline, tag it, watch release.yml build, verify and publish every artifact with no human gate, and fix whatever breaks through its own PR and go again until a release is published. USE THIS EVERY TIME a release is in play, whatever words are used — "do a release", "cut alpha5", "ship 1.0.0-rc.1", "release this", "tag a new version", "publish the build", "get an installer out", "bump the version", "prepare release notes", "what's in the next release", "the release pipeline failed", "the publish job is stuck", "re-run the release", "why was publishing refused" — and reach for it even when only one part is named, because the parts bind to each other through a four-way version match that fails late and loudly. A release request is the whole authorisation; never stop to ask for the version, a sign-off, a merge or a re-run — the only stops are the ones in "When to stop". This skill OWNS releases in this repository and supersedes the generic github-workflow:release skill and release-manager agent, which know nothing about throng's declared artifact set, its CHANGELOG-derived notes, or its five publish gates. It also carries the build pipeline's area knowledge — tsc project references, the Vite renderer build, electron-builder and the NSIS installer, the bundled host-Node runtime, native module ABI errors, "the packaged app cannot find X", and GitHub Actions workflow edits.
+description: Cut a throng release end to end, UNATTENDED — settle the version (the one named, or the next on the current prerelease track), have independent agents run adversarial code and security reviews of everything changed since the last release and another agent verify and fix what they find, sweep the dependencies (npm audit and the open Dependabot alerts, patch and minor updates) as the release branch's first commit, write the release notes into CHANGELOG.md, bump the root manifest and the six workspaces that follow it, bring the docs, the user guide and the website (its text and screenshots) current, run the full pipeline, tag it, watch release.yml build, verify and publish every artifact with no human gate, and fix whatever breaks through its own PR and go again until a release is published. USE THIS EVERY TIME a release is in play, whatever words are used — "do a release", "cut alpha5", "ship 1.0.0-rc.1", "release this", "tag a new version", "publish the build", "get an installer out", "bump the version", "prepare release notes", "what's in the next release", "the release pipeline failed", "the publish job is stuck", "re-run the release", "why was publishing refused" — and reach for it even when only one part is named, because the parts bind to each other through a four-way version match that fails late and loudly. A release request is the whole authorisation; never stop to ask for the version, a sign-off, a merge or a re-run — the only stops are the ones in "When to stop". This skill OWNS releases in this repository and supersedes the generic github-workflow:release skill and release-manager agent, which know nothing about throng's declared artifact set, its CHANGELOG-derived notes, or its five publish gates. It also carries the build pipeline's area knowledge — tsc project references, the Vite renderer build, electron-builder and the NSIS installer, the bundled host-Node runtime, native module ABI errors, "the packaged app cannot find X", and GitHub Actions workflow edits.
 ---
 
 # Releasing throng
@@ -39,6 +39,9 @@ what decision is needed.
   [step 5](#5-sweep-the-dependencies--the-release-branchs-first-commit)), an advisory
   reaching what ships that its upgrade cannot clear, a requirement that has to change (a
   supersession), a test that would have to be weakened or benched.
+- **The reviews cannot finish**: a serious finding needs the maintainer's decision or can be neither proved nor
+  disproved, a report is still incomplete after a second agent, or a third round still confirms one
+  ([step 1a](#1a-review-everything-changed-since-the-last-release)).
 - **The same failure survives three fix attempts.** Three different fixes for one symptom means the
   diagnosis is wrong; stop rather than thrash.
 - **Something outside the repo is down**: GitHub Actions, npm, the Pages deployment, after a re-run.
@@ -70,7 +73,8 @@ How prerelease suffixes are compared and published: [references/versioning.md](r
 ## The shape of it
 
 ```
-preflight (master's head proved by a full pipeline) → branch → dependency sweep (own commit) → CHANGELOG → version bump → docs, guide and website
+preflight checks and their fixes → code and security reviews of everything since the last release → verify and
+  fix (own PR) → review the fixes → a full pipeline proves master's head → branch → dependency sweep (own commit) → CHANGELOG → version bump → docs, guide and website
   → test-suite audit → local checks → commit → PR (CI verdict) → merge → tag
   → release.yml (on-master → full pipeline: every test, package, reconcile, verify every combination,
   coexistence, render body → sign → publish → repositories) → target milestone's description
@@ -99,7 +103,8 @@ node scripts/release-preflight.mjs   # exit 0, or a line for each thing to fix
   - `[master]` is a red latest full pipeline on master, a green only on a re-run, a green of a commit older than
     master's head when a file CI reads has changed since, or an open
     "Nightly pipeline failed on master" issue. Treat it as a [failure to fix](#12-fix-and-go-again); a
-    flake gets a real fix, with the issue closed by its PR. Then `gh workflow run pipeline.yml --ref master -f run_to_completion=true`,
+    flake gets a real fix, with the issue closed by its PR. Then do [step 1a](#1a-review-everything-changed-since-the-last-release), whose
+    fixes move master's head, and only then `gh workflow run pipeline.yml --ref master -f run_to_completion=true`,
     wait for it (a full green run on master's head closes the issue), and run the preflight again.
     **Always run it to completion.** A pull request runs only the E2E specs it changes, on Linux, so what a merge breaks
     elsewhere first shows in a full run, and a tag's run stops at the first failure it meets: 1.0.0-rc1 met them
@@ -128,6 +133,30 @@ node scripts/release-preflight.mjs   # exit 0, or a line for each thing to fix
   see [Re-cutting an unpublished tag](#re-cutting-an-unpublished-tag).
 - A release ships what is on `master`. Open PRs are not waited for, and the release says nothing to
   them.
+
+## 1a. Review everything changed since the last release
+
+**Every release gets an adversarial code review and an adversarial security review of the whole range from the
+last published tag to `origin/master`**, a release candidate and a one-line release included. Run them once
+step 1's checks and fixes are done, and **before dispatching the `pipeline.yml` run that proves master**: their fixes
+move master's head, which would void that run.
+
+[references/release-reviews.md](references/release-reviews.md) holds the split, the three briefs and the report
+formats. Read it before sending an agent. In order:
+
+1. **Split** the changed files into segments, each file in exactly one.
+2. **Review.** Two new agents per segment, one for code and one for security, in parallel. They are never forks of this
+   session, and each is sent its brief with the blanks filled and nothing added. They write reports and change no code.
+3. **Verify, then fix.** One more new agent, which reviewed nothing, tries to disprove every finding, then fixes each
+   one it confirms, with a failing test first. This session does neither job itself.
+4. **Merge** the fixes through their own PR ([fix and go again](#12-fix-and-go-again), step 3).
+5. **Review the fixes** as a new round, until a round confirms nothing above low severity. Note master's head then as
+   the **reviewed commit**.
+
+Waiting for a background agent is not ending the turn mid-release: say what is awaited, and carry on when it reports.
+
+PR CI and a green pipeline do not stand in for this step, and neither does a review an earlier PR had.
+Then run `node scripts/release-preflight.mjs` again, and prove the new head of master if it asks.
 
 ## 2. Branch
 
@@ -427,6 +456,9 @@ git push -u origin release/v<version>
 gh pr create --title "chore(release): <version>" --body-file <file>      # PR CI runs on every push
 ```
 
+First look for [changes after the reviewed commit](references/release-reviews.md#changes-after-the-reviewed-commit):
+the release branch may carry code no reviewer has read.
+
 Merge once the PR's `CI verdict` passes on the head commit: `gh pr merge <n> --rebase` (merge commits are
 disabled). A red `CI verdict` is a [failure to fix](#12-fix-and-go-again). **Dispatch no `pipeline.yml` run
 for the release branch**: the tag's `release.yml` run is the release's full pipeline, run in
@@ -448,6 +480,9 @@ date "+%Y-%m-%d"                                                  # today; tomor
 
 A date that no longer matches is fixed before the tag, through its own PR that changes the heading line
 only, merged on its CI verdict. Then tag the new master commit.
+
+**Before the same tag pushes, look again for [changes after the reviewed
+commit](references/release-reviews.md#changes-after-the-reviewed-commit)**: a fix for a failed tag run is one.
 
 ```sh
 git switch master && git pull
@@ -633,7 +668,8 @@ skill stands in for `release-manager` in its table.
 
 Then say it plainly, in one report: the version, the release URL, the release run URL (and each discarded attempt's),
 the milestone's changed lines and any suggested issue moves,
-the fix PRs (links), what the sweep took and held back, majors deliberately deferred, majors taken to clear an
+the fix PRs (links), the reviews (range, rounds, agents, and the count confirmed, refuted and fixed, with any security
+hole that an already published version still carries), what the sweep took and held back, majors deliberately deferred, majors taken to clear an
 advisory, any dev-only advisory accepted (with its failed attempt, a suggested corrective action and the
 Dependabot alerts it leaves open),
 the test-suite audit proposals,
@@ -681,6 +717,7 @@ gh workflow run pipeline.yml --ref <branch> -f stages=package,verify   # install
   tag may be re-cut ([how](#re-cutting-an-unpublished-tag)).
 - **Never ask mid-release.** Not for the version, a sign-off, a merge or a re-run. Only a
   [stop condition](#when-to-stop) ends a release before it publishes.
+- **Never review, verify or fix a finding in this session**, and never tell a reviewer what you think of the code.
 - **Never dispatch a pre-merge full pipeline for the release branch**, and never merge on a red or stale
   `CI verdict`. The tag's run is the full pipeline; it publishes only if every job in it passes.
 - **Never write release prose in the workflow or the release body.** It comes from `CHANGELOG.md` or
@@ -718,6 +755,8 @@ set or a step in this runbook.
   publish. The home of the role table and the five refusal conditions.
 - `references/` — the reasoning and measurements behind each stage, loaded when that stage is the
   question:
+  - [release-reviews.md](references/release-reviews.md) — the code and security reviews: how the range is
+    split, the briefs, the report formats, and what happens to a finding.
   - [versioning.md](references/versioning.md) — the single version, `BUILD_ID`, prereleases.
   - [artifact-set.md](references/artifact-set.md) — the declaration, `artifact-set.mjs`,
     `reconcile`, what ships inside an artifact, downgrade refusal.
