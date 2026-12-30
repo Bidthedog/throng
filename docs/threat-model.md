@@ -384,8 +384,9 @@ renderer's pipeline, the sanitiser profile, the renderer's Content Security Poli
 - **Lockfile.** `package-lock.json` pins every dependency with an integrity hash. `npm audit` reported no known
   advisories at the time of writing. SheetJS installs from its own CDN tarball
   (`xlsx-0.20.3`, `packages/ui/package.json`), which the registry's audit does not cover; the lockfile pins its
-  integrity. A test fails when a locked package comes from anywhere but its own address on the npm registry, SheetJS's
-  tarball aside, or has no integrity hash (`packages/ui/tests/unit/lockfile-sources.test.ts`).
+  integrity. A test fails when a locked package comes from anywhere but the exact address its folder and version have on
+  the npm registry, SheetJS's tarball aside, or has no integrity hash. The packages installed under another name are
+  listed in the test (`packages/ui/tests/unit/lockfile-sources.test.ts`).
 - **Workflow triggers.** `pipeline.yml` accepts only `schedule`, `workflow_dispatch` and `workflow_call`, and states
   that a change adding `pull_request_target`, `issue_comment` or `repository_dispatch` must be refused. `ci.yml`
   runs pull requests with `contents: read`. Each job declares its own minimal `permissions`.
