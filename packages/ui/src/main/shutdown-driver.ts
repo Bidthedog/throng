@@ -75,7 +75,11 @@ export class ShutdownDriver {
     const controller = new AbortController();
     return new Promise<boolean>((resolve) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let settled = false;
       const done = (finished: boolean): void => {
+        // An abandoned step can still end, by when `onCancel` belongs to the step after it.
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         clearTimeout(limit);
         this.onCancel = null;

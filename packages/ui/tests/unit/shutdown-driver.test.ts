@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ShutdownView } from '@throng/core';
-import { ShutdownDriver, type ShutdownStep } from '../../src/main/shutdown-driver.js';
+import { ShutdownDriver, STEP_LIMIT_MS, type ShutdownStep } from '../../src/main/shutdown-driver.js';
 
 const step = (id: string, run: ShutdownStep['run'] = async () => {}): ShutdownStep => ({ id, summary: id, expectedMs: 100, run });
 
@@ -99,6 +99,24 @@ describe('ShutdownDriver (067 FR-037, FR-038, FR-043, SC-005)', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(await running).toBe('cancelled');
     expect(signal.aborted).toBe(true);
+  });
+
+  it('Cancel still waits only 5 seconds when an abandoned step ends during the one after it', async () => {
+    const { driver } = setup();
+    let endLate!: () => void;
+    const running = driver.run([
+      step('late', () => new Promise<void>((resolve) => (endLate = resolve))),
+      step('stuck', () => new Promise<void>(() => {})),
+      step('never'),
+    ]);
+    await vi.advanceTimersByTimeAsync(STEP_LIMIT_MS);
+    endLate();
+    await vi.advanceTimersByTimeAsync(0);
+    driver.cancel();
+    const result = vi.fn();
+    void running.then(result);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(result).toHaveBeenCalledWith('cancelled');
   });
 
   it('Cancel before the run starts runs nothing', async () => {
