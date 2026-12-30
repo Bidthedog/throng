@@ -320,6 +320,24 @@ describe.skipIf(skipUnlessLinux('the launcher runs on Linux only'))('the launche
     expect(launch(link).stdout).toContain('RAN');
   });
 
+  it.each(['./bin:', 'bin:', ':'])('runs no tool from the working folder when PATH starts with %s, and passes PATH on as it was', (first) => {
+    fakeUnshare(0);
+    const work = join(scratch, 'work');
+    mkdirSync(join(work, 'bin'), { recursive: true });
+    for (const tool of ['readlink', 'dirname', 'tr', 'grep', 'unshare']) {
+      for (const dir of [work, join(work, 'bin')]) {
+        writeFileSync(join(dir, tool), `#!/bin/sh\necho ${tool} >> '${join(scratch, 'ran')}'\nexec /usr/bin/${tool} "$@"\n`, { mode: 0o755 });
+      }
+    }
+    writeFileSync(join(folder, 'throng-bin'), '#!/bin/sh\necho "PATH=$PATH"\n');
+    mkdirSync(join(scratch, '.config/throng'), { recursive: true });
+    writeFileSync(join(scratch, '.config/throng/settings.json'), '{}');
+    const PATH = `${first}${tools}:/usr/bin:/bin`;
+    const r = spawnSync(join(folder, 'throng'), [], { cwd: work, encoding: 'utf8', env: { PATH, HOME: scratch } });
+    expect(existsSync(join(scratch, 'ran'))).toBe(false);
+    expect(r.stdout).toBe(`PATH=${PATH}\n`);
+  });
+
   describe('the display backend (062 FR-028)', () => {
     const settingsAt = (text: string): void => {
       const root = join(scratch, '.config/throng');

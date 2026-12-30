@@ -230,6 +230,9 @@ exists to keep that content from running script in a renderer document.
 - **The desktop's opener on Linux.** Electron opens files, folders and addresses with the desktop's own opener, found on
   the search path. throng keeps only absolute folders on its own search path from the start
   (`packages/ui/src/main/session-path.ts`); terminals still get the one the user's session set.
+  The launcher, and the wait before a restart, look for their own system tools in absolute folders only too, and pass
+  the session's search path on as it was (`packaging/linux/launcher.sh`,
+  `packages/ui/src/main/restart-installed-copy.ts`).
 - **Process clean-up.** Clean-up of processes left from an earlier run ends only a process it can attribute to an
   earlier background component of the same account, and never another application's terminal host or another
   account's process.

@@ -6,6 +6,20 @@
 # start from the desktop would show nothing at all. This runs first, says what is wrong and how to fix it, and never
 # turns the sandbox off.
 
+# The tools below are looked for in the absolute folders of PATH only: a relative or empty entry means the folder throng
+# is started in. throng itself gets PATH as it was.
+session_path=$PATH
+own_path=
+rest=$PATH:
+while [ -n "$rest" ]; do
+  entry=${rest%%:*}
+  rest=${rest#*:}
+  case "$entry" in
+    /*) own_path=${own_path:+$own_path:}$entry ;;
+  esac
+done
+PATH=${own_path:-/usr/local/bin:/usr/bin:/bin}
+
 self=$(readlink -f -- "$0")
 root=$(dirname -- "$self")
 helper="$root/chrome-sandbox"
@@ -13,7 +27,10 @@ helper="$root/chrome-sandbox"
 # The desktop entry electron-builder writes starts the copy in the package's own tree. A running copy never runs from
 # there (063 research D2), so this hands over to the installed version.
 case "$root" in
-  /opt/throng) exec /opt/throng-versions/current/throng "$@" ;;
+  /opt/throng)
+    PATH=$session_path
+    exec /opt/throng-versions/current/throng "$@"
+    ;;
 esac
 
 namespaces_work() {
@@ -81,4 +98,5 @@ if ! { [ -r "$settings" ] && tr -d ' \t\r\n' <"$settings" | grep -q '"nativeWayl
   set -- --ozone-platform=x11 "$@"
 fi
 
+PATH=$session_path
 exec "$root/throng-bin" "$@"

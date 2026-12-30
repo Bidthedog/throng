@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -28,4 +28,26 @@ it.skipIf(skipUnlessLinux('waits on a real Linux process table'))('starts the la
 
   oldProcess.kill('SIGKILL');
   await vi.waitFor(() => expect(existsSync(record)).toBe(true), { timeout: 5_000, interval: 25 });
+});
+
+it.skipIf(skipUnlessLinux('waits on a real Linux process table'))('waits with no tool from the working folder, and passes PATH on as it was', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'throng-restart-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const ran = join(dir, 'ran');
+  const record = join(dir, 'started');
+  const launcher = join(dir, 'throng');
+  for (const tool of ['grep', 'sleep']) writeFileSync(join(dir, tool), `#!/bin/sh\necho ${tool} >> '${ran}'\nexec /usr/bin/${tool} "$@"\n`, { mode: 0o755 });
+  writeFileSync(launcher, `#!/bin/sh\necho "$PATH" > '${record}.part' && /bin/mv '${record}.part' '${record}'\n`, { mode: 0o755 });
+
+  const oldProcess = spawn('sleep', ['30']);
+  const pid = oldProcess.pid;
+  if (pid === undefined) throw new Error('no pid for the stand-in process');
+  const PATH = ':./:/usr/bin:/bin';
+  execFile('/bin/sh', ['-c', WAIT_THEN_START, 'throng-restart', String(pid), launcher], { cwd: dir, env: { PATH } });
+  // Long enough for a turn of the 0.1s wait, which uses both tools.
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  oldProcess.kill('SIGKILL');
+  await vi.waitFor(() => expect(existsSync(record)).toBe(true), { timeout: 5_000, interval: 25 });
+  expect(existsSync(ran)).toBe(false);
+  expect(readFileSync(record, 'utf8')).toBe(`${PATH}\n`);
 });

@@ -14,8 +14,11 @@ import type { InstalledCopy, ProgramResolution } from '@throng/core';
  * So Linux starts the launcher itself. It waits for this process to go because 058 FR-018 makes a second
  * launch hand over to the running instance and exit, which is the wait Electron's relauncher also does. A
  * zombie counts as gone: it holds no instance lock, and may never be reaped.
+ *
+ * `grep` and `sleep` are looked for in the absolute folders of the session's search path only, as the launcher looks for
+ * its own tools. The launcher gets the search path as it was.
  */
-export const WAIT_THEN_START = `while [ -d "/proc/$1" ] && ! grep -q '^State:.*Z' "/proc/$1/status" 2>/dev/null; do sleep 0.1; done; exec "$2"`;
+export const WAIT_THEN_START = `session=$PATH; own=; rest=$PATH:; while [ -n "$rest" ]; do entry=\${rest%%:*}; rest=\${rest#*:}; case "$entry" in /*) own=\${own:+$own:}$entry ;; esac; done; PATH=\${own:-/usr/local/bin:/usr/bin:/bin}; while [ -d "/proc/$1" ] && ! grep -q '^State:.*Z' "/proc/$1/status" 2>/dev/null; do sleep 0.1; done; PATH=$session; exec "$2"`;
 
 /** The slice of a started process this needs. */
 export interface StartedProcess {
