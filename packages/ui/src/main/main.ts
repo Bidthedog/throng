@@ -238,6 +238,7 @@ import { openPrintPreviewWindow } from './print-preview-window.js';
 import { PrintPreviewPlacement, PrintPreviewPlacementFile } from './print-preview-placement.js';
 import { aboveThrong } from './os-dialog-above.js';
 import { OsFileDialogs } from './os-file-dialogs.js';
+import { keepAbsoluteSearchPath } from './session-path.js';
 import { PrintSettingsStore } from './print-settings-store.js';
 import type { ClipboardService } from './clipboard-service.js';
 import { startPlatform } from '@throng/platform';
@@ -692,6 +693,8 @@ installNavigationGuards(app);
  */
 const programs = new DeferredProgramResolver();
 const platform = startPlatform(process.platform, programs);
+/** Before anything opens an item with the OS. */
+const sessionPath = keepAbsoluteSearchPath(process.env, process.platform);
 const startupRefusal = platform.startupRefusal();
 if (startupRefusal !== null) {
   // FR-019. Normally the preflight says this first: Electron itself aborts as root before any of this runs.
@@ -918,7 +921,7 @@ ipcMain.on(INSTALLED_VERSION_RESTART_CHANNEL, () => {
     relaunch: (launcher) => app.relaunch({ execPath: launcher, args: [] }),
     quit: () => app.quit(),
     spawnDetached: (file, args) => {
-      const child = spawn(file, [...args], { detached: true, stdio: 'ignore' });
+      const child = spawn(file, [...args], { detached: true, stdio: 'ignore', env: { ...process.env, ...sessionPath } });
       watchChild(child, {
         name: 'installed-version restart',
         longLived: false,
@@ -1166,6 +1169,7 @@ if (isPrimaryInstance)
     // The daemon's threshold is injected, never hardcoded (Principle X) — the same value the UI
     // is using, so one setting governs both halves of one application.
     env: {
+      ...sessionPath,
       // 025 FR-019c — the daemon reads `terminals.commandPollMs` from the user's settings, so it
       // must be told where the config root actually is. It has no notion of dev-vs-prod, and the
       // config root is NOT beside the database (`%USERPROFILE%\.throng[-dev]` vs `%APPDATA%`),
@@ -2931,6 +2935,7 @@ if (isPrimaryInstance)
     daemonClient,
     shellDetection: shellDetectionService,
     attachTimeoutMs: settings.attachTimeoutMs,
+    sessionPath,
     // Through the seam (016, FR-013a) — never Electron's clipboard module directly.
     clipboard: container.get<IClipboard>(UI_TYPES.Clipboard),
     // #199: granted from here because only the foreground owner may hand the foreground on.

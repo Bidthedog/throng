@@ -226,6 +226,9 @@ exists to keep that content from running script in a renderer document.
   forbids. One program is not confirmed in Preferences: on Linux, showing a file can start the file manager the user
   made the desktop's default. It runs from an absolute path too, looked for outside the same folders, and the desktop
   shows the file when there is none (`packages/platform-linux/src/linux-os-file-manager.ts`).
+- **The desktop's opener on Linux.** Electron opens files, folders and addresses with the desktop's own opener, found on
+  the search path. throng keeps only absolute folders on its own search path from the start
+  (`packages/ui/src/main/session-path.ts`); terminals still get the one the user's session set.
 - **Process clean-up.** Clean-up of processes left from an earlier run ends only a process it can attribute to an
   earlier background component of the same account, and never another application's terminal host or another
   account's process.
@@ -245,6 +248,7 @@ exists to keep that content from running script in a renderer document.
 - How the PTY agent accepts, authenticates and tracks the connections it serves.
 - The daemon trusts every request from a client that can connect; it does not authenticate the client beyond the
   endpoint's OS access control.
+- On Linux the desktop's opener comes from the user's own search path, whose absolute folders throng trusts.
 - Availability across accounts when the owner-only folder check refuses a folder another account created.
 - An elevated daemon's pipe gives full control to the Administrators group, not one account: an elevated process of
   another administrator account can connect. Such a process already holds rights over every process on the machine.
