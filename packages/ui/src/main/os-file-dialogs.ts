@@ -5,7 +5,7 @@
  */
 import { statSync } from 'node:fs';
 import { basename, dirname, isAbsolute } from 'node:path';
-import type { IOsFileManager, OsPickRequest } from '@throng/core';
+import { logExpected, type IOsFileManager, type OsPickRequest } from '@throng/core';
 
 /** What a dialog needs of the window it belongs to. */
 export interface DialogOwner {
@@ -36,7 +36,14 @@ export interface OsFileDialogsDeps<Owner extends DialogOwner> {
   readonly isFolder?: (path: string) => boolean;
 }
 
-const isFolderOnDisk = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+function isFolderOnDisk(path: string): boolean {
+  try {
+    return statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+  } catch (error) {
+    logExpected('os-file-dialogs: stat the starting path', 'it can be in a folder the user may not search, or too long to exist; the dialog opens anyway', error);
+    return false;
+  }
+}
 
 export class OsFileDialogs<Owner extends DialogOwner> {
   constructor(private readonly deps: OsFileDialogsDeps<Owner>) {}
