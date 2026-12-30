@@ -283,11 +283,12 @@ release by the same test.
 
 **Take every patch and minor update, leave the majors.** `npm update --save` takes what each declared
 range already allows; `npm-check-updates --target minor` raises ranges that stop short of the latest
-minor (`~`, exact pins):
+minor (`~`, exact pins). It runs at the exact version named here, which has no dependencies of its own; raise that
+version by hand, in a pull request:
 
 ```sh
 npm update --save
-npx --yes npm-check-updates --target minor --upgrade --workspaces --root
+npx --yes npm-check-updates@23.1.1 --target minor --upgrade --workspaces --root
 npm install
 npm audit                      # again, on the tree that will ship
 ```
