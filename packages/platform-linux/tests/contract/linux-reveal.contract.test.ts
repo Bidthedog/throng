@@ -94,6 +94,11 @@ describe.skipIf(!onLinux)('LinuxOsFileManager.reveal against real desktop entrie
     expect(r).toMatchObject({ taken: false, ran: null });
   });
 
+  it('starts nothing, and leaves it to the OS, when the entry gives the path of a program in a project folder', () => {
+    const r = reveal({ entry: (root) => `Exec="${root}/project/bin/dolphin" %u\nCategories=FileManager;`, programs: ['project/bin/dolphin'], path: '$ROOT/programs' });
+    expect(r).toMatchObject({ taken: false, ran: null });
+  });
+
   it.each([
     ['another program that starts it', () => 'Exec=launcher run --command=files org.example.Files @@u %u @@', 'launcher', ['run', '--command=files', 'org.example.Files', '@@u', '$FOLDER', '@@']],
     ['options of its own', () => 'Exec=files -title "My files" %U', 'files', ['-title', 'My files', '$FOLDER']],
