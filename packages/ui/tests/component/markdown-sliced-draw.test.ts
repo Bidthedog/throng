@@ -19,8 +19,12 @@ vi.mock('../../src/renderer/preview/providers/markdown/insert-in-pieces.js', asy
 
 const ENV = { panelId: 'p', docPath: '/r/a.md', projectRoot: '/r', remoteImages: false, imageRevision: 0, frontMatter: true, linkWording: {}, typesetMath: false } as never;
 
-const long = (word: string, blocks = 400): string =>
+const long = (word: string, blocks: number): string =>
   Array.from({ length: blocks }, (_, i) => `## ${word} ${i}\n\nSome **bold** [link](./x${i}.md) and \`code\`.\n\n- [ ] one\n- two\n`).join('\n');
+
+/** A few long sections. Pieces are cut by length and jsdom's time goes on elements, so this is several pieces for little. */
+const wide = (word: string, sections = 10): string =>
+  long(word, sections).replaceAll('Some ', 'Some words that fill the piece. '.repeat(50));
 
 /** Enough top-level blocks to be laid out in pieces, few enough that jsdom draws three of them quickly. */
 const SECTIONS = 40;
@@ -36,19 +40,23 @@ describe('a document sanitised in pieces', () => {
   const renderer = createMarkdownRenderer(window as never);
 
   it.each([
-    ['a long document', long('Heading')],
-    ['raw HTML open across blocks', `${long('A', 60)}\n\n<details><summary>S</summary>\n\n${long('B', 60)}\n\n</details>\n\n${long('C', 60)}`],
-    ['a tag never closed', `${long('A', 60)}\n\n<b>\n\n${long('B', 60)}`],
-    ['hostile markup', `${long('A', 60)}\n\n<img src=x onerror=alert(1)><script>alert(1)</script>\n\n<a href="javascript:alert(1)">x</a>\n\n${long('B', 60)}`],
-    ['nothing', ''],
+    ['a long document', wide('Heading', 20)],
+    ['raw HTML open across blocks', `${wide('A')}\n\n<details><summary>S</summary>\n\n${wide('B')}\n\n</details>\n\n${wide('C')}`],
+    ['a tag never closed', `${wide('A')}\n\n<b>\n\n${wide('B')}`],
+    ['hostile markup', `${wide('A')}\n\n<img src=x onerror=alert(1)><script>alert(1)</script>\n\n<a href="javascript:alert(1)">x</a>\n\n${wide('B')}`],
   ])('is the document sanitised whole: %s', async (_name, text) => {
+    expect(renderer.prepare(text, ENV).pieces.length, 'the test is about a document of several pieces').toBeGreaterThan(2);
     const pieces = await renderer.renderInPieces(text, ENV, () => false);
     expect(html(pieces!.fragment)).toBe(html(renderer.render(text, ENV).fragment));
   });
 
+  it('is nothing for an empty document', async () => {
+    expect(html((await renderer.renderInPieces('', ENV, () => false))!.fragment)).toBe(html(renderer.render('', ENV).fragment));
+  });
+
   it('is abandoned part-way when asked', async () => {
     let asked = 0;
-    expect(await renderer.renderInPieces(long('A'), ENV, () => (asked += 1) > 3)).toBeNull();
+    expect(await renderer.renderInPieces(wide('A', 20), ENV, () => (asked += 1) > 3)).toBeNull();
   });
 });
 
