@@ -3575,6 +3575,8 @@ if (isPrimaryInstance)
   const publishShutdown = (view: ShutdownView): void => {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('throng:appClose:progress', view);
   };
+  const newShutdownDriver = (): ShutdownDriver =>
+    new ShutdownDriver(publishShutdown, () => Date.now(), undefined, (message) => diagnostics.log.info(message));
   /** Run a shutdown, then close, unless Cancel took it back. Past this point Cancel does nothing. */
   const finishShutdown = async (driver: ShutdownDriver, steps: readonly ShutdownStep[], delayMs: number): Promise<void> => {
     if ((await driver.run(steps)) === 'cancelled') {
@@ -3591,6 +3593,7 @@ if (isPrimaryInstance)
     releasePreferencesForShutdown();
     // A launch from here on must not be told about this instance (067 edge case: opening a folder while closing).
     await instanceGuard.release();
+    diagnostics.log.info('app-close: saved and released, closing');
     setTimeout(() => {
       // macOS: the quit asked for this shutdown, so finishing it is quitting (the window close alone would only hide).
       if (macLifecycle) {
@@ -3653,7 +3656,7 @@ if (isPrimaryInstance)
     activeShutdown?.cancel();
     mainWindow.webContents.send('throng:appClose:begin');
     mainWindow.webContents.send('throng:appClose:closing', { message: 'Closing throng…' });
-    const driver = new ShutdownDriver(publishShutdown, () => Date.now());
+    const driver = newShutdownDriver();
     activeShutdown = driver;
     void finishShutdown(driver, [drainStep], 0);
   };
@@ -3708,7 +3711,7 @@ if (isPrimaryInstance)
     // instant feedback, THEN resolve into the warning or the closing message once we
     // know whether any terminals are running.
     mainWindow.webContents.send('throng:appClose:begin');
-    const driver = new ShutdownDriver(publishShutdown, () => Date.now());
+    const driver = newShutdownDriver();
     activeShutdown = driver;
     void (async () => {
       const terminals = await runningTerminals();
@@ -3736,7 +3739,7 @@ if (isPrimaryInstance)
       shutdownCancelled(); // cancel/unknown → stay open
       return;
     }
-    const driver = new ShutdownDriver(publishShutdown, () => Date.now());
+    const driver = newShutdownDriver();
     activeShutdown = driver;
     void (async () => {
       const steps: ShutdownStep[] = [];

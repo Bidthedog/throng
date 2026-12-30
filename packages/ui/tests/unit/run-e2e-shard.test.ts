@@ -29,19 +29,27 @@ describe('tierJsonOut', () => {
 });
 
 describe('e2eTierArgs', () => {
+  // Playwright empties its output folder as it starts, so the serial tier wiped the parallel tier's traces and app logs
+  // before CI could upload them.
+  it('gives each tier an output folder of its own, under the one CI uploads', () => {
+    expect(e2eTierArgs({ tier: 'parallel', workers: '1' })).toContain('--output=test-results/parallel');
+    expect(e2eTierArgs({ tier: 'serial', workers: '1' })).toContain('--output=test-results/serial');
+  });
+
   it('runs the parallel tier at the requested workers and the serial tier at one, unsharded by default', () => {
-    expect(e2eTierArgs({ tier: 'parallel', workers: '6' })).toEqual(['--workers=6']);
-    expect(e2eTierArgs({ tier: 'serial', workers: '1' })).toEqual(['--workers=1']);
+    expect(e2eTierArgs({ tier: 'parallel', workers: '6' })).toEqual(['--workers=6', '--output=test-results/parallel']);
+    expect(e2eTierArgs({ tier: 'serial', workers: '1' })).toEqual(['--workers=1', '--output=test-results/serial']);
   });
 
   it('gives BOTH tiers the same shard, so each runner takes its share of each', () => {
-    expect(e2eTierArgs({ tier: 'parallel', workers: '2', shard: '3/4' })).toEqual(['--workers=2', '--shard=3/4']);
-    expect(e2eTierArgs({ tier: 'serial', workers: '1', shard: '3/4' })).toEqual(['--workers=1', '--shard=3/4']);
+    expect(e2eTierArgs({ tier: 'parallel', workers: '2', shard: '3/4' })).toEqual(['--workers=2', '--output=test-results/parallel', '--shard=3/4']);
+    expect(e2eTierArgs({ tier: 'serial', workers: '1', shard: '3/4' })).toEqual(['--workers=1', '--output=test-results/serial', '--shard=3/4']);
   });
 
   it('stops each tier at its first failing test when fail-fast', () => {
     expect(e2eTierArgs({ tier: 'serial', workers: '1', shard: '1/2', failFast: true })).toEqual([
       '--workers=1',
+      '--output=test-results/serial',
       '--shard=1/2',
       '--max-failures=1',
     ]);

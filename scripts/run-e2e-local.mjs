@@ -56,9 +56,12 @@ function play(args, extraEnv = {}) {
  * `shard` (`i/N`, from THRONG_E2E_SHARD) splits EACH tier's files across N runners, so a runner takes its share of the
  * parallel tier and then its share of the serial tier. A runner is its own machine, so the serial tier stays one worker
  * inside it; sharding never merges the tiers. `failFast` stops the tier at its first failing test.
+ *
+ * Each tier writes its traces and app logs to a folder of its own: Playwright empties its output folder as it starts, so one
+ * shared folder would keep only the serial tier's.
  */
-export function e2eTierArgs({ workers, shard, failFast = false }) {
-  const args = [`--workers=${workers}`];
+export function e2eTierArgs({ tier, workers, shard, failFast = false }) {
+  const args = [`--workers=${workers}`, `--output=test-results/${tier}`];
   if (shard !== undefined) {
     const m = /^(\d+)\/(\d+)$/.exec(shard);
     const [i, n] = m ? [Number(m[1]), Number(m[2])] : [0, 0];
@@ -103,7 +106,7 @@ function main() {
   const results = [];
   for (const [tier, workers] of passes) {
     console.log(`\n[e2e] ${tier} tier — ${workers} worker(s)${shard ? ` — shard ${shard}` : ''}${failFast ? ' — fail-fast' : ''}\n`);
-    const args = e2eTierArgs({ workers, shard, failFast });
+    const args = e2eTierArgs({ tier, workers, shard, failFast });
     // The first tier warmed Electron off disk on CI (playwright-global-setup.mjs); one warm-up is enough.
     const jsonOut = tierJsonOut(process.env.THRONG_E2E_JSON_OUT, tier);
     const code = play(args, {

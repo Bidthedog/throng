@@ -22,6 +22,8 @@ export class ShutdownDriver {
     private readonly publish: (view: ShutdownView) => void,
     private readonly now: () => number,
     private readonly cancelWaitMs: number = CANCEL_WAIT_MS,
+    /** Records each step's start and end, so the log of a close that hung names the step it hung in. */
+    private readonly log: (message: string) => void = () => {},
   ) {}
 
   get cancelled(): boolean {
@@ -50,7 +52,10 @@ export class ShutdownDriver {
       if (this.cancelRequested) return 'cancelled';
       run.begin(index);
       this.publish(run.view());
+      const started = this.now();
+      this.log(`app-close: ${step.id} started`);
       const finished = await this.settle(step);
+      this.log(`app-close: ${step.id} ${finished ? 'ended' : 'abandoned'} after ${this.now() - started} ms`);
       if (finished) run.finish(index);
       else run.abandon(index);
       this.publish(run.view());
