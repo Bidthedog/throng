@@ -16,7 +16,7 @@ ipc-contract    ← core
 persistence     ← core                      (better-sqlite3 lives here and nowhere else)
 platform-windows← core                      (node-pty, koffi, Win32 live here and nowhere else)
 platform-node   ← core                      (what Node already abstracts: file log, user context; posix/ = shared by Linux and macOS)
-platform-linux  ← core, platform-node       (node-pty, /proc, Unix sockets live here and nowhere else)
+platform-linux  ← core, platform-node       (node-pty, koffi GIO, /proc, Unix sockets live here and nowhere else)
 platform-macos  ← core, platform-node       (node-pty, koffi libproc/sysctl/Objective-C runtime, JXA live here and nowhere else)
 platform        ← platform-windows, platform-linux, platform-macos, platform-node   (selects one set per process)
 daemon          ← core, ipc-contract, persistence, platform

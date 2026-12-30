@@ -166,7 +166,7 @@ flowchart BT
   pers["@throng/persistence<br/>(better-sqlite3)"]
   pn["@throng/platform-node"]
   pw["@throng/platform-windows<br/>(node-pty, koffi)"]
-  pl["@throng/platform-linux<br/>(node-pty, /proc)"]
+  pl["@throng/platform-linux<br/>(node-pty, koffi GIO, /proc)"]
   pm["@throng/platform-macos<br/>(node-pty, koffi libproc)"]
   ps["@throng/platform"]
   daemon["@throng/daemon"]
@@ -199,7 +199,7 @@ flowchart BT
 | `@throng/ipc-contract` | The JSON-RPC 2.0 message shapes shared by the daemon and UI main: method names, params, results, notifications and error codes. |
 | `@throng/persistence` | The embedded SQLite store: connection, `user_version` migration runner, schema-drift guard, and the repositories that implement core's ports. `better-sqlite3` lives here and nowhere else. |
 | `@throng/platform-windows` | The Windows implementations of core's abstractions. `node-pty`, `koffi` and every Win32 call live here and nowhere else. |
-| `@throng/platform-linux` | The Linux implementations of the same abstractions, reading `/proc` and using Unix sockets. |
+| `@throng/platform-linux` | The Linux implementations of the same abstractions, reading `/proc` and using Unix sockets. The default file manager and its dialogs are reached over D-Bus through GIO, called in process through `koffi`. |
 | `@throng/platform-macos` | The macOS implementations of the same abstractions. Process facts come from `libproc` and `sysctl`, and the Trash and a multi-file paste from `NSFileManager` and `NSPasteboard` through the Objective-C runtime, all through `koffi`; the font list through JXA (`osascript -l JavaScript`). |
 | `@throng/platform-node` | What every platform shares because Node already abstracts it: the user context, the file log, off-loop exec. `posix/` holds what Linux and macOS share: path forms, the PTY host, shell detection and the simple services. |
 | `@throng/platform` | Chooses one platform's set at startup. It is the only package a process entry imports for this, and it refuses a platform with no set by name. |
