@@ -918,6 +918,8 @@ ipcMain.on(INSTALLED_VERSION_RESTART_CHANNEL, () => {
   restartIntoInstalledCopy(copy, {
     platform: process.platform,
     pid: process.pid,
+    env: process.env,
+    sessionPath,
     relaunch: (launcher) => app.relaunch({ execPath: launcher, args: [] }),
     quit: () => app.quit(),
     spawnDetached: (file, args) => {

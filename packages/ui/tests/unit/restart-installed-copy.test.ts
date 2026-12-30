@@ -9,6 +9,8 @@ function setup(platform: NodeJS.Platform) {
   const deps = {
     platform,
     pid: 4242,
+    env: { PATH: '/usr/bin' } as NodeJS.ProcessEnv,
+    sessionPath: { PATH: './bin:/usr/bin' },
     relaunch: vi.fn(),
     quit: vi.fn(),
     spawnDetached: vi.fn(() => started),
@@ -45,6 +47,17 @@ describe('Restart into the installed copy (063 FR-010, #610)', () => {
     expect(deps.spawnDetached).not.toHaveBeenCalled();
     expect(deps.relaunch).toHaveBeenCalledWith(copy.launcher);
     expect(deps.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['sh is not set', 'sh cannot be started'])('relaunches through Electron with the search path the session set when %s', (why) => {
+    const { deps, failSpawn } = setup('linux');
+    let given: string | undefined;
+    const relaunch = () => void (given = deps.env.PATH);
+    const programs = why === 'sh is not set' ? () => ({ kind: 'notSet' as const, id: 'sh' }) : deps.programs;
+    restartIntoInstalledCopy(copy, { ...deps, programs, relaunch });
+    failSpawn(new Error('ENOENT'));
+    expect(given).toBe('./bin:/usr/bin');
+    expect(deps.env.PATH).toBe('/usr/bin');
   });
 
   it('keeps Electron relaunch everywhere else', () => {
