@@ -476,6 +476,12 @@ terminal deliberately leaves its panel in place, empty and ready to reuse. An un
 the shell's output and exit code. A new daemon reaps de-elevation agents, headless conhosts and
 directory-lock holders whose parent has already died.
 
+**Closing always ends.** Every step of closing throng has a time limit. The app asks the daemon to end each project's
+terminals and waits long enough for a forced end; once one request goes unanswered, it still sends the rest but waits
+2 s for each. A step still running after 20 s is abandoned, and the steps after it run. Once everything is saved, the
+app ends its own process if its windows have not closed within 10 s. The log names each step and any that was
+abandoned (`app-close: …`).
+
 **Ending without stopping the daemon.** One event loop serves every terminal, so nothing on it waits
 for the OS. `IPtyHost.end(handle, timeoutMs)` resolves once the exit has been observed and rejects
 with the reason when the end is refused or takes longer than `TERMINAL_END_TIMEOUT_MS` (5 s). While
