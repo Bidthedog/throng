@@ -12,11 +12,13 @@ import {
   hostTraits,
   isApplicationBundle,
   NO_PROGRAMS,
+  NoOsFileManager,
   logCaught,
   logExpected,
   shouldDeElevate,
   type ExecutableRule,
   type IExternalProgramResolver,
+  type IOsFileManager,
   type IShellIntegration,
   type ShellActionResult,
 } from '@throng/core';
@@ -106,6 +108,8 @@ export class ElectronShellIntegration implements IShellIntegration {
     private readonly deElevation: DeElevationOptions = {},
     /** 082 FR-004: which folders the OS launches as programs. Absent, the host platform's rule. */
     private readonly bundleRule: ExecutableRule = { platform: hostTraits().os === 'macos' ? 'macos' : 'linux' },
+    /** #932: the file manager the user chose, where the OS's reveal would use another. */
+    private readonly fileManager: IOsFileManager = new NoOsFileManager(),
   ) {}
 
   async revealInFileManager(path: string): Promise<ShellActionResult> {
@@ -113,6 +117,7 @@ export class ElectronShellIntegration implements IShellIntegration {
     // that is explorer's own syntax and not a typo (see Open item O3 for the cases it strains).
     const deElevated = this.deElevate('explorer', [`/select,${path}`], path);
     if (deElevated !== null) return deElevated;
+    if (await this.fileManager.reveal(path)) return { ok: true };
     try {
       this.shell.showItemInFolder(path);
       return { ok: true };
@@ -231,6 +236,7 @@ export class ElectronShellIntegration implements IShellIntegration {
 /** What a caller of {@link createAppShellIntegration} may replace — a test's seams, nothing more. */
 export interface AppShellIntegrationOverrides extends DeElevationOptions {
   readonly statKind?: (path: string) => Promise<PathKind>;
+  readonly fileManager?: IOsFileManager;
 }
 
 /**
@@ -266,7 +272,7 @@ export function createAppShellIntegration(
     launcher: overrides.launcher ?? (underHarness ? NO_DE_ELEVATED_LAUNCH : selectPlatform(process.platform, overrides.programs).deElevatedLauncher()),
     isElevated: () => (elevated ??= probe()),
     programs: overrides.programs,
-  });
+  }, undefined, overrides.fileManager);
 }
 
 /** The harness's launcher: never available, so every action takes the (stubbed) Electron route. */

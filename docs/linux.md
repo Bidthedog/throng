@@ -46,6 +46,14 @@ The middle mouse button pastes nothing anywhere in throng, terminals included, u
   you are not looking at use at most half of the limit. Folders the
   explorer and Find in Files both ignore, such as `node_modules` and `.git`, are not watched and do not count towards
   it. To raise the limit: `sudo sysctl fs.inotify.max_user_watches=524288`.
+- throng uses your default file manager to show a file and to open a folder. That is the program registered for folders:
+  `xdg-mime query default inode/directory` names it, and `xdg-mime default org.kde.dolphin.desktop inode/directory` sets it
+  to Dolphin. Dolphin and GNOME Files select the file; some others may open only its folder.
+- The dialogs for choosing a folder or a file, and for saving, match your default file manager when its own are installed.
+  For Dolphin on a desktop other than Plasma, install `xdg-desktop-portal-kde`; GNOME Files uses `xdg-desktop-portal-gnome`,
+  and Nemo, Caja and Thunar use `xdg-desktop-portal-gtk`. Otherwise you get your desktop's own dialog.
+- Dolphin's folder dialog chooses the folder you select in the list, not the one you are in. To choose the folder you are
+  in, go up a level and select it. To choose your home folder there, type its path in the project's folder box instead.
 - **Open as throng project** is a folder menu item in Nemo and Dolphin. GNOME Files lists it under **Open With** instead.
 - The Properties dialog has no button for the operating system's own Properties, because Linux has no standard one. It shows the owner, group and permissions instead.
 - A file is treated as a program by its extension, as on Windows, so running a file with no extension is not warned about.

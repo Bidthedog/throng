@@ -28,6 +28,8 @@ export const UI_TYPES = {
   // Bound at this boundary because the permission may only be granted by the process that owns the
   // foreground, which is the one that owns the window — this one.
   ForegroundHandoff: Symbol.for('throng:IForegroundHandoff'),
+  // #932: the file manager the user chose, asked before the OS's own reveal and file dialogs.
+  OsFileManager: Symbol.for('throng:IOsFileManager'),
   /*
    * 045 (#394) — the two path/extension seams a file link needs, and the filesystem it walks.
    *

@@ -39,6 +39,9 @@ description: Load before working on the project file explorer and every filesyst
   slices (`directory-tree-watch.ts`, core's `runInSlices`). Never add a synchronous pass over a project's folders.
 - **One watch per loaded project**, kept while it is not on screen (`explorer-watcher.ts`). A reader that wants only a
   folder's own entries passes `OWN_ENTRIES_ONLY`; without it the shared watch can never narrow or be released.
+- **Linux has three answers to "the file manager"**: the default for folders, the holder of the D-Bus name
+  `org.freedesktop.FileManager1` (reveal), and the desktop portal (dialogs). `linux-os-file-manager.ts` makes the last two
+  follow the first. Open every folder, file or save dialog through main's `fileDialogs`, never Electron's `dialog`.
 - **react-arborist rows shift** under async updates: auto-reveal of the active file can move the
   selection out from under a click. Assert on selection state rather than position.
 - **react-window's `'center'` misses.** It averages two offsets already clamped to the list, and answers 0 when the

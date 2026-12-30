@@ -29,6 +29,10 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+### Fixed
+
+- On Linux, showing a file and choosing a folder or where to save use your default file manager, not whichever one the desktop prefers. ([#932](https://github.com/Bidthedog/throng/issues/932))
+
 ## 1.0.0-rc2 — 2026-12-30
 
 ### Added

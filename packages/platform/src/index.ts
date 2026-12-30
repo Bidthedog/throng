@@ -2,6 +2,7 @@ import {
   NoCommandLineInstall,
   NoForegroundHandoff,
   NoInstalledVersion,
+  NoOsFileManager,
   WINDOWS_HOST_TRAITS,
   configureHostTraits,
   type HostTraits,
@@ -14,6 +15,7 @@ import {
   type IHostLocality,
   type IFileManagerRegistration,
   type IFileAttributes,
+  type IOsFileManager,
   type IOsPropertiesDialog,
   type IFileAccessInfo,
   type IFontEnumeration,
@@ -83,6 +85,7 @@ import {
   LinuxFileListCodec,
   LinuxFileManagerRegistration,
   LinuxFileAttributes,
+  LinuxOsFileManager,
   LinuxOsPropertiesDialog,
   LinuxFileAccessInfo,
   LinuxFontEnumeration,
@@ -205,6 +208,8 @@ export interface PlatformServices {
   readonly fileListCodec: () => IFileListCodec;
   readonly fileAttributes: () => IFileAttributes;
   readonly osPropertiesDialog: () => IOsPropertiesDialog;
+  /** The user's chosen file manager, where the OS's own reveal and file dialogs do not follow it (#932). */
+  readonly osFileManager: () => IOsFileManager;
   readonly fileAccessInfo: () => IFileAccessInfo;
   /** The "Open as throng project" item. `installed`: false for a portable or archive build (067 FR-036). */
   readonly fileManagerRegistration: (opts: { execPath: string; home: string; installed: boolean }) => IFileManagerRegistration;
@@ -283,6 +288,7 @@ const windowsServices = (programs: IExternalProgramResolver): PlatformServices =
   fileListCodec: () => new WindowsFileListCodec(),
   fileAttributes: () => new WindowsFileAttributes(),
   osPropertiesDialog: () => new WindowsOsPropertiesDialog(),
+  osFileManager: () => new NoOsFileManager(),
   fileAccessInfo: () => new WindowsFileAccessInfo(),
   fileManagerRegistration: ({ execPath, installed }) => new WindowsFileManagerRegistration(createRegExe(programs), execPath, installed),
   windowChrome: () => FRAMELESS,
@@ -326,6 +332,7 @@ const linuxServices = (programs: IExternalProgramResolver): PlatformServices => 
   fileListCodec: () => new LinuxFileListCodec(),
   fileAttributes: () => new LinuxFileAttributes(),
   osPropertiesDialog: () => new LinuxOsPropertiesDialog(),
+  osFileManager: () => new LinuxOsFileManager(),
   fileAccessInfo: () => new LinuxFileAccessInfo(),
   fileManagerRegistration: ({ home, installed }) => new LinuxFileManagerRegistration(home, installed),
   windowChrome: () => FRAMELESS,
@@ -376,6 +383,7 @@ const macosServices = (programs: IExternalProgramResolver): PlatformServices => 
   fileListCodec: () => new MacosFileListCodec(),
   fileAttributes: () => new MacosFileAttributes(createRunTool(programs)),
   osPropertiesDialog: () => new MacosOsPropertiesDialog(),
+  osFileManager: () => new NoOsFileManager(),
   fileAccessInfo: () => new MacosFileAccessInfo(createRunTool(programs)),
   fileManagerRegistration: () => new MacosFileManagerRegistration(),
   windowChrome: () => MACOS_CHROME,

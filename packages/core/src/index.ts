@@ -268,6 +268,9 @@ export type {
 // #199: let a window opened by a terminal command come to the front instead of behind throng.
 export type { IForegroundHandoff } from './abstractions/foreground-handoff.js';
 export { NoForegroundHandoff, submitsCommand } from './abstractions/foreground-handoff.js';
+// #932: the file manager the user chose, where the OS's own reveal and file dialogs do not follow it.
+export type { IOsFileManager, OsPickAnswer, OsPickRequest } from './abstractions/os-file-manager.js';
+export { NoOsFileManager } from './abstractions/os-file-manager.js';
 export {
   NoInstalledVersion,
   installedVersionNotice,

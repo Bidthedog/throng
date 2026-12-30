@@ -77,6 +77,7 @@ import type {
   IFileSystem,
   IgnoreOracle,
   IForegroundHandoff,
+  IOsFileManager,
   ISystemNotifier,
   ITaskbarBadge,
   FocusReport,
@@ -234,6 +235,7 @@ import { registerPrintIpc } from './print-ipc.js';
 import { openPrintPreviewWindow } from './print-preview-window.js';
 import { PrintPreviewPlacement, PrintPreviewPlacementFile } from './print-preview-placement.js';
 import { aboveThrong } from './os-dialog-above.js';
+import { OsFileDialogs } from './os-file-dialogs.js';
 import { PrintSettingsStore } from './print-settings-store.js';
 import type { ClipboardService } from './clipboard-service.js';
 import { startPlatform } from '@throng/platform';
@@ -1075,6 +1077,18 @@ if (isPrimaryInstance)
   const container = createUiContainer(instanceUiSettings, programs);
   const settings = container.get<IUiSettings>(UI_TYPES.UiSettings);
   const daemonClient = container.get<DaemonClient>(UI_TYPES.DaemonClient);
+  // #932: every reveal, folder, file and save dialog asks this first, so all of them follow one file manager.
+  const osFileManager = container.get<IOsFileManager>(UI_TYPES.OsFileManager);
+  const fileDialogs = new OsFileDialogs<BrowserWindow>({
+    fileManager: osFileManager,
+    windowsAreX11: app.commandLine.getSwitchValue('ozone-platform') === 'x11',
+    electron: {
+      open: (owner, options) =>
+        owner ? dialog.showOpenDialog(owner, options as Electron.OpenDialogOptions) : dialog.showOpenDialog(options as Electron.OpenDialogOptions),
+      save: (owner, options) =>
+        owner ? dialog.showSaveDialog(owner, options as Electron.SaveDialogOptions) : dialog.showSaveDialog(options as Electron.SaveDialogOptions),
+    },
+  });
 
   // Say where a dev instance is keeping its data. Silent isolation is worse than none: the
   // whole point is being able to SEE that this run is not touching the installed app's store.
@@ -1349,7 +1363,7 @@ if (isPrimaryInstance)
       const owner = BrowserWindow.fromWebContents(sender as Electron.WebContents) ?? undefined;
       const options: Electron.OpenDialogOptions = { properties: ['openFile'], defaultPath: startDirectory };
       const result = await aboveThrong(BrowserWindow.getAllWindows(), () =>
-        owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options),
+        fileDialogs.open(owner, options),
       );
       return result.canceled ? null : (result.filePaths[0] ?? null);
     },
@@ -1622,7 +1636,7 @@ if (isPrimaryInstance)
   // behind file-explorer reveal/open (FR-035) — built early because Preferences, About and the drag
   // ghost all need it below, well before FilesService (which also takes it) is built further down.
   // FR-038 / D4: built by the factory, so an elevated app reveals and opens as the interactive user.
-  const baseShellIntegration = createAppShellIntegration(shell, { programs });
+  const baseShellIntegration = createAppShellIntegration(shell, { programs, fileManager: osFileManager });
   // 080 FR-063 — every external link, from every window and route, reaches the OS through `openExternal` on this
   // seam, so wrapping it here once makes each of them ask first while the setting is on. Every consumer below
   // takes the wrapped seam. The prompt is drawn inline in the window the link was followed in (FR-070).
@@ -1887,9 +1901,7 @@ if (isPrimaryInstance)
         existsAsDir: (p) => existsSync(p) && statSync(p).isDirectory(),
         showOpenDialog: (options) =>
           aboveThrong(BrowserWindow.getAllWindows(), () =>
-            owner
-              ? dialog.showOpenDialog(owner, options as Electron.OpenDialogOptions)
-              : dialog.showOpenDialog(options as Electron.OpenDialogOptions),
+            fileDialogs.open(owner, options),
           ),
       });
     },
@@ -1912,7 +1924,7 @@ if (isPrimaryInstance)
       const defaultPath = dir ? (name ? join(dir, name) : dir) : name;
       const options = { defaultPath };
       const result = await aboveThrong(BrowserWindow.getAllWindows(), () =>
-        owner ? dialog.showSaveDialog(owner, options) : dialog.showSaveDialog(options),
+        fileDialogs.save(owner, options),
       );
       return result.canceled || !result.filePath ? null : result.filePath;
     },
@@ -2703,7 +2715,7 @@ if (isPrimaryInstance)
         const owner = native instanceof BrowserWindow && !native.isDestroyed() ? native : undefined;
         const options = { defaultPath, filters: [{ name: 'PDF', extensions: ['pdf'] }] };
         const answer = await aboveThrong(BrowserWindow.getAllWindows(), () =>
-          owner !== undefined ? dialog.showSaveDialog(owner, options) : dialog.showSaveDialog(options),
+          fileDialogs.save(owner, options),
         );
         if (answer.canceled || !answer.filePath) return null;
         return extname(answer.filePath) === '' ? `${answer.filePath}.pdf` : answer.filePath;

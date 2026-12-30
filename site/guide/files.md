@@ -163,6 +163,9 @@ Copy, cut, paste and drag all work between throng and your OS file manager.
 
 A drag out of throng always copies, so you never lose a file by dropping it in the wrong window.
 
+On Linux, throng follows the file manager you set as your default, for its folder and save dialogs too. If the dialogs
+look like another program's, see [throng on Linux](../../docs/linux.md#files) for the package to install.
+
 ## Look at a file's properties and folder sizes
 
 **File Explorer › right-click › Properties**

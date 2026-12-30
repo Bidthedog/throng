@@ -27,6 +27,7 @@ import type {
   IFileWatcher,
   IFontEnumeration,
   IForegroundHandoff,
+  IOsFileManager,
   IPathForms,
   IRefusedUriSchemes,
   ISystemNotifier,
@@ -42,6 +43,7 @@ import {
   type IEndpointSecurity,
   logCaught,
   NoForegroundHandoff,
+  NoOsFileManager,
   NoSystemNotifier,
   NoTaskbarBadge,
 } from '@throng/core';
@@ -218,6 +220,8 @@ export function createUiContainer(uiSettings: IUiSettings, programs: DeferredPro
       ? new NoForegroundHandoff()
       : platform.foregroundHandoff();
   container.bind<IForegroundHandoff>(UI_TYPES.ForegroundHandoff).toConstantValue(foregroundHandoff);
+  // #932. Not under the harness, whose stubs of Electron's shell and dialogs are what keep real windows off the desktop.
+  container.bind<IOsFileManager>(UI_TYPES.OsFileManager).toConstantValue(underHarness ? new NoOsFileManager() : platform.osFileManager());
   /*
    * 057 — the two OS seams attention marks reach the desktop through.
    *
