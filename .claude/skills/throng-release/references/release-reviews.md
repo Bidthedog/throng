@@ -238,7 +238,7 @@ The release adds its own commits, and a failed tag run adds fixes. Run this befo
 `HEAD`, and before every tag push, with `<to>` as `origin/master`:
 
 ```sh
-git diff <reviewed-commit>..<to> -- . ':(exclude)specs/**' ':(exclude)docs/**' ':(exclude)**/*.md' ':(exclude)packages/*/tests/**' ':(exclude)package-lock.json' ':(exclude)site/**/*.png' ':(exclude)site/**/*.webp'
+git diff <reviewed-commit>..<to> -- . ':(exclude)specs/**' ':(exclude)docs/**' ':(exclude)*.md' ':(exclude)packages/*/tests/**' ':(exclude)package-lock.json' ':(exclude)site/**/*.png' ':(exclude)site/**/*.webp'
 ```
 
 Read the diff. The version bump, version ranges the dependency sweep raised, and wording on the site's pages need no
