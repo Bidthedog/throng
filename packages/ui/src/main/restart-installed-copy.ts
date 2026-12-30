@@ -26,6 +26,10 @@ export interface StartedProcess {
 export interface RestartDeps {
   readonly platform: NodeJS.Platform;
   readonly pid: number;
+  /** This process's environment, which Electron's relaunch passes on as it is at the call. */
+  readonly env: NodeJS.ProcessEnv;
+  /** The search path the user's session set, for the copy started in place of this one. */
+  readonly sessionPath: { readonly PATH?: string };
   relaunch(launcher: string): void;
   quit(): void;
   spawnDetached(file: string, args: readonly string[]): StartedProcess;
@@ -34,22 +38,33 @@ export interface RestartDeps {
   programs(id: string): ProgramResolution;
 }
 
+/** Electron's relaunch takes no environment, so the session's search path is put back just for the call. */
+function relaunchThroughElectron(copy: InstalledCopy, deps: RestartDeps): void {
+  const own = deps.env.PATH;
+  Object.assign(deps.env, deps.sessionPath);
+  try {
+    deps.relaunch(copy.launcher);
+  } finally {
+    if (deps.sessionPath.PATH !== undefined) deps.env.PATH = own;
+  }
+}
+
 export function restartIntoInstalledCopy(copy: InstalledCopy, deps: RestartDeps): void {
   const sh = deps.platform === 'linux' ? deps.programs('sh') : null;
   if (sh !== null && sh.kind !== 'ok') {
     // The shell is not set or no longer exists: Electron's own relaunch, which starts no program.
     deps.log(`restart: sh is ${sh.kind === 'missing' ? `missing (${sh.path})` : 'not set'}, using Electron's relaunch`);
-    deps.relaunch(copy.launcher);
+    relaunchThroughElectron(copy, deps);
   } else if (sh !== null) {
     const started = deps.spawnDetached(sh.path, ['-c', WAIT_THEN_START, 'throng-restart', String(deps.pid), copy.launcher]);
     // A restart with the flag still beats no restart at all, and the failure is left in the log.
     started.on('error', (error) => {
       deps.log(`restart: could not start the installed copy's launcher, using Electron's relaunch: ${error.message}`);
-      deps.relaunch(copy.launcher);
+      relaunchThroughElectron(copy, deps);
     });
     started.unref();
   } else {
-    deps.relaunch(copy.launcher);
+    relaunchThroughElectron(copy, deps);
   }
   deps.quit();
 }
