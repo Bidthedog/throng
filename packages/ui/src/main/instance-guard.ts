@@ -82,12 +82,16 @@ export interface InstanceGuard {
   acquire(): Promise<InstanceRole>;
   /**
    * Close the pipe, if held. Idempotent. Called at the point of no return too, so a late launch finds the pipe free
-   * and becomes the next primary instead of telling an instance that will never act on it.
+   * and becomes the next primary instead of telling an instance that will never act on it. A launch still connected
+   * is given a moment to finish and then dropped: the pipe closes only once nobody holds it, and a launch that said
+   * nothing would keep throng from quitting (#933).
    */
   release(): Promise<void>;
 }
 
 const DEFAULT_REACH_TIMEOUT_MS = 2000;
+/** How long {@link InstanceGuard.release} lets a launch that is mid-message finish before it drops the connection. */
+const RELEASE_GRACE_MS = 1000;
 const LEGACY_RETRIES = 25;
 const LEGACY_RETRY_MS = 200;
 /** One launch message is a short line; anything longer is not one, and is dropped. */
@@ -96,6 +100,7 @@ const MAX_LINE_BYTES = 64 * 1024;
 export function createInstanceGuard(deps: InstanceGuardDeps): InstanceGuard {
   const self = copyIdentity(deps.self.execPath, deps.self.version);
   let server: Server | undefined;
+  const connected = new Set<Socket>();
 
   function onLaunch(launch: LaunchMessage): void {
     deps.bringForward(launch);
@@ -111,6 +116,8 @@ export function createInstanceGuard(deps: InstanceGuardDeps): InstanceGuard {
   function serve(socket: Socket): void {
     let buffered = '';
     let handled = false;
+    connected.add(socket);
+    socket.on('close', () => connected.delete(socket));
     socket.setEncoding('utf8');
     socket.on('error', () => socket.destroy());
     socket.on('data', (chunk: string) => {
@@ -230,7 +237,13 @@ export function createInstanceGuard(deps: InstanceGuardDeps): InstanceGuard {
   async function release(): Promise<void> {
     const held = server;
     server = undefined;
-    if (held) await new Promise<void>((resolve) => held.close(() => resolve()));
+    if (!held) return;
+    const drop = setTimeout(() => {
+      deps.log(`instance guard: dropped ${connected.size} launch(es) still connected on release`);
+      for (const socket of connected) socket.destroy();
+    }, RELEASE_GRACE_MS);
+    await new Promise<void>((resolve) => held.close(() => resolve()));
+    clearTimeout(drop);
   }
 
   /**

@@ -204,7 +204,9 @@ import { reconnectWatcher } from './reconnect-watcher.js';
 import { createAppShellIntegration } from './electron-shell-integration.js';
 import { FilesService } from './files-service.js';
 import { FileClipboardService } from './file-clipboard.js';
+import { finishClosing } from './finish-closing.js';
 import { ShutdownDriver, type ShutdownStep } from './shutdown-driver.js';
+import { terminateSteps, type EndTerminals } from './terminate-steps.js';
 import { FormHistoryService } from './form-history-service.js';
 import { NotificationStore } from './notification-store.js';
 import { createNotificationsEvents, registerNotificationsIpc } from './notifications-ipc.js';
@@ -246,7 +248,7 @@ import { AttentionService, type AttentionWindows } from './attention-service.js'
 import { NoticeOs } from './notice-os.js';
 import { DaemonSupervisor } from './daemon-supervisor.js';
 import { DaemonLinkMonitor } from './daemon-link-monitor.js';
-import { registerTerminalIpc, UNLOAD_RPC_TIMEOUT_MS } from './terminal-ipc.js';
+import { registerTerminalIpc } from './terminal-ipc.js';
 import { TerminalOutputRoutes } from './terminal-output-routes.js';
 import { invokeDaemon } from './daemon-invoke.js';
 
@@ -3551,39 +3553,14 @@ if (isPrimaryInstance)
     );
   };
 
-  /*
-   * 067 FR-040 — the steps a shutdown already does, reported one by one. Terminate all ends each project's terminals
-   * in turn and then sweeps, because a project-scoped end leaves rootless and sub-workspace sessions, and the app-close
-   * end must leave nothing (FR-043).
-   */
+  // 067 FR-040 — the steps a shutdown already does, reported one by one.
   const drainStep: ShutdownStep = {
     id: 'drain',
     summary: 'Saving your workspace',
     expectedMs: 300,
     run: () => drainAllWindows(),
   };
-  const terminateSteps = (terminals: readonly RunningTerminal[]): ShutdownStep[] => {
-    const byProject = new Map<string, { name: string; count: number }>();
-    for (const t of terminals) {
-      if (!t.projectId) continue;
-      const entry = byProject.get(t.projectId) ?? { name: t.meta?.projectName ?? 'a project', count: 0 };
-      entry.count += 1;
-      byProject.set(t.projectId, entry);
-    }
-    const end = (params: Record<string, unknown>) => async (): Promise<void> => {
-      await daemonClient.call('terminal.killAll', { ...params, escalate: true }, UNLOAD_RPC_TIMEOUT_MS);
-    };
-    return [
-      ...[...byProject].map(([projectId, { name, count }]): ShutdownStep => ({
-        id: `terminals-${projectId}`,
-        summary: `Closing terminals in ${name}`,
-        terminals: { count, projectName: name },
-        expectedMs: 1500,
-        run: end({ projectId }),
-      })),
-      { id: 'terminals-rest', summary: 'Closing any remaining terminals', expectedMs: 500, run: end({}) },
-    ];
-  };
+  const endTerminals: EndTerminals = (params, timeoutMs) => daemonClient.call('terminal.killAll', params, timeoutMs);
   const publishShutdown = (view: ShutdownView): void => {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('throng:appClose:progress', view);
   };
@@ -3596,25 +3573,32 @@ if (isPrimaryInstance)
       broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:appClose:cancelled', null);
       return;
     }
-    // 082 FR-110 — the last edits reach their recovery snapshots before the window, and the app, go.
-    await editorCoordinator.flushRecovery();
-    driver.pointOfNoReturn();
-    allowClose = true;
-    // 070 FR-028 / #86: drained, so Preferences must not veto the close that ends the app — on macOS
-    // that close is `app.quit()`, which any prevented window close aborts.
-    releasePreferencesForShutdown();
-    // A launch from here on must not be told about this instance (067 edge case: opening a folder while closing).
-    await instanceGuard.release();
-    diagnostics.log.info('app-close: saved and released, closing');
-    setTimeout(() => {
-      // macOS: the quit asked for this shutdown, so finishing it is quitting (the window close alone would only hide).
-      if (macLifecycle) {
-        macLifecycle.onShutdownFinished();
-        app.quit();
-        return;
-      }
-      if (!mainWindow.isDestroyed()) mainWindow.close();
-    }, delayMs);
+    await finishClosing(
+      {
+        flushRecovery: () => editorCoordinator.flushRecovery(),
+        pointOfNoReturn: () => {
+          driver.pointOfNoReturn();
+          allowClose = true;
+          // 070 FR-028 / #86: drained, so Preferences must not veto the close that ends the app — on macOS
+          // that close is `app.quit()`, which any prevented window close aborts.
+          releasePreferencesForShutdown();
+        },
+        // A launch from here on must not be told about this instance (067 edge case: opening a folder while closing).
+        releaseLock: () => instanceGuard.release(),
+        close: () => {
+          // macOS: the quit asked for this shutdown, so finishing it is quitting (the window close alone would only hide).
+          if (macLifecycle) {
+            macLifecycle.onShutdownFinished();
+            app.quit();
+            return;
+          }
+          if (!mainWindow.isDestroyed()) mainWindow.close();
+        },
+        exit: () => app.exit(0),
+        log: (message) => diagnostics.log.info(message),
+      },
+      delayMs,
+    );
   };
   ipcMain.on('throng:appClose:cancel', () => activeShutdown?.cancel());
   /*
@@ -3763,7 +3747,7 @@ if (isPrimaryInstance)
         // 051 FR-015a (R8): nothing may be left behind, so an end that fails is forced; each call
         // settles within two end limits, which the 2 s default budget cannot cover. A failed step
         // still allows the close (the driver logs it).
-        steps.push(...terminateSteps((await runningTerminals()) ?? []));
+        steps.push(...terminateSteps((await runningTerminals()) ?? [], endTerminals));
       }
       // BOTH exits drain — 'terminate' and 'leave' alike. These are the paths that survive
       // by ACCIDENT today, the prompt having detained the user past the debounce, and a fix

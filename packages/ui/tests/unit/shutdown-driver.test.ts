@@ -46,6 +46,27 @@ describe('ShutdownDriver (067 FR-037, FR-038, FR-043, SC-005)', () => {
     expect(result).toBe('completed');
   });
 
+  it('#933 abandons a step that never ends and runs the ones after it, so the close still finishes', async () => {
+    const order: string[] = [];
+    let signal!: AbortSignal;
+    const { driver, views } = setup();
+    let result: string | undefined;
+    void driver
+      .run([
+        step('stuck', (s) => {
+          signal = s;
+          return new Promise<void>(() => {});
+        }),
+        step('b', async () => void order.push('b')),
+      ])
+      .then((r) => (result = r));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(result).toBe('completed');
+    expect(order).toEqual(['b']);
+    expect(signal.aborted).toBe(true);
+    expect(views.at(-1)!.tasks.map((t) => t.state)).toEqual(['cancelled', 'done']);
+  });
+
   it('Cancel lets a finishing step finish and runs nothing further', async () => {
     const order: string[] = [];
     let finish!: () => void;

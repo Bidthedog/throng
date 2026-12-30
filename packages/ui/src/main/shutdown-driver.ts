@@ -9,6 +9,12 @@ export interface ShutdownStep extends ShutdownTaskSpec {
 export const CANCEL_WAIT_MS = 5000;
 
 /**
+ * The longest any one step may hold the close (#933). Every step has a shorter limit of its own, so this is reached only
+ * by one whose own limit failed; it is abandoned and the steps after it still run.
+ */
+export const STEP_LIMIT_MS = 20_000;
+
+/**
  * Runs the steps of one shutdown in order and makes them cancellable (067 FR-037, FR-038). Publishes a view on every
  * change. Cancel is ignored once {@link pointOfNoReturn} has been called.
  */
@@ -24,6 +30,7 @@ export class ShutdownDriver {
     private readonly cancelWaitMs: number = CANCEL_WAIT_MS,
     /** Records each step's start and end, so the log of a close that hung names the step it hung in. */
     private readonly log: (message: string) => void = () => {},
+    private readonly stepLimitMs: number = STEP_LIMIT_MS,
   ) {}
 
   get cancelled(): boolean {
@@ -63,21 +70,24 @@ export class ShutdownDriver {
     return this.cancelRequested ? 'cancelled' : 'completed';
   }
 
-  /** True when the step ended by itself, false when Cancel's wait ran out first. */
+  /** True when the step ended by itself, false when its limit, or Cancel's wait, ran out first. */
   private settle(step: ShutdownStep): Promise<boolean> {
     const controller = new AbortController();
     return new Promise<boolean>((resolve) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const done = (finished: boolean): void => {
-        if (timer !== undefined) clearTimeout(timer);
+        clearTimeout(timer);
+        clearTimeout(limit);
         this.onCancel = null;
         resolve(finished);
       };
+      const abandon = (): void => {
+        controller.abort();
+        done(false);
+      };
+      const limit = setTimeout(abandon, this.stepLimitMs);
       const startWait = (): void => {
-        timer = setTimeout(() => {
-          controller.abort();
-          done(false);
-        }, this.cancelWaitMs);
+        timer = setTimeout(abandon, this.cancelWaitMs);
       };
       this.onCancel = startWait;
       if (this.cancelRequested) startWait();

@@ -238,3 +238,23 @@ describe('067 a launch carrying a folder (FR-024, edge case: closing)', () => {
     expect(plain.legacy.request).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('#933 releasing the lock while a launch is still connected', () => {
+  it('releases it when a launch connected and then said nothing, so that launch cannot hold the quit open', async () => {
+    const namespace = freshNamespace();
+    const first = harness(namespace, 'C:/a/throng.exe');
+    expect(await first.guard.acquire()).toBe('primary');
+    const silent = connect(resolveIpcAddress(instanceLockName(namespace)));
+    silent.on('error', () => {});
+    try {
+      await new Promise<void>((resolve) => silent.once('connect', resolve));
+      const outcome = await Promise.race([
+        first.guard.release().then(() => 'released'),
+        new Promise<string>((resolve) => setTimeout(() => resolve('still held'), 3000)),
+      ]);
+      expect(outcome).toBe('released');
+    } finally {
+      silent.destroy();
+    }
+  });
+});

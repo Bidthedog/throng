@@ -72,7 +72,7 @@ export class ShutdownRun {
     });
   }
 
-  /** The running task was abandoned once Cancel's wait ran out. */
+  /** The running task was abandoned: its limit, or Cancel's wait, ran out. */
   abandon(index: number): void {
     this.states[index] = 'cancelled';
     this.currentIndex = -1;
