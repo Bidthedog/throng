@@ -23,6 +23,7 @@ export { parseStat, readProcTable, readArgv, readStartTicks, type ProcRow } from
 export { LinuxProcessIdentity } from './linux-process-identity.js';
 export { LinuxFileListCodec } from './linux-file-list-codec.js';
 export { LinuxFileManagerRegistration } from './linux-file-manager-registration.js';
+export { LinuxOsFileManager } from './linux-os-file-manager.js';
 export { LinuxFileAttributes } from './linux-file-attributes.js';
 export { LinuxOsPropertiesDialog } from './linux-os-properties-dialog.js';
 export { LinuxFileAccessInfo } from './linux-file-access-info.js';
