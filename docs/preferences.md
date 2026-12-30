@@ -461,7 +461,8 @@ In Preferences, **External programs** is one entry that opens the programs dialo
 inline.
 
 throng runs each program from the path shown there and from nowhere else: never by bare name, and never one found in
-the folder throng was started from or in a project folder. The dialog opens at start until you confirm it, and again
+the folder throng was started from or in a project folder. On Linux it can also start your desktop's default file manager
+to show a file; you choose that one in the desktop's settings, and throng never takes it from those folders either. The dialog opens at start until you confirm it, and again
 after an upgrade that adds a program. It opens "Thank you for choosing throng!" and lists each program in a group
 (Terminals, Version control, Files and folders, Fonts, System), in up to three columns that stack as the window
 narrows. Each entry shows the path throng found, or none, and one sentence beginning "Without it, " that says what

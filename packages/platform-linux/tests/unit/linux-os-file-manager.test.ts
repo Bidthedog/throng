@@ -61,6 +61,7 @@ function machine(m: Machine) {
   };
   const manager = new LinuxOsFileManager({
     gio,
+    find: (name) => `/usr/bin/${name}`,
     home: '/home/dev',
     env: { XDG_CURRENT_DESKTOP: m.desktop ?? 'ubuntu:GNOME' },
     readText: (path) => m.files?.[path] ?? null,
@@ -87,13 +88,13 @@ describe('reveal', () => {
   it('starts the default itself when no file manager is running', async () => {
     const m = machine({ app: DOLPHIN });
     expect(await m.manager.reveal('/work/a.txt')).toBe(true);
-    expect(m.launches).toEqual([['dolphin', '--select', 'file:///work/a.txt']]);
+    expect(m.launches).toEqual([['/usr/bin/dolphin', '--select', 'file:///work/a.txt']]);
   });
 
   it('shows the folder in a default that cannot be asked to select', async () => {
     const m = machine({ app: THUNAR, starts: '/usr/bin/nautilus' });
     expect(await m.manager.reveal('/work/a.txt')).toBe(true);
-    expect(m.launches).toEqual([['thunar', '', 'file:///work']]);
+    expect(m.launches).toEqual([['/usr/bin/thunar', '', 'file:///work']]);
   });
 
   it('keeps the selection for such a default when it is the one the OS would use', async () => {

@@ -15,6 +15,9 @@ export interface NodeProgramDetectionOptions {
   readonly isProgramAsync?: (absPath: string) => Promise<boolean>;
 }
 
+/** What a search needs of a program. */
+export type ProgramToFind = Pick<ExternalProgram, 'candidates' | 'searchName'>;
+
 /** Windows looks a bare name up with these extensions only; a script on the search path is not a program to run. */
 const WINDOWS_EXTENSIONS = ['.exe', '.com'] as const;
 
@@ -72,18 +75,18 @@ export class NodeProgramDetection implements ProgramDetection {
     this.isProgramAsync = options.isProgramAsync ?? (options.isProgram ? (abs) => Promise.resolve(this.isProgram(abs)) : (abs) => isRunnableFileAsync(options.os, abs));
   }
 
-  detect(entry: ExternalProgram, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): string | null {
+  detect(entry: ProgramToFind, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): string | null {
     for (const file of this.places(entry, skip)) if (this.isProgram(file)) return file;
     return null;
   }
 
-  async detectAsync(entry: ExternalProgram, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): Promise<string | null> {
+  async detectAsync(entry: ProgramToFind, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): Promise<string | null> {
     for (const file of this.places(entry, skip)) if (await this.isProgramAsync(file)) return file;
     return null;
   }
 
   /** Where to look, in order: the system candidates, then the absolute search-path entries; the skipped folders left out. */
-  private places(entry: ExternalProgram, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): string[] {
+  private places(entry: ProgramToFind, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): string[] {
     const skipped = [skip.launchDir, ...skip.projectRoots].filter((d) => d.length > 0).map((d) => this.normal(d));
     const allowed = (file: string): boolean => {
       const n = this.normal(file);

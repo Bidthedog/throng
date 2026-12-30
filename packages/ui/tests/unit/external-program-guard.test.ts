@@ -18,7 +18,7 @@ const START_NAMES = ['spawn', 'spawnSync', 'execFile', 'execFileSync', 'execSync
 /** `const run = promisify(execFile)` makes `run(...)` a start too. */
 const PROMISIFIED = /const\s+(\w+)\s*=\s*promisify\(\s*(?:execFile|spawn)\s*\)/g;
 const startCall = (aliases: readonly string[]): RegExp =>
-  new RegExp(`((?:^|[^.\\w$])(?:${[...START_NAMES, ...aliases].join('|')})|this\\.exec)\\(\\s*([^,)\\n]+)`, 'g');
+  new RegExp(`((?:^|[^.\\w$])(?:${[...START_NAMES, ...aliases].join('|')})|this\\.exec|this\\.gio\\.launch)\\(\\s*([^,)\\n]+)`, 'g');
 const PROGRAM_OK = /^(process\.execPath|execPath|nodeExe|resolved\.path|this\.resolved\.path)$/;
 
 /**
@@ -26,10 +26,13 @@ const PROGRAM_OK = /^(process\.execPath|execPath|nodeExe|resolved\.path|this\.re
  * - `entry`: main.ts forks throng's own resource collector script on the throng runtime.
  * - `file` in main.ts: the restart's `spawnDetached`, which only ever receives the confirmed `sh` path that
  *   restart-installed-copy.ts resolves (its own test pins that a missing or unset `sh` starts nothing).
+ * - `program` in linux-os-file-manager.ts: the user's default file manager, by the absolute path its `programOf` finds
+ *   outside the launch folder and every opened project (linux-reveal.contract.test.ts pins that).
  */
 const NAMED_EXCEPTIONS: readonly { file: string; program: string }[] = [
   { file: 'packages/ui/src/main/main.ts', program: 'entry' },
   { file: 'packages/ui/src/main/main.ts', program: 'file' },
+  { file: 'packages/platform-linux/src/linux-os-file-manager.ts', program: 'program' },
 ];
 
 /**
