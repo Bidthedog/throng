@@ -8,10 +8,10 @@ import type { OsPickRequest } from '@throng/core';
 import { LinuxOsFileManager } from '../../src/linux-os-file-manager.js';
 import type { DbusCall, FolderApp, Gio } from '../../src/linux-gio.js';
 
-const DOLPHIN: FolderApp = { id: 'org.kde.dolphin.desktop', executable: 'dolphin', categories: ['Qt', 'KDE', 'FileManager'] };
-const NAUTILUS: FolderApp = { id: 'org.gnome.Nautilus.desktop', executable: '/usr/bin/nautilus', categories: ['GNOME', 'FileManager'] };
-const THUNAR: FolderApp = { id: 'thunar.desktop', executable: 'thunar', categories: ['GTK', 'FileManager'] };
-const CODE: FolderApp = { id: 'code.desktop', executable: '/usr/share/code/code', categories: ['Development', 'IDE'] };
+const DOLPHIN: FolderApp = { id: 'org.kde.dolphin.desktop', executable: 'dolphin', args: '%u', terminal: false, categories: ['Qt', 'KDE', 'FileManager'] };
+const NAUTILUS: FolderApp = { id: 'org.gnome.Nautilus.desktop', executable: '/usr/bin/nautilus', args: '--new-window %U', terminal: false, categories: ['GNOME', 'FileManager'] };
+const THUNAR: FolderApp = { id: 'thunar.desktop', executable: 'thunar', args: '%U', terminal: false, categories: ['GTK', 'FileManager'] };
+const CODE: FolderApp = { id: 'code.desktop', executable: '/usr/share/code/code', args: '%F', terminal: false, categories: ['Development', 'IDE'] };
 
 const portalFile = (name: string, interfaces = 'org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.Print'): string =>
   `[portal]\nDBusName=org.freedesktop.impl.portal.desktop.${name}\nInterfaces=${interfaces}\n`;
@@ -94,7 +94,7 @@ describe('reveal', () => {
   it('shows the folder in a default that cannot be asked to select', async () => {
     const m = machine({ app: THUNAR, starts: '/usr/bin/nautilus' });
     expect(await m.manager.reveal('/work/a.txt')).toBe(true);
-    expect(m.launches).toEqual([['/usr/bin/thunar', '', 'file:///work']]);
+    expect(m.launches).toEqual([['/usr/bin/thunar', '%U', 'file:///work']]);
   });
 
   it('keeps the selection for such a default when it is the one the OS would use', async () => {

@@ -48,7 +48,8 @@ The middle mouse button pastes nothing anywhere in throng, terminals included, u
   it. To raise the limit: `sudo sysctl fs.inotify.max_user_watches=524288`.
 - throng uses your default file manager to show a file and to open a folder. That is the program registered for folders:
   `xdg-mime query default inode/directory` names it, and `xdg-mime default org.kde.dolphin.desktop inode/directory` sets it
-  to Dolphin. Dolphin and GNOME Files select the file; some others may open only its folder.
+  to Dolphin. Dolphin and GNOME Files select the file; some others may open only its folder. A default that runs in a
+  terminal, such as ranger, cannot show a file for throng, so your desktop's own choice does.
 - The dialogs for choosing a folder or a file, and for saving, match your default file manager when its own are installed.
   For Dolphin on a desktop other than Plasma, install `xdg-desktop-portal-kde`; GNOME Files uses `xdg-desktop-portal-gnome`,
   and Nemo, Caja and Thunar use `xdg-desktop-portal-gtk`. Otherwise you get your desktop's own dialog.
