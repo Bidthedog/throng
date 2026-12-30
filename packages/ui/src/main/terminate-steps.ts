@@ -1,4 +1,4 @@
-import { RpcTimeoutError } from './daemon-client.js';
+import { RpcTimeoutError, type DaemonClient } from './daemon-client.js';
 import type { ShutdownStep } from './shutdown-driver.js';
 import { UNLOAD_RPC_TIMEOUT_MS } from './terminal-ipc.js';
 import { DEFAULT_PING_TIMEOUT_MS } from './ui-settings.js';
@@ -11,6 +11,11 @@ export interface TerminalToEnd {
 
 /** Send `terminal.killAll` with these params, waiting at most `timeoutMs` for the answer. */
 export type EndTerminals = (params: Record<string, unknown>, timeoutMs: number) => Promise<unknown>;
+
+/** Sent even while the daemon cannot be reached: one that is only stalled still ends the terminals once it goes on. */
+export const endTerminalsThrough =
+  (daemon: DaemonClient): EndTerminals =>
+  (params, timeoutMs) => daemon.call('terminal.killAll', params, timeoutMs, { evenWhenDown: true });
 
 /**
  * Terminate all, as steps. Each project's terminals end in turn, then a sweep ends whatever is left, because

@@ -206,7 +206,7 @@ import { FilesService } from './files-service.js';
 import { FileClipboardService } from './file-clipboard.js';
 import { finishClosing } from './finish-closing.js';
 import { ShutdownDriver, type ShutdownStep } from './shutdown-driver.js';
-import { terminateSteps, type EndTerminals } from './terminate-steps.js';
+import { endTerminalsThrough, terminateSteps } from './terminate-steps.js';
 import { FormHistoryService } from './form-history-service.js';
 import { NotificationStore } from './notification-store.js';
 import { createNotificationsEvents, registerNotificationsIpc } from './notifications-ipc.js';
@@ -3560,7 +3560,6 @@ if (isPrimaryInstance)
     expectedMs: 300,
     run: () => drainAllWindows(),
   };
-  const endTerminals: EndTerminals = (params, timeoutMs) => daemonClient.call('terminal.killAll', params, timeoutMs);
   const publishShutdown = (view: ShutdownView): void => {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('throng:appClose:progress', view);
   };
@@ -3747,7 +3746,7 @@ if (isPrimaryInstance)
         // 051 FR-015a (R8): nothing may be left behind, so an end that fails is forced; each call
         // settles within two end limits, which the 2 s default budget cannot cover. A failed step
         // still allows the close (the driver logs it).
-        steps.push(...terminateSteps((await runningTerminals()) ?? [], endTerminals));
+        steps.push(...terminateSteps((await runningTerminals()) ?? [], endTerminalsThrough(daemonClient)));
       }
       // BOTH exits drain — 'terminate' and 'leave' alike. These are the paths that survive
       // by ACCIDENT today, the prompt having detained the user past the debounce, and a fix
