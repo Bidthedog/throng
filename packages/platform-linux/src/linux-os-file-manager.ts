@@ -136,10 +136,14 @@ export class LinuxOsFileManager implements IOsFileManager {
     }
   }
 
-  /** The registered default, if it is a file manager: an editor can register itself for folders too. */
+  /**
+   * The registered default, if it is a file manager: an editor can register itself for folders too. Nemo's and Caja's own
+   * entries do not say they are one, so a program throng knows is taken by its name.
+   */
   private defaultFileManager(): FolderApp | null {
     const app = this.gio.defaultFolderApp();
-    return app !== null && app.categories.includes('FileManager') ? app : null;
+    if (app === null) return null;
+    return app.categories.includes('FileManager') || Object.hasOwn(DIALOG_OF, programName(app.executable)) ? app : null;
   }
 
   /**

@@ -11,6 +11,7 @@ import type { DbusCall, FolderApp, Gio } from '../../src/linux-gio.js';
 const DOLPHIN: FolderApp = { id: 'org.kde.dolphin.desktop', executable: 'dolphin', args: '%u', terminal: false, categories: ['Qt', 'KDE', 'FileManager'] };
 const NAUTILUS: FolderApp = { id: 'org.gnome.Nautilus.desktop', executable: '/usr/bin/nautilus', args: '--new-window %U', terminal: false, categories: ['GNOME', 'FileManager'] };
 const THUNAR: FolderApp = { id: 'thunar.desktop', executable: 'thunar', args: '%U', terminal: false, categories: ['GTK', 'FileManager'] };
+const NEMO: FolderApp = { id: 'nemo.desktop', executable: 'nemo', args: '%U', terminal: false, categories: ['GNOME', 'GTK', 'Utility', 'Core'] };
 const CODE: FolderApp = { id: 'code.desktop', executable: '/usr/share/code/code', args: '%F', terminal: false, categories: ['Development', 'IDE'] };
 
 const portalFile = (name: string, interfaces = 'org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.Print'): string =>
@@ -132,6 +133,12 @@ describe('the dialogs', () => {
     expect(call?.args).toContain("'current_name': <'it\\'s.pdf'>");
     expect(call?.args).toContain("'filters': <@a(sa(us)) [('PDF', [(uint32 0, '*.pdf')])]>");
     expect(call?.args).not.toContain('choices');
+  });
+
+  it('asks GTK\'s for Nemo, whose entry does not say it is a file manager', async () => {
+    const m = machine({ app: NEMO, files: GNOME_DESKTOP });
+    expect(await m.manager.pick(FOLDER)).toEqual({ path: '/work/chosen' });
+    expect(m.dialogs()[0]?.bus).toBe('org.freedesktop.impl.portal.desktop.gtk');
   });
 
   it('leaves it to the desktop when no matching dialog is installed', async () => {
