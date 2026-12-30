@@ -23,8 +23,12 @@ const POLL_MS = 40;
 export interface FolderApp {
   /** `org.kde.dolphin.desktop` */
   readonly id: string;
-  /** As its desktop entry names it: often a bare name. */
+  /** The program its desktop entry starts: often a bare name, and not always the file manager itself. */
   readonly executable: string;
+  /** What follows the program in the entry's command, quoting and field codes (`%U`) included. */
+  readonly args: string;
+  /** Whether it runs in a terminal. */
+  readonly terminal: boolean;
   readonly categories: readonly string[];
 }
 
@@ -44,8 +48,22 @@ export interface Gio {
   defaultFolderApp(): FolderApp | null;
   /** The reply's values, or null when the call failed. */
   call(request: DbusCall): Promise<readonly unknown[] | null>;
-  /** Starts `executable flag <uri>`, `executable` being an absolute path, the way the desktop starts a program from its menu. */
-  launch(executable: string, flag: string, uri: string): boolean;
+  /**
+   * Starts `executable`, an absolute path, on `uri`, the way the desktop starts a program from its menu. `args` is read
+   * as a desktop entry's command is; the file goes where its field code is, or last when it has none.
+   */
+  launch(executable: string, args: string, uri: string): boolean;
+}
+
+/**
+ * A desktop entry's command as its program and the rest. GIO's own answer for the program stops at the first space, inside
+ * quotes too.
+ */
+function splitCommand(command: string): { executable: string; args: string } | null {
+  const first = /^\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|((?:[^\s"'\\]|\\.)+))(?=\s|$)/.exec(command);
+  if (first === null) return null;
+  const executable = first[2] ?? (first[1] ?? first[3] ?? '').replace(/\\(.)/g, '$1');
+  return executable === '' ? null : { executable, args: command.slice(first[0].length).trim() };
 }
 
 type Native = (...args: unknown[]) => unknown;
@@ -68,7 +86,8 @@ function bind() {
     readyPointer: koffi.pointer(ready),
     defaultFor: gio.func('void *g_app_info_get_default_for_type(const char *type, int uris)'),
     appId: gio.func('const char *g_app_info_get_id(void *app)'),
-    appExecutable: gio.func('const char *g_app_info_get_executable(void *app)'),
+    appCommand: gio.func('const char *g_app_info_get_commandline(void *app)'),
+    appBoolean: gio.func('int g_desktop_app_info_get_boolean(void *app, const char *key)'),
     appCategories: gio.func('const char *g_desktop_app_info_get_categories(void *app)'),
     appFrom: gio.func('void *g_app_info_create_from_commandline(const char *command, const char *name, int flags, void *error)'),
     appLaunch: gio.func('int g_app_info_launch_uris(void *app, void *uris, void *context, void *error)'),
@@ -154,19 +173,20 @@ export class LinuxGio implements Gio {
     if (!n || !app) return null;
     try {
       const id = n.appId(app) as string | null;
-      const executable = n.appExecutable(app) as string | null;
-      if (!id || !executable) return null;
+      const command = splitCommand((n.appCommand(app) as string | null) ?? '');
+      if (!id || !command) return null;
       const categories = ((n.appCategories(app) as string | null) ?? '').split(';').filter((c) => c !== '');
-      return { id, executable, categories };
+      return { id, ...command, terminal: Number(n.appBoolean(app, 'Terminal')) !== 0, categories };
     } finally {
       n.unrefObject(app);
     }
   }
 
-  launch(executable: string, flag: string, uri: string): boolean {
+  launch(executable: string, args: string, uri: string): boolean {
     const n = native();
     if (!n) return false;
-    const app = n.appFrom(`'${executable.replaceAll("'", "'\\''")}' ${flag} %u`, null, G_APP_INFO_CREATE_SUPPORTS_URIS, null);
+    // GIO adds a `%u` of its own after the arguments; it expands to nothing once an earlier code has taken the file.
+    const app = n.appFrom(`'${executable.replaceAll("'", "'\\''")}' ${args}`, null, G_APP_INFO_CREATE_SUPPORTS_URIS, null);
     if (!app) return false;
     const text = n.strdup(uri);
     const list = n.listAppend(null, text);

@@ -102,6 +102,9 @@ export class LinuxOsFileManager implements IOsFileManager {
       if (program === null) return false;
       const name = programName(program);
       const flag = SELECT_FLAG[name];
+      // Which terminal to open it in is a question the desktop has no one answer to, and `env` would look the file manager
+      // up in every folder of the search path itself.
+      if (flag === undefined && (app.terminal || name === 'env')) return false;
       let holder = await this.holder();
       if (holder === null && flag === undefined) {
         // Reveal would start one of the installed programs; see which, rather than guess.
@@ -110,8 +113,9 @@ export class LinuxOsFileManager implements IOsFileManager {
       }
       if (holder === name) return false;
       if (flag !== undefined) return this.gio.launch(program, flag, pathToFileURL(path).href);
-      // No known way to ask this program for a selection, so its folder is shown by the program the user chose.
-      return holder !== null && this.gio.launch(program, '', pathToFileURL(dirname(path)).href);
+      // No known way to ask this program for a selection, so its folder is shown by the program the user chose, started with
+      // the entry's own arguments: the program can be one that starts the file manager, as `flatpak run` does.
+      return holder !== null && this.gio.launch(program, app.args, pathToFileURL(dirname(path)).href);
     } catch (error) {
       logCaught('linux-os-file-manager: reveal in the default file manager', error);
       return false;

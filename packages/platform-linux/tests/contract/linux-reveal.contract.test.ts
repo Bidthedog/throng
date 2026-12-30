@@ -93,4 +93,22 @@ describe.skipIf(!onLinux)('LinuxOsFileManager.reveal against real desktop entrie
     const r = reveal({ entry: DOLPHIN, programs: ['project/bin/dolphin'], path: './bin:$ROOT/project/bin:$ROOT/programs' });
     expect(r).toMatchObject({ taken: false, ran: null });
   });
+
+  it.each([
+    ['another program that starts it', () => 'Exec=launcher run --command=files org.example.Files @@u %u @@', 'launcher', ['run', '--command=files', 'org.example.Files', '@@u', '$FOLDER', '@@']],
+    ['options of its own', () => 'Exec=files -title "My files" %U', 'files', ['-title', 'My files', '$FOLDER']],
+    ['a quoted path', (root: string) => `Exec="${root}/programs/my files" %U`, 'my files', ['$FOLDER']],
+  ] as const)('shows the folder with the whole command of an entry that has %s', (_name, exec, program, args) => {
+    const r = reveal({ entry: (root) => `${exec(root)}\nCategories=FileManager;`, programs: [`programs/${program}`], path: '$ROOT/programs' });
+    const folder = join(r.root, 'project/src');
+    expect(r).toMatchObject({ taken: true, ran: [`programs/${program}`, ...args.map((a) => (a === '$FOLDER' ? folder : a))] });
+  });
+
+  it.each([
+    ['needs a terminal', 'Exec=ranger\nTerminal=true\nCategories=ConsoleOnly;System;FileTools;FileManager'],
+    ['is looked up by `env`', 'Exec=/usr/bin/env LANG=C ranger %U\nCategories=FileManager;'],
+  ])('leaves a file manager that %s to the OS', (_name, entry) => {
+    const r = reveal({ entry: () => entry, programs: ['programs/ranger'], path: '$ROOT/programs' });
+    expect(r).toMatchObject({ taken: false, ran: null });
+  });
 });

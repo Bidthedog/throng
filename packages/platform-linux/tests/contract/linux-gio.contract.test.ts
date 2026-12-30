@@ -47,7 +47,7 @@ describe.skipIf(!onLinux)('LinuxGio on a private bus (#932)', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
   it('reads the program registered for folders', () => {
-    expect(answer.app).toEqual({ id: 'test-files.desktop', executable: '/bin/true', categories: ['GTK', 'FileManager'] });
+    expect(answer.app).toEqual({ id: 'test-files.desktop', executable: '/bin/true', args: '%U', terminal: false, categories: ['GTK', 'FileManager'] });
   });
 
   it('answers calls made side by side with their own replies, and a failed one with null', () => {
