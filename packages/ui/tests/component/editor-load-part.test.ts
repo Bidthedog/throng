@@ -5,7 +5,7 @@
  */
 import { act, cleanup, waitFor } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { collectPanels, type Panel } from '@throng/core';
 import { mountEditor } from './helpers/mount-editor.js';
 import { useWorkspace } from '../../src/renderer/state/workspace-store.js';
@@ -23,9 +23,12 @@ function Live(): ReactElement | null {
   return panel ? createElement(PanelBody, { panel, tabId: 't1', onDestroy: () => undefined }) : null;
 }
 
+// The clock also runs by itself, so `waitFor` and the editor's own timers work; the test skips only the bar's delay.
+beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => {
   cleanup();
   __resetProjectLoads();
+  vi.useRealTimers();
 });
 
 it('ends the load once everything else is loaded', async () => {
@@ -39,7 +42,7 @@ it('ends the load once everything else is loaded', async () => {
   });
   await waitFor(() => expect(document.querySelector('.cm-content')).not.toBeNull());
   await waitFor(() => expect(document.querySelector('[data-testid^="editor-skeleton"]')).toBeNull());
-  await act(() => new Promise((r) => setTimeout(r, LOAD_SHOW_DELAY_MS + 50)));
+  await act(() => vi.advanceTimersByTimeAsync(LOAD_SHOW_DELAY_MS));
   expect(showing.has(PROJECT), 'the load this is about was not under way').toBe(true);
 
   await act(() => harness.openFile({ text: 'x', version: 2, absPath: 'C:/proj/a.ts' }));

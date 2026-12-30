@@ -79,27 +79,27 @@ const percent = (id: string): number => Number(progress(id)?.querySelector('[rol
 const pass = (ms: number): Promise<void> => act(() => vi.advanceTimersByTimeAsync(ms));
 const open = (id: string): Promise<void> => act(async () => void store.switchProject(id));
 
-beforeEach(async () => {
-  vi.useFakeTimers();
-  layouts = {};
-  refuseSwitch = false;
-  filesReady = false;
-  panels = [];
-  const wrap = [NotificationProvider, ConfirmProvider, ContextMenuProvider].reduceRight<ReactNode>(
-    (node, Provider) => createElement(Provider as never, null, node),
-    createElement(ProjectsProvider, { client: new ProjectsClient(bridge), children: createElement(App) }),
-  );
-  render(wrap as ReactElement);
-  await pass(0);
-});
-
-afterEach(() => {
-  cleanup();
-  __resetProjectLoads();
-  vi.useRealTimers();
-});
-
 describe('a project’s row while it loads', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    layouts = {};
+    refuseSwitch = false;
+    filesReady = false;
+    panels = [];
+    const wrap = [NotificationProvider, ConfirmProvider, ContextMenuProvider].reduceRight<ReactNode>(
+      (node, Provider) => createElement(Provider as never, null, node),
+      createElement(ProjectsProvider, { client: new ProjectsClient(bridge), children: createElement(App) }),
+    );
+    render(wrap as ReactElement);
+    await pass(0);
+  });
+
+  afterEach(() => {
+    cleanup();
+    __resetProjectLoads();
+    vi.useRealTimers();
+  });
+
   it('keeps its path for a load that is over within the delay', async () => {
     filesReady = true;
     await open('a');
