@@ -336,6 +336,7 @@ export class ExternalProgramsService {
     for (const id of input.denied) if (!known.has(id)) throw new Error(`Unknown external program: ${id}`);
     const settings = this.deps.readSettings();
     await this.prepare();
+    if (input.detected) await this.refuseSkipped(input.paths, input.detected, settings);
     const shown = new Map(this.state().unconfirmed.map((p) => [p.id, p]));
     const paths = { ...settings.paths, ...input.paths };
     const autoEmpty = new Set(settings.autoEmpty);
@@ -360,6 +361,23 @@ export class ExternalProgramsService {
     await this.deps.seen?.write('seen');
     this.pending = null;
     await this.prepare(); // the list is worked out again off the thread, never by a search on UI main
+  }
+
+  /**
+   * Refuses a path the dialog offered that a search would leave out by now: its folder became a project while the dialog
+   * was open. A path the user typed or chose, or one already stored, is theirs to keep.
+   */
+  private async refuseSkipped(
+    paths: Readonly<Record<string, string>>,
+    detected: Readonly<Record<string, string | null>>,
+    settings: ExternalProgramsSettings,
+  ): Promise<void> {
+    const skip = this.deps.skip();
+    if (skip === null) return;
+    const offered = programsForPlatform(this.deps.platform).filter((p) => paths[p.id] && paths[p.id] === detected[p.id] && paths[p.id] !== settings.paths[p.id]);
+    const found = await Promise.all(offered.map((p) => this.look(p, skip)));
+    const gone = offered.filter((p, i) => found[i] !== paths[p.id]).map((p) => p.id);
+    if (gone.length > 0) throw new Error(`No longer found where the dialog offered it: ${gone.join(', ')}.`);
   }
 
   /** The stored path for `id`, checked; never anything else (FR-014, FR-014d). */

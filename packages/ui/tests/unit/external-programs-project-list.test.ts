@@ -63,7 +63,7 @@ describe('a program in a project folder', () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(detectAsync).not.toHaveBeenCalled();
     world.roots = ['/repo'];
-    expect(list.given()).toBe(false);
+    expect(list.given([])).toBe(false);
     await ready;
     expect(detectAsync).toHaveBeenCalled();
     expect(offered()).toEqual([]);
@@ -78,10 +78,10 @@ describe('a project list that does not come', () => {
     expect(detectAsync).not.toHaveBeenCalled();
     expect(offered()).toEqual([]);
     world.roots = ['/other'];
-    expect(list.given()).toBe(true);
+    expect(list.given([])).toBe(true);
     await service.prepareForDialog();
     expect(offered()).toContain('/repo/bin/git');
-    expect(list.given()).toBe(false);
+    expect(list.given([])).toBe(false);
   });
 });
 
@@ -117,7 +117,7 @@ describe('what the dialog showed, when main has found other programs since', () 
     await service.prepareForDialog();
     const rows = service.state().unconfirmed;
     expect(new Set(rows.map((p) => p.detected))).toEqual(new Set([null]));
-    list.given();
+    list.given([]);
     await service.prepareForDialog(); // the windows are told, and ask; the dialog on screen keeps its rows
     await service.confirm(untouched(rows));
     expect(service.state().unconfirmed.map((p) => p.id)).toEqual(IDS);
@@ -126,7 +126,7 @@ describe('what the dialog showed, when main has found other programs since', () 
   it('takes a path the user cleared as their choice', async () => {
     const list = new FirstProjectList(1);
     const { service, stored } = firstStart(list);
-    list.given();
+    list.given([]);
     await service.prepareForDialog();
     const shown = untouched(service.state().unconfirmed);
     await service.confirm({ ...shown, paths: { ...shown.paths, git: '' } });
@@ -136,6 +136,17 @@ describe('what the dialog showed, when main has found other programs since', () 
 });
 
 describe('a program whose folder becomes a project while the dialog is open', () => {
+  it('is not stored from the path the dialog offered', async () => {
+    const { service, world, offered } = build('seen');
+    await service.prepareForDialog();
+    const rows = service.state().unconfirmed;
+    expect(rows.map((p) => p.detected)).toEqual(['/repo/bin/git']);
+    world.roots = ['/repo'];
+    await service.confirm(untouched(rows)).catch(() => undefined);
+    expect(service.resolve('git')).toMatchObject({ kind: 'notSet' });
+    expect(offered()).toEqual([]);
+  });
+
   it('does not keep the terminals waiting when it was the only one to confirm', async () => {
     const { service, world } = build('seen');
     let started = false;
@@ -148,4 +159,12 @@ describe('a program whose folder becomes a project while the dialog is open', ()
     expect(service.state().unconfirmed).toEqual([]);
     await vi.waitFor(() => expect(started).toBe(true));
   });
+});
+
+it('has the windows ask again when the projects change, and not when the same ones are listed again', () => {
+  const list = new FirstProjectList();
+  expect(list.given(['/a', '/b'])).toBe(false);
+  expect(list.given(['/b', '/a'])).toBe(false);
+  expect(list.given(['/a', '/b', '/repo'])).toBe(true);
+  expect(list.given(['/a', '/b', '/repo'])).toBe(false);
 });

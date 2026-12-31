@@ -8,6 +8,8 @@ const LIMIT_MS = 5000;
 export class FirstProjectList {
   private known = false;
   private gaveUp = false;
+  /** The project folders last listed. */
+  private roots = '';
   private arrived: () => void = () => undefined;
   private readonly settled: Promise<void>;
 
@@ -33,9 +35,15 @@ export class FirstProjectList {
     return this.settled;
   }
 
-  /** Main has a list. True when it is the first and a caller may already have gone on without it. */
-  given(): boolean {
-    if (this.known) return false;
+  /**
+   * Main has a list, of the projects in `roots`. True when the windows were told about the programs without it: they gave
+   * up waiting for the first one, or this one has other folders than the last.
+   */
+  given(roots: readonly string[]): boolean {
+    const now = JSON.stringify([...roots].sort());
+    const changed = now !== this.roots;
+    this.roots = now;
+    if (this.known) return changed;
     this.known = true;
     this.arrived();
     return this.gaveUp;
