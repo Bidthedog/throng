@@ -12,7 +12,7 @@ import type { Gio } from '../../src/linux-gio.js';
  * A project folder on a mount whose server has gone. A synchronous call on it holds the whole process, and an
  * asynchronous one never settles and keeps its thread; both are stood in for here, since a test cannot make such a mount.
  */
-const mount = vi.hoisted(() => ({ heldTheProcess: false, asked: [] as string[], unanswered: [] as string[], answer: [] as (() => void)[] }));
+const mount = vi.hoisted(() => ({ heldTheProcess: false, asked: [] as string[], unanswered: [] as string[], answer: [] as (() => void)[], failing: '' }));
 const isGone = (path: unknown): boolean => String(path).startsWith('/gone');
 
 vi.mock('node:fs', async (original) => {
@@ -28,6 +28,7 @@ vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
   const realpath = (path: string): Promise<string> => {
     mount.asked.push(path);
+    if (path === mount.failing) return Promise.reject(Object.assign(new Error('EIO'), { code: 'EIO' }));
     if (!isGone(path)) return fs.realpath(path);
     mount.unanswered.push(path);
     return new Promise((resolve) => mount.answer.push(() => resolve(path)));
@@ -60,7 +61,7 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder that doe
   afterEach(async () => {
     for (const answer of mount.answer.splice(0)) answer();
     await new Promise((resolve) => setImmediate(resolve));
-    Object.assign(mount, { heldTheProcess: false, asked: [], unanswered: [] });
+    Object.assign(mount, { heldTheProcess: false, asked: [], unanswered: [], failing: '' });
     vi.useRealTimers();
     rmSync(bin, { recursive: true, force: true });
   });
@@ -110,6 +111,17 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder that doe
     expect(await within30s(search(all))).toBe(join(bin, 'git'));
     // Both folders are late by now, so no other is asked.
     expect(await within30s(search(all))).toBe(join(bin, 'git'));
+  });
+
+  it('is taken to lead where it last did when it answers with an error, then and in later searches', async () => {
+    const { project, detection } = linkedProject();
+    const search = (projectRoots: string[]): Promise<string | null> => detection.detectAsync({ searchName: 'git', candidates: [] }, { launchDir: '', projectRoots });
+    expect(await within30s(search([project]))).toBe(join(bin, 'git'));
+    mount.failing = project;
+    expect(await within30s(search([project]))).toBe(join(bin, 'git'));
+    mount.failing = '';
+    // Two others are late, so this one is not asked again.
+    expect(await within30s(search(['/gone/a', '/gone/b', project]))).toBe(join(bin, 'git'));
   });
 
   it('leaves threads free for other files, however many such folders and searches there are', async () => {

@@ -71,14 +71,16 @@ function realPath(path: string): string {
   }
 }
 
-async function realPathAsync(path: string): Promise<string> {
+async function realPathOrNull(path: string): Promise<string | null> {
   try {
     return await realpath(path);
   } catch (error) {
     logUnreadableCandidate(error);
-    return path;
+    return null;
   }
 }
+
+const realPathAsync = async (path: string): Promise<string> => (await realPathOrNull(path)) ?? path;
 
 /** An ordinary file or folder is not a link: EINVAL, or UNKNOWN for a Windows app alias, which Node cannot read as one. */
 function logUnreadableLink(error: unknown): void {
@@ -149,18 +151,18 @@ const lastKnown = new Map<string, string>();
 
 /**
  * {@link realPathAsync} for a folder nothing has read yet, such as the root of a project that is not open. One that
- * does not answer in time is taken to lead where it last did, or compared as written when it never answered, and is
- * not asked again until it has answered.
+ * answers with an error, or not in time, is taken to lead where it last did, or compared as written when it never said.
+ * A late one is not asked again until it has answered.
  */
 async function realSkippedFolder(dir: string): Promise<string> {
   if (late.has(dir) || late.size >= MAX_LATE) return lastKnown.get(dir) ?? dir;
   let answer = resolving.get(dir);
   if (answer === undefined) {
-    answer = realPathAsync(dir).then((real) => {
+    answer = realPathOrNull(dir).then((real) => {
       resolving.delete(dir);
       late.delete(dir);
-      lastKnown.set(dir, real);
-      return real;
+      if (real !== null) lastKnown.set(dir, real);
+      return lastKnown.get(dir) ?? dir;
     });
     resolving.set(dir, answer);
   }
