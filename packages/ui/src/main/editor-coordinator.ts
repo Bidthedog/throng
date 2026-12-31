@@ -1975,7 +1975,7 @@ export class EditorCoordinator {
       deleted: false,
       dirty: doc.authority.dirty,
     });
-    if (res.text !== doc.authority.text && !doc.diskChanged) {
+    if (res.text !== doc.authority.text && !this.holdsPartWritten(doc, res.text) && !doc.diskChanged) {
       doc.diskChanged = true;
       this.relay({ panelId: doc.panelId, externalChange: true });
     }
@@ -2685,6 +2685,13 @@ export class EditorCoordinator {
     this.notifyAfterMutation(doc, false);
   }
 
+  /** Whether `text`, just read from the file, is what a failed save left there: the user has been told of that. */
+  private holdsPartWritten(doc: CoordDoc, text: string): boolean {
+    if (!doc.partWritten || (doc.partWritten.text ?? text) !== text) return false;
+    doc.partWritten.text = text;
+    return true;
+  }
+
   /**
    * 050 FR-036 (amended) — saving a moved-out document.
    *
@@ -3197,10 +3204,7 @@ export class EditorCoordinator {
       doc.diskChanged = false; // matches our buffer (incl. our own save) — no diff
       return;
     }
-    if (doc.partWritten && (doc.partWritten.text ?? res.text) === res.text) {
-      doc.partWritten.text = res.text; // what the failed save left, which the user has been told of
-      return;
-    }
+    if (this.holdsPartWritten(doc, res.text)) return;
     if (!doc.authority.dirty) {
       // Clean editor: adopt the external content (live reload), stay clean.
       //
