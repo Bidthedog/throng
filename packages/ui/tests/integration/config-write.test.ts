@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_SETTINGS, THRONG_THEME, type IConfigSettings } from '@throng/core';
-import { watchStarted, NOTHING_TO_PROTECT } from '@throng/core/testing';
+import { NOTHING_TO_PROTECT } from '@throng/core/testing';
 import { FileConfigStore } from '../../src/main/config-store.js';
 import { writeConfigDoc } from '../../src/main/config-write-ipc.js';
 import { readConfigPayload, startConfigWatcher, type ConfigPayload } from '../../src/main/config-watcher.js';
@@ -69,12 +69,15 @@ describe('config.write — writeConfigDoc', () => {
       broadcast: (p) => broadcasts.push(p),
     });
     try {
-      // The write must land after the watch is live: on a loaded hosted Mac, libuv's FSEvents stream starts an instant
-      // after watch() returns, and a write inside that instant is never reported.
-      await watchStarted();
-      const next = { ...DEFAULT_APP_SETTINGS, appearance: { theme: 'cyberpunk' } };
-      await writeConfigDoc(store, { kind: 'settings' }, JSON.stringify(next));
-      await waitFor(() => broadcasts.some((p) => p.settings.appearance.theme === 'cyberpunk'));
+      // The write must land after the watch is live: on a loaded hosted Mac, libuv's FSEvents stream starts some time
+      // after watch() returns, and a write before that is never reported. Nothing says when it has started, so the same
+      // write is made again until it is seen.
+      const next = JSON.stringify({ ...DEFAULT_APP_SETTINGS, appearance: { theme: 'cyberpunk' } });
+      const seen = (): boolean => broadcasts.some((p) => p.settings.appearance.theme === 'cyberpunk');
+      for (let tries = 0; !seen() && tries < 10; tries += 1) {
+        await writeConfigDoc(store, { kind: 'settings' }, next);
+        await waitFor(seen, 1000).catch(() => undefined);
+      }
       expect(broadcasts.at(-1)?.settings.appearance.theme).toBe('cyberpunk');
     } finally {
       sub.dispose();
