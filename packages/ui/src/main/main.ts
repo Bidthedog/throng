@@ -213,6 +213,7 @@ import { createNotificationsEvents, registerNotificationsIpc } from './notificat
 import { PropertiesService } from './properties-service.js';
 import { PropertiesListeners } from './properties-listeners.js';
 import { onWillQuit } from './exit-flush.js';
+import { endHeldProcess } from './end-held-process.js';
 import { OpenFolderQueue } from './open-folder-queue.js';
 import { TransferService } from './transfer-service.js';
 import { createTransferPush, registerTransferIpc } from './transfer-ipc.js';
@@ -1327,6 +1328,14 @@ if (isPrimaryInstance)
   // 082 FR-014: the external programs the user confirmed. Nothing starts a program before they have.
   const launchDirectory = process.cwd();
   const programSkips = () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) });
+  const programDetection = platform.programDetection();
+  app.on('quit', () =>
+    endHeldProcess({
+      isHeld: () => programDetection.hasUnansweredFolder?.() ?? false,
+      flushStorage: () => session.defaultSession.flushStorageData(),
+      log: (message) => diagnostics.log.info(message),
+    }),
+  );
   const externalPrograms = bindExternalPrograms(container, {
     platform: programPlatformOf(hostTraits().os),
     readSettings: () => currentSettings.externalPrograms,
@@ -1341,7 +1350,7 @@ if (isPrimaryInstance)
       },
       (message) => logCaught('main: external programs', new Error(message)),
     ),
-    detection: platform.programDetection(),
+    detection: programDetection,
     skip: () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) }),
     exists: (p) => existsSync(p),
     existsAsync: (p) => statAsync(p).then((s) => s.isFile() || s.isDirectory(), () => false),
