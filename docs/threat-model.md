@@ -223,7 +223,8 @@ exists to keep that content from running script in a renderer document.
   runs from an absolute path the user confirmed in Preferences. throng starts none by bare name and none found in
   the folder it was launched from or in an opened project, whether or not a link to the folder or to the program
   itself leads there, or passes through there on its way elsewhere (`packages/core/src/config/external-programs.ts`,
-  `packages/platform-node/src/program-detection.ts`). An automated check fails the build when product or installer
+  `packages/platform-node/src/program-detection.ts`). The programs offered for confirmation are looked for once the
+  opened projects are known, and again when they change (`packages/ui/src/main/external-programs-service.ts`). An automated check fails the build when product or installer
   code can start a helper from a location that rule forbids. One program is not confirmed in Preferences: on Linux,
   showing a file can start the file manager the user made the desktop's default. It runs from an absolute path too, never one in the same folders, and the desktop
   shows the file when there is none (`packages/platform-linux/src/linux-os-file-manager.ts`).

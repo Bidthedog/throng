@@ -13,6 +13,12 @@ import {
 } from '@throng/core';
 import type { ExternalProgramsState, ProgramProblem, ProgramView } from '@throng/ipc-contract';
 
+/** The folders a search leaves out. */
+interface SearchSkips {
+  readonly launchDir: string;
+  readonly projectRoots: readonly string[];
+}
+
 export interface ExternalProgramsServiceDeps {
   readonly platform: ProgramPlatform;
   /** The settings as last read from disk. */
@@ -20,8 +26,13 @@ export interface ExternalProgramsServiceDeps {
   /** One config write holding both settings (data-model.md). */
   readonly writeSettings: (next: ExternalProgramsSettings) => Promise<void>;
   readonly detection: ProgramDetection;
-  /** The folders detection must not look in: the launch folder and every opened project. */
-  readonly skip: () => { readonly launchDir: string; readonly projectRoots: readonly string[] };
+  /**
+   * The folders detection must not look in: the launch folder and every opened project. Null while the projects are not
+   * known, when nothing is looked for.
+   */
+  readonly skip: () => SearchSkips | null;
+  /** Resolves once {@link skip} knows the projects, or once it is no longer worth waiting for them. */
+  readonly whenSkipKnown?: () => Promise<void>;
   /** Whether `absPath` names an existing program. */
   readonly exists: (absPath: string) => boolean;
   /** {@link exists} off the thread: `prepare()` gathers the stored paths' answers with it, and `state()` serves them. */
@@ -67,6 +78,8 @@ export class ExternalProgramsService {
   private pending: ProgramView[] | null = null;
   /** The stored settings `pending` was worked out from: it is only the dialog's list while they are unchanged. */
   private pendingFor = '';
+  /** The skipped folders `pending` was worked out with. */
+  private pendingSkipping = '';
   private gate: { promise: Promise<void>; open: () => void } | null = null;
   /** The programs reported unusable, by id: reported once, forgotten when the program works again. */
   private readonly reported = new Map<string, ProgramProblem>();
@@ -81,6 +94,8 @@ export class ExternalProgramsService {
   private clearedByButton = false;
   /** What `prepareAll()` found for every program, for the dialog opened from Preferences (FR-014r). */
   private detectedAll: Map<string, string | null> | null = null;
+  /** The skipped folders `detectedAll` was worked out with. */
+  private detectedAllSkipping = '';
   private detecting: Promise<void> | null = null;
 
   constructor(private readonly deps: ExternalProgramsServiceDeps) {}
@@ -90,27 +105,44 @@ export class ExternalProgramsService {
    * reads the answer instead of searching the disk itself.
    */
   async prepare(): Promise<void> {
+    if (this.deps.whenSkipKnown) await this.deps.whenSkipKnown();
     const settings = this.deps.readSettings();
     await this.checkStored(settings);
     await this.loadSeen(settings);
     const signature = signatureOf(settings);
-    if (this.pending !== null && this.pendingFor === signature) return;
-    const catalogue = programsForPlatform(this.deps.platform);
     const skip = this.deps.skip();
+    const skipping = skippingOf(skip);
+    if (this.pending !== null && this.pendingFor === signature && this.stillStands(this.pending, skipping)) return;
+    const catalogue = programsForPlatform(this.deps.platform);
     const hasAny = catalogue.some((p) => Object.prototype.hasOwnProperty.call(settings.paths, p.id));
     const toLookFor = catalogue.filter(
       (p) =>
         !settings.denied.includes(p.id) && // a denied program is never detected (FR-014j)
         (!Object.prototype.hasOwnProperty.call(settings.paths, p.id) || (settings.paths[p.id] === '' && settings.autoEmpty.includes(p.id))),
     );
-    const detection = this.deps.detection;
-    const views = await Promise.all(
-      toLookFor.map(async (p) => view(p, await (detection.detectAsync ? detection.detectAsync(p, skip) : Promise.resolve(detection.detect(p, skip))), storedOf(settings, p.id))),
-    );
+    const views = await Promise.all(toLookFor.map(async (p) => view(p, await this.look(p, skip), storedOf(settings, p.id))));
+    if (skippingOf(this.deps.skip()) !== skipping) return this.prepare(); // what was found may be in a folder skipped now
     const after = this.deps.readSettings();
     if (signatureOf(after) !== signature) return; // changed while looking: the next ask looks again
     this.pendingFor = signature;
+    this.pendingSkipping = skipping;
     this.pending = hasAny ? views.filter((v) => v.detected !== null) : views;
+  }
+
+  /**
+   * Whether what was found holds with the folders skipped now. A list with no path in it does: skipping another folder
+   * finds nothing more. One made before the projects were known never does, since nothing was looked for.
+   */
+  private stillStands(found: readonly ProgramView[], skipping: string): boolean {
+    if (this.pendingSkipping === skipping) return true;
+    return this.pendingSkipping !== NOT_KNOWN && found.every((v) => v.detected === null);
+  }
+
+  /** Where a program is, or null when it is not found or the folders to skip are not known. */
+  private async look(p: ExternalProgram, skip: SearchSkips | null): Promise<string | null> {
+    if (skip === null) return null;
+    const detection = this.deps.detection;
+    return detection.detectAsync ? detection.detectAsync(p, skip) : detection.detect(p, skip);
   }
 
   /**
@@ -150,24 +182,25 @@ export class ExternalProgramsService {
   }
 
   private async detectEvery(): Promise<void> {
+    if (this.deps.whenSkipKnown) await this.deps.whenSkipKnown();
     const skip = this.deps.skip();
-    const detection = this.deps.detection;
-    const found = await Promise.all(
-      programsForPlatform(this.deps.platform).map(
-        async (p) => [p.id, await (detection.detectAsync ? detection.detectAsync(p, skip) : Promise.resolve(detection.detect(p, skip)))] as const,
-      ),
-    );
+    const skipping = skippingOf(skip);
+    const found = await Promise.all(programsForPlatform(this.deps.platform).map(async (p) => [p.id, await this.look(p, skip)] as const));
+    if (skippingOf(this.deps.skip()) !== skipping) return this.detectEvery();
     this.detectedAll = new Map(found);
+    this.detectedAllSkipping = skipping;
   }
 
   /**
    * What a dialog's state read does first: look for what needs confirming, and, whenever the dialog is due (at start, or
    * after the reset button), detect every program so each entry can offer its detected path, stored or not (FR-014o).
-   * Detection only informs the dialog; nothing it finds is stored unless the user restores it and confirms.
+   * An earlier search for every program is made again when other folders are to be skipped now. Detection only informs the
+   * dialog; nothing it finds is stored unless the user restores it and confirms.
    */
   async prepareForDialog(): Promise<void> {
     await this.prepare();
-    if (this.showsAtStartup()) await this.prepareAll();
+    const outOfDate = this.detectedAll !== null && this.detectedAllSkipping !== skippingOf(this.deps.skip());
+    if (this.showsAtStartup() || outOfDate) await this.prepareAll();
   }
 
   /** Clears the record that the dialog was seen, so the next start lists every program with its stored value (FR-014l). */
@@ -438,6 +471,14 @@ export function warnIfUncatalogued(id: string, said: Set<string>): void {
 function signatureOf(settings: ExternalProgramsSettings): string {
   return JSON.stringify([settings.paths, settings.autoEmpty, settings.denied]);
 }
+
+/** The folders a search skipped, to compare with those of another, in whatever order they come. */
+function skippingOf(skip: SearchSkips | null): string {
+  return skip === null ? NOT_KNOWN : JSON.stringify([skip.launchDir, ...[...skip.projectRoots].sort()]);
+}
+
+/** {@link skippingOf} while the projects are not known. */
+const NOT_KNOWN = 'not known';
 
 function view(p: ExternalProgram, detected: string | null, stored: string | null, denied = false): ProgramView {
   return { id: p.id, group: p.group, denied, purpose: p.purpose, withoutIt: p.withoutIt, detected, stored };

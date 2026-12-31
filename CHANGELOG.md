@@ -36,6 +36,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - **Terminate all** ends every terminal even when throng's background service is slow to answer as you close.
 - On Linux, throng looks for the program that opens a file, folder or web address only in the absolute folders on your `PATH`. Terminals keep the `PATH` you set.
 - throng never picks a program from a project's folder, or from the folder it was started in, when a symbolic link leads there or passes through it.
+- When throng starts, it waits until it knows your projects before it looks for the programs it offers, so none comes from a project's folder.
 - On Linux, restarting throng from the notice about a newly installed version always keeps your `PATH` in its terminals.
 - throng quits and restarts when a file or folder it was reading is on a network drive that has stopped answering, where before it could stay running with no window.
 
