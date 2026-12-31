@@ -12,11 +12,14 @@
  */
 import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { isAbsent, renameWithRetry, replaceTarget, stageFile, syncFolder, withTransientRetry, writeInPlace } from './atomic-file-replace.js';
+import { isAbsent, leftPartWritten, renameWithRetry, replaceTarget, stageFile, syncFolder, withTransientRetry, writeInPlace } from './atomic-file-replace.js';
 import { ALL_DEFAULT_THEMES, checkRename, type ConfigDocId, type ConfigReadOptions, type ConfigValidator, type IConfigStore, type ThemeRenameResult, type ValidatedConfig, type WriteOutcome, logCaught, logExpected, type IProtectionCopy } from '@throng/core';
 
-/** Result of a transactional multi-file write (010, FR-012/012a). */
-export type WriteAllResult = { ok: true } | { ok: false; failedPath: string; error: string };
+/**
+ * Result of a transactional multi-file write (010, FR-012/012a). `partWritten` is a file that could not be put back and
+ * holds only part of its text.
+ */
+export type WriteAllResult = { ok: true } | { ok: false; failedPath: string; error: string; partWritten?: string };
 
 /**
  * Normalise either validator shape to the reporting one (031, FR-013).
@@ -227,6 +230,7 @@ export class FileConfigStore implements IConfigStore {
         ok: false,
         error: await describeWriteFailure(err, path),
         detail: errorMessage(err),
+        ...(leftPartWritten(err) ? { partWritten: true as const } : {}),
       };
     }
   }
@@ -409,9 +413,10 @@ export class FileConfigStore implements IConfigStore {
         committed.push(s);
       } catch (err) {
         logCaught(`config-store: commit ${s.path}`, err);
-        await this.rollback(committed);
+        const damaged = await this.rollback(committed);
         await this.cleanupTemps(snaps.filter((x) => !committed.includes(x)));
-        return { ok: false, failedPath: s.path, error: errorMessage(err) };
+        const partWritten = leftPartWritten(err) ? s.path : damaged;
+        return { ok: false, failedPath: s.path, error: errorMessage(err), ...(partWritten === undefined ? {} : { partWritten }) };
       }
     }
     return { ok: true };
@@ -423,7 +428,9 @@ export class FileConfigStore implements IConfigStore {
     }
   }
 
-  private async rollback(committed: FileSnapshot[]): Promise<void> {
+  /** Put the committed files back. Returns one that was left holding only part of its text, when there is one. */
+  private async rollback(committed: FileSnapshot[]): Promise<string | undefined> {
+    let damaged: string | undefined;
     for (const s of committed) {
       try {
         if (s.existed && s.original !== undefined) {
@@ -437,8 +444,10 @@ export class FileConfigStore implements IConfigStore {
         }
       } catch (err) {
         console.error(`[config-store] rollback failed for ${s.path}:`, err);
+        if (leftPartWritten(err)) damaged ??= s.path;
       }
     }
+    return damaged;
   }
 }
 

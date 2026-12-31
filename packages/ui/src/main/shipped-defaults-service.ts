@@ -32,10 +32,8 @@ import {
 import { FileConfigStore, type WriteAllResult } from './config-store.js';
 import { withDocumentLock, withDocumentsLock } from './config-write-lock.js';
 
-export type RestoreResult = { ok: true } | { ok: false; failedPath: string; error: string };
-export type UpgradeResult =
-  | { ok: true; added: string[]; filled: string[] }
-  | { ok: false; failedPath: string; error: string };
+export type RestoreResult = WriteAllResult;
+export type UpgradeResult = { ok: true; added: string[]; filled: string[] } | Extract<WriteAllResult, { ok: false }>;
 export interface ResetOne {
   ok: boolean;
   /**
@@ -48,6 +46,8 @@ export interface ResetOne {
    * made. A reset that cannot read what it is modifying has to stop, not guess.
    */
   reason?: 'no-default' | 'unreadable';
+  /** The document's path, when the failed write left it holding only part of its text. */
+  partWritten?: string;
 }
 
 /** The applied-defaults version marker document, stored in the config root. */
@@ -267,7 +267,7 @@ export class ShippedDefaultsService {
     const res = await this.store.writeFilesAtomic([
       { path: this.store.pathOf(doc), content: FileConfigStore.serialize(next) },
     ]);
-    return { ok: res.ok };
+    return { ok: res.ok, ...(res.ok || res.partWritten === undefined ? {} : { partWritten: res.partWritten }) };
   }
 
   /**

@@ -30,8 +30,10 @@ export type ConfigDocId =
  * errno fit for a log, and it could only ever be one of the two. Separating them lets the store say
  * precisely what is wrong — this target is a folder, this one is read-only — while the errno and the
  * real staging path ride along underneath for Copy and the diagnostics log.
+ *
+ * `partWritten`: the file could not be put back either, and holds only part of the text.
  */
-export type WriteOutcome = { ok: true } | { ok: false; error: string; detail?: string };
+export type WriteOutcome = { ok: true } | { ok: false; error: string; detail?: string; partWritten?: true };
 
 export interface ConfigReadOptions {
   /**

@@ -326,7 +326,7 @@ describe('emptying and re-populating the font stack (FR-018, SC-020)', () => {
  * rather than in a wait: the round trip is production behaviour, not latency.
  */
 function mountThemeStore(
-  options: { themes?: string[]; restoreAllOk?: boolean; active?: string } = {},
+  options: { themes?: string[]; restoreAllOk?: boolean; partWritten?: string; active?: string } = {},
 ) {
   const calls: Array<{ method: string; arg?: string }> = [];
   const themes = options.themes ?? ['throng', 'Matrix', 'Debian', 'MyCustom'];
@@ -368,7 +368,7 @@ function mountThemeStore(
         calls.push({ method: 'restoreAllThemes' });
         // The restore recreates whatever was deleted, which is what makes the list refresh visible.
         listed = [...themes];
-        return Promise.resolve({ ok: options.restoreAllOk !== false });
+        return Promise.resolve({ ok: options.restoreAllOk !== false, partWritten: options.partWritten });
       },
       restoreTheme: (name: string) => {
         calls.push({ method: 'restoreTheme', arg: name });
@@ -445,6 +445,19 @@ describe('Restore All is confirmed before it destroys anything (FR-004)', () => 
     // …and it says nothing was changed, which is the fact a user needs in order to decide what to do
     // next. A bare "failed" leaves them wondering whether half the themes moved.
     expect(strip.textContent).toMatch(/No theme was changed/i);
+  });
+
+  it('names the file instead, when the restore left one holding only part of its text', async () => {
+    const { user } = mountThemeStore({ restoreAllOk: false, partWritten: '/config/themes/Matrix.json' });
+    await waitFor(() => expect(themeOptions()).toContain('Matrix'));
+
+    await user.click(screen.getByTestId('theme-restore-all'));
+    await screen.findByTestId('theme-confirm-dialog');
+    await user.click(screen.getByTestId('theme-confirm-yes'));
+
+    const strip = await screen.findByText(/Restore failed/i);
+    expect(strip.textContent).toContain('"Matrix.json" now holds only part of its text.');
+    expect(strip.textContent).not.toMatch(/No theme was changed/i);
   });
 });
 

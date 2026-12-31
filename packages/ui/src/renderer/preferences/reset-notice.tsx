@@ -26,6 +26,14 @@ import { useNotify } from '../common/notification.js';
 /** What every reset operation returns: feature 010's `ResetOne` / `RestoreResult`. */
 export interface ResetOutcome {
   ok: boolean;
+  /** A file the reset could not put back, which holds only part of its text. */
+  partWritten?: string;
+}
+
+/** What a failed reset or restore left behind: `unchanged`, unless it damaged a file. */
+export function whatResetLeft(result: ResetOutcome | undefined, unchanged: string): string {
+  if (result?.partWritten === undefined) return unchanged;
+  return `"${result.partWritten.split(/[/\\]/).pop()}" now holds only part of its text.`;
 }
 
 interface ResetNoticeApi {
@@ -52,7 +60,7 @@ export function ResetNoticeProvider({ children }: { children: ReactNode }): Reac
            * and it leaves the sentence exactly as it read before.
            */
           subject: { kind: 'none' },
-          message: `${operation} failed. Nothing was changed.`,
+          message: `${operation} failed. ${whatResetLeft(result, 'Nothing was changed.')}`,
           testId: 'prefs-notice',
         });
       }

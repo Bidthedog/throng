@@ -86,6 +86,37 @@ it('puts every file of a settings write back when one of them does not fit', asy
   expect(await readFile(file, 'utf8')).toBe('old text');
 });
 
+it('says which settings file it could not put back', async () => {
+  const store = new FileConfigStore(dir, IN_PLACE_ONLY);
+  const settings = store.pathOf({ kind: 'settings' });
+  await writeFile(settings, 'old text');
+  const value = { text: text.toString() };
+  disk.largest = 1_000;
+  expect(await store.write({ kind: 'settings' }, value)).not.toHaveProperty('partWritten');
+  disk.room = 1_000;
+  expect(await store.write({ kind: 'settings' }, value)).toMatchObject({ ok: false, partWritten: true });
+
+  disk.room = 1_000;
+  const result = await store.writeFilesAtomic([{ path: settings, content: FileConfigStore.serialize(value) }]);
+  expect(result).toMatchObject({ ok: false, partWritten: settings });
+});
+
+it('says which file of a settings write it could not put back when a later one failed', async () => {
+  const other = join(dir, 'other');
+  await writeFile(other, 'other text');
+  // The second file goes once both are ready to be written, so its write fails without touching anything.
+  const goes: IProtectionCopy = { ...IN_PLACE_ONLY, applyTo: (tmp) => (tmp.includes('other') ? Promise.resolve() : rm(file)).then(() => false) };
+  const store = new FileConfigStore(dir, goes);
+  // Room for the first file's new text, and then for only part of its old one.
+  disk.room = 5;
+  const result = await store.writeFilesAtomic([
+    { path: other, content: 'new' },
+    { path: file, content: text.toString() },
+  ]);
+  expect(await readFile(other, 'utf8')).not.toBe('other text');
+  expect(result).toMatchObject({ ok: false, failedPath: file, partWritten: other });
+});
+
 describe('an editor whose save in place fails part-way', () => {
   let recoveryDir: string;
   let synced: EditorSyncMsg[];
