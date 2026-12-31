@@ -281,9 +281,10 @@ interface CoordDoc {
   /**
    * A save failed and left the file holding part of the text. Until a save lands or the user takes the file's content, what
    * the buffer holds is the only whole copy, whatever it is. `text` is what the file was first found to hold after that:
-   * reading it again is no change, and reading anything else is somebody else's.
+   * reading it again is no change, and reading anything else is somebody else's. `saved` is the last text the file held
+   * whole, which a Revert returns to; null when there was none.
    */
-  partWritten?: { text?: string };
+  partWritten?: { saved: string | null; text?: string };
   /** THRONG is moving this file right now (019, FR-004): between `beginMove` and
    *  `markMoved` its absence from `absPath` is the move in progress, not a delete. */
   movePending?: boolean;
@@ -1765,26 +1766,33 @@ export class EditorCoordinator {
   /**
    * Discard every unsaved change, back to the content on disk (FR-075).
    *
-   * The undo history goes with them — it described text the user has just discarded.
+   * Once the user has been told that something else changed the file, that content is read from it: it is what the
+   * notice says Revert loads. Otherwise it is the text throng last read or saved.
+   */
+  revert(panelId: string): boolean | Promise<boolean> {
+    if (this.docFor(panelId)?.diskChanged !== true) return this.revertToSaved(panelId);
+    return this.reload(panelId).then((res) => res.ok || this.revertToSaved(panelId));
+  }
+
+  /**
+   * The undo history goes with the changes — it described text the user has just discarded.
    * A document whose file was deleted has no saved content to return to, so there is
    * nothing to revert TO and the request is refused rather than silently blanking it.
+   *
+   * After a save that left the file part-written, the last saved text is on no disk: it comes back unsaved.
    */
-  revert(panelId: string): boolean {
+  private revertToSaved(panelId: string): boolean {
     const doc = this.docFor(panelId);
-    const saved = doc?.authority.savedText;
+    const saved = doc?.partWritten ? doc.partWritten.saved : doc?.authority.savedText;
     if (!doc || saved === null || saved === undefined) return false;
 
     const before = doc.authority.doc;
     // The file's own line format and encoding too: a conversion and a Change Encoding are unsaved
     // changes like any other (059 FR-035, FR-055).
-    doc.authority.reset(saved, true, doc.authority.savedLineFormat, doc.authority.savedEncoding);
+    doc.authority.reset(saved, !doc.partWritten, doc.authority.savedLineFormat, doc.authority.savedEncoding);
     this.broadcastReset(doc);
     this.relayFormat(doc);
-    if (doc.recoveryTimer) {
-      clearTimeout(doc.recoveryTimer);
-      doc.recoveryTimer = undefined;
-    }
-    void this.recovery.remove(doc.panelId);
+    this.scheduleRecovery(doc); // clean: drops the snapshot
     this.notifyAfterMutation(doc, !doc.authority.doc.eq(before));
     return true;
   }
@@ -1797,7 +1805,7 @@ export class EditorCoordinator {
    *
    * | | Source | When the file is missing |
    * |---|---|---|
-   * | `revert` (FR-075) | `savedText` — throng's CACHED belief about the disk | refused |
+   * | `revert` (FR-075) | `savedText` — throng's CACHED belief about the disk, until a change of the file has been reported | refused |
    * | `reload` (FR-013) | a fresh read of the path | exactly the case it exists for |
    *
    * So this is the only operation in the app that can rescue a stranded editor on demand: after a
@@ -2678,8 +2686,8 @@ export class EditorCoordinator {
    */
   private markPartWritten(doc: CoordDoc, target: string): void {
     if (this.docs.get(doc.panelId) !== doc || !doc.absPath || this.fileKey(doc.absPath) !== this.fileKey(target)) return;
+    doc.partWritten = { saved: doc.partWritten ? doc.partWritten.saved : doc.authority.savedText };
     doc.authority.markUnsaved();
-    doc.partWritten = {};
     doc.diskChanged = false; // what an earlier notice was about has been written over; the next change is news
     this.scheduleRecovery(doc);
     this.relay({ panelId: doc.panelId, dirty: true });

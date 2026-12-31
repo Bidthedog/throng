@@ -288,6 +288,37 @@ describe('an editor whose save in place fails part-way', () => {
     expect(result.failed).toEqual([{ panelId: 'p1', reason: 'io', partWritten: true }]);
   });
 
+  it('reverts to the last saved text, and stays unsaved until a save lands', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    await coord.save({ panelId: 'p1' });
+    expect(await coord.revert('p1')).toBe(true);
+    expect(coord.getContent('p1')).toMatchObject({ text: 'old text', dirty: true });
+    disk.room = Infinity;
+    expect(await coord.save({ panelId: 'p1' })).toMatchObject({ ok: true });
+    expect(await readFile(file, 'utf8')).toBe('old text');
+    expect(coord.getContent('p1')).toMatchObject({ dirty: false });
+  });
+
+  it('reverts to what something else wrote, once that was reported', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    await folderRead();
+    disk.room = Infinity;
+    await writeFile(file, 'repaired by something else');
+    await folderRead();
+    expect(notices()).toHaveLength(1);
+    expect(await coord.revert('p1')).toBe(true);
+    expect(coord.getContent('p1')).toMatchObject({ text: 'repaired by something else', dirty: false });
+  });
+
+  it('reverts to what something else wrote while the editor had unsaved edits and no save had failed', async () => {
+    await writeFile(file, 'changed by something else');
+    await folderRead();
+    expect(await coord.revert('p1')).toBe(true);
+    expect(coord.getContent('p1')).toMatchObject({ text: 'changed by something else', dirty: false });
+  });
+
   it('is an ordinary document again once it has been saved', async () => {
     disk.room = 1_000;
     await coord.save({ panelId: 'p1' });
