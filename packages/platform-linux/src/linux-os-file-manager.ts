@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync, readlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path/posix';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { logCaught, logExpected, NO_PROGRAMS, type DetectionSkips, type IOsFileManager, type OsPickAnswer, type OsPickRequest } from '@throng/core';
 import { LinuxGio, type FolderApp, type Gio } from './linux-gio.js';
@@ -40,6 +40,8 @@ const DIALOG_OF: Readonly<Record<string, string>> = {
 const SELECT_FLAG: Readonly<Record<string, string>> = { dolphin: '--select', nautilus: '--select' };
 
 const programName = (executable: string): string => basename(executable).toLowerCase();
+/** Linux path rules whichever OS runs this, as with `node:path/posix` above: the unit tests run on Windows too. */
+const fileUrl = (path: string): string => pathToFileURL(path, { windows: false }).href;
 
 export interface LinuxOsFileManagerDeps {
   readonly gio?: Gio;
@@ -112,10 +114,10 @@ export class LinuxOsFileManager implements IOsFileManager {
         holder = await this.holder();
       }
       if (holder === name) return false;
-      if (flag !== undefined) return this.gio.launch(program, flag, pathToFileURL(path).href);
+      if (flag !== undefined) return this.gio.launch(program, flag, fileUrl(path));
       // No known way to ask this program for a selection, so its folder is shown by the program the user chose, started with
       // the entry's own arguments: the program can be one that starts the file manager, as `flatpak run` does.
-      return holder !== null && this.gio.launch(program, app.args, pathToFileURL(dirname(path)).href);
+      return holder !== null && this.gio.launch(program, app.args, fileUrl(dirname(path)));
     } catch (error) {
       logCaught('linux-os-file-manager: reveal in the default file manager', error);
       return false;
@@ -248,7 +250,7 @@ export class LinuxOsFileManager implements IOsFileManager {
       const uri = results?.uris?.[0];
       if (response !== ACCEPTED || typeof uri !== 'string') return null;
       if (!uri.startsWith('file:')) return { path: null };
-      const path = fileURLToPath(uri);
+      const path = fileURLToPath(uri, { windows: false });
       return { path: await this.confirmed(path, bus, dialog, request) };
     } finally {
       request.signal?.removeEventListener('abort', close);
