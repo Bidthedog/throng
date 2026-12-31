@@ -973,7 +973,13 @@ export function PdfBody({
   /** Queue page `n` to paint at the current zoom; one with nothing drawn shows its spinner while it waits. */
   const paint = useCallback(
     (n: number): void => {
-      if (loaded.kind !== 'ready' || painted.current.get(n) === zoomRef.current) return;
+      if (loaded.kind !== 'ready') return;
+      if (painted.current.get(n) === zoomRef.current) {
+        // The zoom went below the least readable one and came back before the page was painted there: the drawing still
+        // stands, and only the text has gone.
+        if (zoomRef.current >= PDF_TEXT_MIN_ZOOM) layTextForRef.current(n);
+        return;
+      }
       if (!queue.current.includes(n)) queue.current.push(n);
       if (!drawn.current.has(n)) setPageDrawing(n, true);
       pump();
