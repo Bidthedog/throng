@@ -269,6 +269,28 @@ describe('selectable text (FR-068a, superseding FR-068)', () => {
     fireEvent.click(screen.getByTestId('pdf-zoom-actual-p1'));
     await waitFor(() => expect(screen.getByTestId('pdf-text-p1-1').textContent).toBe('Text of page 1'));
   });
+
+  it('lays the text out again when the zoom comes back before the page was painted at the small one', async () => {
+    openPdf.mockResolvedValue({ ok: true, doc: fakeDoc(1) });
+    mount(props());
+    await waitFor(() => expect(pages()).toHaveLength(1));
+    act(() => show(pages()[0]!));
+    const text = (): string => screen.getByTestId('pdf-text-p1-1').textContent;
+    await waitFor(() => expect(text()).toBe('Text of page 1'));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      for (let i = 0; i < 4; i++) fireEvent.click(screen.getByTestId('pdf-zoom-out-p1'));
+      // One timer at a time, to stop between the text going and the paint that follows it.
+      for (let i = 0; text() !== '' && i < 50; i++) act(() => void vi.advanceTimersToNextTimer());
+      expect(text()).toBe('');
+      expect(renders, 'the small paint has not begun').toHaveLength(1);
+      fireEvent.click(screen.getByTestId('pdf-zoom-actual-p1'));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(PDF_ZOOM_SETTLE_MS * 4)));
+      expect(text()).toBe('Text of page 1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('while the document loads (075 FR-043a)', () => {
