@@ -259,11 +259,14 @@ export class NodeProgramDetection implements ProgramDetection {
     return places;
   }
 
-  /** Whether `file`, its links followed, goes through one of `folders` on its way. */
+  /**
+   * Whether `file`, its links followed, goes through one of `folders` on its way. A link can name a folder by another of
+   * its names, such as a short one on Windows, so the folder each step is in is compared by its real name too.
+   */
   private passesThrough(file: string, folders: readonly string[]): boolean {
     const passed = placesPassed(this.p, file);
     for (let step = passed.next(); !step.done; step = passed.next(linkAt(step.value))) {
-      if (this.isInside(step.value, folders)) return true;
+      if (this.isInside(step.value, folders) || this.isInside(realPath(this.p.dirname(step.value)), folders)) return true;
     }
     return false;
   }
@@ -271,7 +274,7 @@ export class NodeProgramDetection implements ProgramDetection {
   private async passesThroughAsync(file: string, folders: readonly string[]): Promise<boolean> {
     const passed = placesPassed(this.p, file);
     for (let step = passed.next(); !step.done; step = passed.next(await linkAtAsync(step.value))) {
-      if (this.isInside(step.value, folders)) return true;
+      if (this.isInside(step.value, folders) || this.isInside(await realPathAsync(this.p.dirname(step.value)), folders)) return true;
     }
     return false;
   }
@@ -296,8 +299,13 @@ export class NodeProgramDetection implements ProgramDetection {
     return missing ? null : out;
   }
 
+  /**
+   * The form paths are compared in. A volume on macOS can tell letter case apart, but the usual one does not; taking them
+   * for the same there only leaves out more.
+   */
   private normal(file: string): string {
     const resolved = this.p.resolve(file);
+    if (this.os === 'darwin') return resolved.normalize('NFC').toLowerCase();
     return this.os === 'win32' ? resolved.toLowerCase() : resolved;
   }
 }
