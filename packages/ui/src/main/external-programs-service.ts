@@ -354,13 +354,20 @@ export class ExternalProgramsService {
     this.clearedByButton = false;
     this.deferred = false;
     await this.deps.seen?.write('seen');
-    this.pending = null;
+    this.forgetFound();
     await this.prepare(); // the list is worked out again off the thread, never by a search on UI main
+  }
+
+  /** Has the next look search again, though nothing it depends on in the settings or the skipped folders has changed. */
+  private forgetFound(): void {
+    this.pending = null;
+    this.detectedAllSkipping = OUT_OF_DATE;
   }
 
   /**
    * Refuses a path the dialog offered that a search would leave out by now: its folder became a project while the dialog
-   * was open. A path the user typed or chose, or one already stored, is theirs to keep.
+   * was open, or the program moved. What was found is then looked for again, so the dialog offers what is there now. A path the
+   * user typed or chose, or one already stored, is theirs to keep.
    */
   private async refuseSkipped(
     paths: Readonly<Record<string, string>>,
@@ -372,7 +379,10 @@ export class ExternalProgramsService {
     const offered = programsForPlatform(this.deps.platform).filter((p) => paths[p.id] && paths[p.id] === detected[p.id] && paths[p.id] !== settings.paths[p.id]);
     const found = await Promise.all(offered.map((p) => this.look(p, skip)));
     const gone = offered.filter((p, i) => found[i] !== paths[p.id]).map((p) => p.id);
-    if (gone.length > 0) throw new Error(`No longer found where the dialog offered it: ${gone.join(', ')}.`);
+    if (gone.length === 0) return;
+    this.forgetFound();
+    await this.prepare();
+    throw new Error(`No longer found where the dialog offered it: ${gone.join(', ')}.`);
   }
 
   /** The stored path for `id`, checked; never anything else (FR-014, FR-014d). */
@@ -505,6 +515,8 @@ function skippingOf(skip: SearchSkips | null): string {
 
 /** {@link skippingOf} while the projects are not known. */
 const NOT_KNOWN = 'not known';
+/** In place of the folders a search skipped, for one that is not to be used again. */
+const OUT_OF_DATE = 'out of date';
 
 function view(p: ExternalProgram, detected: string | null, stored: string | null, denied = false): ProgramView {
   return { id: p.id, group: p.group, denied, purpose: p.purpose, withoutIt: p.withoutIt, detected, stored };
