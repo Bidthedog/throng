@@ -81,8 +81,11 @@ export interface IFileSystem {
   /**
    * Overwrite `path` with raw bytes (editor save, 006); creates it if absent. A write that fails leaves an existing
    * file exactly as it was (#706), and a symlink's target is written, not the link.
+   *
+   * `checked`: `path` is the real path the caller checked against where it may write. No link is followed from it, and
+   * the write is refused when one has taken the place of the file or its folder since.
    */
-  writeBytes(path: string, bytes: Uint8Array): Promise<void>;
+  writeBytes(path: string, bytes: Uint8Array, options?: { checked?: boolean }): Promise<void>;
   /** File size in bytes (editor large-file guard, 006 FR-062). */
   size(path: string): Promise<number>;
   /**

@@ -230,8 +230,8 @@ export class NodeFileSystem implements IFileSystem {
    * disk, a dropped share) leaves the file exactly as it was. A symlink is followed and its target replaced; the mode is
    * kept. The rename gives the file a new inode, so a hard link to it no longer shares the edit.
    */
-  async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
-    await writeFileAtomic(this.protection, path, bytes);
+  async writeBytes(path: string, bytes: Uint8Array, options?: { checked?: boolean }): Promise<void> {
+    await writeFileAtomic(this.protection, path, bytes, undefined, options?.checked);
   }
 
   async size(path: string): Promise<number> {

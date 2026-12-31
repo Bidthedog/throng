@@ -99,7 +99,7 @@ export async function textFileRewrite<T>(
     }
 
     if (options.isOpen(absPath)) return { kind: 'becameOpen' };
-    await fs.writeBytes(realPath, out);
+    await fs.writeBytes(realPath, out, { checked: true });
     return { kind: 'written', value: decision.value, next: decision.next };
   } catch (e) {
     logCaught('text-file-rewrite: rewrite file', e);

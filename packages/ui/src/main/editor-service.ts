@@ -270,7 +270,7 @@ export class EditorService {
         lineEnding: req.lineEnding,
         ...(req.mixedLineEndings ? { mixedLineEndings: req.mixedLineEndings } : {}),
       });
-      await this.fs.writeBytes(req.absPath, bytes);
+      await this.fs.writeBytes(realTarget, bytes, { checked: true });
       return { ok: true, absPath: req.absPath, encoding: req.encoding, lineEnding: req.lineEnding };
     } catch (e) {
       // Encoding fails BEFORE the write, so nothing reached the file (059 FR-021).
