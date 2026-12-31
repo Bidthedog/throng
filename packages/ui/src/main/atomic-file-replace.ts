@@ -182,6 +182,7 @@ export function writeInPlace(target: string, data: Uint8Array, observe?: (step: 
 
 async function overwrite(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
   const handle = await open(target, 'r+');
+  let failed = true;
   try {
     const before = await heldBy(handle);
     let touched = false;
@@ -191,8 +192,13 @@ async function overwrite(target: string, data: Uint8Array, observe?: (step: Save
       if (touched) await putBack(handle, before, err);
       throw err;
     }
+    failed = false;
   } finally {
-    await handle.close();
+    // The write's own failure is the one to report: it says what the file holds.
+    await handle.close().catch((err: unknown) => {
+      if (!failed) throw err;
+      logCaught('atomic-replace: close after a failed in-place write', err);
+    });
   }
   observe?.('inPlace');
 }
