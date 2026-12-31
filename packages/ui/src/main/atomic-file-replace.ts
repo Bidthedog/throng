@@ -172,7 +172,8 @@ export function writeInPlace(target: string, data: Uint8Array, observe?: (step: 
 async function overwrite(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
   const handle = await open(target, 'r+');
   try {
-    await handle.write(data, 0, data.length, 0);
+    // A write can take only part of the text and not fail, as on a disk with little room left. The next one is then refused.
+    for (let done = 0; done < data.length; ) done += (await handle.write(data, done, data.length - done, done)).bytesWritten;
     await handle.truncate(data.length);
     await handle.sync();
   } finally {
