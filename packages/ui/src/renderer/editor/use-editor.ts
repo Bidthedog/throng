@@ -1477,7 +1477,7 @@ export function useEditor(params: UseEditorParams): void {
         // 059 FR-022 — the document's own notice says it: the authority relays `saveRefused` to every view
         // of the document (and re-sends it on a repeat, which flashes it). Never the modal below.
       } else if (result && 'reason' in result) {
-        reportSaveError(result.reason, metaRef.current.rootless ? 'subworkspace' : 'project');
+        reportSaveError(result.reason, metaRef.current.rootless ? 'subworkspace' : 'project', 'partWritten' in result && result.partWritten === true);
       }
       return false;
     }
@@ -3300,7 +3300,7 @@ export function disposeEditor(panelId: string): void {
   win()?.editor?.destroy(panelId);
 }
 
-function reportSaveError(reason: string, ownerKind: 'project' | 'subworkspace'): void {
+function reportSaveError(reason: string, ownerKind: 'project' | 'subworkspace', partWritten: boolean): void {
   // A visible message box, not a silent no-op — the buffer stays unsaved (FR-078).
   const message =
     reason === 'out-of-tree'
@@ -3309,6 +3309,8 @@ function reportSaveError(reason: string, ownerKind: 'project' | 'subworkspace'):
         : 'That location is outside this editor’s project, so the file was not saved. Choose a location within the project.'
       : reason === 'no-location'
         ? 'The file has no location yet, so it was not saved. Choose where to save it.'
-        : 'Save failed — the file may be missing, locked, or read-only.';
+        : partWritten
+          ? 'The save stopped before all of your text was written. The file now holds only part of it. This editor still has all of it: save again, or save it somewhere else, before you close it.'
+          : 'Save failed — the file may be missing, locked, or read-only.';
   showEditorNotice({ title: 'File not saved', message });
 }

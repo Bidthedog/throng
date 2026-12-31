@@ -278,6 +278,12 @@ interface CoordDoc {
   /** A one-shot flag so the "changed on disk" notice fires once per external edit
    *  of a dirty document (FR-028), not on every filesystem event. */
   diskChanged?: boolean;
+  /**
+   * A save failed and left the file holding part of the text. Until a save lands or the user takes the file's content, what
+   * the buffer holds is the only whole copy, whatever it is. `text` is what the file was first found to hold after that:
+   * reading it again is no change, and reading anything else is somebody else's.
+   */
+  partWritten?: { text?: string };
   /** THRONG is moving this file right now (019, FR-004): between `beginMove` and
    *  `markMoved` its absence from `absPath` is the move in progress, not a delete. */
   movePending?: boolean;
@@ -1904,6 +1910,7 @@ export class EditorCoordinator {
     doc.unloadable = false;
     doc.neverRead = false;
     doc.diskChanged = false;
+    doc.partWritten = undefined;
     const before = doc.authority.doc;
     doc.authority.reset(res.text, true, formatOf(res));
     if (doc.recoveryTimer) {
@@ -1947,9 +1954,9 @@ export class EditorCoordinator {
    */
   private pathCameBack(doc: CoordDoc, res: LoadResult & { ok: true }): void {
     const since = doc.missingSince;
-    const hasOwnWork = since
-      ? since.wasDirty || since.text !== doc.authority.text
-      : doc.authority.dirty && doc.authority.savedText !== null;
+    const hasOwnWork =
+      doc.partWritten !== undefined ||
+      (since ? since.wasDirty || since.text !== doc.authority.text : doc.authority.dirty && doc.authority.savedText !== null);
     doc.missingSince = undefined;
     if (!hasOwnWork) {
       this.adoptFromDisk(doc, res);
@@ -2619,6 +2626,7 @@ export class EditorCoordinator {
     doc.neverRead = false; // what is on disk now is this buffer
     doc.missingSince = undefined;
     doc.diskChanged = false; // our own write is the current on-disk version (FR-028)
+    doc.partWritten = undefined;
     if (pathChanged || !doc.watch) this.watchDoc(doc); // (re)watch the saved location
     // Cancel any pending debounced recovery write so it can't re-create a temp for a
     // now-clean doc after we remove it (FR-043).
@@ -2668,9 +2676,9 @@ export class EditorCoordinator {
    * version of the document is on disk, so it is unsaved whatever it holds, an undo to the last saved text included.
    */
   private markPartWritten(doc: CoordDoc, target: string): void {
-    if (this.docs.get(doc.panelId) !== doc || doc.absPath !== target) return;
+    if (this.docs.get(doc.panelId) !== doc || !doc.absPath || this.fileKey(doc.absPath) !== this.fileKey(target)) return;
     doc.authority.markUnsaved();
-    doc.diskChanged = true; // the file differs because of this save, which has said that it failed
+    doc.partWritten = {};
     this.scheduleRecovery(doc);
     this.relay({ panelId: doc.panelId, dirty: true });
     this.notifyAfterMutation(doc, false);
@@ -2721,6 +2729,7 @@ export class EditorCoordinator {
     doc.neverRead = false;
     doc.missingSince = undefined;
     doc.diskChanged = false;
+    doc.partWritten = undefined;
     if (doc.recoveryTimer) {
       clearTimeout(doc.recoveryTimer);
       doc.recoveryTimer = undefined;
@@ -3185,6 +3194,10 @@ export class EditorCoordinator {
     }
     if (res.text === doc.authority.text && sameFormat) {
       doc.diskChanged = false; // matches our buffer (incl. our own save) — no diff
+      return;
+    }
+    if (doc.partWritten && (doc.partWritten.text ?? res.text) === res.text) {
+      doc.partWritten.text = res.text; // what the failed save left, which the user has been told of
       return;
     }
     if (!doc.authority.dirty) {

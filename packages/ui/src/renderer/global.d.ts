@@ -1285,7 +1285,8 @@ export type EditorDropResult =
 /** Result of `window.throng.editor.save`. */
 export type EditorSaveResult =
   | { ok: true; absPath: string; encoding: import('@throng/core').EncodingId; lineEnding: 'lf' | 'crlf' | 'cr' }
-  | { ok: false; reason: 'out-of-tree' | 'no-location' | 'io' | 'replaced'; error: string }
+  // `partWritten`: the file now holds only part of the text.
+  | { ok: false; reason: 'out-of-tree' | 'no-location' | 'io' | 'replaced'; error: string; partWritten?: true }
   // 059 FR-021 — nothing was written; the relay carries the same detail as `saveRefused`.
   | {
       ok: false;
