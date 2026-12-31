@@ -2679,6 +2679,7 @@ export class EditorCoordinator {
     if (this.docs.get(doc.panelId) !== doc || !doc.absPath || this.fileKey(doc.absPath) !== this.fileKey(target)) return;
     doc.authority.markUnsaved();
     doc.partWritten = {};
+    doc.diskChanged = false; // what an earlier notice was about has been written over; the next change is news
     this.scheduleRecovery(doc);
     this.relay({ panelId: doc.panelId, dirty: true });
     this.notifyAfterMutation(doc, false);
