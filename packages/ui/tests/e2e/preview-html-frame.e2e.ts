@@ -123,7 +123,9 @@ test('an edit updates the HTML page in place, in the same frame, keeping where t
 
   await focusEditor(win, editorId);
   await win.keyboard.press('ControlOrMeta+End');
-  await win.keyboard.type('<p>Appended by an edit.</p>', { delay: 0 });
+  // Inserted whole: typed fast, the editor's own closing of a tag comes or not with how far it has parsed, and can leave a
+  // stray `p>` at the page's end, which the Select All test below then finds selected.
+  await win.keyboard.insertText('<p>Appended by an edit.</p>');
   await expect(win.frameLocator(`[data-testid="preview-html-frame-${id}"]`).locator('body')).toContainText('Appended by an edit.', { timeout: 10_000 });
 
   expect(await frame.getAttribute('data-e2e-mark'), 'the update replaced the frame instead of updating it').toBe('kept');
