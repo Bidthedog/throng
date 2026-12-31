@@ -78,6 +78,17 @@ export async function replaceTarget(path: string): Promise<string> {
 /** Folder refusals that leave an in-place write as the only way to save a writable file in it. */
 const STAGING_REFUSED_CODES = new Set(['EACCES', 'EPERM']);
 
+/**
+ * Refuse unless `handle` is the file named `path` in the folder that `path` spells, with no link on the way. Asked of an
+ * open handle before anything is written through it: what replaces the path afterwards is not what the handle writes to.
+ */
+async function refuseMoved(handle: FileHandle, path: string): Promise<void> {
+  const opened = await handle.stat({ bigint: true });
+  const named = await lstat(path, { bigint: true });
+  if (opened.ino === named.ino && (await realpath(dirname(path))) === dirname(path)) return;
+  throw new Error(`The path changed while it was being written: '${path}'`);
+}
+
 let stageSeq = 0;
 
 /** The steps of a save, in the order they ran, for a test to read (082 FR-090, FR-091). */
@@ -121,6 +132,7 @@ async function stageProtected(
   tmp: string,
   data: Uint8Array,
   observe?: (step: SaveStep) => void,
+  checked = false,
 ): Promise<boolean> {
   const existed = await refuseReadOnly(target);
   const captured = existed ? await protection.capture(target) : null;
@@ -131,6 +143,7 @@ async function stageProtected(
   const handle = await open(tmp, 'wx', existed ? 0o600 : 0o666);
   observe?.('create');
   try {
+    if (checked) await refuseMoved(handle, tmp);
     if (captured !== null && captured !== undefined) {
       const reproduced = await protection.applyTo(tmp, captured);
       observe?.('protect');
@@ -173,17 +186,19 @@ export function leftPartWritten(err: unknown): boolean {
 /**
  * Write into the file where it is, under the protection it has: the way to save when a copy cannot carry it. When the
  * write fails part-way, what the file held is put back; {@link leftPartWritten} tells a failure where that failed too.
+ * `checked` is {@link writeFileAtomic}'s.
  */
-export function writeInPlace(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
-  const write = overwrite(target, data, observe).finally(() => inPlace.delete(write));
+export function writeInPlace(target: string, data: Uint8Array, observe?: (step: SaveStep) => void, checked = false): Promise<void> {
+  const write = overwrite(target, data, observe, checked).finally(() => inPlace.delete(write));
   inPlace.add(write);
   return write;
 }
 
-async function overwrite(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
+async function overwrite(target: string, data: Uint8Array, observe: ((step: SaveStep) => void) | undefined, checked: boolean): Promise<void> {
   const handle = await open(target, 'r+');
   let failed = true;
   try {
+    if (checked) await refuseMoved(handle, target);
     const before = await heldBy(handle);
     let touched = false;
     try {
@@ -285,31 +300,36 @@ export async function stageFile(protection: IProtectionCopy, target: string, tmp
  *
  * One more fallback: a writable file in a folder the user cannot create files in cannot be staged at all, and is
  * written in place too. Neither in-place write is atomic: one that fails puts the old content back where it can.
+ *
+ * `checked`: `path` is a real path that was checked against where the caller may write. It is not resolved again, and the
+ * write is refused when a link has taken the place of the file or its folder.
  */
 export async function writeFileAtomic(
   protection: IProtectionCopy,
   path: string,
   data: Uint8Array,
   observe?: (step: SaveStep) => void,
+  checked = false,
 ): Promise<void> {
   const target = await replaceTarget(path);
+  if (checked && target !== path) throw new Error(`The path changed while it was being written: '${path}'`);
   stageSeq += 1;
   const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.${stageSeq}.tmp`);
   let staged: boolean;
   try {
-    staged = await stageProtected(protection, target, tmp, data, observe);
+    staged = await stageProtected(protection, target, tmp, data, observe, checked);
   } catch (err) {
     await removeStaged(tmp);
     const code = (err as NodeJS.ErrnoException).code ?? '';
     if (STAGING_REFUSED_CODES.has(code) && (await stat(target).then(() => true, () => false))) {
       logExpected('atomic-replace: stage temp', 'the folder refuses new files; the writable file is written in place', err);
-      await writeInPlace(target, data, observe);
+      await writeInPlace(target, data, observe, checked);
       return;
     }
     throw err;
   }
   if (!staged) {
-    await writeInPlace(target, data, observe);
+    await writeInPlace(target, data, observe, checked);
     return;
   }
   try {

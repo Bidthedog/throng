@@ -29,6 +29,10 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+### Fixed
+
+- A save, a Replace All and a ticked task write only to the file throng checked is in your project. When a link takes the place of the file or its folder meanwhile, the save fails and your text is kept.
+
 ## 1.0.0-rc3 — 2026-12-31
 
 ### Fixed

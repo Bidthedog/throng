@@ -361,7 +361,9 @@ renderer's pipeline, the sanitiser profile, the renderer's Content Security Poli
 - **Project confinement.** File operations take paths relative to the project root and check them with
   `within`, which compares real paths for moves and opens (`packages/ui/src/main/files-service.ts`). The preview
   protocol checks spelling and realpath separately, so a symlink or junction planted in a repository cannot serve
-  a file from outside it (`preview-protocol.ts`).
+  a file from outside it (`preview-protocol.ts`). An editor save, a Replace All and a task toggle write to the real path
+  they checked: the write follows no link from it, and is refused when a link has taken the place of the file or its
+  folder (`packages/ui/src/main/atomic-file-replace.ts`).
 - **No configuration is read from a project.** Settings, themes, key bindings and icon packs come from the
   user's config root (`~/.throng` or the platform folder), never from a folder the user opens. The only thing
   throng asks of an opened repository is which entries git ignores.
