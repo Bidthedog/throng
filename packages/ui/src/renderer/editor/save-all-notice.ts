@@ -15,6 +15,12 @@ export const SAVE_ALL_UNSAVED_TEST_ID = 'save-all-unsaved';
 export function saveAllMessage(leftover: SaveAllLeftover): string {
   const parts: string[] = [];
   if (leftover.failed.length > 0) parts.push('Save All could not save these editors.');
+  const damaged = leftover.failed.filter((f) => f.partWritten).length;
+  if (damaged > 0) {
+    parts.push(
+      `${damaged === leftover.failed.length ? 'Their files now hold' : 'Some of their files now hold'} only part of the text. The editors still have all of it: save again, or save it somewhere else, before you close them.`,
+    );
+  }
   if (leftover.unpathed.length > 0) parts.push('Editors with no file yet were left unsaved. Save each one on its own to choose where it goes.');
   return parts.join(' ');
 }

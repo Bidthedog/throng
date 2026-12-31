@@ -2780,7 +2780,7 @@ export class EditorCoordinator {
   async saveAll(scope: SaveAllScope, ctx: { activeTabId: string | null; activeProjectId: string | null }): Promise<{
     saved: string[];
     skippedUnpathed: string[];
-    failed: { panelId: string; reason: string }[];
+    failed: { panelId: string; reason: string; partWritten?: true }[];
     /** The name each reported editor goes by (082 FR-108): its file, else "Untitled". */
     names: Record<string, string>;
   }> {
@@ -2802,11 +2802,11 @@ export class EditorCoordinator {
       .filter((id) => this.docs.get(id)?.authority.dirty && !this.docs.get(id)?.movedOut);
     const { pathed, unpathed } = partitionByPathed(ids, scopeEditors);
     const saved: string[] = [];
-    const failed: { panelId: string; reason: string }[] = [];
+    const failed: { panelId: string; reason: string; partWritten?: true }[] = [];
     for (const panelId of pathed) {
       const r = await this.save({ panelId });
       if (r.ok) saved.push(panelId);
-      else failed.push({ panelId, reason: r.reason });
+      else failed.push({ panelId, reason: r.reason, ...('partWritten' in r && r.partWritten ? { partWritten: true as const } : {}) });
     }
     const names: Record<string, string> = {};
     for (const panelId of [...unpathed, ...failed.map((f) => f.panelId)]) {

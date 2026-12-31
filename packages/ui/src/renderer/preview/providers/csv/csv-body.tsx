@@ -73,6 +73,7 @@ import { useContextMenu } from '../../../context-menu-provider.js';
 import { usePreviewState } from '../../preview-store.js';
 import { registerEditorActions, unregisterEditorActions } from '../../../editor/editor-actions.js';
 import { removeEditorState, setEditorState } from '../../../editor/editor-state.js';
+import { reportSaveError } from '../../../editor/save-error-notice.js';
 import { useGridColumnWidths, useProjectIdForRoot } from './column-widths.js';
 import { WidthSteps, type WidthOp } from './width-steps.js';
 import { registerCsvGridCommands, unregisterCsvGridCommands } from '../../../grid/grid-commands.js';
@@ -254,6 +255,8 @@ export function CsvBody(props: PreviewBodyProps): ReactElement {
       if (answer === undefined) return false;
       if (!answer.ok) {
         logExpected('csv-body: save', `the save was refused (${answer.reason}): ${answer.error}`, new Error(answer.reason));
+        // A CSV preview's document always belongs to a project.
+        reportSaveError(answer, 'project');
         return false;
       }
       return true;

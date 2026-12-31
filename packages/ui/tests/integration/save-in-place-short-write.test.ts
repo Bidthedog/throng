@@ -282,6 +282,12 @@ describe('an editor whose save in place fails part-way', () => {
     expect(coord.getContent('p1')).toMatchObject({ text: 'changed by something else', dirty: false });
   });
 
+  it('is named by Save All as left part-written', async () => {
+    disk.room = 1_000;
+    const result = await coord.saveAll('all', { activeTabId: null, activeProjectId: null });
+    expect(result.failed).toEqual([{ panelId: 'p1', reason: 'io', partWritten: true }]);
+  });
+
   it('is an ordinary document again once it has been saved', async () => {
     disk.room = 1_000;
     await coord.save({ panelId: 'p1' });
