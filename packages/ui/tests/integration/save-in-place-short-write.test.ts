@@ -92,6 +92,24 @@ describe('an editor whose save in place fails part-way', () => {
   let coord: EditorCoordinator;
   let service: EditorService;
   let folderChanged: () => void;
+  let meta: DocMeta;
+  const notices = (): EditorSyncMsg[] => synced.filter((msg) => msg.externalChange === true);
+  /** The folder watch fires, and the read it starts has been acted on. */
+  const folderRead = async (): Promise<void> => {
+    const load = vi.spyOn(service, 'load');
+    folderChanged();
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    await load.mock.results[0]?.value;
+    await new Promise((resolve) => setImmediate(resolve));
+    load.mockRestore();
+  };
+  /** The file cannot be reached for a while, as when a share drops. */
+  const goesAwayAndComesBack = async (): Promise<void> => {
+    await rename(file, `${file}.away`);
+    await coord.verifyPath('p1');
+    await rename(`${file}.away`, file);
+    await coord.verifyPath('p1');
+  };
   beforeEach(async () => {
     recoveryDir = await mkdtemp(join(tmpdir(), 'throng-in-place-rec-'));
     synced = [];
@@ -108,7 +126,7 @@ describe('an editor whose save in place fails part-way', () => {
         },
       },
     });
-    const meta: DocMeta = {
+    meta = {
       panelId: 'p1',
       windowId: 'w1',
       ownerKind: 'project',
@@ -187,6 +205,19 @@ describe('an editor whose save in place fails part-way', () => {
     expect(await coord.save({ panelId: 'p1', absPath: join(dir, '.') + '/./file' })).toMatchObject({ ok: false, reason: 'io' });
     coord.undo('p1', 'view-1');
     expect(coord.getContent('p1')).toMatchObject({ text: 'old text', dirty: true });
+  });
+
+  it('reports a later change also when an earlier one had been reported before the save', async () => {
+    await writeFile(file, 'changed by something else');
+    await folderRead();
+    expect(notices()).toHaveLength(1);
+    disk.room = 1_000;
+    expect(await coord.save({ panelId: 'p1' })).toMatchObject({ ok: false, partWritten: true });
+    await folderRead();
+    disk.room = Infinity;
+    await writeFile(file, 'repaired by something else');
+    await folderRead();
+    expect(notices()).toHaveLength(2);
   });
 
   it('is an ordinary document again once it has been saved', async () => {
