@@ -23,7 +23,7 @@ import {
 import { withDocumentLock } from './config-write-lock.js';
 import type { ResetOne, RestoreResult } from './shipped-defaults-service.js';
 
-export type WriteResult = { ok: true } | { ok: false; error: string; detail?: string };
+export type WriteResult = { ok: true } | { ok: false; error: string; detail?: string; partWritten?: true };
 
 /** Channel the preload `config.write` bridge invokes. */
 export const CONFIG_WRITE_CHANNEL = 'throng:config:write';

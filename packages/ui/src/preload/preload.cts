@@ -685,26 +685,26 @@ contextBridge.exposeInMainWorld('throng', {
     deleteTheme: (name: string) => ipcRenderer.invoke('throng:config:deleteTheme', name),
     // Feature 014: real "Restore All Themes to Default" (010 FR-008) — resets every edited
     // built-in to shipped values and recreates deleted built-ins, atomically; customs untouched.
-    restoreAllThemes: (): Promise<{ ok: boolean; failedPath?: string; error?: string }> =>
+    restoreAllThemes: (): Promise<{ ok: boolean; failedPath?: string; error?: string; partWritten?: string }> =>
       ipcRenderer.invoke('throng:config:restoreAllThemes'),
     // Feature 014: restore/recreate a single built-in theme (FR-005/005a).
-    restoreTheme: (name: string): Promise<{ ok: boolean; failedPath?: string; error?: string }> =>
+    restoreTheme: (name: string): Promise<{ ok: boolean; failedPath?: string; error?: string; partWritten?: string }> =>
       ipcRenderer.invoke('throng:config:restoreTheme', name),
     // Feature 015: the granular reset controls. Feature 010 shipped these operations
     // and nothing could reach them — until now they were exposed nowhere.
-    resetBinding: (action: string): Promise<{ ok: boolean; reason?: string }> =>
+    resetBinding: (action: string): Promise<{ ok: boolean; reason?: string; partWritten?: string }> =>
       ipcRenderer.invoke('throng:config:resetBinding', action),
-    resetSetting: (path: string): Promise<{ ok: boolean; reason?: string }> =>
+    resetSetting: (path: string): Promise<{ ok: boolean; reason?: string; partWritten?: string }> =>
       ipcRenderer.invoke('throng:config:resetSetting', path),
     // Settings + key bindings + every BUILT-IN theme, atomically. Custom themes, projects,
     // window layout and workspace state are never touched — hence "preferences", not
     // "everything" (FR-005b).
-    resetPreferences: (): Promise<{ ok: boolean; failedPath?: string; error?: string }> =>
+    resetPreferences: (): Promise<{ ok: boolean; failedPath?: string; error?: string; partWritten?: string }> =>
       ipcRenderer.invoke('throng:config:resetPreferences'),
     // The per-tab "Reset to Defaults" — one whole editor, restored in main from the record.
-    resetSettings: (): Promise<{ ok: boolean; failedPath?: string; error?: string }> =>
+    resetSettings: (): Promise<{ ok: boolean; failedPath?: string; error?: string; partWritten?: string }> =>
       ipcRenderer.invoke('throng:config:resetSettings'),
-    resetKeybindings: (): Promise<{ ok: boolean; failedPath?: string; error?: string }> =>
+    resetKeybindings: (): Promise<{ ok: boolean; failedPath?: string; error?: string; partWritten?: string }> =>
       ipcRenderer.invoke('throng:config:resetKeybindings'),
     // Installed-font typeahead source (cached; may be empty → curated fallback).
     listFonts: (): Promise<string[]> => ipcRenderer.invoke('throng:config:listFonts'),

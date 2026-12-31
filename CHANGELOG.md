@@ -33,6 +33,7 @@ What changed in each release of throng, written for someone deciding whether to 
 
 - A save, a Replace All and a ticked task write only to the file throng checked is in your project. When a link takes the place of the file or its folder meanwhile, the save fails and your text is kept.
 - When a CSV Preview Editor cannot save, it says so and why. **Save All** also says when a save stopped part-way and left a file holding only part of its text.
+- When saving or resetting your settings, key bindings or a theme leaves a file holding only part of its text, throng says so, where before it said that nothing was changed.
 - **Revert** loads what the file holds now when another program has changed it, as the "File changed on disk" notice says. After a save that left the file holding only part of your text, it brings back the last saved text, where before it did nothing.
 
 ## 1.0.0-rc3 — 2026-12-31

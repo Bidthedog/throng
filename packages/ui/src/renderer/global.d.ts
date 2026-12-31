@@ -418,14 +418,14 @@ declare global {
         ) => Promise<{ ok: boolean; error?: 'exists' | 'invalid' }>;
         deleteTheme?: (name: string) => Promise<void>;
         // Feature 014 restore controls (010 FR-008 / FR-005 / FR-005a).
-        restoreAllThemes?: () => Promise<{ ok: boolean; failedPath?: string; error?: string }>;
-        restoreTheme?: (name: string) => Promise<{ ok: boolean; failedPath?: string; error?: string }>;
+        restoreAllThemes?: () => Promise<ConfigResetResult>;
+        restoreTheme?: (name: string) => Promise<ConfigResetResult>;
         // Feature 015 granular reset controls (010's reset API, finally reachable).
-        resetBinding?: (action: string) => Promise<{ ok: boolean; reason?: string }>;
-        resetSetting?: (path: string) => Promise<{ ok: boolean; reason?: string }>;
-        resetPreferences?: () => Promise<{ ok: boolean; failedPath?: string; error?: string }>;
-        resetSettings?: () => Promise<{ ok: boolean; failedPath?: string; error?: string }>;
-        resetKeybindings?: () => Promise<{ ok: boolean; failedPath?: string; error?: string }>;
+        resetBinding?: (action: string) => Promise<{ ok: boolean; reason?: string; partWritten?: string }>;
+        resetSetting?: (path: string) => Promise<{ ok: boolean; reason?: string; partWritten?: string }>;
+        resetPreferences?: () => Promise<ConfigResetResult>;
+        resetSettings?: () => Promise<ConfigResetResult>;
+        resetKeybindings?: () => Promise<ConfigResetResult>;
         listFonts?: () => Promise<string[]>;
       };
       // Typed panels — Terminal (005 Phase B): the Flavour dropdown's catalogue
@@ -1457,6 +1457,14 @@ export type IconSetsResult =
     };
 
 /** Result of `window.throng.config.write` (FR-016/017/042). */
-export type ConfigWriteResult = { ok: true } | { ok: false; error: string; detail?: string };
+export type ConfigWriteResult = { ok: true } | { ok: false; error: string; detail?: string; partWritten?: true };
+
+/** What a reset or restore answers. `partWritten` is a file it left holding only part of its text. */
+export interface ConfigResetResult {
+  ok: boolean;
+  failedPath?: string;
+  error?: string;
+  partWritten?: string;
+}
 
 export {};

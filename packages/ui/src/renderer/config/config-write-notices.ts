@@ -49,7 +49,7 @@ export function useConfigWriteFailureNotices(): void {
 
   useEffect(
     () =>
-      onConfigWriteFailed((id, error, detail) => {
+      onConfigWriteFailed((id, error, detail, partWritten) => {
         /*
          * SAY WHY, ACCURATELY (032, #265).
          *
@@ -97,9 +97,9 @@ export function useConfigWriteFailureNotices(): void {
           /*
            * Three parts, each owned by whoever actually knows it: this surface knows what was being
            * saved, the store knows why it could not be, and "Nothing was changed" is the promise the
-           * atomic write keeps.
+           * atomic write keeps. A write into the file where it is can fail to keep it, and says so.
            */
-          message: `Saving ${describe(id)} failed. ${error} Nothing was changed.`,
+          message: `Saving ${describe(id)} failed. ${error} ${partWritten ? 'The file now holds only part of its text.' : 'Nothing was changed.'}`,
           testId: 'prefs-notice',
         });
       }),

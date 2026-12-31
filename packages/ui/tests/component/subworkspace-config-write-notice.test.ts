@@ -70,6 +70,21 @@ describe('a failed settings write in a sub-workspace window (FR-122e)', () => {
     }
   });
 
+  it('says that the file now holds only part of its text, and not that nothing changed', async () => {
+    writePatch.mockResolvedValue({ ok: false, error: 'There is not enough disk space to save "settings.json".', partWritten: true });
+    const unmount = await mountWindow();
+    try {
+      await act(async () => {
+        await writeConfigPatch({ kind: 'settings' }, PATCH);
+      });
+      const notice = await screen.findByTestId('prefs-notice');
+      expect(notice.textContent).toContain('The file now holds only part of its text.');
+      expect(notice.textContent).not.toContain('Nothing was changed');
+    } finally {
+      unmount();
+    }
+  });
+
   it('still shows one notice after two failures in a row', async () => {
     const unmount = await mountWindow();
     try {

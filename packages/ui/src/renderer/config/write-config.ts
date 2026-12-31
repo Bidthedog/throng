@@ -8,7 +8,7 @@
 import { logCaught, type ConfigChange, type ConfigDocId } from '@throng/core';
 
 /** `error` is the sentence the user reads; `detail` is the raw errno for Copy and the log (#265). */
-export type ConfigWriteResult = { ok: true } | { ok: false; error: string; detail?: string };
+export type ConfigWriteResult = { ok: true } | { ok: false; error: string; detail?: string; partWritten?: true };
 
 /** Stable key for a config document, so writes to the same document can be ordered. */
 function docKey(id: ConfigDocId): string {
@@ -25,10 +25,10 @@ function docKey(id: ConfigDocId): string {
 const writeChains = new Map<string, Promise<unknown>>();
 
 /** Tell every subscriber a write did not land. Never throws — a reporter must not break a writer. */
-function publishFailure(id: ConfigDocId, error: string, detail?: string): void {
+function publishFailure(id: ConfigDocId, error: string, detail?: string, partWritten?: true): void {
   for (const listener of failureListeners) {
     try {
-      listener(id, error, detail);
+      listener(id, error, detail, partWritten);
     } catch (thrown) {
       logCaught('write-config: a write-failure listener', thrown);
       // A listener that throws is its own problem; the write path is already on a failure branch and
@@ -50,7 +50,7 @@ const patchListeners = new Set<PatchListener>();
  * another program`: a single value had to be both a human sentence and a machine record, and it
  * could only ever be one of them.
  */
-type FailureListener = (id: ConfigDocId, error: string, detail?: string) => void;
+type FailureListener = (id: ConfigDocId, error: string, detail?: string, partWritten?: true) => void;
 const failureListeners = new Set<FailureListener>();
 
 /**
@@ -114,7 +114,7 @@ export async function writeConfig(id: ConfigDocId, json: string): Promise<Config
       if (res.ok) {
         for (const listener of writeListeners) listener(id, json);
       } else {
-        publishFailure(id, res.error, res.detail);
+        publishFailure(id, res.error, res.detail, res.partWritten);
       }
       return res;
     });
@@ -180,7 +180,7 @@ export async function writeConfigPatch(
       if (res.ok) {
         for (const listener of patchListeners) listener(id, changes);
       } else {
-        publishFailure(id, res.error, res.detail);
+        publishFailure(id, res.error, res.detail, res.partWritten);
       }
       return res;
     });
@@ -226,7 +226,7 @@ export async function setBinding(action: string, chords: readonly string[]): Pro
       if (res.ok) {
         for (const listener of bindingListeners) listener(action, chords);
       } else {
-        publishFailure(id, res.error, res.detail);
+        publishFailure(id, res.error, res.detail, res.partWritten);
       }
       return res;
     });

@@ -40,6 +40,7 @@ import { Icon } from '../common/icon.js';
 import { ROW_ACTION_TOKENS } from './row-action-tokens.js';
 import { useConfirm } from '../confirm-dialog.js';
 import { useNotify } from '../common/notification.js';
+import { whatResetLeft } from './reset-notice.js';
 import { NameDialog } from './name-dialog.js';
 import { logCaught, logExpected } from '@throng/core';
 
@@ -503,7 +504,7 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
     const res = await window.throng?.config?.restoreAllThemes?.();
     if (!res || !res.ok) {
       const why = res ? res.failedPath || res.error || 'unknown error' : 'unavailable';
-      setError(`Restore failed: ${why}. No theme was changed.`);
+      setError(`Restore failed: ${why}. ${whatResetLeft(res, 'No theme was changed.')}`);
     }
     refreshThemes();
   };
@@ -513,7 +514,7 @@ export function ThemesTab({ focusSection }: { focusSection?: RevealRequest } = {
     const res = await window.throng?.config?.restoreTheme?.(name);
     if (!res || !res.ok) {
       const why = res ? res.failedPath || res.error || 'unknown error' : 'unavailable';
-      setError(`Restore failed: ${why}. “${name}” was not changed.`);
+      setError(`Restore failed: ${why}. ${whatResetLeft(res, `“${name}” was not changed.`)}`);
     }
     refreshThemes();
   };
