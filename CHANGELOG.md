@@ -44,7 +44,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - When a program has moved by the time you confirm the program dialog, the dialog says so beside it, offers where it is now, and keeps everything else you entered.
 - A program you pick with **Browse** in the program dialog is kept when throng finds other programs while you choose.
 - Closing throng while a large file is still being saved waits up to 20 seconds for the save to finish, and **Cancel** keeps throng open during that wait.
-- A save that runs out of disk space always says so and keeps your text unsaved in the editor, for a file throng has to write in place too.
+- A save that runs out of disk space always says so, leaves the file as it was and keeps your text unsaved in the editor, for a file throng has to write in place too. The same goes for your settings.
 
 ## 1.0.0-rc2 — 2026-12-30
 

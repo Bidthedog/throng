@@ -372,8 +372,9 @@ renderer's pipeline, the sanitiser profile, the renderer's Content Security Poli
 - **Atomic writes.** Settings, themes, key bindings and editor saves stage bytes in a sibling file and rename it
   over the target (`packages/ui/src/main/atomic-file-replace.ts`), serialised by `config-write-lock.ts`. The
   intent is an all-or-nothing replace that keeps the file's permissions. A file whose protection a copy cannot take, or
-  whose folder takes no new files, is written where it is instead: that is not all-or-nothing, and a write that stops
-  part-way fails the save, so the editor keeps the text as unsaved.
+  whose folder takes no new files, is written where it is instead: that is not all-or-nothing. A write that stops
+  part-way fails the save and the file gets back what it held; where that fails too, as on a share that has dropped, the
+  file keeps part of the new text. Either way the editor keeps the text as unsaved.
 - **Hand-edited configuration.** throng parses settings and validates them against the metadata registries with
   bounds and fallbacks (`packages/core/src/config/app-settings.ts`, `settings-validity.ts`), and reports an invalid
   file rather than trusting it.
