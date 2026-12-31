@@ -41,6 +41,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - On Linux, restarting throng from the notice about a newly installed version always keeps your `PATH` in its terminals.
 - throng quits and restarts when a file or folder it was reading is on a network drive that has stopped answering, where before it could stay running with no window.
 - Closing throng while a large file is still being saved waits up to 20 seconds for the save to finish.
+- A save that runs out of disk space always says so and keeps your text unsaved in the editor, for a file throng has to write in place too.
 
 ## 1.0.0-rc2 — 2026-12-30
 
