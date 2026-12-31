@@ -104,9 +104,12 @@ async function realSkippedFolder(dir: string): Promise<string> {
   }
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<string>((resolve) => {
+    // After a stall of this thread, timers run before the answers that came meanwhile; one more turn reads those first.
     timer = setTimeout(() => {
-      late.add(dir);
-      resolve(dir);
+      setImmediate(() => {
+        if (resolving.get(dir) === answer) late.add(dir);
+        resolve(dir);
+      });
     }, ANSWER_MS);
   });
   try {
