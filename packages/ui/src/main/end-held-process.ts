@@ -16,6 +16,7 @@ export interface HeldProcessDeps {
 /**
  * Whether any file call has yet to be answered, whoever made it. At the last event a call that is only slow looks the
  * same as one that never ends, and is given {@link FLUSH_MS}; what was to follow it would not run after an ordinary end either.
+ * A file being written in place has been waited for by then (`finish-closing.ts`).
  */
 function fileCallPending(): boolean {
   return process.getActiveResourcesInfo().some((kind) => kind.startsWith('FSReq'));
