@@ -98,6 +98,16 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder that doe
     expect(await found).toBe(join(bin, 'git'));
   });
 
+  it('does not make the search forget where another project folder leads', async () => {
+    const { project, detection } = linkedProject();
+    const search = (projectRoots: string[]): Promise<string | null> => detection.detectAsync({ searchName: 'git', candidates: [] }, { launchDir: '', projectRoots });
+    expect(await within30s(search([project]))).toBe(join(bin, 'git'));
+    const all = [project, '/gone/a', '/gone/b'];
+    expect(await within30s(search(all))).toBe(join(bin, 'git'));
+    // Both folders are late by now, so no other is asked.
+    expect(await within30s(search(all))).toBe(join(bin, 'git'));
+  });
+
   it('leaves threads free for other files, however many such folders and searches there are', async () => {
     const detection = new LinuxProgramDetection({ env: {}, searchPath: [bin] });
     const skip = { launchDir: '', projectRoots: ['/gone/a', '/gone/b', '/gone/c', '/gone/d', '/gone/e'] };

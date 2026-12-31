@@ -87,18 +87,23 @@ const MAX_LATE = 2;
 /** The skipped folders being resolved, shared by every search, and those of them that are late. */
 const resolving = new Map<string, Promise<string>>();
 const late = new Set<string>();
+/** Where each skipped folder last led, for a search that cannot wait for it to say so again. */
+const lastKnown = new Map<string, string>();
 
 /**
  * {@link realPathAsync} for a folder nothing has read yet, such as the root of a project that is not open. One that
- * does not answer in time is compared as written, and is not asked again until it has answered.
+ * does not answer in time is taken to lead where it last did, or compared as written when it never answered, and is
+ * not asked again until it has answered.
  */
 async function realSkippedFolder(dir: string): Promise<string> {
-  if (late.has(dir) || late.size >= MAX_LATE) return dir;
+  if (late.has(dir) || late.size >= MAX_LATE) return lastKnown.get(dir) ?? dir;
   let answer = resolving.get(dir);
   if (answer === undefined) {
-    answer = realPathAsync(dir).finally(() => {
+    answer = realPathAsync(dir).then((real) => {
       resolving.delete(dir);
       late.delete(dir);
+      lastKnown.set(dir, real);
+      return real;
     });
     resolving.set(dir, answer);
   }
@@ -108,7 +113,7 @@ async function realSkippedFolder(dir: string): Promise<string> {
     timer = setTimeout(() => {
       setImmediate(() => {
         if (resolving.get(dir) === answer) late.add(dir);
-        resolve(dir);
+        resolve(lastKnown.get(dir) ?? dir);
       });
     }, ANSWER_MS);
   });
