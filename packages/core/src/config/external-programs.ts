@@ -61,6 +61,8 @@ export interface ProgramDetection {
   detect(entry: ExternalProgram, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): string | null;
   /** The same search without blocking the thread that asks (082 FR-014a, Constitution XII): UI main uses this one. */
   detectAsync?(entry: ExternalProgram, skip: { readonly launchDir: string; readonly projectRoots: readonly string[] }): Promise<string | null>;
+  /** Whether a skipped folder has yet to answer. The thread that asked it is held until then, and holds the process's end. */
+  hasUnansweredFolder?(): boolean;
 }
 
 const WIN = ['win32'] as const;

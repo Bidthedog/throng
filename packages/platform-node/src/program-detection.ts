@@ -168,6 +168,11 @@ export class NodeProgramDetection implements ProgramDetection {
     return null;
   }
 
+  /** Whether a skipped folder has yet to answer, in any search of this process: the question keeps a thread until it does. */
+  hasUnansweredFolder(): boolean {
+    return resolving.size > 0;
+  }
+
   /** Where to look, in order: the system candidates, then the absolute search-path entries; the skipped folders left out. */
   private places(entry: ProgramToFind, skip: Skips): string[] {
     const skipped = foldersOf(skip);
