@@ -1014,20 +1014,28 @@ describe('smooth scrolling and resizing (FR-065a – FR-065c)', () => {
     mount(props());
     await waitFor(() => expect(pages()).toHaveLength(3));
     const scroller = screen.getByTestId('preview-pdf-p1');
-    fireEvent.scroll(scroller);
-    act(() => show(pages()[1]!, pages()[2]!));
-    // A wheel that keeps turning: a scroll event well inside the settle, for longer than the spinner's delay.
-    for (let waited = 0; waited < PDF_PAGE_SPINNER_DELAY_MS * 2; waited += PDF_SCROLL_SETTLE_MS / 4) {
-      await act(() => sleep(PDF_SCROLL_SETTLE_MS / 4));
+    // The clock is the test's own: on a busy machine a real pause between two scroll events can outlast the settle.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const pass = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
       fireEvent.scroll(scroller);
+      act(() => show(pages()[1]!, pages()[2]!));
+      // A wheel that keeps turning: a scroll event well inside the settle, for longer than the spinner's delay.
+      for (let waited = 0; waited < PDF_PAGE_SPINNER_DELAY_MS * 2; waited += PDF_SCROLL_SETTLE_MS / 4) {
+        await pass(PDF_SCROLL_SETTLE_MS / 4);
+        fireEvent.scroll(scroller);
+      }
+      expect(renders, 'nothing paints while it moves').toEqual([]);
+      expect(screen.getByTestId('pdf-page-loading-p1-2')).toBeTruthy();
+      // One that scrolled past drops its spinner; the one still near draws once the scroll is still.
+      act(() => hide(pages()[1]!));
+      expect(screen.queryByTestId('pdf-page-loading-p1-2')).toBeNull();
+      await pass(PDF_SCROLL_SETTLE_MS * 2);
+      expect(renders).toEqual([{ page: 3, scale: 1 }]);
+      expect(screen.queryByTestId('pdf-page-loading-p1-3')).toBeNull();
+    } finally {
+      vi.useRealTimers();
     }
-    expect(renders, 'nothing paints while it moves').toEqual([]);
-    expect(screen.getByTestId('pdf-page-loading-p1-2')).toBeTruthy();
-    // One that scrolled past drops its spinner; the one still near draws once the scroll is still.
-    act(() => hide(pages()[1]!));
-    expect(screen.queryByTestId('pdf-page-loading-p1-2')).toBeNull();
-    await waitFor(() => expect(renders).toEqual([{ page: 3, scale: 1 }]));
-    await waitFor(() => expect(screen.queryByTestId('pdf-page-loading-p1-3')).toBeNull());
   });
 
   it('marks a page’s canvas to fade in when it is first drawn, not when it redraws, and again after it was released', async () => {
