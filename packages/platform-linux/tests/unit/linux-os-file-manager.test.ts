@@ -35,6 +35,7 @@ interface Machine {
   desktop?: string;
   answer?: readonly unknown[] | null;
   dialogCwd?: string;
+  projectsKnown?: boolean;
 }
 
 function machine(m: Machine) {
@@ -62,6 +63,7 @@ function machine(m: Machine) {
   };
   const manager = new LinuxOsFileManager({
     gio,
+    skip: () => ({ launchDir: '', projectRoots: [], projectsKnown: m.projectsKnown ?? true }),
     find: (name) => `/usr/bin/${name}`,
     home: '/home/dev',
     env: { XDG_CURRENT_DESKTOP: m.desktop ?? 'ubuntu:GNOME' },
@@ -82,6 +84,12 @@ describe('reveal', () => {
 
   it('leaves it to the OS when the default already holds the name, even just after an update', async () => {
     const m = machine({ app: DOLPHIN, holder: '/usr/bin/dolphin (deleted)' });
+    expect(await m.manager.reveal('/work/a.txt')).toBe(false);
+    expect(m.launches).toEqual([]);
+  });
+
+  it('leaves it to the OS while the opened projects are not known', async () => {
+    const m = machine({ app: DOLPHIN, projectsKnown: false });
     expect(await m.manager.reveal('/work/a.txt')).toBe(false);
     expect(m.launches).toEqual([]);
   });
