@@ -86,19 +86,23 @@ function ProgramRows({
   onValues,
   focusId,
   seed,
-  refused,
+  gone,
+  saveFailed,
   onEntryFocus,
 }: {
   programs: readonly ProgramView[];
   /** The rows as the user left them when the save prompt sent them back (Keep editing), or when main refused them. */
   seed: ExternalProgramsConfirmInput | undefined;
-  refused: RefusedRows | undefined;
+  /** The programs whose row still answers a path that was refused. */
+  gone: readonly string[];
+  /** Main refused what was sent, and no program is to blame. */
+  saveFailed: boolean;
   /** The program whose entry took focus last, so Keep editing can return to it. */
   onEntryFocus(id: string): void;
   browse(current: string): Promise<string | null>;
   namesProgram: ((path: string) => Promise<boolean>) | undefined;
   gate: ConfirmGate;
-  onValues(result: ExternalProgramsConfirmInput): void;
+  onValues(result: ExternalProgramsConfirmInput, gone: readonly string[]): void;
   focusId: string | undefined;
 }): ReactElement {
   const root = useRef<HTMLDivElement | null>(null);
@@ -117,7 +121,7 @@ function ProgramRows({
       programs.map((p) => [
         p.id,
         // A program main has found since the rows were left has no row in them.
-        { ...(seed && p.id in seed.paths ? { path: seed.paths[p.id] ?? '', denied: seed.denied.includes(p.id) } : initialDraft(p)), gone: refused?.gone.includes(p.id) ?? false },
+        { ...(seed && p.id in seed.paths ? { path: seed.paths[p.id] ?? '', denied: seed.denied.includes(p.id) } : initialDraft(p)), gone: gone.includes(p.id) },
       ]),
     ),
   );
@@ -125,7 +129,10 @@ function ProgramRows({
     setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? { path: '', denied: false }), ...('path' in change ? { gone: false } : {}), ...change } }));
   const invalid = (d: Draft | undefined): boolean => d !== undefined && !d.denied && d.path !== '' && !isAbsoluteProgramPath(d.path);
   useEffect(() => {
-    onValues(resultOf(drafts));
+    onValues(
+      resultOf(drafts),
+      Object.keys(drafts).filter((id) => drafts[id]?.gone),
+    );
     gate.set(!Object.values(drafts).some(invalid));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `invalid` reads `drafts`, which is the dependency
   }, [drafts]);
@@ -139,7 +146,7 @@ function ProgramRows({
         if (testId) onEntryFocus(testId.slice('external-program-'.length));
       }}
     >
-      {refused && refused.gone.length === 0 ? (
+      {saveFailed ? (
         <div className="external-programs__error" role="alert" data-testid="external-programs-refused">
           Nothing was saved. Check the programs and try again.
         </div>
@@ -215,6 +222,7 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
   const latest = useRef<ExternalProgramsConfirmInput>({ paths: {}, denied: [] });
   const asked = useRef(false);
   const focusedEntry = useRef<string | undefined>(undefined);
+  const stillGone = useRef<readonly string[]>(refused?.gone ?? []);
   useEffect(() => {
     if (asked.current) return;
     asked.current = true;
@@ -245,13 +253,15 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
           browse={browse}
           namesProgram={namesProgram}
           gate={gate}
-          onValues={(v) => {
+          onValues={(v, gone) => {
             latest.current = v;
+            stillGone.current = gone;
             onEdited?.(!sameResult(v, loaded));
           }}
           focusId={focusOn}
           seed={seed}
-          refused={refused}
+          gone={stillGone.current}
+          saveFailed={refused?.gone.length === 0}
           onEntryFocus={(id) => (focusedEntry.current = id)}
         />
       ),
