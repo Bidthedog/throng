@@ -2158,8 +2158,8 @@ if (isPrimaryInstance)
     const changed = changedExclusions(projectsByRoot, listed);
     projectsByRoot.clear();
     for (const [key, project] of listed) projectsByRoot.set(key, project);
-    // The windows were told about the programs without a search if nobody could wait for this list, so they ask again.
-    if (firstProjectList.given()) broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:externalPrograms:changed', null);
+    // The windows ask about the programs again when they were told without this list, or a project came or went.
+    if (firstProjectList.given(projects.map((p) => p.rootFolder))) broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:externalPrograms:changed', null);
     // The watches re-ask what they may leave out, which costs a question per folder followed, so only for a real change.
     if (changed.length > 0) {
       watchExclusions.clear();

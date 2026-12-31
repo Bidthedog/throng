@@ -224,7 +224,9 @@ exists to keep that content from running script in a renderer document.
   the folder it was launched from or in an opened project, whether or not a link to the folder or to the program
   itself leads there, or passes through there on its way elsewhere, and whichever of the folder's names
   a link uses (`packages/core/src/config/external-programs.ts`, `packages/platform-node/src/program-detection.ts`). The programs offered for confirmation are looked for once the
-  opened projects are known, and again when they change (`packages/ui/src/main/external-programs-service.ts`). An automated check fails the build when product or installer
+  opened projects are known, and again when they change. A path that was offered is refused when its folder has become a project by the
+  time the user confirms it; one the user has already confirmed is kept when its folder is opened as a project later
+  (`packages/ui/src/main/external-programs-service.ts`). An automated check fails the build when product or installer
   code can start a helper from a location that rule forbids. One program is not confirmed in Preferences: on Linux,
   showing a file can start the file manager the user made the desktop's default. It runs from an absolute path too, never one in the same folders, and the desktop
   shows the file when there is none (`packages/platform-linux/src/linux-os-file-manager.ts`).

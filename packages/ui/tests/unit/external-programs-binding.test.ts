@@ -77,6 +77,6 @@ describe('the external programs service in the composition root', () => {
   it('looks for programs only once main has the project list', () => {
     const main = readFileSync(new URL('../../src/main/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/skip: \(\) => \(firstProjectList\.isKnown\(\) \? programSkips\(\) : null\),\s+whenSkipKnown: \(\) => firstProjectList\.wait\(\)/);
-    expect(main).toMatch(/projectsByRoot\.set\(key, project\);[^;]*firstProjectList\.given\(\)/);
+    expect(main).toMatch(/projectsByRoot\.set\(key, project\);[^;]*firstProjectList\.given\(/);
   });
 });
