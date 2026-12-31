@@ -30,7 +30,7 @@ const bridge = {
   state: vi.fn(async () => current),
   confirm: vi.fn(async () => undefined),
   later: vi.fn(async () => undefined),
-  browse: vi.fn(async () => null),
+  browse: vi.fn(async (): Promise<string | null> => null),
   names: vi.fn(async () => true),
   onChanged: vi.fn(() => () => undefined),
   onOpenRequested: vi.fn((cb: (request: Request) => void) => {
@@ -170,6 +170,31 @@ describe('the start dialog, when what main knows changes under it', () => {
     await act(async () => undefined);
     current = stateOf([git]);
     await announce();
+    await waitFor(() => expect(field().value).toBe('/usr/bin/git'));
+  });
+
+  /** Presses Browse on git, and hands back what ends the picker. */
+  async function browseGit(): Promise<(chosen: string | null) => Promise<void>> {
+    let pick!: (path: string | null) => void;
+    bridge.browse.mockImplementationOnce(() => new Promise((resolve) => (pick = resolve)));
+    render(createElement(ExternalProgramsHost));
+    fireEvent.click(await screen.findByTestId('external-program-browse-git'));
+    return (chosen) => act(async () => pick(chosen));
+  }
+
+  it('takes the file the user picks, though a path was found while the picker was open', async () => {
+    const pick = await browseGit();
+    current = stateOf([git]);
+    await announce();
+    await pick('/my/git');
+    expect(field().value).toBe('/my/git');
+  });
+
+  it('shows a path that was found while the picker was open once it is closed without a file', async () => {
+    const pick = await browseGit();
+    current = stateOf([git]);
+    await announce();
+    await pick(null);
     await waitFor(() => expect(field().value).toBe('/usr/bin/git'));
   });
 
