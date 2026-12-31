@@ -211,8 +211,7 @@ async function paintedButDead(app: ElectronApplication, win: Page, label: string
   };
   // The capture can be of a frame drawn before the scroll above, with the thumb still elsewhere on the bar, so it is taken
   // again until the thumb is under the aim. A bar that never paints it there still fails below.
-  for (let again = 1; !isThumb(from) && again <= 10; again += 1) {
-    await win.waitForTimeout(100); // sleep-justified: nothing says which frame a capture is of
+  for (let again = 1; !isThumb(from) && again <= 20; again += 1) {
     await centreThumb(win, selector);
     await stillAimed();
     ({ firstRow, rows } = await paintedColumn(app, x, from, bottom));
