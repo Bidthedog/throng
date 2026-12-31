@@ -71,9 +71,10 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder under an
   });
 
   it('is skipped on Linux when the volume has another name for the same folder', async () => {
-    linkThrough('Project');
+    // Not two spellings of one name, which on a Mac's own volume would be one folder.
+    linkThrough('other-name');
     mkdirSync(join(root, 'project'));
-    Object.assign(same, { from: join(root, 'Project'), to: join(root, 'project') });
+    Object.assign(same, { from: join(root, 'other-name'), to: join(root, 'project') });
     await expectSkipped('linux', 'project');
   });
 });
