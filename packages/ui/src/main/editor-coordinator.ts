@@ -994,9 +994,11 @@ export class EditorCoordinator {
       doc.fileMissing = false;
       doc.unloadable = false; // it reads again, so the banner's claim has stopped being true
       doc.missingSince = undefined;
-      doc.authority.adoptEncoding({ encoding: res.encoding, hasBom: res.hasBom });
       const before = doc.authority.doc;
-      if (res.text === doc.authority.text) {
+      const whole = res.text === doc.authority.text;
+      if (whole) doc.partWritten = undefined;
+      this.adoptEncodingOfKept(doc, res);
+      if (whole) {
         // The file is what the buffer holds: the delete was the only thing making this dirty, and
         // it has been undone. `reset` re-establishes savedText, which is what clears the flag.
         doc.authority.reset(res.text, true, formatOf(res));
@@ -1965,9 +1967,8 @@ export class EditorCoordinator {
     doc.fileMissing = false;
     doc.unloadable = false;
     doc.neverRead = false;
-    // The buffer is kept, and with it the line format it is being edited in; the file's encoding is
-    // what a save of it will write.
-    doc.authority.adoptEncoding({ encoding: res.encoding, hasBom: res.hasBom });
+    // The buffer is kept, and with it the line format it is being edited in.
+    this.adoptEncodingOfKept(doc, res);
     this.relayFormat(doc);
     this.relay({
       panelId: doc.panelId,
@@ -2683,6 +2684,14 @@ export class EditorCoordinator {
     this.scheduleRecovery(doc);
     this.relay({ panelId: doc.panelId, dirty: true });
     this.notifyAfterMutation(doc, false);
+  }
+
+  /**
+   * The file reads again and the buffer is kept: a save of it will write the file's encoding. Not after a failed save left
+   * the file part-written: an encoding detected from part of a text is not the text's, so the document keeps its own.
+   */
+  private adoptEncodingOfKept(doc: CoordDoc, res: LoadResult & { ok: true }): void {
+    if (!doc.partWritten) doc.authority.adoptEncoding({ encoding: res.encoding, hasBom: res.hasBom });
   }
 
   /** Whether `text`, just read from the file, is what a failed save left there: the user has been told of that. */
