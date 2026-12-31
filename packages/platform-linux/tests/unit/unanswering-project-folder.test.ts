@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ import type { Gio } from '../../src/linux-gio.js';
  * A project folder on a mount whose server has gone. A synchronous call on it holds the whole process, and an
  * asynchronous one never settles and keeps its thread; both are stood in for here, since a test cannot make such a mount.
  */
-const mount = vi.hoisted(() => ({ heldTheProcess: false, unanswered: [] as string[], answer: [] as (() => void)[] }));
+const mount = vi.hoisted(() => ({ heldTheProcess: false, asked: [] as string[], unanswered: [] as string[], answer: [] as (() => void)[] }));
 const isGone = (path: unknown): boolean => String(path).startsWith('/gone');
 
 vi.mock('node:fs', async (original) => {
@@ -26,6 +26,7 @@ vi.mock('node:fs', async (original) => {
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
   const realpath = (path: string): Promise<string> => {
+    mount.asked.push(path);
     if (!isGone(path)) return fs.realpath(path);
     mount.unanswered.push(path);
     return new Promise((resolve) => mount.answer.push(() => resolve(path)));
@@ -55,7 +56,7 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder that doe
   afterEach(async () => {
     for (const answer of mount.answer.splice(0)) answer();
     await new Promise((resolve) => setImmediate(resolve));
-    Object.assign(mount, { heldTheProcess: false, unanswered: [] });
+    Object.assign(mount, { heldTheProcess: false, asked: [], unanswered: [] });
     vi.useRealTimers();
     rmSync(bin, { recursive: true, force: true });
   });
@@ -77,6 +78,24 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder that doe
     const detection = new LinuxProgramDetection({ env: {}, searchPath: [bin] });
     const found = detection.detectAsync({ searchName: 'git', candidates: [] }, { launchDir: '', projectRoots: ['/gone/project'] });
     expect(await within30s(found)).toBe(join(bin, 'git'));
+  });
+
+  /** A project opened through a link, whose own folder is on the search path before the installed program's. */
+  function linkedProject(): { project: string; detection: LinuxProgramDetection } {
+    mkdirSync(join(bin, 'real/bin'), { recursive: true });
+    writeFileSync(join(bin, 'real/bin/git'), '#!/bin/sh\n', { mode: 0o755 });
+    symlinkSync(join(bin, 'real'), join(bin, 'project'));
+    return { project: join(bin, 'project'), detection: new LinuxProgramDetection({ env: {}, searchPath: [join(bin, 'real/bin'), bin] }) };
+  }
+
+  it('is not what a folder is taken for when it answered while this thread was busy', async () => {
+    const { project, detection } = linkedProject();
+    const found = detection.detectAsync({ searchName: 'git', candidates: [] }, { launchDir: '', projectRoots: [project] });
+    while (!mount.asked.includes(project)) await new Promise((resolve) => setImmediate(resolve));
+    // The answer comes from another thread while this one is held; the time limit is then reached before it is read.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    vi.advanceTimersByTime(60_000);
+    expect(await found).toBe(join(bin, 'git'));
   });
 
   it('leaves threads free for other files, however many such folders and searches there are', async () => {
