@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EXIT_LIMIT_MS, finishClosing, RECOVERY_FLUSH_LIMIT_MS, type FinishClosingDeps } from '../../src/main/finish-closing.js';
+import { EXIT_LIMIT_MS, finishClosing, IN_PLACE_LIMIT_MS, RECOVERY_FLUSH_LIMIT_MS, type FinishClosingDeps } from '../../src/main/finish-closing.js';
 
 const never = (): Promise<void> => new Promise<void>(() => {});
 
@@ -40,6 +40,17 @@ describe('finishClosing (#933)', () => {
     await vi.advanceTimersByTimeAsync(1); // the close it leads to
     expect(did).toEqual(['no return', 'release', 'close']);
     expect(said).toContain(`app-close: recovery snapshots abandoned after ${RECOVERY_FLUSH_LIMIT_MS} ms`);
+  });
+
+  it('closes when a file being saved in place never finishes, once the snapshots are written, and says so', async () => {
+    const { did, said, deps } = setup({ savesEnded: never });
+    void finishClosing(deps, 0);
+    await vi.advanceTimersByTimeAsync(IN_PLACE_LIMIT_MS - 1);
+    expect(did).toEqual(['flush']);
+    await vi.advanceTimersByTimeAsync(1); // the limit
+    await vi.advanceTimersByTimeAsync(1); // the close it leads to
+    expect(did).toEqual(['flush', 'no return', 'release', 'close']);
+    expect(said).toContain(`app-close: a file being saved in place abandoned after ${IN_PLACE_LIMIT_MS} ms`);
   });
 
   it('closes when writing the recovery snapshots fails', async () => {

@@ -154,8 +154,22 @@ async function stageProtected(
   return true;
 }
 
+/** The in-place writes still running. Ending the process during one leaves the file with part of its new text. */
+const inPlace = new Set<Promise<void>>();
+
+/** Resolves once no in-place write is running, whether they succeeded or not. */
+export async function inPlaceWritesEnded(): Promise<void> {
+  while (inPlace.size > 0) await Promise.allSettled(inPlace);
+}
+
 /** Write into the file where it is, under the protection it has: the way to save when a copy cannot carry it. */
-export async function writeInPlace(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
+export function writeInPlace(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
+  const write = overwrite(target, data, observe).finally(() => inPlace.delete(write));
+  inPlace.add(write);
+  return write;
+}
+
+async function overwrite(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
   const handle = await open(target, 'r+');
   try {
     await handle.write(data, 0, data.length, 0);

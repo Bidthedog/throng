@@ -40,6 +40,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - The program dialog at start shows the programs that are found while it is open, and asks again about any found after you confirm.
 - On Linux, restarting throng from the notice about a newly installed version always keeps your `PATH` in its terminals.
 - throng quits and restarts when a file or folder it was reading is on a network drive that has stopped answering, where before it could stay running with no window.
+- Closing throng while a large file is still being saved waits up to 20 seconds for the save to finish.
 
 ## 1.0.0-rc2 — 2026-12-30
 
