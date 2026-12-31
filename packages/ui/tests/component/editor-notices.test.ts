@@ -156,6 +156,21 @@ describe('a refused save says so (006 FR-078, migrated from editor-feedback.e2e.
     expect(noticeText()).toContain('outside your projects');
   });
 
+  it('says that the file now holds only part of the text, when the save left it so', async () => {
+    const h = mountEditor({
+      panelId: PANEL,
+      doc: { text: 'data', version: 1, dirty: true, absPath: 'C:/proj/note.txt' },
+      withNotices: true,
+    });
+    await waitFor(() => expect(getEditorActions(PANEL)).toBeTruthy());
+    h.calls.save.mockResolvedValue({ ok: false, reason: 'io', error: 'ENOSPC', partWritten: true });
+
+    await getEditorActions(PANEL)!.save();
+
+    await waitFor(() => expect(noticeEl()).toBeTruthy());
+    expect(noticeText()).toContain('The file now holds only part of it');
+  });
+
   it('raises no notice at all when the save succeeds', async () => {
     // The control. A `reportSaveError` reached unconditionally would satisfy both tests above.
     const h = mountEditor({

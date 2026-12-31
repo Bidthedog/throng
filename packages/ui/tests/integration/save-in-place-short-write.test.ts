@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,5 +154,49 @@ describe('an editor whose save in place fails part-way', () => {
     await load.mock.results[0]?.value;
     await new Promise((resolve) => setImmediate(resolve)); // what the read led to has run
     expect(synced.filter((msg) => msg.externalChange === true)).toEqual([]);
+  });
+
+  it('reports a later change that something else made to that file', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    const load = vi.spyOn(service, 'load');
+    folderChanged();
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    await load.mock.results[0]?.value;
+    disk.room = Infinity;
+    await writeFile(file, 'repaired by something else');
+    folderChanged();
+    await vi.waitFor(() => expect(synced.filter((msg) => msg.externalChange === true)).toHaveLength(1));
+    expect(coord.getContent('p1')).toMatchObject({ text: text.toString(), dirty: true });
+  });
+
+  it('keeps the unsaved text and its undo when the file goes away and comes back', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    await rename(file, `${file}.away`);
+    await coord.verifyPath('p1');
+    await rename(`${file}.away`, file);
+    await coord.verifyPath('p1');
+    expect(coord.getContent('p1')).toMatchObject({ text: text.toString(), dirty: true });
+    coord.undo('p1', 'view-1');
+    expect(coord.getContent('p1')).toMatchObject({ text: 'old text', dirty: true });
+  });
+
+  it('stays unsaved after an undo when Save As named its own file another way', async () => {
+    disk.room = 1_000;
+    expect(await coord.save({ panelId: 'p1', absPath: join(dir, '.') + '/./file' })).toMatchObject({ ok: false, reason: 'io' });
+    coord.undo('p1', 'view-1');
+    expect(coord.getContent('p1')).toMatchObject({ text: 'old text', dirty: true });
+  });
+
+  it('is an ordinary document again once it has been saved', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    disk.room = Infinity;
+    expect(await coord.save({ panelId: 'p1' })).toMatchObject({ ok: true });
+    expect(coord.getContent('p1')).toMatchObject({ dirty: false });
+    await writeFile(file, 'changed outside');
+    folderChanged();
+    await vi.waitFor(() => expect(coord.getContent('p1')).toMatchObject({ text: 'changed outside', dirty: false }));
   });
 });
