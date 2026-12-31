@@ -9,8 +9,9 @@ export interface ShutdownStep extends ShutdownTaskSpec {
 export const CANCEL_WAIT_MS = 5000;
 
 /**
- * The longest any one step may hold the close (#933). Every step has a shorter limit of its own, so this is reached only
- * by one whose own limit failed; it is abandoned and the steps after it still run.
+ * The longest any one step may hold the close (#933). The wait for a file being saved in place has no other limit; every
+ * other step has a shorter one of its own, and reaches this only when that failed. The step is abandoned, and the steps
+ * after it still run.
  */
 export const STEP_LIMIT_MS = 20_000;
 

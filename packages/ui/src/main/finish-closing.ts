@@ -1,10 +1,9 @@
 import { logCaught } from '@throng/core';
 import { inPlaceWritesEnded } from './atomic-file-replace.js';
+import type { ShutdownDriver, ShutdownStep } from './shutdown-driver.js';
 
 /** How long closing waits for the last edits' recovery snapshots to reach the disk. */
 export const RECOVERY_FLUSH_LIMIT_MS = 5000;
-/** How long closing waits for a file that is being written in place. A drive that has stopped answering never ends one. */
-export const IN_PLACE_LIMIT_MS = 20_000;
 /** How long the windows have to close once nothing is left to save. */
 export const EXIT_LIMIT_MS = 10_000;
 
@@ -25,18 +24,36 @@ export interface FinishClosingDeps {
 }
 
 /**
- * The end of a shutdown, after its steps (#933). The user chose to close throng, so nothing here may keep it open: each
- * wait has a limit, and a close that has not ended the process by {@link EXIT_LIMIT_MS} (a window that refused it, a
- * window that hung) is ended outright. By then everything is saved.
+ * The last step: what is still on its way to the disk. A drive that has stopped answering never ends a write in place, and
+ * the driver's limit on any step is what ends the wait for one.
  */
-export async function finishClosing(deps: FinishClosingDeps, delayMs: number): Promise<void> {
-  // Together: when a write in place never ends, the snapshot is the only copy of that document.
-  const [flushed, saved] = await Promise.all([
-    endedWithin(RECOVERY_FLUSH_LIMIT_MS, 'recovery snapshots', deps.flushRecovery()),
-    endedWithin(IN_PLACE_LIMIT_MS, 'files being saved', (deps.savesEnded ?? inPlaceWritesEnded)()),
-  ]);
-  if (!flushed) deps.log(`app-close: recovery snapshots abandoned after ${RECOVERY_FLUSH_LIMIT_MS} ms`);
-  if (!saved) deps.log(`app-close: a file being saved in place abandoned after ${IN_PLACE_LIMIT_MS} ms`);
+const savesStep = (deps: FinishClosingDeps): ShutdownStep => ({
+  id: 'saves',
+  summary: 'Finishing your saves',
+  expectedMs: 100,
+  run: async () => {
+    // Together: when a write in place never ends, the snapshot is the only copy of that document.
+    const [flushed] = await Promise.all([
+      endedWithin(RECOVERY_FLUSH_LIMIT_MS, 'recovery snapshots', deps.flushRecovery()),
+      (deps.savesEnded ?? inPlaceWritesEnded)(),
+    ]);
+    if (!flushed) deps.log(`app-close: recovery snapshots abandoned after ${RECOVERY_FLUSH_LIMIT_MS} ms`);
+  },
+});
+
+/**
+ * Runs a shutdown's steps and closes throng, unless Cancel takes it back while a step runs (#933). Nothing else may keep it
+ * open: each wait has a limit, and a close that has not ended the process by {@link EXIT_LIMIT_MS} (a window that refused
+ * it, a window that hung) is ended outright. By then everything is saved.
+ */
+export async function finishClosing(
+  driver: ShutdownDriver,
+  steps: readonly ShutdownStep[],
+  deps: FinishClosingDeps,
+  delayMs: number,
+): Promise<'closing' | 'cancelled'> {
+  if ((await driver.run([...steps, savesStep(deps)])) === 'cancelled') return 'cancelled';
+  driver.pointOfNoReturn();
   deps.pointOfNoReturn();
   await deps.releaseLock();
   deps.log('app-close: saved and released, closing');
@@ -51,6 +68,7 @@ export async function finishClosing(deps: FinishClosingDeps, delayMs: number): P
       logCaught('shutdown: close', error); // the limit above still ends the process
     }
   }, delayMs);
+  return 'closing';
 }
 
 /** Whether `work` ended, well or not, before the limit. */

@@ -3594,16 +3594,12 @@ if (isPrimaryInstance)
     new ShutdownDriver(publishShutdown, () => Date.now(), undefined, (message) => diagnostics.log.info(message));
   /** Run a shutdown, then close, unless Cancel took it back. Past this point Cancel does nothing. */
   const finishShutdown = async (driver: ShutdownDriver, steps: readonly ShutdownStep[], delayMs: number): Promise<void> => {
-    if ((await driver.run(steps)) === 'cancelled') {
-      shutdownCancelled();
-      broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:appClose:cancelled', null);
-      return;
-    }
-    await finishClosing(
+    const ended = await finishClosing(
+      driver,
+      steps,
       {
         flushRecovery: () => editorCoordinator.flushRecovery(),
         pointOfNoReturn: () => {
-          driver.pointOfNoReturn();
           allowClose = true;
           // 070 FR-028 / #86: drained, so Preferences must not veto the close that ends the app — on macOS
           // that close is `app.quit()`, which any prevented window close aborts.
@@ -3625,6 +3621,10 @@ if (isPrimaryInstance)
       },
       delayMs,
     );
+    // One that a quit from the system took over from has nothing to take back: that quit is closing throng.
+    if (ended === 'closing' || (activeShutdown !== null && activeShutdown !== driver)) return;
+    shutdownCancelled();
+    broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:appClose:cancelled', null);
   };
   ipcMain.on('throng:appClose:cancel', () => activeShutdown?.cancel());
   /*
