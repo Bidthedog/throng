@@ -18,6 +18,9 @@ const programs: ProgramView[] = [
   { id: 'shell:zsh', group: 'terminals', purpose: 'Runs the zsh terminals.', withoutIt: 'Zsh terminals cannot start.', detected: '/usr/bin/zsh', stored: '/bin/zsh', denied: true },
 ];
 
+/** What Confirm says the rows were shown as found. */
+const detected = Object.fromEntries(programs.map((p) => [p.id, p.detected]));
+
 /** What main would answer: only a path under /ok, or one of the detected ones, names a program. */
 const names = (path: string): Promise<boolean> =>
   Promise.resolve(path.startsWith('/ok') || ['/usr/bin/git', '/bin/bash', '/bin/zsh', '/usr/bin/zsh'].includes(path));
@@ -60,6 +63,7 @@ describe('the external programs dialog', () => {
       expect(onConfirm).toHaveBeenCalledWith({
         paths: { git: '/usr/bin/git', fcList: '/opt/fc-list', 'shell:bash': '/bin/bash', 'shell:zsh': '/bin/zsh' },
         denied: ['shell:zsh'],
+        detected,
       }),
     );
   });
@@ -274,6 +278,7 @@ describe('Deny keeps the path (FR-014q)', () => {
       expect(onConfirm).toHaveBeenCalledWith({
         paths: expect.objectContaining({ git: '/usr/bin/git' }),
         denied: ['git', 'shell:zsh'],
+        detected,
       }),
     );
   });
@@ -298,7 +303,7 @@ describe('Deny keeps the path (FR-014q)', () => {
     await waitFor(() => expect(stateOf('git')).toBe('found'));
     fireEvent.click(screen.getByTestId('external-programs-confirm'));
     await waitFor(() =>
-      expect(onConfirm).toHaveBeenCalledWith({ paths: expect.objectContaining({ git: '/ok/git' }), denied: ['shell:zsh'] }),
+      expect(onConfirm).toHaveBeenCalledWith({ paths: expect.objectContaining({ git: '/ok/git' }), denied: ['shell:zsh'], detected }),
     );
   });
 

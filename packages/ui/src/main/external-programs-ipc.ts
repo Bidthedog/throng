@@ -1,4 +1,5 @@
 import { dirname, isAbsolute } from 'node:path';
+import type { ExternalProgramsConfirmInput } from '@throng/ipc-contract';
 import type { ExternalProgramsService } from './external-programs-service.js';
 
 /** The slice of Electron the handlers use, passed in so the registration is testable without it. */
@@ -29,8 +30,8 @@ export function registerExternalProgramsIpc(deps: ExternalProgramsIpcDeps): void
     await deps.service.prepareForDialog(); // the searches run off this thread; state() then only reads them
     return deps.service.state();
   });
-  deps.handle('throng:externalPrograms:confirm', async (_event, paths) => {
-    await deps.service.confirm(paths as { paths: Record<string, string>; denied: string[] });
+  deps.handle('throng:externalPrograms:confirm', async (_event, input) => {
+    await deps.service.confirm(input as ExternalProgramsConfirmInput);
     deps.sendToDaemon();
     deps.broadcastChanged();
   });

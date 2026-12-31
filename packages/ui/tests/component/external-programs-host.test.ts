@@ -119,7 +119,69 @@ describe('the main window host: the start dialog only', () => {
     render(createElement(ExternalProgramsHost));
     fireEvent.click(await screen.findByTestId('external-program-deny-git'));
     fireEvent.click(screen.getByTestId('external-programs-confirm'));
-    await waitFor(() => expect(bridge.confirm).toHaveBeenCalledWith({ paths: { git: '/usr/bin/git' }, denied: ['git'] }));
+    await waitFor(() => expect(bridge.confirm).toHaveBeenCalledWith({ paths: { git: '/usr/bin/git' }, denied: ['git'], detected: { git: '/usr/bin/git' } }));
+  });
+});
+
+describe('the start dialog, when what main knows changes under it', () => {
+  const notFound = { ...git, detected: null };
+  let announce: () => Promise<void>;
+  beforeEach(() => {
+    const listeners: Array<() => void> = [];
+    bridge.onChanged.mockImplementation((cb: () => void) => {
+      listeners.push(cb);
+      return () => undefined;
+    });
+    announce = () =>
+      act(async () => {
+        for (const cb of listeners) cb();
+      });
+    current = stateOf([notFound]);
+  });
+  const field = () => screen.getByTestId<HTMLInputElement>('external-program-path-git');
+
+  it('shows a path that is found while its rows are as they were', async () => {
+    render(createElement(ExternalProgramsHost));
+    await screen.findByTestId('external-programs-dialog');
+    expect(field().value).toBe('');
+    current = stateOf([git]);
+    await announce();
+    await waitFor(() => expect(field().value).toBe('/usr/bin/git'));
+  });
+
+  it('keeps the rows the user has edited, and says on Confirm what they were shown', async () => {
+    render(createElement(ExternalProgramsHost));
+    await screen.findByTestId('external-programs-dialog');
+    fireEvent.change(field(), { target: { value: '/my/git' } });
+    current = stateOf([git]);
+    await announce();
+    expect(field().value).toBe('/my/git');
+    fireEvent.click(screen.getByTestId('external-programs-confirm'));
+    await waitFor(() => expect(bridge.confirm).toHaveBeenCalledWith({ paths: { git: '/my/git' }, denied: [], detected: { git: null } }));
+  });
+
+  it('asks about a program that is found after Confirm', async () => {
+    bridge.confirm.mockImplementationOnce(async () => {
+      current = stateOf([]);
+    });
+    render(createElement(ExternalProgramsHost));
+    fireEvent.click(await screen.findByTestId('external-programs-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('external-programs-dialog')).toBeNull());
+    await act(async () => undefined);
+    current = stateOf([git]);
+    await announce();
+    await waitFor(() => expect(field().value).toBe('/usr/bin/git'));
+  });
+
+  it('shows what main offers now when Confirm is refused', async () => {
+    current = stateOf([git]);
+    bridge.confirm.mockImplementationOnce(async () => {
+      current = stateOf([notFound]);
+      throw new Error('refused');
+    });
+    render(createElement(ExternalProgramsHost));
+    fireEvent.click(await screen.findByTestId('external-programs-confirm'));
+    await waitFor(() => expect(field().value).toBe(''));
   });
 });
 
