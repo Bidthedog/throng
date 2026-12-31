@@ -7,7 +7,7 @@
  * the old one no longer sees the change, and identity beyond the mode bits (owner, ACLs, xattrs, a
  * creation time on some filesystems) is the new file's, not the old one's.
  */
-import { access, constants, lstat, open, realpath, rename, rm, stat } from 'node:fs/promises';
+import { access, constants, lstat, open, realpath, rename, rm, stat, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { logCaught, logExpected, type IProtectionCopy } from '@throng/core';
 
@@ -162,7 +162,18 @@ export async function inPlaceWritesEnded(): Promise<void> {
   while (inPlace.size > 0) await Promise.allSettled(inPlace);
 }
 
-/** Write into the file where it is, under the protection it has: the way to save when a copy cannot carry it. */
+/** The failures of a write in place that left the file holding part of the new text. */
+const partWritten = new WeakSet<object>();
+
+/** Whether `err` is a write in place that failed and could not put the file back: it holds neither the old text nor the new. */
+export function leftPartWritten(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && partWritten.has(err);
+}
+
+/**
+ * Write into the file where it is, under the protection it has: the way to save when a copy cannot carry it. When the
+ * write fails part-way, what the file held is put back; {@link leftPartWritten} tells a failure where that failed too.
+ */
 export function writeInPlace(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
   const write = overwrite(target, data, observe).finally(() => inPlace.delete(write));
   inPlace.add(write);
@@ -172,14 +183,52 @@ export function writeInPlace(target: string, data: Uint8Array, observe?: (step: 
 async function overwrite(target: string, data: Uint8Array, observe?: (step: SaveStep) => void): Promise<void> {
   const handle = await open(target, 'r+');
   try {
-    // A write can take only part of the text and not fail, as on a disk with little room left. The next one is then refused.
-    for (let done = 0; done < data.length; ) done += (await handle.write(data, done, data.length - done, done)).bytesWritten;
-    await handle.truncate(data.length);
-    await handle.sync();
+    const before = await heldBy(handle);
+    let touched = false;
+    try {
+      await fill(handle, data, () => (touched = true));
+    } catch (err) {
+      if (touched) await putBack(handle, before, err);
+      throw err;
+    }
   } finally {
     await handle.close();
   }
   observe?.('inPlace');
+}
+
+/** What the open file holds, or null when that cannot be read: the save goes on, and only cannot be taken back. */
+async function heldBy(handle: FileHandle): Promise<Uint8Array | null> {
+  try {
+    // Reading a pipe or a device can wait for ever, and neither holds a text to put back.
+    return (await handle.stat()).isFile() ? await handle.readFile() : null;
+  } catch (e) {
+    logCaught('atomic-replace: read what an in-place write replaces', e);
+    return null;
+  }
+}
+
+/** Make `data` all the open file holds. `onTouch` is called once the file may differ from what it held. */
+async function fill(handle: FileHandle, data: Uint8Array, onTouch?: () => void): Promise<void> {
+  // A write can take only part of the text and not fail, as on a disk with little room left. The next one is then refused.
+  for (let done = 0; done < data.length; ) {
+    done += (await handle.write(data, done, data.length - done, done)).bytesWritten;
+    onTouch?.();
+  }
+  await handle.truncate(data.length);
+  onTouch?.();
+  await handle.sync();
+}
+
+/** After `failure`, give the file back what it held. A full disk allows it: the file still has the room for that text. */
+async function putBack(handle: FileHandle, before: Uint8Array | null, failure: unknown): Promise<void> {
+  try {
+    if (before === null) throw new Error('what the file held could not be read');
+    await fill(handle, before);
+  } catch (e) {
+    logCaught('atomic-replace: put back what a failed in-place write replaced', e);
+    if (typeof failure === 'object' && failure !== null) partWritten.add(failure);
+  }
 }
 
 /** Make a rename durable: the folder holds the new name only once the folder itself is synced (POSIX; Windows has no such call). */
@@ -229,7 +278,7 @@ export async function stageFile(protection: IProtectionCopy, target: string, tmp
  * content is written into the existing file instead.
  *
  * One more fallback: a writable file in a folder the user cannot create files in cannot be staged at all, and is
- * written in place too. It is not atomic, and only that case takes it.
+ * written in place too. Neither in-place write is atomic: one that fails puts the old content back where it can.
  */
 export async function writeFileAtomic(
   protection: IProtectionCopy,
