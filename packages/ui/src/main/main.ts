@@ -214,6 +214,7 @@ import { PropertiesService } from './properties-service.js';
 import { PropertiesListeners } from './properties-listeners.js';
 import { onWillQuit } from './exit-flush.js';
 import { endHeldProcess } from './end-held-process.js';
+import { FirstProjectList } from './first-project-list.js';
 import { OpenFolderQueue } from './open-folder-queue.js';
 import { TransferService } from './transfer-service.js';
 import { createTransferPush, registerTransferIpc } from './transfer-ipc.js';
@@ -1325,6 +1326,7 @@ if (isPrimaryInstance)
     htmlSafeSources: string[];
   }
   const projectsByRoot = new Map<string, ListedInMain>();
+  const firstProjectList = new FirstProjectList();
   // 082 FR-014: the external programs the user confirmed. Nothing starts a program before they have.
   const launchDirectory = process.cwd();
   const programSkips = () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) });
@@ -1350,7 +1352,9 @@ if (isPrimaryInstance)
       (message) => logCaught('main: external programs', new Error(message)),
     ),
     detection: programDetection,
-    skip: () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) }),
+    // A search made before the projects are known could offer a program from inside one of them.
+    skip: () => (firstProjectList.isKnown() ? programSkips() : null),
+    whenSkipKnown: () => firstProjectList.wait(),
     exists: (p) => existsSync(p),
     existsAsync: (p) => statAsync(p).then((s) => s.isFile() || s.isDirectory(), () => false),
     // 082 FR-014l: whether the dialog was seen, kept beside the app's other state, not in the settings.
@@ -2154,6 +2158,8 @@ if (isPrimaryInstance)
     const changed = changedExclusions(projectsByRoot, listed);
     projectsByRoot.clear();
     for (const [key, project] of listed) projectsByRoot.set(key, project);
+    // The windows were told about the programs without a search if nobody could wait for this list, so they ask again.
+    if (firstProjectList.given()) broadcastToWindows(BrowserWindow.getAllWindows(), 'throng:externalPrograms:changed', null);
     // The watches re-ask what they may leave out, which costs a question per folder followed, so only for a real change.
     if (changed.length > 0) {
       watchExclusions.clear();
@@ -2190,9 +2196,10 @@ if (isPrimaryInstance)
    * coming, because nothing on the filesystem changed. So the fill asks for a re-walk of the roots
    * it learned something about, which on a cold start is every project that hides anything.
    */
-  void refreshProjectsCache().then((changed) => {
-    for (const root of changed) projectFileIndex.refresh(root);
-  });
+  const refreshProjects = async (): Promise<void> => {
+    for (const root of await refreshProjectsCache()) projectFileIndex.refresh(root);
+  };
+  void refreshProjects();
   /*
    * 045 (#394) — the ONE file-link authority, and the three channels both surfaces reach it by.
    *
@@ -3195,7 +3202,8 @@ if (isPrimaryInstance)
       void attentionService.onDaemonConnected();
       // A daemon that has just come up (or come back) holds no map: send it again.
       programsPush.reset();
-      void sendPrograms();
+      // The one ask at startup got no answer when this component was not there yet.
+      void (firstProjectList.isKnown() ? Promise.resolve() : refreshProjects()).then(sendPrograms);
     },
   }, outputRoutes, peerGate, externalPrograms);
   daemonEvents.start();
@@ -3903,9 +3911,7 @@ if (isPrimaryInstance)
      * The sender is NOT excluded here, unlike the broadcast above: main is not a window, and the
      * window that made the change is exactly the one whose Quick Open must stop offering the file.
      */
-    void refreshProjectsCache().then((changed) => {
-      for (const root of changed) projectFileIndex.refresh(root);
-    });
+    void refreshProjects();
   });
 
   /*
