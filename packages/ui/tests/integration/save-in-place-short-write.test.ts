@@ -1,10 +1,15 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { type IProtectionCopy } from '@throng/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_APP_SETTINGS, type IProtectionCopy } from '@throng/core';
 import { writeInPlace } from '../../src/main/atomic-file-replace.js';
 import { FileConfigStore } from '../../src/main/config-store.js';
+import { EditorCoordinator, type DocMeta, type EditorSyncMsg } from '../../src/main/editor-coordinator.js';
+import { EditorRecovery } from '../../src/main/editor-recovery.js';
+import { EditorService } from '../../src/main/editor-service.js';
+import { NodeFileSystem } from '../../src/main/node-file-system.js';
+import { editDocument } from './helpers/edit-document.js';
 
 /**
  * Layer: integration, on a real file. Only the room on the disk is stood in for: a write takes part of what it is given and
@@ -79,4 +84,75 @@ it('puts every file of a settings write back when one of them does not fit', asy
   expect(result).toMatchObject({ ok: false, failedPath: file });
   expect(await readFile(other, 'utf8')).toBe('other text');
   expect(await readFile(file, 'utf8')).toBe('old text');
+});
+
+describe('an editor whose save in place fails part-way', () => {
+  let recoveryDir: string;
+  let synced: EditorSyncMsg[];
+  let coord: EditorCoordinator;
+  let service: EditorService;
+  let folderChanged: () => void;
+  beforeEach(async () => {
+    recoveryDir = await mkdtemp(join(tmpdir(), 'throng-in-place-rec-'));
+    synced = [];
+    const fs = new NodeFileSystem(async () => {}, undefined, undefined, undefined, IN_PLACE_ONLY);
+    service = new EditorService(fs, () => DEFAULT_APP_SETTINGS);
+    coord = new EditorCoordinator(service, new EditorRecovery(recoveryDir), {
+      recoveryDebounceMs: 10,
+      relaySync: (_from, msg) => synced.push(msg),
+      persistUndoHistory: () => true,
+      fileWatcher: {
+        watch: (_folder, onChange) => {
+          folderChanged = () => onChange(file);
+          return { dispose: () => undefined };
+        },
+      },
+    });
+    const meta: DocMeta = {
+      panelId: 'p1',
+      windowId: 'w1',
+      ownerKind: 'project',
+      ownerProjectId: 'A',
+      ownerRoot: dir,
+      allProjectRoots: [dir],
+      tabId: 't1',
+      absPath: file,
+      encoding: 'utf8',
+      hasBom: false,
+      lineEnding: 'lf',
+    };
+    await coord.load(meta);
+    editDocument(coord, meta, text.toString());
+  });
+  afterEach(async () => {
+    coord.destroy('p1');
+    await rm(recoveryDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  });
+
+  it('is clean after an undo, because the file still holds that text', async () => {
+    disk.largest = 1_000;
+    expect(await coord.save({ panelId: 'p1' })).toMatchObject({ ok: false, reason: 'io' });
+    coord.undo('p1', 'view-1');
+    expect(coord.getContent('p1')).toMatchObject({ text: 'old text', dirty: false });
+    expect(await readFile(file, 'utf8')).toBe('old text');
+  });
+
+  it('stays unsaved after an undo when the file could not be put back', async () => {
+    disk.room = 1_000;
+    expect(await coord.save({ panelId: 'p1' })).toMatchObject({ ok: false, reason: 'io' });
+    coord.undo('p1', 'view-1');
+    expect(await readFile(file, 'utf8')).not.toBe('old text');
+    expect(coord.getContent('p1')).toMatchObject({ text: 'old text', dirty: true });
+  });
+
+  it('does not report the file it could not put back as changed by something else', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    const load = vi.spyOn(service, 'load');
+    folderChanged();
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    await load.mock.results[0]?.value;
+    await new Promise((resolve) => setImmediate(resolve)); // what the read led to has run
+    expect(synced.filter((msg) => msg.externalChange === true)).toEqual([]);
+  });
 });
