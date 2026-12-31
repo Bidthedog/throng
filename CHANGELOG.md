@@ -29,6 +29,8 @@ What changed in each release of throng, written for someone deciding whether to 
 
 ## Unreleased
 
+## 1.0.0-rc3 — 2026-12-31
+
 ### Fixed
 
 - On Linux, showing a file and choosing a folder or where to save use your default file manager, not whichever one the desktop prefers. ([#932](https://github.com/Bidthedog/throng/issues/932))
@@ -46,7 +48,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - A program you pick with **Browse** in the program dialog is kept when throng finds other programs while you choose.
 - Zooming a PDF far out and straight back in keeps its text selectable.
 - Closing throng while a large file is still being saved waits up to 20 seconds for the save to finish, and **Cancel** keeps throng open during that wait.
-- A save that runs out of disk space always says so, leaves the file as it was and keeps your text unsaved in the editor, for a file throng has to write in place too. The same goes for your settings. When a file cannot be left as it was, throng says so and keeps your text.
+- A save that runs out of disk space always says so, leaves the file as it was and keeps your text unsaved in the editor, for a file throng has to write in place too. The same goes for your settings. When a file cannot be left as it was, the editor says so and keeps your text.
 
 ## 1.0.0-rc2 — 2026-12-30
 
