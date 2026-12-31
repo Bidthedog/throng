@@ -1502,7 +1502,23 @@ export async function settleOnActiveProject(win: Page, name: string): Promise<st
     throw new Error(`settleOnActiveProject: the active row for "${name}" carries no data-testid`);
   }
   await expect(win.getByTestId('workspace-pane')).toHaveAttribute('data-project', id);
+  await columnsStill(win);
   return id;
+}
+
+/**
+ * Wait until the window's columns have finished sliding to their widths. A side pane that shows or hides moves them for
+ * 0.18 s (`theme.css`, `.throng-shell`), and a box measured meanwhile is a few pixels off the one it ends at. Asking for
+ * the animations applies pending styles first, so a slide that is due counts as running. A window that draws no frames
+ * never ends one, hence the limit.
+ */
+export async function columnsStill(win: Page): Promise<number> {
+  return win.evaluate(async () => {
+    const slides = document.getAnimations().filter((a) => a instanceof CSSTransition && a.transitionProperty === 'grid-template-columns');
+    const ended = Promise.all(slides.map((slide) => slide.finished.catch(() => undefined)));
+    await Promise.race([ended, new Promise((resolve) => setTimeout(resolve, 2000))]);
+    return slides.length;
+  });
 }
 
 /**
