@@ -29,6 +29,8 @@ import { PREVIEW_LOADING_CLASS } from '../../src/renderer/preview/loading-placeh
 import { gridPrintable } from '../../src/renderer/grid/grid-print.js';
 import { __resetPreviewStore, applyPreviewUpdate } from '../../src/renderer/preview/preview-store.js';
 import { getEditorActions } from '../../src/renderer/editor/editor-actions.js';
+import { EditorNoticeDialog } from '../../src/renderer/editor/editor-notice-dialog.js';
+import { dismissEditorNotice } from '../../src/renderer/editor/editor-notice-store.js';
 import { getEditorState } from '../../src/renderer/editor/editor-state.js';
 
 const FILE = 'D:/proj/data.csv';
@@ -1194,6 +1196,34 @@ describe('CsvBody Go to Row (FR-043a, FR-043b)', () => {
     mount(rows(40));
     fireEvent.contextMenu(document.querySelector('[role="columnheader"][data-col="1"]')!, { clientX: 5, clientY: 5 });
     expect(document.querySelector('[data-testid="menu-item-Go to Row…"]')).toBeNull();
+  });
+});
+
+describe('CsvBody says that a save failed', () => {
+  const failing = (answer: { reason: string; error: string; partWritten?: true }): void => {
+    bridge.gridSave.mockResolvedValue({ ok: false, ...answer });
+    render(
+      createElement(
+        ContextMenuProvider,
+        null,
+        createElement(EditorNoticeDialog),
+        createElement(CsvBody, props('a,b\n1,2\n')),
+      ),
+      { wrapper: BannerSlotWrapper },
+    );
+  };
+  afterEach(() => act(() => dismissEditorNotice()));
+
+  it.each([
+    ['that the file holds only part of the text', { reason: 'io', error: 'ENOSPC', partWritten: true as const }, 'The file now holds only part of it'],
+    ['that nothing was written', { reason: 'io', error: 'EACCES' }, 'Save failed'],
+    ['why, in the words main gave', { reason: 'unrepresentable', error: 'Windows-1252 cannot represent "x" (line 1)' }, 'cannot represent'],
+  ])('%s', async (_what, answer, said) => {
+    failing(answer);
+    await act(async () => {
+      expect(await getEditorActions('p1')!.save()).toBe(false);
+    });
+    expect(screen.getByTestId('editor-notice-dialog').textContent).toContain(said);
   });
 });
 

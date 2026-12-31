@@ -953,7 +953,7 @@ declare global {
         >;
         gridUndo?: (panelId: string) => Promise<{ ok: boolean }>;
         gridRedo?: (panelId: string) => Promise<{ ok: boolean }>;
-        gridSave?: (panelId: string, absPath?: string) => Promise<{ ok: true } | { ok: false; reason: string; error: string }>;
+        gridSave?: (panelId: string, absPath?: string) => Promise<{ ok: true } | { ok: false; reason: string; error: string; partWritten?: true }>;
         /** FR-031 — an editor panel's display title, forwarded as its previews' `parent.title`. */
         publishEditorTitle: (panelId: string, title: string) => void;
         /** FR-010 — this window's layout does not hold the parent a `place` named. */
@@ -1299,7 +1299,8 @@ export type EditorSaveResult =
 export interface EditorSaveAllResult {
   saved: string[];
   skippedUnpathed: string[];
-  failed: { panelId: string; reason: string }[];
+  /** `partWritten`: the file now holds only part of the text. */
+  failed: { panelId: string; reason: string; partWritten?: true }[];
   /** The name each reported editor goes by: its file, else "Untitled" (082 FR-108). */
   names?: Record<string, string>;
 }

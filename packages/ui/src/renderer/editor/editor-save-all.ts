@@ -19,7 +19,7 @@ import { getEditorActions } from './editor-actions.js';
 /** What Save All left unsaved, by the name the user knows each editor by (082 FR-108). */
 export interface SaveAllLeftover {
   /** Editors it tried and could not save, with the cause main gave. */
-  failed: { name: string; reason: string }[];
+  failed: { name: string; reason: string; partWritten?: true }[];
   /** Editors with no file yet, which Save All never prompts for. */
   unpathed: string[];
 }
@@ -80,7 +80,7 @@ export async function saveAllEditors(params: {
   });
   if (!result || !report) return;
   const nameOf = (panelId: string): string => result.names?.[panelId] ?? 'an editor';
-  const failed = result.failed.map((f) => ({ name: nameOf(f.panelId), reason: f.reason }));
+  const failed = result.failed.map((f) => ({ name: nameOf(f.panelId), reason: f.reason, ...(f.partWritten ? { partWritten: f.partWritten } : {}) }));
   const unpathed = result.skippedUnpathed.map(nameOf);
   if (failed.length > 0 || unpathed.length > 0) report({ failed, unpathed });
 }

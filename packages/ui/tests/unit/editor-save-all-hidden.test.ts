@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setEditorState, removeEditorState } from '../../src/renderer/editor/editor-state.js';
 import { registerEditorActions, unregisterEditorActions, type EditorActions } from '../../src/renderer/editor/editor-actions.js';
-import { saveAllEditors } from '../../src/renderer/editor/editor-save-all.js';
+import { saveAllEditors, type SaveAllLeftover } from '../../src/renderer/editor/editor-save-all.js';
+import { saveAllMessage } from '../../src/renderer/editor/save-all-notice.js';
 
 /**
  * 082 FR-107, FR-108 — Save All reaches every dirty editor in its scope, showing or not, and names each it did not save.
@@ -33,7 +34,7 @@ const layout = (panelIds: string[]) =>
 function bridge(result: {
   saved?: string[];
   skippedUnpathed?: string[];
-  failed?: { panelId: string; reason: string }[];
+  failed?: { panelId: string; reason: string; partWritten?: true }[];
   names?: Record<string, string>;
 }) {
   const saveAll = vi.fn(() => Promise.resolve({ saved: [], skippedUnpathed: [], failed: [], names: {}, ...result }));
@@ -65,6 +66,16 @@ describe('Save All beyond what the window shows', () => {
       failed: [{ name: 'notes.txt', reason: 'io' }],
       unpathed: ['Untitled'],
     });
+  });
+
+  it.each([
+    ['one of them', [{ panelId: 'a', reason: 'io', partWritten: true as const }, { panelId: 'b', reason: 'io' }], 'Some of their files now hold only part'],
+    ['all of them', [{ panelId: 'a', reason: 'io', partWritten: true as const }], 'Their files now hold only part'],
+  ])('says so when a save left a file holding only part of the text: %s', async (_which, failed, said) => {
+    bridge({ failed });
+    const report = vi.fn();
+    await saveAllEditors({ layout: layout([]), activeProjectId: 'p1', scope: 'all', report });
+    expect(saveAllMessage(report.mock.calls[0]?.[0] as SaveAllLeftover)).toContain(said);
   });
 
   it('says nothing when everything saved', async () => {

@@ -83,6 +83,7 @@ import {
 import { clearEditorLoadFailed, markEditorLoadFailed } from './editor-load-failures.js';
 import { useReportPanelFailure, useReportSubjectFailure } from '../workspace/panel-failure-notice.js';
 import { buildFileChangedNotice } from './file-changed-notice.js';
+import { reportSaveError } from './save-error-notice.js';
 import { throngHighlighting } from './highlight-style.js';
 import {
   applyLanguage,
@@ -1477,7 +1478,7 @@ export function useEditor(params: UseEditorParams): void {
         // 059 FR-022 — the document's own notice says it: the authority relays `saveRefused` to every view
         // of the document (and re-sends it on a repeat, which flashes it). Never the modal below.
       } else if (result && 'reason' in result) {
-        reportSaveError(result.reason, metaRef.current.rootless ? 'subworkspace' : 'project', 'partWritten' in result && result.partWritten === true);
+        reportSaveError(result, metaRef.current.rootless ? 'subworkspace' : 'project');
       }
       return false;
     }
@@ -3298,19 +3299,4 @@ export function disposeEditor(panelId: string): void {
     forgetDocumentMetrics(docKey);
   }
   win()?.editor?.destroy(panelId);
-}
-
-function reportSaveError(reason: string, ownerKind: 'project' | 'subworkspace', partWritten: boolean): void {
-  // A visible message box, not a silent no-op — the buffer stays unsaved (FR-078).
-  const message =
-    reason === 'out-of-tree'
-      ? ownerKind === 'subworkspace'
-        ? 'That location is inside an open project, and this editor belongs to a sub-workspace, so the file was not saved. Choose a location outside your projects.'
-        : 'That location is outside this editor’s project, so the file was not saved. Choose a location within the project.'
-      : reason === 'no-location'
-        ? 'The file has no location yet, so it was not saved. Choose where to save it.'
-        : partWritten
-          ? 'The save stopped before all of your text was written. The file now holds only part of it. This editor still has all of it: save again, or save it somewhere else, before you close it.'
-          : 'Save failed — the file may be missing, locked, or read-only.';
-  showEditorNotice({ title: 'File not saved', message });
 }
