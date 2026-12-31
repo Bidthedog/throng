@@ -126,7 +126,7 @@ export class ExternalProgramsService {
         !settings.denied.includes(p.id) && // a denied program is never detected (FR-014j)
         (!Object.prototype.hasOwnProperty.call(settings.paths, p.id) || (settings.paths[p.id] === '' && settings.autoEmpty.includes(p.id))),
     );
-    const views = await Promise.all(toLookFor.map(async (p) => view(p, await this.look(p, skip), storedOf(settings, p.id))));
+    const views = await Promise.all(toLookFor.map(async (p) => view(p, await this.look(p, skip), answerOf(settings, p.id))));
     if (skippingOf(this.deps.skip()) !== skipping) return this.search(); // what was found may be in a folder skipped now
     const after = this.deps.readSettings();
     if (signatureOf(after) !== signature) return; // changed while looking: the next ask looks again
@@ -282,7 +282,7 @@ export class ExternalProgramsService {
     // A search for every program (FR-014o) wins over the narrower one that decided what to list.
     const found = (v: ProgramView): ProgramView => (this.detectedAll?.has(v.id) ? { ...v, detected: this.detectedAll.get(v.id) ?? null } : v);
     const unconfirmed = this.unconfirmed(catalogue, settings).map(found);
-    const all = catalogue.map((p) => unconfirmed.find((u) => u.id === p.id) ?? found(view(p, null, storedOf(settings, p.id), settings.denied.includes(p.id))));
+    const all = catalogue.map((p) => unconfirmed.find((u) => u.id === p.id) ?? found(view(p, null, answerOf(settings, p.id), settings.denied.includes(p.id))));
     return { unconfirmed, all, problems: [...this.reported.values()], unavailable: this.unavailable(catalogue, settings), showsAtStartup: this.showsAtStartup() };
   }
 
@@ -469,7 +469,7 @@ export class ExternalProgramsService {
     // Shown again after a reset (FR-014l): every program, with its stored value and no search for one that has a value.
     if (this.seenState === 'cleared') {
       const found = this.pending !== null && this.pendingFor === signature ? this.pending : [];
-      return catalogue.map((p) => view(p, found.find((v) => v.id === p.id)?.detected ?? null, storedOf(settings, p.id), settings.denied.includes(p.id)));
+      return catalogue.map((p) => view(p, found.find((v) => v.id === p.id)?.detected ?? null, answerOf(settings, p.id), settings.denied.includes(p.id)));
     }
     if (this.pending !== null && this.pendingFor === signature) return this.pending;
     // Never a search here (Constitution XII): until `prepare()` has looked, this is decided from the settings alone. A first
@@ -480,8 +480,13 @@ export class ExternalProgramsService {
   }
 }
 
-function storedOf(settings: ExternalProgramsSettings, id: string): string | null {
-  return Object.prototype.hasOwnProperty.call(settings.paths, id) ? (settings.paths[id] ?? null) : null;
+/**
+ * The user's answer about a program: its path, or `""` when they cleared it. Null when they gave none: nothing is stored,
+ * or it is empty only because nothing was found.
+ */
+function answerOf(settings: ExternalProgramsSettings, id: string): string | null {
+  if (!Object.prototype.hasOwnProperty.call(settings.paths, id)) return null;
+  return settings.paths[id] === '' && settings.autoEmpty.includes(id) ? null : (settings.paths[id] ?? null);
 }
 
 /**
