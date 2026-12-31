@@ -220,6 +220,24 @@ describe('an editor whose save in place fails part-way', () => {
     expect(notices()).toHaveLength(2);
   });
 
+  it('does not report a file that comes back holding what the save left', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    await goesAwayAndComesBack();
+    await goesAwayAndComesBack();
+    expect(notices()).toEqual([]);
+  });
+
+  it('reports a file that comes back holding what something else wrote', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    await folderRead();
+    disk.room = Infinity;
+    await writeFile(file, 'repaired by something else');
+    await goesAwayAndComesBack();
+    expect(notices()).toHaveLength(1);
+  });
+
   it('is an ordinary document again once it has been saved', async () => {
     disk.room = 1_000;
     await coord.save({ panelId: 'p1' });
