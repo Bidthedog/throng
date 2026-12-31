@@ -94,8 +94,7 @@ const untouched = (rows: readonly ProgramView[]) => ({
 
 describe('what the dialog showed, when main has found other programs since', () => {
   /** Nothing is stored and every program is installed, as on a first start. */
-  function firstStart(list: FirstProjectList) {
-    let settings: ExternalProgramsSettings = { paths: {}, autoEmpty: [], denied: [] };
+  function firstStart(list: FirstProjectList, settings: ExternalProgramsSettings = { paths: {}, autoEmpty: [], denied: [] }) {
     const service = new ExternalProgramsService({
       platform: 'linux',
       readSettings: () => settings,
@@ -121,6 +120,35 @@ describe('what the dialog showed, when main has found other programs since', () 
     await service.prepareForDialog(); // the windows are told, and ask; the dialog on screen keeps its rows
     await service.confirm(untouched(rows));
     expect(service.state().unconfirmed.map((p) => p.id)).toEqual(IDS);
+    // The rows it asks with hold what was found, so the next Confirm is the last.
+    await service.confirm(untouched(service.state().unconfirmed));
+    expect(service.state().unconfirmed).toEqual([]);
+    expect(service.resolve('git')).toMatchObject({ kind: 'ok', path: '/usr/bin/git' });
+  });
+
+  /** A later start, git left empty the first time because it was not installed. */
+  async function installedSince() {
+    const list = new FirstProjectList(1);
+    list.given([]);
+    const paths = Object.fromEntries(IDS.map((id) => [id, id === 'git' ? '' : `/x/${id}`]));
+    const { service, stored } = firstStart(list, { paths, autoEmpty: ['git'], denied: [] });
+    await service.prepareForDialog();
+    return { service, stored, rows: service.state().unconfirmed };
+  }
+
+  it('is done with a program installed since the last start after one Confirm', async () => {
+    const { service, stored, rows } = await installedSince();
+    expect(rows.map((p) => [p.id, p.detected])).toEqual([['git', '/usr/bin/git']]);
+    await service.confirm(untouched(rows));
+    expect(service.state().unconfirmed).toEqual([]);
+    expect(stored().paths.git).toBe('/usr/bin/git');
+  });
+
+  it('is done with it too when the user clears what was found', async () => {
+    const { service, stored, rows } = await installedSince();
+    await service.confirm({ ...untouched(rows), paths: { git: '' } });
+    expect(service.state().unconfirmed).toEqual([]);
+    expect(stored()).toMatchObject({ paths: { git: '' }, autoEmpty: [] });
   });
 
   it('takes a path the user cleared as their choice', async () => {

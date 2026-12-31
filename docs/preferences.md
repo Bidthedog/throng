@@ -478,7 +478,7 @@ returns at every start. **F1**, or the key bound to `help.open`, opens [the guid
 dialog](https://throng-ide.com/guide/preferences/#confirm-the-programs-at-first-start) and leaves it open.
 
 At start, throng looks for programs once it knows your projects. If it finds one while the dialog is open, the dialog
-shows it, unless you have edited a row; it asks about one found after you confirm.
+shows it, unless you have edited a row; it asks about one found after you confirm, with the path it found filled in.
 
 A later start lists only a program that has no value yet, or one that was empty only because nothing was found; it
 never lists, detects or changes a program you confirmed, cleared or denied.

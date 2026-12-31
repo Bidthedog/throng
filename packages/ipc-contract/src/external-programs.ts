@@ -37,7 +37,10 @@ export interface ProgramView {
   readonly group: ProgramGroup;
   /** The absolute path found by looking at files, or `null` when nothing was found (or it was not looked for). */
   readonly detected: string | null;
-  /** The confirmed path (`""` for confirmed not set), or `null` when nothing is stored. A denial keeps the path (FR-014q). */
+  /**
+   * The confirmed path (`""` for one the user cleared), or `null` when there is no answer yet: nothing is stored, or it is
+   * empty only because nothing was found. A denial keeps the path (FR-014q).
+   */
   readonly stored: string | null;
   /** The user denied it (FR-014j, FR-014q): throng may not start it, whatever its stored path. */
   readonly denied: boolean;
