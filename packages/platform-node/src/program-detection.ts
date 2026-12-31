@@ -236,8 +236,8 @@ async function realSkippedFolders(dirs: readonly string[]): Promise<SkippedFolde
  * a program found there is one a stranger can plant. A folder is skipped however it is spelled: the paths are compared
  * as written, and again with their links followed once a program is found. A program that is itself a link is skipped for
  * the folder it is in, for the one it leads to and for any its links pass through on the way, since whoever owns that
- * folder decides where the link leads next. On Linux and macOS a folder is also known by its identity, since a volume that
- * ignores letter case, or a second mount, gives it names that no link connects. It is returned under the name it was found by.
+ * folder decides where the link leads next. A folder is also known by its identity, since a volume that ignores letter
+ * case, a second mount, or a network share on Windows gives it names that no link connects. It is returned under the name it was found by.
  */
 export class NodeProgramDetection implements ProgramDetection {
   private readonly os: ProgramPlatform;
@@ -332,12 +332,11 @@ export class NodeProgramDetection implements ProgramDetection {
   }
 
   /**
-   * `dir` and the folders it is in, without those in `seen`, which it adds to. None on Windows, where a folder's real path
-   * is the same whichever name led to it, or when there is no identity to compare.
+   * `dir` and the folders it is in, without those in `seen`, which it adds to. None when there is no identity to compare.
    */
   private unseen(dir: string, seen: Set<string>, identities: ReadonlySet<string>): string[] {
     const found: string[] = [];
-    if (this.os === 'win32' || identities.size === 0) return found;
+    if (identities.size === 0) return found;
     for (let at = dir; !seen.has(at); at = this.p.dirname(at)) {
       seen.add(at);
       found.push(at);
