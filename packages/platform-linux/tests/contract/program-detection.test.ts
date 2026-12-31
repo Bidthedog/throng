@@ -55,4 +55,23 @@ describe.skipIf(skipUnlessLinux('looks at real files'))('LinuxProgramDetection m
       expect(await detection.detectAsync(probe, skip)).toBe(join(root, 'installed/probe'));
     }
   });
+
+  it.each([
+    ['program', 'project/probe', '../elsewhere/probe', 'links/probe', '../project/probe'],
+    ['folder', 'project/bin', '../elsewhere', 'links', 'project/bin'],
+  ])('skips a %s link that passes through a project folder on its way out of it', async (_name, inProject, leadsTo, onSearchPath, leadsIn) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'throng-detect-')));
+    for (const dir of ['project', 'elsewhere', 'installed', ...(onSearchPath === 'links' ? [] : ['links'])]) mkdirSync(join(root, dir));
+    for (const dir of ['elsewhere', 'installed']) writeFileSync(join(root, dir, 'probe'), '#!/bin/sh\n', { mode: 0o755 });
+    symlinkSync(leadsTo, join(root, inProject));
+    symlinkSync(leadsIn, join(root, onSearchPath));
+    const detection = new LinuxProgramDetection({ env: {}, searchPath: [join(root, 'links'), join(root, 'installed')] });
+    const probe = { searchName: 'probe', candidates: [] };
+    for (const skip of [{ launchDir: '', projectRoots: [join(root, 'project')] }, { launchDir: join(root, 'project'), projectRoots: [] }]) {
+      expect(detection.detect(probe, skip)).toBe(join(root, 'installed/probe'));
+      expect(await detection.detectAsync(probe, skip)).toBe(join(root, 'installed/probe'));
+    }
+    // The same links are followed when no skipped folder is on the way.
+    expect(await detection.detectAsync(probe, { launchDir: '', projectRoots: [] })).toBe(join(root, 'links/probe'));
+  });
 });

@@ -35,7 +35,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - throng always quits once you choose to close it. A closing step that gets stuck is given up after a time limit, where before it could keep the window open for good. ([#933](https://github.com/Bidthedog/throng/issues/933))
 - **Terminate all** ends every terminal even when throng's background service is slow to answer as you close.
 - On Linux, throng looks for the program that opens a file, folder or web address only in the absolute folders on your `PATH`. Terminals keep the `PATH` you set.
-- throng never picks a program from a project's folder, or from the folder it was started in, when a symbolic link leads there.
+- throng never picks a program from a project's folder, or from the folder it was started in, when a symbolic link leads there or passes through it.
 - On Linux, restarting throng from the notice about a newly installed version always keeps your `PATH` in its terminals.
 - throng quits and restarts when a project's folder is on a network drive that has stopped answering, where before it could stay running with no window.
 
