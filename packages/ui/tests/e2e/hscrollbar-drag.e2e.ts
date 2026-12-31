@@ -200,7 +200,7 @@ async function paintedButDead(app: ElectronApplication, win: Page, label: string
   await win.mouse.move(x, bottom - 200);
   const from = bottom - 2;
   await stillAimed();
-  const { firstRow, rows } = await paintedColumn(app, x, from, bottom);
+  let { firstRow, rows } = await paintedColumn(app, x, from, bottom);
   const isThumb = (y: number): boolean => {
     const row = Math.floor(y * dpr);
     // Chromium snaps a box to whole device rows: a row whose centre lies below the box's edge is painted by whatever
@@ -209,6 +209,15 @@ async function paintedButDead(app: ElectronApplication, win: Page, label: string
     const px = rows[row - firstRow];
     return px !== undefined && px.every((v, i) => Math.abs(v - thumb[i]!) <= 8);
   };
+  // The capture can be of a frame drawn before the scroll above, with the thumb still elsewhere on the bar, so it is taken
+  // again until the thumb is under the aim. A bar that never paints it there still fails below.
+  for (let again = 1; !isThumb(from) && again <= 10; again += 1) {
+    await win.waitForTimeout(100); // sleep-justified: nothing says which frame a capture is of
+    await centreThumb(win, selector);
+    await stillAimed();
+    ({ firstRow, rows } = await paintedColumn(app, x, from, bottom));
+    console.log(`[#862] ${label} @${dpr.toFixed(3)}: no thumb in the capture, taken again (${again}): ${isThumb(from) ? 'found' : 'not found'}`);
+  }
   const dead: string[] = [];
   const map: string[] = [];
   let painted = 0;
