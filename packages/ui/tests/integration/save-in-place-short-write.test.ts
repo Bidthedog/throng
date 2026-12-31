@@ -238,6 +238,50 @@ describe('an editor whose save in place fails part-way', () => {
     expect(notices()).toHaveLength(1);
   });
 
+  describe.each([
+    ['ASCII, of a Windows-1252 text', 'windows1252', Buffer.from('caf\xe9', 'latin1'), `${'x'.repeat(40)}caf\u00e9`, 20],
+    ['cut inside a character, of a UTF-8 text', 'utf8', Buffer.from('\u65e5'), '\u65e5'.repeat(20), 20],
+  ])('a file left holding only %s', (_what, encoding, held, edited, room) => {
+    beforeEach(async () => {
+      await writeFile(file, held);
+      await coord.reload('p1');
+      expect(coord.getContent('p1')).toMatchObject({ encoding });
+      editDocument(coord, meta, edited);
+      disk.room = room;
+      expect(await coord.save({ panelId: 'p1' })).toMatchObject({ ok: false, partWritten: true });
+      disk.room = Infinity;
+    });
+
+    it.each([
+      ['it goes away and comes back', goesAwayAndComesBack],
+      [
+        'its delete is undone',
+        async () => {
+          coord.markDeleted([file]);
+          await coord.markRestored([file]);
+        },
+      ],
+    ])('is saved whole in its own encoding after %s', async (_how, returns) => {
+      await returns();
+      expect(coord.getContent('p1')).toMatchObject({ encoding, text: edited });
+      expect(await coord.save({ panelId: 'p1' })).toMatchObject({ ok: true, encoding });
+      expect(await readFile(file)).toEqual(Buffer.from(edited, encoding === 'utf8' ? 'utf8' : 'latin1'));
+    });
+  });
+
+  it('follows its file again when a restore brings back all of the text', async () => {
+    disk.room = 1_000;
+    await coord.save({ panelId: 'p1' });
+    disk.room = Infinity;
+    coord.markDeleted([file]);
+    await writeFile(file, text);
+    await coord.markRestored([file]);
+    expect(coord.getContent('p1')).toMatchObject({ dirty: false });
+    await writeFile(file, 'changed by something else');
+    await folderRead();
+    expect(coord.getContent('p1')).toMatchObject({ text: 'changed by something else', dirty: false });
+  });
+
   it('is an ordinary document again once it has been saved', async () => {
     disk.room = 1_000;
     await coord.save({ panelId: 'p1' });
