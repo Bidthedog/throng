@@ -230,6 +230,39 @@ describe('the Preferences window host: the dialog as that window\'s modal (FR-01
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('external-program-path-sh')));
   });
 
+  it('keeps what the user entered when Save is refused, and says so at the program that is gone', async () => {
+    const fcList = { ...sh, id: 'fcList' };
+    current = { ...stateOf([]), all: [{ ...git, stored: '' }, sh, fcList] };
+    pending = { programId: null };
+    bridge.confirm.mockImplementationOnce(async () => {
+      current = { ...current, all: [{ ...git, stored: '', detected: null }, sh, fcList] };
+      throw new Error('refused');
+    });
+    render(preferencesHost());
+    fireEvent.click(await screen.findByTestId('external-program-restore-git'));
+    fireEvent.change(screen.getByTestId('external-program-path-sh'), { target: { value: '/my/sh' } });
+    fireEvent.click(screen.getByTestId('external-program-deny-fcList'));
+    await act(async () => fireEvent.click(screen.getByTestId('external-programs-confirm')));
+    const path = (id: string): string => screen.getByTestId<HTMLInputElement>(`external-program-path-${id}`).value;
+    expect(path('sh')).toBe('/my/sh');
+    expect(screen.getByTestId('external-program-allow-fcList')).toBeTruthy();
+    expect(path('git')).toBe('');
+    expect(screen.getByRole('alert').closest('li')?.getAttribute('data-testid')).toBe('external-program-git');
+    fireEvent.change(screen.getByTestId('external-program-path-git'), { target: { value: '/my/git' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says that nothing was saved when Save fails and no program is to blame', async () => {
+    pending = { programId: null };
+    bridge.confirm.mockImplementationOnce(() => Promise.reject(new Error('refused')));
+    render(preferencesHost());
+    await screen.findByTestId('external-programs-dialog');
+    fireEvent.change(screen.getByTestId('external-program-path-sh'), { target: { value: '/my/sh' } });
+    await act(async () => fireEvent.click(screen.getByTestId('external-programs-confirm')));
+    expect(screen.getByTestId<HTMLInputElement>('external-program-path-sh').value).toBe('/my/sh');
+    expect(screen.getByRole('alert').textContent).toContain('Nothing was saved');
+  });
+
   it('focuses the program of a second request pushed while it is open', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     pending = { programId: null };

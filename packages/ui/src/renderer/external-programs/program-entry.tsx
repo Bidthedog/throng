@@ -27,6 +27,8 @@ export type EntryReason = 'found' | 'notSet' | 'namesNothing' | 'notChecked' | '
 
 export const NOT_ABSOLUTE_MESSAGE = 'Enter an absolute path to the program. A bare name or a relative path is not accepted.';
 
+const GONE_MESSAGE = 'Nothing was saved: the path throng offered here can no longer be used. Check this program and try again.';
+
 const REASON_LABEL: Readonly<Record<EntryReason, string>> = {
   found: 'Found',
   notSet: 'Not set',
@@ -108,6 +110,8 @@ export interface ProgramEntryProps {
   check: boolean | null;
   /** The path is a bare name or relative. */
   invalid: boolean;
+  /** Main refused the path that was sent for it, because it no longer offers that one. */
+  gone?: boolean;
   onInput(text: string): void;
   onBrowse(): void;
   onClear(): void;
@@ -164,6 +168,11 @@ export function ProgramEntry(props: ProgramEntryProps): ReactElement {
       {props.invalid && !denied ? (
         <div className="external-programs__error" role="alert" data-testid={`external-program-error-${p.id}`}>
           {NOT_ABSOLUTE_MESSAGE}
+        </div>
+      ) : null}
+      {props.gone ? (
+        <div className="external-programs__error" role="alert" data-testid={`external-program-gone-${p.id}`}>
+          {GONE_MESSAGE}
         </div>
       ) : null}
       <div className="external-programs__without" data-testid={`external-program-without-${p.id}`}>
