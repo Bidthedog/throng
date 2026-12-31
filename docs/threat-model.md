@@ -223,7 +223,7 @@ exists to keep that content from running script in a renderer document.
   runs from an absolute path the user confirmed in Preferences. throng starts none by bare name and none found in
   the folder it was launched from or in an opened project, whether or not a link to the folder or to the program
   itself leads there, or passes through there on its way elsewhere, and whichever of the folder's names
-  a link uses (`packages/core/src/config/external-programs.ts`, `packages/platform-node/src/program-detection.ts`). The programs offered for confirmation are looked for once the
+  a link or the search path uses, a second mount of the folder included (`packages/core/src/config/external-programs.ts`, `packages/platform-node/src/program-detection.ts`). The programs offered for confirmation are looked for once the
   opened projects are known, and again when they change. A path that was offered is refused when its folder has become a project by the
   time the user confirms it; one the user has already confirmed is kept when its folder is opened as a project later
   (`packages/ui/src/main/external-programs-service.ts`). An automated check fails the build when product or installer
@@ -246,6 +246,8 @@ exists to keep that content from running script in a renderer document.
 
 ### Residual risks to review
 
+- On Linux, a mount that shows only a folder from inside an opened project, somewhere outside it, is not recognised as part of
+  that project when throng looks for programs. Making one needs an administrator or the user's own mount tool.
 - On a shared Windows host, review what another account can do with the daemon, PTY agent and instance-lock pipe
   names, including creating one first.
 - A pipe carries the default access list from the moment `listen` creates it until the access list is set, inside the
