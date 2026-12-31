@@ -1329,7 +1329,11 @@ if (isPrimaryInstance)
   const firstProjectList = new FirstProjectList();
   // 082 FR-014: the external programs the user confirmed. Nothing starts a program before they have.
   const launchDirectory = process.cwd();
-  const programSkips = () => ({ launchDir: launchDirectory, projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder) });
+  const programSkips = () => ({
+    launchDir: launchDirectory,
+    projectRoots: [...projectsByRoot.values()].map((p) => p.rootFolder),
+    projectsKnown: firstProjectList.isKnown(),
+  });
   const programDetection = platform.programDetection();
   app.on('quit', () =>
     endHeldProcess({

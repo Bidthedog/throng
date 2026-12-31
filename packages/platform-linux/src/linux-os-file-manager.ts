@@ -51,7 +51,7 @@ export interface LinuxOsFileManagerDeps {
   readonly readText?: (path: string) => string | null;
   /** Where a link under `/proc` points, or null. */
   readonly readLink?: (path: string) => string | null;
-  /** The folders no program is looked for in: the one throng was launched from, and every open project's. */
+  /** The folders no program is looked for in: the one throng was launched from, and every open project's. None is looked for until those are known. */
   readonly skip?: () => DetectionSkips;
   /** Where the program of this name is installed, or null. `folders` replaces the search path. */
   readonly find?: (name: string, skip: DetectionSkips, folders?: readonly string[]) => Promise<string | null> | string | null;
@@ -93,7 +93,10 @@ export class LinuxOsFileManager implements IOsFileManager {
     this.readLink = deps.readLink ?? linkOf;
     const skip = deps.skip ?? (() => NO_PROGRAMS.searchSkips());
     const find = deps.find ?? ((searchName, skipped, searchPath) => new LinuxProgramDetection({ env: this.env, searchPath }).detectAsync({ searchName, candidates: [] }, skipped));
-    this.find = (name, folders) => find(name, skip(), folders);
+    this.find = (name, folders) => {
+      const skipped = skip();
+      return skipped.projectsKnown === false ? null : find(name, skipped, folders);
+    };
   }
 
   async reveal(path: string): Promise<boolean> {

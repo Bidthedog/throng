@@ -12,6 +12,7 @@ import {
   shell,
 } from 'electron';
 import type {
+  DetectionSkips,
   IClipboard,
   IFileManagerRegistration,
   IFileAttributes,
@@ -119,7 +120,7 @@ function accountTokenOf(user: { userId: string; accountId?: string }): string {
 export function bindExternalPrograms(
   container: Container,
   deps: ExternalProgramsServiceDeps,
-  searchSkips: () => { launchDir: string; projectRoots: readonly string[] },
+  searchSkips: () => DetectionSkips,
 ): ExternalProgramsService {
   const service = new ExternalProgramsService(deps);
   container.bind<ExternalProgramsService>(UI_TYPES.ExternalProgramsService).toConstantValue(service);

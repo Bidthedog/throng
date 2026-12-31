@@ -13,6 +13,11 @@ import type { ProgramResolution } from './external-programs.js';
 export interface DetectionSkips {
   readonly launchDir: string;
   readonly projectRoots: readonly string[];
+  /**
+   * False while the opened projects are not known, so a program that is found may be in one of them. A caller that would
+   * start what it finds, without the user confirming it, starts nothing then.
+   */
+  readonly projectsKnown?: boolean;
 }
 
 export interface IExternalProgramResolver {
