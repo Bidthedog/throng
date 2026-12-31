@@ -8,18 +8,22 @@ import { NodeProgramDetection } from '../../src/program-detection.js';
 /**
  * Layer: unit. A link can spell a project folder in a way the project itself does not: another letter case or Unicode
  * form on macOS, a short name or a substituted drive on Windows. The second kind is stood in for by `alias`, a folder the
- * system says is really `project`, since only Windows makes one.
+ * system says is really `project`, since only Windows makes one. A volume that ignores letter case on Linux, or a second
+ * mount, gives a folder two names the system never turns into one: only the folder behind them is the same. `same` stands
+ * in for that, since making such a volume needs an administrator.
  */
 const alias = vi.hoisted(() => ({ from: '', to: '' }));
+const same = vi.hoisted(() => ({ from: '', to: '' }));
+const behind = (path: string): string => (same.from !== '' && (path === same.from || path.startsWith(`${same.from}/`)) ? same.to + path.slice(same.from.length) : path);
 const real = (path: string): string => (alias.from !== '' && (path === alias.from || path.startsWith(`${alias.from}/`)) ? alias.to + path.slice(alias.from.length) : path);
 
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>();
-  return { ...fs, realpathSync: (path: string) => fs.realpathSync(real(path)) };
+  return { ...fs, realpathSync: (path: string) => fs.realpathSync(real(path)), statSync: (path: string, options: object) => fs.statSync(behind(path), options) };
 });
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
-  return { ...fs, realpath: (path: string) => fs.realpath(real(path)) };
+  return { ...fs, realpath: (path: string) => fs.realpath(real(path)), stat: (path: string, options: object) => fs.stat(behind(path), options) };
 });
 
 describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder under another spelling', () => {
@@ -29,6 +33,7 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder under an
   });
   afterEach(() => {
     Object.assign(alias, { from: '', to: '' });
+    Object.assign(same, { from: '', to: '' });
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -62,6 +67,13 @@ describe.skipIf(skipOnWindows('uses /-rooted paths'))('a project folder under an
     // The same folder under both names holds the same link.
     symlinkSync('../elsewhere/probe', join(root, 'project/probe'));
     Object.assign(alias, { from: join(root, 'PROJEC~1'), to: join(root, 'project') });
+    await expectSkipped('linux', 'project');
+  });
+
+  it('is skipped on Linux when the volume has another name for the same folder', async () => {
+    linkThrough('Project');
+    mkdirSync(join(root, 'project'));
+    Object.assign(same, { from: join(root, 'Project'), to: join(root, 'project') });
     await expectSkipped('linux', 'project');
   });
 });

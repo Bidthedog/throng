@@ -80,6 +80,39 @@ async function realPathOrNull(path: string): Promise<string | null> {
   }
 }
 
+/**
+ * What the system knows a folder by, the same under each of its names: its volume and its number there. Null when that
+ * cannot be read, or the volume numbers nothing.
+ */
+const identityOf = (info: { readonly dev: bigint; readonly ino: bigint }): string | null => (info.ino === 0n ? null : `${info.dev}:${info.ino}`);
+
+function folderIdentity(path: string): string | null {
+  try {
+    return identityOf(statSync(path, { bigint: true }));
+  } catch (error) {
+    logUnreadableCandidate(error);
+    return null;
+  }
+}
+
+async function folderIdentityAsync(path: string): Promise<string | null> {
+  try {
+    return identityOf(await stat(path, { bigint: true }));
+  } catch (error) {
+    logUnreadableCandidate(error);
+    return null;
+  }
+}
+
+/** A skipped folder: its path with links followed, and its identity when it could be read. */
+interface SkippedFolder {
+  readonly path: string;
+  readonly identity: string | null;
+}
+
+const pathsOf = (folders: readonly SkippedFolder[]): string[] => folders.map((f) => f.path);
+const identitiesOf = (folders: readonly SkippedFolder[]): Set<string> => new Set(folders.flatMap((f) => (f.identity === null ? [] : [f.identity])));
+
 const realPathAsync = async (path: string): Promise<string> => (await realPathOrNull(path)) ?? path;
 
 /** An ordinary file or folder is not a link: EINVAL, or UNKNOWN for a Windows app alias, which Node cannot read as one. */
@@ -144,35 +177,42 @@ const ANSWER_MS = 1000;
 /** How many late folders are waited on at once: each keeps one of the four threads Node reads files with. */
 const MAX_LATE = 2;
 /** The skipped folders being resolved, shared by every search, and those of them that are late. */
-const resolving = new Map<string, Promise<string>>();
+const resolving = new Map<string, Promise<SkippedFolder>>();
 const late = new Set<string>();
 /** Where each skipped folder last led, for a search that cannot wait for it to say so again. */
-const lastKnown = new Map<string, string>();
+const lastKnown = new Map<string, SkippedFolder>();
+const lastKnownOf = (dir: string): SkippedFolder => lastKnown.get(dir) ?? { path: dir, identity: null };
 
 /**
  * {@link realPathAsync} for a folder nothing has read yet, such as the root of a project that is not open. One that
  * answers with an error, or not in time, is taken to lead where it last did, or compared as written when it never said.
  * A late one is not asked again until it has answered.
  */
-async function realSkippedFolder(dir: string): Promise<string> {
-  if (late.has(dir) || late.size >= MAX_LATE) return lastKnown.get(dir) ?? dir;
+async function realSkippedFolder(dir: string): Promise<SkippedFolder> {
+  if (late.has(dir) || late.size >= MAX_LATE) return lastKnownOf(dir);
   let answer = resolving.get(dir);
   if (answer === undefined) {
-    answer = realPathOrNull(dir).then((real) => {
+    answer = realPathOrNull(dir).then(async (path) => {
+      if (path !== null) {
+        // Where it leads is kept at once: the identity takes a second question, which the time limit can come before.
+        const before = lastKnownOf(dir);
+        const known = before.path === path ? before.identity : null;
+        lastKnown.set(dir, { path, identity: known });
+        lastKnown.set(dir, { path, identity: (await folderIdentityAsync(path)) ?? known });
+      }
       resolving.delete(dir);
       late.delete(dir);
-      if (real !== null) lastKnown.set(dir, real);
-      return lastKnown.get(dir) ?? dir;
+      return lastKnownOf(dir);
     });
     resolving.set(dir, answer);
   }
   let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<string>((resolve) => {
+  const limit = new Promise<SkippedFolder>((resolve) => {
     // After a stall of this thread, timers run before the answers that came meanwhile; one more turn reads those first.
     timer = setTimeout(() => {
       setImmediate(() => {
         if (resolving.get(dir) === answer) late.add(dir);
-        resolve(lastKnown.get(dir) ?? dir);
+        resolve(lastKnownOf(dir));
       });
     }, ANSWER_MS);
   });
@@ -184,8 +224,8 @@ async function realSkippedFolder(dir: string): Promise<string> {
 }
 
 /** One at a time, so that no more than {@link MAX_LATE} threads are ever kept. */
-async function realSkippedFolders(dirs: readonly string[]): Promise<string[]> {
-  const real: string[] = [];
+async function realSkippedFolders(dirs: readonly string[]): Promise<SkippedFolder[]> {
+  const real: SkippedFolder[] = [];
   for (const dir of dirs) real.push(await realSkippedFolder(dir));
   return real;
 }
@@ -196,7 +236,8 @@ async function realSkippedFolders(dirs: readonly string[]): Promise<string[]> {
  * a program found there is one a stranger can plant. A folder is skipped however it is spelled: the paths are compared
  * as written, and again with their links followed once a program is found. A program that is itself a link is skipped for
  * the folder it is in, for the one it leads to and for any its links pass through on the way, since whoever owns that
- * folder decides where the link leads next. It is returned under the name it was found by.
+ * folder decides where the link leads next. On Linux and macOS a folder is also known by its identity, since a volume that
+ * ignores letter case, or a second mount, gives it names that no link connects. It is returned under the name it was found by.
  */
 export class NodeProgramDetection implements ProgramDetection {
   private readonly os: ProgramPlatform;
@@ -217,23 +258,28 @@ export class NodeProgramDetection implements ProgramDetection {
 
   /** Holds the process while it reads the disk. In the app, use {@link detectAsync}. */
   detect(entry: ProgramToFind, skip: Skips): string | null {
-    let skipped: string[] | undefined;
+    let skipped: SkippedFolder[] | undefined;
     for (const file of this.places(entry, skip)) {
       if (!this.isProgram(file)) continue;
-      skipped ??= foldersOf(skip).map(realPath);
-      if (this.isInside(realPath(this.p.dirname(file)), skipped) || this.isInside(realPath(file), skipped)) continue;
-      if (!this.passesThrough(file, [...foldersOf(skip), ...skipped])) return file;
+      skipped ??= foldersOf(skip).map((dir) => {
+        const path = realPath(dir);
+        return { path, identity: folderIdentity(path) };
+      });
+      const real = pathsOf(skipped);
+      if (this.isInside(realPath(this.p.dirname(file)), real) || this.isInside(realPath(file), real)) continue;
+      if (!this.passesThrough(file, [...foldersOf(skip), ...real], identitiesOf(skipped))) return file;
     }
     return null;
   }
 
   async detectAsync(entry: ProgramToFind, skip: Skips): Promise<string | null> {
-    let skipped: string[] | undefined;
+    let skipped: SkippedFolder[] | undefined;
     for (const file of this.places(entry, skip)) {
       if (!(await this.isProgramAsync(file))) continue;
       skipped ??= await realSkippedFolders(foldersOf(skip));
-      if (this.isInside(await realPathAsync(this.p.dirname(file)), skipped) || this.isInside(await realPathAsync(file), skipped)) continue;
-      if (!(await this.passesThroughAsync(file, [...foldersOf(skip), ...skipped]))) return file;
+      const real = pathsOf(skipped);
+      if (this.isInside(await realPathAsync(this.p.dirname(file)), real) || this.isInside(await realPathAsync(file), real)) continue;
+      if (!(await this.passesThroughAsync(file, [...foldersOf(skip), ...real], identitiesOf(skipped)))) return file;
     }
     return null;
   }
@@ -261,22 +307,42 @@ export class NodeProgramDetection implements ProgramDetection {
 
   /**
    * Whether `file`, its links followed, goes through one of `folders` on its way. A link can name a folder by another of
-   * its names, such as a short one on Windows, so the folder each step is in is compared by its real name too.
+   * its names, such as a short one on Windows, so the folder each step is in is compared by its real name and its identity too.
    */
-  private passesThrough(file: string, folders: readonly string[]): boolean {
+  private passesThrough(file: string, folders: readonly string[], identities: ReadonlySet<string>): boolean {
+    const seen = new Set<string>();
     const passed = placesPassed(this.p, file);
     for (let step = passed.next(); !step.done; step = passed.next(linkAt(step.value))) {
-      if (this.isInside(step.value, folders) || this.isInside(realPath(this.p.dirname(step.value)), folders)) return true;
+      const dir = realPath(this.p.dirname(step.value));
+      if (this.isInside(step.value, folders) || this.isInside(dir, folders)) return true;
+      for (const at of this.unseen(dir, seen, identities)) if (identities.has(folderIdentity(at) ?? '')) return true;
     }
     return false;
   }
 
-  private async passesThroughAsync(file: string, folders: readonly string[]): Promise<boolean> {
+  private async passesThroughAsync(file: string, folders: readonly string[], identities: ReadonlySet<string>): Promise<boolean> {
+    const seen = new Set<string>();
     const passed = placesPassed(this.p, file);
     for (let step = passed.next(); !step.done; step = passed.next(await linkAtAsync(step.value))) {
-      if (this.isInside(step.value, folders) || this.isInside(await realPathAsync(this.p.dirname(step.value)), folders)) return true;
+      const dir = await realPathAsync(this.p.dirname(step.value));
+      if (this.isInside(step.value, folders) || this.isInside(dir, folders)) return true;
+      for (const at of this.unseen(dir, seen, identities)) if (identities.has((await folderIdentityAsync(at)) ?? '')) return true;
     }
     return false;
+  }
+
+  /**
+   * `dir` and the folders it is in, without those in `seen`, which it adds to. None on Windows, where a folder's real path
+   * is the same whichever name led to it, or when there is no identity to compare.
+   */
+  private unseen(dir: string, seen: Set<string>, identities: ReadonlySet<string>): string[] {
+    const found: string[] = [];
+    if (this.os === 'win32' || identities.size === 0) return found;
+    for (let at = dir; !seen.has(at); at = this.p.dirname(at)) {
+      seen.add(at);
+      found.push(at);
+    }
+    return found;
   }
 
   /** Whether `path` is one of `folders` or anything under one, by the paths as given. */
