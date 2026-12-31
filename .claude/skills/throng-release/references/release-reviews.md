@@ -160,7 +160,7 @@ Reply with the report's path and the count per severity.
 A report is complete when its file exists, `## Read` holds the whole segment list, and `## Not covered` is
 empty or gives a reason that no reader of the code could get past. For an incomplete one, put the unread files (all
 of them, when there is no report) in a new segment, `<segment>-2`, and send it to a new agent, once. The verifier gets
-both reports. Still incomplete is a [stop](../SKILL.md#when-to-stop). A missing report never counts as "no findings".
+both reports. Still incomplete: cut what is unread into smaller segments and send those. A missing report never counts as "no findings".
 
 ## The verifier's brief
 
@@ -213,12 +213,14 @@ Reply with the results' path, the count per verdict, the branch, and the checks'
 
 - **Check that `verdicts.md` has a row for every finding in every report**, and that each CONFIRMED row has a
   commit. Give missing rows to a new verifier, once: the same brief with those ids under *Findings to settle*, and
-  `-2` on the branch and results names. A row still missing is a [stop](../SKILL.md#when-to-stop).
+  `-2` on the branch and results names. Settle a row still missing in this session, by the same brief.
 - **Commits**: push the branch, open its PR and wait for it as [fix and go again](../SKILL.md#12-fix-and-go-again)
   step 3 says, but merge with `--rebase`, which keeps one commit per finding. The PR lists what changed, under the
-  same rule about the published version. Do this even when another row stops the release.
-- **A NEEDS DECISION row at medium or above, or an UNPROVEN one at high or above**, is a
-  [stop](../SKILL.md#when-to-stop) once the fixes have merged. Lower ones go in the final report.
+  same rule about the published version.
+- **A NEEDS DECISION row** is this session's to decide, never a question. Take the choice that keeps users' data and
+  their machine safest and changes the least, and fix it, or leave it as it is when every fix costs users more than the
+  fault. **An UNPROVEN row at high or above** gets a guard against the case it describes. The final report names both,
+  with the choice made and why.
 - **A security hole a published version carries**, fixed or not, is told to the maintainer in the final or stop report
   and nowhere else. Name GitHub's private advisory as the place to record it, and create nothing.
 - **The reports stay in the scratch folder.** Never commit them, and never paste them into a PR or an issue.
@@ -227,8 +229,17 @@ Reply with the results' path, the count per verdict, the branch, and the checks'
 
 The fixes are code no reviewer has read, so they are reviewed too. When a round confirmed anything at medium or above,
 set `<base>` to the `<head>` just reviewed and `<head>` to the new `origin/master`, and run a round on that range with
-new agents. When it confirmed nothing, or only low findings, the reviews are done once its fixes have merged. A
-third round in a row that still confirms a medium or worse is a [stop](../SKILL.md#when-to-stop).
+new agents. When it confirmed nothing, or only low findings, the reviews are done once its fixes have merged.
+
+**From the third round on, do not wait for the round.** Prove master, cut the release branch and carry on while it runs,
+with the reviewers in a detached worktree of the commit they review, since the main checkout is on the release branch.
+Hold the tag until the round's verdicts are in, and then:
+
+- **high, critical, or any loss of users' data**: fix it before the tag, and review that fix the same way.
+- **anything less**: fix it in its own PR after the release publishes, for the next one, and name it in the final report.
+
+A fix often makes the next finding, so rounds that waited for each other might never end: 1.0.0-rc3's first six each
+confirmed a medium, some of them made by an earlier round's fix.
 
 `origin/master` at that point is the **reviewed commit**. Number rounds upwards through the whole release, so that no
 round overwrites another's folder.
@@ -246,4 +257,4 @@ Read the diff. The version bump, version ranges the dependency sweep raised, and
 review. Anything else, such as a script, a workflow, a new dependency or an `overrides` entry, gets a round over
 `<reviewed-commit>..<to>` first, with `<to>` checked out. Before the merge, the verifier stays on the release
 branch and its fixes join the release PR, because the code they fix is not on master yet. After it, they take their own
-PR. The three-round limit starts afresh, and the head this leaves is the new reviewed commit.
+PR. The rounds are counted afresh, and the head this leaves is the new reviewed commit.

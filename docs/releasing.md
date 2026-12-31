@@ -34,8 +34,8 @@ Before a release is prepared, it has the full set of changes since the last publ
 once for bugs, and once for security against the [threat model](threat-model.md). Both reviews are adversarial, and
 agents that know nothing of the release session run them, so the session that merged the code never judges it. They
 only report. A separate agent then tries to disprove each finding and fixes the ones it can prove, which reach `master`
-through a pull request of their own and are reviewed in turn. A serious finding that needs a decision, or that can be neither proved nor
-disproved, stops the release. How it runs:
+through a pull request of their own and are reviewed in turn. A serious finding is fixed before the tag. The reviews never stop a release to
+ask a question: the final report says what they found and what was done. How it runs:
 [the reviews](../.claude/skills/throng-release/references/release-reviews.md).
 
 ## A dependency no sweep updates

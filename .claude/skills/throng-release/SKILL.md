@@ -39,15 +39,16 @@ what decision is needed.
   [step 5](#5-sweep-the-dependencies--the-release-branchs-first-commit)), an advisory
   reaching what ships that its upgrade cannot clear, a requirement that has to change (a
   supersession), a test that would have to be weakened or benched.
-- **The reviews cannot finish**: a serious finding needs the maintainer's decision or can be neither proved nor
-  disproved, a report is still incomplete after a second agent, or a third round still confirms one
-  ([step 1a](#1a-review-everything-changed-since-the-last-release)).
 - **The same failure survives three fix attempts.** Three different fixes for one symptom means the
   diagnosis is wrong; stop rather than thrash.
 - **Something outside the repo is down**: GitHub Actions, npm, the Pages deployment, after a re-run.
 - **The tree has uncommitted work that isn't yours** (preflight). It is the user's; never stash it.
 - **A guard refuses a change the release needs**: applying the `release` Environment's setting, or
   the force-push after a rebase. Report exactly what was refused; never route around it.
+
+**The reviews of [step 1a](#1a-review-everything-changed-since-the-last-release) are never a stop, and never a question.**
+This session runs the agents, sees every fix through and patches every security hole. The maintainer reads what the
+reviews found and fixed once, in the final report.
 
 ## Settle the version first
 
@@ -150,8 +151,9 @@ formats. Read it before sending an agent. In order:
 3. **Verify, then fix.** One more new agent, which reviewed nothing, tries to disprove every finding, then fixes each
    one it confirms, with a failing test first. This session does neither job itself.
 4. **Merge** the fixes through their own PR ([fix and go again](#12-fix-and-go-again), step 3).
-5. **Review the fixes** as a new round, until a round confirms nothing above low severity. Note master's head then as
-   the **reviewed commit**.
+5. **Review the fixes** as a new round, until a round confirms nothing above low severity. From the third round on, the
+   release carries on while the round runs, and only a serious finding holds the tag
+   ([another round](references/release-reviews.md#another-round)). Note master's head then as the **reviewed commit**.
 
 Waiting for a background agent is not ending the turn mid-release: say what is awaited, and carry on when it reports.
 
