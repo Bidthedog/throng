@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +41,10 @@ async function within30s<T>(promise: Promise<T>): Promise<T | 'still waiting'> {
   void promise.finally(() => (settled = true));
   for (let i = 0; i < 300 && !settled; i += 1) {
     await vi.advanceTimersByTimeAsync(100);
-    await new Promise((resolve) => setImmediate(resolve)); // the real files answer between timers
+    // The real files answer between timers. One read of this test's own takes as long as one of the search's, however
+    // busy the machine is, where a bare turn of the event loop does not.
+    await stat(tmpdir());
+    await new Promise((resolve) => setImmediate(resolve));
   }
   return settled ? promise : 'still waiting';
 }
