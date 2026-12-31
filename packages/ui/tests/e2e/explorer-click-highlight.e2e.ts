@@ -80,24 +80,27 @@ test('clicking a file the OS opens leaves no mark on the file the preview shows 
   });
   expect(scrolledToEnd).toBeGreaterThan(0);
   await tree.getByText('zz.png', { exact: true }).click();
-  // Every scroll position the list takes over the next second, frame by frame.
-  const positions = await win.evaluate(
+  // How far the list is from its end over the next second, frame by frame. From its end, not from the position read
+  // above: the pane can still be settling to its height then, which moves the end by a few pixels and scrolls nothing.
+  const frames = await win.evaluate(
     () =>
-      new Promise<number[]>((resolve) => {
+      new Promise<{ fromEnd: number; at: number; pane: number }[]>((resolve) => {
         const list = [...document.querySelectorAll<HTMLElement>('[data-testid="file-explorer-tree"] div')].find(
           (d) => d.style.overflow === 'auto',
         )!;
-        const seen: number[] = [];
+        const seen: { fromEnd: number; at: number; pane: number }[] = [];
         const end = performance.now() + 1000;
         const tick = (): void => {
-          seen.push(Math.round(list.scrollTop));
+          const fromEnd = Math.round(list.scrollHeight - list.clientHeight - list.scrollTop);
+          seen.push({ fromEnd, at: Math.round(list.scrollTop), pane: list.clientHeight });
           if (performance.now() < end) requestAnimationFrame(tick);
           else resolve(seen);
         };
         tick();
       }),
   );
-  console.log('scroll positions after clicking zz.png', JSON.stringify([...new Set(positions)]));
+  const kinds = [...new Set(frames.map((frame) => JSON.stringify(frame)))];
+  console.log(`scroll after clicking zz.png, from ${Math.round(scrolledToEnd)}: ${kinds.join(' ')}`);
   await expect(tree.locator('.tree-row--active-file')).toHaveText(/zz\.png/);
-  expect([...new Set(positions)]).toEqual([Math.round(scrolledToEnd)]);
+  expect(Math.max(...frames.map((frame) => frame.fromEnd)), 'the tree left its end').toBeLessThanOrEqual(1);
 });
