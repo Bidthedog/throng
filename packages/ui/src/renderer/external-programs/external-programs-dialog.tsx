@@ -338,7 +338,8 @@ const listedBy = (state: ExternalProgramsState, inPreferences: boolean): string 
  * glob exclusions' list editor. Main hands this window a request (`takeOpen`, when it mounts and whenever it is pushed one),
  * and the dialog then lists every program, with no welcome, Cancel and Save, scrolled to the program asked for.
  *
- * When what main offers changes while the dialog is open, the dialog shows it, unless the user has edited a row.
+ * When what main offers changes while the dialog is open, the dialog shows it, unless the user has edited a row or is
+ * picking a file for one.
  */
 export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'preferences' }): ReactElement | null {
   const bridge = window.throng?.externalPrograms;
@@ -353,6 +354,9 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
   const shown = useRef('');
   const edited = useRef(false);
   const sending = useRef(false);
+  /** Whether a file picker is open for one of its rows, and what looks at main's list again. */
+  const browsing = useRef(false);
+  const reload = useRef<() => void>(() => undefined);
   const onEdited = useCallback((is: boolean) => (edited.current = is), []);
   /** Shows `next`; a dialog on screen starts again from it when `restart` is set, with what main refused of `sent`. */
   const show = useCallback(
@@ -370,9 +374,10 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
     let live = true;
     const load = (): void => {
       void bridge.state().then((s) => {
-        if (live) show(s, !edited.current && !sending.current && listedBy(s, inPreferences) !== shown.current);
+        if (live) show(s, !edited.current && !sending.current && !browsing.current && listedBy(s, inPreferences) !== shown.current);
       });
     };
+    reload.current = load;
     load();
     const off = bridge.onChanged(load);
     // A request main is holding for this window: taken once, then the dialog is asked for at that program.
@@ -408,12 +413,24 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
     setFocusId(undefined);
     setRefused(undefined);
   };
+  /** The rows stay as they are while the user picks a file for one, so the pick has a row to go to. */
+  const browse = async (from: string): Promise<string | null> => {
+    browsing.current = true;
+    try {
+      const chosen = (await bridge.browse?.(from)) ?? null;
+      if (chosen !== null) edited.current = true; // until the rows, with the pick in them, say whether they differ
+      return chosen;
+    } finally {
+      browsing.current = false;
+      reload.current();
+    }
+  };
   return (
     <ExternalProgramsDialog
       // A refused confirm asks again: the dialog is the only way past the gate, so it never ends without one.
       key={attempt}
       programs={programs}
-      browse={(current) => bridge.browse?.(current) ?? Promise.resolve(null)}
+      browse={browse}
       {...(bridge.names ? { namesProgram: bridge.names } : {})}
       // Opened from inside the app (FR-014ab): no welcome, Cancel and Save, and at one program when a notice asked.
       mode={inPreferences ? 'inApp' : 'start'}
