@@ -102,9 +102,15 @@ export class ExternalProgramsService {
 
   /**
    * Looks for the programs that need confirming without blocking UI main's thread (Constitution XII), so the next `state()`
-   * reads the answer instead of searching the disk itself.
+   * reads the answer instead of searching the disk itself. Opens the gate when nothing is left to confirm.
    */
   async prepare(): Promise<void> {
+    await this.search();
+    // Skipping another folder can leave nothing to confirm, and then no dialog comes to open the gate.
+    if (this.pendingFor === signatureOf(this.deps.readSettings()) && this.isConfirmed()) this.openGate();
+  }
+
+  private async search(): Promise<void> {
     if (this.deps.whenSkipKnown) await this.deps.whenSkipKnown();
     const settings = this.deps.readSettings();
     await this.checkStored(settings);
@@ -121,7 +127,7 @@ export class ExternalProgramsService {
         (!Object.prototype.hasOwnProperty.call(settings.paths, p.id) || (settings.paths[p.id] === '' && settings.autoEmpty.includes(p.id))),
     );
     const views = await Promise.all(toLookFor.map(async (p) => view(p, await this.look(p, skip), storedOf(settings, p.id))));
-    if (skippingOf(this.deps.skip()) !== skipping) return this.prepare(); // what was found may be in a folder skipped now
+    if (skippingOf(this.deps.skip()) !== skipping) return this.search(); // what was found may be in a folder skipped now
     const after = this.deps.readSettings();
     if (signatureOf(after) !== signature) return; // changed while looking: the next ask looks again
     this.pendingFor = signature;
@@ -165,6 +171,11 @@ export class ExternalProgramsService {
    */
   later(): void {
     if (!this.isConfirmed()) this.deferred = true; // opened from Preferences on a confirmed app, it only closes
+    this.openGate();
+  }
+
+  /** Lets everything that waits on the dialog go on. */
+  private openGate(): void {
     this.gate?.open();
     this.gate = null;
   }
@@ -349,10 +360,6 @@ export class ExternalProgramsService {
     await this.deps.seen?.write('seen');
     this.pending = null;
     await this.prepare(); // the list is worked out again off the thread, never by a search on UI main
-    if (this.isConfirmed()) {
-      this.gate?.open();
-      this.gate = null;
-    }
   }
 
   /** The stored path for `id`, checked; never anything else (FR-014, FR-014d). */
