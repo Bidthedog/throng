@@ -40,6 +40,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - The program dialog at start shows the programs that are found while it is open, and asks again about any found after you confirm. The path it found is filled in, also for a program you installed since the last start.
 - On Linux, restarting throng from the notice about a newly installed version always keeps your `PATH` in its terminals.
 - throng quits and restarts when a file or folder it was reading is on a network drive that has stopped answering, where before it could stay running with no window.
+- A program you clear in Preferences stays cleared, and throng does not ask about it again when it is installed later.
 - Closing throng while a large file is still being saved waits up to 20 seconds for the save to finish, and **Cancel** keeps throng open during that wait.
 - A save that runs out of disk space always says so and keeps your text unsaved in the editor, for a file throng has to write in place too.
 
