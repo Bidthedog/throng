@@ -2598,6 +2598,7 @@ export class EditorCoordinator {
 
     if (!result.ok) {
       if (result.reason === 'unrepresentable') this.refuseSave(doc, result.unrepresentable);
+      else if (result.partWritten) this.markPartWritten(doc, target);
       return result; // keep the buffer unsaved
     }
     // The panel was closed while the write was awaited: the file is written, but there is no document
@@ -2663,6 +2664,19 @@ export class EditorCoordinator {
   }
 
   /**
+   * A save of `doc` to `target` failed and left part of the text in the file. When that is the document's own file, no
+   * version of the document is on disk, so it is unsaved whatever it holds, an undo to the last saved text included.
+   */
+  private markPartWritten(doc: CoordDoc, target: string): void {
+    if (this.docs.get(doc.panelId) !== doc || doc.absPath !== target) return;
+    doc.authority.markUnsaved();
+    doc.diskChanged = true; // the file differs because of this save, which has said that it failed
+    this.scheduleRecovery(doc);
+    this.relay({ panelId: doc.panelId, dirty: true });
+    this.notifyAfterMutation(doc, false);
+  }
+
+  /**
    * 050 FR-036 (amended) — saving a moved-out document.
    *
    * Save (no new path) is refused: the file is another project's now. Save As outside its own project may
@@ -2692,6 +2706,7 @@ export class EditorCoordinator {
     });
     if (!result.ok) {
       if (result.reason === 'unrepresentable') this.refuseSave(doc, result.unrepresentable);
+      else if (result.partWritten) this.markPartWritten(doc, target);
       return result.reason === 'out-of-tree'
         ? refused('That location is outside the project this file moved to, so the file was not saved.')
         : result;

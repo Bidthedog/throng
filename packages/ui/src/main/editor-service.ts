@@ -30,6 +30,7 @@ import {
   logCaught,
   logExpected,
 } from '@throng/core';
+import { leftPartWritten } from './atomic-file-replace.js';
 import { codePageHint } from './code-page-guess.js';
 import { realRoots } from './real-roots.js';
 
@@ -102,7 +103,8 @@ export type LoadResult =
 export type SaveReason = 'out-of-tree' | 'no-location' | 'io' | 'unrepresentable';
 export type SaveResult =
   | { ok: true; absPath: string; encoding: EncodingId; lineEnding: LineEndingId }
-  | { ok: false; reason: Exclude<SaveReason, 'unrepresentable'>; error: string }
+  // `partWritten`: the file now holds neither what it held before the save nor what was saved.
+  | { ok: false; reason: Exclude<SaveReason, 'unrepresentable'>; error: string; partWritten?: true }
   // 059 FR-021: the encoding cannot hold a character in the document. NOTHING was written.
   | { ok: false; reason: 'unrepresentable'; error: string; unrepresentable: Unrepresentable };
 
@@ -277,7 +279,7 @@ export class EditorService {
         return { ok: false, reason: 'unrepresentable', error: e.message, unrepresentable: e.detail };
       }
       logCaught('editor-service: save', e);
-      return { ok: false, reason: 'io', error: message(e) };
+      return { ok: false, reason: 'io', error: message(e), ...(leftPartWritten(e) ? { partWritten: true as const } : {}) };
     }
   }
 
