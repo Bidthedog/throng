@@ -1331,7 +1331,6 @@ if (isPrimaryInstance)
   const programDetection = platform.programDetection();
   app.on('quit', () =>
     endHeldProcess({
-      isHeld: () => programDetection.hasUnansweredFolder?.() ?? false,
       flushStorage: () => session.defaultSession.flushStorageData(),
       log: (message) => diagnostics.log.info(message),
     }),
