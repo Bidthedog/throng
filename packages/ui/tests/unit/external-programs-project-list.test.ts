@@ -194,6 +194,44 @@ describe('clearing a program in Preferences', () => {
   });
 });
 
+describe('a program that moves while the dialog is open', () => {
+  it('is offered where it is now once Confirm has been refused', async () => {
+    const { service, detectAsync } = build('seen');
+    await service.prepareForDialog();
+    const rows = service.state().unconfirmed;
+    detectAsync.mockImplementation(async (p) => (p.id === 'git' ? '/new/git' : null));
+    await expect(service.confirm(untouched(rows))).rejects.toThrow('git');
+    await service.prepareForDialog();
+    const now = service.state().unconfirmed;
+    expect(now.map((p) => p.detected)).toEqual(['/new/git']);
+    await service.confirm(untouched(now));
+    expect(service.resolve('git')).toMatchObject({ kind: 'ok', path: '/new/git' });
+  });
+
+  it('is offered where it is now in Preferences too', async () => {
+    const { service, detectAsync } = build('seen');
+    await service.prepareForDialog();
+    await service.prepareAll();
+    const rows = service.state().all;
+    detectAsync.mockImplementation(async (p) => (p.id === 'git' ? '/new/git' : null));
+    await expect(service.confirm(untouched(rows))).rejects.toThrow('git');
+    await service.prepareForDialog();
+    expect(service.state().all.find((p) => p.id === 'git')?.detected).toBe('/new/git');
+  });
+
+  it('is asked about with its path when it is installed while the dialog in Preferences is open', async () => {
+    const { service, detectAsync } = build('seen');
+    detectAsync.mockImplementation(async () => null);
+    await service.prepareForDialog();
+    await service.prepareAll();
+    const rows = service.state().all;
+    detectAsync.mockImplementation(async (p) => (p.id === 'git' ? '/new/git' : null));
+    await service.confirm(untouched(rows));
+    await service.prepareForDialog();
+    expect(service.state().unconfirmed.map((p) => p.detected)).toEqual(['/new/git']);
+  });
+});
+
 describe('a program whose folder becomes a project while the dialog is open', () => {
   it('is not stored from the path the dialog offered', async () => {
     const { service, world, offered } = build('seen');
