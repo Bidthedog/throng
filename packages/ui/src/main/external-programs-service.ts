@@ -342,13 +342,8 @@ export class ExternalProgramsService {
     const autoEmpty = new Set(settings.autoEmpty);
     const shownDetected = (id: string): string | null | undefined => (input.detected ? input.detected[id] : shown.get(id)?.detected);
     for (const [id, value] of Object.entries(input.paths)) {
-      // A program the dialog showed with a stored value (a shown-again dialog) keeps its bookkeeping unless it now has a path:
-      // clearing it again is the user's own choice, not "nothing was found".
-      if (shown.get(id)?.stored != null) {
-        if (value !== '') autoEmpty.delete(id);
-        continue;
-      }
-      if (value === '' && shownDetected(id) === null) autoEmpty.add(id);
+      // Clearing a program that had an answer, or one that was found, is the user's own choice, not "nothing was found".
+      if (value === '' && answerOf(settings, id) === null && shownDetected(id) === null) autoEmpty.add(id);
       else autoEmpty.delete(id);
     }
     const denied = new Set(settings.denied.filter((id) => !Object.prototype.hasOwnProperty.call(input.paths, id)));

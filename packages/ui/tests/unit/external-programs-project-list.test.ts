@@ -163,6 +163,37 @@ describe('what the dialog showed, when main has found other programs since', () 
   });
 });
 
+describe('clearing a program in Preferences', () => {
+  /** What is stored once git, which is nowhere throng looks, is cleared. */
+  async function cleared(stored: string, autoEmpty: string[]): Promise<ExternalProgramsSettings> {
+    let settings: ExternalProgramsSettings = { paths: Object.fromEntries(IDS.map((id) => [id, id === 'git' ? stored : `/x/${id}`])), autoEmpty, denied: [] };
+    const service = new ExternalProgramsService({
+      platform: 'linux',
+      readSettings: () => settings,
+      writeSettings: async (next) => {
+        settings = next;
+      },
+      detection: { detect: () => null, detectAsync: async () => null },
+      skip: () => ({ launchDir: '', projectRoots: [] }),
+      exists: () => true,
+      seen: { read: async () => 'seen', write: async () => undefined },
+    });
+    await service.prepare();
+    await service.prepareAll();
+    const sent = untouched(service.state().all);
+    await service.confirm({ ...sent, paths: { ...sent.paths, git: '' } });
+    return settings;
+  }
+
+  it('is the choice of the user, and no later start asks about it', async () => {
+    expect(await cleared('/my/own/git', [])).toMatchObject({ paths: { git: '' }, autoEmpty: [] });
+  });
+
+  it('leaves one that was never found to be looked for again', async () => {
+    expect(await cleared('', ['git'])).toMatchObject({ paths: { git: '' }, autoEmpty: ['git'] });
+  });
+});
+
 describe('a program whose folder becomes a project while the dialog is open', () => {
   it('is not stored from the path the dialog offered', async () => {
     const { service, world, offered } = build('seen');
