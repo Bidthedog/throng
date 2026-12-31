@@ -37,11 +37,22 @@ export interface ExternalProgramsDialogProps {
   onEdited?(edited: boolean): void;
   /** The program to scroll to and focus when the dialog opens (FR-014y): a notice's cog names its program. */
   focusId?: string;
+  /** Set when the dialog is back because main refused what was sent. */
+  refused?: RefusedRows;
+}
+
+/** What a refused Confirm sent, for the dialog to start from again. */
+interface RefusedRows {
+  readonly rows: ExternalProgramsConfirmInput;
+  /** The programs whose path main offered and no longer does. Their rows hold what is stored or found now. */
+  readonly gone: readonly string[];
 }
 
 interface Draft {
   path: string;
   denied: boolean;
+  /** The path sent for it was refused, and the user has not entered another. */
+  gone?: boolean;
 }
 
 const initialDraft = (p: ProgramView): Draft => ({ path: p.stored ?? p.detected ?? '', denied: p.denied });
@@ -53,6 +64,19 @@ const resultOf = (drafts: Record<string, Draft>): ExternalProgramsConfirmInput =
     .map(([id]) => id),
 });
 
+/** What to show after `sent` was refused, now that main offers `programs`. */
+function refusedRows(sent: ExternalProgramsConfirmInput, programs: readonly ProgramView[]): RefusedRows {
+  const kept = programs.filter((p) => p.id in sent.paths);
+  const gone = kept.filter((p) => {
+    const path = sent.paths[p.id];
+    return path !== '' && path === sent.detected?.[p.id] && path !== p.detected && path !== p.stored;
+  });
+  return {
+    rows: { paths: Object.fromEntries(kept.map((p) => [p.id, gone.includes(p) ? initialDraft(p).path : (sent.paths[p.id] ?? '')])), denied: sent.denied },
+    gone: gone.map((p) => p.id),
+  };
+}
+
 /** The rows: each program's entry under its group. Keeps the gate and the values in step with what they show. */
 function ProgramRows({
   programs,
@@ -62,11 +86,13 @@ function ProgramRows({
   onValues,
   focusId,
   seed,
+  refused,
   onEntryFocus,
 }: {
   programs: readonly ProgramView[];
-  /** The rows as the user left them when the save prompt sent them back (Keep editing). */
+  /** The rows as the user left them when the save prompt sent them back (Keep editing), or when main refused them. */
   seed: ExternalProgramsConfirmInput | undefined;
+  refused: RefusedRows | undefined;
   /** The program whose entry took focus last, so Keep editing can return to it. */
   onEntryFocus(id: string): void;
   browse(current: string): Promise<string | null>;
@@ -88,11 +114,15 @@ function ProgramRows({
   }, [focusId]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
     Object.fromEntries(
-      programs.map((p) => [p.id, seed ? { path: seed.paths[p.id] ?? '', denied: seed.denied.includes(p.id) } : initialDraft(p)]),
+      programs.map((p) => [
+        p.id,
+        // A program main has found since the rows were left has no row in them.
+        { ...(seed && p.id in seed.paths ? { path: seed.paths[p.id] ?? '', denied: seed.denied.includes(p.id) } : initialDraft(p)), gone: refused?.gone.includes(p.id) ?? false },
+      ]),
     ),
   );
   const patch = (id: string, change: Partial<Draft>): void =>
-    setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? { path: '', denied: false }), ...change } }));
+    setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? { path: '', denied: false }), ...('path' in change ? { gone: false } : {}), ...change } }));
   const invalid = (d: Draft | undefined): boolean => d !== undefined && !d.denied && d.path !== '' && !isAbsoluteProgramPath(d.path);
   useEffect(() => {
     onValues(resultOf(drafts));
@@ -109,6 +139,11 @@ function ProgramRows({
         if (testId) onEntryFocus(testId.slice('external-program-'.length));
       }}
     >
+      {refused && refused.gone.length === 0 ? (
+        <div className="external-programs__error" role="alert" data-testid="external-programs-refused">
+          Nothing was saved. Check the programs and try again.
+        </div>
+      ) : null}
       <ProgramGroups programs={programs}>
         {(p) => {
           const d = drafts[p.id] ?? initialDraft(p);
@@ -157,6 +192,7 @@ function DialogEntry(props: {
       denied={props.draft.denied}
       check={check}
       invalid={props.invalid}
+      gone={props.draft.gone ?? false}
       onInput={props.onInput}
       onBrowse={props.onBrowse}
       onClear={props.onClear}
@@ -174,7 +210,7 @@ const sameResult = (a: ExternalProgramsConfirmInput, b: ExternalProgramsConfirmI
   return denied(a) === denied(b);
 };
 
-function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, mode = 'start', focusId, onEdited }: ExternalProgramsDialogProps): null {
+function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, mode = 'start', focusId, refused, onEdited }: ExternalProgramsDialogProps): null {
   const choose = useChoose();
   const latest = useRef<ExternalProgramsConfirmInput>({ paths: {}, denied: [] });
   const asked = useRef(false);
@@ -185,8 +221,8 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
     // What the rows hold on load: anything else is a change not yet stored (FR-174).
     const loaded = resultOf(Object.fromEntries(programs.map((p) => [p.id, initialDraft(p)])));
     const detected = Object.fromEntries(programs.map((p) => [p.id, p.detected]));
-    let seed: ExternalProgramsConfirmInput | undefined;
-    let focusOn = focusId;
+    let seed = refused?.rows;
+    let focusOn = refused?.gone[0] ?? focusId;
     const ask = async (): Promise<void> => {
       const gate = createConfirmGate(true);
       const answer = await choose({
@@ -215,6 +251,7 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
           }}
           focusId={focusOn}
           seed={seed}
+          refused={refused}
           onEntryFocus={(id) => (focusedEntry.current = id)}
         />
       ),
@@ -275,7 +312,7 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
       }
     };
     void ask();
-  }, [choose, programs, browse, namesProgram, onConfirm, onLater, mode, focusId, onEdited]);
+  }, [choose, programs, browse, namesProgram, onConfirm, onLater, mode, focusId, refused, onEdited]);
   return null;
 }
 
@@ -310,18 +347,20 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
   const [hidden, setHidden] = useState(false);
   const [requested, setRequested] = useState(false);
   const [focusId, setFocusId] = useState<string | undefined>(undefined);
+  const [refused, setRefused] = useState<RefusedRows | undefined>(undefined);
   const inPreferences = scope === 'preferences';
   /** The programs the open dialog was made from, whether the user has edited its rows, and whether they were sent. */
   const shown = useRef('');
   const edited = useRef(false);
   const sending = useRef(false);
   const onEdited = useCallback((is: boolean) => (edited.current = is), []);
-  /** Shows `next`; a dialog on screen starts again from it when `restart` is set. */
+  /** Shows `next`; a dialog on screen starts again from it when `restart` is set, with what main refused of `sent`. */
   const show = useCallback(
-    (next: ExternalProgramsState, restart: boolean): void => {
+    (next: ExternalProgramsState, restart: boolean, sent?: ExternalProgramsConfirmInput): void => {
       setState(next);
       if (!restart) return;
       shown.current = listedBy(next, inPreferences);
+      setRefused(sent && refusedRows(sent, inPreferences ? next.all : next.unconfirmed));
       setAttempt((n) => n + 1);
     },
     [inPreferences],
@@ -343,6 +382,7 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
         load();
         setRequested(true);
         setFocusId(request.programId ?? undefined);
+        setRefused(undefined);
         setHidden(false);
         setAttempt((n) => n + 1);
       });
@@ -366,6 +406,7 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
     setHidden(true);
     setRequested(false);
     setFocusId(undefined);
+    setRefused(undefined);
   };
   return (
     <ExternalProgramsDialog
@@ -378,6 +419,7 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
       mode={inPreferences ? 'inApp' : 'start'}
       onEdited={onEdited}
       {...(focusId !== undefined ? { focusId } : {})}
+      {...(refused !== undefined ? { refused } : {})}
       onLater={() => {
         close();
         // At the start this is "I'll do this later": main lets the app run on. In Preferences it is only Cancel.
@@ -397,7 +439,7 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
             logCaught('external programs: read what is offered now', e);
             return state;
           });
-          show(now, true);
+          show(now, true, result);
         } finally {
           sending.current = false;
         }
