@@ -1,5 +1,5 @@
-import { realpathSync, statSync } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
+import { readlinkSync, realpathSync, statSync } from 'node:fs';
+import { readlink, realpath, stat } from 'node:fs/promises';
 import nodePath from 'node:path';
 import type { ExternalProgram, ProgramDetection, ProgramPlatform } from '@throng/core';
 import { isAbsoluteProgramPath, logExpected } from '@throng/core';
@@ -80,6 +80,63 @@ async function realPathAsync(path: string): Promise<string> {
   }
 }
 
+/** An ordinary file or folder is not a link: EINVAL, or UNKNOWN for a Windows app alias, which Node cannot read as one. */
+function logUnreadableLink(error: unknown): void {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code !== 'EINVAL' && code !== 'UNKNOWN') logUnreadableCandidate(error);
+}
+
+/** What a link holds, or null for anything else. */
+function linkAt(path: string): string | null {
+  try {
+    return readlinkSync(path);
+  } catch (error) {
+    logUnreadableLink(error);
+    return null;
+  }
+}
+
+async function linkAtAsync(path: string): Promise<string | null> {
+  try {
+    return await readlink(path);
+  } catch (error) {
+    logUnreadableLink(error);
+    return null;
+  }
+}
+
+/** More links than any OS follows for one path. */
+const MAX_LINKS = 64;
+
+/**
+ * Every file and folder `file` passes through, its links followed one at a time. The caller answers each with what the
+ * link there holds, or null when it is not one.
+ */
+function* placesPassed(p: typeof nodePath.posix, file: string): Generator<string, void, string | null> {
+  const split = (path: string): string[] => path.slice(p.parse(path).root.length).split(p.sep).filter((name) => name !== '' && name !== '.');
+  const whole = p.normalize(file);
+  let at = p.parse(whole).root;
+  const left = split(whole);
+  let links = 0;
+  for (let name = left.shift(); name !== undefined; name = left.shift()) {
+    if (name === '..') {
+      at = p.dirname(at);
+      continue;
+    }
+    const here = p.join(at, name);
+    const link = yield here;
+    if (link === null) {
+      at = here;
+      continue;
+    }
+    links += 1;
+    if (links > MAX_LINKS) return;
+    const target = p.sep === '\\' ? link.replaceAll('/', p.sep) : link;
+    if (p.isAbsolute(target)) at = p.parse(p.resolve(at, target)).root;
+    left.unshift(...split(target));
+  }
+}
+
 /** How long a skipped folder has to answer. One on a mount whose server has gone never does. */
 const ANSWER_MS = 1000;
 /** How many late folders are waited on at once: each keeps one of the four threads Node reads files with. */
@@ -136,7 +193,8 @@ async function realSkippedFolders(dirs: readonly string[]): Promise<string[]> {
  * It stats files and never runs one, and skips relative entries, the launch folder and every project root, because
  * a program found there is one a stranger can plant. A folder is skipped however it is spelled: the paths are compared
  * as written, and again with their links followed once a program is found. A program that is itself a link is skipped for
- * the folder it is in and for the one it leads to, and is returned under the name it was found by.
+ * the folder it is in, for the one it leads to and for any its links pass through on the way, since whoever owns that
+ * folder decides where the link leads next. It is returned under the name it was found by.
  */
 export class NodeProgramDetection implements ProgramDetection {
   private readonly os: ProgramPlatform;
@@ -161,7 +219,8 @@ export class NodeProgramDetection implements ProgramDetection {
     for (const file of this.places(entry, skip)) {
       if (!this.isProgram(file)) continue;
       skipped ??= foldersOf(skip).map(realPath);
-      if (!this.isInside(realPath(this.p.dirname(file)), skipped) && !this.isInside(realPath(file), skipped)) return file;
+      if (this.isInside(realPath(this.p.dirname(file)), skipped) || this.isInside(realPath(file), skipped)) continue;
+      if (!this.passesThrough(file, [...foldersOf(skip), ...skipped])) return file;
     }
     return null;
   }
@@ -171,7 +230,8 @@ export class NodeProgramDetection implements ProgramDetection {
     for (const file of this.places(entry, skip)) {
       if (!(await this.isProgramAsync(file))) continue;
       skipped ??= await realSkippedFolders(foldersOf(skip));
-      if (!this.isInside(await realPathAsync(this.p.dirname(file)), skipped) && !this.isInside(await realPathAsync(file), skipped)) return file;
+      if (this.isInside(await realPathAsync(this.p.dirname(file)), skipped) || this.isInside(await realPathAsync(file), skipped)) continue;
+      if (!(await this.passesThroughAsync(file, [...foldersOf(skip), ...skipped]))) return file;
     }
     return null;
   }
@@ -200,6 +260,23 @@ export class NodeProgramDetection implements ProgramDetection {
       }
     }
     return places;
+  }
+
+  /** Whether `file`, its links followed, goes through one of `folders` on its way. */
+  private passesThrough(file: string, folders: readonly string[]): boolean {
+    const passed = placesPassed(this.p, file);
+    for (let step = passed.next(); !step.done; step = passed.next(linkAt(step.value))) {
+      if (this.isInside(step.value, folders)) return true;
+    }
+    return false;
+  }
+
+  private async passesThroughAsync(file: string, folders: readonly string[]): Promise<boolean> {
+    const passed = placesPassed(this.p, file);
+    for (let step = passed.next(); !step.done; step = passed.next(await linkAtAsync(step.value))) {
+      if (this.isInside(step.value, folders)) return true;
+    }
+    return false;
   }
 
   /** Whether `path` is one of `folders` or anything under one, by the paths as given. */
