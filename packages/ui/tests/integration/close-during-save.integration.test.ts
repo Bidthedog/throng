@@ -27,6 +27,7 @@ fsp.open = async (...args) => {
 syncBuiltinESMExports();
 const { writeInPlace } = await import(${built('atomic-file-replace.js')});
 const { finishClosing } = await import(${built('finish-closing.js')});
+const { ShutdownDriver } = await import(${built('shutdown-driver.js')});
 const { endHeldProcess } = await import(${built('end-held-process.js')});
 const none = async () => {};
 // The write is the point: a pipe refuses the steps after it, which cut a file to its new length and sync it.
@@ -37,7 +38,7 @@ setTimeout(() => {
     process.exit(0);
   };
   process.stdout.write('closing', () => {
-    void finishClosing({ flushRecovery: none, releaseLock: none, pointOfNoReturn: () => {}, close, exit: () => process.exit(1), log: () => {} }, 0);
+    void finishClosing(new ShutdownDriver(() => {}, () => Date.now()), [], { flushRecovery: none, releaseLock: none, pointOfNoReturn: () => {}, close, exit: () => process.exit(1), log: () => {} }, 0);
   });
 }, 100);
 `;
