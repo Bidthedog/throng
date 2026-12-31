@@ -277,6 +277,30 @@ describe('the Preferences window host: the dialog as that window\'s modal (FR-01
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('does not say it again about a path the user has replaced, when they keep editing', async () => {
+    current = { ...stateOf([]), all: [{ ...git, stored: '' }, sh] };
+    pending = { programId: null };
+    bridge.confirm.mockImplementationOnce(async () => {
+      current = { ...current, all: [{ ...git, stored: '', detected: null }, sh] };
+      throw new Error('refused');
+    });
+    render(preferencesHost());
+    fireEvent.click(await screen.findByTestId('external-program-restore-git'));
+    await act(async () => fireEvent.click(screen.getByTestId('external-programs-confirm')));
+    const keepEditing = async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('external-programs-later'));
+      fireEvent.click(await screen.findByTestId('external-programs-unsaved-keep'));
+      await screen.findByTestId('external-programs-dialog');
+    };
+    fireEvent.change(screen.getByTestId('external-program-path-sh'), { target: { value: '/my/sh' } });
+    await keepEditing();
+    expect(screen.getByRole('alert').closest('li')?.getAttribute('data-testid')).toBe('external-program-git');
+    fireEvent.change(screen.getByTestId('external-program-path-git'), { target: { value: '/my/git' } });
+    await keepEditing();
+    expect(screen.getByTestId<HTMLInputElement>('external-program-path-git').value).toBe('/my/git');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('says that nothing was saved when Save fails and no program is to blame', async () => {
     pending = { programId: null };
     bridge.confirm.mockImplementationOnce(() => Promise.reject(new Error('refused')));
