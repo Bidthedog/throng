@@ -42,6 +42,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - throng quits and restarts when a file or folder it was reading is on a network drive that has stopped answering, where before it could stay running with no window.
 - A program you clear in Preferences stays cleared, and throng does not ask about it again when it is installed later.
 - When a program has moved by the time you confirm the program dialog, the dialog says so beside it, offers where it is now, and keeps everything else you entered.
+- The program dialog closes once your choices are saved, also when throng cannot record that you have seen it, as on a full disk.
 - A program you pick with **Browse** in the program dialog is kept when throng finds other programs while you choose.
 - Closing throng while a large file is still being saved waits up to 20 seconds for the save to finish, and **Cancel** keeps throng open during that wait.
 - A save that runs out of disk space always says so, leaves the file as it was and keeps your text unsaved in the editor, for a file throng has to write in place too. The same goes for your settings.

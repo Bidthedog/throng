@@ -161,8 +161,16 @@ export class ExternalProgramsService {
     const everyValued = programsForPlatform(this.deps.platform).every((p) => Object.prototype.hasOwnProperty.call(settings.paths, p.id));
     if (this.seenState === null && everyValued) {
       this.seenState = 'seen';
-      await this.deps.seen.write('seen');
+      await this.recordSeen();
     }
+  }
+
+  /**
+   * Writes the seen record once the answers are stored. A record that cannot be written fails nothing: it only decides
+   * whether the dialog shows at the next start.
+   */
+  private async recordSeen(): Promise<void> {
+    await this.deps.seen?.write('seen').catch((e: unknown) => logCaught('external-programs: record that the dialog was seen', e));
   }
 
   /**
@@ -353,7 +361,7 @@ export class ExternalProgramsService {
     this.seenState = 'seen';
     this.clearedByButton = false;
     this.deferred = false;
-    await this.deps.seen?.write('seen');
+    await this.recordSeen();
     this.forgetFound();
     await this.prepare(); // the list is worked out again off the thread, never by a search on UI main
   }

@@ -12,7 +12,7 @@ import { registerExternalProgramsIpc } from '../../src/main/external-programs-ip
 const IDS = programsForPlatform('linux').map((p) => p.id);
 const everyValued = (): Record<string, string> => Object.fromEntries(IDS.map((id) => [id, `/x/${id}`]));
 
-function build(initial: Record<string, string>, record: 'seen' | 'cleared' | null = null) {
+function build(initial: Record<string, string>, record: 'seen' | 'cleared' | null = null, unwritable = false) {
   let settings: ExternalProgramsSettings = { paths: initial, autoEmpty: [], denied: [] };
   let seen = record;
   const service = new ExternalProgramsService({
@@ -28,6 +28,7 @@ function build(initial: Record<string, string>, record: 'seen' | 'cleared' | nul
     seen: {
       read: async () => seen,
       write: async (state) => {
+        if (unwritable) throw new Error('ENOSPC: no space left on device, write');
         seen = state;
       },
     },
@@ -62,6 +63,12 @@ describe('showsAtStartup in the state (FR-014u)', () => {
     expect(service.state().showsAtStartup).toBe(false);
   });
 
+  it('is false for such a file when the seen record cannot be written', async () => {
+    const { service } = build(everyValued(), null, true);
+    await service.prepare();
+    expect(service.state().showsAtStartup).toBe(false);
+  });
+
   it('is true once the reset button has cleared the record, and false again after the next Confirm', async () => {
     const { service } = build(everyValued(), 'seen');
     await service.prepare();
@@ -80,8 +87,8 @@ describe('showsAtStartup in the state (FR-014u)', () => {
 });
 
 describe('the push when it flips (FR-014u)', () => {
-  function wire() {
-    const { service } = build(everyValued(), 'seen');
+  function wire(unwritable = false) {
+    const { service } = build(everyValued(), 'seen', unwritable);
     const broadcast = vi.fn();
     const handlers = new Map<string, (event: { sender: unknown }, ...args: unknown[]) => unknown>();
     registerExternalProgramsIpc({
@@ -116,6 +123,13 @@ describe('the push when it flips (FR-014u)', () => {
   it('tells every window when the user confirms', async () => {
     const { handlers, broadcast } = wire();
     await handlers.get('throng:externalPrograms:confirm')?.({ sender: 1 }, { paths: everyValued(), denied: [] });
+    expect(broadcast).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells every window of the stored choices when the seen record cannot be written', async () => {
+    const { handlers, broadcast, service } = wire(true);
+    await handlers.get('throng:externalPrograms:confirm')?.({ sender: 1 }, { paths: { ...everyValued(), git: '/real' }, denied: [] });
+    expect(service.state().all.find((p) => p.id === 'git')?.stored).toBe('/real');
     expect(broadcast).toHaveBeenCalledTimes(1);
   });
 });
