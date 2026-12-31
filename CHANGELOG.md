@@ -37,7 +37,7 @@ What changed in each release of throng, written for someone deciding whether to 
 - On Linux, throng looks for the program that opens a file, folder or web address only in the absolute folders on your `PATH`. Terminals keep the `PATH` you set.
 - throng never picks a program from a project's folder, or from the folder it was started in, when a symbolic link leads there or passes through it.
 - On Linux, restarting throng from the notice about a newly installed version always keeps your `PATH` in its terminals.
-- throng quits and restarts when a project's folder is on a network drive that has stopped answering, where before it could stay running with no window.
+- throng quits and restarts when a file or folder it was reading is on a network drive that has stopped answering, where before it could stay running with no window.
 
 ## 1.0.0-rc2 — 2026-12-30
 

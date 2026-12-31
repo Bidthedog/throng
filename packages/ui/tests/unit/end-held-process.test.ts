@@ -18,8 +18,7 @@ it('writes what the windows stored before it ends a held process', () => {
   expect(quit(true)).toEqual(['flush', 'end']);
 });
 
-it('is asked on the last quit event, about the same search the app uses', () => {
+it('is asked on the last quit event, about the file calls of the whole process', () => {
   const main = readFileSync(join(import.meta.dirname, '../../src/main/main.ts'), 'utf8');
-  expect(main).toMatch(/app\.on\('quit', \(\) =>\s+endHeldProcess\(\{\s+isHeld: \(\) => programDetection\.hasUnansweredFolder/);
-  expect(main).toMatch(/detection: programDetection,/);
+  expect(main).toMatch(/app\.on\('quit', \(\) =>\s+endHeldProcess\(\{\s+flushStorage: /);
 });
