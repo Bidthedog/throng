@@ -134,3 +134,18 @@ describe('what the dialog showed, when main has found other programs since', () 
     expect(service.state().unconfirmed).toEqual([]);
   });
 });
+
+describe('a program whose folder becomes a project while the dialog is open', () => {
+  it('does not keep the terminals waiting when it was the only one to confirm', async () => {
+    const { service, world } = build('seen');
+    let started = false;
+    void service.whenConfirmed().then(() => (started = true));
+    await vi.waitFor(() => expect(service.isConfirmed()).toBe(false));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(started).toBe(false);
+    world.roots = ['/repo'];
+    await service.prepareForDialog();
+    expect(service.state().unconfirmed).toEqual([]);
+    await vi.waitFor(() => expect(started).toBe(true));
+  });
+});
