@@ -9,8 +9,8 @@
  * loaded raise the app's save prompt (Save, Discard, Keep editing) before the dialog goes. throng starts no external
  * program before Confirm. F1 opens the guide at this dialog's section and leaves the dialog open.
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { isAbsoluteProgramPath } from '@throng/core';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { isAbsoluteProgramPath, logCaught } from '@throng/core';
 import type { ExternalProgramsConfirmInput, ExternalProgramsState, ProgramView } from '@throng/ipc-contract';
 import { ConfirmProvider, createConfirmGate, useChoose, type ConfirmGate } from '../confirm-dialog.js';
 import { helpFor } from '../help/modal-help-sections.js';
@@ -33,6 +33,8 @@ export interface ExternalProgramsDialogProps {
    * `inApp`: opened from inside the app (a button, a notice, Preferences): no welcome, Cancel / Save (FR-014ab).
    */
   mode?: 'start' | 'inApp';
+  /** Told, on every change, whether the rows differ from what the dialog opened with. */
+  onEdited?(edited: boolean): void;
   /** The program to scroll to and focus when the dialog opens (FR-014y): a notice's cog names its program. */
   focusId?: string;
 }
@@ -172,7 +174,7 @@ const sameResult = (a: ExternalProgramsConfirmInput, b: ExternalProgramsConfirmI
   return denied(a) === denied(b);
 };
 
-function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, mode = 'start', focusId }: ExternalProgramsDialogProps): null {
+function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, mode = 'start', focusId, onEdited }: ExternalProgramsDialogProps): null {
   const choose = useChoose();
   const latest = useRef<ExternalProgramsConfirmInput>({ paths: {}, denied: [] });
   const asked = useRef(false);
@@ -182,6 +184,7 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
     asked.current = true;
     // What the rows hold on load: anything else is a change not yet stored (FR-174).
     const loaded = resultOf(Object.fromEntries(programs.map((p) => [p.id, initialDraft(p)])));
+    const detected = Object.fromEntries(programs.map((p) => [p.id, p.detected]));
     let seed: ExternalProgramsConfirmInput | undefined;
     let focusOn = focusId;
     const ask = async (): Promise<void> => {
@@ -206,7 +209,10 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
           browse={browse}
           namesProgram={namesProgram}
           gate={gate}
-          onValues={(v) => (latest.current = v)}
+          onValues={(v) => {
+            latest.current = v;
+            onEdited?.(!sameResult(v, loaded));
+          }}
           focusId={focusOn}
           seed={seed}
           onEntryFocus={(id) => (focusedEntry.current = id)}
@@ -235,7 +241,7 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
       },
       });
       if (answer === 'accept') {
-        void onConfirm(latest.current);
+        void onConfirm({ ...latest.current, detected });
         return;
       }
       // X, Esc, Cancel and "I'll do this later": rows that differ from what was loaded are asked about first.
@@ -258,7 +264,7 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
         testIds: { dialog: 'external-programs-unsaved' },
       });
       if (decision === 'save') {
-        void onConfirm(rows);
+        void onConfirm({ ...rows, detected });
       } else if (decision === 'discard') {
         onLater();
       } else {
@@ -269,7 +275,7 @@ function ConfirmPrograms({ programs, onConfirm, onLater, browse, namesProgram, m
       }
     };
     void ask();
-  }, [choose, programs, browse, namesProgram, onConfirm, onLater, mode, focusId]);
+  }, [choose, programs, browse, namesProgram, onConfirm, onLater, mode, focusId, onEdited]);
   return null;
 }
 
@@ -281,16 +287,21 @@ export function ExternalProgramsDialog(props: ExternalProgramsDialogProps): Reac
   );
 }
 
+/** What a host's dialog lists, as text to compare. */
+const listedBy = (state: ExternalProgramsState, inPreferences: boolean): string => JSON.stringify(inPreferences ? state.all : state.unconfirmed);
+
 /**
  * Where the program dialog is on screen (082 FR-014b, FR-014ac).
  *
  * `scope="start"` (the main window, the default): the dialog throng raises at startup while a program is unconfirmed, above
  * the workspace so no terminal is asked for first. "I'll do this later" hides it for the rest of the session and it returns
- * at the next start. It never shows the in-app dialog.
+ * at the next start. After Confirm it shows again for a program main finds later. It never shows the in-app dialog.
  *
  * `scope="preferences"` (the Preferences window): the dialog opened from inside throng, as that window's modal like the
  * glob exclusions' list editor. Main hands this window a request (`takeOpen`, when it mounts and whenever it is pushed one),
  * and the dialog then lists every program, with no welcome, Cancel and Save, scrolled to the program asked for.
+ *
+ * When what main offers changes while the dialog is open, the dialog shows it, unless the user has edited a row.
  */
 export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'preferences' }): ReactElement | null {
   const bridge = window.throng?.externalPrograms;
@@ -300,12 +311,27 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
   const [requested, setRequested] = useState(false);
   const [focusId, setFocusId] = useState<string | undefined>(undefined);
   const inPreferences = scope === 'preferences';
+  /** The programs the open dialog was made from, whether the user has edited its rows, and whether they were sent. */
+  const shown = useRef('');
+  const edited = useRef(false);
+  const sending = useRef(false);
+  const onEdited = useCallback((is: boolean) => (edited.current = is), []);
+  /** Shows `next`; a dialog on screen starts again from it when `restart` is set. */
+  const show = useCallback(
+    (next: ExternalProgramsState, restart: boolean): void => {
+      setState(next);
+      if (!restart) return;
+      shown.current = listedBy(next, inPreferences);
+      setAttempt((n) => n + 1);
+    },
+    [inPreferences],
+  );
   useEffect(() => {
     if (!bridge) return undefined;
     let live = true;
     const load = (): void => {
       void bridge.state().then((s) => {
-        if (live) setState(s);
+        if (live) show(s, !edited.current && !sending.current && listedBy(s, inPreferences) !== shown.current);
       });
     };
     load();
@@ -331,7 +357,7 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
       off();
       offOpen?.();
     };
-  }, [bridge, inPreferences]);
+  }, [bridge, inPreferences, show]);
   if (!bridge || state === null || hidden) return null;
   if (inPreferences && !requested) return null;
   const programs = inPreferences ? state.all : state.unconfirmed;
@@ -350,6 +376,7 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
       {...(bridge.names ? { namesProgram: bridge.names } : {})}
       // Opened from inside the app (FR-014ab): no welcome, Cancel and Save, and at one program when a notice asked.
       mode={inPreferences ? 'inApp' : 'start'}
+      onEdited={onEdited}
       {...(focusId !== undefined ? { focusId } : {})}
       onLater={() => {
         close();
@@ -357,13 +384,22 @@ export function ExternalProgramsHost({ scope = 'start' }: { scope?: 'start' | 'p
         if (!inPreferences) void bridge.later?.();
       }}
       onConfirm={async (result) => {
+        sending.current = true;
         try {
           await bridge.confirm(result);
-          // Everything shown has been answered; the state's own reload would arrive after a stale frame.
-          close();
+          // Main can have found a program since the rows were shown, and terminals wait until the user has answered for
+          // it: the start dialog goes only when nothing is left to ask, and comes back when there is.
+          if (inPreferences) close();
+          else show(await bridge.state(), true);
         } catch (error) {
           console.error('external programs: the confirmation was refused', error);
-          setAttempt((n) => n + 1);
+          const now = await bridge.state().catch((e: unknown) => {
+            logCaught('external programs: read what is offered now', e);
+            return state;
+          });
+          show(now, true);
+        } finally {
+          sending.current = false;
         }
       }}
     />

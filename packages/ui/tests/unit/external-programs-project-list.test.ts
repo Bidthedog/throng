@@ -1,5 +1,6 @@
 /** Layer: unit — the program search over a detection that honours the skip list, while the project list is late or changes. */
 import { describe, expect, it, vi } from 'vitest';
+import type { ProgramView } from '@throng/ipc-contract';
 import { programsForPlatform, type ExternalProgram, type ExternalProgramsSettings } from '@throng/core';
 import { ExternalProgramsService } from '../../src/main/external-programs-service.js';
 import { FirstProjectList } from '../../src/main/first-project-list.js';
@@ -81,5 +82,55 @@ describe('a project list that does not come', () => {
     await service.prepareForDialog();
     expect(offered()).toContain('/repo/bin/git');
     expect(list.given()).toBe(false);
+  });
+});
+
+/** What Confirm sends for rows nobody edited. */
+const untouched = (rows: readonly ProgramView[]) => ({
+  paths: Object.fromEntries(rows.map((p) => [p.id, p.stored ?? p.detected ?? ''])),
+  denied: [],
+  detected: Object.fromEntries(rows.map((p) => [p.id, p.detected])),
+});
+
+describe('what the dialog showed, when main has found other programs since', () => {
+  /** Nothing is stored and every program is installed, as on a first start. */
+  function firstStart(list: FirstProjectList) {
+    let settings: ExternalProgramsSettings = { paths: {}, autoEmpty: [], denied: [] };
+    const service = new ExternalProgramsService({
+      platform: 'linux',
+      readSettings: () => settings,
+      writeSettings: async (next) => {
+        settings = next;
+      },
+      detection: { detect: () => null, detectAsync: async (p) => `/usr/bin/${p.searchName}` },
+      skip: () => (list.isKnown() ? { launchDir: '', projectRoots: [] } : null),
+      whenSkipKnown: () => list.wait(),
+      exists: () => true,
+      seen: { read: async () => null, write: async () => undefined },
+    });
+    return { service, stored: () => settings };
+  }
+
+  it('asks again about every program that was shown as not found', async () => {
+    const list = new FirstProjectList(1);
+    const { service } = firstStart(list);
+    await service.prepareForDialog();
+    const rows = service.state().unconfirmed;
+    expect(new Set(rows.map((p) => p.detected))).toEqual(new Set([null]));
+    list.given();
+    await service.prepareForDialog(); // the windows are told, and ask; the dialog on screen keeps its rows
+    await service.confirm(untouched(rows));
+    expect(service.state().unconfirmed.map((p) => p.id)).toEqual(IDS);
+  });
+
+  it('takes a path the user cleared as their choice', async () => {
+    const list = new FirstProjectList(1);
+    const { service, stored } = firstStart(list);
+    list.given();
+    await service.prepareForDialog();
+    const shown = untouched(service.state().unconfirmed);
+    await service.confirm({ ...shown, paths: { ...shown.paths, git: '' } });
+    expect(stored().paths.git).toBe('');
+    expect(service.state().unconfirmed).toEqual([]);
   });
 });

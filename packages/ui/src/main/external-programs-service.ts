@@ -11,7 +11,7 @@ import {
   type ProgramPlatform,
   type ProgramResolution,
 } from '@throng/core';
-import type { ExternalProgramsState, ProgramProblem, ProgramView } from '@throng/ipc-contract';
+import type { ExternalProgramsConfirmInput, ExternalProgramsState, ProgramProblem, ProgramView } from '@throng/ipc-contract';
 
 /** The folders a search leaves out. */
 interface SearchSkips {
@@ -313,10 +313,10 @@ export class ExternalProgramsService {
 
   /**
    * Stores every entry exactly as the dialog showed it and releases the gate. `""` is stored for a cleared row; it is
-   * marked `autoEmpty` only when nothing had been detected for it. A denied program keeps its path and is listed in
+   * marked `autoEmpty` only when the dialog showed nothing detected for it. A denied program keeps its path and is listed in
    * `denied` (FR-014q): the ids in `input.paths` are the dialog's word on denial, and a program it did not show keeps its own.
    */
-  async confirm(input: { readonly paths: Readonly<Record<string, string>>; readonly denied: readonly string[] }): Promise<void> {
+  async confirm(input: ExternalProgramsConfirmInput): Promise<void> {
     const known = new Set(programsForPlatform(this.deps.platform).map((p) => p.id));
     for (const [id, value] of Object.entries(input.paths)) {
       if (!known.has(id)) throw new Error(`Unknown external program: ${id}`);
@@ -328,6 +328,7 @@ export class ExternalProgramsService {
     const shown = new Map(this.state().unconfirmed.map((p) => [p.id, p]));
     const paths = { ...settings.paths, ...input.paths };
     const autoEmpty = new Set(settings.autoEmpty);
+    const shownDetected = (id: string): string | null | undefined => (input.detected ? input.detected[id] : shown.get(id)?.detected);
     for (const [id, value] of Object.entries(input.paths)) {
       // A program the dialog showed with a stored value (a shown-again dialog) keeps its bookkeeping unless it now has a path:
       // clearing it again is the user's own choice, not "nothing was found".
@@ -335,7 +336,7 @@ export class ExternalProgramsService {
         if (value !== '') autoEmpty.delete(id);
         continue;
       }
-      if (value === '' && shown.get(id)?.detected === null) autoEmpty.add(id);
+      if (value === '' && shownDetected(id) === null) autoEmpty.add(id);
       else autoEmpty.delete(id);
     }
     const denied = new Set(settings.denied.filter((id) => !Object.prototype.hasOwnProperty.call(input.paths, id)));

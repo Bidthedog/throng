@@ -80,10 +80,15 @@ export const EXTERNAL_PROGRAMS_NAMES_CHANNEL = 'throng:externalPrograms:names';
 export const EXTERNAL_PROGRAMS_SHOW_AGAIN_CHANNEL = 'throng:externalPrograms:showAgain';
 /** Puts the show-at-start flag to a stated value: the standard Reset (show) and Revert (what it was) of Preferences' row (FR-166). */
 export const EXTERNAL_PROGRAMS_SET_SHOW_AT_START_CHANNEL = 'throng:externalPrograms:setShowAtStart';
-/** What the dialog's Confirm sends (FR-014q): every shown path, and the ids denied. */
+/** What the dialog's Confirm sends (FR-014q): every shown path, the ids denied, and what the rows said was found. */
 export interface ExternalProgramsConfirmInput {
   readonly paths: Readonly<Record<string, string>>;
   readonly denied: readonly string[];
+  /**
+   * The detected path each row was shown with, null for none. Main can have found other programs since, and the user
+   * answered what they saw. Absent, main takes what it knows now.
+   */
+  readonly detected?: Readonly<Record<string, string | null>>;
 }
 /** "I'll do this later" (FR-014m): closes the dialog storing nothing and writing no seen record, and lets the app run without it. */
 export const EXTERNAL_PROGRAMS_LATER_CHANNEL = 'throng:externalPrograms:later';
